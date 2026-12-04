@@ -43,6 +43,7 @@ test("every alias points at a real canonical tag of the same kind", () => {
   for (const tag of CSSDOC_TAGS) {
     if (!tag.aliasFor) continue;
     const target = CSSDOC_TAGS.find((t) => t.name === tag.aliasFor);
+
     expect(target, `${tag.name} aliases missing ${tag.aliasFor}`).toBeDefined();
     expect(target?.kind).toBe(tag.kind);
   }
@@ -71,6 +72,7 @@ test("exposes the groups grammars need", () => {
 
 test("the new hoisted tags are registered with the expected kinds", () => {
   const byName = (name: string) => CSSDOC_TAGS.find((t) => t.name === name);
+
   expect(byName("annotations")).toBeUndefined();
   expect(byName("annotation")).toMatchObject({ kind: "block", allowMultiple: true });
   expect(byName("ref")).toMatchObject({ kind: "block", allowMultiple: true });
@@ -93,6 +95,7 @@ test("the new hoisted tags are registered with the expected kinds", () => {
   expect(byName("defaultValue")).toBeUndefined();
   expect(byName("privateRemarks")).toBeUndefined();
   expect(byName("rule")).toBeUndefined();
+
   for (const name of ["alpha", "beta", "experimental", "internal", "public", "stable"]) {
     expect(byName(name)).toBeUndefined();
   }
@@ -100,6 +103,7 @@ test("the new hoisted tags are registered with the expected kinds", () => {
 
 test("metadata-only inline tags are marked as header-scoped", () => {
   const headerOnly = CSSDOC_TAGS.filter(({ headerOnly: isHeaderOnly }) => isHeaderOnly);
+
   expect(headerOnly.map(({ name }) => name)).toEqual([
     "as",
     "interaction",

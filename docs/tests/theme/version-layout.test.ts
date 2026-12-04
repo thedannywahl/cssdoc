@@ -36,9 +36,14 @@ test("points every current page at the preview while one is active", () => {
 
 test("the preview banner links to a page that exists in the next tree", () => {
   const rule = themeConfig.banner.rules.find((candidate) => candidate.id === "current-preview");
+
   expect(rule?.enabled).not.toBe(false);
+
   const href = rule?.link?.href ?? "";
+
   expect(href.startsWith("/next/")).toBe(true);
+
   const page = new URL(`../../${href.slice(1)}.md`, import.meta.url);
+
   expect(existsSync(page)).toBe(true);
 });

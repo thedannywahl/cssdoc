@@ -9,6 +9,7 @@ test("uses the consumer's CodeMirror 6 packages as peers", () => {
   expect(manifest).toMatchObject({
     peerDependencies: { "@codemirror/state": "^6.0.0", "@codemirror/view": "^6.0.0" },
   });
+
   for (const name of ["@codemirror/state", "@codemirror/view"]) {
     expect(Object.hasOwn(manifest.dependencies, name)).toBe(false);
   }
@@ -24,6 +25,7 @@ test("highlights grammarkdown productions, parameters, terminals, and other toke
   const tokens = label(
     "@define Strict\r\nSource[Yield, Await] ::: Item? `if` <letter> U+0041 one of\n// comment\n> prose",
   );
+
   expect(tokens).toContainEqual({ type: "directive", text: "@define" });
   expect(tokens).toContainEqual({ type: "production", text: "Source" });
   expect(tokens).toContainEqual({ type: "parameter", text: "Yield" });
@@ -42,6 +44,7 @@ test("highlights grammarkdown productions, parameters, terminals, and other toke
 test("keeps constraints across lines and doesn't highlight tokens inside comments or terminals", () => {
   const src = "Rule : [lookahead !=\n `@define`]\n// Other : `x`\nNext : Thing";
   const tokens = label(src);
+
   expect(tokens).toContainEqual({ type: "keyword", text: "lookahead" });
   expect(tokens).toContainEqual({ type: "operator", text: "!=" });
   expect(tokens).toContainEqual({ type: "punct", text: "[" });
@@ -53,6 +56,7 @@ test("keeps constraints across lines and doesn't highlight tokens inside comment
   expect(tokens).not.toContainEqual({ type: "nonterminal", text: "Other" });
 
   const spans = tokenizeGrammarkdown(src);
+
   expect(spans.every((token, i) => i === 0 || spans[i - 1].to <= token.from)).toBe(true);
 });
 
@@ -81,7 +85,10 @@ test("updates editor decorations when an edit changes multiline context", () => 
       className: span.className,
     }));
   };
+
   expect(read(state)).toContainEqual({ text: "Next", className: "cm-grammarkdown-parameter" });
+
   const next = state.update({ changes: { from: 17, insert: "]" } }).state;
+
   expect(read(next)).toContainEqual({ text: "Next", className: "cm-grammarkdown-production" });
 });

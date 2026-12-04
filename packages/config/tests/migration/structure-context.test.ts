@@ -22,17 +22,20 @@ test("reports an unmigrated parent and clears the issue after that parent is mig
       sourceVersion: "0.20.x",
     });
     const child = first.report.files[0];
+
     expect(child).toMatchObject({
       status: "needs-review",
       issues: [expect.objectContaining({ code: "unsupported-config-setting" })],
     });
     expect(child?.issues[0]?.reason).toContain("base.json");
+
     const resumed = migrateConfigFiles({
       root,
       files: ["base.json"],
       sourceVersion: "0.20.x",
       resume: true,
     });
+
     expect(resumed.report.files.find(({ path }) => path === "cssdoc.json")).toMatchObject({
       status: "migrated",
       issues: [],
@@ -49,6 +52,7 @@ test.each([
     writeFileSync(join(root, "cssdoc.json"), '{"extends":["./base.json"]}');
     const result = migrateConfigFiles({ root, files, sourceVersion: "0.20.x" });
     const child = result.report.files.find(({ path }) => path === "cssdoc.json");
+
     expect(child?.status).toBe("needs-review");
     expect(child?.issues.some(({ reason }) => reason.includes("base.json"))).toBe(true);
   });
@@ -74,6 +78,7 @@ test("rechecks parent versions when recovering a pending child journal", () => {
       }),
     );
     const result = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
+
     expect(result.report.files[0]?.status).toBe("needs-review");
     expect(result.report.files[0]?.issues[0]?.reason).toContain("base.json");
     expect(readFileSync(childPath, "utf8")).toContain('"configVersion": 1');
@@ -98,6 +103,7 @@ test.each([
     );
     const result = migrateConfigFiles({ root, files, sourceVersion: "0.20.x" });
     const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleOptions.structureIgnore).toEqual(["vendor-*", "shared", "utility"]);
     expect(result.report.files.find(({ path }) => path === "cssdoc.json")?.changes).toEqual([
@@ -122,6 +128,7 @@ test("reports an unresolved inherited list instead of dropping legacy patterns",
     const issue = result.report.files[0]?.issues.find((item) =>
       item.reason.includes("Cannot preserve structureIgnore"),
     );
+
     expect(issue?.code).toBe("unsupported-config-setting");
     expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toContain('"structureIgnore"');
   });
@@ -143,8 +150,11 @@ test.each([
       files,
       sourceVersion: "0.20.x",
     });
+
     expect(result.report.files.every(({ issues }) => issues.length === 0)).toBe(true);
+
     const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleOptions.structureIgnore).toEqual(["first", "second"]);
   });
@@ -185,6 +195,7 @@ test("a resumed migration refuses changed inherited configuration", () => {
     );
     writeFileSync(basePath, JSON.stringify({ structureIgnore: ["changed-*"] }));
     const result = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
+
     expect(result.report.files[0]?.status).toBe("needs-review");
     expect(result.report.files[0]?.issues.map(({ code }) => code)).toContain("file-changed");
     expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toBe(source);
@@ -206,8 +217,11 @@ test("resuming with a newly selected child preserves the parents' original addit
       sourceVersion: "0.20.x",
       resume: true,
     });
+
     expect(result.report.files.every(({ issues }) => issues.length === 0)).toBe(true);
+
     const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleOptions.structureIgnore).toEqual(["first", "second", "local"]);
   });
@@ -226,6 +240,7 @@ test("refuses a child migration when a migrated parent's legacy operation is una
       files: ["cssdoc.json"],
       sourceVersion: "0.20.x",
     });
+
     expect(result.report.files[0]?.status).toBe("needs-review");
     expect(result.report.files[0]?.issues[0]?.reason).toContain("Missing legacy structureIgnore");
     expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toBe(source);
@@ -242,6 +257,7 @@ test("does not rewrite a rule-options reset that would erase inherited structure
       files: ["base.json", "cssdoc.json"],
       sourceVersion: "0.20.x",
     });
+
     expect(result.report.files.find(({ path }) => path === "cssdoc.json")?.status).toBe(
       "needs-review",
     );
@@ -257,7 +273,9 @@ test("manual edits invalidate saved legacy operations before migrating a depende
     );
     const first = migrateConfigFiles({ root, files: ["base.json"], sourceVersion: "0.20.x" });
     const file = first.report.files[0];
+
     expect(file?.legacyStructureIgnore).toEqual({ kind: "add", patterns: ["old"] });
+
     const edited = JSON.stringify({ configVersion: 1, ruleOptions: { structureIgnore: ["new"] } });
     writeFileSync(join(root, "base.json"), edited);
     const reviewed = recordCssDocConfigMigrationResolution(first.report, {
@@ -266,7 +284,9 @@ test("manual edits invalidate saved legacy operations before migrating a depende
       resolvedIssueIds: (file?.issues ?? []).map(({ id }) => id),
       issueRanges: {},
     });
+
     expect(reviewed.files[0]?.legacyStructureIgnore).toBeUndefined();
+
     writeFileSync(join(root, ".cssdoc-migration-report.json"), JSON.stringify(reviewed));
     const child = JSON.stringify({ extends: ["./base.json"], structureIgnore: ["local"] });
     writeFileSync(join(root, "cssdoc.json"), child);
@@ -276,6 +296,7 @@ test("manual edits invalidate saved legacy operations before migrating a depende
       sourceVersion: "0.20.x",
       resume: true,
     });
+
     expect(resumed.report.files.find(({ path }) => path === "cssdoc.json")?.status).toBe(
       "needs-review",
     );
@@ -298,8 +319,11 @@ test.each([
       files: ["base.json", "cssdoc.json"],
       sourceVersion: "0.20.x",
     });
+
     expect(result.report.files.every(({ issues }) => issues.length === 0)).toBe(true);
+
     const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleOptions.structureIgnore).toEqual(expected);
   });

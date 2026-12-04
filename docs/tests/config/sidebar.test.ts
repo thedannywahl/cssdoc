@@ -70,6 +70,7 @@ const sidebarFor = (routes: Record<string, Item[]>, path: string): Item[] => {
 describe("createSidebars guide navigation", () => {
   test("groups guides by task and keeps API and reference reachable", () => {
     const sidebar = sidebarFor(createSidebars(generated), "/guide/setup/config.html");
+
     expect(sidebar.slice(0, 4).map(({ text }) => text)).toEqual([
       "Overview",
       "Write CSS docs",
@@ -129,6 +130,7 @@ describe("TypeDoc sidebar links", () => {
       for (const [subpath, target] of Object.entries(pkg.exports)) {
         if (subpath === "." || typeof target !== "string" || !target.endsWith(".mjs")) continue;
         const source = resolve(root, manifest, "..", "src", `${subpath.slice(2)}.ts`);
+
         expect(entryPoints.map((entry) => resolve(docs, entry))).toContain(source);
         expect(readFileSync(source, "utf8")).toContain(`@module \\${pkg.name}/${subpath.slice(2)}`);
       }
@@ -150,6 +152,7 @@ describe("TypeDoc sidebar links", () => {
     }
     // typedoc-vitepress-theme prefixes each link with the output path relative to docsRoot.
     const prefix = relative(resolve(docs, config.docsRoot), resolve(docs, config.out));
+
     expect(prefix.split("\\").join("/")).toBe("api/packages");
   });
 });
@@ -200,6 +203,7 @@ describe("createSidebars reference navigation", () => {
     for (const group of reference.filter(({ text }) => text)) {
       for (const item of group.items ?? []) {
         if (item.link === undefined) throw new Error("Reference item is missing its link");
+
         expect(sidebarFor(routes, `${item.link}.html`)).toBe(reference);
       }
     }
@@ -210,6 +214,7 @@ describe("createSidebars package navigation", () => {
   test("lists the package catalog with the API pages", () => {
     const routes = createSidebars(generated);
     const overview = sidebarFor(routes, "/api/index.html");
+
     expect(sidebarFor(routes, "/api/packages/index.html")).toBe(overview);
     expect(find(overview, "API")?.items?.slice(0, 1)).toEqual([
       { text: "Packages", link: "/api/" },
@@ -222,6 +227,7 @@ describe("createSidebars package navigation", () => {
     const overview = sidebarFor(routes, "/api/index.html");
     const core = sidebarFor(routes, "/api/packages/@cssdoc/core/functions/parseCssDocs.html");
     const regex = sidebarFor(routes, "/api/packages/@cssdoc/regex/variables/ALPHA.html");
+
     expect(find(overview, "Model and providers")?.items).toEqual([
       { text: "@cssdoc/core", link: "/api/packages/@cssdoc/core/" },
       { text: "@cssdoc/regex", link: "/api/packages/@cssdoc/regex/" },
@@ -252,13 +258,17 @@ describe("createSidebars package navigation", () => {
 
   test("works without generated TypeDoc data and does not mutate it", () => {
     const before = structuredClone(generated);
+
     expect(find(sidebarFor(createSidebars([]), "/api/index.html"), "Packages")?.link).toBe("/api/");
+
     createSidebars(generated);
+
     expect(generated).toEqual(before);
   });
 
   test("ignores empty generated groups without a link or children", () => {
     const sidebar = createSidebars([{ text: "empty" }])["/api/"];
+
     expect(find(sidebar, "empty")).toBeUndefined();
   });
 });

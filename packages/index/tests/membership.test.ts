@@ -18,6 +18,7 @@ test("materializes selected and unresolved membership without publishing claim o
  */ .tab {}`);
   const lookup = { workspace: { complete: true, sources: [{ index, sourceKey: "test.css" }] } };
   const child = index.records[2];
+
   expect(resolveMembershipEntries(lookup).get(child)?.membership).toEqual({
     status: "unresolved",
     reason: "conflict",
@@ -49,6 +50,7 @@ test("replaces exactly one current source without retaining stale occurrence map
   };
   const lookup = { workspace: { complete: true, sources: [source] } };
   const replaced = replaceReferenceSource(lookup, "live.css", live);
+
   expect(replaced.workspace.sources[0]).toEqual({
     index: live,
     sourceKey: "live.css",
@@ -102,6 +104,7 @@ test.each([
       { conflicts },
     );
     const resolution = child("tab");
+
     expect(resolution?.claims).toHaveLength(2);
     expect(resolution).toMatchObject(
       selected
@@ -129,6 +132,7 @@ test("coalesces repeated claims and retains either side's restriction", () => {
  */ .tab {}`,
     { reciprocity: "require" },
   );
+
   expect(child("tab")).toMatchObject({
     status: "resolved",
     parent: { entry: { name: "tabs" } },
@@ -148,6 +152,7 @@ test("retains each parent claim's source span when declarations contain lists", 
  */ .tabs {}
 /** @component tab */ .tab {}
 /** @component panel */ .panel {}`);
+
   expect(child("tab")?.claims.map((claim) => claim.span?.start.line)).toEqual([2, 3]);
   expect(child("panel")?.claims.map((claim) => claim.span?.start.line)).toEqual([2]);
 });
@@ -188,6 +193,7 @@ test("implies dotted membership only without explicit claims and in complete sco
   const css = `/** @component tabs */ .tabs {}
 /** @component tabs.item */ .item {}
 /** @component other */ .other {}`;
+
   expect(graph(css).child("tabs.item")).toMatchObject({
     status: "resolved",
     parent: { entry: { name: "tabs" } },
@@ -199,15 +205,19 @@ test("implies dotted membership only without explicit claims and in complete sco
     status: "unresolved",
     reason: "incomplete",
   });
+
   const claimed = css.replace("@component other", "@component other\n * @member tabs.item");
+
   expect(graph(claimed).child("tabs.item")).toMatchObject({
     status: "resolved",
     parent: { entry: { name: "other" } },
     implied: false,
   });
+
   const ambiguous = `/** @component tabs */ .tabs {}
 /** @component tabs */ .other-tabs {}
 /** @component tabs.item */ .item {}`;
+
   expect(graph(ambiguous).child("tabs.item")).toMatchObject({
     status: "unresolved",
     reason: "conflict",
@@ -219,6 +229,7 @@ test("defers unresolved scopes and records missing required reciprocity", () => 
  * @member tab {@restricted}
  */ .tabs {}
 /** @component tab */ .tab {}`;
+
   expect(graph(css, { reciprocity: "require" }).child("tab")).toMatchObject({
     status: "resolved",
     restricted: true,
@@ -312,6 +323,7 @@ test("defers records reused in multiple source scopes", () => {
   const graph = resolveMembershipGraph({
     workspace: { complete: true, sources: [{ index }, { index }] },
   });
+
   expect(graph.get(index.records[0])).toMatchObject({ status: "unresolved", reason: "incomplete" });
 });
 
@@ -322,6 +334,7 @@ test("resolves dotted names from model snapshots without inventing authored clai
   const result = resolveMembershipGraph({
     workspace: { complete: true, sources: [{ index }] },
   });
+
   expect(result.get(index.records[1])).toMatchObject({
     status: "resolved",
     parent: index.records[0],
@@ -338,8 +351,11 @@ test.each(["@memberOf bad, list", "@memberOf parent\n * @memberOf bad, list"])(
  * ${header}
  */ .child {}`);
     const index = indexFromEntries(parsed.entries);
+
     expect(index.records[1].entry.memberOfInvalid).toBe(true);
+
     const result = resolveMembershipGraph({ workspace: { complete: true, sources: [{ index }] } });
+
     expect(result.get(index.records[1])).toMatchObject({ status: "unresolved", reason: "invalid" });
   },
 );

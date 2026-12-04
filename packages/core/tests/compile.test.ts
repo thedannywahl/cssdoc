@@ -20,6 +20,7 @@ test("compiles inline boolean and query values, ignoring malformed declarations"
  */
 .shell {}
 `;
+
   expect(compileCustomMediaDeclarations(css)).toBe(
     "@custom-media --disabled false;\n" +
       "@custom-media --enabled true;\n" +

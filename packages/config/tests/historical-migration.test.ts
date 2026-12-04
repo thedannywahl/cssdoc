@@ -33,6 +33,7 @@ test.each([
     ] as const) {
       const oldCss = readFileSync(new URL(`${fixture}${file}`, import.meta.url), "utf8");
       const old = parse(oldCss, modifierConvention);
+
       expect(old.entry.name).toBe(currentEntry.name);
       expect(old.entry.className).toBe(currentEntry.className);
       expect(old.entry.summary).toBe(currentEntry.summary);
@@ -46,9 +47,11 @@ test.each([
         currentEntry.modifiers.map(({ name }) => name).toSorted(),
       );
       expect(old.entry.examples).toEqual(currentEntry.examples.map(({ text }) => text));
+
       for (const markdown of [old.markdown, currentMarkdown]) {
         expect(markdown).toContain(currentEntry.summary);
       }
+
       expect({
         historical: { diagnostics: old.diagnostics, markdown: old.markdown },
         current: {

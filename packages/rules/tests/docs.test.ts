@@ -15,6 +15,7 @@ function proseOutsideCode(text: string): string {
 
 test("documents every rule with its reference description", () => {
   expect(Object.keys(RULE_DOCS).sort()).toEqual([...ids].sort());
+
   for (const id of ids) expect(RULE_DOCS[id].description).toBe(RULE_DESCRIPTIONS[id]);
 });
 
@@ -23,6 +24,7 @@ test("every rule has at least one passing and one failing example", () => {
     const { passes, fails } = RULE_DOCS[id].fixtures;
     return passes.length === 0 || fails.length === 0;
   });
+
   expect(incomplete).toEqual([]);
 });
 
@@ -40,6 +42,7 @@ test("failing examples explain why they fail and expect at least one report", ()
   const zeroCounts = ids.filter((id) =>
     RULE_DOCS[id].fixtures.fails.some(({ expect: expected }) => expected?.count === 0),
   );
+
   expect(unexplained.map(({ id }) => id)).toEqual([]);
   expect(zeroCounts).toEqual([]);
 });
@@ -48,6 +51,7 @@ test("examples have a stylesheet, and consumer markup when they name a language"
   const empty = examples.filter(
     ({ fixture }) => fixture.css.trim() === "" || fixture.consumer?.source.trim() === "",
   );
+
   expect(empty.map(({ id }) => id)).toEqual([]);
 });
 
@@ -61,5 +65,6 @@ test("example prose is safe outside inline code spans", () => {
       })
       .map((text) => `${id}: ${text}`),
   );
+
   expect(unsafe).toEqual([]);
 });

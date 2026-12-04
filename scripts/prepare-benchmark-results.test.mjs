@@ -17,6 +17,7 @@ test("creates separate directories without removing earlier runs", () => {
   temporary.push(dir);
   const first = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8" });
   const second = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8" });
+
   expect(first.status).toBe(0);
   expect(second.status).toBe(0);
   expect(first.stdout).not.toBe(second.stdout);

@@ -37,6 +37,7 @@ async function waitForSettingsRegistration(
       '"method":"workspace/didChangeConfiguration","registerOptions":{}',
     );
   });
+
   expect(configurations[0]).toEqual({ items: [{ scopeUri: uri, section: "cssdoc" }] });
 }
 
@@ -90,8 +91,10 @@ test("the source server handles LSP requests and document lifecycle over streams
       rootUri: pathToFileURL(dir).href,
       capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
     });
+
     expect(initialized.capabilities.hoverProvider).toBe(true);
     expect(initialized.capabilities.completionProvider.triggerCharacters).not.toContain(" ");
+
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "css", version: 1, text: css },
@@ -101,19 +104,25 @@ test("the source server handles LSP requests and document lifecycle over streams
       textDocument: { uri },
       position: { line: 3, character: 2 },
     });
+
     expect(hover.contents.value).toContain("Primary action.");
+
     const definition = await client.sendRequest<{ uri: string }>("textDocument/definition", {
       textDocument: { uri },
       position: { line: 3, character: 2 },
     });
+
     expect(definition.uri).toBe(uri);
+
     const tokens = await client.sendRequest<{ data: number[] }>(
       "textDocument/semanticTokens/full",
       {
         textDocument: { uri },
       },
     );
+
     expect(tokens.data.length).toBeGreaterThan(0);
+
     await checkHintsAndActions(client, uri);
 
     await waitForDiagnostics(diagnosticUris, 0);
@@ -129,7 +138,9 @@ test("the source server handles LSP requests and document lifecycle over streams
         position: { line: 3, character: 2 },
       },
     );
+
     expect(updated.contents.value).toContain("Updated action.");
+
     await waitForDiagnostics(diagnosticUris, diagnosticsBeforeChange);
     const diagnosticsBeforeRefresh = diagnosticUris.length;
     await client.sendNotification("textDocument/didSave", { textDocument: { uri } });
@@ -205,8 +216,10 @@ test("the source server applies workspace settings and registers watchers", asyn
       expect(watcherRegistrations.at(-1)).not.toContain("nested-only/**/*.scss");
     });
     const watcherRegistration = watcherRegistrations.at(-1);
+
     expect(watcherRegistration).toContain("components/**/*.vue");
     expect(watcherRegistration).toContain("**/cssdoc.json");
+
     addNestedConfig(dir);
     providerDiscovery = true;
     await client.sendNotification("workspace/didChangeConfiguration", { settings: null });
@@ -286,9 +299,11 @@ test.each(["untitled:card.css", "vscode-remote://ssh-remote+host/project/card.cs
         "textDocument/hover",
         { textDocument: { uri }, position: { line: 3, character: 2 } },
       );
+
       expect(hover.contents.kind).toBe("plaintext");
       expect(hover.contents.value).toContain("A card.");
       expect(hover.contents.value).toContain("Full-only remarks.");
+
       await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
       await client.sendRequest("shutdown");
     } finally {
@@ -341,12 +356,16 @@ test.each([
       "textDocument/hover",
       request,
     );
+
     expect(hover.contents.value).toContain(summary);
+
     const definition = await client.sendRequest<{ uri: string }>(
       "textDocument/definition",
       request,
     );
+
     expect(definition.uri).toBe(pathToFileURL(file).href);
+
     await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
     await client.sendRequest("shutdown");
   } finally {
@@ -386,14 +405,18 @@ test("the source server reports invalid config and stylesheet indexing errors", 
       expect(messages.some((message) => message.includes("cssdoc.json"))).toBe(true);
       expect(shown).toHaveLength(1);
     });
+
     expect(shown[0].type).toBe(1);
     expect(shown[0].message).toContain("partial settings");
     expect(shown[0].message).toContain("cssdoc.json");
+
     await client.sendNotification("workspace/didChangeWatchedFiles", {
       changes: [{ uri: pathToFileURL(config).href, type: 2 }],
     });
     await vi.waitFor(() => expect(loadFile).toHaveBeenCalledTimes(2));
+
     expect(shown).toHaveLength(1);
+
     writeFileSync(config, '{"configVersion": 1}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
       changes: [{ uri: pathToFileURL(config).href, type: 2 }],
@@ -604,7 +627,9 @@ test.each([true, false])(
         },
       });
       await vi.waitFor(() => expect(latest).toBeDefined());
+
       expect(latest?.diagnostics.some(({ code }) => code === "missing-summary")).toBe(false);
+
       await vi.waitFor(() => {
         expect(refreshes.includes("semantic")).toBe(refreshSupport);
         expect(refreshes.includes("inlay")).toBe(refreshSupport);

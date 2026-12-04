@@ -16,6 +16,7 @@ test.each([cssValueSites, cssValueSites020])(
 
 test("propagates unexpected assignment errors", () => {
   const failure = new Error("unexpected index failure");
+
   expect(() =>
     assignedValues(() => {
       throw failure;

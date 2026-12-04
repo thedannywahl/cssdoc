@@ -44,6 +44,7 @@ test("keeps the original source when writing the journal fails", () => {
     } catch (error) {
       caught = error;
     }
+
     expect(caught).toBeInstanceOf(MigrationStateError);
     expect(caught).toMatchObject({
       code: "journal-write-failed",
@@ -71,6 +72,7 @@ test("preserves the journal for recovery when writing the report fails", () => {
     } catch (error) {
       caught = error;
     }
+
     expect(caught).toBeInstanceOf(MigrationStateError);
     expect(caught).toMatchObject({
       code: "report-write-failed",
@@ -78,8 +80,10 @@ test("preserves the journal for recovery when writing the report fails", () => {
     });
     expect(existsSync(journal)).toBe(true);
     expect(readdirSync(root).some((name) => name.endsWith(".tmp"))).toBe(false);
+
     state.failTarget = "";
     const resumed = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
+
     expect(resumed.report.files.map((entry) => entry.path)).toEqual(["cssdoc.json"]);
     expect(existsSync(journal)).toBe(false);
   } finally {

@@ -57,6 +57,7 @@ test("activates the IPC client and formats CSS comments on document changes", as
   mocks.onChange.mockReturnValue(dispose);
   const context = extensionContext((path) => `/extension/${path}`);
   await activate(context);
+
   expect(mocks.start).toHaveBeenCalledWith();
   expect(mocks.appendLine).toHaveBeenCalledWith("Bundled CSS language server: 1.0.0-beta.1");
   expect(mocks.clients[0].args[2].run.module).toBe("/extension/dist/server.mjs");
@@ -73,8 +74,11 @@ test("activates the IPC client and formats CSS comments on document changes", as
   mocks.editors.push({ document, edit: (callback) => Promise.resolve(callback({ replace })) });
   const onChange = mocks.onChange.mock.calls[0][0];
   onChange({ document, contentChanges: [{ rangeOffset: 18, rangeLength: 0, text: "card" }] });
+
   expect(replace.mock.calls[0][1]).toContain("*/");
+
   deactivate();
+
   expect(mocks.stop).toHaveBeenCalledWith();
 });
 
@@ -91,6 +95,7 @@ test("ignores unsupported or invisible documents and leaves clean comments alone
   mocks.editors.push({ document, edit });
   document.getText = () => ".card { color: red; }";
   onChange({ document, contentChanges: [{ text: "\n" }] });
+
   expect(edit).not.toHaveBeenCalled();
 });
 
@@ -112,6 +117,7 @@ test("reports edit failures and permits later document changes", async () => {
       expect(log).toHaveBeenCalledWith("Could not format CSS doc comments:", error),
     );
     onChange({ document, contentChanges: [{ rangeOffset: 22, rangeLength: 0, text: "\n" }] });
+
     expect(edit).toHaveBeenCalledTimes(2);
   } finally {
     log.mockRestore();
@@ -121,6 +127,7 @@ test("reports edit failures and permits later document changes", async () => {
 test("rejects a manifest without the bundled server version", async () => {
   const context = extensionContext();
   context.extension.packageJSON = {};
+
   await expect(activate(context)).rejects.toThrow(
     "Missing bundled CSS language server version in the extension manifest",
   );

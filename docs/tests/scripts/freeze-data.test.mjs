@@ -53,6 +53,7 @@ test("freezes new nested loaders once across concurrent pages and preserves pros
       expect(result).toContain('../snapshot/nested/example"');
       expect(result).toContain("`.vitepress/data/example`");
     }
+
     expect(readFileSync(join(output, "snapshot/nested/example.ts"), "utf8")).toBe(
       'export const data = {"count":1};\n',
     );
@@ -84,6 +85,7 @@ test("propagates loader failures and rejects non-serializable results", async ()
         join(root, "release/guide.md"),
         `<script setup>\nimport { data } from "./.vitepress/data/${name}.data";\n</script>`,
       );
+
     await expect(freeze("failure")).rejects.toThrow("loader failed");
     await expect(freeze("invalid")).rejects.toThrow("non-serializable");
     await expect(
@@ -165,6 +167,7 @@ test("passes loaders the files matching their watch globs, resolved like VitePre
           .slice(0, -1),
       );
     const posix = (file) => join(sources, file).split("\\").join("/");
+
     expect(frozen("many")).toEqual(["a.css", "b.css", "nested/c.css"].map((file) => posix(file)));
     expect(frozen("one")).toEqual([posix("notes.txt")]);
     expect(frozen("none")).toEqual([]);
@@ -177,6 +180,7 @@ test("rejects loader globOptions it can't reproduce", async () => {
       join(root, ".vitepress/data/custom.data.ts"),
       'export default { watch: "*.ts", options: { globOptions: { dot: true } }, load: () => 1 };',
     );
+
     await expect(
       freezer.freeze(
         join(root, "page.md"),
@@ -205,13 +209,16 @@ test("keeps script blocks inside blockquotes and list items", async () => {
       "  </script>",
     ].join("\n");
     const frozen = await freezer.freeze(join(root, "page.md"), join(root, "page.md"), page);
+
     expect(frozen).toBe(
       page.replaceAll('"./.vitepress/data/value.data"', '"./release/snapshot/value"'),
     );
+
     const containers = (source) =>
       renderer
         .parse(source, { path: join(root, "page.md") })
         .map((token) => `${token.type}:${token.level}`);
+
     expect(containers(frozen)).toEqual(containers(page));
   });
 });
@@ -224,6 +231,7 @@ test("rejects theme aliases, live globs, and live imports in copied modules", as
         join(root, "release/guide/page.md"),
         `<script setup>\n${script}\n</script>`,
       );
+
     await expect(page('import Layout from "@theme/Layout.vue";')).rejects.toThrow(
       "Unresolved live import: @theme/Layout.vue",
     );
@@ -244,6 +252,7 @@ test("rejects theme aliases, live globs, and live imports in copied modules", as
 
     const module = (name, content) =>
       freezer.freezeModule(join(root, "next", name), join(root, "release", name), content);
+
     await expect(
       module(
         "guide/Example.vue",
@@ -277,6 +286,7 @@ test("freezes loader imports in copied Vue components", async () => {
       join(root, "release/guide/Example.vue"),
       source,
     );
+
     expect(frozen).toBe(
       source.replaceAll('"../../.vitepress/data/value.data"', '"../snapshot/value"'),
     );

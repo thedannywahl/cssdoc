@@ -179,6 +179,7 @@ test("compileCustomMediaDeclarations: resolver overrides absorbed inline declara
 
 test("@structure parses nested CSS into a tree, and toMermaid renders it", () => {
   const tree = parseStructure(".tabs {\n  .list {\n    .tab {}\n  }\n  .panel {}\n}", parsePostcss);
+
   expect(tree).toEqual([
     {
       selector: ".tabs",
@@ -188,7 +189,9 @@ test("@structure parses nested CSS into a tree, and toMermaid renders it", () =>
       ],
     },
   ]);
+
   const mermaid = toMermaid(tree);
+
   expect(mermaid.startsWith("flowchart TD")).toBe(true);
   expect(mermaid).toContain(`n0[".tabs"]:::cssdoc-root`); // root → rectangle
   expect(mermaid).toContain(`n1(".list"):::cssdoc-part`); // part → rounded
@@ -207,6 +210,7 @@ test("toMermaid shapes/classes each node by kind, with cardinality on the edge",
     resolveComponent: (c) =>
       c === "close-button" ? { name: "close-button", href: "/api/css/close-button.md" } : undefined,
   });
+
   // Slots → parallelogram, ‹content› / ‹content: name›.
   expect(mermaid).toContain(`[/"‹content›"/]:::cssdoc-slot`);
   expect(mermaid).toContain(`[/"‹content: icon›"/]:::cssdoc-slot`);
@@ -228,6 +232,7 @@ test.each([
   ["slot[name=\"icon']", "‹content: icon›"],
 ])("toMermaid classifies %s as a slot", (selector, label) => {
   const mermaid = toMermaid([{ selector, children: [] }]);
+
   expect(mermaid).toContain(`[/"${label}"/]:::cssdoc-slot`);
 });
 
@@ -238,6 +243,7 @@ test("toMermaid renders a co-located node as a component node with a compound la
     resolveComponent: (c) =>
       c === "pfx-card" ? { name: "card", href: "/api/card.md" } : undefined,
   });
+
   expect(mermaid).toContain(".tabs-list + card");
   expect(mermaid).toContain("cssdoc-component");
   expect(mermaid).toMatch(/click n\d+ "\/api\/card\.md"/u);
@@ -250,6 +256,7 @@ test("toMermaid renders @component refs as component nodes with cardinality", ()
     resolveComponent: (c) =>
       c === "close-button" ? { name: "close-button", href: "/api/close-button.md" } : undefined,
   });
+
   expect(mermaid).toContain(`(["close-button"]):::cssdoc-component`);
   expect(mermaid).toMatch(/n0 -\.->\|0\.\.1\| n\d+/u);
   expect(mermaid).toMatch(/click n\d+ "\/api\/close-button\.md"/u);
@@ -269,6 +276,7 @@ test("toMermaid renders a comma-separated alternation slot as every resolved sib
           ? { name: "row-header", href: "/api/row-header.md" }
           : undefined,
   });
+
   // Both alternatives resolve and are joined; the shared cardinality rides the edge as usual.
   expect(mermaid).toContain(`(["col-header | row-header"]):::cssdoc-component`);
   expect(mermaid).toMatch(/-->\|1\.\.n\| n\d+/u);
@@ -283,6 +291,7 @@ test("@structure cardinality pseudos (full + `:opt`/`:more` shorthands) parse an
   );
   const [alert] = tree;
   const card = Object.fromEntries(alert.children.map((c) => [c.selector, c.cardinality]));
+
   expect(card).toEqual({
     slot: undefined, // no marker → required (present when used)
     ".close-button": "optional",
@@ -301,6 +310,7 @@ test("@structure bounded `:max-<n>` and chained `:one-or-more:max-<n>` cardinali
   );
   const [group] = tree;
   const card = Object.fromEntries(group.children.map((c) => [c.selector, c.cardinality]));
+
   expect(card).toEqual({
     button: "max-2",
     ".item": "one-or-more-max-3",
@@ -315,9 +325,11 @@ test("cardinality captures preserve numeric spelling and reject invalid bounds",
   );
   expect(cardinalityFromMatch({ max: "2px", oomMax: undefined, kw: undefined })).toBeUndefined();
   expect(cardinalityFromMatch({ oomMax: "-2", max: undefined, kw: undefined })).toBeUndefined();
+
   const renamed = { renamedMax: "2", oomMax: undefined, kw: undefined };
   // @ts-expect-error A renamed capture can't satisfy the helper's closed group contract.
   const invalid = cardinalityFromMatch(renamed);
+
   expect(invalid).toBeUndefined();
 });
 
@@ -334,6 +346,7 @@ test("@structure bounded cardinality also parses on `@component` at-rule refs", 
       ".button-group {}",
     ].join("\n"),
   );
+
   expect(entry.structure).toEqual([
     {
       selector: ".button-group",
@@ -363,6 +376,7 @@ test.each([
       ],
     },
   ];
+
   expect(explicit).toEqual(expected);
 });
 
@@ -408,8 +422,11 @@ test("@structure a nested `@variant` group is a local choice between alternative
     ].join("\n"),
   );
   const [root] = entry.structure!;
+
   expect(root.children).toHaveLength(2);
+
   const [slot, variantGroup] = root.children;
+
   expect(slot).toEqual({ selector: "slot", children: [] });
   expect(variantGroup.selector).toBe("");
   expect(variantGroup.children).toEqual([]);
@@ -452,6 +469,7 @@ test("@structure a nested `@variant` group renders as a nested subgraph in Merma
     ].join("\n"),
   );
   const mermaid = toMermaid(entry.structure!);
+
   expect(mermaid).toContain(`subgraph sg2 ["single"]`);
   expect(mermaid).toContain(`subgraph sg4 ["group"]`);
   expect(mermaid).toContain(`[".action (0..1)"]:::cssdoc-root`);
@@ -463,14 +481,17 @@ test("@structure captures an optional leading description without disturbing the
     `/**\n * @component tabs - Tabs.\n` +
       ` * @structure How the parts nest.\n * .tabs {\n *   .panel {}\n * }\n */\n.tabs {}`,
   );
+
   expect(withDesc.structureDescription).toBe("How the parts nest.");
   expect(withDesc.structure).toEqual([
     { selector: ".tabs", children: [{ selector: ".panel", children: [] }] },
   ]);
+
   // A body that opens with a selector has no description.
   const [noDesc] = parseCssDocs(
     `/**\n * @component tabs - Tabs.\n * @structure\n * .tabs {\n *   .panel {}\n * }\n */\n.tabs {}`,
   );
+
   expect(noDesc.structureDescription).toBeUndefined();
   expect(noDesc.structure).toHaveLength(1);
 });
@@ -483,6 +504,7 @@ test.each([".tabs", "#tabs", ":host", "[data-tabs]", "*", "&", "> .tabs", "+ .ta
       new CssDocConfiguration(),
       parsePostcss,
     );
+
     expect(doc.structureDescription).toBeUndefined();
     expect(doc.structure).toEqual([{ selector, children: [] }]);
   },
@@ -491,6 +513,7 @@ test.each([".tabs", "#tabs", ":host", "[data-tabs]", "*", "&", "> .tabs", "+ .ta
 test("@structure keeps compound selectors verbatim and never throws on a malformed body", () => {
   // A compound node — `:has()`/`:is()`/`:not()` express relationships between parts.
   const compound = parseStructure(".tabs {\n  .list:has(.tab) {}\n}", parsePostcss);
+
   expect(compound).toEqual([
     {
       selector: ".tabs",
@@ -505,34 +528,42 @@ test("@structure keeps compound selectors verbatim and never throws on a malform
 
 test("@structure :is(.<class>) extracts a co-located component class from the selector", () => {
   const basic = parseStructure(".tabs-list:is(.pfx-card) {}", parsePostcss);
+
   expect(basic).toEqual([{ selector: ".tabs-list", colocated: ".pfx-card", children: [] }]);
 
   // Both orderings of cardinality + co-location produce the same result.
   const cardFirst = parseStructure(".tabs-list:optional:is(.pfx-card) {}", parsePostcss);
+
   expect(cardFirst).toEqual([
     { selector: ".tabs-list", cardinality: "optional", colocated: ".pfx-card", children: [] },
   ]);
+
   const colocFirst = parseStructure(".tabs-list:is(.pfx-card):optional {}", parsePostcss);
+
   expect(colocFirst).toEqual([
     { selector: ".tabs-list", cardinality: "optional", colocated: ".pfx-card", children: [] },
   ]);
 
   // Element selector.
   const elem = parseStructure("button:one-or-more:is(.pfx-button) {}", parsePostcss);
+
   expect(elem).toEqual([
     { selector: "button", cardinality: "one-or-more", colocated: ".pfx-button", children: [] },
   ]);
 
   // Bare element type in :is() (co-locating an element-typed component).
   const elemType = parseStructure(".wrapper:is(nav) {}", parsePostcss);
+
   expect(elemType).toEqual([{ selector: ".wrapper", colocated: "nav", children: [] }]);
 
   // ID selector in :is().
   const id = parseStructure(".wrapper:is(#dialog) {}", parsePostcss);
+
   expect(id).toEqual([{ selector: ".wrapper", colocated: "#dialog", children: [] }]);
 
   // Attribute selector in :is().
   const attr = parseStructure('.wrapper:is([data-role="card"]) {}', parsePostcss);
+
   expect(attr).toEqual([{ selector: ".wrapper", colocated: '[data-role="card"]', children: [] }]);
 
   // Complex compound: attribute + class + co-location + cardinality.
@@ -540,6 +571,7 @@ test("@structure :is(.<class>) extracts a co-located component class from the se
     'slot[name="trailing"].trailing-content:is(.pfx-card):optional {}',
     parsePostcss,
   );
+
   expect(complex).toEqual([
     {
       selector: 'slot[name="trailing"].trailing-content',
@@ -551,6 +583,7 @@ test("@structure :is(.<class>) extracts a co-located component class from the se
 
   // Multi-selector :is() is NOT treated as co-location — stays verbatim, no colocated set.
   const multi = parseStructure(".foo:is(.a, .b) {}", parsePostcss);
+
   expect(multi[0].selector).toBe(".foo:is(.a, .b)");
   expect(multi[0].colocated).toBeUndefined();
 });
@@ -562,6 +595,7 @@ test("prose tags surface on the entry, including stage and visibility", () => {
       ` * @stage beta\n */\n` +
       `.switch { display: inline-flex; }`,
   );
+
   expect(entry.prose?.find((body) => body.text === "A longer explanation.")).toBeDefined();
   expect(entry.since).toBe("2.1.0");
   expect(entry.group).toBe("Forms");
@@ -576,6 +610,7 @@ test("legacy release-stage and visibility flags are ignored", () => {
   const [entry] = parseCssDocs(
     `/**\n * @component legacy\n * @alpha\n * @beta\n * @experimental\n * @stable\n * @internal\n * @public\n */\n.legacy {}`,
   );
+
   expect(entry.releaseStage).toBeUndefined();
   expect(entry.visibility).toBeUndefined();
 });
@@ -597,6 +632,7 @@ test("multiline @remarks and accessibility remarks preserve newlines through the
       ".wrapper {}",
     ].join("\n"),
   );
+
   expect(entry.prose?.find((body) => body.text.startsWith("✅ Use when:"))?.text).toBe(
     "✅ Use when:\n- Building a full product page\n- The page uses GlobalNav",
   );
@@ -611,6 +647,7 @@ test("shadow parts and pseudo-class states are captured distinctly from class pa
       `.switch {}\n@scope (.switch) { :scope .track {} }\n` +
       `.switch::part(thumb) {}\n.switch:disabled {}\n.switch:state(on) {}`,
   );
+
   // Class-based `@part` → parts; shadow `@csspart` / `::part()` → shadowParts (no longer aliased).
   expect(sw.parts.map((p) => p.name)).toEqual(["track"]);
   expect(sw.shadowParts.map((p) => p.name)).toEqual(["thumb"]);
@@ -628,11 +665,14 @@ test("attribute-reflected cssstate is derived from CSS and merges with authored 
       `.col-header[data-testid="x"] { outline: none; }`,
   );
   const asc = entry.states.find((s) => s.name === "aria-sort=ascending");
+
   expect(asc?.kind).toBe("attribute");
   expect(asc?.selector).toBe('[aria-sort="ascending"]');
   expect(asc?.description).toBe("Column sorted ascending.");
+
   // Derived purely from CSS (no authored tag) still becomes a documented state.
   const desc = entry.states.find((s) => s.name === "aria-sort=descending");
+
   expect(desc?.kind).toBe("attribute");
   expect(desc?.description).toBeUndefined();
   // Not on the ARIA/data-state allow-list — not auto-derived as a state.
@@ -649,6 +689,7 @@ test("CSSOM at-rule surfaces are AST-derived (function, keyframes, layer, media,
       `.spinner:state(paused) { animation-play-state: paused; }`,
   );
   const fn = entry.functions.find((f) => f.name === "--spin")!;
+
   expect(fn.parameters).toEqual(["--turns"]);
   expect(fn.result).toBe("<angle>");
   expect(fn.description).toBe("Rotation helper.");
@@ -669,6 +710,7 @@ test("CSS scope occurrences are exposed separately from conditions", () => {
       `@scope { .card {} }\n` +
       `@scope (.empty) { @keyframes fade { from { opacity: 0; } } }`,
   );
+
   expect(entry.scopes.map(({ prelude }) => prelude)).toEqual(["(.card)", "(.inner)", ""]);
   expect(entry.conditions).toEqual([]);
 });
@@ -682,6 +724,7 @@ test("condition prose matches equivalent CSS preludes, including named container
       `@container sidebar (width > 30rem) { .card {} }\n` +
       `@supports (display: grid) { .card {} }`,
   );
+
   expect(entry.conditions.map(({ type, description }) => [type, description])).toEqual([
     ["media", "Wide."],
     ["container", "Sidebar."],
@@ -696,6 +739,7 @@ test("condition prose is withheld for duplicate and indeterminate occurrences", 
       `@media (width:40rem) { .card {} }\n@media (width:40rem) { .card {} }\n` +
       `@supports (display: GRID) { .card {} }`,
   );
+
   expect(entry.conditions.every((condition) => condition.description === undefined)).toBe(true);
 });
 
@@ -704,6 +748,7 @@ test("@scope tags add prose to one matching AST occurrence", () => {
     `/**\n * @component card\n * @scope (.card) — Rules scoped to this card.\n */\n` +
       `@scope (.card) { .card {} }`,
   );
+
   expect(entry.scopes).toEqual([{ prelude: "(.card)", description: "Rules scoped to this card." }]);
 });
 
@@ -711,6 +756,7 @@ test("@scope tags do not create scope entries without CSS", () => {
   const [entry] = parseCssDocs(
     `/**\n * @component card\n * @scope (.card) — Rules scoped to this card.\n */\n.card {}`,
   );
+
   expect(entry.scopes).toEqual([]);
 });
 
@@ -719,6 +765,7 @@ test("@scope prose matches equivalent CSS preludes without selecting ambiguous o
     `/**\n * @component card\n * @scope (.card) to (.content) - Card scope.\n */\n` +
       `@scope ( .card )  to ( .content ) { .card {} }`,
   );
+
   expect(entry.scopes).toEqual([
     { prelude: "( .card )  to ( .content )", description: "Card scope." },
   ]);
@@ -727,6 +774,7 @@ test("@scope prose matches equivalent CSS preludes without selecting ambiguous o
     `/**\n * @component card\n * @scope (.card) - Card scope.\n */\n` +
       `@scope (.card) { .card {} }\n@scope ( .card ) { .card {} }`,
   );
+
   expect(ambiguous.scopes).toHaveLength(2);
   expect(ambiguous.scopes.every((scope) => scope.description === undefined)).toBe(true);
 });
@@ -736,6 +784,7 @@ test("authored at-rule surface descriptions do not create CSSOM entries", () => 
     `/**\n * @component spinner\n * @function --missing — Missing function.\n` +
       ` * @keyframes missing — Missing animation.\n * @layer missing — Missing layer.\n */\n.spinner {}`,
   );
+
   expect(entry.functions).toEqual([]);
   expect(entry.animations).toEqual([]);
   expect(entry.layers).toEqual([]);
@@ -745,6 +794,7 @@ test("authored condition descriptions do not create CSS condition entries", () =
   const [entry] = parseCssDocs(
     `/**\n * @component card\n * @media (width > 30rem) — Wide layout.\n */\n.card {}`,
   );
+
   expect(entry.conditions).toEqual([]);
 });
 
@@ -771,6 +821,7 @@ test("custom block tags do not resolve inherited dispatch-table properties", () 
     "/**\n * @component chip\n * @constructor First.\n * @constructor Second.\n */\n.chip {}",
     { configuration },
   );
+
   expect(entry.customBlocks).toEqual({ constructor: ["First.", "Second."] });
 });
 
@@ -782,6 +833,7 @@ test("setSupportForTag(false) disables a standard tag", () => {
     `/**\n * @component note\n * @deprecated - Ignored now.\n */\n.note { color: red; }`,
     { configuration },
   );
+
   expect(entry.deprecated).toBeUndefined();
 });
 
@@ -793,6 +845,7 @@ test("a record tag added via configuration opens a record", () => {
   const [entry] = parseCssDocs(`/**\n * @pattern card\n */\n.card { display: block; }`, {
     configuration,
   });
+
   expect(entry?.name).toBe("card");
   expect(entry?.kind).toBe("component");
 });
@@ -808,6 +861,7 @@ test("only /** doc comments open records — a plain comment mentioning @compone
     ".button--secondary { color: blue; }",
   ].join("\n");
   const entries = parseCssDocs(css);
+
   expect(entries.map((e) => e.name)).toEqual(["button"]);
   // The button record still owns its modifier, even though a plain comment sits between the rules.
   expect(entries[0]?.modifiers.map((m) => m.name)).toContain("button--secondary");
@@ -825,6 +879,7 @@ test("@token annotates AST-discovered tokens without adding unconsumed names", (
   const [card] = parseCssDocs(css);
   const consumed = card.cssPropertiesConsumed;
   const byName = new Map(consumed.map((t) => [t.name, t.description]));
+
   // AST-discovered var() tokens are present; the authored one carries its description.
   expect(byName.get("--color-bg")).toBe("The surface background.");
   // A var() token with no @token prose is present without a description.
@@ -841,6 +896,7 @@ test("@token keeps the first nonempty description", () => {
  * @token --color-bg — Later description.
  */
 .card { background: var(--color-bg); }`);
+
   expect(card.cssPropertiesConsumed.find(({ name }) => name === "--color-bg")?.description).toBe(
     "First description.",
   );
@@ -876,6 +932,7 @@ test("usage and compatibility remarks and @related retain their content", () => 
     ".card { color: red; }",
   ].join("\n");
   const [card] = parseCssDocs(css);
+
   expect(card.prose?.find((body) => body.remarkKind === "usage")?.text).toBe(
     "Include the sheet, then apply the class.",
   );
@@ -901,6 +958,7 @@ test("repeated child membership claims retain conflicts and coalesce identical r
  * @memberOf two, parents
  */ .invalid {}`);
   const child = entries.find((entry) => entry.name === "child.item");
+
   expect(child?.memberOf).toBeUndefined();
   expect(child?.memberOfDeclarations).toEqual([
     { component: "parent", private: false },
@@ -917,14 +975,17 @@ test("@memberOf parses the bare and restricted forms", () => {
   const [cell] = parseCssDocs(
     `/**\n * @component table-cell\n * @memberOf table\n */\n.table-cell {}`,
   );
+
   expect(cell.memberOf).toEqual({ component: "table", private: false });
 
   const [item] = parseCssDocs(
     `/**\n * @component side-nav-bar-item\n * @memberOf side-nav-bar {@restricted}\n */\n.side-nav-bar-item {}`,
   );
+
   expect(item.memberOf).toEqual({ component: "side-nav-bar", private: true });
 
   const [plain] = parseCssDocs(`/**\n * @component alert\n */\n.alert {}`);
+
   expect(plain.memberOf).toBeUndefined();
 });
 
@@ -932,6 +993,7 @@ test("@member declares multiple parent-side members in one list", () => {
   const [tabs] = parseCssDocs(
     `/**\n * @component tabs\n * @member tab, panel, item\n */\n.tabs {}`,
   );
+
   expect(tabs.members).toEqual(["tab", "panel", "item"]);
   expect(tabs.memberDeclarations).toEqual([
     { name: "tab", private: false },
@@ -940,11 +1002,13 @@ test("@member declares multiple parent-side members in one list", () => {
   ]);
 
   const [plain] = parseCssDocs(`/**\n * @component alert\n */\n.alert {}`);
+
   expect(plain.members).toBeUndefined();
 });
 
 test("legacy @members input no longer creates membership in the 1.0 parser", () => {
   const [tabs] = parseCssDocs(`/**\n * @component tabs\n * @members tab, panel\n */\n.tabs {}`);
+
   expect(tabs.members).toBeUndefined();
   expect(tabs.memberDeclarations).toBeUndefined();
 });
@@ -953,6 +1017,7 @@ test("positional private no longer restricts membership in the 1.0 parser", () =
   const [tabs, panel] = parseCssDocs(
     `/**\n * @component tabs\n * @member panel private\n */\n.tabs {}\n/**\n * @component panel\n * @memberOf tabs private\n */\n.panel {}`,
   );
+
   expect(tabs.members).toBeUndefined();
   expect(panel.memberOf).toBeUndefined();
 });
@@ -961,6 +1026,7 @@ test("@member appends repeatable parent-side member declarations with explicit r
   const [tabs] = parseCssDocs(
     `/**\n * @component tabs\n * @member tab\n * @member panel {@restricted}\n */\n.tabs {}`,
   );
+
   expect(tabs.members).toEqual(["tab", "panel"]);
   expect(tabs.memberDeclarations).toEqual([
     { name: "tab", private: false },
@@ -972,6 +1038,7 @@ test("@member lists and @restricted preserve the membership constraint", () => {
   const [tabs] = parseCssDocs(
     `/**\n * @component tabs\n * @member tab, panel {@restricted}\n */\n.tabs {}`,
   );
+
   expect(tabs.memberDeclarations).toEqual([
     { name: "tab", private: true },
     { name: "panel", private: true },
@@ -980,6 +1047,7 @@ test("@member lists and @restricted preserve the membership constraint", () => {
   const [item] = parseCssDocs(
     `/**\n * @component tab\n * @memberOf tabs {@restricted}\n */\n.tab {}`,
   );
+
   expect(item.memberOf).toEqual({ component: "tabs", private: true });
 });
 
@@ -987,6 +1055,7 @@ test("repeated @member lists retain each claim while deduplicating member names"
   const [tabs] = parseCssDocs(
     `/**\n * @component tabs\n * @member tab, panel\n * @member panel {@restricted}\n * @member item\n */\n.tabs {}`,
   );
+
   expect(tabs.members).toEqual(["tab", "panel", "item"]);
   expect(tabs.memberDeclarations).toEqual([
     { name: "tab", private: false },
@@ -998,15 +1067,18 @@ test("repeated @member lists retain each claim while deduplicating member names"
 
 test("dotted names do not synthesize authored @memberOf declarations", () => {
   const [item] = parseCssDocs(`/**\n * @component foo.bar\n */\n.bar {}`);
+
   expect(item.memberOf).toBeUndefined();
 
   const [nested] = parseCssDocs(`/**\n * @component a.b.c\n */\n.c {}`);
+
   expect(nested.memberOf).toBeUndefined();
 
   // An explicit @memberOf still wins over the inference.
   const [explicit] = parseCssDocs(
     `/**\n * @component foo.bar\n * @memberOf other {@restricted}\n */\n.bar {}`,
   );
+
   expect(explicit.memberOf).toEqual({ component: "other", private: true });
 });
 
@@ -1024,15 +1096,18 @@ test("issue #30: a memberOf record scoped under its parent's @scope doesn't flag
     "}",
   ].join("\n");
   const [item] = parseCssDocs(css);
+
   expect(item.parts.map((p) => p.name)).not.toContain("item");
 });
 
 test("entry.source records line/column, and file when fileName is supplied", () => {
   const css = ["", "/**", " * @component card", " */", ".card { color: red; }"].join("\n");
   const [withFile] = parseCssDocs(css, { fileName: "cards.css" });
+
   expect(withFile.source).toEqual({ file: "cards.css", line: 2, column: 1 });
 
   const [withoutFile] = parseCssDocs(css);
+
   expect(withoutFile.source?.file).toBeUndefined();
   expect(withoutFile.source?.line).toBe(2);
 });
@@ -1049,6 +1124,7 @@ test("multi-line tag descriptions: @modifier with wrapped description", () => {
   ].join("\n");
   const [circle] = parseCssDocs(src);
   const modifier = circle.modifiers.find((m) => m.name === "-should-animate");
+
   expect(modifier?.description).toBe("Toggled by JS\n  while the ring's growth animation runs.");
   expect(modifier?.interaction).toBe(true);
 });
@@ -1065,6 +1141,7 @@ test("multi-line tag descriptions: @part with wrapped description", () => {
   ].join("\n");
   const [widget] = parseCssDocs(src);
   const part = widget.parts.find((p) => p.name === "data-slot");
+
   expect(part?.description).toBe(
     "The main content area.\n  Supports nested components and complex layouts.",
   );
@@ -1081,6 +1158,7 @@ test("multi-line tag descriptions: @property with wrapped description", () => {
   ].join("\n");
   const [banner] = parseCssDocs(src);
   const prop = banner.cssPropertiesDeclared.find((p) => p.name === "--banner-bg");
+
   expect(prop?.description).toBe(
     "Background color for the banner.\n  Accepts any valid CSS color value.",
   );
@@ -1098,6 +1176,7 @@ test("multi-line tag descriptions: @cssstate with wrapped description", () => {
   ].join("\n");
   const [button] = parseCssDocs(src);
   const state = button.states.find((s) => s.name === "disabled");
+
   expect(state?.description).toBe("The button is disabled and\n  cannot be interacted with.");
 });
 
@@ -1112,6 +1191,7 @@ test("multi-line tag descriptions: @csspart with wrapped description", () => {
   ].join("\n");
   const [widget] = parseCssDocs(src);
   const part = widget.shadowParts.find((p) => p.name === "handle");
+
   expect(part?.description).toBe(
     "The drag handle, exposing the full\n  surface area for user interaction.",
   );
@@ -1129,6 +1209,7 @@ test("multi-line tag descriptions: preserve Markdown list structure in @remarks"
     ".wrapper {}",
   ].join("\n");
   const [wrapper] = parseCssDocs(src);
+
   expect(wrapper.remarks).toBe(
     "✅ Use when:\n- Building a full product page\n- The page uses GlobalNav",
   );
@@ -1148,6 +1229,7 @@ test("multi-line accessibility remarks preserve Markdown paragraph structure", (
   ].join("\n");
   const [button] = parseCssDocs(src);
   const accessibility = button.prose?.find((body) => body.remarkKind === "a11y")?.text;
+
   expect(accessibility).toContain("\n- Use aria-label");
   expect(accessibility).toContain("\n- Ensure sufficient");
 });
@@ -1164,6 +1246,7 @@ test("multi-line tag descriptions: preserve authored indentation in continuation
   ].join("\n");
   const [button] = parseCssDocs(src);
   const mod = button.modifiers.find((m) => m.name === "-large");
+
   expect(mod?.description).toBe(
     "Makes the button large.\n           Great for call-to-action sections.",
   );
@@ -1182,8 +1265,11 @@ test("multi-line tag descriptions: single-line tags remain unchanged", () => {
   ].join("\n");
   const [widget] = parseCssDocs(src);
   const modifier = widget.modifiers.find((m) => m.name === "-compact");
+
   expect(modifier?.description).toBe("A single-line description with no wrapping.");
+
   const part = widget.parts.find((p) => p.name === "header");
+
   expect(part?.description).toBe("Also a single line.");
 });
 
@@ -1201,6 +1287,7 @@ test("multi-line tag descriptions: preserve blank continuation lines", () => {
   ].join("\n");
   const [widget] = parseCssDocs(src);
   const mod = widget.modifiers.find((m) => m.name === "-test");
+
   expect(mod?.description).toBe("First line.\n  \n  Second line.");
 });
 
@@ -1217,6 +1304,7 @@ test("multi-line tag descriptions: numbered and header structures are preserved"
     ".steps {}",
   ].join("\n");
   const [steps] = parseCssDocs(src);
+
   expect(steps.remarks).toContain("1. Click");
   expect(steps.remarks).toContain("2. Wait");
   expect(steps.remarks).toContain("3. Proceed");
@@ -1225,6 +1313,7 @@ test("multi-line tag descriptions: numbered and header structures are preserved"
 test("multi-line descriptions preserve heading prefixes only with one to six hashes and whitespace", () => {
   const remarks = (heading: string) =>
     parseDocComment(`/**\n * @remarks Intro\n * ${heading}\n * More text\n */`).remarks;
+
   expect(remarks("# Title")).toBe("Intro\n# Title\nMore text");
   expect(remarks("###### Title")).toBe("Intro\n###### Title\nMore text");
   expect(remarks("####### Title")).toBe("Intro\n####### Title\nMore text");
@@ -1237,5 +1326,6 @@ test("multi-line descriptions preserve authored Markdown structure", () => {
   for (const marker of ["- ", "* ", "+ ", "> ", "12.\t", "Version 1. "]) {
     expect(remarks(`${marker}item`)).toBe(`Intro\n${marker}item\nTail`);
   }
+
   expect(remarks("1) item")).toBe("Intro\n1) item\nTail");
 });

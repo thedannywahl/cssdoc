@@ -23,13 +23,16 @@ test("writes each old guide route for new-layout versions without changing old r
     for (const [oldName, destination] of Object.entries(guideRedirects)) {
       for (const prefix of ["", "1.0"]) {
         const content = readFileSync(join(output, prefix, "guide", `${oldName}.html`), "utf8");
+
         expect(content).toContain(`url=/docs/1.0${destination}`);
         expect(content).toContain(
           `rel="canonical" href="https://cssdoc.dev/docs/1.0${destination}"`,
         );
       }
+
       expect(existsSync(join(output, "0.20/guide", `${oldName}.html`))).toBe(false);
     }
+
     expect(() => writeGuideRedirects(output, "/", [{ key: "1.0", source, latest: true }])).toThrow(
       "Refusing to overwrite documentation page",
     );
@@ -46,6 +49,7 @@ test("doesn't redirect an archived playground after its page is removed", () => 
     mkdirSync(join(source, "guide/write"), { recursive: true });
     writeFileSync(join(source, "guide/write/authoring.md"), "# Authoring");
     writeGuideRedirects(output, "/", [{ key: "1.0", source, latest: false }]);
+
     expect(existsSync(join(output, "1.0/guide/authoring.html"))).toBe(true);
     expect(existsSync(join(output, "1.0/guide/playground.html"))).toBe(false);
   } finally {

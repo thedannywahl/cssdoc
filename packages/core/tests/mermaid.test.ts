@@ -48,6 +48,7 @@ test("renders roots, linked references, colocated nodes, slots, and unresolved p
         })[name],
     },
   );
+
   expect(diagram).toContain("flowchart LR");
   expect(diagram).toContain('.card + Shell (0..1)"]:::cssdoc-root');
   expect(diagram).toContain('(["Badge:compact"]):::cssdoc-component');
@@ -62,6 +63,7 @@ test("renders roots, linked references, colocated nodes, slots, and unresolved p
 test("renders empty and nested variant groups with escaped labels", () => {
   expect(toMermaid([])).toBe("");
   expect(toMermaidVariants([{ name: "empty", nodes: [] }])).toBe("");
+
   const diagram = toMermaid([
     {
       selector: ".parent",
@@ -77,6 +79,7 @@ test("renders empty and nested variant groups with escaped labels", () => {
       ],
     },
   ]);
+
   expect(diagram).toContain('["Variant 1"]');
   expect(diagram).toContain('["Other &quot;choice&quot;"]');
   expect(diagram).toContain(".first&quot;choice");

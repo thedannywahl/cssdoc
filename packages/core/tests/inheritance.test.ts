@@ -19,6 +19,7 @@ test("inherits descriptions only for uniquely matching canonical surfaces", () =
   base.conditions = [{ type: "media", query: "(min-width: 20rem)", description: "Wide." }];
   child.conditions = [{ type: "media", query: "( min-width : 20rem )" }];
   const merged = mergeInheritedEntry(child, base, new CssDocConfiguration());
+
   expect(merged.parts).toMatchObject([
     { name: "label", description: "Label prose.", inheritedDescription: { name: "base" } },
     { name: "local", description: "Local prose." },
@@ -26,7 +27,9 @@ test("inherits descriptions only for uniquely matching canonical surfaces", () =
   expect(merged.cssPropertiesDeclared[0].description).toBe("Color prose.");
   expect(merged.conditions[0].description).toBe("Wide.");
   expect(child.parts[0].description).toBeUndefined();
+
   child.parts.push({ name: "label" });
+
   expect(
     mergeInheritedEntry(child, base, new CssDocConfiguration()).parts[0].description,
   ).toBeUndefined();
@@ -43,6 +46,7 @@ test("inherits authored prose without creating child CSS surfaces", () => {
  */ .child {}
 .child .label {}`);
   const child = entries.find((item) => item.name === "child")!;
+
   expect(child.parts).toContainEqual(
     expect.objectContaining({ name: "label", description: "Label description." }),
   );
@@ -57,6 +61,7 @@ test("inherited surface descriptions retain privacy through transitive inheritan
   leaf.slots = [{ name: "label" }];
   const config = new CssDocConfiguration();
   const inherited = mergeInheritedEntry(leaf, mergeInheritedEntry(middle, base, config), config);
+
   expect(inherited.slots[0]).toMatchObject({
     description: "Secret surface.",
     inheritedDescription: { name: "base", private: true },
@@ -72,6 +77,7 @@ test("inherited surface descriptions preserve an explicit private prose marker",
   base.slots = [{ name: "label", description: "Secret label." }];
   child.slots = [{ name: "label" }];
   const merged = mergeInheritedEntry(child, base, new CssDocConfiguration());
+
   expect(merged.slots[0]).toMatchObject({
     description: "Secret label.",
     inheritedDescription: { private: true },
@@ -88,6 +94,7 @@ test("inherited surface prose follows its matching subject, not a shared descrip
 /** @component child */ .child {}`);
   child.slots = [{ name: "visible" }];
   const merged = mergeInheritedEntry(child, base, new CssDocConfiguration());
+
   expect(merged.slots[0].description).toBe("Shared description.");
   expect(projectPublicEntry(merged).slots[0].description).toBe("Shared description.");
   expect(
@@ -106,6 +113,7 @@ test("retains inherited surface source bodies when general prose inheritance is 
  * @slot label
  */ .child {}`);
   const merged = mergeInheritedEntry(child, base, config);
+
   expect(merged.slots[0].description).toBe("See {@link target}.");
   expect(
     merged.prose?.find((body) => body.tag === "slot" && body.text.includes("@link")),
@@ -121,8 +129,11 @@ test("lite JSON redacts unavailable surface and prose origins", () => {
 /** @component child */ .child {}`);
   child.slots = [{ name: "label" }];
   const merged = mergeInheritedEntry(child, base, new CssDocConfiguration());
+
   expect(toJson([base, merged])).toContain('"name": "origin"');
+
   const unavailable = toJson([merged]);
+
   expect(unavailable).toContain("Label text.");
   expect(unavailable).not.toContain('"name": "origin"');
   expect(toJson([merged], { includePrivate: true })).toContain('"name": "origin"');
@@ -152,20 +163,25 @@ test("documentation inheritance retains private base prose only in internal outp
 .public-child {}`,
     { modifierConvention: "bem" },
   );
+
   expect(entries.find((entry) => entry.name === "child")).toMatchObject({
     extends: "base",
     inheritedFrom: { name: "base" },
     summary: "Base summary.",
     remarks: "Base details.",
   });
+
   const child = entries.find((entry) => entry.name === "public-child")!;
+
   expect(child).toMatchObject({
     inheritedFrom: { name: "secret" },
     summary: "Secret summary.",
     privateFields: ["summary"],
     examples: [{ text: "Secret example.", private: true }],
   });
+
   const projected = projectPublicEntry(child);
+
   expect(projected.summary).toBeUndefined();
   expect(projected.examples).toEqual([]);
   expect(JSON.stringify(projected)).not.toContain("Secret");
@@ -183,6 +199,7 @@ test("public ancestor prose stays public when inherited through an internal reco
  * @extends middle
  */ .leaf {}`);
   const leaf = entries.find((entry) => entry.name === "leaf")!;
+
   expect(
     leaf.examples.map(({ text, private: isPrivate, inheritedFrom }) => ({
       text,
@@ -193,7 +210,9 @@ test("public ancestor prose stays public when inherited through an internal reco
     { text: "Public example.", isPrivate: undefined, origin: "base" },
     { text: "Private example.", isPrivate: true, origin: "middle" },
   ]);
+
   const projected = projectPublicEntry(leaf);
+
   expect(projected.summary).toBe("Public summary.");
   expect(projected.examples.map(({ text }) => text)).toEqual(["Public example."]);
 });
@@ -222,10 +241,12 @@ test("unresolved inheritance chains and cycles retain only local documentation",
 .child {}`,
   );
   const byName = new Map(entries.map((entry) => [entry.name, entry]));
+
   expect(byName.get("a")?.summary).toBe("A local.");
   expect(byName.get("b")?.summary).toBe("B local.");
   expect(byName.get("c")?.summary).toBeUndefined();
   expect(byName.get("child")?.summary).toBeUndefined();
+
   for (const entry of entries) expect(entry.inheritedFrom).toBeUndefined();
   for (const name of ["a", "b", "c"]) {
     expect(byName.get(name)?.inheritance).toEqual({ status: "cycle" });
@@ -248,6 +269,7 @@ test("local inheritance resolves qualified references and reports incomplete sco
  * @extends source("other.css")::component:base
  */ .remote {}`);
   const byName = new Map(entries.map((entry) => [entry.name, entry]));
+
   expect(byName.get("child")).toMatchObject({
     extends: "component:base.part",
     inheritance: { status: "resolved" },
@@ -273,6 +295,7 @@ test("local inheritance distinguishes ambiguous and kind-qualified records", () 
  * @extends utility:base
  */ .wrong-kind {}`);
   const byName = new Map(entries.map((entry) => [entry.name, entry]));
+
   expect(byName.get("child")?.inheritance).toEqual({ status: "ambiguous" });
   expect(byName.get("wrong-kind")?.inheritance).toEqual({ status: "missing" });
 });
@@ -286,8 +309,11 @@ test("parsing can defer inheritance for project-wide resolution", () => {
  * @extends base
  */
 .child {}`;
+
   expect(parseCssDocs(css)[1].summary).toBe("Base summary.");
+
   const child = parseCssDocs(css, { deferInheritance: true })[1];
+
   expect(child.extends).toBe("base");
   expect(child.summary).toBeUndefined();
   expect(child.inheritedFrom).toBeUndefined();
@@ -318,12 +344,15 @@ test.each(["append", "prepend"] as const)(
     const projected = projectPublicEntry(child);
     const expected =
       policy === "append" ? ["Base public.", "Child public."] : ["Child public.", "Base public."];
+
     expect(projected.examples.map((example) => example.text)).toEqual(expected);
     expect(projected.examples.map((example) => example.labels)).toEqual(
       policy === "append" ? [["docs"], ["demo"]] : [["demo"], ["docs"]],
     );
     expect(JSON.stringify(projected)).not.toContain("secret");
+
     const exampleBodies = projected.examples.map((example) => example.prose!);
+
     expect(exampleBodies).toHaveLength(2);
     expect(exampleBodies.map((body) => body.text)).toEqual(
       projected.examples.map((example) => example.text),
@@ -352,6 +381,7 @@ test("inherited private prose is retained for authors but excluded from public o
   );
   const child = entries.find((entry) => entry.name === "child")!;
   const override = entries.find((entry) => entry.name === "override")!;
+
   expect(child.prose).toContainEqual(
     expect.objectContaining({ text: "Base secret.", private: true }),
   );
@@ -383,6 +413,7 @@ test.each([
   );
   const child = entries[1];
   const remarks = child.prose?.filter((body) => body.tag === "remarks") ?? [];
+
   expect(remarks.filter((body) => body.remarkKind === "usage").map((body) => body.text)).toEqual(
     expected,
   );
@@ -407,6 +438,7 @@ test("local-only remark kinds don't revive a removed legacy remarks field", () =
 .child {}`,
     { configuration: config },
   );
+
   expect(child.remarks).toBeUndefined();
   expect(child.inheritedFields?.remarks).toBeUndefined();
   expect(child.prose?.filter((body) => body.tag === "remarks").map((body) => body.text)).toEqual([
@@ -433,6 +465,7 @@ test("remark-kind policies apply independently of the general prose policy", () 
 .child {}`,
     { configuration: config },
   );
+
   expect(
     child.prose?.filter((body) => body.remarkKind === "usage").map((body) => body.text),
   ).toEqual(["Base usage.", "Child usage."]);

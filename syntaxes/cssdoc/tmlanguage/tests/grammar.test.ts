@@ -79,6 +79,7 @@ test.each([
           part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
         ),
       );
+
     expect(hasTag(1)).toBe(true);
     expect(hasTag(3)).toBe(false);
     expect(hasTag(4)).toBe(false);
@@ -117,6 +118,7 @@ test("resumes structure after a multiline at-rule and leaves following undivided
         .flatMap((token) =>
           (token.explanation ?? []).flatMap((part) => part.scopes.map((scope) => scope.scopeName)),
         );
+
     expect(scopes(6, ".footer")).toContain("meta.structure.cssdoc");
     expect(scopes(7, "@scope")).toContain("storage.type.class.cssdoc");
     expect(scopes(7, "@scope")).not.toContain("meta.structure.cssdoc");
@@ -154,6 +156,7 @@ test("indented code hides tags without hiding unindented comments", async () => 
           part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
         ),
       );
+
     expect(tagged(1)?.map((token) => token.content)).toEqual(["@example"]);
     expect(tagged(2)).toEqual([]);
     expect(tagged(3)).toEqual([]);
@@ -198,6 +201,7 @@ test.each([
         .flatMap((token) =>
           (token.explanation ?? []).flatMap((part) => part.scopes.map((scope) => scope.scopeName)),
         ) ?? [];
+
     expect(scopes(3, "@scope")).toContain("storage.type.class.cssdoc");
     expect(scopes(5, "@variant")).toContain("storage.type.class.cssdoc");
     expect(scopes(6, "@component")).toContain("storage.type.class.cssdoc");
@@ -231,6 +235,7 @@ test("an undivided top-level CSS-named doc tag ends structure highlighting", asy
       .flatMap((token) =>
         (token.explanation ?? []).flatMap((part) => part.scopes.map((scope) => scope.scopeName)),
       );
+
     expect(scopes).toContain("storage.type.class.cssdoc");
     expect(scopes).not.toContain("meta.structure.cssdoc");
   } finally {
@@ -271,12 +276,15 @@ test.each([
       const scopes = label?.explanation?.flatMap((part) =>
         part.scopes.map((scope) => scope.scopeName),
       );
+
       expect(scopes).toContain("meta.structure.cssdoc");
       expect(scopes).toContain("entity.other.attribute-name.part.cssdoc");
+
       const remarks = lines[4 + header.length].find((token) => token.content === "@remarks");
       const remarksScopes = remarks?.explanation?.flatMap((part) =>
         part.scopes.map((scope) => scope.scopeName),
       );
+
       expect(remarksScopes).toContain("storage.type.class.cssdoc");
       expect(remarksScopes).not.toContain("meta.structure.cssdoc");
     } finally {
@@ -309,6 +317,7 @@ test.each([" * ```", " * ``` */"])(
         lines[line]?.flatMap((token) =>
           (token.explanation ?? []).flatMap((part) => part.scopes.map((scope) => scope.scopeName)),
         );
+
       expect(scopes(fence.endsWith("*/") ? 2 : 3)).not.toContain("storage.type.class.cssdoc");
       expect(scopes(lines.length - 1)).toContain("storage.type.class.cssdoc");
     } finally {
@@ -345,6 +354,7 @@ test("inline code hides tags inside its span until a matching delimiter or comme
         )
         .map((token) => token.content)
         .join("");
+
     expect(tagText(1)).toBe("@link");
     expect(tagText(2)).toBe("@link");
     expect(tagText(4)).toBe("");
@@ -379,6 +389,7 @@ test("inline code hides tags inside matched multiline backtick spans", async () 
             part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
           ),
       );
+
     expect(hasLinkTag(2)).toBe(false);
     expect(hasLinkTag(3)).toBe(true);
   } finally {
@@ -410,6 +421,7 @@ test("escaped inline-code openers do not hide tags, but even backslashes allow c
           part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
         ),
       ).length;
+
     expect(tagCount(1)).toBe(1);
     expect(tagCount(2)).toBe(1);
     expect(tagCount(3)).toBe(1);
@@ -441,6 +453,7 @@ test.each([
         ),
       )
       .map((token) => token.content);
+
     expect(tagged).toEqual(["@modifier", "part"]);
   } finally {
     highlighter.dispose();
@@ -471,6 +484,7 @@ test.each(["css", "scss", "less"] as const)(
             part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
           ),
         );
+
       expect(hasTag(0)).toBe(false);
       expect(hasTag(1)).toBe(true);
       expect(
@@ -534,6 +548,7 @@ test.each(["css", "scss", "less"] as const)(
           ),
         );
       for (let line = 0; line < 7; line++) expect(tagged(line)).toEqual([]);
+
       expect(tagged(7).map((token) => token.content)).toEqual(["@component"]);
     } finally {
       highlighter.dispose();
@@ -559,6 +574,7 @@ test("highlights a standalone custom property in a doc comment, not an identifie
         ),
       )
       .map((token) => token.content);
+
     expect(highlighted).toEqual(["--theme"]);
   } finally {
     highlighter.dispose();
@@ -588,6 +604,7 @@ test("legacy @summary is not highlighted as a CSSDoc tag", async () => {
           part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
         ),
       );
+
     expect(tags(1)?.map((token) => token.content)).toContain("@component");
     expect(tags(2)).toHaveLength(0);
   } finally {
@@ -599,11 +616,13 @@ test("every #include resolves to a repository rule", () => {
   const repo: Record<string, unknown> = grammar.repository ?? {};
   const refs = includeReferences(grammar.patterns, repo);
   const missing = [...refs].filter((ref) => !(ref in repo));
+
   expect(missing).toEqual([]);
 });
 
 test("member names get semantic scopes: record name, modifier like part, cssstate like property", () => {
   const g = buildInjectionGrammar();
+
   expect(g.repository["record-tag"]?.captures?.["2"]?.name).toBe("entity.name.type.cssdoc");
   // A modifier's value uses the same scope as a part.
   expect(g.repository["modifier-tag"]?.captures?.["2"]?.name).toBe(
@@ -620,6 +639,7 @@ test("member names get semantic scopes: record name, modifier like part, cssstat
 
 test("@scope is highlighted as a tag rather than falling through to a plain block tag", () => {
   const g = buildInjectionGrammar();
+
   expect(g.repository["scope-tag"]?.match).toContain("scope");
   expect(g.repository["scope-tag"]?.captures?.["1"]?.name).toBe("storage.type.class.cssdoc");
   expect(g.repository["block-tag"]?.match).not.toContain("scope");
@@ -630,6 +650,7 @@ test("@scope is highlighted as a tag rather than falling through to a plain bloc
 test("@selector and @pseudo have value highlighting, but @class is not a tag", () => {
   const g = buildInjectionGrammar();
   const partTagMatch = g.repository["part-tag"]?.match ?? "";
+
   expect(partTagMatch).toContain("selector");
   expect(partTagMatch).toContain("pseudo");
   expect(new RegExp(partTagMatch).test("@class .example")).toBe(false);
@@ -645,8 +666,10 @@ test("@structure region highlights nested @scope and @variant with names", () =>
   const g = buildInjectionGrammar();
   const structurePatterns = g.repository["structure-content"]?.patterns ?? [];
   const patternsStr = JSON.stringify(structurePatterns);
+
   expect(patternsStr).toContain("scope");
   expect(patternsStr).toContain("variant");
+
   const scopePattern = structurePatterns.find(
     (p: unknown) =>
       typeof p === "object" &&
@@ -655,12 +678,15 @@ test("@structure region highlights nested @scope and @variant with names", () =>
       typeof p.match === "string" &&
       p.match.includes("scope"),
   );
+
   expect(scopePattern).toBeDefined();
+
   if (!scopePattern || typeof scopePattern.match !== "string") {
     throw new TypeError("Expected a scope pattern");
   }
   const SCOPE = new RegExp(scopePattern.match, "u");
   const scopeMatch = SCOPE.exec("@scope (.menu) {");
+
   expect(scopeMatch?.[0]).toBe("@scope");
   expect(SCOPE.exec("@scope-menu (.menu) {")).toBeNull();
 
@@ -672,17 +698,22 @@ test("@structure region highlights nested @scope and @variant with names", () =>
       typeof p.match === "string" &&
       p.match.includes("variant"),
   );
+
   expect(structureTagPattern).toBeDefined();
+
   const nestedVariant = "  .menu {\n    @variant compact {";
   if (!structureTagPattern || typeof structureTagPattern.match !== "string") {
     throw new TypeError("Expected a variant pattern");
   }
   const VARIANT = new RegExp(structureTagPattern.match, "u");
   const variantMatch = VARIANT.exec(nestedVariant);
+
   expect(variantMatch?.[1]).toBe("@variant");
   expect(variantMatch?.[2]).toBe("compact");
   expect(structureTagPattern.captures).toBeDefined();
+
   const memberMatch = VARIANT.exec("@member menu");
+
   expect(memberMatch?.[1]).toBe("@member");
   expect(memberMatch?.[2]).toBe("menu");
 });
@@ -698,9 +729,12 @@ test.each([
   "more:max-4",
 ])("@structure component references include the full :%s cardinality", (cardinality) => {
   const pattern = buildInjectionGrammar().repository["structure-content"]?.patterns?.[0]?.match;
+
   expect(pattern).toBeDefined();
+
   const COMPONENT_REFERENCE = new RegExp(pattern!, "u");
   const match = COMPONENT_REFERENCE.exec(`@component button:${cardinality}`);
+
   expect(match?.[2]).toBe(`button:${cardinality}`);
 });
 
@@ -708,7 +742,9 @@ test("@structure region highlights slot declarations", () => {
   const g = buildInjectionGrammar();
   const structurePatterns = g.repository["structure-content"]?.patterns ?? [];
   const patternsStr = JSON.stringify(structurePatterns);
+
   expect(patternsStr).toContain("slot");
+
   // Should handle slot with optional attributes: slot[name="x"]
   const slotPattern = structurePatterns.find(
     (p: unknown) =>
@@ -717,6 +753,7 @@ test("@structure region highlights slot declarations", () => {
       "match" in p &&
       (p as Record<string, unknown>).match?.toString().includes("slot"),
   );
+
   expect(slotPattern).toBeDefined();
 });
 
@@ -724,8 +761,10 @@ test("@structure region highlights cardinality modifiers", () => {
   const g = buildInjectionGrammar();
   const structurePatterns = g.repository["structure-content"]?.patterns ?? [];
   const patternsStr = JSON.stringify(structurePatterns);
+
   // Should have pattern for :optional, :max-N, etc.
   expect(patternsStr).toContain(":[a-z]");
+
   const cardinalityPattern = structurePatterns.find(
     (p: unknown) =>
       typeof p === "object" &&
@@ -733,6 +772,7 @@ test("@structure region highlights cardinality modifiers", () => {
       "match" in p &&
       (p as Record<string, unknown>).match?.toString().includes(":"),
   );
+
   expect(cardinalityPattern).toBeDefined();
 });
 
@@ -742,11 +782,13 @@ test("record-tag highlights a dotted qualified name in full, not just the segmen
   const g = buildInjectionGrammar();
   const re = new RegExp(g.repository["record-tag"]?.match ?? "");
   const m = "@component menu.item".match(re);
+
   expect(m?.[2]).toBe("menu.item");
 });
 
 test("@ref has a dedicated numeric capture", () => {
   const g = buildInjectionGrammar();
+
   expect(g.repository["ref-tag"]?.match).toContain("ref");
   expect(g.repository["ref-tag"]?.captures?.["2"]?.name).toBe("constant.numeric.cssdoc");
 });
@@ -755,6 +797,7 @@ test.each(["memberOf", "member"])("@%s highlights its name without positional pr
   const rule = buildInjectionGrammar().repository["member-tag"];
   const pattern = new RegExp(rule?.match ?? "");
   const match = `@${tag} side-nav-bar private`.match(pattern);
+
   expect(match?.[0]).toBe(`@${tag} side-nav-bar`);
   expect(match?.slice(1)).toEqual([`@${tag}`, "side-nav-bar"]);
   expect(`@${tag} panel`.match(pattern)?.slice(1)).toEqual([`@${tag}`, "panel"]);
@@ -768,6 +811,7 @@ test.each(["memberOf", "member"])("@%s highlights its name without positional pr
 
 test("@annotation is highlighted as a block tag", () => {
   const g = buildInjectionGrammar();
+
   expect(g.repository["block-tag"]?.match).not.toContain("annotations");
   expect(g.repository["block-tag"]?.match).toContain("annotation");
 });

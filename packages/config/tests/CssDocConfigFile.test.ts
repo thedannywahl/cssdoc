@@ -37,6 +37,7 @@ test("file lint policies merge in layer and override order with resets", () => {
       ],
     });
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.lintPolicyForFile(join(dir, "src/card.css"))).toEqual({
       naming: { component: "pascalCase", part: "camelCase" },
@@ -59,17 +60,23 @@ test("file lint policies merge in layer and override order with resets", () => {
       naming: {},
       ruleOptions: {},
     });
+
     writeConfigFile(join(dir, "invalid.json"), {
       overrides: [{ files: "*.css", membership: { reciprocity: "require" } }],
     });
+
     expect(CssDocConfigFile.loadFile(join(dir, "invalid.json")).hasErrors).toBe(true);
+
     writeConfigFile(join(dir, "invalid-model-policy.json"), {
       overrides: [{ files: "*.css", ruleOptions: { membership: { reciprocity: "require" } } }],
     });
+
     expect(CssDocConfigFile.loadFile(join(dir, "invalid-model-policy.json")).hasErrors).toBe(true);
+
     writeConfigFile(join(dir, "invalid-policy.json"), {
       overrides: [{ files: "*.css", ruleOptions: { sinceFormat: { pattern: "[" } } }],
     });
+
     expect(CssDocConfigFile.loadFile(join(dir, "invalid-policy.json")).getErrorSummary()).toContain(
       "Invalid sinceFormat pattern",
     );
@@ -83,12 +90,15 @@ test("reports malformed JSON, missing extends packages, and circular config chai
   const path = join(dir, "cssdoc.json");
   try {
     writeFileSync(path, '{"rules":');
+
     expect(CssDocConfigFile.loadFile(path).getErrorSummary()).toContain("Invalid JSON at offset");
 
     writeConfigFile(path, { extends: ["cssdoc-nonexistent-test-package"] });
+
     expect(CssDocConfigFile.loadFile(path).getErrorSummary()).toContain("Cannot resolve extends");
 
     writeConfigFile(path, { extends: ["./missing.json"] });
+
     expect(CssDocConfigFile.loadFile(path).getErrorSummary()).toContain(
       'Cannot resolve extends "./missing.json": file not found',
     );
@@ -96,6 +106,7 @@ test("reports malformed JSON, missing extends packages, and circular config chai
     writeConfigFile(path, { extends: ["./parent.json"] });
     writeConfigFile(join(dir, "parent.json"), { extends: ["./cssdoc.json"] });
     const config = CssDocConfigFile.loadFile(path);
+
     expect(config.hasErrors).toBe(true);
     expect(config.getErrorSummary()).toContain("Circular extends reference");
     expect(config.getErrorSummary()).toContain(`${path} -> ${join(dir, "parent.json")} -> ${path}`);
@@ -113,6 +124,7 @@ test("reports invalid naming regexes in config layers and file overrides", () =>
       overrides: [{ files: "*.css", naming: { part: "(" } }],
     });
     const config = CssDocConfigFile.loadFile(path);
+
     expect(config.hasErrors).toBe(true);
     expect(config.getErrorSummary()).toContain("Invalid naming.component pattern");
     expect(config.getErrorSummary()).toContain("Invalid naming.part pattern");
@@ -171,13 +183,17 @@ test("noStandardTags can be disabled or reset in a child config", () => {
 
     for (const name of ["enabled.json", "reset.json"]) {
       const config = CssDocConfigFile.loadFile(join(dir, name));
+
       expect(config.getErrorSummary()).toBe("");
+
       const configuration = config.toConfiguration();
+
       expect(configuration.isTagSupported(configuration.tryGetTagDefinition("part")!)).toBe(true);
     }
 
     const inherited = CssDocConfigFile.loadFile(join(dir, "inherit.json"));
     const configuration = inherited.toConfiguration();
+
     expect(configuration.isTagSupported(configuration.tryGetTagDefinition("part")!)).toBe(false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -202,6 +218,7 @@ test("supportForTags reports unknown tags while accepting inherited and local de
       },
     });
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(config.hasErrors).toBe(true);
     expect(config.getErrorSummary()).toContain('Unknown tag "cssproperty" in supportForTags.');
     expect(config.getErrorSummary()).toContain('Unknown tag "bogus" in supportForTags.');
@@ -225,14 +242,17 @@ test("supportForTags null resets entries or the full inherited map to defaults",
     write("empty.json", { extends: ["./base.json"], supportForTags: {} });
 
     const entryReset = CssDocConfigFile.loadFile(join(dir, "entry-reset.json")).toConfiguration();
+
     expect(entryReset.isTagSupported(entryReset.tryGetTagDefinition("part")!)).toBe(true);
     expect(entryReset.isTagSupported(entryReset.tryGetTagDefinition("remarks")!)).toBe(false);
 
     const allReset = CssDocConfigFile.loadFile(join(dir, "all-reset.json")).toConfiguration();
+
     expect(allReset.isTagSupported(allReset.tryGetTagDefinition("part")!)).toBe(true);
     expect(allReset.isTagSupported(allReset.tryGetTagDefinition("remarks")!)).toBe(true);
 
     const empty = CssDocConfigFile.loadFile(join(dir, "empty.json")).toConfiguration();
+
     expect(empty.isTagSupported(empty.tryGetTagDefinition("part")!)).toBe(false);
     expect(empty.isTagSupported(empty.tryGetTagDefinition("remarks")!)).toBe(false);
   } finally {
@@ -291,6 +311,7 @@ test("custom inline metadata resolves parent aliases and validates parent capabi
     });
 
     const valid = CssDocConfigFile.loadFile(join(dir, "valid.json"));
+
     expect(valid.getErrorSummary()).toBe("");
     expect(valid.tagDefinitions.find(({ tagName }) => tagName === "@audience")?.metadata).toEqual({
       parents: ["modifier", "example"],
@@ -323,20 +344,29 @@ test("stages apply ordered vocabulary operations and reject conflicts", () => {
     write("invalid.json", { stages: { add: ["Preview"] } });
 
     const base = CssDocConfigFile.loadFile(join(dir, "base.json"));
+
     expect(base.getErrorSummary()).toBe("");
+
     const baseConfiguration = base.toConfiguration();
+
     expect(baseConfiguration.isReleaseStage("preview")).toBe(true);
     expect(baseConfiguration.isReleaseStage("experimental")).toBe(false);
 
     const child = CssDocConfigFile.loadFile(join(dir, "child.json"));
+
     expect(child.getErrorSummary()).toBe("");
+
     const childConfiguration = child.toConfiguration();
+
     expect(childConfiguration.isReleaseStage("preview")).toBe(false);
     expect(childConfiguration.isReleaseStage("experimental")).toBe(true);
 
     const conflict = CssDocConfigFile.loadFile(join(dir, "conflict.json"));
+
     expect(conflict.getErrorSummary()).toContain('Stage "preview" can\'t be added and removed');
+
     const invalid = CssDocConfigFile.loadFile(join(dir, "invalid.json"));
+
     expect(invalid.getErrorSummary()).toContain("/stages/add/0");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -349,9 +379,12 @@ test("cached loading rejects invalid configs without caching the failure", () =>
   try {
     const load = createConfigLoader();
     writeConfigFile(path, { rules: { "unknown-rule": "warn" } });
+
     expect(() => load(dir)).toThrow('additional properties: "unknown-rule"');
+
     writeConfigFile(path, { rules: { "missing-summary": "error" } });
     const config = load(dir);
+
     expect(config.ruleSeverities["missing-summary"]).toBe("error");
     expect(load(dir)).toBe(config);
   } finally {
@@ -371,14 +404,23 @@ test("cached loading refreshes inherited files and discovers nearer configs", ()
     writeConfigFile(configPath, { extends: ["./base.json"] });
     const load = createConfigLoader();
     const original = load(nested);
+
     expect(load(nested)).toBe(original);
+
     writeConfigFile(basePath, { rules: { "missing-summary": "error" } });
+
     expect(load(nested).ruleSeverities["missing-summary"]).toBe("error");
+
     writeConfigFile(nestedPath, { rules: { "missing-summary": "off" } });
+
     expect(load(nested).ruleSeverities["missing-summary"]).toBe("off");
+
     rmSync(nestedPath);
+
     expect(load(nested).ruleSeverities["missing-summary"]).toBe("error");
+
     writeConfigFile(configPath, { rules: { "missing-summary": "warn" } });
+
     expect(load(nested).ruleSeverities["missing-summary"]).toBe("warn");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -409,6 +451,7 @@ test("diamond inheritance applies shared ancestors once before their descendants
     write("right.json", { extends: ["./base.json"] });
     write("cssdoc.json", { extends: ["./left.json", "./right.json", "./base.json"] });
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleSeverities["missing-summary"]).toBe("error");
     expect(config.ruleOverrides).toHaveLength(2);
@@ -497,7 +540,9 @@ test("render destinations merge by reference and validate portable slugs", () =>
       'source("src/icons.css")::component:close': "icons/close",
     });
     expect(CssDocConfigFile.loadFile(join(dir, "reset.json")).render.destinations).toBeUndefined();
+
     const invalid = CssDocConfigFile.loadFile(join(dir, "invalid.json"));
+
     expect(invalid.getErrorSummary()).toContain("Invalid record reference in render.destinations");
     expect(invalid.getErrorSummary()).toContain("Invalid render destination");
   } finally {
@@ -565,6 +610,7 @@ test("later inherited rule layers override earlier file matches", () => {
       ],
     });
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleSeveritiesForFile(join(dir, "other.css"))).toEqual({
       "missing-summary": "error",
@@ -599,13 +645,16 @@ test("null clears inherited overrides without clearing global rule settings", ()
       overrides: [{ files: "specific.css", rules: { "missing-summary": "error" } }],
     });
     const empty = CssDocConfigFile.loadFile(join(dir, "empty.json"));
+
     expect(empty.hasErrors).toBe(false);
     expect(empty.ruleOverrides).toHaveLength(2);
     expect(empty.ruleSeveritiesForFile(join(dir, "specific.css"))).toEqual({
       "missing-summary": "off",
       "undocumented-surface": "off",
     });
+
     const reset = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(reset.getErrorSummary()).toBe("");
     expect(reset.ruleOverrides).toHaveLength(1);
     expect(reset.ruleSeveritiesForFile(join(dir, "other.css"))).toEqual({
@@ -639,6 +688,7 @@ test("rule resets clear inherited explicit severities in layer and file order", 
       ],
     });
     const config = CssDocConfigFile.loadFile(join(dir, "child.json"));
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleSeverities).toEqual({ "undocumented-surface": "off" });
     expect(config.ruleSeveritiesForFile(join(dir, "ordinary.css"))).toEqual({
@@ -655,6 +705,7 @@ test("rule resets clear inherited explicit severities in layer and file order", 
       rules: { "undocumented-surface": "error" },
     });
     const reset = CssDocConfigFile.loadFile(join(dir, "grandchild.json"));
+
     expect(reset.getErrorSummary()).toBe("");
     expect(reset.ruleSeverities).toEqual({ "undocumented-surface": "error" });
     expect(reset.ruleSeveritiesForFile(join(dir, "ordinary.css"))).toEqual({
@@ -673,6 +724,7 @@ test("file overrides accept config-relative globs prefixed with ./", () => {
       overrides: [{ files: "./src/*.css", rules: { "empty-prose": "off" } }],
     });
     const config = CssDocConfigFile.loadFile(path);
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleSeveritiesForFile(join(dir, "src", "button.css"))).toEqual({
       "empty-prose": "off",
@@ -718,6 +770,7 @@ test("tag-scoped severities resolve aliases and apply with layer and file preced
     });
 
     const config = CssDocConfigFile.loadFile(join(dir, "child.json"));
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleSeveritiesByTagForFile(join(dir, "ordinary.css"))).toEqual({
       modifier: { "malformed-tag-header": "off", "missing-prose-divider": "warn" },
@@ -746,6 +799,7 @@ test("file overrides can configure only tag-scoped severities", () => {
       ],
     });
     const config = CssDocConfigFile.loadFile(path);
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleSeveritiesByTagForFile(join(dir, "special.css"))).toEqual({
       remarks: { "empty-prose": "off" },
@@ -833,6 +887,7 @@ test("tag-scoped severities reject rules that cannot report for the selected tag
       ],
     });
     const errors = CssDocConfigFile.loadFile(path).getErrorSummary();
+
     expect(errors).toContain('Rule "reference-not-found" doesn\'t report for "@modifier".');
     expect(errors).toContain('Rule "missing-summary" doesn\'t support tag-scoped severities.');
     expect(errors).toContain('Unknown block tag "link" in ruleSeveritiesByTag.');
@@ -855,15 +910,18 @@ test("empty rule option families preserve inherited policy fields", () => {
       ruleOptions: { values: {}, sealed: {} },
     });
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleOptions).toEqual({
       values: { allowInherit: true },
       sealed: { mode: "compat" },
     });
+
     writeConfigFile(join(dir, "cssdoc.json"), {
       extends: ["./base.json"],
       ruleOptions: { values: { allowInherit: false }, sealed: { mode: "strict" } },
     });
+
     expect(CssDocConfigFile.loadFile(join(dir, "cssdoc.json")).ruleOptions).toEqual({
       values: { allowInherit: false },
       sealed: { mode: "strict" },
@@ -899,12 +957,17 @@ test("ruleOptions null clears inherited families and fields", () => {
       ruleOptions: null,
     });
     const fieldReset = CssDocConfigFile.loadFile(join(dir, "field-reset.json"));
+
     expect(fieldReset.getErrorSummary()).toBe("");
     expect(fieldReset.ruleOptions).toEqual({});
+
     const familyReset = CssDocConfigFile.loadFile(join(dir, "family-reset.json"));
+
     expect(familyReset.getErrorSummary()).toBe("");
     expect(familyReset.ruleOptions).toEqual({ sealed: { mode: "compat" } });
+
     const allReset = CssDocConfigFile.loadFile(join(dir, "all-reset.json"));
+
     expect(allReset.getErrorSummary()).toBe("");
     expect(allReset.ruleOptions).toEqual({});
   } finally {
@@ -934,6 +997,7 @@ test("1.0 rule options replace arrays, reset fields, and validate since patterns
       },
     });
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.ruleOptions).toEqual({
       tagOrder: [],
@@ -942,23 +1006,29 @@ test("1.0 rule options replace arrays, reset fields, and validate since patterns
 
     write("cssdoc.json", { ruleOptions: { sinceFormat: { pattern: "[" } } });
     const invalid = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(invalid.getErrorSummary()).toContain("Invalid sinceFormat pattern");
     expect(invalid.ruleOptions).toEqual({});
 
     write("cssdoc.json", { ruleOptions: { tagOrder: ["remarks.Usage"] } });
     const invalidOrder = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(invalidOrder.getErrorSummary()).toContain("must match pattern");
     expect(invalidOrder.ruleOptions).toEqual({});
 
     write("cssdoc.json", { ruleOptions: { tagOrder: ["remarks.1usage"] } });
+
     expect(CssDocConfigFile.loadFile(join(dir, "cssdoc.json")).getErrorSummary()).toContain(
       "must match pattern",
     );
+
     write("cssdoc.json", { ruleOptions: { tagOrder: ["remarks.usage", "example.1"] } });
+
     expect(CssDocConfigFile.loadFile(join(dir, "cssdoc.json")).getErrorSummary()).toBe("");
 
     write("cssdoc.json", { ruleOptions: { tagOrder: ["example.docs", "example.docs"] } });
     const duplicateOrder = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(duplicateOrder.getErrorSummary()).toContain('Duplicate tagOrder entry "example.docs"');
     expect(duplicateOrder.ruleOptions).toEqual({});
   } finally {
@@ -978,12 +1048,17 @@ test("naming null resets inherited conventions by object or field", () => {
     write("all-reset.json", { extends: ["./base.json"], naming: null });
     write("empty.json", { extends: ["./base.json"], naming: {} });
     const fieldReset = CssDocConfigFile.loadFile(join(dir, "field-reset.json"));
+
     expect(fieldReset.getErrorSummary()).toBe("");
     expect(fieldReset.naming).toEqual({ part: "camelCase" });
+
     const allReset = CssDocConfigFile.loadFile(join(dir, "all-reset.json"));
+
     expect(allReset.getErrorSummary()).toBe("");
     expect(allReset.naming).toEqual({});
+
     const empty = CssDocConfigFile.loadFile(join(dir, "empty.json"));
+
     expect(empty.getErrorSummary()).toBe("");
     expect(empty.naming).toEqual({ component: "lowercase", part: "camelCase" });
   } finally {
@@ -1007,6 +1082,7 @@ test("parser scalar nulls reset inherited settings to built-in defaults", () => 
     write("inherit.json", { extends: ["./base.json"] });
 
     const config = CssDocConfigFile.loadFile(join(dir, "reset.json"));
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.toConfiguration().modifierConvention).toMatchObject({
       structure: "suffix",
@@ -1015,6 +1091,7 @@ test("parser scalar nulls reset inherited settings to built-in defaults", () => 
     expect(config.toConfiguration().inlineComments).toBe("append");
 
     const inherited = CssDocConfigFile.loadFile(join(dir, "inherit.json"));
+
     expect(inherited.getErrorSummary()).toBe("");
     expect(inherited.toConfiguration().modifierConvention.structure).toBe("chained");
     expect(inherited.toConfiguration().inlineComments).toBe("ignore");
@@ -1037,12 +1114,17 @@ test("structureIgnore replaces inherited patterns and supports empty and null re
     });
 
     const reset = CssDocConfigFile.loadFile(join(dir, "reset.json"));
+
     expect(reset.getErrorSummary()).toBe("");
     expect(reset.ruleOptions.structureIgnore).toBeUndefined();
+
     const empty = CssDocConfigFile.loadFile(join(dir, "empty.json"));
+
     expect(empty.getErrorSummary()).toBe("");
     expect(empty.ruleOptions.structureIgnore).toEqual([]);
+
     const replace = CssDocConfigFile.loadFile(join(dir, "replace.json"));
+
     expect(replace.getErrorSummary()).toBe("");
     expect(replace.ruleOptions.structureIgnore).toEqual(["other-*"]);
     expect(
@@ -1090,11 +1172,14 @@ test("render resets clear inherited options and restore surface defaults", () =>
     });
     write("all-reset.json", { extends: ["./base.json"], render: null });
     const partial = CssDocConfigFile.loadFile(join(dir, "partial-reset.json"));
+
     expect(partial.getErrorSummary()).toBe("");
     expect(partial.render).toEqual({
       exampleFilters: { html: { labels: ["docs"] } },
     });
+
     const allSelected = CssDocConfigFile.loadFile(join(dir, "all-selected.json"));
+
     expect(allSelected.getErrorSummary()).toBe("");
     expect(allSelected.render).toEqual({
       exampleFilters: { markdown: "all", html: { labels: ["docs"] } },
@@ -1102,10 +1187,14 @@ test("render resets clear inherited options and restore surface defaults", () =>
       headingPrefix: "Base: ",
       sectionOrder: ["examples"],
     });
+
     const all = CssDocConfigFile.loadFile(join(dir, "all-reset.json"));
+
     expect(all.getErrorSummary()).toBe("");
     expect(all.render).toEqual({});
+
     const filterReset = CssDocConfigFile.loadFile(join(dir, "filter-reset.json"));
+
     expect(filterReset.getErrorSummary()).toBe("");
     expect(filterReset.render).toEqual({
       includeInternal: true,
@@ -1135,6 +1224,7 @@ test("whole render resets clear every inherited setting", () => {
     });
     writeConfigFile(join(dir, "reset.json"), { extends: ["./base.json"], render: null });
     const config = CssDocConfigFile.loadFile(join(dir, "reset.json"));
+
     expect(config.getErrorSummary()).toBe("");
     expect(config.render).toEqual({});
   } finally {
@@ -1152,6 +1242,7 @@ test("resets inherited prose settings and ignores overrides outside their config
       overrides: [{ files: "*.css", rules: { "missing-summary": "off" } }],
     });
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(config.hasErrors).toBe(false);
     expect(config.toConfiguration().proseModeFor("@part")).toBe("markdown");
     expect(config.ruleSeveritiesForFile(join(dir, "..", "outside.css"))).toEqual({});

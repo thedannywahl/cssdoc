@@ -48,6 +48,7 @@ test("semanticTokens: extracts doc comment tags as tokens", () => {
 
   // Find a decorator token (for @-prefixed tags)
   const decoratorToken = tokens.find((t) => t.tokenType === 4); // 4 = decorator
+
   expect(decoratorToken).toBeDefined();
 });
 
@@ -61,6 +62,7 @@ test("semantic tokens ignore comment-like text in CSS strings", () => {
     .map((token) =>
       lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
     );
+
   expect(tags).toEqual(["component"]);
 });
 
@@ -75,6 +77,7 @@ test("semantic tokens highlight directives in embedded CSS but not strings or ho
   const lines = text.split("\r\n");
   const svc = new CssDocLanguageService(createIndex(""));
   const tokens = svc.semanticTokens(text, "/example.html");
+
   expect(
     tokens.map((token) =>
       lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
@@ -96,6 +99,7 @@ test.each([
     .map((token) =>
       lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
     );
+
   expect(values).toContain("card");
   expect(values).not.toContain("script");
 });
@@ -105,6 +109,7 @@ test("semantic tokens separate directive rules and scoped tags across lines", ()
   const lines = text.split("\n");
   const svc = new CssDocLanguageService(createIndex(""));
   const tokens = svc.semanticTokens(text);
+
   expect(
     tokens.map((token) => ({
       text: lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
@@ -135,6 +140,7 @@ test("semantic tokens include structure selectors and nested CSS at-rules", () =
   const values = tokens.map((token) =>
     lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
   );
+
   expect(values).toContain("@scope");
   expect(values).toContain(".label");
   expect(values).toContain("{");
@@ -161,6 +167,7 @@ test("semantic tokens distinguish multiline structure at-rules from later undivi
     text: lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
     type: token.tokenType,
   }));
+
   expect(values).toEqual(
     expect.arrayContaining([
       { line: 2, text: "@media", type: 4 },
@@ -180,6 +187,7 @@ test("semantic tokens use line-relative UTF-16 positions in multiline and inline
     line: token.line,
     text: lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
   }));
+
   expect(tokenText.map((token) => ({ line: token.line, text: token.text.trim() }))).toEqual(
     expect.arrayContaining([
       { line: 1, text: "component" },
@@ -224,8 +232,11 @@ test("semantic tokens follow configured block ownership in embedded CSS and inco
     .map((token) =>
       lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
     );
+
   expect(tags).toEqual(["custom", "example"]);
+
   const incomplete = "/** @component button\n * @example -\n * ```\n * @remarks hidden";
+
   expect(svc.semanticTokens(incomplete).filter((token) => token.tokenType === 4)).toHaveLength(2);
 });
 
@@ -242,6 +253,7 @@ test("semantic tokens highlight inline tags without overlaps or Markdown code", 
   const tokens = svc
     .semanticTokens(text)
     .toSorted((a, b) => a.line - b.line || a.startCharacter - b.startCharacter);
+
   expect(
     tokens
       .filter((token) => token.tokenType === 4)
@@ -268,6 +280,7 @@ test("semantic tokens include shared header arguments and dividers without overl
   const text = "/** @component 😀button {@private} - Internal. */";
   const svc = new CssDocLanguageService(createIndex(""));
   const tokens = svc.semanticTokens(text).toSorted((a, b) => a.startCharacter - b.startCharacter);
+
   expect(
     tokens.map((token) => text.slice(token.startCharacter, token.startCharacter + token.length)),
   ).toContain("😀button");
@@ -289,6 +302,7 @@ test("semantic tokens expose shared Markdown spans without overlapping inline ta
   const text = "/** @remarks - **bold {@link button}** */";
   const svc = new CssDocLanguageService(createIndex(""));
   const tokens = svc.semanticTokens(text).toSorted((a, b) => a.startCharacter - b.startCharacter);
+
   expect(
     tokens.some(
       (token) =>

@@ -24,13 +24,18 @@ test("release links follow the preview or stable line and skip private packages"
     );
     writeFileSync(join(legacy, "README.md"), "# Legacy\n");
     syncReadmeLinks(root, "1.0.0");
+
     expect(readFileSync(readme, "utf8")).toContain(
       "<!-- cssdoc-docs-link -->\n\n[Documentation](https://cssdoc.dev/1.0/api/)",
     );
     expect(readFileSync(join(legacy, "README.md"), "utf8")).toBe("# Legacy\n");
+
     syncReadmeLinks(root, "0.20.2");
+
     expect(readFileSync(readme, "utf8")).toContain("https://cssdoc.dev/0.20/guide/packages");
+
     syncReadmeLinks(root, "1.1.0-beta.1");
+
     expect(readFileSync(readme, "utf8")).toContain("https://cssdoc.dev/next/");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -53,6 +58,7 @@ test("a missing marker fails before any README is changed", () => {
     }
     const first = join(root, "packages/a/README.md");
     const original = readFileSync(first, "utf8");
+
     expect(() => syncReadmeLinks(root, "1.0.0")).toThrow("Missing managed documentation link");
     expect(readFileSync(first, "utf8")).toBe(original);
   } finally {
@@ -75,10 +81,12 @@ test("root and published package READMEs contain no code fences and have managed
       if (project.private) continue;
       const readme = join(project.path, "README.md");
       const text = readFileSync(readme, "utf8");
+
       expect({ readme, marked: text.includes("<!-- cssdoc-docs-link -->") }).toEqual({
         readme,
         marked: true,
       });
+
       readmes.push(readme);
       const directory = join(fixture, relative(root, project.path));
       mkdirSync(directory, { recursive: true });
@@ -88,7 +96,9 @@ test("root and published package READMEs contain no code fences and have managed
       );
       writeFileSync(join(directory, "README.md"), text);
     }
+
     expect(readmes.length).toBeGreaterThan(1);
+
     for (const readme of readmes) {
       expect({
         readme,
@@ -101,6 +111,7 @@ test("root and published package READMEs contain no code fences and have managed
     syncReadmeLinks(fixture, "1.0.0");
     for (const readme of readmes.slice(1)) {
       const text = readFileSync(join(fixture, relative(root, readme)), "utf8");
+
       expect({
         readme,
         updated: text.includes("[Documentation](https://cssdoc.dev/1.0/api/)"),
@@ -128,6 +139,7 @@ test("invalid managed links fail before any README is changed", () => {
     }
     const first = join(root, "packages/a/README.md");
     const original = readFileSync(first, "utf8");
+
     expect(() => syncReadmeLinks(root, "1.0.0")).toThrow("Invalid managed documentation link");
     expect(readFileSync(first, "utf8")).toBe(original);
   } finally {

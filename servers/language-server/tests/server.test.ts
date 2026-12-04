@@ -49,7 +49,9 @@ test("loads each governing config once per rebuild and reloads after a watched c
       rootUri: pathToFileURL(dir).href,
       capabilities: {},
     });
+
     expect(loadFile).toHaveBeenCalledOnce();
+
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -84,7 +86,9 @@ test("initialization warns about removed source options and starts", async () =>
       capabilities: {},
     });
     await vi.waitFor(() => expect(warnings).toHaveLength(3));
+
     expect(warnings.every((message) => message.includes("use sources in cssdoc.json"))).toBe(true);
+
     await client.sendRequest("shutdown");
   } finally {
     disposeServer(client, dir);
@@ -122,8 +126,10 @@ test.each([
         capabilities: {},
       });
       const loaded = new Set(loadFile.mock.calls.map(([path]) => path));
+
       expect(loaded.has(join(nested, "cssdoc.json"))).toBe(expectNested);
       expect(loaded.has(join(deep, "cssdoc.json"))).toBe(expectDeep);
+
       await client.sendRequest("shutdown");
     } finally {
       loadFile.mockRestore();
@@ -197,9 +203,12 @@ test("project diagnostics resolve source-qualified references against unsaved si
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: baseUri } });
     await vi.waitFor(() => {
       expect(publications.length).toBeGreaterThan(0);
+
       expectDiagnosticPresence(publications.at(-1), "reference-not-found", false);
     });
+
     expect(forget).toHaveBeenCalledWith(base);
+
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: childUri } });
     await client.sendRequest("shutdown");
   } finally {
@@ -258,6 +267,7 @@ test("content refresh skips discovery while a queued watched change still discov
     await vi.waitFor(() =>
       expectDiagnosticPresence(publications.at(-1), "reference-not-found", true),
     );
+
     expect(discover).not.toHaveBeenCalled();
 
     await client.sendNotification("workspace/didChangeWatchedFiles", {
@@ -325,9 +335,12 @@ test("saving unrelated documents skips discovery but sources and providers refre
     discover.mockClear();
     await client.sendNotification("textDocument/didSave", { textDocument: { uri: unrelated } });
     await delay(400);
+
     expect(discover).not.toHaveBeenCalled();
+
     resolve.mockClear();
     await notifyWatchedChange(client, unrelated);
+
     expect(discover).not.toHaveBeenCalled();
     expect(resolve).not.toHaveBeenCalled();
 
@@ -409,12 +422,15 @@ test("saving unrelated JSON skips discovery but saving an extended config reload
     loadFile.mockClear();
     await client.sendNotification("textDocument/didSave", { textDocument: { uri: unrelatedUri } });
     await delay(400);
+
     expect(discover).not.toHaveBeenCalled();
     expect(loadFile).not.toHaveBeenCalled();
 
     await client.sendNotification("textDocument/didSave", { textDocument: { uri: baseUri } });
     await vi.waitFor(() => expect(loadFile).toHaveBeenCalledWith(configPath));
+
     expect(discover).toHaveBeenCalledWith(expect.objectContaining({ filePath: configPath }));
+
     await client.sendRequest("shutdown");
   } finally {
     discover.mockRestore();
@@ -469,7 +485,9 @@ test("content refresh rebuilds only the affected project scope", async () => {
       textDocument: { uri: betaUri, languageId: "css", version: 1, text: betaText },
     });
     await waitForPublications(publications, [alphaUri, betaUri]);
+
     expect(resolve).toHaveBeenCalledWith(expect.anything(), expect.anything());
+
     resolve.mockClear();
     publications.length = 0;
 
@@ -478,8 +496,11 @@ test("content refresh rebuilds only the affected project scope", async () => {
       contentChanges: [{ text: "/** @component alpha-updated */\n.alpha-updated {}" }],
     });
     await vi.waitFor(() => expect(publications).toContain(alphaUri), { timeout: 10_000 });
+
     expect(resolve).not.toHaveBeenCalled();
+
     await delay(200);
+
     expect(publications.filter((uri) => uri === alphaUri)).toHaveLength(1);
     expect(publications.filter((uri) => uri === betaUri)).toHaveLength(0);
 
@@ -495,7 +516,9 @@ test("content refresh rebuilds only the affected project scope", async () => {
     await delay(110);
     await change(5);
     await delay(110);
+
     expect(publications.filter((uri) => uri === alphaUri).length).toBeGreaterThan(0);
+
     await client.sendRequest("shutdown");
   } finally {
     resolve.mockRestore();
@@ -558,6 +581,7 @@ test.each(["save", "watch"])(
           expect.anything(),
         ),
       );
+
       expect(resolve.mock.calls.map(([config]) => config.filePath)).not.toContain(betaConfig);
 
       resolve.mockClear();
@@ -634,6 +658,7 @@ test.each(["css", "json"])(
             expect.anything(),
           ),
         );
+
         expect(resolve.mock.calls.map(([config]) => config.filePath)).not.toContain(betaConfig);
       };
       await expectRefresh("textDocument/didSave", { textDocument: { uri: providerUri } });
@@ -691,7 +716,9 @@ test("package provider changes refresh only consumers and register the resolved 
     await vi.waitFor(() =>
       expect(JSON.stringify(registrations)).toContain(pathToFileURL(realpathSync(packageDir)).href),
     );
+
     expect(JSON.stringify(registrations)).toContain("model.css");
+
     await client.sendNotification("textDocument/didOpen", {
       textDocument: {
         uri: pathToFileURL(provider).href,
@@ -710,6 +737,7 @@ test("package provider changes refresh only consumers and register the resolved 
           expect.anything(),
         ),
       );
+
       expect(resolve.mock.calls.map(([config]) => config.filePath)).not.toContain(betaConfig);
     };
     writeFileSync(provider, "/** @component updated */ .updated {}");
@@ -806,7 +834,9 @@ test("hover links inherited provider prose using the consumer's configured prefi
       textDocument: { uri },
       position: { line: 0, character: 13 },
     });
+
     expect(hover.contents.value).toContain("[Button](https://example.test/docs/button.md)");
+
     await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
     await client.sendRequest("shutdown");
   } finally {
@@ -854,17 +884,23 @@ test("editor indexes follow configured source globs and retain per-file definiti
       "textDocument/hover",
       request,
     );
+
     expect(hover.contents.value).toContain("Card.");
+
     const definition = await client.sendRequest<{ uri: string }>(
       "textDocument/definition",
       request,
     );
+
     expect(definition.uri).toBe(pathToFileURL(source).href);
+
     const excluded = await client.sendRequest("textDocument/hover", {
       textDocument: { uri: hostUri },
       position: { line: 1, character: 14 },
     });
+
     expect(excluded).toBeNull();
+
     const embeddedDefinition = await client.sendRequest<{
       uri: string;
       range: { start: { line: number } };
@@ -872,10 +908,12 @@ test("editor indexes follow configured source globs and retain per-file definiti
       textDocument: { uri: hostUri },
       position: { line: 2, character: 14 },
     });
+
     expect(embeddedDefinition).toMatchObject({
       uri: pathToFileURL(embedded).href,
       range: { start: { line: 4 } },
     });
+
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: hostUri } });
     await client.sendRequest("shutdown");
   } finally {
@@ -904,12 +942,14 @@ test("documents without a governing config do not acquire a workspace-wide index
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "html", version: 1, text: '<div class="card"></div>' },
     });
+
     await expect(
       client.sendRequest("textDocument/hover", {
         textDocument: { uri },
         position: { line: 0, character: 13 },
       }),
     ).resolves.toBeNull();
+
     await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
     await client.sendRequest("shutdown");
   } finally {
@@ -955,12 +995,16 @@ test("nested projects do not resolve records from their parent project", async (
       textDocument: { uri },
       position: { line, character: 13 },
     });
+
     await expect(client.sendRequest("textDocument/hover", request(0))).resolves.toBeNull();
+
     const hover = await client.sendRequest<{ contents: { value: string } }>(
       "textDocument/hover",
       request(1),
     );
+
     expect(hover.contents.value).toContain("Inner.");
+
     const emptyUri = pathToFileURL(join(empty, "example.html")).href;
     await client.sendNotification("textDocument/didOpen", {
       textDocument: {
@@ -970,12 +1014,14 @@ test("nested projects do not resolve records from their parent project", async (
         text: '<div class="inner"></div>',
       },
     });
+
     await expect(
       client.sendRequest("textDocument/hover", {
         textDocument: { uri: emptyUri },
         position: { line: 0, character: 13 },
       }),
     ).resolves.toBeNull();
+
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: emptyUri } });
     await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
     await client.sendRequest("shutdown");
@@ -1020,11 +1066,15 @@ test("closing external documents leaves unrelated workspace scopes intact", asyn
       resolve.mockClear();
       await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
       await delay(400);
+
       expect(resolve).not.toHaveBeenCalled();
+
       return discover.mock.calls.length;
     };
+
     await expect(openAndClose(unrelated)).resolves.toBe(0);
     await expect(openAndClose(external)).resolves.toBeGreaterThan(0);
+
     await client.sendRequest("shutdown");
   } finally {
     discover.mockRestore();
@@ -1068,7 +1118,9 @@ test.each(["workspace", "no workspace"] as const)(
           position: { line: 0, character: 13 },
         },
       );
+
       expect(hover.contents.value).toContain("External card.");
+
       const sourceUri = pathToFileURL(join(external, "card.css")).href;
       await client.sendNotification("textDocument/didOpen", {
         textDocument: {
@@ -1083,6 +1135,7 @@ test.each(["workspace", "no workspace"] as const)(
           "textDocument/hover",
           { textDocument: { uri }, position: { line: 0, character: 13 } },
         );
+
         expect(updated.contents.value).toContain("Unsaved external card.");
       });
       await client.sendNotification("textDocument/didClose", { textDocument: { uri: sourceUri } });
@@ -1132,16 +1185,22 @@ test("debounces document diagnostics and cancels pending validation on close", a
       contentChanges: [{ text: "/** @component a */ .a {}" }],
     });
     await vi.waitFor(() => expect(published).toHaveLength(1));
+
     expect(published[0].diagnostics.some(({ code }) => code === "unknown-block-tag")).toBe(false);
+
     await client.sendNotification("textDocument/didChange", {
       textDocument: { uri, version: 4 },
       contentChanges: [{ text: "/** @component a\n * @unknown foo\n */ .a {}" }],
     });
     await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
     await vi.waitFor(() => expect(published).toHaveLength(2));
+
     expect(published[1].diagnostics).toEqual([]);
+
     await delay(200);
+
     expect(published).toHaveLength(2);
+
     await client.sendRequest("shutdown");
   } finally {
     disposeServer(client, dir);

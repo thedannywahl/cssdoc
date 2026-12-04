@@ -36,6 +36,7 @@ test("derives ordered lint rules and rejects malformed file-length policy", () =
   const { path } = fixture(config);
   const policy = readFileLinePolicy(pathToFileURL(path));
   const lint = fileLineLint(policy);
+
   expect(lint.rule).toEqual(["warn", { max: 800, skipBlankLines: false, skipComments: false }]);
   expect(lint.overrides).toEqual([
     {
@@ -46,8 +47,10 @@ test("derives ordered lint rules and rejects malformed file-length policy", () =
     },
     { files: ["**/generated/**"], rules: { "max-lines": "off" } },
   ]);
+
   config.health.thresholdOverrides[0].reason = "";
   writeFileSync(path, JSON.stringify(config));
+
   expect(() => readFileLinePolicy(pathToFileURL(path))).toThrow("requires files, a reason");
 });
 
@@ -73,13 +76,16 @@ test("Fallow uses the last matching file threshold", () => {
       { cwd: dir, encoding: "utf8" },
     );
   const relaxed = run();
+
   expect(relaxed.status).toBe(0);
   expect(
     JSON.parse(relaxed.stdout).findings.some((finding) => finding.exceeded === "file_lines"),
   ).toBe(false);
+
   config.health.thresholdOverrides.reverse();
   writeFileSync(path, JSON.stringify(config));
   const strict = run();
+
   expect(strict.status).toBe(0);
   expect(JSON.parse(strict.stdout).findings).toContainEqual(
     expect.objectContaining({ path: "index.ts", exceeded: "file_lines", line_count: 21 }),

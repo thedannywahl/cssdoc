@@ -13,17 +13,21 @@ const current = {
 
 test("derives version source paths and rejects unregistered or unsafe archive keys", () => {
   const preview = advanceDocsVersion(current, "1.0.0-beta.1");
+
   expect(docsVersionPath(preview, "0.18")).toBe("archive/0.18");
   expect(docsVersionPath(preview, "0.20")).toBe("current");
   expect(docsVersionPath(preview, "next")).toBe("next");
   expect(() => docsVersionPath(preview, "missing")).toThrow("Unknown documentation version");
+
   preview.versions["../outside"] = { release: "0.1.0", label: "bad" };
+
   expect(() => docsVersionPath(preview, "../outside")).toThrow("Invalid documentation archive key");
 });
 
 test("prereleases advance next without replacing current or archived versions", () => {
   const alpha = advanceDocsVersion(current, "1.0.0-alpha.1");
   const beta = advanceDocsVersion(alpha, "1.0.0-beta.1", "preview");
+
   expect(beta.latest).toBe("0.20");
   expect(beta.next).toBe("next");
   expect(beta.versions["0.20"]).toEqual(current.versions["0.20"]);
@@ -39,6 +43,7 @@ test("prereleases advance next without replacing current or archived versions", 
 test("stable promotion removes next, retains old current, and freezes the promoted line", () => {
   const preview = advanceDocsVersion(current, "1.0.0-beta.2");
   const stable = advanceDocsVersion(preview, "1.0.0");
+
   expect(stable.latest).toBe("1.0");
   expect(stable).not.toHaveProperty("next");
   expect(stable.versions["1.0"]).toMatchObject({
@@ -52,12 +57,16 @@ test("stable promotion removes next, retains old current, and freezes the promot
 
 test("stable patches update one line, and direct minors and majors rotate current", () => {
   expect(() => advanceDocsVersion(current, "0.20.1")).toThrow("already current");
+
   const patch = advanceDocsVersion(current, "0.20.2");
+
   expect(patch.latest).toBe("0.20");
   expect(patch.versions["0.20"].release).toBe("0.20.2");
   expect(Object.keys(patch.versions)).toEqual(["0.18", "0.20"]);
+
   const minor = advanceDocsVersion(patch, "0.21.0");
   const major = advanceDocsVersion(minor, "1.0.0");
+
   expect(major.latest).toBe("1.0");
   expect(major.versions["0.20"].release).toBe("0.20.2");
   expect(major.versions["0.21"].release).toBe("0.21.0");
@@ -89,26 +98,38 @@ test.each([
 
 test("rejects regressions while allowing patch previews beside current", () => {
   expect(() => advanceDocsVersion(current, "0.19.1")).toThrow("older than current");
+
   const patchPreview = advanceDocsVersion(current, "0.20.2-beta.1");
+
   expect(patchPreview.next).toBe("next");
   expect(patchPreview.versions.next.label).toBe("0.20.2 (next)");
   expect(patchPreview.versions["0.20"]).toEqual(current.versions["0.20"]);
+
   const patchStable = advanceDocsVersion(patchPreview, "0.20.2");
+
   expect(patchStable.latest).toBe("0.20");
   expect(patchStable.next).toBeUndefined();
   expect(patchStable.versions).not.toHaveProperty("next");
+
   const preview = advanceDocsVersion(current, "1.0.0-beta.10");
+
   expect(() => advanceDocsVersion(preview, "1.0.0-beta.2")).toThrow("older than next");
+
   const patched = advanceDocsVersion(preview, "0.20.2");
+
   expect(patched.latest).toBe("0.20");
   expect(patched.next).toBe(preview.next);
   expect(patched.versions[patched.next]).toEqual(preview.versions[preview.next]);
   expect(patched.versions["0.20"].release).toBe("0.20.2");
+
   const nextBeta = advanceDocsVersion(patched, "1.0.0-beta.11");
+
   expect(nextBeta.versions[nextBeta.next].release).toBe("1.0.0-beta.11");
   expect(() => advanceDocsVersion(preview, "0.21.0")).toThrow("release branch");
+
   const laterPatchPreview = advanceDocsVersion(current, "0.20.3-beta.1");
   const earlierPatch = advanceDocsVersion(laterPatchPreview, "0.20.2");
+
   expect(earlierPatch.versions[earlierPatch.next]).toEqual(
     laterPatchPreview.versions[laterPatchPreview.next],
   );

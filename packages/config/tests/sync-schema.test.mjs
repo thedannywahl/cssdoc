@@ -38,6 +38,7 @@ test("schema check command succeeds without modifying the mirrors", () => {
     cwd: root,
     encoding: "utf8",
   });
+
   expect(result.status).toBe(0);
   expect(result.stdout).toContain("cssdoc.schema.json in sync across 3 locations");
 });
@@ -70,13 +71,17 @@ syncBuiltinESMExports();
         encoding: "utf8",
       });
     const check = invoke("--check");
+
     expect(check.status).toBe(1);
     expect(check.stderr).toContain("schemas/cssdoc.schema.json");
     expect(JSON.parse(readFileSync(recorded, "utf8"))).toEqual([]);
 
     const update = invoke();
+
     expect(update.status).toBe(0);
+
     const writes = JSON.parse(readFileSync(recorded, "utf8"));
+
     expect(writes.map(([path]) => path)).toEqual([
       resolve(root, "packages/config/cssdoc.schema.json"),
       resolve(root, "servers/vscode/schemas/cssdoc.schema.json"),

@@ -125,12 +125,14 @@ function createHarness(options: HarnessOptions = {}) {
 test("generated root help and version use configured output", async () => {
   const help = createHarness();
   await runCli(["--help"], help.runtime);
+
   expect(help.out.join("")).toContain("Usage: cssdoc [options] [command]");
   expect(help.out.join("")).toContain("complete [shell]");
   expect(help.exits.at(-1)).toBe(0);
 
   const version = createHarness();
   await runCli(["--version"], version.runtime);
+
   expect(version.out.join("")).toBe(`${packageVersion}\n`);
   expect(version.exits.at(-1)).toBe(0);
 });
@@ -171,6 +173,7 @@ test("resolve-migration forwards the reviewed file and state paths", async () =>
     ["resolve-migration", "review.json", "--report", "report.json", "--journal", "journal.json"],
     harness.runtime,
   );
+
   expect(harness.resolutionCalls).toEqual([
     {
       root: process.cwd(),
@@ -195,11 +198,14 @@ test("migration commands normalize Windows separators and resolution uses defaul
     ],
     harness.runtime,
   );
+
   expect(harness.migrationCalls[0]).toMatchObject({
     files: ["config/cssdoc.json"],
     reportPath: "state/report.json",
   });
+
   await runCli(["resolve-migration", String.raw`state\review.json`], harness.runtime);
+
   expect(harness.resolutionCalls[0]).toEqual({
     root: process.cwd(),
     resolutionPath: "state/review.json",
@@ -212,6 +218,7 @@ test("migration commands print coded state errors as JSON", async () => {
     throw new MigrationStateError("report-invalid", "report.json", "Invalid report.");
   };
   await runCli(["migrate-config", "--source-version", "0.20.x", "--resume"], harness.runtime);
+
   expect(JSON.parse(harness.err.join(""))).toEqual({
     code: "report-invalid",
     path: "report.json",
@@ -229,6 +236,7 @@ test("resolve-migration prints coded state errors as JSON", async () => {
     ["resolve-migration", "review.json", "--report", "report.json", "--journal", "journal.json"],
     harness.runtime,
   );
+
   expect(JSON.parse(harness.err.join(""))).toEqual({
     code: "report-missing",
     path: "report.json",
@@ -283,6 +291,7 @@ test.each(["0.18.x", "0.19.x"] as const)(
       ["migrate-source", "src/card.css", "--source-version", sourceVersion],
       harness.runtime,
     );
+
     expect(harness.sourceMigrationCalls[0]?.sourceVersion).toBe(sourceVersion);
     expect(harness.exits.at(-1)).toBe(0);
   },
@@ -348,6 +357,7 @@ test("migrate-config reports runner failures and rejects implicit source version
     throw new Error("saved report is invalid");
   };
   await runCli(["migrate-config", "cssdoc.json", "--source-version", "0.20.x"], failed.runtime);
+
   expect(JSON.parse(failed.err.join(""))).toEqual({
     code: "migration-failed",
     message: "saved report is invalid",
@@ -356,11 +366,13 @@ test("migrate-config reports runner failures and rejects implicit source version
 
   const missingVersion = createHarness();
   await runCli(["migrate-config", "cssdoc.json"], missingVersion.runtime);
+
   expect(missingVersion.err.join("")).toContain("required option '--source-version <version>'");
   expect(missingVersion.exits.at(-1)).toBe(1);
 
   const missingPaths = createHarness();
   await runCli(["migrate-config", "--source-version", "0.20.x"], missingPaths.runtime);
+
   expect(JSON.parse(missingPaths.err.join(""))).toEqual({
     code: "invalid-migration-input",
     message: "Provide at least one config path, or use --resume with saved migration state.",
@@ -372,21 +384,25 @@ test("migrate-config reports runner failures and rejects implicit source version
 test("Commander rejects missing globs and invalid option values", async () => {
   const missing = createHarness();
   await runCli(["lint"], missing.runtime);
+
   expect(missing.err.join("")).toContain("missing required argument 'globs'");
   expect(missing.exits.at(-1)).toBe(1);
 
   const invalidFormat = createHarness();
   await runCli(["lint", "a.css", "--format", "xml"], invalidFormat.runtime);
+
   expect(invalidFormat.err.join("")).toContain("Allowed choices are pretty, json, github");
   expect(invalidFormat.exits.at(-1)).toBe(1);
 
   const invalidWarnings = createHarness();
   await runCli(["lint", "a.css", "--max-warnings", "-2"], invalidWarnings.runtime);
+
   expect(invalidWarnings.err.join("")).toContain("greater than or equal to -1");
   expect(invalidWarnings.exits.at(-1)).toBe(1);
 
   const nonIntegerWarnings = createHarness();
   await runCli(["lint", "a.css", "--max-warnings", "1.5"], nonIntegerWarnings.runtime);
+
   expect(nonIntegerWarnings.err.join("")).toContain("must be an integer");
   expect(nonIntegerWarnings.exits.at(-1)).toBe(1);
 });
@@ -397,6 +413,7 @@ test("unexpected errors from the lint runner propagate to the caller", async () 
   harness.runtime.lint = () => {
     throw failure;
   };
+
   await expect(runCli(["lint", "a.css"], harness.runtime)).rejects.toBe(failure);
   expect(harness.exits).toEqual([]);
 });
@@ -412,9 +429,12 @@ test.each(["pretty", "json"] as const)(
       harness.runtime.lint = runLint;
       await runCli(["lint", join(dir, "input.css"), "--format", format], harness.runtime);
       const output = harness.err.join("");
+
       expect(output).toContain("cssdoc migrate-config");
       expect(output).not.toContain("    at ");
+
       const parsed: unknown = format === "json" ? JSON.parse(output) : { code: "invalid-config" };
+
       expect(parsed).toMatchObject({ code: "invalid-config" });
       expect(harness.out).toEqual([]);
       expect(harness.exits.at(-1)).toBe(1);
@@ -490,6 +510,7 @@ test.each([
     confirmValues: [fix, strict],
   });
   await runCli([], harness.runtime);
+
   expect(harness.lintCalls).toEqual([]);
   expect(harness.promptEvents).toEqual(["intro:cssdoc lint", "cancel:Lint cancelled."]);
   expect(harness.exits).toEqual([130]);

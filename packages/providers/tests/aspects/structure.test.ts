@@ -42,7 +42,9 @@ test("structure-unknown-selector flags a @structure class that isn't a documente
  */
 .tabs {}
 @scope (.tabs) { :scope .list {} }`;
+
   expect(lintModel(createIndex(css)).map((d) => d.rule)).toContain("structure-unknown-selector");
+
   // The intact tree (every class is the component or a documented part) does not flag it.
   const clean = `/**
  * @component tabs - Tabs.
@@ -54,6 +56,7 @@ test("structure-unknown-selector flags a @structure class that isn't a documente
  */
 .tabs {}
 @scope (.tabs) { :scope .list {} }`;
+
   expect(lintModel(createIndex(clean)).map((d) => d.rule)).not.toContain(
     "structure-unknown-selector",
   );
@@ -78,6 +81,7 @@ test("structure-unknown-selector validates each @variant block independently", (
   const messages = lintModel(idx)
     .filter((d) => d.rule === "structure-unknown-selector")
     .map((d) => d.message);
+
   expect(messages.join(" ")).toContain(".bogus");
   expect(messages.join(" ")).not.toContain(".label");
 });
@@ -104,6 +108,7 @@ test("structure-unknown-selector flags an unknown class nested inside a local @v
   const messages = lintModel(createIndex(css))
     .filter((d) => d.rule === "structure-unknown-selector")
     .map((d) => d.message);
+
   expect(messages.join(" ")).toContain(".bogus");
   expect(messages.join(" ")).not.toContain(".action-group");
 });

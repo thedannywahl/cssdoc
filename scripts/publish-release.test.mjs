@@ -9,6 +9,7 @@ import { publishRelease } from "./publish-release.mts";
 
 vi.mock(import("node:child_process"), () => ({ execFileSync: vi.fn() }));
 const directories = [];
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -38,6 +39,7 @@ test.each([
 ])("publishes %s only to the committed %s channel", (version, tag) => {
   const root = fixture(version, tag);
   publishRelease(root, "--dry-run");
+
   expect(execFileSync).toHaveBeenCalledWith(
     "vp",
     [
@@ -63,6 +65,7 @@ test.each([
   const root = fixture(version, tag);
   const output = vi.spyOn(console, "log").mockReturnValue(undefined);
   publishRelease(root, "--metadata");
+
   expect(output).toHaveBeenCalledWith(`npm-tag=${tag}\nprerelease=${prerelease}\ndeploy-docs=true`);
   expect(execFileSync).not.toHaveBeenCalled();
 });
@@ -75,22 +78,30 @@ test("stable releases preserve an unrelated preview by deferring the docs deploy
   );
   const output = vi.spyOn(console, "log").mockReturnValue(undefined);
   publishRelease(root, "--metadata");
+
   expect(output).toHaveBeenCalledWith("npm-tag=latest\nprerelease=false\ndeploy-docs=false");
+
   const workflow = readFileSync(
     new URL("../.github/workflows/release.yml", import.meta.url),
     "utf8",
   );
+
   expect(workflow).toContain("deploy-docs: ${{ steps.release.outputs.deploy-docs }}");
   expect(workflow).toContain("if: ${{ needs.publish.outputs.deploy-docs == 'true' }}");
 });
 
 test("rejects unprepared channels, tag mismatches, and unsafe npm channels before publication", () => {
   const root = fixture("1.0.0-beta.1", "latest");
+
   expect(() => publishRelease(root)).toThrow("Invalid npm tag");
+
   const valid = fixture("1.0.0-beta.1", "beta");
   vi.stubEnv("GITHUB_REF_NAME", "v1.0.0");
+
   expect(() => publishRelease(valid)).toThrow("does not match");
+
   writeFileSync(join(valid, "package.json"), '{"version":"1.0.0-beta.2"}');
+
   expect(() => publishRelease(valid)).toThrow("No prepared publication channel");
   expect(execFileSync).not.toHaveBeenCalled();
 });
@@ -122,14 +133,17 @@ test("publishes prereleases under their channel and moves next for each public p
   const root = fixture("1.0.0-beta.2", "beta");
   const tags = mockRegistry("1.0.0-beta.2", "1.0.0-beta.1");
   publishRelease(root);
+
   expect([...tags.values()].map(({ next }) => next)).toEqual(["1.0.0-beta.2", "1.0.0-beta.2"]);
   expect(execFileSync).toHaveBeenCalledWith(
     "vp",
     expect.arrayContaining(["publish", "--tag", "beta"]),
     { cwd: root, stdio: "inherit" },
   );
+
   vi.mocked(execFileSync).mockClear();
   publishRelease(root, "--sync-tags");
+
   expect(execFileSync.mock.calls.some(([, args]) => args.includes("dist-tag"))).toBe(false);
   expect(execFileSync.mock.calls.some(([, args]) => args.includes("publish"))).toBe(false);
 });
@@ -138,9 +152,12 @@ test("removes next on stable promotion and refuses to replace a newer preview", 
   const root = fixture("1.0.0", "latest");
   const tags = mockRegistry("1.0.0", "1.0.0-rc.1");
   publishRelease(root);
+
   expect([...tags.values()].map(({ next }) => next)).toEqual([undefined, undefined]);
+
   mockRegistry("1.0.0", "1.1.0-beta.1");
   vi.mocked(execFileSync).mockClear();
+
   expect(() => publishRelease(root)).toThrow("newer next");
   expect(execFileSync.mock.calls.some(([, args]) => args.includes("publish"))).toBe(false);
 });
@@ -153,10 +170,13 @@ test("publishes a stable patch without replacing a newer prepared preview tag", 
   );
   const tags = mockRegistry("0.20.2", "1.0.0-beta.1");
   publishRelease(root);
+
   expect([...tags.values()].map(({ next }) => next)).toEqual(["1.0.0-beta.1", "1.0.0-beta.1"]);
   expect(execFileSync.mock.calls.some(([, args]) => args.includes("dist-tag"))).toBe(false);
+
   mockRegistry("0.20.2", "1.0.0-beta.2");
   vi.mocked(execFileSync).mockClear();
+
   expect(() => publishRelease(root)).toThrow("newer next");
   expect(execFileSync.mock.calls.some(([, args]) => args.includes("publish"))).toBe(false);
 });
@@ -169,6 +189,7 @@ test("fails if a post-publication next tag doesn't match", () => {
     if (args[1] === "dist-tag") return "";
     return registry(command, args, options);
   });
+
   expect(() => publishRelease(root)).toThrow("expected 1.0.0-beta.2");
 });
 
@@ -182,11 +203,14 @@ test("retries a partially synchronized release without republishing", () => {
     }
     return registry(command, args, options);
   });
+
   expect(() => publishRelease(root)).toThrow("tag write failed");
   expect(tags.get("@cssdoc/core").next).toBe("1.0.0-beta.2");
+
   vi.mocked(execFileSync).mockImplementation(registry);
   vi.mocked(execFileSync).mockClear();
   publishRelease(root, "--sync-tags");
+
   expect(tags.get("@cssdoc/index").next).toBe("1.0.0-beta.2");
   expect(execFileSync.mock.calls.some(([, args]) => args.includes("publish"))).toBe(false);
 });
@@ -205,9 +229,12 @@ test("accepts a registry 404 only before publication, not during retry or verifi
     if (args[1] === "view" && args[2] === "@cssdoc/core") throw missing;
     return registry(command, args, options);
   });
+
   expect(() => publishRelease(root)).toThrow("not found");
   expect(published).toBe(true);
+
   published = false;
+
   expect(() => publishRelease(root, "--sync-tags")).toThrow("not found");
   expect(published).toBe(false);
 });
@@ -224,6 +251,7 @@ test("rejects other registry failures before publication", () => {
     }
     return registry(command, args, options);
   });
+
   expect(() => publishRelease(root)).toThrow("registry unavailable");
   expect(execFileSync.mock.calls.some(([, args]) => args.includes("publish"))).toBe(false);
 });

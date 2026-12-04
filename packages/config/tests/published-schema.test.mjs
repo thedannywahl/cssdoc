@@ -48,9 +48,12 @@ test("release snapshots and preview schemas validate their own models and config
       const source =
         version === "next" ? "/** @component button - A button. */\n.button { color: red; }" : css;
       const entries = serialized(parse(source));
+
       expect(entries[0].summary.trim()).toBe("A button.");
+
       const model =
         version === "next" ? { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries } : entries;
+
       expect(validateModel(model)).toBe(true);
       expect(validateConfig(config)).toBe(true);
     }
@@ -67,8 +70,11 @@ test("release snapshots and preview schemas validate their own models and config
         readFileSync(new URL(`${root}${name}`, import.meta.url), "utf8");
       const schema = JSON.parse(readFileSync(join(dir, "schemas", version, "cssdoc.schema.json")));
       const validate = new Ajv({ strict: false }).compile(schema);
+
       expect(validate(parseJsonc(readExample("cssdoc.json")))).toBe(true);
+
       const exampleCss = readExample("tabs.css");
+
       expect(parse(exampleCss).length).toBeGreaterThan(0);
       expect(Array.isArray(lint(index(exampleCss)))).toBe(true);
     }
@@ -83,6 +89,7 @@ test("release snapshots and preview schemas validate their own models and config
       ...entry,
       kind: "layout",
     }));
+
     expect(old(layout)).toBe(true);
     expect(stable(layout)).toBe(false);
   } finally {

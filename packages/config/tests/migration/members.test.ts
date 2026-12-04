@@ -11,6 +11,7 @@ test("migrates legacy member lists to the canonical parent-side tag", () => {
     sourceVersion: "0.20.x",
     path: "src/tabs.css",
   });
+
   expect(result.content).toContain(" * @member tab, panel\r\n");
   expect(parseCssDocs(result.content)[0]).toMatchObject({
     members: ["tab", "panel"],

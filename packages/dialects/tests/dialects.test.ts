@@ -31,12 +31,14 @@ test("the css parser reads a plain CSS component", () => {
   const [entry] = parseCssDocs("/**\n * @component button\n */\n.button {}", {
     parse: resolveParser("css"),
   });
+
   expect(entry?.name).toBe("button");
 });
 
 test("the scss parser lets parseCssDocs read a component past $vars and @mixin", () => {
   const parse = resolveParser("scss");
   const [card] = parseCssDocs(SCSS, { parse });
+
   expect(card?.name).toBe("card");
   expect(card?.summary).toBe("A surface.");
   expect(card?.modifiers.map((m) => m.name)).toContain("card--featured");
@@ -49,6 +51,7 @@ test("the scss parser reads a component past a // line comment", () => {
  */
 .x { color: red; }`;
   const [x] = parseCssDocs(withLineComment, { parse: resolveParser("scss") });
+
   expect(x?.name).toBe("x");
 });
 
@@ -60,11 +63,13 @@ test("the less parser reads a component with less syntax", () => {
 .box { color: @brand; }
 `;
   const [box] = parseCssDocs(less, { parse: resolveParser("less") });
+
   expect(box?.name).toBe("box");
 });
 
 test("Sass-labeled sources report the unsupported indented syntax", () => {
   const parse = resolveParser(dialectForFilename("card.sass"));
+
   expect(() => parse(".card\n  color: red")).toThrow(
     "Indented Sass syntax isn't supported; use SCSS instead.",
   );

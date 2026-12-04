@@ -70,6 +70,7 @@ const lintHtml = (code: string): string[] => {
 
 test("JSX className: flags an unknown modifier and a deprecated one on the component", () => {
   const messages = lintJsx(`export const x = <button className="button -bogus -variant-old" />;`);
+
   expect(messages.some((m) => m.includes("unknown-modifier") && m.includes("-bogus"))).toBe(true);
   expect(
     messages.some((m) => m.includes("deprecated-modifier") && m.includes("-color-secondary")),
@@ -98,6 +99,7 @@ test("class usage honors configured rule severities and file overrides", () => {
       },
     ];
     const code = 'const button = <button className="button button--missing" />;';
+
     expect(linter.verify(code, config, join(root, "ignored.jsx"))).toEqual([]);
     expect(
       linter.verify(code, config, join(root, "checked.jsx")).map(({ message }) => message),
@@ -127,12 +129,16 @@ test("class usage severity policy also applies to HTML and JSX attribute convent
         join(root, "page.html"),
       );
     writeFileSync(configPath, JSON.stringify({ configVersion: 1 }));
+
     expect(verifyHtml().some(({ message }) => message.includes("unknown-modifier"))).toBe(true);
+
     writeFileSync(
       configPath,
       JSON.stringify({ configVersion: 1, rules: { "unknown-modifier": "off" } }),
     );
+
     expect(verifyHtml()).toEqual([]);
+
     const attributeConfig = {
       configVersion: 1,
       modifierConvention: { structure: "attribute", separator: "data-" },
@@ -151,11 +157,14 @@ test("class usage severity policy also applies to HTML and JSX attribute convent
         join(root, "page.jsx"),
       );
     writeFileSync(configPath, JSON.stringify(attributeConfig));
+
     expect(verifyJsx().some(({ message }) => message.includes("unknown-modifier"))).toBe(true);
+
     writeFileSync(
       configPath,
       JSON.stringify({ ...attributeConfig, rules: { "unknown-modifier": "off" } }),
     );
+
     expect(verifyJsx()).toEqual([]);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -192,8 +201,11 @@ test("class usage honors the governing tag vocabulary and updates it after confi
         ],
         join(root, "page.jsx"),
       );
+
     expect(verify().some((message) => message.message.includes("deprecated-modifier"))).toBe(true);
+
     writeFileSync(configPath, config("alternate-variant"));
+
     expect(verify().some((message) => message.message.includes("deprecated-modifier"))).toBe(false);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -235,6 +247,7 @@ test("class usage follows project sources, providers, and file changes", () => {
         ],
         join(root, "page.jsx"),
       );
+
     expect(
       verify("button").some((message) => message.message.includes("deprecated-modifier")),
     ).toBe(true);
@@ -242,7 +255,9 @@ test("class usage follows project sources, providers, and file changes", () => {
     expect(
       verify("widget").some((message) => message.message.includes("deprecated-modifier")),
     ).toBe(true);
+
     writeFileSync(buttonPath, "/** @component button */ .button {} .button.-old {}");
+
     expect(verify("button")).toEqual([]);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -278,14 +293,17 @@ test("class usage uses the nearest project and reports project loading errors", 
         ],
         join(nested, "page.jsx"),
       );
+
     expect(verify("button")).toEqual([]);
     expect(verify("card").some((message) => message.message.includes("deprecated-modifier"))).toBe(
       true,
     );
+
     writeFileSync(
       join(nested, "cssdoc.json"),
       '{"configVersion": 1, "providers": [{"id": "missing", "path": "./missing.css"}]}',
     );
+
     expect(() => verify("card")).toThrow(/missing\.css/u);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -303,11 +321,13 @@ test("JSX: a `-modifier` on a non-cssdoc element is not flagged", () => {
 
 test("JSX dynamic bindings: template literal flags an unknown modifier", () => {
   const messages = lintJsx("export const x = <button className={`button -bogus`} />;");
+
   expect(messages.some((m) => m.includes("unknown-modifier") && m.includes("-bogus"))).toBe(true);
 });
 
 test("JSX dynamic bindings: clsx string args flag an unknown modifier", () => {
   const messages = lintJsx(`export const x = <button className={clsx("button", "-bogus")} />;`);
+
   expect(messages.some((m) => m.includes("unknown-modifier") && m.includes("-bogus"))).toBe(true);
 });
 
@@ -322,6 +342,7 @@ test("JSX dynamic bindings: a computed name (no string literal) is not flagged (
 
 test("HTML class: flags an unknown modifier on the component", () => {
   const messages = lintHtml(`<button class="button -bogus">x</button>`);
+
   expect(messages.some((m) => m.includes("unknown-modifier") && m.includes("-bogus"))).toBe(true);
 });
 
@@ -367,6 +388,7 @@ test("class usage: @element constraints flag disallowed host tags in JSX and HTM
       join(constrainedDir, "test.jsx"),
     )
     .map((m) => m.message);
+
   expect(jsxMsgs.some((m) => m.includes("disallowed-element") && m.includes("<div>"))).toBe(true);
 
   const htmlMsgs = linter
@@ -383,6 +405,7 @@ test("class usage: @element constraints flag disallowed host tags in JSX and HTM
       join(constrainedDir, "test.html"),
     )
     .map((m) => m.message);
+
   expect(htmlMsgs.some((m) => m.includes("disallowed-element") && m.includes("<div>"))).toBe(true);
 });
 
@@ -434,6 +457,7 @@ const lintJsxCube = (code: string): string[] => {
 
 test("JSX attribute (CUBE): an unknown data-attribute value is flagged; a known one is not", () => {
   const bad = lintJsxCube(`export const x = <div className="card" data-variant="bogus" />;`);
+
   expect(bad.some((m) => m.includes("unknown-modifier") && m.includes("data-variant"))).toBe(true);
   expect(lintJsxCube(`export const x = <div className="card" data-variant="ghost" />;`)).toEqual(
     [],
@@ -469,6 +493,7 @@ test("no governing configuration leaves class usage unchecked", () => {
       ],
       join(root, "test.jsx"),
     );
+
     expect(messages).toEqual([]);
   } finally {
     rmSync(root, { recursive: true, force: true });

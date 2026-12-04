@@ -41,6 +41,7 @@ test("the render event emits configured CSS pages and sidebar entries", async ()
     app.renderer.trigger(RendererEvent.END, event);
 
     const page = readFileSync(join(out, "styles", "button.md"), "utf8");
+
     expect(page).toContain("UI:");
     expect(page).toContain("Example content.");
     expect(existsSync(join(out, "styles", "excluded.md"))).toBe(false);
@@ -65,6 +66,7 @@ test("the render event reports incomplete project sources without writing pages"
       RendererEvent.END,
       new RendererEvent(out, new ProjectReflection("fixture", new ValidatingFileRegistry()), []),
     );
+
     expect(error).toHaveBeenCalledWith(expect.stringContaining("broken.css"));
     expect(existsSync(join(out, "css"))).toBe(false);
   } finally {
@@ -88,11 +90,14 @@ test("the render event forwards an explicitly set global precedence to the proje
       [],
     );
     app.renderer.trigger(RendererEvent.END, event);
+
     expect(loadProject).toHaveBeenLastCalledWith(expect.anything(), {
       globalPrecedence: undefined,
     });
+
     app.options.setValue("cssdocGlobalPrecedence", "global");
     app.renderer.trigger(RendererEvent.END, event);
+
     expect(loadProject).toHaveBeenLastCalledWith(expect.anything(), { globalPrecedence: "global" });
   } finally {
     loadProject.mockRestore();
@@ -117,11 +122,13 @@ test("the render event reports an invalid config instead of emitting pages", asy
       [],
     );
     app.renderer.trigger(RendererEvent.END, event);
+
     expect(error).toHaveBeenCalledWith(expect.stringContaining("Invalid JSON"));
     expect(existsSync(join(out, "css"))).toBe(false);
 
     app.options.setValue("cssdocConfig", join(out, "missing.json"));
     app.renderer.trigger(RendererEvent.END, event);
+
     expect(error).toHaveBeenCalledTimes(2);
     expect(existsSync(join(out, "css"))).toBe(false);
   } finally {
@@ -157,6 +164,7 @@ test("the render event accepts configured custom remark sections", async () => {
     app.renderer.trigger(RendererEvent.END, event);
 
     const page = readFileSync(join(out, "css", "button.md"), "utf8");
+
     expect(page).toContain("## Troubleshooting");
     expect(page).toContain("Check the connection.");
     expect(page).not.toContain("## Examples");

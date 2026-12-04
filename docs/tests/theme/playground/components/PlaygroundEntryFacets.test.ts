@@ -16,6 +16,7 @@ test("renders optional accessibility and examples and forwards the entry to chil
     props: { entry, assignedValues },
     global: { stubs: { PlaygroundMembers: true, PlaygroundProperties: true } },
   });
+
   expect(wrapper.find(".pg__a11y").exists()).toBe(false);
   expect(wrapper.find(".pg__example").exists()).toBe(false);
 
@@ -25,6 +26,7 @@ test("renders optional accessibility and examples and forwards the entry to chil
     examples: ["**Example**", "Another example with <script>alert(1)</script>"],
   };
   await wrapper.setProps({ entry: documented });
+
   expect(wrapper.get(".pg__a11y strong").text()).toBe("keyboard");
   expect(wrapper.findAll(".pg__example")).toHaveLength(2);
   expect(wrapper.get(".pg__example strong").text()).toBe("Example");

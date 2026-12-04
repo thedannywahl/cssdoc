@@ -16,6 +16,7 @@ test("resolves private and unresolved record names without selector-shaped short
 /** @component -hidden {@private} */ .-hidden {}
 /** @component public--variant */ .public--variant {}`);
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
+
   expect(visibility("secret--variant", lookup)).toBe("private");
   expect(visibility("-hidden", lookup)).toBe("private");
   expect(visibility("public--variant", lookup)).toBe("public");
@@ -28,6 +29,7 @@ test("treats missing or incompletely indexed members as unavailable", () => {
   const lookup = {
     workspace: { complete: true, sources: [{ index: publicIndex }, { index: privateIndex }] },
   };
+
   expect(visibility("button#slot(missing)", lookup)).toBe("unavailable");
   expect(visibility("button#part(.missing)", lookup)).toBe("unavailable");
   expect(visibility("secret#slot(missing)", lookup)).toBe("unavailable");
@@ -39,6 +41,7 @@ test("treats missing or incompletely indexed members as unavailable", () => {
       sources: [{ index: publicIndex, membersComplete: true, selectorMembersComplete: true }],
     },
   };
+
   expect(visibility("button#slot(missing)", complete)).toBe("unavailable");
   expect(visibility("button#part(.missing)", complete)).toBe("unavailable");
 });

@@ -20,10 +20,12 @@ test("client configuration maps hover settings and rejects malformed values", ()
     hoverSections: { examples: "off" },
     hoverSectionOrder: ["summary"],
   });
+
   for (const key of ["css", "include", "exclude"]) {
     expect(() => parseClientSettings({ [key]: [] })).toThrow("use sources in cssdoc.json");
     expect(() => parseInitializationOptions({ [key]: [] })).toThrow("use sources in cssdoc.json");
   }
+
   expect(() => parseClientSettings({ hover: { sectionOrder: ["unknown"] } })).toThrow(
     "cssdoc.hover.sectionOrder",
   );
@@ -43,6 +45,7 @@ test("client configuration maps hover settings and rejects malformed values", ()
 
 test("initialization validates settings", () => {
   const warn = vi.fn<(message: string) => void>();
+
   expect(
     parseInitializationOptions({ css: [], include: [], hoverDetail: "compact" }, warn),
   ).toEqual({
@@ -78,6 +81,7 @@ test("validates malformed client and initialization settings", () => {
   ] as const) {
     expect(() => parseClientSettings(value)).toThrow(message);
   }
+
   expect(parseClientSettings(null)).toEqual({});
   expect(parseInitializationOptions(undefined)).toEqual({});
   expect(() => parseInitializationOptions("invalid")).toThrow(
@@ -105,6 +109,7 @@ test("configuration discovery respects depth and skips dependency directories", 
     ]) {
       writeFileSync(join(dir, "cssdoc.json"), "{}");
     }
+
     expect(discoverConfigDirectories(root, 1)).toEqual([root, join(root, "nested")].toSorted());
     expect(discoverConfigDirectories(root, 3)).toEqual(
       [root, join(root, "nested"), join(root, "nested", "deep")].toSorted(),
@@ -119,6 +124,7 @@ test("configuration discovery reports unreadable directories instead of failing 
   try {
     const missing = join(root, "missing");
     const onError = vi.fn<(directory: string, error: unknown) => void>();
+
     expect(discoverConfigDirectories(missing, 3, onError)).toEqual([]);
     expect(onError).toHaveBeenCalledWith(missing, expect.any(Error));
     expect(() => discoverConfigDirectories(missing, 3)).toThrow(/ENOENT/u);

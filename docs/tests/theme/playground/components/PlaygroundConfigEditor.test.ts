@@ -12,6 +12,7 @@ test("forwards edits, displays errors, and keeps the schema editor read-only", a
     global: { stubs: { CodeEditor: true } },
   });
   const editors = wrapper.findAllComponents(CodeEditor);
+
   expect(editors).toHaveLength(2);
   expect(editors[0]?.props()).toMatchObject({ modelValue: '{"tags":[]}', lang: "json" });
   expect(editors[1]?.props()).toMatchObject({
@@ -20,8 +21,12 @@ test("forwards edits, displays errors, and keeps the schema editor read-only", a
     readonly: true,
   });
   expect(wrapper.find(".pg__error").exists()).toBe(false);
+
   editors[0]?.vm.$emit("update:modelValue", "{");
+
   expect(wrapper.emitted("update:modelValue")).toEqual([["{"]]);
+
   await wrapper.setProps({ error: "Unexpected end" });
+
   expect(wrapper.get(".pg__error").text()).toContain("Unexpected end");
 });

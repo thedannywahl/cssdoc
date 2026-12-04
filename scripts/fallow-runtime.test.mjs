@@ -20,6 +20,7 @@ vi.mock(import("node:fs"), async (original) => ({
 }));
 
 const { argv } = process;
+
 afterEach(() => {
   process.argv = argv;
   vi.restoreAllMocks();
@@ -46,12 +47,15 @@ function prepare() {
 test("captures artifact identity and invokes workload and health with the coverage path", async () => {
   prepare();
   await import("./fallow-runtime.mts");
+
   expect(execFileSync).toHaveBeenCalledWith(
     process.execPath,
     ["scripts/build.mts", "--sourcemap"],
     expect.objectContaining({ stdio: "inherit" }),
   );
+
   const [workload, health] = vi.mocked(spawnSync).mock.calls;
+
   expect(workload[1]).toEqual([
     "--enable-source-maps",
     expect.stringContaining("fallow-runtime.mts"),
@@ -60,9 +64,13 @@ test("captures artifact identity and invokes workload and health with the covera
   ]);
   expect(workload[2].env.NODE_V8_COVERAGE).toBe("/tmp/cssdoc-runtime-test/v8");
   expect(health[1]).toContain(join("/tmp/cssdoc-runtime-test", "health.json"));
+
   const [path, content] = vi.mocked(writeFileSync).mock.calls[0];
+
   expect(path).toBe("/tmp/cssdoc-runtime-test/identity.json");
+
   const identity = JSON.parse(content);
+
   expect(identity).toMatchObject({ commit: "commit-id", dirty: false });
   expect(identity.identity).toHaveLength(12);
   expect(identity.identity[0].path).toBe("packages/core/dist/a.mjs");
@@ -72,21 +80,27 @@ test("captures artifact identity and invokes workload and health with the covera
 test("fails capture if a subprocess fails or cannot be started", async () => {
   prepare();
   vi.mocked(spawnSync).mockReturnValueOnce({ status: 3, signal: null });
+
   await expect(import("./fallow-runtime.mts")).rejects.toThrow("exited 3");
+
   vi.resetModules();
   prepare();
   vi.mocked(spawnSync).mockReturnValueOnce({ error: new Error("cannot spawn") });
+
   await expect(import("./fallow-runtime.mts")).rejects.toThrow("cannot spawn");
 });
 
 test("rejects changed build artifacts and unexpected command arguments", async () => {
   prepare();
   vi.mocked(readdirSync).mockReturnValueOnce(["a.mjs"]).mockReturnValue(["changed.mjs"]);
+
   await expect(import("./fallow-runtime.mts")).rejects.toThrow("Built artifacts changed");
   expect(writeFileSync).not.toHaveBeenCalled();
+
   vi.resetModules();
   prepare();
   process.argv.push("--invalid");
+
   await expect(import("./fallow-runtime.mts")).rejects.toThrow(
     "Run node scripts/fallow-runtime.mts without arguments.",
   );

@@ -16,6 +16,7 @@ test("counts the whole site and reports oversized HTML without rejecting it", ()
     writeFileSync(join(root, "nested", "page.html"), "é".repeat(30_001));
     writeFileSync(join(root, "index.html"), "x".repeat(60_000));
     writeFileSync(join(root, "asset.js"), "x".repeat(60_001));
+
     expect(checkSiteBudget(root)).toEqual({
       bytes: 180_003,
       oversizedPages: [{ path: join("nested", "page.html"), bytes: 60_002 }],
@@ -34,6 +35,7 @@ test("reports every oversized page, largest first", () => {
     writeFileSync(join(root, "c.html"), "x".repeat(61_000));
     writeFileSync(join(root, "small.html"), "x".repeat(10));
     const budget = checkSiteBudget(root);
+
     expect(budget.oversizedPages).toEqual([
       { path: join("guide", "b.html"), bytes: 75_000 },
       { path: "a.html", bytes: 61_000 },
@@ -59,8 +61,11 @@ test("enforces the complete site's exact byte limit", () => {
     const file = join(root, "large.bin");
     writeFileSync(file, "");
     truncateSync(file, 200_000_000);
+
     expect(checkSiteBudget(root).bytes).toBe(200_000_000);
+
     truncateSync(file, 200_000_001);
+
     expect(() => checkSiteBudget(root)).toThrow("200000001 bytes");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -71,6 +76,7 @@ test("rejects links that could hide output from the size check", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-site-budget-"));
   try {
     symlinkSync("missing", join(root, "asset"));
+
     expect(() => checkSiteBudget(root)).toThrow("Unsupported site output entry");
   } finally {
     rmSync(root, { recursive: true, force: true });

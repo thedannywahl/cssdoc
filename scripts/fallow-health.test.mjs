@@ -50,6 +50,7 @@ test("graph-only health reports invalid JSONC with its location", () => {
   const dir = fixture();
   writeFileSync(join(dir, ".fallowrc.jsonc"), '{"health": [}');
   const result = runGuard(dir);
+
   expect(result.status).not.toBe(0);
   expect(result.stderr).toMatch(/Invalid \.fallowrc\.jsonc: .+ at offset \d+/u);
 });
@@ -62,6 +63,7 @@ test.each(["coverage/coverage-final.json", ".nyc_output/coverage-final.json"])(
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, "{}");
     const result = runGuard(dir);
+
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(`auto-detected coverage at ${file}`);
     expect(readFileSync(path, "utf8")).toBe("{}");
@@ -72,6 +74,7 @@ test.each(["FALLOW_COVERAGE", "FALLOW_COVERAGE_ROOT"])(
   "graph-only health refuses the %s environment override",
   (name) => {
     const result = runGuard(fixture(), { [name]: "coverage.json" });
+
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(`${name} to be unset`);
   },
@@ -81,6 +84,7 @@ test.each(["coverage", "coverageRoot"])(
   "graph-only health refuses the health.%s config override",
   (name) => {
     const result = runGuard(fixture({ ...config.health, [name]: "coverage.json" }));
+
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(`health.${name} to be unset`);
   },
@@ -126,7 +130,9 @@ test("migration orchestration can use providers without allowing loader imports 
   }
   const args = ["architecture", "--fail-on-issues", "--format", "json", "--quiet", "--no-cache"];
   const allowed = spawnSync(binary, args, { cwd: dir, env, encoding: "utf8" });
+
   expect(allowed.status).toBe(0);
+
   writeFileSync(
     join(dir, "packages/config/src/loader.ts"),
     sources["packages/config/src/migration.ts"],
@@ -136,6 +142,7 @@ test("migration orchestration can use providers without allowing loader imports 
     'import "./migration.ts"; import "./loader.ts";',
   );
   const forbidden = spawnSync(binary, args, { cwd: dir, env, encoding: "utf8" });
+
   expect(forbidden.status).toBe(1);
   expect(JSON.parse(forbidden.stdout).boundary_violations).toContainEqual(
     expect.objectContaining({ from_zone: "config", to_zone: "providers" }),
@@ -159,8 +166,11 @@ test.each([
       `function flat(value: number) { ${flat.join("\n")} return -1; }\nflat(0);`,
     );
     const advisory = health(dir, false);
+
     expect(advisory.status).toBe(0);
+
     const initial = JSON.parse(advisory.stdout);
+
     expect(initial.findings).toContainEqual(
       expect.objectContaining({ name: "flat", exceeded: "crap", effective_severity: "warn" }),
     );
@@ -183,8 +193,11 @@ test.each([
       `function unsafe(value: number) {\n${unsafe}\nreturn -1;\n}\nunsafe(1);\n`,
     );
     const report = JSON.parse(health(dir, false).stdout);
+
     expect(report.health_score.grade).toBe("A");
+
     const finding = report.findings.find((candidate) => candidate.name === "unsafe");
+
     expect(finding).toMatchObject({ effective_severity: "error" });
     expect(finding.cyclomatic > 15).toBe(cyclomaticExceeded);
     expect(finding.cognitive > 10).toBe(cognitiveExceeded);
@@ -208,6 +221,7 @@ test("the native score gate independently rejects a project below 85", () => {
     { cwd: dir, env, encoding: "utf8" },
   );
   const report = JSON.parse(result.stdout);
+
   expect(report.health_score.score).toBeLessThan(85);
   expect(report.gate_outcomes["health-min-score"]).toMatchObject({
     status: "fail",
@@ -260,9 +274,12 @@ test.each([
       });
     writeFileSync(file, source(safeSize));
     const safe = lint();
+
     expect(safe.status, `${safe.stdout}\n${safe.stderr}`).toBe(0);
+
     writeFileSync(file, source(unsafeSize));
     const unsafe = lint();
+
     expect(unsafe.status).toBe(1);
     expect(unsafe.stdout + unsafe.stderr).toContain(`eslint(${rule})`);
   },

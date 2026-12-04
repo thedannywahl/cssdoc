@@ -26,7 +26,9 @@ test("explicitly remaps a missing report entry while retaining unresolved issues
     writeFileSync(old, "/** @layout shell\n * @alpha\n */ .shell {}");
     const options = { root, files: ["old/source.css"], sourceVersion: "0.18.x" as const };
     const initial = migrateCssDocDirectiveFiles(options).report.files[0];
+
     expect(initial?.issues.length).toBeGreaterThan(0);
+
     const content = readFileSync(old, "utf8");
     renameSync(old, destination);
     rmdirSync(join(root, "old"));
@@ -49,6 +51,7 @@ test("explicitly remaps a missing report entry while retaining unresolved issues
     );
     const report = recordMigrationResolution(resolutionOptions);
     const file = report.files[0];
+
     expect(file?.path).toBe("source.css");
     expect(file?.issues.filter(({ code }) => code !== "file-moved")).toEqual(initial?.issues);
     expect(file?.issues.map(({ code }) => code)).toContain("file-moved");
@@ -67,6 +70,7 @@ test("explicitly remaps a missing report entry while retaining unresolved issues
     );
     recordMigrationResolution(resolutionOptions);
     const resumed = migrateCssDocDirectiveFiles({ root, sourceVersion: "0.18.x", resume: true });
+
     expect(resumed.changedFiles).toEqual([]);
     expect(resumed.report.files[0]?.issues).toEqual([]);
     expect(readFileSync(destination, "utf8")).toBe(content);
@@ -93,6 +97,7 @@ test("rejects a move when the destination differs from the saved fingerprint", (
     );
     const reportPath = join(root, ".cssdoc-source-migration-report.json");
     const report = readFileSync(reportPath, "utf8");
+
     expect(() =>
       recordMigrationResolution({
         root,
@@ -129,21 +134,32 @@ test("refuses conflicting state and unsafe previous paths without changing the r
       });
     writeFileSync(resolutionPath, JSON.stringify(input));
     writeFileSync(old, readFileSync(destination));
+
     expect(resolveMove).toThrow("still exists");
+
     unlinkSync(old);
     symlinkSync(destination, old);
+
     expect(resolveMove).toThrow("Symbolic links");
+
     unlinkSync(old);
     symlinkSync(join(root, "does-not-exist"), old);
+
     expect(resolveMove).toThrow("Symbolic links");
+
     unlinkSync(old);
     writeFileSync(resolutionPath, JSON.stringify({ ...input, movedFrom: "../old.css" }));
+
     expect(resolveMove).toThrow("project-relative");
+
     writeFileSync(resolutionPath, JSON.stringify(input));
     writeFileSync(journalPath, "{}");
+
     expect(resolveMove).toThrow("pending migration journal");
+
     unlinkSync(journalPath);
     writeFileSync(resolutionPath, JSON.stringify({ ...input, resolvedIssueIds: ["anything"] }));
+
     expect(resolveMove).toThrow("separately");
     expect(readFileSync(reportPath, "utf8")).toBe(report);
   });
@@ -168,6 +184,7 @@ test("refuses a destination already tracked in the report", () => {
     );
     const reportPath = join(root, ".cssdoc-source-migration-report.json");
     const report = readFileSync(reportPath, "utf8");
+
     expect(() =>
       recordMigrationResolution({
         root,
@@ -197,6 +214,7 @@ test("refuses a move without a trusted nonempty migrated fingerprint", () => {
     );
     const reportPath = join(root, ".cssdoc-source-migration-report.json");
     const report = readFileSync(reportPath, "utf8");
+
     expect(() =>
       recordMigrationResolution({
         root,
@@ -217,7 +235,9 @@ test("refuses to remap configuration entries with structure-policy provenance", 
     writeFileSync(old, JSON.stringify({ structureIgnore: ["local"] }));
     const options = { root, files: ["old.json"], sourceVersion: "0.20.x" as const };
     const first = migrateConfigFiles(options);
+
     expect(first.report.files[0]?.legacyStructureIgnore).toBeDefined();
+
     renameSync(old, destination);
     migrateConfigFiles({ ...options, resume: true });
     writeFileSync(
@@ -231,6 +251,7 @@ test("refuses to remap configuration entries with structure-policy provenance", 
     );
     const reportPath = join(root, ".cssdoc-migration-report.json");
     const report = readFileSync(reportPath, "utf8");
+
     expect(() =>
       recordMigrationResolution({
         root,

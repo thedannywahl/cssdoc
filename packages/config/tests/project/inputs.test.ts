@@ -52,6 +52,7 @@ test("project membership policy selects the same parent in model and generated p
     const child = project.workspace.sources[0].index.entries.find(
       (entry) => entry.name === "child",
     );
+
     expect(child?.membership).toMatchObject({
       status: "resolved",
       parent: { name: "second" },
@@ -59,10 +60,12 @@ test("project membership policy selects the same parent in model and generated p
       conflict: true,
       missingReciprocity: true,
     });
+
     const markdown = join(root, "markdown");
     const html = join(root, "html");
     buildCssApi({ project, outDir: markdown, baseHref: "/api/" });
     buildHtml({ project, outDir: html });
+
     expect(readFileSync(join(markdown, "second.md"), "utf8")).toContain("[child](/api/child.md)");
     expect(readFileSync(join(markdown, "first.md"), "utf8")).not.toContain("[child]");
     expect(readFileSync(join(html, "second.html"), "utf8")).toContain('href="./child.html"');
@@ -86,18 +89,24 @@ test.each([
     const outDir = mkdtempSync(join(tmpdir(), "cssdoc-example-outputs-"));
     try {
       const project = loadProject(CssDocConfigFile.loadFile(join(example, config)));
+
       expect(project.messages).toEqual([]);
+
       const markdown = buildCssApi({ project, outDir: join(outDir, "markdown") });
       const html = buildHtml({ project, outDir: join(outDir, "html") });
       const json = renderJson(project);
       const llms = renderLlms(project);
       const typedoc = emitCssApi({ project, outputDirectory: join(outDir, "typedoc") });
+
       expect(markdown.entries.map((entry) => entry.name)).toEqual([name]);
       expect(html.entries).toEqual(markdown.entries);
       expect(typedoc.entries).toEqual(markdown.entries);
+
       const serializedEntries = JSON.stringify(markdown.entries);
       const expectedEntries: unknown = JSON.parse(serializedEntries);
+
       expect(JSON.parse(json)).toMatchObject({ entries: expectedEntries });
+
       for (const output of [
         readFileSync(markdown.pages[0], "utf8"),
         readFileSync(html.pages[0], "utf8"),
@@ -110,9 +119,12 @@ test.each([
       }
       const cem = toCem(project);
       const htmlData = htmlCustomData(project);
+
       expect(cem.modules[0].declarations[0].description).toContain(summary);
       expect(htmlData.globalAttributes[0].values[0].description).toContain(summary);
+
       const { index } = project.workspace.sources[0];
+
       expect(hoverForClass(name, name, index, "full")?.contents.includes(summary) ?? false).toBe(
         Boolean(index.componentForClass(name)),
       );
@@ -130,8 +142,11 @@ test.each([
 ] as const)("%s guide project recognizes its documented modifier", (scenario, modifier) => {
   const example = fileURLToPath(new URL(`../../../../examples/${scenario}/`, import.meta.url));
   const config = CssDocConfigFile.loadFile(join(example, "cssdoc.jsonc"));
+
   expect(config.getErrorSummary()).toBe("");
+
   const project = loadProject(config);
+
   expect(project.messages).toEqual([]);
   expect(project.workspace.sources[0].index.isModifier("button", modifier)).toBe(true);
 });
@@ -139,8 +154,11 @@ test.each([
 test("the shadow-part guide project exports its documented part", () => {
   const example = fileURLToPath(new URL("../../../../examples/x-toggle/", import.meta.url));
   const project = loadProject(CssDocConfigFile.loadFile(join(example, "cssdoc.json")));
+
   expect(project.messages).toEqual([]);
+
   const declaration = toCem(project).modules[0].declarations[0];
+
   expect(declaration.name).toBe("x-toggle");
   expect(declaration.cssParts.map((part) => part.name)).toContain("label");
 });
@@ -163,7 +181,9 @@ test("public outputs share link and privacy projection while author hover retain
 /** @component secret {@private} - Internal record. */ .secret {}`,
     );
     const project = loadProject(CssDocConfigFile.loadFile(join(root, "cssdoc.json")));
+
     expect(project.messages).toEqual([]);
+
     const markdown = buildCssApi({ project, outDir: join(root, "markdown") });
     const html = buildHtml({ project, outDir: join(root, "html") });
     const typedoc = emitCssApi({ project, outputDirectory: join(root, "typedoc") });
@@ -180,9 +200,11 @@ test("public outputs share link and privacy projection while author hover retain
       JSON.stringify(cssCustomData(project)),
       JSON.stringify(htmlCustomData(project)),
     ];
+
     expect(markdown.entries.map(({ name }) => name)).toEqual(["button", "card"]);
     expect(html.entries).toEqual(markdown.entries);
     expect(typedoc.entries).toEqual(markdown.entries);
+
     for (const output of publicOutputs) {
       expect(output).not.toContain("Private remarks");
       expect(output).not.toContain("Private example");
@@ -194,8 +216,10 @@ test("public outputs share link and privacy projection while author hover retain
       expect(output).toContain("Public example");
       expect(output).toContain("Missing");
     }
+
     expect(publicOutputs[0]).toContain("[Button](/button.md)");
     expect(publicOutputs[1]).toContain('<a href="./button.html">Button</a>');
+
     const hover = hoverForClass(
       "card",
       "card",
@@ -213,11 +237,14 @@ test("public outputs share link and privacy projection while author hover retain
         view: "author",
       },
     )?.contents;
+
     expect(hover).toContain("Private remarks");
     expect(hover).toContain("Private example");
     expect(hover).toContain("not published");
     expect(hover).toContain("[Hidden](/secret.md)");
+
     const publicHover = hoverForClass("card", "card", project.workspace.sources[0].index)?.contents;
+
     expect(publicHover).toContain("Public remarks");
     expect(publicHover).not.toContain("Private remarks");
     expect(publicHover).not.toContain("secret");
@@ -247,13 +274,16 @@ test("inherited provider references use the consumer prefix across emitters", ()
       "/** @component base - See {@link component:button | Button}. */ .base {}\n/** @component button */ .button {}",
     );
     const project = loadProject(CssDocConfigFile.loadFile(configPath));
+
     expect(
       project.workspace.sources[0].index.entries[0].prose?.[0].links?.[0].target,
     ).toMatchObject({
       scope: { kind: "provider", providerId: "ui" },
     });
+
     const markdown = buildCssApi({ project, outDir: join(root, "md") });
     const html = buildHtml({ project, outDir: join(root, "html") });
+
     expect(readFileSync(markdown.pages[0], "utf8")).toContain(
       "[Button](https://example.test/docs/button.md)",
     );
@@ -261,6 +291,7 @@ test("inherited provider references use the consumer prefix across emitters", ()
       '<a href="https://example.test/docs/button.html">Button</a>',
     );
     expect(renderLlms(project)).toContain("[Button](https://example.test/docs/button.md)");
+
     const hover = hoverForClass(
       "child",
       "child",
@@ -277,6 +308,7 @@ test("inherited provider references use the consumer prefix across emitters", ()
         lookupFor: project.lookupFor,
       },
     );
+
     expect(hover?.contents).toContain("[Button](https://example.test/docs/button.md)");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -316,6 +348,7 @@ test("inherited surface links retain their author when identical local prose has
     const html = buildHtml({ project, outDir: join(root, "html") });
     const md = readFileSync(join(root, "md", "child.md"), "utf8");
     const page = readFileSync(join(root, "html", "child.html"), "utf8");
+
     expect(markdown.entries.find((entry) => entry.name === "child")?.slots).toHaveLength(2);
     expect(html.entries).toEqual(markdown.entries);
     expect(md).toContain("[target](https://example.test/ui/target.md)");
@@ -349,6 +382,7 @@ test("private authoring output resolves links in a single-source snapshot", () =
       includeInternal: true,
     });
     const digest = renderLlms(markdown.entries, { includePrivate: true, includeInternal: true });
+
     expect(readFileSync(markdown.pages[0], "utf8")).toContain("[Secret](/secret.md)");
     expect(readFileSync(html.pages[0], "utf8")).toContain('<a href="./secret.html">Secret</a>');
     expect(digest).toContain("[Secret](./secret.md)");
@@ -384,6 +418,7 @@ test("Markdown and HTML builds use the resolved project and source-qualified des
       'source("styles/first.css")::component:shared': "first/shared",
       'source("styles/second.css")::component:shared': "second/shared",
     };
+
     expect(() => buildCssApi({ project, css: "", outDir: join(root, "bad") })).toThrow(
       /either a project/u,
     );
@@ -408,6 +443,7 @@ test("Markdown and HTML builds use the resolved project and source-qualified des
     expect(() => renderLlms(project, { lookupFor: project.lookupFor })).toThrow(
       /either a project/u,
     );
+
     const markdown = buildCssApi({ project, destinations, outDir: join(root, "markdown") });
     const html = buildHtml({ project, destinations, outDir: join(root, "html") });
     const json = renderJson(project);
@@ -420,6 +456,7 @@ test("Markdown and HTML builds use the resolved project and source-qualified des
     const cemFile = writeCem({ index: project, outFile: join(root, "cem", "model.json") });
     const tokensFile = writeDtcg({ index: project, outFile: join(root, "dtcg", "tokens.json") });
     const customFiles = writeVscodeCustomData({ index: project, outDir: join(root, "custom") });
+
     expect(markdown.entries.map((entry) => entry.name)).toEqual(["child", "shared", "shared"]);
     expect(html.entries.map((entry) => entry.name)).toEqual(["child", "shared", "shared"]);
     expect(json).toContain("First and reference.");
@@ -428,10 +465,12 @@ test("Markdown and HTML builds use the resolved project and source-qualified des
     expect(llms).not.toContain("{@link secret}");
     expect(readFileSync(writtenJson.modelPath, "utf8")).not.toContain("{@link secret}");
     expect(readFileSync(writtenLlms.outFile, "utf8")).toBe(llms);
+
     for (const output of [cem, tokens, customData]) {
       expect(JSON.stringify(output)).not.toContain("{@link secret}");
       expect(JSON.stringify(output)).toContain("reference");
     }
+
     expect(JSON.parse(readFileSync(cemFile.outFile, "utf8"))).toEqual(cem);
     expect(JSON.parse(readFileSync(tokensFile.outFile, "utf8"))).toEqual(tokens);
     expect(JSON.parse(readFileSync(customFiles.cssPath, "utf8"))).toEqual(customData.css);
@@ -439,13 +478,17 @@ test("Markdown and HTML builds use the resolved project and source-qualified des
     expect(readFileSync(join(root, "markdown", "first", "shared.md"), "utf8")).toContain(
       "First and reference.",
     );
+
     const markdownChild = readFileSync(join(root, "markdown", "child.md"), "utf8");
+
     expect(markdownChild).toContain("First and reference.");
     expect(markdownChild).not.toContain("secret");
     expect(readFileSync(join(root, "html", "first", "shared.html"), "utf8")).toContain(
       "First and reference.",
     );
+
     const htmlChild = readFileSync(join(root, "html", "child.html"), "utf8");
+
     expect(htmlChild).toContain("First and reference.");
     expect(htmlChild).not.toContain("secret");
     expect(readFileSync(join(root, "markdown", "second", "shared.md"), "utf8")).toContain(
@@ -465,6 +508,7 @@ test("project builds report source failures instead of publishing a partial mode
     writeFileSync(join(root, "broken.css"), ".broken {");
     const project = loadProject(CssDocConfigFile.loadFile(configPath));
     const outDir = join(root, "output");
+
     expect(() => buildCssApi({ project, outDir })).toThrow(/broken\.css/u);
     expect(() => buildHtml({ project, outDir })).toThrow(/broken\.css/u);
     expect(() => renderJson(project)).toThrow(/broken\.css/u);
@@ -512,6 +556,7 @@ test("project precedence overrides reach indexed modifier lookups without changi
     const config = CssDocConfigFile.loadFile(configPath);
     const base = loadProject(config);
     const global = loadProject(config, { globalPrecedence: "global" });
+
     expect(
       base.workspace.sources[0].index.deprecationOf("button", "-color-secondary"),
     ).toBeUndefined();
@@ -536,38 +581,50 @@ test("cached projects refresh sources and isolate returned indexes", () => {
     const config = CssDocConfigFile.loadFile(configPath);
     const load = createProjectLoader();
     const original = load(config);
+
     expect(reads.mock.calls.filter(([path]) => path === first)).toHaveLength(1);
     expect(original.workspace.sources[0].index.entries[0].prose?.[0].links?.[0].status).toBe(
       "missing",
     );
+
     original.workspace.sources[0].index.records[0].entry.summary = "Changed by caller";
     original.workspace.sources[0].index.records[0].authoredParts.set("fake", ".fake");
     const again = load(config);
+
     expect(reads.mock.calls.filter(([path]) => path === first)).toHaveLength(1);
     expect(again.workspace.sources[0].index.entries[0].summary).toBe("Original {@link second}. ");
     expect(again.workspace.sources[0].index.records[0].authoredParts.has("fake")).toBe(false);
 
     writeFileSync(second, "/** @component second */ .second {}");
     const withSecond = load(config);
+
     expect(withSecond.workspace.sources).toHaveLength(2);
     expect(withSecond.workspace.sources[0].index.entries[0].prose?.[0].links?.[0].status).toBe(
       "resolved",
     );
+
     writeFileSync(first, "/** @component first - Updated. */ .first {}");
+
     expect(load(config).workspace.sources[0].index.entries[0].summary).toBe("Updated. ");
+
     unlinkSync(second);
+
     expect(load(config).workspace.sources).toHaveLength(1);
 
     writeFileSync(first, ".first {");
     const failed = load(config);
+
     expect(failed.workspace.complete).toBe(false);
     expect(failed.messages[0]).toContain("first.css");
+
     writeFileSync(first, "/** @component recovered */ .recovered {}");
+
     expect(load(config).workspace.sources[0].index.entries[0].name).toBe("recovered");
 
     const replacement = CssDocConfigFile.loadFile(configPath);
     const previousReads = reads.mock.calls.filter(([path]) => path === first).length;
     load(replacement);
+
     expect(reads.mock.calls.filter(([path]) => path === first)).toHaveLength(previousReads + 1);
   } finally {
     reads.mockRestore();
@@ -594,13 +651,18 @@ test("cached projects report and recover provider failures without reparsing hea
     writeFileSync(source, "/** @component button */ .button {}");
     const load = createProjectLoader();
     const config = CssDocConfigFile.loadFile(configPath);
+
     expect(load(config).providers.get("ui")?.complete).toBe(true);
     expect(load(config).providers.get("ui")?.complete).toBe(true);
     expect(reads.mock.calls.filter(([path]) => path === source)).toHaveLength(1);
+
     unlinkSync(source);
+
     expect(load(config).providers.get("ui")?.complete).toBe(false);
+
     writeFileSync(source, "/** @component restored */ .restored {}");
     const restored = load(config);
+
     expect(restored.messages).toEqual([]);
     expect(restored.providers.get("ui")?.sources[0].index.entries[0].name).toBe("restored");
   } finally {
@@ -621,13 +683,17 @@ test("project source overrides resolve cross-file links without changing cached 
     const load = createProjectLoader();
     const linkStatus = (project: ReturnType<typeof load>) =>
       project.workspace.sources[1].index.entries[0].prose?.[0].links?.[0].status;
+
     expect(linkStatus(load(config))).toBe("missing");
+
     const edited = load(config, new Map([[source, "/** @component edited */ .edited {}"]]));
+
     expect(linkStatus(edited)).toBe("resolved");
     expect(edited.workspace.sources[0].index.entries[0].name).toBe("edited");
     expect(linkStatus(load(config))).toBe("missing");
 
     writeFileSync(source, ".broken {");
+
     expect(
       load(config, new Map([[source, "/** @component edited */ .edited {}"]])).messages,
     ).toEqual([]);
@@ -651,17 +717,23 @@ test("cached live source overrides are isolated, refreshed, and released", () =>
     const load = createProjectLoader();
     const first = load(config, overrides);
     first.workspace.sources[0].index.entries[0].summary = "Mutated";
+
     expect(load(config, overrides).workspace.sources[0].index.entries[0].summary).toBe("Live. ");
     expect(create.mock.calls.filter(([input]) => input === text)).toHaveLength(1);
 
     const edited = "/** @component edited */ .edited {}";
     overrides.set(source, edited);
+
     expect(load(config, overrides).workspace.sources[0].index.entries[0].name).toBe("edited");
     expect(create.mock.calls.filter(([input]) => input === edited)).toHaveLength(1);
+
     load.forgetOverride(source);
     load(config, overrides);
+
     expect(create.mock.calls.filter(([input]) => input === edited)).toHaveLength(2);
+
     load(CssDocConfigFile.loadFile(configPath), overrides);
+
     expect(create.mock.calls.filter(([input]) => input === edited)).toHaveLength(3);
     expect(load(config).workspace.sources[0].index.entries[0].name).toBe("disk");
   } finally {
@@ -709,6 +781,7 @@ test("resolves inheritance and links across source files and provider scopes", (
       if (!found) throw new Error(`Missing record: ${name}`);
       return found;
     };
+
     expect(project.messages).toEqual([]);
     expect(project.linkErrors).toEqual([]);
     expect(record("child").entry.inheritance).toEqual({ status: "resolved" });
@@ -721,9 +794,11 @@ test("resolves inheritance and links across source files and provider scopes", (
       inheritedFrom: { name: "vendor", file: "vendor.css", providerId: "ui" },
       links: [{ label: "details", status: "resolved" }],
     });
+
     const [publicChild] = projectPublicModel([record("provider-child").entry], {
       lookupFor: project.lookupFor,
     });
+
     expect(publicChild.summary).toBe("See details. ");
     expect(JSON.stringify(publicChild)).not.toContain("vendor-target");
   } finally {
@@ -745,13 +820,16 @@ test("indexes selected stylesheet and embedded sources separately with portable 
       '<template><div /></template>\n<style lang="scss">\n/**\n * @component child\n * @extends base\n */\n.child { $color: red; color: $color; }\n</style>\n<style lang="less">/** @component less */ .less { .mixin(); }</style>',
     );
     const result = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
+
     expect(result.messages).toEqual([]);
     expect(result.workspace.complete).toBe(true);
     expect(result.workspace.sources.map((source) => source.sourceKey)).toEqual([
       "base.scss",
       "child.vue",
     ]);
+
     const [base, child] = result.workspace.sources;
+
     expect(base?.index.entries[0]).toMatchObject({
       name: "base",
       source: { file: "base.scss" },
@@ -779,11 +857,14 @@ test("keeps unavailable project links distinct from definite missing links", () 
     writeFileSync(good, "/** @component good - 😀 {@link absent}. */ .good {}");
     const config = CssDocConfigFile.loadFile(configPath);
     const complete = loadProject(config);
+
     expect(complete.workspace.sources[0].index.entries[0].prose?.[0].links).toMatchObject([
       { start: 3, label: "absent", status: "missing" },
     ]);
+
     writeFileSync(broken, ".broken {");
     const incomplete = loadProject(config);
+
     expect(incomplete.workspace.complete).toBe(false);
     expect(incomplete.workspace.sources[0].index.entries[0].prose?.[0].links).toMatchObject([
       { start: 3, label: "absent", status: "unavailable" },
@@ -798,16 +879,20 @@ test("doesn't claim project completeness without a valid governing config", () =
   try {
     writeFileSync(join(root, "button.css"), "/** @component button */ .button {}");
     const absent = loadProjectInputs(CssDocConfigFile.loadForFolder(root));
+
     expect(absent.workspace).toEqual({ complete: false, sources: [] });
     expect(absent.messages).toEqual([expect.stringContaining("no cssdoc configuration")]);
 
     const configPath = join(root, "cssdoc.json");
     writeFileSync(configPath, '{"configVersion": 1, "sources": "invalid"}');
     const invalid = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
+
     expect(invalid.workspace).toEqual({ complete: false, sources: [] });
     expect(invalid.messages).toEqual([expect.stringContaining("sources")]);
+
     const parsed = parseReference("button");
     if (!parsed.ok) throw new Error(`Invalid reference: ${parsed.error}`);
+
     expect(resolveRecordReference(parsed.reference, absent)).toMatchObject({
       status: "unavailable",
     });
@@ -827,12 +912,15 @@ test("retains healthy sources but marks the scope incomplete when a source canno
     writeFileSync(join(root, "good.css"), "/** @component good */ .good {}");
     writeFileSync(join(root, "broken.css"), ".broken {");
     const result = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
+
     expect(result.workspace.complete).toBe(false);
     expect(result.workspace.sources.map((source) => source.sourceKey)).toEqual(["good.css"]);
     expect(result.messages).toHaveLength(1);
     expect(result.messages[0]).toContain("broken.css");
+
     const parsed = parseReference("missing");
     if (!parsed.ok) throw new Error(`Invalid reference: ${parsed.error}`);
+
     expect(resolveRecordReference(parsed.reference, result)).toMatchObject({
       status: "unavailable",
     });
@@ -848,11 +936,14 @@ test("marks a project incomplete when a selected source contains invalid UTF-8",
     writeFileSync(configPath, '{"configVersion": 1, "sources": ["*.css"]}');
     writeFileSync(join(root, "invalid.css"), Buffer.from([0xff]));
     const result = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
+
     expect(result.workspace.complete).toBe(false);
     expect(result.workspace.sources).toEqual([]);
     expect(result.messages).toEqual([expect.stringContaining("invalid.css")]);
+
     const parsed = parseReference("missing");
     if (!parsed.ok) throw new Error(`Invalid reference: ${parsed.error}`);
+
     expect(resolveRecordReference(parsed.reference, result)).toMatchObject({
       status: "unavailable",
     });
@@ -881,6 +972,7 @@ test("resolves provider-qualified references in independent provider scopes", ()
     const reference = parseReference('provider(ui, "provider.css")::component:button');
     const missing = parseReference("provider(failed)::component:button");
     if (!reference.ok || !missing.ok) throw new Error("Expected valid references");
+
     expect(project.workspace.complete).toBe(true);
     expect(project.providers.get("ui")?.baseHref).toBe("https://example.test/ui/");
     expect(project.providers.get("failed")?.baseHref).toBeUndefined();
@@ -908,6 +1000,7 @@ test("reports providers that cannot be addressed without an ID", () => {
     );
     writeFileSync(join(root, "provider.css"), "/** @component button */ .button {}");
     const project = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
+
     expect(project.providers.size).toBe(0);
     expect(project.messages).toEqual([expect.stringContaining("has no ID")]);
   } finally {
@@ -926,6 +1019,7 @@ test("resolves source-qualified identities without collapsing same-named records
     const qualified = parseReference('source("second.css")::component:button');
     const unqualified = parseReference("component:button");
     if (!qualified.ok || !unqualified.ok) throw new Error("Expected valid references");
+
     expect(resolveRecordReference(qualified.reference, project)).toMatchObject({
       status: "resolved",
       candidate: { sourceKey: "second.css" },

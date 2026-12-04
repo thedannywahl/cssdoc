@@ -22,6 +22,7 @@ test("formats Markdown and escapes raw HTML in inline and block prose", () => {
 
 test("escapes syntax and links CSS value types to MDN", () => {
   const rendered = syntaxHtml("<length> | <color> & custom");
+
   expect(rendered).toContain("&lt;length&gt;</a>");
   expect(rendered).toContain("&lt;color&gt;</a>");
   expect(rendered).toContain("&amp; custom");

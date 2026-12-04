@@ -30,6 +30,7 @@ test("registers the planned 1.0 authoring rules with their catalog defaults", ()
 
   for (const rule of plannedRules) {
     const severity = expected[rule];
+
     expect(RULE_CATALOG[rule]).toMatchObject({ severity, applicability: "authoring" });
     expect(RULE_DEFAULT_SEVERITIES[rule]).toBe(severity);
     expect(AUTHOR_RULE_NAMES).toContain(rule);
@@ -43,5 +44,6 @@ test("keeps every catalog default in the resolved severity map", () => {
   const severityEntries = Object.entries(RULE_DEFAULT_SEVERITIES).toSorted(([first], [second]) =>
     first.localeCompare(second),
   );
+
   expect(severityEntries).toEqual(catalogEntries);
 });

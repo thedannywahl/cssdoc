@@ -11,6 +11,7 @@ test("migrates a single-parent config without inventing a structure-ignore confl
     JSON.stringify({ extends: ["./base.json"], rules: { "missing-summary": "warn" } }),
     migrationOptions,
   );
+
   expect(parse(result.content)).toMatchObject({
     configVersion: 1,
     extends: ["./base.json"],
@@ -24,6 +25,7 @@ test("migrates BOM-prefixed JSONC without discarding the BOM", () => {
     '\uFEFF{ "rules": { "missing-summary": "error" } }',
     migrationOptions,
   );
+
   expect(result.content.startsWith("\uFEFF")).toBe(true);
   expect(parse(result.content.slice(1))).toMatchObject({
     configVersion: 1,
@@ -44,6 +46,7 @@ test("migrates deterministic legacy settings while preserving JSONC comments", (
 }`;
 
   const result = migrateConfigText(source, migrationOptions);
+
   expect(parse(result.content)).toMatchObject({
     configVersion: 1,
     render: {
@@ -75,6 +78,7 @@ test("migrates tag-scoped legacy keys in configs and overrides without losing co
   }]
 }`;
   const result = migrateConfigText(source, migrationOptions);
+
   expect(result.content).toContain("// Keep this policy.");
   expect(parse(result.content)).toMatchObject({
     ruleSeveritiesByTag: {
@@ -94,6 +98,7 @@ test.each([
 ])("reports colliding legacy tag keys %s and %s", (legacy, other) => {
   const source = `{"ruleSeveritiesByTag": {${legacy}: {}, ${other}: {}}}`;
   const result = migrateConfigText(source, migrationOptions);
+
   expect(result.content).toContain(legacy);
   expect(result.content).toContain(other);
   expect(result.report.files[0].issues).toContainEqual(
@@ -116,6 +121,7 @@ test.each([
   if (parsed === null || typeof parsed !== "object" || !("$schema" in parsed)) {
     throw new TypeError("Expected a migrated config with a schema URL");
   }
+
   expect(Object.keys(parsed)[0]).toBe("configVersion");
   expect(parsed.$schema).toBe(
     `https://cssdoc.dev/schemas/${packageMetadata.version}/cssdoc.schema.json`,
@@ -127,6 +133,7 @@ test.each([
 test("leaves a custom config schema URL untouched", () => {
   const schema = "https://example.test/cssdoc.schema.json";
   const result = migrateConfigText(JSON.stringify({ $schema: schema }), migrationOptions);
+
   expect(parse(result.content)).toMatchObject({ configVersion: 1, $schema: schema });
 });
 
@@ -140,8 +147,10 @@ test("reports a demo-only section for review without silently enabling all examp
     configVersion: 1,
     render: { sectionOrder: ["demo", "remarks:usage"] },
   });
+
   const issues = result.report.files[0]?.issues ?? [];
   const demoIssue = issues.find((issue) => issue.code === "ambiguous-legacy-syntax");
+
   expect(result.report.files[0]?.status).toBe("needs-review");
   expect(demoIssue?.reason).toContain("without `examples`");
   expect(demoIssue?.range?.start).toBeTypeOf("number");
@@ -155,6 +164,7 @@ test("reports one demo issue when earlier section names are rewritten", () => {
     migrationOptions,
   );
   const issues = result.report.files[0]?.issues ?? [];
+
   expect(issues).toHaveLength(1);
   expect(issues[0]?.reason).toContain("without `examples`");
   expect(result.content.slice(issues[0]?.range?.start, issues[0]?.range?.end)).toBe('"demo"');
@@ -182,6 +192,7 @@ test("migrates legacy remark section keys without changing their order", () => {
     '{ "render": { "sectionOrder": ["usage", "compat", "accessibility", "see", "parts"] } }',
     migrationOptions,
   );
+
   expect(parse(result.content)).toMatchObject({
     configVersion: 1,
     render: {
@@ -194,6 +205,7 @@ test("migrates legacy remark section keys without changing their order", () => {
 test("reports invalid target settings and malformed input without dropping content", () => {
   const source = '{ "unknownSetting": true }';
   const invalid = migrateConfigText(source, migrationOptions);
+
   expect(parse(invalid.content)).toMatchObject({ configVersion: 1, unknownSetting: true });
   expect(invalid.report.files[0].issues).toContainEqual(
     expect.objectContaining({ code: "unsupported-config-setting" }),
@@ -201,6 +213,7 @@ test("reports invalid target settings and malformed input without dropping conte
 
   const malformedSource = '{ "rules":';
   const malformed = migrateConfigText(malformedSource, migrationOptions);
+
   expect(malformed.content).toBe(malformedSource);
   expect(malformed.report.files[0]).toMatchObject({
     status: "needs-review",
@@ -252,6 +265,7 @@ test("preserves unsupported legacy example filters and removed rules for review"
 test("treats a versioned config as an unchanged no-op", () => {
   const source = '{ "configVersion": 1, "rules": { "missing-summary": "warn" } }';
   const result = migrateConfigText(source, migrationOptions);
+
   expect(result.content).toBe(source);
   expect(result.report.files[0]).toMatchObject({
     status: "unchanged",
@@ -261,6 +275,7 @@ test("treats a versioned config as an unchanged no-op", () => {
 
   const invalid = '{ "configVersion": 1, "unknownSetting": true }';
   const invalidResult = migrateConfigText(invalid, migrationOptions);
+
   expect(invalidResult.content).toBe(invalid);
   expect(invalidResult.report.files[0]).toMatchObject({
     status: "needs-review",

@@ -397,27 +397,32 @@ test.each([...FIXTURES, SCOPED_FIXTURE, EXTENDS_FIXTURE, OVERRIDES_FIXTURE])(
     for (const diagnostic of [...eslintDiagnostics, ...stylelintDiagnostics]) {
       expect(isRuleId(diagnostic.rule)).toBe(true);
     }
+
     expect(stylelintDiagnostics).toEqual(eslintDiagnostics);
   },
 );
 
 test.each(FIXTURES)("the $name fixture fires its named rule", async (fixture) => {
   const diagnostics = await runStylelint(fixture);
+
   expect(diagnostics.map((diagnostic) => diagnostic.rule)).toContain(fixture.name);
 });
 
 test("the scoped fixture's off-list, providers, and structureIgnore all suppress their target rule", async () => {
   const diagnostics = await runStylelint(SCOPED_FIXTURE);
+
   expect(diagnostics).toEqual([]);
 });
 
 test("the extends fixture inherits the base's rule off-list", async () => {
   const diagnostics = await runStylelint(EXTENDS_FIXTURE);
+
   expect(diagnostics.some((d) => d.rule === "missing-summary")).toBe(false);
 });
 
 test("the overrides fixture applies its matching rule off-list", async () => {
   const diagnostics = await runStylelint(OVERRIDES_FIXTURE);
+
   expect(diagnostics.some((d) => d.rule === "missing-summary")).toBe(false);
 });
 
@@ -441,11 +446,13 @@ test.each(["explicit", "discovery"])(
       const fixture: Fixture = { name: "child", filename: file, css: child };
       const missing = (diagnostics: readonly DiagnosticSignature[]) =>
         diagnostics.filter(({ rule }) => rule === "reference-not-found");
+
       expect(missing(lintFiles(["child.css"], dir)[0].violations)).toEqual([]);
       expect(missing(runEslint(fixture))).toEqual([]);
       expect(missing(await runStylelint(fixture))).toEqual([]);
 
       const edited = { ...fixture, css: child.replace("@extends base", "@extends missing") };
+
       expect(missing(runEslint(edited))).toHaveLength(1);
       expect(missing(await runStylelint(edited))).toHaveLength(1);
       expect(missing(lintFiles(["child.css"], dir)[0].violations)).toEqual([]);
@@ -461,6 +468,7 @@ test.each(["explicit", "discovery"])(
             violation.span,
           ),
         );
+
       expect(cli).toHaveLength(1);
       expect(missing(runEslint(fixture))).toEqual(cli);
       expect(missing(await runStylelint(fixture))).toEqual(cli);
@@ -509,6 +517,7 @@ test.each([
     const filename = join(dir, "a.css");
     writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ configVersion: 1, ...config }));
     const fixture: Fixture = { name: "invalid-host-config", css: ".a {}", filename };
+
     expect(() => runEslint(fixture)).toThrow(expected);
     await expect(runStylelint(fixture)).rejects.toThrow(expected);
   } finally {
@@ -662,7 +671,9 @@ test("shared lint options apply host overrides after file policy and canonicaliz
       }),
     );
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(config.messages).toEqual([]);
+
     const options = lintOptionsForFile(config, join(dir, "src/card.css"), {
       rules: { "empty-prose": "off" },
       ruleSeveritiesByTag: { "@name": { "empty-prose": "error" } },
@@ -670,6 +681,7 @@ test("shared lint options apply host overrides after file policy and canonicaliz
       ruleOptions: { values: {}, sealed: {} },
       membership: { conflicts: "prefer-child" },
     });
+
     expect(options.rules?.["empty-prose"]).toBe("off");
     expect(options.ruleSeveritiesByTag?.component?.["empty-prose"]).toBe("error");
     expect(options.naming).toEqual({ component: "pascalCase", part: "camelCase" });
@@ -753,6 +765,7 @@ test("all lint hosts apply per-file naming and rule policy overrides", async () 
       filename: join(dir, "src/card.css"),
       naming: { component: "lowercase" },
     };
+
     expect(runEslint(overridden).some(({ rule }) => rule === "component-name-case")).toBe(false);
     expect(
       (await runStylelint(overridden)).some(({ rule }) => rule === "component-name-case"),
@@ -810,6 +823,7 @@ test("language service and lint adapters agree on webref diagnostics", async () 
     const service = createCrossHostService(dir);
     const lintFixture = { ...fixture, filename: path };
     const expected = signature(runEslint(lintFixture));
+
     expect(expected.map(({ rule }) => rule)).toEqual([
       "obsolete-element",
       "unknown-element",
@@ -857,13 +871,16 @@ test("CLI, language service, Stylelint, and ESLint agree on a shared configured 
     expect(
       hostResults.find(({ path }) => path === "directive-scoped.css")?.hosts[0][1][0].message,
     ).toContain('Part ".card__part"');
+
     for (const { path, hosts } of hostResults) {
       const expected = signatures(hosts[0][1]);
       for (const [host, diagnostics] of hosts.slice(1)) {
         expect(signatures(diagnostics), `${path}: ${host}`).toEqual(expected);
       }
       const fixture = CROSS_HOST_FILES.find((item) => item.path === path);
+
       expect(expected.map((diagnostic) => diagnostic.rule)).toEqual(fixture?.expectedRules);
+
       for (const [host, diagnostics] of hosts) {
         expect(
           diagnostics.map(({ severity }) => severity),
@@ -871,6 +888,7 @@ test("CLI, language service, Stylelint, and ESLint agree on a shared configured 
         ).toEqual(fixture?.expectedSeverities);
       }
       const eslintExit = hosts[0][1].some(({ severity }) => severity === "error") ? 1 : 0;
+
       expect(runLint({ cwd: dir, globs: [path] }).exitCode, `${path}: CLI exit status`).toBe(
         eslintExit,
       );
@@ -898,21 +916,29 @@ test.each([
       const path = join(dir, cssName);
       const clean = readFileSync(path, "utf8");
       const componentLineEnd = clean.indexOf("\n", clean.indexOf("@component "));
+
       expect(componentLineEnd).toBeGreaterThan(0);
+
       const malformed = `${clean.slice(0, componentLineEnd)}\n * @remarks Missing divider.${clean.slice(componentLineEnd)}`;
+
       expect(malformed).not.toBe(clean);
+
       const verifyScenario = async (
         source: string,
         expectedRules: readonly string[],
       ): Promise<void> => {
         writeFileSync(path, source);
         const project = loadProject(CssDocConfigFile.loadFile(join(dir, configName)));
+
         expect(project.messages).toEqual([]);
         expect(project.workspace.sources).toHaveLength(1);
+
         const service = createCrossHostService(dir, configName);
         const fixture: Fixture = { name: scenario, css: source, filename: path };
         const cliResults = lintFiles([cssName], dir);
+
         expect(cliResults).toHaveLength(1);
+
         const cliResult = cliResults.at(0);
         if (!cliResult) throw new Error(`Missing CLI result for ${cssName}.`);
         const hosts = [
@@ -922,8 +948,10 @@ test.each([
           languageServiceSignatures(service, source, path),
         ];
         const expected = signatures(hosts[0]);
+
         expect(expected.map(({ rule }) => rule)).toEqual(expectedRules);
         expect(hosts[1]).toEqual(hosts[0]);
+
         for (const diagnostics of hosts.slice(1)) {
           expect(signatures(diagnostics)).toEqual(expected);
           expect(diagnostics.map(({ severity, span }) => ({ severity, span }))).toEqual(

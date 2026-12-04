@@ -12,6 +12,7 @@ test("re-exports the core + index + providers API from one entry", () => {
 test("the umbrella round-trips a small component", () => {
   const css = "/**\n * @component card\n */\n.card {}\n.card--featured {}";
   const [card] = parseCssDocs(css);
+
   expect(card.name).toBe("card");
   expect(card.modifiers.map((m) => m.name)).toEqual(["card--featured"]);
   expect(lintModel(createIndex(css))).toBeInstanceOf(Array);

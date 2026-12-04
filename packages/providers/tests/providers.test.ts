@@ -26,6 +26,7 @@ test("reports unsupported functional modifier subjects instead of a missing sele
 .card--x {}
 .card--y {}`);
   const diagnostics = lintModel(sourceIndex);
+
   expect(diagnostics.some((item) => item.rule === "invalid-surface-subject")).toBe(true);
   expect(diagnostics.some((item) => item.rule === "surface-not-found")).toBe(false);
   expect(sourceIndex.entries[0].prose?.find(({ tag }) => tag === "modifier")?.text).toBe("Either.");
@@ -37,6 +38,7 @@ test("directive highlights share diagnostic syntax and ignore strings and reason
     "/* cssdoc-disable-line missing-summary,",
     "   undocumented-modifier - 😀 reason */",
   ].join("\r\n");
+
   expect(
     highlightDirectives(text).map((token) => [token.role, text.slice(token.start, token.end)]),
   ).toEqual([
@@ -61,6 +63,7 @@ test("directive-looking strings cannot suppress diagnostics", () => {
     resolveRuleSeverities({ "missing-summary": "warn" }),
   );
   const filtered = applyDirectives(diagnostics, source);
+
   expect(
     filtered.filter((item) => item.rule === "missing-summary").map((item) => item.record),
   ).toEqual(["button"]);
@@ -72,6 +75,7 @@ test.each(["accessibility", "a11y", "compat", "usage", "see", "todo", "annotatio
     const idx = createIndex(`/** @component card
  * @${tag} - Legacy guidance.
  */ .card {}`);
+
     expect(idx.entries[0]?.prose?.some((body) => body.tag === tag)).not.toBe(true);
     expect(lintModel(idx)).toContainEqual(
       expect.objectContaining({
@@ -86,6 +90,7 @@ test.each(["interaction", "alias"])("rejects standalone @%s", (tag) => {
   const idx = createIndex(`/** @component card
  * @${tag} - Legacy metadata.
  */ .card {}`);
+
   expect(lintModel(idx)).toContainEqual(
     expect.objectContaining({
       rule: "unknown-block-tag",
@@ -99,11 +104,14 @@ test("reports an undivided example without corrupting subsequent example labels"
  * @example {@private} old example
  * @example demo - Public example.
  */ .card {}`);
+
   expect(lintModel(idx)).toContainEqual(
     expect.objectContaining({ rule: "missing-prose-divider", tag: "example" }),
   );
   expect(idx.entries[0].examples).toMatchObject([{ text: "Public example.", labels: ["demo"] }]);
+
   const examples = idx.records[0].authoredDocTags?.filter((tag) => tag.name === "example");
+
   expect(examples?.map((tag) => tag.exampleLabels)).toEqual([undefined, ["demo"]]);
 });
 
@@ -121,6 +129,7 @@ test("authored tag diagnostics preserve source and don't alter parsed remarks", 
   configuration.setRemarksSettings({ kinds: { disabled: { enabled: false } } });
   const sourceIndex = createIndex(source, { configuration });
   const { entry } = sourceIndex.records[0];
+
   expect(entry.remarks).toBeUndefined();
   expect(entry.prose?.filter(({ tag }) => tag === "remarks")).toHaveLength(2);
 
@@ -131,6 +140,7 @@ test("authored tag diagnostics preserve source and don't alter parsed remarks", 
     "unknown-block-tag",
   ]);
   const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rules.has(rule));
+
   expect(diagnostics.map(({ rule, span }) => [rule, span?.start.line, span?.start.column])).toEqual(
     [
       ["disabled-block-tag", 3, 4],
@@ -139,6 +149,7 @@ test("authored tag diagnostics preserve source and don't alter parsed remarks", 
       ["unknown-block-tag", 6, 4],
     ],
   );
+
   const authored = JSON.stringify(entry);
   const suppressed = lintModel(
     sourceIndex,
@@ -149,6 +160,7 @@ test("authored tag diagnostics preserve source and don't alter parsed remarks", 
       "unknown-block-tag": "off",
     }),
   );
+
   expect(suppressed.some(({ rule }) => rules.has(rule))).toBe(false);
   expect(JSON.stringify(sourceIndex.records[0].entry)).toBe(authored);
 });
@@ -160,6 +172,7 @@ test("documentation inheritance diagnoses missing and cyclic targets", () => {
  */
 .child {}`),
   ).filter((diagnostic) => diagnostic.tag === "extends");
+
   expect(missing.map((diagnostic) => diagnostic.rule)).toContain("reference-not-found");
 
   const cycle = lintModel(
@@ -172,6 +185,7 @@ test("documentation inheritance diagnoses missing and cyclic targets", () => {
  */
 .b {}`),
   ).filter((diagnostic) => diagnostic.tag === "extends");
+
   expect(cycle.map((diagnostic) => diagnostic.rule)).toEqual(
     expect.arrayContaining(["inheritance-cycle", "inheritance-cycle"]),
   );
@@ -196,6 +210,7 @@ test("inheritance diagnostics resolve qualified references and respect incomplet
     lintModel(child, undefined, undefined, undefined, undefined, undefined, undefined, {
       workspace: { ...workspace, complete },
     }).filter((diagnostic) => diagnostic.tag === "extends");
+
   expect(check(true)).toEqual([]);
   expect(check(false)).toEqual([]);
 
@@ -213,6 +228,7 @@ test("inheritance diagnostics resolve qualified references and respect incomplet
     undefined,
     { workspace: { complete: false, sources: [{ index: missing }] } },
   );
+
   expect(unavailable.filter((diagnostic) => diagnostic.tag === "extends")).toEqual([]);
 });
 
@@ -234,6 +250,7 @@ test("inheritance diagnostics don't follow ambiguous transitive edges", () => {
   const diagnostics = lintModel(source).filter(
     (diagnostic) => diagnostic.record === "child" && diagnostic.tag === "extends",
   );
+
   expect(diagnostics).toEqual([]);
 });
 
@@ -257,6 +274,7 @@ test("inheritance diagnostics use provider scope availability", () => {
         providers: new Map([["ui", { complete, sources: [{ index: provider }] }]]),
       },
     );
+
     expect(diagnostics.filter((diagnostic) => diagnostic.tag === "extends")).toEqual([]);
   }
 });
@@ -267,6 +285,7 @@ test("inheritance diagnostics reject member references as base records", () => {
  */
 .child {}`);
   const diagnostics = lintModel(childIndex).filter((diagnostic) => diagnostic.tag === "extends");
+
   expect(diagnostics.map((diagnostic) => diagnostic.rule)).toContain("malformed-tag-header");
 });
 
@@ -298,6 +317,7 @@ test("inheritance diagnostics detect a cycle across source-qualified records", (
     undefined,
     lookup,
   );
+
   expect(
     diagnostics.filter((diagnostic) => diagnostic.tag === "extends").map((item) => item.rule),
   ).toContain("inheritance-cycle");
@@ -320,6 +340,7 @@ test("block highlighting follows scanner ownership and configuration", () => {
   config.addTagDefinition(new CssDocTagDefinition({ tagName: "custom", syntaxKind: "block" }));
   config.setSupportForTag(config.tryGetTagDefinition("deprecated")!, false);
   const tokens = highlightDocComment(text, config);
+
   expect(
     tokens
       .filter((token) => token.role === "blockTag")
@@ -346,6 +367,7 @@ test("block highlighting retains incomplete fences and nested CSS scope ownershi
   ].join("\n");
   const config = new CssDocConfiguration();
   config.addTagDefinition(new CssDocTagDefinition({ tagName: "scope", syntaxKind: "block" }));
+
   expect(
     highlightDocComment(text, config)
       .filter((token) => token.role === "blockTag")
@@ -370,6 +392,7 @@ test("inline highlighting shares configured vocabulary and Markdown code boundar
   const config = new CssDocConfiguration();
   config.addTagDefinition(new CssDocTagDefinition({ tagName: "note", syntaxKind: "inline" }));
   const tokens = highlightDocComment(text, config);
+
   expect(
     tokens
       .filter((token) => token.role === "inlineTag")
@@ -383,7 +406,9 @@ test("inline highlighting shares configured vocabulary and Markdown code boundar
   ).toBe(true);
   expect(tokens.every((token, i) => i === 0 || tokens[i - 1].end <= token.start)).toBe(true);
   expect(tokens.every((token) => !text.slice(token.start, token.end).includes("\n"))).toBe(true);
+
   config.setSupportForTag(config.tryGetTagDefinition("link")!, false);
+
   expect(
     highlightDocComment(text, config)
       .filter((token) => token.role === "inlineTag")
@@ -395,6 +420,7 @@ test("plain prose highlights inline tags in backticks but not fences", () => {
   const text = "/** @remarks - `{@link live}`\n * ```\n * {@link hidden}\n * ```\n */";
   const config = new CssDocConfiguration();
   config.setProseSettings({ mode: "plain" });
+
   expect(
     highlightDocComment(text, config)
       .filter((token) => token.role === "inlineTag")
@@ -405,6 +431,7 @@ test("plain prose highlights inline tags in backticks but not fences", () => {
 test("Markdown syntax inside inline labels doesn't override the inline tag", () => {
   const text = "/** @remarks - {@link button | `plain` label} `{@link hidden}` */";
   const tokens = highlightDocComment(text);
+
   expect(
     tokens
       .filter((token) => token.role === "inlineContent")
@@ -426,6 +453,7 @@ test("shared highlighting separates header arguments, metadata, and the prose di
     " */",
   ].join("\r\n");
   const tokens = highlightDocComment(text);
+
   expect(
     tokens
       .filter((token) => token.role === "argument")
@@ -446,13 +474,16 @@ test("shared Markdown highlighting respects modes, nested syntax, inline tags, a
   config.setProseSettings({ mode: "markdown" });
   const tokens = highlightDocComment(text, config);
   const markdown = tokens.filter((token) => token.role === "markdown");
+
   expect(markdown.some((token) => token.markdownKind === "strong")).toBe(true);
   expect(markdown.some((token) => token.markdownKind === "emphasis")).toBe(true);
   expect(tokens.filter((token) => token.role === "inlineTag").map((token) => token.tag)).toEqual([
     "link",
   ]);
   expect(tokens.every((token, i) => i === 0 || tokens[i - 1].end <= token.start)).toBe(true);
+
   config.setProseSettings({ mode: "plain" });
+
   expect(highlightDocComment(text, config).some((token) => token.role === "markdown")).toBe(false);
 });
 
@@ -466,6 +497,7 @@ test("structure highlights CSS tokens without coloring quoted or commented selec
     " */",
   ].join("\r\n");
   const tokens = highlightDocComment(text);
+
   expect(
     tokens
       .filter((token) => token.role.startsWith("structure"))
@@ -504,11 +536,14 @@ test("name presets and syntax links retain their character boundaries", () => {
 test("lintModel reports author-side hygiene (chip missing summary, -size-sm undocumented)", () => {
   const diagnostics = lintModel(index, resolveRuleSeverities({ "missing-summary": "warn" }));
   const rules = diagnostics.map((d) => `${String(d.record)}:${d.rule}`);
+
   expect(rules).toContain("chip:missing-summary");
   expect(rules).toContain("button:undocumented-surface"); // -size-sm
+
   const missingSummary = diagnostics.find(
     (d) => d.record === "chip" && d.rule === "missing-summary",
   );
+
   expect(missingSummary?.message).toContain("description in its header");
   expect(missingSummary?.fix).toEqual({
     edits: [
@@ -522,6 +557,7 @@ test("lintModel reports author-side hygiene (chip missing summary, -size-sm undo
 
 test("missing-summary is disabled by default", () => {
   const rules = lintModel(index).map((d) => d.rule);
+
   expect(rules).not.toContain("missing-summary");
 });
 
@@ -534,13 +570,16 @@ test("record deprecation replacement requirements are opt-in and use the authore
  * @deprecated current-next - Replaces the old record.
  */
 .current {}`);
+
   expect(lintModel(deprecatedRecords).map((diagnostic) => diagnostic.rule)).not.toContain(
     "record-deprecation-requires-replacement",
   );
+
   const diagnostics = lintModel(
     deprecatedRecords,
     resolveRuleSeverities({ "record-deprecation-requires-replacement": "error" }),
   );
+
   expect(
     diagnostics
       .filter((diagnostic) => diagnostic.rule === "record-deprecation-requires-replacement")
@@ -555,6 +594,7 @@ test("unclosed Markdown fences are opt-in and point to the authored prose block"
  * .example {}
  */
 .example {}`);
+
   expect(lintModel(unclosedFence).map((diagnostic) => diagnostic.rule)).not.toContain(
     "markdown-unclosed-fence",
   );
@@ -575,16 +615,21 @@ test("Markdown syntax in plain prose is opt-in and respects the effective prose 
 .example {}`,
     { configuration },
   );
+
   expect(lintModel(plainProse).map((diagnostic) => diagnostic.rule)).not.toContain(
     "markdown-in-plain-prose",
   );
+
   const markdownDiagnostics = lintModel(
     plainProse,
     resolveRuleSeverities({ "markdown-in-plain-prose": "error" }),
   ).filter(({ rule }) => rule === "markdown-in-plain-prose");
+
   expect(markdownDiagnostics.map(({ span }) => span?.start)).toEqual([{ line: 2, column: 15 }]);
+
   const markdownConfiguration = new CssDocConfiguration();
   markdownConfiguration.setProseSettings({ mode: "markdown" });
+
   expect(
     lintModel(
       createIndex(
@@ -615,6 +660,7 @@ test("a concrete instance of a documented `*` family is exempt from undocumented
 `;
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const rules = lintModel(idx).map((d) => `${String(d.record)}:${d.rule}:${d.message}`);
+
   expect(rules.some((r) => r.includes("undocumented-surface"))).toBe(false);
 });
 
@@ -628,6 +674,7 @@ test("an interaction modifier without a CSS selector is reported", () => {
 `;
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const rules = lintModel(idx).map((d) => d.rule);
+
   expect(rules).toContain("surface-not-found");
 });
 
@@ -642,6 +689,7 @@ test("an aliased modifier without a CSS selector is reported", () => {
 `;
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const rules = lintModel(idx).map((d) => d.rule);
+
   expect(rules).toContain("surface-not-found");
 });
 
@@ -654,6 +702,7 @@ test("deprecated modifier metadata does not exempt missing selectors", () => {
   const diagnostics = lintModel(sourceIndex).filter(
     ({ rule, tag }) => rule === "surface-not-found" && tag === "modifier",
   );
+
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0].span?.start.line).toBe(2);
 });
@@ -686,6 +735,7 @@ test("unbacked attribute modifier diagnostics preserve the authored selector", (
   const diagnostic = lintModel(indexed).find(
     ({ rule, tag }) => rule === "surface-not-found" && tag === "modifier",
   );
+
   expect(diagnostic?.message).toContain("[data-variant=ghost]");
   expect(diagnostic?.span?.start.line).toBe(2);
 });
@@ -698,6 +748,7 @@ test("renamed modifiers remain addressable by their CSS class", () => {
 .button {}
 .button--busy {}
 .button__icon {}`);
+
   expect(indexed.isModifier("button", "button--busy")).toBe(true);
   expect(indexed.isModifier("button", "loading")).toBe(false);
   expect(completeClasses("button", indexed).map(({ label }) => label)).toContain("button--busy");
@@ -726,6 +777,7 @@ test("reports each CSS-backed selector that shares a documentation name", () => 
   const collisions = lintModel(indexed).filter(
     ({ rule, message }) => rule === "ambiguous-surface" && message.includes("documentation name"),
   );
+
   expect(collisions.map(({ span }) => span?.start.line)).toEqual([2, 3, 4, 5]);
 });
 
@@ -742,6 +794,7 @@ test("reports the unbacked tag when repeated documentation names include a backe
   const missing = lintModel(indexed).filter(
     ({ rule, tag }) => rule === "surface-not-found" && (tag === "modifier" || tag === "part"),
   );
+
   expect(missing.map(({ span }) => span?.start.line)).toEqual([3, 5]);
 });
 
@@ -758,6 +811,7 @@ test("reports a rename that collides with an existing derived surface name", () 
   const collisions = lintModel(indexed).filter(
     ({ rule, message }) => rule === "ambiguous-surface" && message.includes("documentation name"),
   );
+
   expect(collisions.map(({ span }) => span?.start.line)).toEqual([2, 3]);
 });
 
@@ -777,6 +831,7 @@ test("reports wrapper name collisions but coalesces equivalent selector spelling
   const collisions = lintModel(indexed).filter(
     ({ rule, message }) => rule === "ambiguous-surface" && message.includes("documentation name"),
   );
+
   expect(collisions.map(({ span }) => span?.start.line)).toEqual([2, 3]);
 });
 
@@ -792,6 +847,7 @@ test("reports a wrapper rename that conflicts with a structure node's derived na
   const collisions = lintModel(indexed).filter(
     ({ rule, message }) => rule === "ambiguous-surface" && message.includes("documentation name"),
   );
+
   expect(collisions.map(({ span }) => span?.start.line)).toEqual([2]);
 });
 
@@ -804,6 +860,7 @@ test("a same-named class does not satisfy an authored attribute modifier", () =>
   const diagnostic = lintModel(indexed).find(
     ({ rule, tag }) => rule === "surface-not-found" && tag === "modifier",
   );
+
   expect(diagnostic?.message).toContain("[data-mode]");
 });
 
@@ -817,6 +874,7 @@ test("surface-not-found points at the @modifier tag's own line, not the whole do
 `;
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const diag = lintModel(idx).find((d) => d.rule === "surface-not-found");
+
   expect(diag?.tag).toBe("modifier");
   expect(diag?.span?.start.line).toBe(4); // the `@modifier -color-nope` line
   expect(diag?.span?.end.line).toBe(4);
@@ -840,6 +898,7 @@ test("hover Structure section labels each @variant block when @variant is author
     ].join("\n"),
   );
   const card = hoverForClass("progress", "progress", idx, "full")?.contents ?? "";
+
   expect(card).toContain("/* Variant: wrapped */");
   expect(card).toContain("/* Variant: labelled */");
 });
@@ -863,6 +922,7 @@ test("hover Structure section re-serializes a nested @variant group as @variant 
     ].join("\n"),
   );
   const card = hoverForClass("action-row", "action-row", idx, "full")?.contents ?? "";
+
   expect(card).toContain("@variant single {");
   expect(card).toContain("@variant group {");
   expect(card).toContain(".action");
@@ -884,6 +944,7 @@ test("the hover Structure block carries @wrapper prose as a trailing comment", (
     { modifierConvention: "rscss" },
   );
   const card = hoverForClass("badge", "badge", idx, "full")?.contents ?? "";
+
   expect(card).toContain(".badge-wrapper { /* Optional; anchors the badge over a target. */");
 });
 
@@ -902,7 +963,9 @@ test("structure-unknown-selector accepts an optional-ancestor wrapper root (self
     " */",
     ".badge {}",
   ].join("\n");
+
   expect(rule(ok)).toEqual([]);
+
   // A non-self root with no self beneath it is still an unknown selector.
   const bad = [
     "/**",
@@ -912,6 +975,7 @@ test("structure-unknown-selector accepts an optional-ancestor wrapper root (self
     " */",
     ".badge {}",
   ].join("\n");
+
   expect(rule(bad).join(" ")).toContain(".mystery-wrapper");
 });
 
@@ -934,10 +998,13 @@ test("hover shows private to-do remarks and an inline-comment modifier descripti
       extension: ".md",
       view: "author",
     })?.contents ?? "";
+
   expect(card).toContain("drop the legacy fallback");
   expect(card).toContain("Private, not published");
+
   // The inline `/* … */` comment reaches the modifier's own hover.
   const mod = hoverForClass("alert", "-without-shadow", idx)?.contents ?? "";
+
   expect(mod).toContain("Removes the elevation shadow.");
 });
 
@@ -952,6 +1019,7 @@ test("hoverForCustomProperty resolves the var() chain and shows the terminal val
     ].join("\n"),
   );
   const h = hoverForCustomProperty("--info-border", idx)?.contents ?? "";
+
   expect(h).toContain("`var(--stroke-info)`"); // the declared value
   expect(h).toContain("Resolves to: `#0770a3`"); // followed through to a literal
 });
@@ -972,6 +1040,7 @@ test("hoverForClass: a fenced @example renders as Markdown verbatim (prose + cod
     { modifierConvention: "rscss" },
   );
   const h = hoverForClass("alert", "alert", idx, "full")?.contents ?? "";
+
   expect(h).toContain("Prose before.");
   expect(h).toContain("```html");
   expect(h).not.toContain("```html\nProse before."); // prose isn't swallowed into a code fence
@@ -982,6 +1051,7 @@ test("hoverForClass: an empty sectionOrder falls back to the default order (not 
   // "drop every section" (which collapsed the card to just its header line).
   const full = hoverForClass("button", "button", index, "full", {}, undefined)?.contents ?? "";
   const empty = hoverForClass("button", "button", index, "full", {}, [])?.contents ?? "";
+
   expect(empty).toBe(full);
   expect(empty).toContain("Modifiers"); // sections render, not just `.button · component`
 });
@@ -1012,6 +1082,7 @@ test("structure-unknown-selector resolves a cross-file sibling via siblingIndex,
   const alone = lintModel(alert)
     .filter((d) => d.rule === "structure-unknown-selector")
     .map((d) => d.data?.maskedName);
+
   expect(alone).toEqual(["aaaaclose-button", "aaaabogus"]);
 
   // With it, `.aaaaclose-button` resolves (prefix `aaaa` stripped → `close-button`, a known component
@@ -1019,6 +1090,7 @@ test("structure-unknown-selector resolves a cross-file sibling via siblingIndex,
   const withProject = lintModel(alert, undefined, undefined, undefined, project).filter(
     (d) => d.rule === "structure-unknown-selector",
   );
+
   expect(withProject).toHaveLength(1);
   expect(withProject[0].data?.maskedName).toBe("aaaabogus");
 });
@@ -1048,11 +1120,13 @@ test("structure-unknown-selector is order-independent, checks inner :has() targe
   // structureIgnore exempts an external class (literal or glob).
   expect(flags(".list.util-grid")).toEqual(["structure-unknown-selector"]);
   expect(flags(".list.util-grid", ["util-*"])).toEqual([]);
+
   const externalIndex = createIndex(doc(".list.util-grid"));
   const byRule = (structureIgnore?: string[]) =>
     lintModel(externalIndex, undefined, undefined, structureIgnore, undefined, {
       structureIgnore: ["util-*"],
     }).filter((diagnostic) => diagnostic.rule === "structure-unknown-selector");
+
   expect(byRule()).toEqual([]);
   expect(byRule([])).toHaveLength(1);
 });

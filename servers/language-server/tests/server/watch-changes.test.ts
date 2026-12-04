@@ -34,6 +34,7 @@ test("recognizes source changes through a symlinked local provider", () => {
       providerInputs: new Map([[configPath, { sourcePaths: [alias], complete: true }]]),
       warn: vi.fn<(message: string) => void>(),
     };
+
     expect(mayBeProvider(context, realpathSync(provider))).toBe(true);
     expect(mayBeProvider(context, unrelated)).toBe(false);
   } finally {

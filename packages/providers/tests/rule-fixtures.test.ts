@@ -126,6 +126,7 @@ test("every catalog rule has fixtures to run", () => {
     const { passes, fails } = RULE_DOCS[id].fixtures;
     return passes.length === 0 || fails.length === 0;
   });
+
   expect(missing).toEqual([]);
 });
 

@@ -12,15 +12,19 @@ test("disabling standard tags preserves custom tags and permits selective re-ena
   if (!component || !since) throw new Error("Missing standard tags");
 
   configuration.setNoStandardTags();
+
   expect(configuration.tagDefinitions).toContain(custom);
   expect(configuration.isTagSupported(custom)).toBe(true);
   expect(configuration.isTagSupported(component)).toBe(false);
+
   const css =
     "/** @component card - Details.\n * @since 1.0.0\n * @fixture-token --card-color\n */ .card {}";
+
   expect(parseCssDocs(css, { configuration })).toEqual([]);
 
   configuration.setSupportForTags([component, since], true);
   const [entry] = parseCssDocs(css, { configuration });
+
   expect(entry.summary).toBe("Details.");
   expect(entry.since).toBe("1.0.0");
   expect(entry.customBlocks).toEqual({ "fixture-token": ["--card-color"] });
@@ -36,28 +40,35 @@ test("tag support reset restores registration and vocabulary defaults", () => {
   configuration.setNoStandardTags();
   configuration.setSupportForTag(part, true);
   configuration.resetSupportForTag(part);
+
   expect(configuration.isTagSupported(part)).toBe(false);
 
   configuration.setSupportForTag(custom, false);
   configuration.resetSupportForTags();
+
   expect(configuration.isTagSupported(part)).toBe(false);
   expect(configuration.isTagSupported(custom)).toBe(true);
 
   configuration.setNoStandardTags(false);
+
   expect(configuration.isTagSupported(part)).toBe(true);
 });
 
 test("release-stage vocabulary supports ordered additions and removals", () => {
   const configuration = new CssDocConfiguration();
+
   expect(configuration.isReleaseStage("beta")).toBe(true);
   expect(configuration.isReleaseStage("preview")).toBe(false);
 
   configuration.addReleaseStages(["preview"]);
   configuration.removeReleaseStages(["experimental"]);
+
   expect(configuration.isReleaseStage("preview")).toBe(true);
   expect(configuration.isReleaseStage("experimental")).toBe(false);
+
   configuration.removeReleaseStages(["preview"]);
   configuration.addReleaseStages(["experimental"]);
+
   expect(configuration.isReleaseStage("preview")).toBe(false);
   expect(configuration.isReleaseStage("experimental")).toBe(true);
   expect(() => configuration.addReleaseStages(["Preview"])).toThrow("Invalid release stage");

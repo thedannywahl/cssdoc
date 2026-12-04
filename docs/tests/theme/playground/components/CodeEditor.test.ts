@@ -28,17 +28,22 @@ test.each([
   if (!(element instanceof HTMLElement)) throw new TypeError("Expected an editor element");
   const view = EditorView.findFromDOM(element);
   if (!view) throw new Error("Expected a CodeMirror view");
+
   expect(syntaxTree(view.state).topNode.name).toBe(tree);
   expect(view.state.doc.toString()).toBe(text);
 
   await wrapper.setProps({ modelValue: "new text" });
+
   expect(view.state.doc.toString()).toBe("new text");
   expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "edited" } });
+
   expect(wrapper.emitted("update:modelValue")).toEqual([["edited"]]);
 
   const destroy = vi.spyOn(view, "destroy");
   wrapper.unmount();
+
   expect(destroy).toHaveBeenCalledWith();
 });
 
@@ -52,15 +57,21 @@ test("applies readonly mode and follows the site theme", async () => {
   if (!(element instanceof HTMLElement)) throw new TypeError("Expected an editor element");
   const view = EditorView.findFromDOM(element);
   if (!view) throw new Error("Expected a CodeMirror view");
+
   expect(view.state.facet(EditorState.readOnly)).toBe(true);
   expect(wrapper.get(".cm-content").attributes("contenteditable")).toBe("false");
+
   const darkClasses = wrapper.get(".cm-editor").attributes("class");
   isDark.value = false;
   await nextTick();
+
   expect(wrapper.get(".cm-editor").attributes("class")).not.toBe(darkClasses);
+
   isDark.value = true;
   await nextTick();
+
   expect(wrapper.get(".cm-editor").attributes("class")).toBe(darkClasses);
+
   wrapper.unmount();
 });
 
@@ -68,5 +79,6 @@ test("does not create an editor after an immediate unmount", async () => {
   const wrapper = mount(CodeEditor, { props: { lang: "css", modelValue: "" } });
   wrapper.unmount();
   await vi.dynamicImportSettled();
+
   expect(wrapper.find(".cm-editor").exists()).toBe(false);
 });

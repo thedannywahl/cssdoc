@@ -33,6 +33,7 @@ test("lint prefers exec for single regex matches but preserves global match arra
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -63,6 +64,7 @@ test("lint prefers raw templates for literal backslashes but preserves character
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -97,6 +99,7 @@ test("lint requires explicit collection lengths without rewriting meaningful thr
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -137,6 +140,7 @@ test("lint combines lonely guards but preserves blocks with intervening side eff
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -171,6 +175,7 @@ test("lint groups adjacent collection writes but preserves interleaved observati
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -202,6 +207,7 @@ test("lint prefers logical fallbacks without conflating empty values and nullish
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -232,6 +238,7 @@ test("lint prefers ESM while preserving the extension CommonJS parser shim", () 
         ["lint", "--no-ignore", "--format", "json", legacy, modern, shim],
         { cwd, encoding: "utf8" },
       );
+
       // The ESM fixture also correctly rejects the undefined CommonJS require global.
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
@@ -256,6 +263,7 @@ test("lint prefers exitCode so command output can drain before termination", () 
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -288,6 +296,7 @@ test("lint spreads iterable copies but preserves mapped and array-like conversio
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -331,6 +340,7 @@ test("lint rejects accidental switch fallthrough", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -361,6 +371,7 @@ test("lint rejects recursive accessors", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -392,6 +403,7 @@ test("lint rejects filling arrays with shared references", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -433,7 +445,9 @@ test("selected nursery rules check control flow, imports, and Node ESM globals",
         cwd: workspace,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+
       const output = parseLintOutput(result.stdout);
       const sample = output.diagnostics.filter(({ filename }) => filename.endsWith("sample.mjs"));
       for (const code of ["eslint(no-unreachable-loop)", "eslint(no-useless-assignment)"]) {
@@ -441,10 +455,13 @@ test("selected nursery rules check control flow, imports, and Node ESM globals",
           { severity: "error" },
         ]);
       }
+
       expect(sample.filter(({ code }) => code === "import(named)")).toMatchObject([
         { severity: "warning" },
       ]);
+
       const undefinedNames = sample.filter(({ code }) => code === "eslint(no-undef)");
+
       expect(undefinedNames.every(({ severity }) => severity === "error")).toBe(true);
       expect(undefinedNames.map(({ message }) => message).sort()).toEqual([
         "'require' is not defined.",
@@ -491,8 +508,11 @@ test("type-aware lint rejects floating and misused promises", () => {
       cwd: root,
       encoding: "utf8",
     });
+
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+
     const output = parseLintOutput(result.stdout);
+
     expect(
       output.diagnostics
         .filter(({ code }) => code === "typescript(no-floating-promises)")
@@ -544,11 +564,14 @@ test("type-aware lint detects unsafe boundaries", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(configured.status, `${configured.stdout}\n${configured.stderr}`).toBe(1);
+
       for (const rule of rules) {
         const diagnostics = parseLintOutput(configured.stdout).diagnostics.filter(
           ({ code }) => code === `typescript(${rule})`,
         );
+
         expect(
           diagnostics.some(
             ({ severity, filename }) => severity === "error" && filename.endsWith("unsafe.ts"),
@@ -580,6 +603,7 @@ test("TypeScript lint rejects the unsafe Function type", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -618,6 +642,7 @@ test("type-aware lint rejects unsafe enum assignments and comparisons", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -658,6 +683,7 @@ test("type-aware lint requires comparators for non-string array sorts", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -699,6 +725,7 @@ test("type-aware lint flags deprecated APIs", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -741,6 +768,7 @@ test("type-aware lint flags confusing void expressions but allows concise callba
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -775,6 +803,7 @@ test("type-aware lint flags inconsistent return paths", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -818,6 +847,7 @@ test("type-aware lint flags unsafe template interpolations", () => {
           encoding: "utf8",
         },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -859,6 +889,7 @@ test("type-aware lint prefers nullish defaults without changing falsy primitive 
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -892,8 +923,11 @@ test("type import lint requires type-only imports", () => {
       cwd: root,
       encoding: "utf8",
     });
+
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+
     const output = parseLintOutput(result.stdout);
+
     expect(output.diagnostics).toContainEqual(
       expect.objectContaining({ code: "typescript(consistent-type-imports)", severity: "error" }),
     );
@@ -935,8 +969,11 @@ test("switch lint requires cases or an intentional fallback", () => {
       cwd: root,
       encoding: "utf8",
     });
+
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+
     const output = parseLintOutput(result.stdout);
+
     expect(
       output.diagnostics
         .filter(({ code }) => code === "typescript(switch-exhaustiveness-check)")
@@ -960,6 +997,7 @@ test("TypeScript lint rejects require calls and explicit any", () => {
       cwd: root,
       encoding: "utf8",
     });
+
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
     expect(parseLintOutput(result.stdout).diagnostics).toContainEqual(
       expect.objectContaining({ code: "typescript(no-require-imports)", severity: "error" }),
@@ -991,10 +1029,13 @@ test("TypeScript suppression comments require safe alternatives", () => {
       cwd: root,
       encoding: "utf8",
     });
+
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+
     const diagnostics = parseLintOutput(result.stdout).diagnostics.filter(
       ({ code }) => code === "typescript(ban-ts-comment)",
     );
+
     expect(diagnostics.map(({ severity, labels }) => [severity, labels[0].span.line])).toEqual([
       ["error", 1],
     ]);

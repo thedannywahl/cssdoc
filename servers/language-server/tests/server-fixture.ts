@@ -47,6 +47,7 @@ export function expectMatchingCliReference(
     (violation) => violation.rule === "reference-not-found",
   );
   if (!cli?.span) throw new Error("Missing CLI reference diagnostic span");
+
   expect(diagnostics?.find((diagnostic) => diagnostic.code === cli.rule)).toMatchObject({
     message: cli.message,
     severity: cli.severity === "error" ? 1 : 2,
@@ -83,6 +84,7 @@ export async function checkMissingDocument(client: MessageConnection): Promise<v
     textDocument: { uri: "file:///missing.css" },
     position: { line: 0, character: 0 },
   };
+
   await expect(client.sendRequest("textDocument/hover", missing)).resolves.toBeNull();
   await expect(client.sendRequest("textDocument/completion", missing)).resolves.toEqual([]);
   await expect(client.sendRequest("textDocument/definition", missing)).resolves.toBeNull();
@@ -111,7 +113,9 @@ export async function checkCompletion(client: MessageConnection, dir: string): P
     "textDocument/completion",
     { textDocument: { uri }, position: { line: 1, character: 6 } },
   );
+
   expect(completions.map((item) => item.label)).toContain("@part");
+
   await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
 }
 
@@ -121,6 +125,7 @@ export async function checkHintsAndActions(client: MessageConnection, uri: strin
     textDocument: { uri },
     range,
   });
+
   expect(hints.length).toBeGreaterThan(0);
   await expect(
     client.sendRequest("textDocument/inlayHint", {

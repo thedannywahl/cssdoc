@@ -12,6 +12,7 @@ test("uses the consumer's CodeMirror 6 packages as peers", () => {
       "@codemirror/view": "^6.0.0",
     },
   });
+
   for (const name of ["@codemirror/language", "@codemirror/state", "@codemirror/view"]) {
     expect(Object.hasOwn(manifest.dependencies, name)).toBe(false);
   }
@@ -24,6 +25,7 @@ test.each(["disable", "enable", "disable-line", "disable-next-line", "expect-err
   "highlights the cssdoc-%s directive and its rule names",
   (kind) => {
     const src = `/* cssdoc-${kind} missing-summary, undocumented-surface - reason @component */`;
+
     expect(label(src)).toEqual([
       { type: "keyword", text: `cssdoc-${kind}` },
       { type: "rule", text: "missing-summary" },
@@ -45,6 +47,7 @@ test("handles multiline and unscoped directives without highlighting prose", () 
 
 test("highlights scoped tag names separately from the rule and reason", () => {
   const text = "/* cssdoc-disable undocumented-surface(@modifier, part) - generated */";
+
   expect(label(text)).toEqual([
     { type: "keyword", text: "cssdoc-disable" },
     { type: "rule", text: "undocumented-surface" },
@@ -55,6 +58,7 @@ test("highlights scoped tag names separately from the rule and reason", () => {
 
 test("keeps doc-comment highlights when a separate directive is present", () => {
   const text = "/* cssdoc-disable missing-summary - generated */\n/** @component card - Card. */";
+
   expect(label(text)).toContainEqual({ type: "keyword", text: "cssdoc-disable" });
   expect(label(text)).toContainEqual({ type: "tag", text: "@component" });
   expect(label(text)).toContainEqual({ type: "record", text: "card" });
@@ -62,6 +66,7 @@ test("keeps doc-comment highlights when a separate directive is present", () => 
 
 test("does not highlight directive reason prose as a doc-comment property", () => {
   const text = "/* cssdoc-disable missing-summary - mentions --internal-token */";
+
   expect(label(text)).not.toContainEqual({ type: "property", text: "--internal-token" });
 });
 
@@ -74,6 +79,7 @@ test("categorizes cssdoc doc-comment tags", () => {
   const src =
     "@component tabs\n@part .list\n@slot label\n@property --tabs-gap\n@modifier -x\n@remarks a11y - ok";
   const toks = label(src);
+
   expect(toks).toContainEqual({ type: "tag", text: "@component" });
   expect(toks).toContainEqual({ type: "record", text: "tabs" });
   expect(toks).toContainEqual({ type: "tag", text: "@part" });
@@ -103,6 +109,7 @@ test("uses configured block boundaries and doesn't mark fenced tags as active", 
   const tags = tokenizeComment(src, config)
     .filter((token) => token.type === "tag")
     .map((token) => src.slice(token.from, token.to));
+
   expect(tags).toEqual(["@custom", "@example"]);
   expect(
     tokenizeComment(src, config).some((token) =>
@@ -118,6 +125,7 @@ test("uses configured block boundaries and doesn't mark fenced tags as active", 
 
 test("fences on an example header leave the block tag visible and hide incomplete code", () => {
   const src = "/** @example - ```css\n * {@link hidden}\n * @component hidden";
+
   expect(label(src).filter((token) => token.type === "tag")).toEqual([
     { type: "tag", text: "@example" },
   ]);
@@ -134,6 +142,7 @@ test("keeps structure highlighting inside nested CSS at-rules", () => {
     " */",
   ].join("\n");
   const tokens = label(src);
+
   expect(tokens).toContainEqual({ type: "part", text: ".label" });
   expect(tokens).toContainEqual({ type: "tag", text: "@remarks" });
 });
@@ -150,6 +159,7 @@ test("does not highlight a removed record tag", () => {
 
 test("highlights a dotted @component name as one qualified record token", () => {
   const toks = label("@component menu.item\n@memberOf menu");
+
   expect(toks).toContainEqual({ type: "record", text: "menu.item" });
 });
 
@@ -174,6 +184,7 @@ test("does not highlight private in prose or the removed @members tag", () => {
 
 test("splits an inline {@link …} into punctuation, tag, and link text", () => {
   const toks = label("see {@link -orientation-vertical}");
+
   expect(toks).toContainEqual({ type: "punct", text: "{" });
   expect(toks).toContainEqual({ type: "tag", text: "@link" });
   expect(toks).toContainEqual({ type: "link", text: "-orientation-vertical" });
@@ -184,6 +195,7 @@ test("uses prose-aware inline highlights instead of lexical matches inside Markd
   const src =
     "/** @remarks - 😀 {@link button} `{@link hidden}` \\{@link escaped}\n *\n *     {@link indented}\n */";
   const tokens = label(src);
+
   expect(tokens.filter((token) => token.type === "tag")).toEqual([
     { type: "tag", text: "@remarks" },
     { type: "tag", text: "@link" },
@@ -194,22 +206,28 @@ test("uses prose-aware inline highlights instead of lexical matches inside Markd
 test("adapts shared header and divider spans without overlapping tokens", () => {
   const src = '/** @part [data-slot="action"] {@private} - Action. */';
   const tokens = tokenizeComment(src);
+
   expect(tokens).toContainEqual(
     expect.objectContaining({ type: "punct", from: src.indexOf(" - ") + 1 }),
   );
   expect(tokens).toContainEqual(
     expect.objectContaining({ type: "tag", from: src.indexOf("@private") }),
   );
+
   const ordered = tokens.toSorted((a, b) => a.from - b.from);
+
   expect(ordered.every((token, i) => i === 0 || ordered[i - 1].to <= token.from)).toBe(true);
 });
 
 test("adapts shared Markdown spans without coloring inline tags as Markdown", () => {
   const src = "/** @remarks - **bold {@link button}** */";
   const tokens = tokenizeComment(src);
+
   expect(tokens.some((token) => token.type === "markdown-strong")).toBe(true);
   expect(tokens.some((token) => src.slice(token.from, token.to) === "@link")).toBe(true);
+
   const ordered = tokens.toSorted((a, b) => a.from - b.from);
+
   expect(ordered.every((token, i) => i === 0 || ordered[i - 1].to <= token.from)).toBe(true);
 });
 
@@ -225,6 +243,7 @@ test("classifies Markdown constructs and nested at-rules", () => {
     " */",
   ].join("\n");
   const tokens = label(src);
+
   expect(tokens.some((token) => token.type === "markdown-heading")).toBe(true);
   expect(tokens.some((token) => token.type === "markdown-emphasis")).toBe(true);
   expect(tokens.some((token) => token.type === "markdown-link")).toBe(true);
@@ -241,6 +260,7 @@ test("classifies header arguments that are not simple lexical tokens", () => {
     " */",
   ].join("\n");
   const tokens = label(src);
+
   expect(tokens).toContainEqual({ type: "record", text: "menu.item" });
   expect(
     tokens.some((token) => token.type === "modifier" && token.text.includes("[aria-busy]")),
@@ -253,6 +273,7 @@ test("classifies header arguments that are not simple lexical tokens", () => {
 
 test("lightly highlights an @structure body — class selectors and braces, nothing else", () => {
   const toks = label("@structure Caption.\n.tabs {\n  .list:has(.tab) {}\n}\n@remarks a11y - ok");
+
   // The parts (class selectors) light up, including one inside :has().
   expect(toks).toContainEqual({ type: "part", text: ".tabs" });
   expect(toks).toContainEqual({ type: "part", text: ".list" });
@@ -275,6 +296,7 @@ test("highlights a bare custom property", () => {
 test("highlights @annotation and @ref payload", () => {
   const src = "@annotation 1 - Focus ring\n@ref 1.";
   const toks = label(src);
+
   expect(toks).toContainEqual({ type: "tag", text: "@annotation" });
   expect(toks).toContainEqual({ type: "tag", text: "@ref" });
   expect(toks).toContainEqual({ type: "ref", text: "1." });

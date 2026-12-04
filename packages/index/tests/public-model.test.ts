@@ -11,6 +11,7 @@ test("reconciles membership for closed public snapshots", () => {
 /** @component child */ .child {}
 /** @component parent.item */ .parent-item {}`);
   const projected = projectPublicSnapshot(entries);
+
   expect(projected.find((entry) => entry.name === "child")?.membership).toMatchObject({
     status: "resolved",
     parent: { name: "parent" },
@@ -36,6 +37,7 @@ test("reconciles missing outcomes in mixed snapshots without changing selected e
 /** @component selected */ .selected {}`);
   entries[2].membership = { status: "unresolved", reason: "conflict" };
   const projected = projectPublicSnapshot(entries, { includePrivate: true });
+
   expect(projected[1].membership).toMatchObject({
     status: "resolved",
     parent: { name: "parent" },
@@ -60,6 +62,7 @@ test("uses each entry's supplied membership scope", () => {
       workspace: first.entries.includes(entry) ? firstScope : secondScope,
     }),
   });
+
   expect(projected.find((entry) => entry.name === "one")?.membership).toMatchObject({
     status: "resolved",
     parent: { name: "first" },
@@ -83,8 +86,11 @@ test("projects resolved parent identity only when its kind and source are public
     conflict: false,
     restrictionMismatch: false,
   };
+
   expect(projectPublicSnapshot([child, utility])[0].membership).toBeUndefined();
+
   child.membership.parent.kind = "utility";
+
   expect(projectPublicSnapshot([child, utility])[0].membership?.status).toBe("resolved");
 });
 
@@ -94,6 +100,7 @@ test("redacts private deprecation replacement identities without dropping guidan
  */ .card {}
 /** @component secret {@private} */ .secret {}`);
   const [entry] = projectPublicSnapshot(entries);
+
   expect(entry.deprecated).toBe("Choose a supported card.");
   expect(entry.deprecatedReplacement).toBeUndefined();
   expect(entry.prose?.find(({ tag }) => tag === "deprecated")?.header).toBe("@deprecated");
@@ -112,11 +119,14 @@ test("keeps a public replacement and suppresses inherited private deprecation me
  * @extends secret
  */ .child {}`);
   const projected = projectPublicSnapshot(entries);
+
   expect(projected.find(({ name }) => name === "old")).toMatchObject({
     deprecated: "Migrate.",
     deprecatedReplacement: "public",
   });
+
   const child = projected.find(({ name }) => name === "child")!;
+
   expect(child.deprecated).toBeUndefined();
   expect(child.deprecatedReplacement).toBeUndefined();
 });
@@ -137,6 +147,7 @@ test("removes relationships to internal targets and their source-preserved heade
   const projected = projectPublicSnapshot(entries);
   const parent = projected.find((entry) => entry.name === "parent")!;
   const child = projected.find((entry) => entry.name === "child")!;
+
   expect(parent.related.map(({ name }) => name)).toEqual(["public"]);
   expect(parent.members).toEqual(["public"]);
   expect(parent.memberDeclarations?.map(({ name }) => name)).toEqual(["public"]);
@@ -158,6 +169,7 @@ test("does not expose private qualified membership targets in prose headers", ()
  * @memberOf component:secret - Internal parent.
  */ .child {}`);
   const output = JSON.stringify(projectPublicSnapshot(entries));
+
   expect(output).not.toContain("secret");
 });
 
@@ -169,6 +181,7 @@ test("redacts private targets in conflicting child membership declarations", () 
 /** @component visible */ .visible {}
 /** @component secret {@private} */ .secret {}`);
   const child = projectPublicSnapshot(entries).find((entry) => entry.name === "child")!;
+
   expect(child.memberOf).toBeUndefined();
   expect(child.memberOfDeclarations).toEqual([{ component: "visible", private: false }]);
   expect(JSON.stringify(child)).not.toContain("secret");
@@ -185,6 +198,7 @@ test("doesn't expose ambiguous or unavailable relationship targets", () => {
 /** @component duplicate */ .duplicate {}
 /** @component duplicate {@private} */ .duplicate {}`);
   const [ambiguous] = projectPublicSnapshot([parent, publicTarget, privateTarget]);
+
   expect(ambiguous.related).toEqual([]);
   expect(ambiguous.members).toEqual([]);
   expect(JSON.stringify(ambiguous)).not.toContain("duplicate");
@@ -192,6 +206,7 @@ test("doesn't expose ambiguous or unavailable relationship targets", () => {
   const [unavailable] = projectPublicModel([parent], {
     lookupFor: () => ({ workspace: { complete: false, sources: [] } }),
   });
+
   expect(unavailable.related).toEqual([]);
   expect(unavailable.members).toEqual([]);
   expect(JSON.stringify(unavailable)).not.toContain("duplicate");
@@ -210,6 +225,7 @@ test("resolves source-qualified snapshot links against their own source, includi
   });
   const [projected] = projectPublicSnapshot([reader, publicTarget, privateTarget]);
   const body = projected.prose?.find((item) => item.field === "summary");
+
   expect(body?.text).toBe('{@link source("public.css")::component:shared} and restricted. ');
   expect(body?.links).toMatchObject([
     { status: "resolved", target: { scope: { kind: "source", sourceKey: "public.css" } } },
@@ -238,6 +254,7 @@ test("projects local and inherited fields in their own reference scopes", () => 
       },
     }),
   });
+
   expect(projected.summary).toBe("Local {@link secret | detail}.");
   expect(projected.remarks).toBe("Base detail.");
   expect(projected.examples.map((example) => example.text)).toEqual(["Example detail."]);
@@ -256,12 +273,15 @@ test("projects identical single-value prose using each field's own mode", () => 
   );
   const summary = entry.prose?.find((body) => body.field === "summary");
   const remarks = entry.prose?.find((body) => body.field === "remarks");
+
   expect(summary?.mode).toBe("plain");
   expect(remarks?.mode).toBe("markdown");
+
   const secret = createIndex("/** @component secret {@private} */ .secret {}");
   const [projected] = projectPublicModel([entry], {
     lookupFor: () => ({ workspace: { complete: true, sources: [{ index: secret }] } }),
   });
+
   expect(projected.summary).toBe("`detail`");
   expect(projected.remarks).toBe(text);
 });
@@ -292,10 +312,13 @@ test("passes provider identity through transitive inherited prose projection", (
       };
     },
   });
+
   expect(projected.summary).toBe("See detail.");
   expect(projected.examples[0].text).toBe("Example detail.");
   expect(contexts).toContain("ui");
+
   const [unavailable] = projectPublicSnapshot([child, ...workspace.entries]);
+
   expect(unavailable.summary).toBe("See detail.");
   expect(JSON.stringify(unavailable)).not.toContain("secret");
   expect(() => mergeInheritedEntry(leaf, inherited, config, "outer")).toThrow(
@@ -323,6 +346,7 @@ test("doesn't expose unresolved structured link targets in public prose", () => 
   const [projected] = projectPublicModel([entry], {
     lookupFor: () => ({ workspace: { complete: true, sources: [{ index: secret }] } }),
   });
+
   expect(projected.summary).toBe("See detail.");
   expect(projected.prose?.find((item) => item.field === "summary")?.links).toEqual([]);
   expect(projected.examples[0]?.prose?.links).toEqual([]);
@@ -338,11 +362,16 @@ test("keeps public structured links while projecting missing and private links",
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
   const authored = resolveEntryProseLinks(index.entries[0], () => lookup).entry;
   const [projected] = projectPublicModel([authored], { lookupFor: () => lookup });
+
   expect(projected.summary).toBe("😀 detail missing {@link visible}.");
+
   const body = projected.prose?.find((item) => item.field === "summary");
+
   expect(body?.text).toBe(projected.summary);
   expect(body?.links).toMatchObject([{ label: "visible", status: "resolved" }]);
+
   const [link] = body!.links!;
+
   expect(body!.text.slice(link.start, link.end)).toBe("{@link visible}");
   expect(projected.prose?.find((item) => item.remarkKind === "see")?.text).toBe("More details.");
   expect(JSON.stringify(projected)).not.toContain("secret");
@@ -385,12 +414,15 @@ test("projects transitive single-value fields in their original file scope", () 
       };
     },
   });
+
   expect(projected.summary).toBe(link);
   expect(projected.deprecated).toBe("See detail.");
   expect(projected.structureDescription).toBe("See detail.");
+
   for (const path of ["deprecated", "structureDescription"]) {
     expect(contexts).toContainEqual({ path, inheritedFrom: "base", inheritedFromFile: "base.css" });
   }
+
   expect(contexts).toContainEqual({
     path: "summary",
     inheritedFrom: undefined,
@@ -421,6 +453,7 @@ test("projects inherited surface descriptions in their original source scope", (
       return { workspace: { complete: true, sources: [{ index: secret }] } };
     },
   });
+
   expect(projected.slots[0].description).toBe("See detail.");
   expect(projected.slots[0].inheritedDescription).toBeUndefined();
   expect(contexts).toContain("base.css");
@@ -443,6 +476,7 @@ test("projects identical local and inherited surface prose using each author's m
   const [projected] = projectPublicModel([inherited], {
     lookupFor: () => ({ workspace: { complete: true, sources: [{ index: lookup }] } }),
   });
+
   expect(projected.slots.find((slot) => slot.name === "inherited")?.description).toBe(text);
   expect(projected.slots.find((slot) => slot.name === "local")?.description).toBe("`detail`");
 });
@@ -458,6 +492,7 @@ test("public snapshots remove inherited surface prose from internal records", ()
  */ .child {}
 .child .label {}`);
   const projected = projectPublicSnapshot(entries);
+
   expect(projected.find((entry) => entry.name === "child")?.parts[0]?.description).toBeUndefined();
   expect(JSON.stringify(projected)).not.toContain("Secret label");
 });
@@ -471,6 +506,7 @@ test("redacts unavailable inherited surface and prose origins from public snapsh
  */ .child {}`);
   const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration(), "ui");
   const [projected] = projectPublicSnapshot([inherited]);
+
   expect(projected.slots[0].description).toBe("Public label.");
   expect(projected.slots[0].inheritedDescription).toBeUndefined();
   expect(projected.prose?.find((body) => body.tag === "slot")?.inheritedFrom).toBeUndefined();
@@ -507,6 +543,7 @@ test("retains example privacy, labels, and original scope through multiple inher
       return { workspace: { complete: true, sources: [{ index: secret }] } };
     },
   });
+
   expect(projected.examples.map(({ text, labels }) => ({ text, labels }))).toEqual([
     { text: "Base detail.", labels: ["docs"] },
     { text: "Middle.", labels: ["demo"] },
@@ -552,12 +589,15 @@ test("projects inherited prose items in their original scopes after private item
       return { workspace: { complete: true, sources: [{ index: privateIndex }] } };
     },
   });
+
   expect(projected.summary).toBe("Public ancestor");
   expect(projected.tokenProse[0].text).toBe("See detail.");
   expect(projected.related[0].description).toBe("See detail.");
+
   for (const path of ["tokenProse[1]", "related[1].description"]) {
     expect(contexts).toContainEqual({ path, inheritedFromFile: "base.css" });
   }
+
   expect(JSON.stringify(projected)).not.toContain("Private");
 });
 
@@ -578,6 +618,7 @@ test("does not publish prose authored on an internal base, even through a public
   const [projected] = projectPublicModel([child], {
     lookupFor: () => ({ workspace: { complete: true, sources: [] } }),
   });
+
   expect(projected.summary).toBeUndefined();
   expect(projected.tokenProse).toEqual([]);
   expect(projected.related).toEqual([]);
@@ -647,6 +688,7 @@ test("projects private links throughout members and structure without mutating t
   expect(projected.customBlocks).toEqual({ custom: ["See [hidden]."] });
   expect(projected.annotations).toEqual([{ ref: 1, text: "public" }]);
   expect(projected.refs).toEqual([1, 2, { ref: 1 }, { ref: 2 }, { ref: 3 }]);
+
   for (const path of [
     "shadowParts[0].description",
     "pseudoElements[0].description",
@@ -677,14 +719,17 @@ test("removes private effect targets and private inheritance identities from pub
   const publicEntry = projectPublicSnapshot(index.entries).find(
     (entry) => entry.name === "public",
   )!;
+
   expect(JSON.stringify(publicEntry)).not.toContain("secret");
   expect(publicEntry.extends).toBeUndefined();
   expect(publicEntry.modifiers[0].affects).toEqual([
     expect.objectContaining({ target: "component:visible" }),
   ]);
+
   const internal = projectPublicSnapshot(index.entries, { includeInternal: true }).find(
     (entry) => entry.name === "public",
   )!;
+
   expect(internal.extends).toBe("secret");
   expect(internal.modifiers[0].affects).toHaveLength(2);
 });
@@ -703,6 +748,7 @@ test("redacts unavailable qualified effect targets and nested modifier targets",
       parts: [{ name: "part", modifiers: [modifier] }],
     },
   ]);
+
   expect(projected.extends).toBeUndefined();
   expect(projected.parts[0].modifiers?.[0].affects).toEqual([]);
   expect(JSON.stringify(projected)).not.toContain("private");
@@ -714,6 +760,7 @@ test("redacts private inheritance provenance when inherited fields are removed",
  * @extends secret
  */ .public {}`);
   const publicEntry = projectPublicSnapshot(entries).find((entry) => entry.name === "public")!;
+
   expect(JSON.stringify(publicEntry)).not.toContain("secret");
   expect(publicEntry.summary).toBeUndefined();
 });
@@ -723,6 +770,7 @@ test("retains internal records only when requested, while still removing private
  * @example {@private} - secret
  */ .hidden {}`);
   const options = { lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }) };
+
   expect(projectPublicModel(index.entries, options)).toEqual([]);
   expect(
     projectPublicModel(index.entries, { ...options, includeInternal: true })[0].examples,
@@ -738,6 +786,7 @@ test("redacts private records whose names resemble modifier selectors", () => {
   const [entry] = projectPublicModel(index.entries, {
     lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }),
   });
+
   expect(JSON.stringify(entry)).not.toContain("secret--variant");
   expect(entry.remarks).toBe("See details.");
 });
@@ -772,6 +821,7 @@ test("projects element rationales without exposing private links or private pros
   const [entry] = projectPublicModel(index.entries, {
     lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }),
   });
+
   expect(entry.elements?.declarations).toEqual([
     { selection: "button", profile: "controls", description: "See details." },
     { selection: "a" },

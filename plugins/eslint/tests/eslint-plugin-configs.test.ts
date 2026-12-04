@@ -36,6 +36,7 @@ test("plugin.configs.classUsage is a function", () => {
 
 test("plugin.configs.classUsage() returns an array", () => {
   const result = plugin.configs.classUsage();
+
   expect(Array.isArray(result)).toBe(true);
 });
 
@@ -45,17 +46,20 @@ test("plugin.configs.full is a function", () => {
 
 test("plugin.configs.full() returns an array", () => {
   const result = plugin.configs.full();
+
   expect(Array.isArray(result)).toBe(true);
 });
 
 test("plugin.configs.recommended includes cssdoc plugin", () => {
   const config = record(plugin.configs.recommended[0]);
+
   expect(config.files).toEqual(["**/*.css"]);
   expect(config.language).toBe("css/css");
 });
 
 test("plugin.configs.recommended maps cssdoc severities to ESLint severities", () => {
   const rules = record(plugin.configs.recommended[0].rules);
+
   expect(rules["cssdoc/doc-errors"]).toBe("error");
   expect(rules["cssdoc/doc-warnings"]).toBe("warn");
   expect(plugin.configs.strict).toBeUndefined();
@@ -64,6 +68,7 @@ test("plugin.configs.recommended maps cssdoc severities to ESLint severities", (
 
 test("plugin.configs.classUsage() returns config for JS and HTML files", () => {
   const result = plugin.configs.classUsage();
+
   expect(result).toHaveLength(2);
   expect(result[0].files).toContain("**/*.{js,jsx,ts,tsx}");
   expect(result[1].files).toContain("**/*.html");
@@ -72,17 +77,20 @@ test("plugin.configs.classUsage() returns config for JS and HTML files", () => {
 test("plugin.configs.classUsage() enables class usage checks", () => {
   const result = plugin.configs.classUsage();
   const rules = record(result[0].rules);
+
   expect(rules["cssdoc/valid-class-usage"]).toBe("warn");
 });
 
 test("plugin.configs.full() combines recommended and classUsage", () => {
   const result = plugin.configs.full();
+
   // Should have recommended config + classUsage configs (3 total: 1 from recommended + 2 from classUsage)
   expect(result).toHaveLength(3);
 });
 
 test("plugin.configs.full() without options returns recommended + classUsage", () => {
   const result = plugin.configs.full();
+
   expect(result).toHaveLength(3);
 });
 
@@ -94,6 +102,7 @@ test("require-component-docs rule is registered in plugin", () => {
 
 test("require-component-docs has proper meta structure", () => {
   const rule = plugin.rules["require-component-docs"];
+
   expect(rule.meta.type).toBe("suggestion");
   expect(rule.meta.docs.description).toBe(
     "Require @component documentation for component-like selectors.",
@@ -105,6 +114,7 @@ test("require-component-docs has proper meta structure", () => {
 test("require-component-docs schema has proper structure", () => {
   const rule = plugin.rules["require-component-docs"];
   const schema = record(rule.meta.schema[0]);
+
   expect(schema.type).toBe("object");
   expect(schema.additionalProperties).toBe(false);
 });
@@ -112,8 +122,11 @@ test("require-component-docs schema has proper structure", () => {
 test("require-component-docs schema has pattern property", () => {
   const rule = plugin.rules["require-component-docs"];
   const properties = record(record(rule.meta.schema[0]).properties);
+
   expect(properties.pattern).toBeDefined();
+
   const patternProp = record(properties.pattern);
+
   expect(patternProp.type).toBe("string");
   expect(patternProp.description).toContain("RegExp pattern");
 });
@@ -121,8 +134,11 @@ test("require-component-docs schema has pattern property", () => {
 test("require-component-docs schema has skipUtilities property", () => {
   const rule = plugin.rules["require-component-docs"];
   const properties = record(record(rule.meta.schema[0]).properties);
+
   expect(properties.skipUtilities).toBeDefined();
+
   const skipUtilProp = record(properties.skipUtilities);
+
   expect(skipUtilProp.type).toBe("boolean");
   expect(skipUtilProp.description).toContain("@utility");
 });
@@ -135,6 +151,7 @@ test("require-component-docs create function returns object with Rule visitor", 
     report: vi.fn<() => void>(),
   };
   const visitors = rule.create(mockContext);
+
   expect(visitors).toBeTypeOf("object");
   expect(visitors.Rule).toBeTypeOf("function");
 });
@@ -150,6 +167,7 @@ test("require-component-docs matches configured component names before selector 
     const node = { type: "Rule", selector: { value: selector } };
     visitors.Rule(node);
   }
+
   expect(messages).toEqual(
     Array.from({ length: 3 }, () => "Component `.Button` should have a @component doc comment."),
   );
@@ -177,6 +195,7 @@ test("require-component-docs honors documentation and utility markers", () => {
   visitor(body);
   visitor(documented);
   visitor(utility);
+
   expect(report).not.toHaveBeenCalled();
 
   const strict = plugin.rules["require-component-docs"].create({
@@ -184,6 +203,7 @@ test("require-component-docs honors documentation and utility markers", () => {
     options: [{ skipUtilities: false }],
   }).Rule;
   strict(utility);
+
   expect(report.mock.calls[0][0].message).toContain(".Utility");
 });
 
@@ -195,6 +215,7 @@ test("valid-custom-properties rule is registered in plugin", () => {
 
 test("valid-custom-properties has proper meta structure", () => {
   const rule = plugin.rules["valid-custom-properties"];
+
   expect(rule.meta.type).toBe("problem");
   expect(rule.meta.docs.description).toContain("custom property");
   expect(rule.meta.schema).toBeDefined();
@@ -204,6 +225,7 @@ test("valid-custom-properties has proper meta structure", () => {
 test("valid-custom-properties schema is properly defined", () => {
   const rule = plugin.rules["valid-custom-properties"];
   const { schema } = rule.meta;
+
   // Schema is defined but empty since this rule doesn't take options
   expect(Array.isArray(schema)).toBe(true);
 });
@@ -218,6 +240,7 @@ test("valid-custom-properties create function returns a stylesheet visitor", () 
     cwd: process.cwd(),
   };
   const visitors = rule.create(mockContext);
+
   expect(visitors).toBeTypeOf("object");
   expect(visitors.StyleSheet).toBeTypeOf("function");
 });
@@ -247,6 +270,7 @@ test("valid-custom-properties reads registrations and values from the CSS AST", 
       "test.css",
     )
     .map(({ message }) => message);
+
   expect(messages).toEqual([
     "[invalid-property-value] `invalid` doesn't match the declared syntax `<color>` of `--color`.",
     "[invalid-property-value] `invalid` doesn't match the declared syntax `<length>` of `--length`.",
@@ -269,6 +293,7 @@ test("valid-custom-properties skips CSS that the shared index can't parse", () =
       ],
       "test.css",
     );
+
   expect(verify(".a { color: red; }\n/* open")).toEqual([]);
 });
 
@@ -294,6 +319,7 @@ test("valid-custom-properties agrees with language-server value diagnostics", ()
   const diagnostics = service
     .diagnostics(source, "css", "test.css")
     .filter((d) => d.code === "invalid-property-value" || d.code === "invalid-fallback-value");
+
   expect(messages.map((m) => m.message).sort()).toEqual(
     diagnostics.map((d) => `[${String(d.code)}] ${d.message}`).sort(),
   );
@@ -305,6 +331,7 @@ test("valid-custom-properties agrees with language-server value diagnostics", ()
 test.each(["doc-errors", "doc-warnings"])("%s schema has proper structure", (name) => {
   const rule = plugin.rules[name];
   const schema = record(rule.meta.schema[0]);
+
   expect(schema.type).toBe("object");
   expect(schema.properties).toBeDefined();
   expect(schema.additionalProperties).toBe(false);
@@ -313,6 +340,7 @@ test.each(["doc-errors", "doc-warnings"])("%s schema has proper structure", (nam
 test.each(["doc-errors", "doc-warnings"])("%s schema has all expected properties", (name) => {
   const rule = plugin.rules[name];
   const properties = record(record(rule.meta.schema[0]).properties);
+
   expect(properties.rules).toBeDefined();
   expect(properties.modifierConvention).toBeUndefined();
   expect(properties.structureIgnore).toBeUndefined();
@@ -346,6 +374,7 @@ test("plugin.rules exports have required meta structure", () => {
 test("plugin.rules exports have create function", () => {
   for (const [_name, rule] of Object.entries(plugin.rules)) {
     const isFunction = typeof rule.create === "function";
+
     expect(isFunction).toBe(true);
   }
 });

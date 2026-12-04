@@ -9,6 +9,7 @@ test("merges severity overrides and omitted values", () => {
     "invalid-default-value": "error",
     "duplicate-record-id": undefined,
   });
+
   expect(resolved["missing-summary"]).toBe("off");
   expect(resolved["unknown-modifier"]).toBe("off");
   expect(resolved["invalid-default-value"]).toBe("error");
@@ -64,6 +65,7 @@ test("merges rule options without replacing the other family's defaults", () => 
 
 test("accepts naming presets and custom patterns and rejects malformed patterns", () => {
   const naming = resolveNaming({ component: "pascalCase", part: "^x-[a-z]+$" });
+
   expect(naming.component?.test("Button")).toBe(true);
   expect(naming.component?.test("button")).toBe(false);
   expect(naming.part?.test("x-label")).toBe(true);

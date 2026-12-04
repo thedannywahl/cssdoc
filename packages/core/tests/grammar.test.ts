@@ -8,7 +8,9 @@ test("preserves Markdown list markers in unframed text", () => {
   expect(stripCommentFraming("@remarks - Details\n* item\n* other")).toBe(
     "@remarks - Details\n* item\n* other",
   );
+
   const doc = parsePlainDocComment("/**\n@component card\n@remarks - Details\n* item\n* other\n*/");
+
   expect(doc.remarks).toBe("Details\n* item\n* other");
   expect(stripCommentFraming("/**\n@remarks - Details\n* item\n*/")).toBe(
     "@remarks - Details\n* item",
@@ -17,6 +19,7 @@ test("preserves Markdown list markers in unframed text", () => {
 
 test("does not include extra closing asterisks in comment prose", () => {
   const doc = parsePlainDocComment("/** @component card - Card. **/");
+
   expect(doc.summary).toBe("Card. ");
   expect(stripCommentFraming("/** @remarks - Details **/")).toBe("@remarks - Details");
 });
@@ -27,6 +30,7 @@ test("parses slot and deprecation dividers without retaining them in the model",
  * @slot - Unnamed slot.
  * @deprecated - Use the new card.
  */`);
+
   expect(doc.slots.get("default")).toBe("");
   expect(doc.slots.get("")).toBe("Unnamed slot.");
   expect(doc.slots.has("default -")).toBe(false);
@@ -37,6 +41,7 @@ test("parses slot and deprecation dividers without retaining them in the model",
 test("record metadata does not become the record name", () => {
   const raw = `/** @component {@private} button - Internal. */`;
   const doc = parsePlainDocComment(raw);
+
   expect(doc.component).toBe("button");
   expect(doc.visibility).toBe("internal");
   expect(recordNameOf(raw)).toBe("button");
@@ -46,6 +51,7 @@ test("shares one parsed description across a comma-separated layer list", () => 
   const doc = parsePlainDocComment(`/** @component card
  * @layer theme.dark, theme.light - Layers.
  */`);
+
   expect([...doc.layers]).toEqual([
     ["theme.dark", "Layers."],
     ["theme.light", "Layers."],
@@ -61,6 +67,7 @@ test("preserves Markdown indentation and line breaks in surface descriptions", (
  *     code line
  */`;
   const doc = parsePlainDocComment(raw);
+
   expect(doc.parts.get("icon")).toBe("Intro:\n  - item\n    - nested\n\n    code line");
   expect(doc.parts.get("icon")).toBe(doc.prose.find(({ tag }) => tag === "part")?.text);
 });
@@ -77,6 +84,7 @@ test("parses effect sources and top-level reference lists without splitting CSS 
       "component:table.cell#pseudo-element(::before)",
     ],
   });
+
   for (const header of [
     "modifier(.x) component:card",
     "modifier() -> card",
@@ -92,6 +100,7 @@ test("retains repeatable effect blocks and shared descriptions", () => {
  * @affects modifier(.table--stacked) -> component:table.cell#pseudo-element(::before), component:table.cell#pseudo-element(::after) - Adds content.
  * @affects modifier(.table--stacked) -> component:caption - Changes caption.
  */`);
+
   expect(doc.affects).toEqual([
     {
       source: ".table--stacked",
@@ -114,9 +123,12 @@ test.each(["component", "name", "utility", "declaration"])(
   (tag) => {
     const raw = `/**\r\n * @${tag} card - Hello 😀\r\n * continued.\r\n * @remarks - Details.\r\n */`;
     const doc = parsePlainDocComment(raw);
+
     expect(doc.component).toBe("card");
     expect(doc.summary).toBe("Hello 😀\r\ncontinued.");
+
     const body = doc.prose.find((item) => item.field === "summary");
+
     expect(body).toMatchObject({ text: doc.summary, mode: "plain" });
     expect(raw.slice(body!.span.start, body!.span.end)).toBe("Hello 😀\r\n * continued.");
   },
@@ -127,6 +139,7 @@ test("keeps stage and since identifiers separate from header prose", () => {
  * @stage beta — Experimental API.
  * @since 1.0.0-beta.1+build - Introduced in the preview.
  */`);
+
   expect(doc.releaseStage).toBe("beta");
   expect(doc.since).toBe("1.0.0-beta.1+build");
 });
@@ -135,6 +148,7 @@ test("keeps group names and header prose separate", () => {
   const doc = parsePlainDocComment(`/** @component card
  * @group Forms - Form controls.
  */`);
+
   expect(doc.group).toBe("Forms");
   expect(doc.prose.find(({ tag }) => tag === "group")?.text).toBe("Form controls.");
 });
@@ -143,6 +157,7 @@ test("keeps deprecation replacement and guidance independently", () => {
   const doc = parsePlainDocComment(`/** @component card
  * @deprecated new-card - Use the new layout.
  */`);
+
   expect(doc.deprecatedReplacement).toBe("new-card");
   expect(doc.deprecated).toBe("Use the new layout.");
   expect(doc.prose.find(({ tag }) => tag === "deprecated")?.text).toBe("Use the new layout.");
@@ -157,6 +172,7 @@ test("apostrophes in non-CSS subjects don't hide prose dividers", () => {
  * @group Children's controls - Controls for children.
  * @annotation author's-note - Notes.
  */`);
+
   expect(doc.group).toBe("Children's controls");
   expect(doc.prose.find(({ tag }) => tag === "group")?.text).toBe("Controls for children.");
   expect(doc.prose.find(({ tag }) => tag === "annotation")?.text).toBe("Notes.");
@@ -166,6 +182,7 @@ test("keeps dividers inside CSS strings out of selector headers", () => {
   const doc = parsePlainDocComment(`/** @component card
  * @part [data-label="one - two"] - Label.
  */`);
+
   expect(doc.prose.find(({ tag }) => tag === "part")?.text).toBe("Label.");
   expect(doc.surfaceDeclarations[0]).toMatchObject({
     selector: '[data-label="one - two"]',
@@ -177,6 +194,7 @@ test("keeps dividers inside quoted reference qualifiers out of headers", () => {
   const doc = parsePlainDocComment(`/** @component card
  * @related source("cards - old.css")::component:button - Related control.
  */`);
+
   expect(doc.prose.find(({ tag }) => tag === "related")?.text).toBe("Related control.");
   expect(doc.related[0]).toEqual({
     name: 'source("cards - old.css")::component:button',
@@ -188,14 +206,17 @@ test("parses membership references and restriction metadata before prose", () =>
   const parent = parsePlainDocComment(`/** @component parent
  * @member component:parent.child, source("parts,old.css")::component:other {@restricted} - Children.
  */`);
+
   expect(parent.memberEntries).toEqual([
     { name: "component:parent.child", private: true },
     { name: 'source("parts,old.css")::component:other', private: true },
   ]);
   expect(parent.prose.find(({ tag }) => tag === "member")?.text).toBe("Children.");
+
   const child = parsePlainDocComment(`/** @component child
  * @memberOf component:parent.root {@restricted} - Parent.
  */`);
+
   expect(child.memberOf).toEqual({ component: "component:parent.root", private: true });
 });
 
@@ -217,6 +238,7 @@ test("parses annotation references, state descriptions, examples, and membership
  * @example docs, demo {@private} - Example body.
  * @remarks see - Guide.
  */`);
+
   expect(doc.releaseStage).toBe("beta");
   expect(doc.visibility).toBe("internal");
   expect(doc.memberOf).toEqual({ component: "panel", private: true });
@@ -244,6 +266,7 @@ test("removes the prose divider from see remarks", () => {
  * @remarks see - Guide.
  * @remarks see — Reference.
  */`);
+
   expect(doc.prose.filter((item) => item.remarkKind === "see").map((item) => item.text)).toEqual([
     "Guide.",
     "Reference.",
@@ -258,6 +281,7 @@ test("keeps undivided private remarks private while retaining public unkinded re
  * @remarks usage - Use carefully.
  * @remarks - More.
  */`);
+
   expect(doc.prose.filter(({ tag }) => tag === "remarks")).toMatchObject([
     { remarkKind: "todo", text: "Fix later.", private: true },
     { text: "Secret.", private: true },
@@ -274,6 +298,7 @@ test("detects only separated enabled private markers across record and example h
  * @example docs ${marker} - Secret.
  * @remarks ${marker} - Secret.
  */`);
+
     expect(doc.visibility).toBe("internal");
     expect(doc.privateExamples).toEqual([0]);
     expect(doc.prose.find(({ tag }) => tag === "remarks")?.private).toBe(true);
@@ -283,6 +308,7 @@ test("detects only separated enabled private markers across record and example h
  * @example docs ${marker} - Public.
  * @remarks ${marker} - Public.
  */`);
+
     expect(doc.visibility).not.toBe("internal");
     expect(doc.privateExamples).toBeUndefined();
     expect(doc.prose.find(({ tag }) => tag === "remarks")?.private).toBeUndefined();
@@ -296,6 +322,7 @@ test("detects only separated enabled private markers across record and example h
  */`,
     configuration,
   );
+
   expect(doc.visibility).not.toBe("internal");
   expect(doc.privateExamples).toBeUndefined();
   expect(doc.prose.find(({ tag }) => tag === "remarks")?.private).toBeUndefined();
@@ -316,6 +343,7 @@ test("parses annotation references, legacy examples, and conditions on private r
  * @supports (display: grid)
  * @container card (width > 20px) - Wide.
  */`);
+
   expect(doc.visibility).toBe("internal");
   expect(doc.namedAnnotations.get("detail")).toEqual({ text: "More detail." });
   expect(doc.annotations.get(2)).toBe("Numeric detail.");
@@ -330,10 +358,12 @@ test("parses annotation references, legacy examples, and conditions on private r
 
 test("preserves authored release stages for configuration-aware diagnostics", () => {
   const comment = "/** @component card\n * @stage preview\n */";
+
   expect(parsePlainDocComment(comment).releaseStage).toBe("preview");
 
   const configuration = new CssDocConfiguration();
   configuration.addReleaseStages(["preview"]);
+
   expect(parsePlainDocComment(comment, configuration).releaseStage).toBe("preview");
 });
 
@@ -356,6 +386,7 @@ test("handles incomplete tags and unannotated members without inventing descript
  * @modifier .card--other {@alias}
  * @part .body
  */`);
+
   expect(doc.releaseStage).toBe("not-a-stage");
   expect(doc.visibility).toBeUndefined();
   expect(doc.cssProperties).toEqual([
@@ -386,6 +417,7 @@ test("merges repeated profile entries and keeps empty annotation flags distinct 
  * @modifier .item--affects - @affects child.expanded
  * @example docs, docs - Example.
  */`);
+
   expect(doc.memberOf).toBeUndefined();
   expect(doc.elements.get("menu")).toEqual(["button", "a"]);
   expect(doc.cssStates.get(":disabled")).toBe("Disabled.");
@@ -398,6 +430,7 @@ test("merges repeated profile entries and keeps empty annotation flags distinct 
 
 test("does not interpret positional element profile prefixes", () => {
   const doc = parsePlainDocComment("/** @component card\n * @element compact: span\n */");
+
   expect(doc.elements.has("compact")).toBe(false);
   expect(doc.elements.get("")).toEqual(["compact: span"]);
 });
@@ -413,6 +446,7 @@ test("records selector metadata, decorators, and description-free declarations",
  * @readonly
  * @global
  */`);
+
   expect(doc.fullSelector).toBe(":host([open])");
   expect(doc.cssProperties).toEqual([]);
   expect(doc.tokens.get("--theme")).toBe("");

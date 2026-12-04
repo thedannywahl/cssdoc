@@ -29,6 +29,7 @@ describe("Pantoken docs theme", () => {
     for (const [property, token] of brandTokens) {
       expect(declarations.get(property)).toBe(`var(${token})`);
     }
+
     expect(declarations.has("--vp-c-bg")).toBe(false);
     expect(declarations.has("--vp-font-family-base")).toBe(false);
   });
@@ -38,11 +39,13 @@ describe("Pantoken docs theme", () => {
     const images = [...css.matchAll(SVG_DATA)].map((match) =>
       decodeURIComponent(match.groups!.data),
     );
+
     expect(images).toHaveLength(2);
     expect(css).toContain("linear-gradient(135deg, #D8FCEB, #C8F3DF)");
     expect(images[0]).toContain("#007352");
     expect(css).toContain("linear-gradient(135deg, #00190F, #051F15)");
     expect(images[1]).toContain("#2BC692");
+
     for (const image of images) {
       expect(image).toContain('width="56.5685424949" height="56.5685424949"');
       expect(image).not.toContain('preserveAspectRatio="none"');
@@ -52,15 +55,18 @@ describe("Pantoken docs theme", () => {
       expect(image).not.toContain("cssdoc");
       expect(image).not.toContain('height="10"');
     }
+
     expect(css).not.toContain("--instui-icon-");
     expect(css).not.toContain("--instui-component-");
   });
 
   test("fails rather than substituting a missing Aurora color", () => {
     expect(() => themeCss([])).toThrow("Missing literal Pantoken Aurora");
+
     const tokens = byTheme("rebrand").map((token) =>
       token.name.endsWith("aurora120") ? { ...token, value: "var(--other)" } : token,
     );
+
     expect(() => themeCss(tokens)).toThrow("Missing literal Pantoken Aurora 120");
   });
 });
@@ -68,6 +74,7 @@ describe("Pantoken docs theme", () => {
 describe("Pantoken theme expansion", () => {
   test("expands tokens in the stylesheet at build time", async () => {
     const result = await postcss([expandTheme()]).process("@cssdoc-theme;", { from: undefined });
+
     expect(result.css).not.toContain("@cssdoc-theme");
     expect(result.css).toContain("--instui-primitive-color-aurora-aurora120");
   });
@@ -82,9 +89,12 @@ describe("Pantoken theme expansion", () => {
     const colors = byTheme("rebrand").filter(({ name }) =>
       /--instui-color-(?:text|background-pastel)-(?:success|error)$/u.test(name),
     );
+
     expect(colors).toHaveLength(4);
+
     for (const { name, value } of colors) {
       expect(result).toContain(`${name}: ${value}`);
+
       for (const match of value.matchAll(CUSTOM_PROPERTY_REFERENCE)) {
         expect(result).toContain(`${match.groups!.dependency}: #`);
       }
@@ -102,7 +112,9 @@ describe("Pantoken theme expansion", () => {
     for (const name of ["--instui-color-text-info", "--instui-color-background-pastel-info"]) {
       const token = tokens.find((entry) => entry.name === name);
       if (!token) throw new Error(`Missing Pantoken token ${name}`);
+
       expect(result).toContain(`${name}: ${token.value}`);
+
       for (const match of token.value.matchAll(CUSTOM_PROPERTY_REFERENCE)) {
         expect(result).toContain(`${match.groups!.dependency}: #`);
       }
@@ -111,6 +123,7 @@ describe("Pantoken theme expansion", () => {
       (node) =>
         node.type === "rule" && node.selector === ".editor-download-cta__button .VPBadge.top-right",
     );
+
     expect(badge?.toString()).toContain("color: var(--instui-color-text-info)");
     expect(badge?.toString()).toContain(
       "background-color: var(--instui-color-background-pastel-info)",
@@ -127,6 +140,7 @@ describe("Pantoken theme pruning", () => {
     const expanded = await postcss([expandTheme()]).process(source, { from: undefined });
     const result = await pruneTheme(expanded.css);
     const names = [...new Set(result.match(/--instui-primitive-color-aurora-aurora\d+/gu))];
+
     expect(names.sort()).toEqual(
       [40, 50, 120, 130, 200].map((step) => `--instui-primitive-color-aurora-aurora${step}`).sort(),
     );
@@ -174,8 +188,11 @@ describe("Pantoken bundle pruning", () => {
     const style = outputs.find(
       (output) => output.type === "asset" && output.fileName === "style.css",
     );
+
     expect(style?.type).toBe("asset");
+
     if (style?.type !== "asset") throw new TypeError("Expected CSS asset");
+
     expect(style.source).toContain("--site-color: blue");
     expect(style.source).not.toContain("--instui-unused");
   });
@@ -191,6 +208,7 @@ describe("Pantoken bundle pruning", () => {
         }
       },
     };
+
     await expect(
       build({
         configFile: false,
@@ -207,6 +225,7 @@ describe("Pantoken bundle pruning", () => {
       resolveId: (id) => (id === "virtual:entry" ? "\0virtual:entry" : undefined),
       load: (id) => (id === "\0virtual:entry" ? "export default 1" : undefined),
     };
+
     await expect(
       build({
         configFile: false,
@@ -233,6 +252,7 @@ describe("Pantoken theme pruning references", () => {
       .component { border-color: var(--vp-c-brand-1); }
     `;
     const result = await pruneTheme(css);
+
     expect(result).not.toContain("--instui-unused");
     expect(result).toContain("--instui-used: green");
     expect(result).toContain("--instui-used: lime");

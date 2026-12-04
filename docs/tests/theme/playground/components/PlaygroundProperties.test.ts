@@ -12,6 +12,7 @@ test("renders declared and consumed properties only when present", async () => {
   if (entry === undefined) throw new Error("Expected a button entry");
   const assignedValues = { "--size": "2rem" };
   const wrapper = mount(PlaygroundProperties, { props: { entry, assignedValues } });
+
   expect(wrapper.findAll(".pg__facet")).toHaveLength(0);
 
   await wrapper.setProps({
@@ -21,11 +22,14 @@ test("renders declared and consumed properties only when present", async () => {
       cssPropertiesConsumed: [{ name: "--theme" }, { name: "--spacing" }],
     },
   });
+
   expect(wrapper.findAll(".pg__facet-label").map((label) => label.text())).toEqual([
     "Custom properties",
     "Consumes",
   ]);
+
   const properties = wrapper.findAllComponents(PlaygroundDeclaredProperty);
+
   expect(properties).toHaveLength(2);
   expect(properties[0]?.props("assignedValue")).toBe("2rem");
   expect(properties[1]?.props("assignedValue")).toBeUndefined();
@@ -39,5 +43,6 @@ test("renders declared and consumed properties only when present", async () => {
   await wrapper.setProps({
     entry: { ...entry, cssPropertiesConsumed: [{ name: "--theme" }] },
   });
+
   expect(wrapper.findAll(".pg__facet-label").map((label) => label.text())).toEqual(["Consumes"]);
 });

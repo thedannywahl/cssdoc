@@ -21,6 +21,7 @@ test("renders member metadata and safely formats description prose", () => {
   });
 
   const rows = wrapper.findAll(".pg__member");
+
   expect(rows).toHaveLength(2);
   expect(rows[0]?.get("code").text()).toBe(".button--old");
   expect(rows[0]?.get(".pg__pill").text()).toBe("active");

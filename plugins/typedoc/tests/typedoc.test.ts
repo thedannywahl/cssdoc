@@ -21,8 +21,11 @@ const CSS = `
 test("TypeDoc validates the registered modifier precedence option", async () => {
   const app = await Application.bootstrap({ plugin: [] });
   load(app);
+
   expect(app.options.getValue("cssdocGlobalPrecedence")).toBe("base");
+
   app.options.setValue("cssdocGlobalPrecedence", "global");
+
   expect(app.options.getValue("cssdocGlobalPrecedence")).toBe("global");
   expect(() => app.options.setValue("cssdocGlobalPrecedence", "invalid")).toThrow(
     "cssdocGlobalPrecedence",
@@ -35,10 +38,12 @@ test("emitCssApi rejects legacy path arrays", () => {
     expect(() => {
       Reflect.apply(emitCssApi, undefined, [{ outputDirectory: out, css: ["components.css"] }]);
     }).toThrow(/single source string/u);
+
     writeFileSync(join(out, "cssdoc.json"), '{"configVersion": 1}');
     writeFileSync(join(out, "components.css"), CSS);
     const project = loadProject(CssDocConfigFile.loadFile(join(out, "cssdoc.json")));
     const { index } = project.workspace.sources[0];
+
     expect(emitCssApi({ outputDirectory: out, index }).entries[0].source?.file).toBe(
       "components.css",
     );
@@ -55,6 +60,7 @@ test("emitCssApi rejects malformed nested sidebar nodes without overwriting the 
     const original = JSON.stringify([{ text: "Modules", items: [{ text: 9 }] }]);
     writeFileSync(cssPath, CSS);
     writeFileSync(sidebarPath, original);
+
     expect(() =>
       emitCssApi({
         outputDirectory: out,
@@ -87,10 +93,13 @@ test("emitCssApi forwards a resolved project and source-qualified destinations",
         'source("second.css")::component:shared': "second/shared",
       },
     });
+
     expect(result.entries).toHaveLength(2);
     expect(readFileSync(join(out, "css", "first", "shared.md"), "utf8")).toContain("First.");
     expect(readFileSync(join(out, "css", "second", "shared.md"), "utf8")).toContain("Second.");
+
     const sidebar = JSON.stringify(cssSidebarItems(join(out, TYPEDOC_SIDEBAR_FILE)));
+
     expect(sidebar).toContain("css/first/shared.md");
     expect(sidebar).toContain("css/second/shared.md");
     expect(() =>
@@ -148,10 +157,12 @@ test("emitCssApi forwards the configured Markdown example filter and honors an e
   };
   const [page] = emitCssApi(options).pages;
   const markdown = readFileSync(page, "utf8");
+
   expect(markdown).toContain("&lt;button>Shared&lt;/button>");
   expect(markdown).toContain("&lt;button>Unlabeled&lt;/button>");
   expect(markdown).not.toContain("Audit fixture");
   expect(markdown).not.toContain("labels=[");
+
   writeFileSync(
     configPath,
     JSON.stringify({
@@ -163,10 +174,15 @@ test("emitCssApi forwards the configured Markdown example filter and honors an e
     ...options,
     configFile: CssDocConfigFile.loadFile(configPath),
   });
+
   expect(readFileSync(page, "utf8")).toContain("Audit fixture");
+
   emitCssApi({ ...options, exampleFilter: null });
+
   expect(readFileSync(page, "utf8")).toContain("Audit fixture");
+
   emitCssApi({ ...options, exampleFilter: { labels: [], includeUnlabeled: false } });
+
   expect(readFileSync(page, "utf8")).not.toContain("## Examples");
 });
 
@@ -174,12 +190,15 @@ test("mergeCssSidebar appends a CSS section and replaces a prior one with the sa
   const existing = [{ text: "Modules", items: [{ text: "core", link: "/api/core.md" }] }];
   const cssItems = [{ text: "Overview", link: "/api/css/" }];
   const merged = mergeCssSidebar(existing, "CSS", cssItems);
+
   expect(merged).toEqual([
     { text: "Modules", items: [{ text: "core", link: "/api/core.md" }] },
     { text: "CSS", collapsed: false, items: cssItems },
   ]);
+
   // Re-merging replaces the prior CSS section rather than duplicating it.
   const remerged = mergeCssSidebar(merged, "CSS", [{ text: "Overview", link: "/x/" }]);
+
   expect(remerged.filter((i) => i.text === "CSS")).toHaveLength(1);
 });
 
@@ -205,6 +224,7 @@ test("emitCssApi renders CSS pages and merges them into an existing typedoc-side
   expect(existsSync(join(out, "css", "index.md"))).toBe(true);
 
   const cssItems = cssSidebarItems(join(out, TYPEDOC_SIDEBAR_FILE));
+
   expect(cssItems[0]).toEqual({ text: "Overview", link: "/api/css/" });
 });
 
@@ -217,6 +237,7 @@ test("emitCssApi still emits pages when no typedoc-sidebar.json is present", () 
     css: readFileSync(cssPath, "utf8"),
     sourceKey: "fixture.css",
   });
+
   expect(result.sidebarMerged).toBe(false);
   expect(existsSync(join(out, "css", "button.md"))).toBe(true);
 });
@@ -266,6 +287,7 @@ test("emitCssApi forwards Markdown rendering and host options", () => {
     });
     const page = readFileSync(result.pages[0], "utf8");
     const index = readFileSync(result.indexPath, "utf8");
+
     expect(result.pages[0]).toBe(join(out, "css", "forms", "card.md"));
     expect(result.entries.map(({ name }) => name)).toContain("secret");
     expect(page).toContain("sealed");
@@ -350,8 +372,10 @@ test.each(sharedForwardingCases)("emitCssApi forwards $name for a shared scenari
   );
   const configFile = CssDocConfigFile.loadFile(configPath);
   const project = loadProject(configFile);
+
   expect(project.messages).toEqual([]);
   expect(project.workspace.sources).toHaveLength(1);
+
   const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-shared-"));
   try {
     const result = emitCssApi({
@@ -363,7 +387,9 @@ test.each(sharedForwardingCases)("emitCssApi forwards $name for a shared scenari
     const path = fixture.index ? result.indexPath : result.pages.at(0);
     if (path === undefined) throw new Error("Missing TypeDoc page.");
     const markdown = readFileSync(path, "utf8");
+
     expect(markdown).toContain(fixture.includes);
+
     for (const excluded of fixture.excludes ?? []) {
       expect(markdown).not.toContain(excluded);
     }
@@ -392,9 +418,11 @@ test("emitCssApi forwards includeInternal from explicit options and config", () 
   };
 
   emitCssApi(options);
+
   expect(existsSync(join(out, "css", "author-note.md"))).toBe(false);
 
   emitCssApi({ ...options, configFile: CssDocConfigFile.loadFile(configPath) });
+
   expect(existsSync(join(out, "css", "author-note.md"))).toBe(true);
 
   emitCssApi({
@@ -402,6 +430,7 @@ test("emitCssApi forwards includeInternal from explicit options and config", () 
     includeInternal: false,
     configFile: CssDocConfigFile.loadFile(configPath),
   });
+
   expect(existsSync(join(out, "css", "author-note.md"))).toBe(false);
 });
 
@@ -431,6 +460,7 @@ test("emitCssApi forwards classNames for deprecation and custom release-stage ma
   });
 
   const page = readFileSync(join(out, "css", "box.md"), "utf8");
+
   expect(page).toContain(
     '<span class="vendor-pill -color-warning">Deprecated</span> Use the new variant.',
   );
@@ -468,6 +498,7 @@ test("emitCssApi forwards groups so the CSS sidebar orders custom groups", () =>
   });
 
   const cssItems = cssSidebarItems(join(out, TYPEDOC_SIDEBAR_FILE));
+
   // Without forwarding, `groups` would no-op and Plugins would sort after Components (default order).
   expect(
     cssItems.map((item) => {
@@ -507,6 +538,7 @@ test("emitCssApi forwards structureVariantView so @variant blocks render as labe
   });
 
   const page = readFileSync(join(out, "css", "progress.md"), "utf8");
+
   // Without forwarding, `structureVariantView` would no-op and default to the combined-diagram view.
   expect(page).toContain("### Variant: wrapped");
   expect(page).toContain("### Variant: labelled");

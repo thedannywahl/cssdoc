@@ -11,6 +11,7 @@ test("destination keys distinguish source and provider scopes", () => {
     "component:button": "default",
   };
   const entry = { name: "button", kind: "component" as const, source: { file: "src/a.css" } };
+
   expect(resolveEntryDestination(entry, destinations)).toBe("source-a");
   expect(resolveEntryDestination({ ...entry, source: { file: "src/b.css" } }, destinations)).toBe(
     "default",
@@ -29,12 +30,19 @@ test("destination lookup reflects changed mappings and insertion order across re
     "component:button": "first",
     button: "second",
   };
+
   expect(resolveEntryDestination(entry, destinations)).toBe("first");
+
   destinations["component:button"] = "updated";
+
   expect(resolveEntryDestination(entry, destinations)).toBe("updated");
+
   delete destinations["component:button"];
+
   expect(resolveEntryDestination(entry, destinations)).toBe("second");
+
   delete destinations.button;
+
   expect(resolveEntryDestination(entry, destinations)).toBe("button");
 });
 
@@ -68,6 +76,7 @@ test("private-link projection preserves literal labels and protected code", () =
         ? "public"
         : "unavailable",
   );
+
   expect(projection.unavailable).toBe(true);
   expect(projection.fragments.filter((fragment) => fragment.kind === "literal")).toEqual([
     { kind: "literal", text: "*Label*|safe}" },

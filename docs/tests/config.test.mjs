@@ -35,8 +35,11 @@ test("the completed build enforces the site budget and reports large pages", asy
     const page = join(outDir, "index.html");
     writeFileSync(page, "x".repeat(60_001));
     await config.buildEnd({ outDir, logger });
+
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("60000-byte guideline"));
+
     truncateSync(page, 200_000_001);
+
     await expect(config.buildEnd({ outDir, logger })).rejects.toThrow("budget");
   } finally {
     rmSync(outDir, { recursive: true, force: true });
@@ -47,6 +50,7 @@ test("the site head includes each light and dark favicon variant", () => {
   const icons = config.head.filter(
     ([tag, attributes]) => tag === "link" && attributes.rel === "icon",
   );
+
   expect(icons.map(([, attributes]) => attributes.href)).toEqual([
     "/favicon.ico",
     "/favicon-light.ico",
@@ -104,6 +108,7 @@ test("an active preview uses the next route", async () => {
   });
   try {
     const { default: preview } = await import("../.vitepress/config.ts");
+
     expect(preview.rewrites("docs/next/playground.md")).toBe("next/playground.md");
     expect(preview.themeConfig.versioning.versions).toContain("next");
     expect(preview.srcExclude).not.toContain("next/**");
@@ -143,6 +148,7 @@ test("modern archived navigation omits the playground while current and preview 
   }));
   try {
     const { themeConfig } = await import("../.vitepress/config/theme.ts");
+
     expect(themeConfig.nav.root).toContainEqual({ text: "Playground", link: "/playground" });
     expect(themeConfig.nav["1.0"]).toEqual([
       { text: "Guides", link: "/guide/" },
@@ -165,6 +171,7 @@ test("stable package catalog links remain available in current and archived vers
 
 test("the current frozen version keeps its original navigation and playground", () => {
   const { nav } = config.locales["0.20"].themeConfig;
+
   expect(nav).toContainEqual({ text: "API", link: "/0.20/api/" });
   expect(nav).toContainEqual({ text: "Reference", link: "/0.20/guide/reference" });
   expect(nav).toContainEqual({ text: "Playground", link: "/0.20/guide/playground" });
@@ -178,6 +185,7 @@ test("the 0.20 API and its frozen navigation come from the tagged release", () =
   const sidebar = JSON.parse(
     readFileSync(new URL("../current/snapshot/sidebar.json", import.meta.url)),
   );
+
   expect(reference).toContain("blob/v0.20.1/packages/core/");
   expect(JSON.stringify(sidebar["/reference/"])).toContain("/reference/@cssdoc/core/");
   expect(JSON.stringify(sidebar["/reference/"])).not.toContain("/functions/parseCssDocs.md");
@@ -218,9 +226,11 @@ test.each(["0.18", "0.19"])("the %s archive has its own routes and navigation", 
     ]),
   );
   expect(config.themeConfig.versioning.latestVersion).toBe("0.20");
+
   const sidebar = JSON.parse(
     readFileSync(new URL(`../archive/${version}/snapshot/sidebar.json`, import.meta.url), "utf8"),
   );
+
   expect(JSON.stringify(sidebar)).not.toContain("/guide/playground");
   expect(sidebar["/reference/"].length).toBeGreaterThan(0);
   expect(sidebar["/reference/"]).toContainEqual({
@@ -259,12 +269,14 @@ test("per-page metadata uses canonical clean URLs and page-specific content", ()
 test("archive pages point search engines to the current release", () => {
   for (const version of ["0.18", "0.19"]) {
     const head = headFor({ relativePath: `${version}/guide/authoring.md` });
+
     expect(head).toContainEqual([
       "link",
       { rel: "canonical", href: "https://cssdoc.dev/0.20/guide/authoring" },
     ]);
     expect(head).toContainEqual(["meta", { name: "robots", content: "noindex, follow" }]);
   }
+
   expect(headFor({ relativePath: "0.20/guide/authoring.md" })).not.toContainEqual([
     "meta",
     { name: "robots", content: "noindex, follow" },
@@ -273,6 +285,7 @@ test("archive pages point search engines to the current release", () => {
 
 test("archive pages without a current counterpart omit the canonical link", () => {
   const head = headFor({ relativePath: "0.18/guide/modifier-conventions.md" });
+
   expect(head.some(([tag, attributes]) => tag === "link" && attributes.rel === "canonical")).toBe(
     false,
   );
@@ -308,12 +321,15 @@ test("preview pages link to the current release only when the page exists there"
     const canonical = (entries) =>
       entries.find(([tag, attributes]) => tag === "link" && attributes.rel === "canonical");
     const shared = head("next/guide/getting-started.md");
+
     expect(canonical(shared)).toEqual([
       "link",
       { rel: "canonical", href: "https://cssdoc.dev/0.20/guide/getting-started" },
     ]);
     expect(shared).toContainEqual(["meta", { name: "robots", content: "noindex, follow" }]);
+
     const previewOnly = head("next/guide/write/authoring.md");
+
     expect(canonical(previewOnly)).toBeUndefined();
     expect(previewOnly).toContainEqual(["meta", { name: "robots", content: "noindex, follow" }]);
   } finally {
@@ -328,11 +344,13 @@ test("the sitemap contains only current-release pages and no version alternates"
     { url: "0.20/guide/authoring", links: [{ lang: "en", url: "1.0.0/guide/authoring" }] },
     { url: "1.0.0/guide/authoring" },
   ]);
+
   expect(items).toEqual([{ url: "0.20/guide/authoring", links: [] }]);
 });
 
 test("Shiki applies diagnostic highlights and grammar production anchors", async () => {
   const markdown = await createMarkdownRenderer(process.cwd(), config.markdown);
+
   await expect(
     markdown.renderAsync('```css diagnostic-warning=".card"\n.card {}\n```'),
   ).resolves.toContain("cssdoc-example-warning");
@@ -347,6 +365,7 @@ test("Shiki applies diagnostic highlights and grammar production anchors", async
 test("the configured Markdown plugin renders Mermaid fences", () => {
   const markdown = new MarkdownExit();
   config.markdown.config(markdown);
+
   expect(markdown.render("```mermaid\nflowchart LR\n A --> B\n```")).toContain("vitepress-mermaid");
 });
 
@@ -379,6 +398,7 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
   try {
     const { default: frozen } = await import("../.vitepress/config.ts");
     const [group] = frozen.locales["1.0.0"].themeConfig.sidebar["1.0.0"];
+
     expect(group.base).toBe("/1.0.0/");
     expect(group.items[0].link).toBe("/guide/introduction");
     expect(frozen.srcExclude).toContain("next/**");
@@ -440,6 +460,7 @@ test("each frozen line restores its navigation snapshot unchanged", async () => 
   ];
   try {
     const { default: site } = await import("../.vitepress/config.ts");
+
     expect(site.locales["0.18"].themeConfig.nav).toEqual(prefixed("0.18", archived));
     expect(site.locales["0.19"].themeConfig.nav).toEqual(prefixed("0.19", archived));
     expect(site.locales["0.20"].themeConfig.nav).toEqual(prefixed("0.20", currentNavSnapshot));

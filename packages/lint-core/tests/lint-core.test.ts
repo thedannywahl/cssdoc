@@ -28,6 +28,7 @@ test("ruleOptions.structureIgnore applies to the lint API, with explicit host op
  */
 .card {}`;
   const options: LintOptions = { ruleOptions: { structureIgnore: ["external"] } };
+
   expect(byRule(lintCssDocs(css, options), "structure-unknown-selector")).toHaveLength(0);
   expect(
     byRule(lintCssDocs(css, { ...options, structureIgnore: [] }), "structure-unknown-selector"),
@@ -49,6 +50,7 @@ const CSS = `
 
 test("host tag severities resolve aliases before overriding configuration", () => {
   const configuration = new CssDocConfiguration();
+
   expect(
     mergeTagSeverities(
       configuration,
@@ -88,12 +90,14 @@ test.each([
   "@privateRemarks - Internal detail.",
 ])("the removed synonym %s is diagnosed instead of changing the record", (legacy) => {
   const css = `/** @component card\n * ${legacy}\n */\n.card {}`;
+
   expect(parseCssDocs(css)[0]).toMatchObject({ group: undefined, decorators: [] });
   expect(byRule(lintCssDocs(css), "unknown-block-tag")).toHaveLength(1);
 });
 
 test("unknown rule overrides are reported rather than silently ignored", () => {
   const options = { rules: { typo: "warn", "missing-summary": "warn" } } as const;
+
   expect(() => lintCssDocs("/** @component card */ .card {}", options)).toThrow(
     /Unknown rule "typo" in rules/u,
   );
@@ -117,6 +121,7 @@ test("missing-summary is off by default and can be enabled", () => {
   expect(byRule(lintCssDocs(CSS), "missing-summary")).toHaveLength(0);
 
   const v = byRule(lintWithMissingSummary(CSS), "missing-summary");
+
   expect(v).toHaveLength(1);
   expect(v[0].record).toBe("button");
   expect(v[0].fix?.edits[0]?.text).toBe(" - TODO.");
@@ -133,6 +138,7 @@ test("tag-scoped severity overrides apply through the author lint API", () => {
     rules: { "missing-prose-divider": "error" },
     ruleSeveritiesByTag: { remarks: { "missing-prose-divider": "off" } },
   });
+
   expect(byRule(violations, "missing-prose-divider")).toMatchObject([
     {
       rule: "missing-prose-divider",
@@ -155,6 +161,7 @@ test("passes project reference completeness to inheritance diagnostics", () => {
   ];
   for (const complete of [true, false]) {
     const diagnostics = lintCssDocs(css, { referenceLookup: { workspace: { complete, sources } } });
+
     expect(diagnostics.filter((diagnostic) => diagnostic.tag === "extends")).toEqual([]);
   }
 });
@@ -171,6 +178,7 @@ test("replaces the keyed project source with live membership claims", () => {
     workspace: { complete: true, sources: [{ index: stale, sourceKey: "live.css" }] },
   };
   const diagnostics = lintCssDocs(css, { referenceLookup, currentSourceKey: "live.css" });
+
   expect(byRule(diagnostics, "restriction-mismatch")).toHaveLength(1);
   expect(byRule(diagnostics, "restricted-member-outside-structure")).toHaveLength(1);
   expect(() => lintCssDocs(css, { referenceLookup, currentSourceKey: "missing.css" })).toThrow(
@@ -180,6 +188,7 @@ test("replaces the keyed project source with live membership claims", () => {
 
 test("directives: disable, disable-next-line, and expect-error suppress and verify", () => {
   const missing = "/**\n * @component chip\n */\n.chip { color: red; }"; // no summary → missing-summary
+
   expect(byRule(lintWithMissingSummary(missing), "missing-summary")).toHaveLength(1); // baseline
 
   // Whole-file block disable.
@@ -189,13 +198,17 @@ test("directives: disable, disable-next-line, and expect-error suppress and veri
 
   // disable-next-line on the line above the doc comment (where missing-summary anchors).
   const nextLine = `/* cssdoc-disable-next-line missing-summary */\n${missing}`;
+
   expect(byRule(lintWithMissingSummary(nextLine), "missing-summary")).toHaveLength(0);
 
   // A matched expect-error is silent; an unmatched one raises cssdoc-directive.
   const met = `/* cssdoc-expect-error missing-summary */\n${missing}`;
+
   expect(byRule(lintWithMissingSummary(met), "missing-summary")).toHaveLength(0);
   expect(byRule(lintWithMissingSummary(met), "cssdoc-directive")).toHaveLength(0);
+
   const unmet = "/* cssdoc-expect-error */\n.plain { color: red; }";
+
   expect(byRule(lintWithMissingSummary(unmet), "cssdoc-directive")).toHaveLength(1);
 });
 
@@ -205,6 +218,7 @@ test("tag-scoped directives suppress only the matching authored diagnostic", () 
 /* cssdoc-disable-next-line undocumented-surface(modifier) */
 .card--busy, .card__part {}`;
   const violations = lintRaw(css);
+
   expect(byRule(violations, "cssdoc-directive")).toEqual([]);
   expect(byRule(violations, "undocumented-surface").map(({ tag }) => tag)).toEqual(["part"]);
 });
@@ -213,15 +227,18 @@ test("directives: a ` - <reason>` suffix is ignored for rule scoping", () => {
   const missing = "/**\n * @component chip\n */\n.chip { color: red; }";
   // The reason after ` - ` must not be treated as extra rule names — the named rule still suppresses.
   const withReason = `/* cssdoc-disable-next-line missing-summary - generated, documented upstream */\n${missing}`;
+
   expect(byRule(lintWithMissingSummary(withReason), "missing-summary")).toHaveLength(0);
 
   // A reason on an all-rules disable (no rule list) still disables everything.
   const allWithReason = `/* cssdoc-disable - vendor file */\n${missing}`;
+
   expect(byRule(lintWithMissingSummary(allWithReason), "missing-summary")).toHaveLength(0);
 
   // The reason doesn't accidentally scope to an unrelated rule: disabling a *different* rule with a
   // reason leaves missing-summary reported.
   const otherRule = `/* cssdoc-disable-next-line unknown-modifier - unrelated */\n${missing}`;
+
   expect(byRule(lintWithMissingSummary(otherRule), "missing-summary")).toHaveLength(1);
 });
 
@@ -235,9 +252,11 @@ test("unused expect-error honors directive severity and rule-scoped suppression"
       lintCssDocs(unused, { rules: { "cssdoc-directive": setting } }),
       "cssdoc-directive",
     );
+
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0].severity).toBe(severity);
   }
+
   expect(
     byRule(lintCssDocs(unused, { rules: { "cssdoc-directive": "off" } }), "cssdoc-directive"),
   ).toHaveLength(0);
@@ -273,6 +292,7 @@ test("unknown directive rules report without suppressing unrelated authoring dia
   const diagnostics = lintCssDocs(source, {
     rules: { "missing-summary": "warn", "cssdoc-directive": "error" },
   });
+
   expect(byRule(diagnostics, "missing-summary")).toEqual([]);
   expect(byRule(diagnostics, "undocumented-surface")).toHaveLength(1);
   expect(byRule(diagnostics, "cssdoc-directive")).toMatchObject([
@@ -282,6 +302,7 @@ test("unknown directive rules report without suppressing unrelated authoring dia
 
 test("rule options control sealed value diagnostics", () => {
   const css = "/**\n * @component card\n * @sealed\n */\n.card { margin: inherit; }";
+
   expect(byRule(lintCssDocs(css), "sealed-reset-value")).toHaveLength(1);
   expect(
     byRule(
@@ -293,6 +314,7 @@ test("rule options control sealed value diagnostics", () => {
 
 test("flags an AST modifier without a @modifier description", () => {
   const v = byRule(lintCssDocs(CSS), "undocumented-surface");
+
   // -size-sm has no description; -color-secondary is documented; -variant-old is deprecated.
   expect(v.map((x) => x.message)).toEqual([expect.stringContaining("-size-sm")]);
   expect(v[0].fix?.edits[0]?.text).toBe(" * @modifier -size-sm — TODO.\n");
@@ -300,6 +322,7 @@ test("flags an AST modifier without a @modifier description", () => {
 
 test("flags a deprecated modifier that lacks a canonical replacement or note", () => {
   const v = byRule(lintCssDocs(CSS), "deprecated-requires-canonical");
+
   expect(v).toHaveLength(1);
   expect(v[0].message).toContain("-variant-old");
 });
@@ -316,12 +339,14 @@ test("flags an undocumented part", () => {
 }
 `;
   const v = byRule(lintCssDocs(css), "undocumented-surface");
+
   expect(v.map((x) => x.message)).toEqual([expect.stringContaining(".item")]);
   expect(v[0].fix?.edits[0]?.text).toBe(" * @part .item — TODO.\n");
 });
 
 test("fix metadata is omitted for non-scaffold rules", () => {
   const v = byRule(lintCssDocs(CSS), "surface-not-found");
+
   expect(v).toHaveLength(1);
   expect(v[0].fix).toBeUndefined();
 });
@@ -337,12 +362,14 @@ test("undocumented-surface: authored chain @part suppresses the warning for its 
     '  [class$="-group"] > .item { padding: 0.5rem; }',
     "}",
   ].join("\n");
+
   // .item is the final compound; the authored @part chain covers it — no undocumented-surface.
   expect(byRule(lintCssDocs(css), "undocumented-surface")).toHaveLength(0);
 });
 
 test("flags documentation that has drifted from the CSS (surface-not-found)", () => {
   const v = byRule(lintCssDocs(CSS), "surface-not-found");
+
   // .ghost is documented via @part but no selector defines it.
   expect(v.map((x) => x.message)).toEqual([expect.stringContaining(".ghost")]);
   expect(v[0].line).toBeGreaterThan(0);
@@ -358,6 +385,7 @@ test("surface-not-found: a deprecated alias still requires a selector", () => {
     ".alert { color: red; }",
     ".alert.-without-shadow { box-shadow: none; }",
   ].join("\n");
+
   expect(byRule(lintCssDocs(css), "surface-not-found")).toHaveLength(1);
 });
 
@@ -370,6 +398,7 @@ test("surface-not-found: a `*` wildcard modifier is satisfied by an attribute-fa
     ".alert { color: red; }",
     '.alert[class*="-icon-"] { background: var(--glyph); }',
   ].join("\n");
+
   expect(byRule(lintCssDocs(withFamily), "surface-not-found")).toHaveLength(0);
   expect(byRule(lintCssDocs(withFamily), "invalid-surface-subject")).toHaveLength(0);
 
@@ -382,6 +411,7 @@ test("surface-not-found: a `*` wildcard modifier is satisfied by an attribute-fa
     ".alert { color: red; }",
     ".alert.-icon-arrow { background: var(--glyph); }",
   ].join("\n");
+
   expect(byRule(lintCssDocs(withInstance), "surface-not-found")).toHaveLength(0);
   expect(byRule(lintCssDocs(withInstance), "invalid-surface-subject")).toHaveLength(0);
 
@@ -393,6 +423,7 @@ test("surface-not-found: a `*` wildcard modifier is satisfied by an attribute-fa
     " */",
     ".alert { color: red; }",
   ].join("\n");
+
   expect(byRule(lintCssDocs(withoutFamily), "surface-not-found")).toHaveLength(1);
 });
 
@@ -406,6 +437,7 @@ test("surface-not-found: class attribute selectors define a modifier per their o
       ".alert { color: red; }",
       rule,
     ].join("\n");
+
   // *= (contains), $= (suffix), ~= (exact word) all define the chained `-foo` modifier.
   expect(byRule(lintCssDocs(doc('.alert[class*="-foo"] {}')), "surface-not-found")).toHaveLength(0);
   expect(byRule(lintCssDocs(doc('.alert[class$="-foo"] {}')), "surface-not-found")).toHaveLength(0);
@@ -424,6 +456,7 @@ test("surface-not-found: attribute-selector @part is matched without a spurious 
     " */",
     '[data-layout="lightboxBlank"] { color: red; }',
   ].join("\n");
+
   expect(
     byRule(lintCssDocs(css, { modifierConvention: "bare" }), "surface-not-found"),
   ).toHaveLength(0);
@@ -438,6 +471,7 @@ test("surface-not-found: @part defined only in nested CSS rule is not a false po
     ".card { color: red; }",
     ".card { .item { padding: 1rem; } }",
   ].join("\n");
+
   expect(byRule(lintCssDocs(css), "surface-not-found")).toHaveLength(0);
 });
 
@@ -453,6 +487,7 @@ test("surface-not-found: an @affects modifier must be defined in the source reco
     " */",
     ".table-row.-hover { background: var(--highlight); }",
   ].join("\n");
+
   expect(
     byRule(lintCssDocs(css, { modifierConvention: "rscss" }), "surface-not-found"),
   ).toHaveLength(1);
@@ -470,6 +505,7 @@ test("surface-not-found: an @affects modifier still warns when no record defines
     " */",
     ".table-row {}",
   ].join("\n");
+
   expect(
     byRule(lintCssDocs(css, { modifierConvention: "rscss" }), "surface-not-found"),
   ).toHaveLength(1);
@@ -477,12 +513,14 @@ test("surface-not-found: an @affects modifier still warns when no record defines
 
 test("rules can be disabled", () => {
   const v = lintCssDocs(CSS, { rules: { "missing-summary": "off" } });
+
   expect(byRule(v, "missing-summary")).toHaveLength(0);
 });
 
 test("naming: component-name-case flags a component that violates the configured case", () => {
   const lower = `/**\n * @component card - A surface.\n */\n.card { color: red; }`;
   const pascal = `/**\n * @component Card - A surface.\n */\n.Card { color: red; }`;
+
   // PascalCase (SUIT): the lowercase `.card` is flagged; `.Card` is fine.
   expect(
     byRule(lintCssDocs(lower, { naming: { component: "pascalCase" } }), "component-name-case"),
@@ -498,6 +536,7 @@ test("naming: a custom regex is honored for the name case", () => {
   const css = `/**\n * @component widget - A thing.\n */\n.widget { color: red; }`;
   // Require a `c-` prefix; `.widget` doesn't match.
   const v = byRule(lintCssDocs(css, { naming: { component: "^c-" } }), "component-name-case");
+
   expect(v).toHaveLength(1);
 });
 
@@ -514,6 +553,7 @@ test("providerEntries let a consumer @structure compose an upstream component wi
     ".panel {}",
   ].join("\n");
   const rules = (opts: LintOptions) => lintCssDocs(consumer, opts).map((v) => v.rule);
+
   // Without the provider, the composed `.widget` is an unknown structure selector...
   expect(rules({})).toContain("structure-unknown-selector");
   // ...with it, the upstream component is recognized as a sibling.

@@ -59,10 +59,12 @@ function checkSnippet(css: string, info: string, where: string): void {
   const expected = expectedDiagnostics(info);
   const diagnostics = lintSnippet(css, expected);
   const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error");
+
   expect(
     errors.filter((diagnostic) => !expected.includes(diagnostic.rule)),
     `Unexpected diagnostics in ${where}`,
   ).toEqual([]);
+
   for (const rule of expected) {
     expect(
       diagnostics.some((diagnostic) => diagnostic.rule === rule),
@@ -80,6 +82,7 @@ test.each(markdownFiles(root))("%s has valid CSS examples", async (file) => {
     );
   for (const block of blocks) {
     const where = `${relative(root, file)}:${(block.map?.[0] ?? 0) + 1}`;
+
     expect(() => checkSnippet(block.content, block.info, where)).not.toThrow();
   }
 });
@@ -94,6 +97,7 @@ test.each([
   ["action-row/action-row.css", ["button", "action-row"]],
 ])("shared docs example %s parses and lints", (file, names) => {
   const css = readFileSync(new URL(`../../../examples/${file}`, import.meta.url), "utf8");
+
   expect(createIndex(css).entries.map((entry) => entry.name)).toEqual(names);
   expect(() => checkSnippet(css, "css", file)).not.toThrow();
 });
@@ -108,8 +112,11 @@ test("invalid markers require the named diagnostic rather than suppressing other
     "```",
   ].join("\n");
   const block = markdown.parse(source).find((token) => token.type === "fence");
+
   expect(block).toBeDefined();
+
   if (!block) throw new Error("Missing CSS fence.");
+
   expect(() => checkSnippet(block.content, block.info, "fixture")).not.toThrow();
   expect(() => checkSnippet(block.content, "css", "fixture")).toThrow("Unexpected diagnostics");
   expect(() => checkSnippet(".card {}", block.info, "fixture")).toThrow(

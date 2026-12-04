@@ -15,6 +15,7 @@ const targets = [
   "schemas/cssdoc.schema.json",
 ];
 const directories = [];
+
 afterEach(() => {
   for (const directory of directories.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
@@ -42,11 +43,16 @@ test("pins the schema source and every shipped mirror to the release line", () =
   const { root, source } = fixture();
   syncSchemaId(root, "1.0.0");
   const id = "https://cssdoc.dev/schemas/1.0/cssdoc.schema.json";
+
   expect(readFileSync(source, "utf8")).toContain(`  $id: "${id}",\n`);
   expect(readFileSync(source, "utf8")).not.toContain("/schemas/next/");
+
   const mirrors = targets.map((target) => readFileSync(join(root, target), "utf8"));
+
   expect(new Set(mirrors).size).toBe(1);
+
   const schema = JSON.parse(mirrors[0]);
+
   expect(schema.$id).toBe(id);
   expect(
     schema.properties.rules.properties["invalid-property-value"].markdownDescription,
@@ -58,6 +64,7 @@ test("pins the schema source and every shipped mirror to the release line", () =
   expect(Object.keys(schema).slice(0, 2)).toEqual(["$schema", "$id"]);
 
   syncSchemaId(root, "1.1.0-beta.1");
+
   expect(readFileSync(source, "utf8")).toContain(
     '  $id: "https://cssdoc.dev/schemas/next/cssdoc.schema.json",\n',
   );
@@ -66,6 +73,7 @@ test("pins the schema source and every shipped mirror to the release line", () =
 test("refuses a schema source without exactly one cssdoc.dev ID", () => {
   const { root, source } = fixture();
   writeFileSync(source, "export const cssDocSchema = {};\n");
+
   expect(() => syncSchemaId(root, "1.0.0")).toThrow("Expected one cssdoc.dev schema $id");
   expect(readFileSync(source, "utf8")).toBe("export const cssDocSchema = {};\n");
 });
@@ -75,6 +83,7 @@ test("the schema check accepts the committed ID for the root package version", (
     cwd: repository,
     encoding: "utf8",
   });
+
   expect(result.stderr).toBe("");
   expect(result.status).toBe(0);
 });

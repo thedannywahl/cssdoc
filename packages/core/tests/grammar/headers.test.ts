@@ -9,6 +9,7 @@ test("recognizes selector metadata only outside CSS strings and nested functions
   const header =
     '@part :is([data-label="{@as hidden}"], [data-other="x"]) {@as visible} {@private}';
   const metadata = scanSelectorHeaderMetadata(header);
+
   expect(metadata.map(({ tag }) => tag)).toEqual(["as", "private"]);
   expect(header.slice(metadata[0].nameEnd, metadata[0].end - 1).trim()).toBe("visible");
   expect(scanSelectorHeaderMetadata('@part [data-label="{@as hidden}"]')).toEqual([]);
@@ -16,6 +17,7 @@ test("recognizes selector metadata only outside CSS strings and nested functions
 
 test("reads documentation names without changing tag-shaped CSS string content", () => {
   const selector = '[data-label="{@as hidden}"]:is(.action, .submit)';
+
   expect(splitPartArg(`${selector} {@as label} - Action.`)).toEqual({
     selector,
     name: "label",
@@ -38,6 +40,7 @@ test("keeps descendant type selectors instead of guessing positional aliases", (
       description: "The label.",
     });
   }
+
   expect(splitPartArg(".card span {@as text} - The label.")).toEqual({
     selector: ".card span",
     name: "text",
@@ -56,6 +59,7 @@ test("parses modifier status markers and selector aliases", () => {
  * @modifier .card--unknown - @affects free-form note
  * @part [data-slot="title"] {@as title} - Heading.
  */`);
+
   expect(doc.modifiers.get("card--old")).toMatchObject({
     deprecatedCanonical: "card--new",
     description: "Use new.",
@@ -94,17 +98,20 @@ test("keeps functional modifier subjects intact and retains their prose", () => 
 
 test("keeps dividers inside CSS subjects and queries out of descriptions", () => {
   const selector = '[data-label="Save - changes"]:is(.action, .submit)';
+
   expect(splitPartArg(`${selector} - Action label.`)).toEqual({
     selector,
     name: "data-label",
     description: "Action label.",
   });
+
   const doc = parsePlainDocComment(`/**
  * @component card
  * @part ${selector} - Action label.
  * @supports (font-family: "A - B") - Custom font.
  * @container style(--status: "a - b") - Status container.
  */`);
+
   expect(doc.partSelectors.get("data-label")).toBe(selector);
   expect(doc.parts.get("data-label")).toBe("Action label.");
   expect(doc.conditions).toEqual([

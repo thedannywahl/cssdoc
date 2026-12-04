@@ -20,6 +20,7 @@ test("configured lint warnings remain available without affecting migration stat
       files: ["card.css", "missing.css"],
       sourceVersion: "0.20.x",
     });
+
     expect(result.report.files.find(({ path }) => path === "card.css")).toMatchObject({
       status: "unchanged",
       issues: [],
@@ -46,9 +47,11 @@ test("resumes a pending source journal with its genuine migration issues", () =>
       sourceVersion: "0.20.x",
     });
     const planned = result.report.files[0];
+
     expect(planned?.issues).toEqual(
       expect.arrayContaining([expect.objectContaining({ code: "ambiguous-legacy-syntax" })]),
     );
+
     writeFileSync(sourcePath, source);
     unlinkSync(join(root, ".cssdoc-source-migration-report.json"));
     writeFileSync(
@@ -61,6 +64,7 @@ test("resumes a pending source journal with its genuine migration issues", () =>
       }),
     );
     const resumed = migrateCssDocDirectiveFiles({ root, sourceVersion: "0.20.x", resume: true });
+
     expect(resumed.report.files[0]).toEqual(planned);
     expect(readFileSync(sourcePath, "utf8")).not.toBe(source);
   });

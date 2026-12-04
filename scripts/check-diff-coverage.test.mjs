@@ -85,6 +85,7 @@ test.each([
     writeCoverage(directory, head, lcov(covered));
 
     const result = run(directory, ["--base", base]);
+
     expect(result.status).toBe(status);
     expect(result.stdout).toContain(`Overall diff coverage: ${percent}`);
   },
@@ -95,9 +96,11 @@ test("rejects a stale report and a report missing changed source", () => {
   stageSource(directory);
   const head = commit(directory);
   writeCoverage(directory, base, lcov(20));
+
   expect(run(directory, ["--base", base]).stderr).toContain("current clean commit");
 
   writeCoverage(directory, head, "SF:other.js\nDA:1,1\nend_of_record\n");
+
   expect(run(directory, ["--base", base]).stderr).toContain(
     `LCOV is missing changed source files:\n${source}`,
   );
@@ -109,6 +112,7 @@ test("reports when a covered file has no changed executable lines", () => {
   const head = commit(directory);
   writeCoverage(directory, head, `SF:${source}\nDA:1,1\nend_of_record\n`);
   const result = run(directory, ["--base", base]);
+
   expect(result.status).toBe(0);
   expect(result.stdout).toContain("No changed executable lines to measure.");
 });
@@ -118,11 +122,13 @@ test("skips docs-only changes and refuses partially staged input", () => {
   writeFileSync(join(directory, "README.md"), "# Docs only\n");
   git(directory, "add", "README.md");
   const docs = run(directory);
+
   expect(docs.status).toBe(0);
   expect(docs.stdout).toContain("No changed files");
 
   stageSource(directory);
   writeFileSync(join(directory, source), "export const unstaged = 1;\n");
+
   expect(run(directory).stderr).toContain("working tree to match the index");
 }, 30_000);
 
@@ -157,6 +163,7 @@ test.runIf(process.platform !== "win32")(
     const { directory } = fixture();
     stageSource(directory);
     const result = run(directory, [], mockVp(directory, 17));
+
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("Overall diff coverage: 85%");
     expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
@@ -167,6 +174,7 @@ test.runIf(process.platform !== "win32")("stops if the staged test run fails", (
   const { directory } = fixture();
   stageSource(directory);
   const result = run(directory, [], mockVp(directory, 20, "exit 9"));
+
   expect(result.status).toBe(9);
   expect(result.stdout).not.toContain("Overall diff coverage");
   expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
@@ -178,6 +186,7 @@ test.runIf(process.platform !== "win32")(
     const { directory } = fixture();
     stageSource(directory);
     const env = mockVp(directory, 20, `printf '\\n' >> ${source}; git add ${source}`);
+
     expect(run(directory, [], env).stderr).toContain("staged snapshot changed during coverage");
   },
 );

@@ -6,6 +6,7 @@ import { highlightDocComment, highlightDocComments } from "../src/highlighting.t
 test("highlights undivided subjects and header-only metadata without overlap", () => {
   const source = "/** @memberOf panel {@restricted} */";
   const spans = highlightDocComment(source);
+
   expect(spans.map(({ role, start, end }) => [role, source.slice(start, end)])).toEqual([
     ["blockTag", "@memberOf"],
     ["argument", "panel"],
@@ -20,6 +21,7 @@ test("highlights prose custom properties outside inline code", () => {
   const source =
     "/** @remarks - Uses --card-gap, button--secondary, é--variant, and `--hidden-token`. */";
   const spans = highlightDocComment(source).filter(({ role }) => role === "property");
+
   expect(spans.map(({ start, end }) => source.slice(start, end))).toEqual(["--card-gap"]);
 });
 
@@ -35,6 +37,7 @@ test("keeps fenced examples and source strings out of document highlights", () =
     " */",
   ].join("\r\n");
   const spans = highlightDocComments(source);
+
   expect(
     spans
       .filter(({ role }) => role === "blockTag")
@@ -58,6 +61,7 @@ test.each(["plain", "markdown"] as const)(
     const links = spans
       .filter((span) => span.role === "inlineContent")
       .map((span) => source.slice(span.start, span.end));
+
     expect(links).toEqual(["card", "final"]);
     expect(spans.some((span) => span.role === "code")).toBe(true);
     expect(spans.every((span) => !source.slice(span.start, span.end).includes("\r"))).toBe(true);
@@ -70,6 +74,7 @@ test("highlights IDs and incomplete attributes in structure selectors", () => {
   const selectors = spans
     .filter((span) => span.role === "structureSelector")
     .map((span) => source.slice(span.start, span.end));
+
   expect(selectors).toContain("#card");
   expect(selectors).toContain("[data-open");
 });

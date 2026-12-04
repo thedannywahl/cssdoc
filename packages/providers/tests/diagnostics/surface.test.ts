@@ -15,6 +15,7 @@ test("reports invalid registered and authored syntax on their own spans without 
 }`);
   const diagnostics = lintModel(index);
   const syntax = diagnostics.filter(({ rule }) => rule === "invalid-property-syntax");
+
   expect(syntax).toHaveLength(2);
   expect(syntax[0]?.message).toContain("<color>");
   expect(syntax[0]?.span?.start.line).toBe(6);
@@ -30,6 +31,7 @@ test("decodes CSS string escapes for validation and comparison with documentatio
  */
 .example {}
 @property --size { syntax: "\\3c length\\3e"; inherits: false; initial-value: red; }`);
+
   expect(lintModel(index).some(({ rule }) => rule === "invalid-property-syntax")).toBe(false);
   expect(lintModel(index).some(({ rule }) => rule === "property-descriptor-conflict")).toBe(false);
   expect(lintModel(index).some(({ rule }) => rule === "invalid-default-value")).toBe(true);
@@ -40,6 +42,7 @@ test("rejects an unquoted CSS syntax descriptor without a default-value cascade"
 .example {}
 @property --size { syntax: <length>; inherits: false; initial-value: red; }`);
   const diagnostics = lintModel(index);
+
   expect(diagnostics.find(({ rule }) => rule === "invalid-property-syntax")?.message).toContain(
     "quoted string",
   );
@@ -53,6 +56,7 @@ test("accepts comments around a registered syntax string", () => {
 .example {}
 @property --size { syntax: /* before */ "<length>" /* after */; inherits: false; initial-value: red; }`);
   const diagnostics = lintModel(index);
+
   expect(index.records[0]?.entry.cssPropertiesDeclared[0]?.syntax).toBe("<length>");
   expect(diagnostics.some(({ rule }) => rule === "invalid-property-syntax")).toBe(false);
   expect(diagnostics.some(({ rule }) => rule === "property-descriptor-conflict")).toBe(false);
@@ -72,6 +76,7 @@ test("conflicting consumed-token descriptions diagnose later prose but retain th
   const diagnostics = lintModel(sourceIndex).filter(
     ({ rule }) => rule === "conflicting-token-description",
   );
+
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0]?.span?.start.line).toBe(4);
   expect(diagnostics[0]?.tag).toBe("token");
@@ -115,6 +120,7 @@ test.each([" - Size.", ""])("rejects positional property syntax before%s", (suff
 .card {}
 @property --size { syntax: "<length>"; }`);
   const diagnostics = lintModel(index);
+
   expect(
     diagnostics.some(({ rule }) =>
       ["invalid-surface-subject", "missing-prose-divider"].includes(rule),
@@ -137,6 +143,7 @@ test("conflicting authored property descriptors are diagnosed without overriding
   const diagnostics = lintModel(sourceIndex).filter(
     ({ rule }) => rule === "property-descriptor-conflict",
   );
+
   expect(diagnostics).toHaveLength(3);
   expect(diagnostics.every(({ span }) => span !== undefined)).toBe(true);
   expect(diagnostics.every(({ tag }) => tag === "property")).toBe(true);
@@ -197,6 +204,7 @@ test("bare inherits metadata compares as true against the CSS registration", () 
 @property --conflict { syntax: "*"; inherits: false; }
 @property --match { syntax: "*"; inherits: true; }`);
   const conflicts = lintModel(index).filter(({ rule }) => rule === "property-descriptor-conflict");
+
   expect(conflicts).toHaveLength(1);
   expect(conflicts[0].message).toContain("--conflict");
 });
@@ -213,6 +221,7 @@ test("stylesheet registrations override and diagnose properties across record bo
 @property --after { syntax: "*"; inherits: false; initial-value: 4px; }
 @property --esc\\61 ped { syntax: "*"; inherits: false; initial-value: 2px; }`);
   const first = index.records[0].entry;
+
   expect(first.cssPropertiesDeclared).toMatchObject([
     { name: "--after", inherits: false, initialValue: "4px", inheritsSource: "css" },
     { name: "--before", inherits: false, initialValue: "2px", inheritsSource: "css" },
@@ -222,7 +231,9 @@ test("stylesheet registrations override and diagnose properties across record bo
     "--after",
     "--escaped",
   ]);
+
   const conflicts = lintModel(index).filter(({ rule }) => rule === "property-descriptor-conflict");
+
   expect(conflicts).toHaveLength(5);
   expect(conflicts.every(({ record }) => record === "first")).toBe(true);
 });
@@ -238,10 +249,12 @@ test("initial-value conflicts compare normalized CSS tokens regardless of rule s
   const diagnostics = lintModel(sourceIndex).filter(
     ({ rule }) => rule === "property-descriptor-conflict",
   );
+
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0]?.message).toContain('"--different"');
 
   const before = JSON.stringify(sourceIndex.records[0]?.entry.cssPropertiesDeclared);
+
   expect(
     lintModel(sourceIndex, resolveRuleSeverities({ "property-descriptor-conflict": "off" })).some(
       ({ rule }) => rule === "property-descriptor-conflict",
@@ -273,28 +286,37 @@ test("condition descriptions distinguish missing and ambiguous AST surfaces", ()
   const diagnostics = lintModel(createIndex(source)).filter(
     ({ rule }) => rule === "ambiguous-surface" || rule === "surface-not-found",
   );
+
   expect(diagnostics.map(({ rule }) => rule)).toEqual(["ambiguous-surface"]);
+
   const missing = createIndex(`/** @component card - Card.
  * @media (max-width: 20rem) - Narrow layout.
  */
 @media (min-width:40rem) { .card {} }`);
+
   expect(lintModel(missing).map(({ rule }) => rule)).toContain("surface-not-found");
+
   const invalid = createIndex(`/** @component card - Card.
  * @media ??? - Invalid media condition.
  */
 @media (min-width:40rem) { .card {} }`);
+
   expect(lintModel(invalid).map(({ rule }) => rule)).toContain("invalid-surface-subject");
+
   const repeatedContainer = createIndex(`/** @component card - Card.
  * @container card (min-width: 20rem) - Wide container.
  */
 @container card (min-width:20rem) { .card {} }
 @container card (min-width: 20rem) { .card { color: red; } }`);
+
   expect(lintModel(repeatedContainer).map(({ rule }) => rule)).toContain("ambiguous-surface");
+
   const repeatedSupports = createIndex(`/** @component card - Card.
  * @supports (display: grid) - Grid support.
  */
 @supports (display:grid) { .card {} }
 @supports (display: grid) { .card { display: grid; } }`);
+
   expect(lintModel(repeatedSupports).map(({ rule }) => rule)).toContain("ambiguous-surface");
   expect(
     lintModel(createIndex(source), resolveRuleSeverities({ "ambiguous-surface": "off" })).map(
@@ -313,6 +335,7 @@ test("public annotation references warn when they target private definitions", (
   const diagnostics = lintModel(sourceIndex).filter(
     ({ rule }) => rule === "public-ref-to-private-annotation",
   );
+
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0]?.span?.start.line).toBe(3);
   expect(diagnostics[0]?.tag).toBe("ref");
@@ -333,6 +356,7 @@ test("conflicting annotation definitions report later descriptions", () => {
   const diagnostics = lintModel(sourceIndex).filter(
     ({ rule }) => rule === "conflicting-annotation-definition",
   );
+
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0]?.span?.start.line).toBe(3);
   expect(diagnostics[0]?.tag).toBe("annotation");

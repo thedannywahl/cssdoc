@@ -14,6 +14,7 @@ vi.mock(import("node:path"), async (importOriginal) => {
 
 test("doesn't apply overrides across Windows drives", () => {
   const override = { basePath: String.raw`C:\project`, files: ["**/*.css"], rules: {} };
+
   expect(matchesOverride(override, String.raw`C:\project\button.css`)).toBe(true);
   expect(matchesOverride(override, String.raw`D:\project\button.css`)).toBe(false);
 });

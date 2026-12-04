@@ -38,6 +38,7 @@ test("CssDoc.grammarkdown is a valid grammarkdown spec", async () => {
     .getDiagnosticInfos()
     .filter((info) => !info.warning)
     .map((info) => `line ${(info.range?.start?.line ?? -1) + 1}: ${info.message}`);
+
   expect(errors).toEqual([]);
 });
 
@@ -67,9 +68,11 @@ test("the grammar includes every standard tag in its reachable block or inline p
   const block = productions.get("BlockTag");
   const inline = productions.get("InlineTag");
   const headerMetadata = productions.get("HeaderMetadata");
+
   expect(block).toBeDefined();
   expect(inline).toBeDefined();
   expect(headerMetadata).toBeDefined();
+
   if (!block || !inline || !headerMetadata) throw new Error("Missing tag productions");
   const terminals = new Set([
     ...collectTerminals(block),
@@ -82,6 +85,7 @@ test("the grammar includes every standard tag in its reachable block or inline p
   const missing = CSSDOC_TAGS.filter((tag) =>
     tag.kind === "inline" ? !terminals.has(tag.name) : !terminals.has(`@${tag.name}`),
   ).map((tag) => tag.name);
+
   expect(missing).toEqual([]);
   expect(
     CSSDOC_TAGS.filter((tag) => tag.headerOnly).every(({ name }) => metadataTerminals.has(name)),
@@ -98,7 +102,9 @@ test("the grammar includes each supported description separator", async () => {
     (element): element is Production =>
       element instanceof Production && element.name.text === "Separator",
   );
+
   expect(separator).toBeDefined();
+
   if (!separator) throw new Error("Missing Separator production");
   const terminals: string[] = [];
   const visit = (node: Node): void => {
@@ -106,6 +112,7 @@ test("the grammar includes each supported description separator", async () => {
     for (const child of node.children()) visit(child);
   };
   visit(separator);
+
   expect(terminals).toEqual(["—", "-"]);
 });
 
@@ -120,6 +127,7 @@ test("pattern associations identify an existing cssdoc production and their rela
   const errors = Object.entries(PATTERN_DEFINITIONS).flatMap(([name, pattern]) =>
     patternAssociationErrors(name, pattern, productions),
   );
+
   expect(errors).toEqual([]);
 });
 
@@ -139,6 +147,7 @@ test("the separator pattern matches the grammar's terminal alternatives", async 
   visit(production);
   const { source, flags } = PATTERN_DEFINITIONS.CSSDOC_DESCRIPTION_SEPARATOR;
   const pattern = new RegExp(`^(?:${source})$`, flags);
+
   expect(terminals.filter((terminal) => !pattern.test(terminal))).toEqual([]);
   expect(["", "–", "--", "---"].filter((invalid) => pattern.test(invalid))).toEqual([]);
 });
@@ -152,6 +161,7 @@ test("tag descriptions include the whitespace used by the parser around separato
       element instanceof Production && element.name.text === "PartTag",
   );
   if (!production?.body) throw new Error("Missing PartTag body");
+
   expect(production.body.getText(source)).toContain(
     "PartSelector WhiteSpace Separator WhiteSpace Description",
   );
@@ -169,7 +179,9 @@ test("the grammar describes scoped surface metadata and block effects", async ()
     if (!production?.body) throw new Error(`Missing ${name} body`);
     return production.body.getText(source);
   };
+
   expect(body("ModifierTag")).toContain("ModifierMetadataList WhiteSpace Separator");
+
   for (const metadata of [
     "AsMetadata",
     "InteractionMetadata",
@@ -180,6 +192,7 @@ test("the grammar describes scoped surface metadata and block effects", async ()
   ]) {
     expect(body("ModifierMetadata")).toContain(metadata);
   }
+
   expect(body("PartTag")).toContain("PartSelector WhiteSpace AsMetadata");
   expect(body("WrapperTag")).toContain("PartSelector WhiteSpace AsMetadata");
   expect(body("ElementTag")).toContain("ElementBody WhiteSpace ProfileMetadata");
@@ -200,6 +213,7 @@ test("prose-only blocks require dividers and structured headers retain subjects"
     if (!production?.body) throw new Error(`Missing ${name} body`);
     return production.body.getText(source);
   };
+
   expect(body("StageTag")).toContain("ReleaseStage WhiteSpace Separator");
   expect(body("SinceTag")).toContain("RecordName WhiteSpace Separator");
   expect(body("GroupTag")).toContain("GroupName WhiteSpace Separator WhiteSpace Description");
@@ -208,6 +222,7 @@ test("prose-only blocks require dividers and structured headers retain subjects"
   expect(body("FramingSpace")).toContain("exactly one ASCII space");
   expect(body("TextRun")).toContain("no unescaped inline tag outside a code span or code fence");
   expect(body("PseudoTag")).toContain("PseudoElementSubject");
+
   for (const name of ["ContainerTag", "SupportsTag", "MediaTag"]) {
     expect(body(name)).toContain("ConditionPrelude WhiteSpace Separator");
   }
@@ -223,6 +238,7 @@ test("the structure grammar retains nodes, scope boundaries, variants, and refer
   );
   if (!production?.body) throw new Error("Missing StructureNode body");
   const body = production.body.getText(source);
+
   expect(body).toContain("Selector `{` StructureNodeList?");
   expect(body).toContain("`@scope`");
   expect(body).toContain("`@variant`");
@@ -238,6 +254,7 @@ test("the state grammar includes functional custom-state selectors", async () =>
       element instanceof Production && element.name.text === "StateName",
   );
   if (!production?.body) throw new Error("Missing StateName body");
+
   expect(production.body.getText(source)).toContain(
     "`:state` `(` WhiteSpace? StateArgument WhiteSpace? `)`",
   );

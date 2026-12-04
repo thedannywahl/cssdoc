@@ -21,6 +21,7 @@ test("search parts reconstruct the entire original index, including Unicode and 
     title: "x".repeat(149_989) + "🧩",
     index: "word".repeat(500_000),
   });
+
   expect(() =>
     assertDocsChunkBudget({
       fileName: "index.js",
@@ -28,6 +29,7 @@ test("search parts reconstruct the entire original index, including Unicode and 
       moduleIds: ["/@localSearchIndexnext"],
     }),
   ).toThrow("budget");
+
   const transformed = transform.call(
     { environment: { name: "client" } },
     `export default ${JSON.stringify(source)}`,
@@ -37,12 +39,16 @@ test("search parts reconstruct the entire original index, including Unicode and 
     throw new TypeError("Expected split search wrapper");
   }
   const imports = [...transformed.code.matchAll(/import part\d+ from (".*");/gu)];
+
   expect(imports.length).toBeGreaterThan(1);
+
   const fragments = [];
   for (const [, quotedId] of imports) {
     const id = JSON.parse(quotedId);
     if (typeof id !== "string") throw new TypeError("Expected module ID");
+
     expect(searchPartChunkName(id)).toContain("next");
+
     const content = load.call({}, id);
     if (typeof content !== "string") throw new TypeError("Missing search part");
     assertDocsChunkBudget({ fileName: "part.js", code: content, moduleIds: [id] });
@@ -50,6 +56,7 @@ test("search parts reconstruct the entire original index, including Unicode and 
     if (typeof fragment !== "string") throw new TypeError("Expected literal search part");
     fragments.push(fragment);
   }
+
   expect(fragments.join("")).toBe(source);
 });
 
@@ -63,11 +70,13 @@ test("small indexes, locale routers, SSR, and ordinary code remain unchanged", (
   ]) {
     expect(transform.call({ environment: { name: environment } }, code, id)).toBeUndefined();
   }
+
   expect(searchPartChunkName("/application.ts")).toBeUndefined();
 });
 
 test("changed upstream module formats fail visibly instead of dropping search data", () => {
   const { transform } = hooks();
+
   expect(() =>
     transform.call(
       { environment: { name: "client" } },

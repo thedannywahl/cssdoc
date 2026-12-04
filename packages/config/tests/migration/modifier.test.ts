@@ -18,7 +18,9 @@ test("reports standalone interaction and alias tags for CSS-backed migration", (
   });
 
   expect(result.content).toBe(source);
+
   const issues = result.report.files[0]?.issues ?? [];
+
   expect(issues).toHaveLength(2);
   expect(issues.map(({ code }) => code)).toEqual([
     "ambiguous-legacy-syntax",
@@ -48,14 +50,18 @@ test.each(["interaction", "global"])(
       `@modifier .button--busy {@${marker}} - Toggled by JavaScript.`,
     );
     expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+
     const after = parseCssDocs(result.content)[0]?.modifiers.find(
       ({ name }) => name === "button--busy",
     );
+
     expect(after).toMatchObject({ [marker]: true, description: "Toggled by JavaScript." });
+
     const rerun = migrateCssDocDirectivesText(result.content, {
       sourceVersion: "0.20.x",
       path: "src/button.css",
     });
+
     expect(rerun.content).toBe(result.content);
   },
 );
@@ -86,6 +92,7 @@ test("migrates an inline effect only when both CSS-backed endpoints are unique",
   ].join("\n");
   const options = { sourceVersion: "0.20.x" as const, path: "table.css" };
   const result = migrateCssDocDirectivesText(source, options);
+
   expect(result.content).toContain(
     "@modifier .table--stacked\n * @affects modifier(.table--stacked) -> cell#pseudo-element(::before) - Adds a label.",
   );
@@ -107,6 +114,7 @@ test("reports an unresolvable legacy inline effect without changing it", () => {
     sourceVersion: "0.20.x",
     path: "table.css",
   });
+
   expect(result.content).toBe(source);
   expect(result.report.files[0]).toMatchObject({
     status: "needs-review",
@@ -144,9 +152,11 @@ test("migrates a modifier flag whose description starts on the next line", () =>
     "@modifier .button--busy {@interaction} - \r\n *   Toggled by JavaScript.",
   );
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+
   const after = parseCssDocs(result.content)[0]?.modifiers.find(
     ({ name }) => name === "button--busy",
   );
+
   expect(after).toMatchObject({ interaction: true, description: "Toggled by JavaScript." });
 });
 
@@ -175,6 +185,7 @@ test("migrates a bare legacy modifier deprecation marker without guessing guidan
   ].join("\r\n");
   const options = { sourceVersion: "0.20.x" as const, path: "src/button.css" };
   const result = migrateCssDocDirectivesText(source, options);
+
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
   expect(result.content).toContain("@modifier .button--old {@deprecated}\r\n");
   expect(parseCssDocs(result.content)[0].modifiers[0]).toMatchObject({ deprecated: {} });

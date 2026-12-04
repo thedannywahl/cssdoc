@@ -118,6 +118,7 @@ function runEslint(): string[] {
 
 test("cssdoc/valid-class-usage loads and runs under oxlint's jsPlugins bridge", () => {
   const diagnostics = runOxlint();
+
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0]?.code).toBe("cssdoc(valid-class-usage)");
 });
@@ -125,5 +126,6 @@ test("cssdoc/valid-class-usage loads and runs under oxlint's jsPlugins bridge", 
 test("oxlint and eslint report the identical diagnostic for the same JSX usage", () => {
   const oxlintMessages = runOxlint().map((d) => d.message);
   const eslintMessages = runEslint();
+
   expect(oxlintMessages).toEqual(eslintMessages);
 });

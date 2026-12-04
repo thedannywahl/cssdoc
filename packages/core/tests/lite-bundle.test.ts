@@ -182,8 +182,11 @@ test("packed lite and its transitive module graph contain no Markdown engine or 
       Object.keys(sourceGraph.metafile.inputs),
       Object.keys(packedGraph.metafile.inputs),
     );
+
     expect(externalImports(packedGraph.metafile)).toEqual([]);
+
     const markdownPaths = paths.filter((path) => isMarkdownEngine(path));
+
     expect(markdownPaths).toEqual([]);
     expect(paths.filter((path) => isModelValidator(path))).toEqual([]);
   } finally {
@@ -208,6 +211,7 @@ test("the published lite entry and its shared chunks exclude Markdown and model 
     inputs,
     [],
   );
+
   expect(paths.filter((path) => isMarkdownEngine(path))).toEqual([]);
   expect(paths.filter((path) => isModelValidator(path))).toEqual([]);
 });
@@ -237,13 +241,17 @@ test("the published bundle audit follows entry and transitive shared source maps
       ["packages/core/dist/lite.mjs", "packages/core/dist/shared.mjs"],
       [],
     );
+
     expect(paths.some((path) => isMarkdownEngine(path))).toBe(true);
     expect(paths.some((path) => isModelValidator(path))).toBe(true);
 
     const facade = join(coreDist, "facade.mjs");
     writeFileSync(facade, 'export { value } from "./shared.mjs";');
+
     expect(() => collectBundleSourcePaths(root, facade, [], [])).not.toThrow();
+
     writeFileSync(facade, "export const value = 1;");
+
     expect(() => collectBundleSourcePaths(root, facade, [], [])).toThrow(
       "Missing source map for non-facade module",
     );
@@ -299,9 +307,11 @@ test("phase two bundle gate reports scanner, lite, full core, and CodeMirror siz
     }),
   );
   for (const metric of metrics) expect(metric.bytes).toBeGreaterThan(0);
+
   expect(metrics.find((metric) => metric.name === "full-core")!.bytes).toBeGreaterThan(
     metrics.find((metric) => metric.name === "lite")!.bytes,
   );
+
   console.log(
     `phase2-bundle-gate ${metrics
       .map((metric) => `${metric.name}=${metric.bytes}/${metric.gzip}`)
@@ -342,6 +352,7 @@ test("the lite dependency audit recognizes the runtime model validator", async (
     write: false,
     metafile: true,
   });
+
   expect(Object.keys(graph.metafile.inputs).some((path) => isModelValidator(path))).toBe(true);
 });
 
@@ -363,14 +374,17 @@ test("regex registry is retained only when a browser bundle imports it", async (
   const registry = await bundle(
     'import { PATTERN_DEFINITIONS } from "@cssdoc/regex"; export const reason = PATTERN_DEFINITIONS.CSS_NUMBER.fixtures.fails.find(f => f.input === "1.").reason;',
   );
+
   expect(patternOnly).not.toContain("missing decimal digits");
   expect(registry).toContain("missing decimal digits");
+
   const patternModule: unknown = await import(
     `data:text/javascript,${encodeURIComponent(patternOnly)}`
   );
   const registryModule: unknown = await import(
     `data:text/javascript,${encodeURIComponent(registry)}`
   );
+
   expect(patternModule).toMatchObject({ matches: true });
   expect(registryModule).toMatchObject({ reason: "missing decimal digits" });
 });
@@ -389,6 +403,7 @@ test("prose-only parsing does not bundle the semantic tag interpreter", async ()
     write: false,
     metafile: true,
   });
+
   expect(result.metafile.outputs["bundle.js"].inputs).not.toHaveProperty(
     "packages/core/src/grammar.ts",
   );
@@ -405,6 +420,7 @@ test("lite reaches css-tree's selector parser, not its full parser, lexer, or sy
     metafile: true,
   });
   const inputs = Object.keys(graph.metafile.inputs).map((path) => path.replaceAll("\\", "/"));
+
   expect(inputs.some((path) => path.includes("css-tree/lib/tokenizer/"))).toBe(true);
   expect(inputs.some((path) => path.includes("css-tree/lib/parser/parse-selector.js"))).toBe(true);
   expect(

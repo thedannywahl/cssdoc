@@ -13,6 +13,7 @@ test("validates persisted report versions, issue codes, and file status invarian
     '{ "rules": { "missing-summary": "warn" } }',
     migrationOptions,
   );
+
   expect(parseCssDocConfigMigrationReport(JSON.stringify(migrated.report))).toEqual(
     migrated.report,
   );
@@ -38,6 +39,7 @@ test("validates persisted report versions, issue codes, and file status invarian
     ...unchanged.report,
     files: unchanged.report.files.map((file) => ({ ...file, status: "migrated" })),
   };
+
   expect(() => parseCssDocConfigMigrationReport(JSON.stringify(inconsistentStatus))).toThrow(
     "Inconsistent migration status",
   );
@@ -50,9 +52,11 @@ test("validates persisted report versions, issue codes, and file status invarian
       issues: file.issues.map((issue) => ({ ...issue, code: "unknown-report-code" })),
     })),
   };
+
   expect(() => parseCssDocConfigMigrationReport(JSON.stringify(invalidIssueCode))).toThrow(
     "Invalid migration issue fields",
   );
+
   for (const code of ["post-migration-warning", "source-edit-conflict"]) {
     const report = {
       ...review.report,
@@ -61,6 +65,7 @@ test("validates persisted report versions, issue codes, and file status invarian
         issues: file.issues.map((issue) => ({ ...issue, code })),
       })),
     };
+
     expect(() => parseCssDocConfigMigrationReport(JSON.stringify(report))).toThrow(
       "Invalid migration issue fields",
     );
@@ -73,6 +78,7 @@ test("validates persisted report versions, issue codes, and file status invarian
       issues: file.issues.map((issue) => ({ ...issue, code: "file-missing" })),
     })),
   };
+
   expect(
     parseCssDocConfigMigrationReport(JSON.stringify(fileFailure)).files[0]?.issues[0]?.code,
   ).toBe("file-missing");
@@ -89,18 +95,22 @@ test("rejects malformed or non-project-relative persisted report data", () => {
     ...result.report,
     files: result.report.files.map((file) => ({ ...file, path: "../outside.json" })),
   };
+
   expect(() => parseCssDocConfigMigrationReport(JSON.stringify(outsideProject))).toThrow(
     "Invalid migration file fields",
   );
+
   const absolutePath = {
     ...result.report,
     files: result.report.files.map((file) => ({ ...file, path: "C:/outside.json" })),
   };
+
   expect(() => parseCssDocConfigMigrationReport(JSON.stringify(absolutePath))).toThrow(
     "Invalid migration file fields",
   );
 
   const extendedReport = { ...result.report, extraField: true };
+
   expect(() => parseCssDocConfigMigrationReport(JSON.stringify(extendedReport))).toThrow(
     "Invalid migration report root",
   );
@@ -110,14 +120,17 @@ test("preserves unresolved report state on no-op reruns and resumes unchanged le
   const source = '{ "render": { "sectionOrder": ["demo"] } }';
   const first = migrateConfigText(source, migrationOptions);
   const previousFile = first.report.files[0];
+
   expect(previousFile?.status).toBe("needs-review");
 
   const noOp = migrateConfigText(first.content, { ...migrationOptions, previousFile });
+
   expect(noOp.content).toBe(first.content);
   expect(JSON.stringify(noOp.report)).toBe(JSON.stringify(first.report));
   expect(noOp.report.files[0]?.issues).toEqual(previousFile?.issues);
 
   const resumed = migrateConfigText(source, { ...migrationOptions, previousFile });
+
   expect(resumed.content).toBe(first.content);
   expect(resumed.report.files[0]?.issues).toEqual(previousFile?.issues);
 });
@@ -151,8 +164,10 @@ test("records author resolutions, refreshes remaining ranges, and retains other 
   const file = first.report.files[0];
   const demoIssue = file?.issues.find((issue) => issue.reason.includes("without `examples`"));
   const settingIssue = file?.issues.find((issue) => issue.reason.includes("unknownSetting"));
+
   expect(demoIssue).toBeDefined();
   expect(settingIssue).toBeDefined();
+
   if (file === undefined || demoIssue === undefined || settingIssue === undefined) {
     throw new Error("Missing migration fixture issues.");
   }
@@ -178,6 +193,7 @@ test("records author resolutions, refreshes remaining ranges, and retains other 
   });
 
   const updatedFile = resolved.files[0];
+
   expect(updatedFile?.status).toBe("needs-review");
   expect(updatedFile?.beforeSha256).toBe(updatedFile?.afterSha256);
   expect(updatedFile?.beforeSha256).not.toBe(file.beforeSha256);

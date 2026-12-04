@@ -11,6 +11,7 @@ test("groups populated member facets and presents modifier metadata", async () =
   if (entry === undefined) throw new Error("Expected a button entry");
 
   const wrapper = mount(PlaygroundMembers, { props: { entry } });
+
   expect(wrapper.findAll(".pg__facet")).toHaveLength(0);
 
   await wrapper.setProps({
@@ -28,13 +29,16 @@ test("groups populated member facets and presents modifier metadata", async () =
   });
 
   const facets = wrapper.findAll(".pg__facet");
+
   expect(facets.map((facet) => facet.get("h5").text())).toEqual([
     "Modifiers",
     "Parts",
     "States",
     "Slots",
   ]);
+
   const modifiers = facets[0]?.findAll(".pg__member");
+
   expect(modifiers?.map((row) => row.get(".pg__pill").text())).toEqual([
     "busy",
     "color=red",

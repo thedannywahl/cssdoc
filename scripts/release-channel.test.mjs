@@ -29,7 +29,9 @@ test("records and validates an explicit publication channel independently of doc
   try {
     expect(() => readReleaseChannel(root, "1.0.0-beta.1")).toThrow("Missing publication channel");
     expect(previewReleaseChannel(root, "1.0.0-beta.1")).toBe("beta");
+
     writeReleaseChannel(root, "1.0.0-beta.1", "canary");
+
     expect(readReleaseChannel(root, "1.0.0-beta.1")).toEqual({
       version: "1.0.0-beta.1",
       npmTag: "canary",
@@ -41,10 +43,12 @@ test("records and validates an explicit publication channel independently of doc
     expect(() => readReleaseChannel(root, "1.0.0-beta.2")).toThrow(
       "No prepared publication channel",
     );
+
     writeFileSync(
       join(root, "release-channel.json"),
       '{"version":"1.0.0-beta.1","npmTag":"latest"}',
     );
+
     expect(() => readReleaseChannel(root, "1.0.0-beta.1")).toThrow("Invalid npm tag");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -56,9 +60,12 @@ test("records an unreleased newer preview for stable patches but ignores promote
   try {
     mockTags(["v0.20.1", "v1.0.0-beta.1"]);
     writeReleaseChannel(root, "0.20.2");
+
     expect(readReleaseChannel(root, "0.20.2").nextVersion).toBe("1.0.0-beta.1");
+
     mockTags(["v0.20.1", "v1.0.0-beta.1", "v1.0.0"]);
     writeReleaseChannel(root, "1.0.1");
+
     expect(readReleaseChannel(root, "1.0.1").nextVersion).toBeUndefined();
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -72,12 +79,15 @@ test("rejects mismatched next metadata before publication", () => {
       join(root, "release-channel.json"),
       JSON.stringify({ version: "1.0.0-beta.1", npmTag: "beta", nextVersion: "1.1.0-beta.1" }),
     );
+
     expect(() => readReleaseChannel(root, "1.0.0-beta.1")).toThrow("Invalid next release");
     expect(() => writeReleaseChannel(root, "1.0.0-beta.1")).toThrow("Invalid next release");
+
     writeFileSync(
       join(root, "release-channel.json"),
       JSON.stringify({ version: "1.0.0", npmTag: "latest", nextVersion: "" }),
     );
+
     expect(() => readReleaseChannel(root, "1.0.0")).toThrow("Invalid next release");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -88,9 +98,12 @@ test("refuses to prepare an older preview and accepts a tagged retry", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-release-channel-preview-"));
   try {
     mockTags(["v0.20.1", "v1.0.0-beta.2"]);
+
     expect(() => writeReleaseChannel(root, "1.0.0-beta.1")).toThrow("isn't the newest preview");
+
     mockTags(["v0.20.1", "v1.0.0-beta.2"]);
     writeReleaseChannel(root, "1.0.0-beta.2");
+
     expect(readReleaseChannel(root, "1.0.0-beta.2").nextVersion).toBe("1.0.0-beta.2");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -101,9 +114,12 @@ test("refuses to record a channel from a shallow clone or stale local tags", () 
   const root = mkdtempSync(join(tmpdir(), "cssdoc-release-channel-stale-"));
   try {
     mockTags(["v0.20.1"], { shallow: true });
+
     expect(() => writeReleaseChannel(root, "0.20.2")).toThrow("shallow clone");
+
     // Without the newer preview tag, a stable patch would drop npm's `next` tag on publication.
     mockTags(["v0.20.1"], { remote: ["v0.20.1", "v1.0.0-beta.1"] });
+
     expect(() => writeReleaseChannel(root, "0.20.2")).toThrow("missing v1.0.0-beta.1 from origin");
     expect(existsSync(join(root, "release-channel.json"))).toBe(false);
   } finally {

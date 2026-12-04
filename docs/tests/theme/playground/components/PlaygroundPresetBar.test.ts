@@ -16,12 +16,17 @@ test("marks the active preset and emits the selected key", async () => {
     },
   });
   const buttons = wrapper.findAll("button");
+
   expect(buttons.map((button) => button.text())).toEqual(["BEM", "Bare"]);
   expect(buttons[0]?.classes()).toContain("is-active");
   expect(buttons[1]?.classes()).not.toContain("is-active");
+
   await buttons[1]?.trigger("click");
+
   expect(wrapper.emitted("select")).toEqual([["bare"]]);
+
   await wrapper.setProps({ active: "bare" });
+
   expect(buttons[0]?.classes()).not.toContain("is-active");
   expect(buttons[1]?.classes()).toContain("is-active");
 });

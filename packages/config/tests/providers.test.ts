@@ -42,30 +42,42 @@ test("cached provider files refresh on source, config-chain, and glob changes", 
   const load = createProviderLoader();
   const reads = vi.spyOn(utf8, "readUtf8File");
   const initial = load(config);
+
   expect(load(config).entries).toEqual(initial.entries);
   expect(reads).toHaveBeenCalledWith(file);
   expect(reads.mock.calls[1]).toBeUndefined();
+
   initial.entries[0].name = "mutated";
+
   expect(load(config).entries[0].name).toBe("button");
 
   writeFileSync(file, "/** @component button - Updated. */ .button {} .button.-color-x {}");
   const changed = load(config);
+
   expect(changed.entries[0]).not.toBe(initial.entries[0]);
   expect(changed.entries[0].summary).toContain("Updated.");
 
   expect(changed.entries[0].modifiers).toHaveLength(0);
+
   writeFileSync(base, '{"configVersion": 1, "modifierConvention": "rscss"}');
   const changedConfig = load(config);
+
   expect(changedConfig.entries[0].modifiers.map((item) => item.name)).toEqual(["-color-x"]);
 
   writeFileSync(join(vendor, "card.css"), "/** @component card */ .card {}");
+
   expect(load(config).entries.map((entry) => entry.name)).toEqual(["button", "card"]);
+
   rmSync(join(vendor, "card.css"));
+
   expect(load(config).entries.map((entry) => entry.name)).toEqual(["button"]);
 
   writeFileSync(base, "{ invalid");
+
   expect(() => load(config)).toThrow("Cannot load provider");
+
   writeFileSync(base, '{"configVersion": 1}');
+
   expect(load(config).entries[0].name).toBe("button");
 });
 
@@ -79,10 +91,15 @@ test("cached provider files follow newly added and removed nearest configs", () 
     "/** @component button */ .button {} .button.-color-x {}",
   );
   const load = createProviderLoader();
+
   expect(load(config).entries[0].modifiers).toHaveLength(0);
+
   writeFileSync(nearest, '{"configVersion": 1, "modifierConvention": "rscss"}');
+
   expect(load(config).entries[0].modifiers.map((item) => item.name)).toEqual(["-color-x"]);
+
   rmSync(nearest);
+
   expect(load(config).entries[0].modifiers).toHaveLength(0);
 });
 
@@ -90,15 +107,19 @@ test("applies the selected policy when provider paths repeat", () => {
   const { dir, config } = fixture([{ path: "./button.css" }, { path: "./button.css" }]);
   writeFileSync(join(dir, "button.css"), "/** @component button */ .button {}");
   const warning = resolveProviders(config);
+
   expect(warning.entries.map((entry) => entry.name)).toEqual(["button", "button"]);
   expect(warning.messages).toEqual([expect.stringContaining("Circular provider reference")]);
   expect(warning.complete).toBe(true);
+
   for (const mode of ["first", "ignore"] as const) {
     const result = resolveProviders(config, { circularReferenceMode: mode });
+
     expect(result.entries.map((entry) => entry.name)).toEqual(["button"]);
     expect(result.messages).toEqual([]);
     expect(result.complete).toBe(true);
   }
+
   expect(() => resolveProviders(config, { circularReferenceMode: "error" })).toThrow(
     "Circular provider reference",
   );
@@ -117,6 +138,7 @@ test("records provider stylesheet provenance relative to its governing config", 
 .button {}`,
   );
   const result = resolveProviders(config);
+
   expect(result.complete).toBe(true);
   expect(result.entries[0].source?.file).toBe("styles/button.css");
   expect(result.entries[1].inheritedFrom?.file).toBe("styles/button.css");
@@ -132,6 +154,7 @@ test.each(["provider.css", "model.json"])(
     const { dir, config } = fixture([{ id: "ui", path: `./${file}` }]);
     writeFileSync(join(dir, file), Buffer.from([0xff]));
     const result = resolveProviders(config);
+
     expect(result.byId.get("ui")).toMatchObject({ complete: false, entries: [] });
     expect(result.messages).toEqual([expect.stringContaining(`Cannot load provider "./${file}"`)]);
   },
@@ -204,6 +227,7 @@ test("rejects provider snapshots with non-portable source provenance", () => {
   for (const record of invalid) {
     writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([record])));
     const result = resolveProviders(config);
+
     expect(result.byId.get("ui")).toMatchObject({ complete: false, entries: [] });
     expect(result.messages).toEqual([expect.stringContaining("source keys must be portable")]);
   }
@@ -211,6 +235,7 @@ test("rejects provider snapshots with non-portable source provenance", () => {
     join(dir, "model.json"),
     JSON.stringify(modelSnapshot([{ ...entry, source: { file: "src/button.css" } }])),
   );
+
   expect(resolveProviders(config).byId.get("ui")?.complete).toBe(true);
 });
 
@@ -222,6 +247,7 @@ test("keeps provider identity and availability separate", () => {
   ]);
   writeFileSync(join(dir, "button.css"), "/** @component button */ .button {}");
   const result = resolveProviders(config);
+
   expect(result.complete).toBe(false);
   expect(result.sourcePaths).toEqual([join(dir, "button.css")]);
   expect(result.byId.get("first")?.entries.map((entry) => entry.name)).toEqual(["button"]);
@@ -243,10 +269,13 @@ test("reports package resolution failures and leaves globs literal when disabled
   mkdirSync(join(dir, "generated"));
   writeFileSync(join(dir, "generated", "button.css"), "/** @component button */ .button {}");
   const expanded = resolveProviders(config);
+
   expect(expanded.entries.map((entry) => entry.name)).toEqual(["button"]);
   expect(expanded.messages[0]).toContain("Cannot resolve provider");
   expect(expanded.complete).toBe(false);
+
   const literal = resolveProviders(config, { expandGlobs: false });
+
   expect(literal.entries).toEqual([]);
   expect(literal.sourcePaths).toEqual([join(dir, "generated", "*.css")]);
   expect(literal.messages).toHaveLength(2);
@@ -257,6 +286,7 @@ test("reports package resolution failures and leaves globs literal when disabled
 test("reports a provider scope incomplete when a declared glob matches no files", () => {
   const { config } = fixture([{ path: "./missing/*.css" }]);
   const result = resolveProviders(config);
+
   expect(result.entries).toEqual([]);
   expect(result.messages).toEqual(['Provider "./missing/*.css": glob pattern matched no files']);
   expect(result.complete).toBe(false);
@@ -270,6 +300,7 @@ test("prefix replacement preserves selectors without a matching class prefix", (
   const model = [entry, { ...entry, name: "host", className: ":host" }];
   writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot(model)));
   const result = resolveProviders(config);
+
   expect(result.messages).toEqual([]);
   expect(result.complete).toBe(true);
   expect(result.entries.map((item) => item.className)).toEqual([".button", ":host"]);

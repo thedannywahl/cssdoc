@@ -44,6 +44,7 @@ test("hovers escape authored HTML while preserving trusted markup and Markdown c
     expect(hover).toContain("&lt;img");
     expect(hover).not.toContain("<img");
   }
+
   expect(full).toContain('<code style="color:var(--vscode-symbolIcon-classForeground);">');
   expect(full).toContain("`<inline>`");
   expect(full).toContain("<button>Example</button>");
@@ -115,6 +116,7 @@ test("generic surface severities apply only to their authored tag scope", () => 
       csspart: { "undocumented-surface": "off" },
     },
   );
+
   expect(diagnostics).toContainEqual(
     expect.objectContaining({
       rule: "undocumented-surface",
@@ -144,6 +146,7 @@ test("surface-not-found severities preserve modifier and part scopes", () => {
       part: { "surface-not-found": "error" },
     },
   );
+
   expect(diagnostics).toContainEqual(
     expect.objectContaining({ rule: "surface-not-found", tag: "part", severity: "error" }),
   );
@@ -164,6 +167,7 @@ test("validates property values and resolves custom function documentation", () 
 `,
     { file: "card.css" },
   );
+
   expect(customProperty.assignment({ name: "--size", value: "red" }, index)).toMatchObject([
     { rule: "invalid-property-value" },
   ]);
@@ -207,6 +211,7 @@ test("restricted members resolve through the parent's structure variants", () =>
  */
 .tab {}
 `);
+
   expect(index.entries[0].structureVariants).toHaveLength(2);
   expect(index.entries[0].memberDeclarations).toContainEqual({ name: "tab", private: true });
   expect(index.entries[1].memberOf).toEqual({ component: "tabs", private: true });
@@ -228,6 +233,7 @@ test("record hygiene checks naming, duplicate identifiers, and missing annotatio
     resolveRuleSeverities({ "component-name-case": "warn", "unknown-annotation-ref": "warn" }),
     { component: /^[a-z][a-z-]*$/u },
   );
+
   expect(diagnostics.map((item) => item.rule)).toEqual(
     expect.arrayContaining([
       "component-name-case",
@@ -243,6 +249,7 @@ test("stage and since descriptions do not alter the published identifiers", () =
  * @since 1.0.0-beta.1 - Added in the preview.
  */
 .card {}`);
+
   expect(index.records[0]?.entry).toMatchObject({
     releaseStage: "beta",
     since: "1.0.0-beta.1",
@@ -271,12 +278,15 @@ test("frozen records reject multiple property values and reset keywords", () => 
 .card { color: blue; }
 `);
   const diagnostics = lintModel(index);
+
   expect(diagnostics.find((d) => d.rule === "readonly-redefinition")?.message).toContain("@frozen");
   expect(diagnostics.find((d) => d.rule === "sealed-reset-value")?.message).toContain("revert");
+
   const compat = lintModel(index, undefined, undefined, undefined, undefined, {
     values: { allowInherit: true },
     sealed: { mode: "compat" },
   });
+
   expect(compat.filter((d) => d.rule === "sealed-reset-value")).toEqual([]);
 });
 
@@ -288,6 +298,7 @@ test("consumer checks ignore unrelated values and allow explicitly unrestricted 
 @property --free { inherits: true; }
 `);
   const usage = { base: "card", token: "card", tokens: ["card"] };
+
   expect(elementUsage({ ...usage, elementName: "div" }, index)).toEqual([]);
   expect(elementUsage({ ...usage, elementName: "script" }, index)).toMatchObject([
     { rule: "disallowed-element" },
@@ -312,6 +323,7 @@ test("property and function hovers handle value-only properties and undocumented
 @function --plain(--value) { color: red; }
 `);
   const property = customProperty.hover("--tone", index)?.contents;
+
   expect(property).toContain("Value: `var(--base)`");
   expect(property).toContain("Resolves to: `red`");
   expect(func.hover("--plain", index)?.contents).toBe("`--plain(--value)`");

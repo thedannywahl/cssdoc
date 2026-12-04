@@ -59,6 +59,7 @@ vi.mock(import("../docs/scripts/snapshot-release.mts"), () => ({
 }));
 
 const directories = [];
+
 afterEach(() => {
   vi.clearAllMocks();
   for (const directory of directories.splice(0)) {
@@ -111,15 +112,19 @@ test("retains the 0.20 playground for previews and removes it when archiving", a
   const current = join(root, "docs/current");
   const originalIndex = readFileSync(join(current, "index.md"), "utf8");
   await syncDocsVersion(root, "1.0.0-beta.1");
+
   expect(readFileSync(join(current, "index.md"), "utf8")).toBe(originalIndex);
   expect(existsSync(join(current, "guide/playground.md"))).toBe(true);
 
   await syncDocsVersion(root, "1.0.0");
   const archive = join(root, "docs/archive/0.20");
+
   expect(existsSync(join(archive, "guide/playground.md"))).toBe(false);
+
   for (const file of ["index.md", "guide/introduction.md", "guide/getting-started.md"]) {
     expect(readFileSync(join(archive, file), "utf8")).not.toContain("/guide/playground");
   }
+
   expect(readFileSync(join(archive, "guide/introduction.md"), "utf8")).toContain(
     "[Document your first component](/guide/getting-started).",
   );
@@ -198,6 +203,7 @@ test("retires a later archive's playground, navigation, and Markdown links", asy
   await syncDocsVersion(root, "1.1.0");
   const archive = join(root, "docs/archive/1.0");
   const home = readFileSync(join(archive, "index.md"), "utf8");
+
   expect(existsSync(join(archive, "playground.md"))).toBe(false);
   expect(home).toContain("link: /guide/");
   expect(home).not.toContain("link: /playground");
@@ -222,8 +228,11 @@ test("removes reference links and CRLF frontmatter actions without changing code
   );
   await syncDocsVersion(root, "1.0.0");
   const archive = join(root, "docs/archive/0.20");
+
   expect(readFileSync(join(archive, "guide-playground.md"), "utf8")).toBe("See .\r\n\r\n\r\n");
+
   const home = readFileSync(join(archive, "index.md"), "utf8");
+
   expect(home).not.toContain("link: /guide/playground");
   expect(home).toContain("    - text: Guide\r\n      link: /guide/\r\n");
   expect(home).toContain("`[try](/guide/playground)`");
@@ -235,6 +244,7 @@ test.each(['<a href="/guide/playground">Try it</a>\n', "![try](/guide/playground
     const { root, registry } = fixture();
     const current = join(root, "docs/current");
     writeFileSync(join(current, "index.md"), content);
+
     await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("Unsupported");
     expect(readFileSync(join(current, "index.md"), "utf8")).toBe(content);
     expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
@@ -269,8 +279,10 @@ test("restores originals if writing a cleaned archive file fails", async () => {
 test("captures every exact prerelease schema and promotes a frozen stable snapshot", async () => {
   const { root, registry, schema } = fixture();
   await syncDocsVersion(root, "1.0.0-beta.1");
+
   expect(parseDocsVersions(readFileSync(registry, "utf8")).next).toBe("next");
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+
   const first = readFileSync(
     join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json"),
     "utf8",
@@ -279,8 +291,11 @@ test("captures every exact prerelease schema and promotes a frozen stable snapsh
   await syncDocsVersion(root, "1.0.0-beta.2");
   await syncDocsVersion(root, "1.0.0");
   const content = readFileSync(registry, "utf8");
+
   expect(content).toMatch(/^\/\/ Release-managed file\. Do not edit manually;/);
+
   const state = parseDocsVersions(content);
+
   expect(state.latest).toBe("1.0");
   expect(state.next).toBeUndefined();
   expect(state.versions["0.20"].release).toBe("0.20.1");
@@ -298,6 +313,7 @@ test("captures every exact prerelease schema and promotes a frozen stable snapsh
   );
   expect(existsSync(join(root, "docs/releases/1.0.0/docs"))).toBe(false);
   expect(existsSync(join(root, "docs/releases/1.0.0/playground/dist/playground.js"))).toBe(true);
+
   await syncDocsVersion(root, "1.0.0", undefined, true);
 });
 
@@ -306,6 +322,7 @@ test("rejects schema replacement and leaves the release registry unchanged", asy
   await syncDocsVersion(root, "1.0.0-beta.1");
   const before = readFileSync(registry, "utf8");
   writeFileSync(schema, "{}\n");
+
   await expect(syncDocsVersion(root, "1.0.0-beta.1", undefined, true)).rejects.toThrow(
     "Refusing to overwrite",
   );
@@ -317,19 +334,24 @@ test("resuming requires the same prepared release tag at HEAD", async () => {
   await syncDocsVersion(root, "1.0.0-beta.1");
   const before = readFileSync(registry, "utf8");
   vi.mocked(execFileSync).mockReturnValueOnce("v1.0.0-beta.1\n");
+
   await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("already exists");
+
   vi.mocked(execFileSync).mockReturnValueOnce("head\n").mockReturnValueOnce("other\n");
+
   await expect(syncDocsVersion(root, "1.0.0-beta.1", undefined, true)).rejects.toThrow(
     "doesn't point to HEAD",
   );
   await expect(syncDocsVersion(root, "1.0.0-beta.1", "other", true)).rejects.toThrow(
     "unprepared release",
   );
+
   vi.mocked(execFileSync)
     .mockReturnValueOnce("head\n")
     .mockImplementationOnce(() => {
       throw new Error("missing release tag");
     });
+
   await expect(syncDocsVersion(root, "1.0.0-beta.1", undefined, true)).rejects.toThrow(
     "missing release tag",
   );
@@ -370,6 +392,7 @@ test("refuses to refresh an already tagged preview or change its npm channel", a
   writeFileSync(schema, '{"changed":true}\n');
 
   vi.mocked(execFileSync).mockReturnValueOnce("").mockReturnValueOnce("remote-tag\n");
+
   await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("already exists");
   await expect(syncDocsVersion(root, "1.0.0-beta.1", "other")).rejects.toThrow(
     "Invalid prepared preview",
@@ -387,6 +410,7 @@ test("doesn't change a preview when its remote tag cannot be checked", async () 
     .mockImplementationOnce(() => {
       throw new Error("remote unavailable");
     });
+
   await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("remote unavailable");
   expect(readFileSync(registry, "utf8")).toBe(before);
 });
@@ -404,6 +428,7 @@ test("restores the preview snapshot when replacement fails", async () => {
     .mockImplementationOnce(() => {
       throw new Error("replacement failed");
     });
+
   await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("replacement failed");
   expect(readFileSync(snapshot, "utf8")).toBe(original);
   expect(readFileSync(registry, "utf8")).toBe(before);
@@ -413,6 +438,7 @@ test("rejects malformed JSONC without accepting partial data or writing snapshot
   const { root, registry } = fixture();
   const malformed = `${readFileSync(registry, "utf8")}\ninvalid`;
   writeFileSync(registry, malformed);
+
   await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("Invalid versions.jsonc");
   expect(readFileSync(registry, "utf8")).toBe(malformed);
   expect(existsSync(join(root, "docs/releases"))).toBe(false);
@@ -423,6 +449,7 @@ test("failed stable snapshots don't promote docs or leave partial artifacts", as
   const { root, registry } = fixture();
   const before = readFileSync(registry, "utf8");
   snapshotRelease.mockRejectedValueOnce(new Error("snapshot build failed"));
+
   await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("snapshot build failed");
   expect(readFileSync(registry, "utf8")).toBe(before);
   expect(existsSync(join(root, "docs/releases/1.0.0"))).toBe(false);
@@ -432,6 +459,7 @@ test("failed stable snapshots don't promote docs or leave partial artifacts", as
 test("stable patches replace current without archiving its line or changing preview sources", async () => {
   const { root, registry } = fixture();
   await syncDocsVersion(root, "0.20.2");
+
   expect(parseDocsVersions(readFileSync(registry, "utf8")).latest).toBe("0.20");
   expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
   expect(existsSync(join(root, "docs/releases/1.0.0"))).toBe(false);
@@ -444,6 +472,7 @@ test("refreshes current docs only on its clean release branch without changing a
   const before = readFileSync(registry, "utf8");
   vi.mocked(execFileSync).mockReturnValueOnce("release/0.20\n").mockReturnValueOnce("");
   await refreshCurrentDocs(root);
+
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Frozen current\n");
   expect(readFileSync(registry, "utf8")).toBe(before);
   expect(existsSync(join(root, "docs/releases"))).toBe(false);
@@ -453,10 +482,13 @@ test("refreshes current docs only on its clean release branch without changing a
 test("rejects a docs refresh on the wrong branch or with current edits", async () => {
   const { root } = fixture();
   vi.mocked(execFileSync).mockReturnValueOnce("main\n");
+
   await expect(refreshCurrentDocs(root)).rejects.toThrow("release/0.20");
+
   vi.mocked(execFileSync)
     .mockReturnValueOnce("release/0.20\n")
     .mockReturnValueOnce(" M docs/current/index.md\n");
+
   await expect(refreshCurrentDocs(root)).rejects.toThrow("before refreshing");
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
 });
@@ -466,6 +498,7 @@ test("keeps current docs when a docs-only snapshot fails", async () => {
   const { snapshotDocs } = await import("../docs/scripts/snapshot-release.mts");
   vi.mocked(execFileSync).mockReturnValueOnce("release/0.20\n").mockReturnValueOnce("");
   snapshotDocs.mockRejectedValueOnce(new Error("snapshot failed"));
+
   await expect(refreshCurrentDocs(root)).rejects.toThrow("snapshot failed");
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
 });
@@ -476,11 +509,13 @@ test("stable patches retain a newer preview and can resume the stable release", 
   const preview = parseDocsVersions(readFileSync(registry, "utf8"));
   await syncDocsVersion(root, "0.20.2");
   const patched = parseDocsVersions(readFileSync(registry, "utf8"));
+
   expect(patched.versions[patched.next]).toEqual(preview.versions[preview.next]);
   expect(patched.versions[patched.latest].release).toBe("0.20.2");
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Frozen current\n");
   expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
   expect(existsSync(join(root, "docs/releases/0.20.2/playground/dist/playground.js"))).toBe(true);
+
   await syncDocsVersion(root, "0.20.2", undefined, true);
 });
 
@@ -489,6 +524,7 @@ test("promotion refuses to overwrite an existing archive", async () => {
   const before = readFileSync(registry, "utf8");
   mkdirSync(join(root, "docs/archive/0.20"), { recursive: true });
   writeFileSync(join(root, "docs/archive/0.20/index.md"), "# Retained archive\n");
+
   await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("Refusing to overwrite archive");
   expect(readFileSync(registry, "utf8")).toBe(before);
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
@@ -505,6 +541,7 @@ test("refuses existing stable artifacts without changing them", async () => {
   const target = join(root, "docs/releases/1.0.0");
   mkdirSync(target, { recursive: true });
   writeFileSync(join(target, "retained.txt"), "keep\n");
+
   await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow(
     "Refusing to overwrite stable release artifacts",
   );
@@ -550,9 +587,11 @@ test("keeps a recoverable current backup if rollback itself fails", async () => 
   });
   try {
     await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("restore failed");
+
     const retained = readdirSync(join(root, "docs")).filter((name) =>
       name.startsWith(".promotion-"),
     );
+
     expect(retained).toHaveLength(1);
     expect(readFileSync(join(root, "docs", retained[0], "previous/index.md"), "utf8")).toBe(
       "# Existing current\n",
@@ -572,12 +611,14 @@ function setPackageVersion(root, version) {
 test("checks a prepared untagged preview that the release hook hasn't registered", async () => {
   const { root, registry } = fixture();
   setPackageVersion(root, "1.0.0-beta.1");
+
   await expect(checkPreparedRelease(root, "--check")).resolves.toBeUndefined();
   await expect(checkPreparedRelease(root, "--resume")).rejects.toThrow("unprepared release");
 
   // The hook (bumpp's "as-is" choice) then cuts the same version and registers it as next.
   await syncDocsVersion(root, "1.0.0-beta.1");
   const state = parseDocsVersions(readFileSync(registry, "utf8"));
+
   expect(state.next).toBe("next");
   expect(state.versions.next.release).toBe("1.0.0-beta.1");
   expect(existsSync(join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json"))).toBe(
@@ -590,6 +631,7 @@ test("rejects unregistered versions that aren't a valid untagged preview", async
   const { root } = fixture();
   const check = async (version) => {
     setPackageVersion(root, version);
+
     await expect(checkPreparedRelease(root, "--check")).rejects.toThrow(
       "does not match package version",
     );
@@ -599,6 +641,7 @@ test("rejects unregistered versions that aren't a valid untagged preview", async
   await check("0.19.0-beta.1");
   setPackageVersion(root, "1.0.0-beta.1");
   vi.mocked(execFileSync).mockReturnValueOnce("v1.0.0-beta.1\n");
+
   await expect(checkPreparedRelease(root, "--check")).rejects.toThrow(
     "does not match package version",
   );
@@ -609,6 +652,7 @@ test("records content provenance when promoting or refreshing current docs", asy
   await syncDocsVersion(root, "1.0.0");
   const current = join(root, "docs/current");
   const record = () => JSON.parse(readFileSync(join(current, "snapshot/provenance.json"), "utf8"));
+
   expect(record()).toEqual({
     source: "commit-id",
     hash: hashSnapshotFiles(readSnapshotTree(current)),
@@ -617,6 +661,7 @@ test("records content provenance when promoting or refreshing current docs", asy
 
   vi.mocked(execFileSync).mockReturnValueOnce("release/1.0\n").mockReturnValueOnce("");
   await refreshCurrentDocs(root);
+
   expect(record().hash).toBe(hashSnapshotFiles(readSnapshotTree(current)));
 });
 
@@ -631,6 +676,7 @@ test("the CI guard accepts current docs exactly as promotion wrote them", async 
     git("init", "-q");
     git("add", "-A");
     git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "x");
+
     expect(() => checkDocsSnapshots(root, "HEAD")).not.toThrow();
   } finally {
     vi.mocked(execFileSync).mockImplementation(mocked);
@@ -658,9 +704,11 @@ test("restores the source trees even when restoring the archived playground fail
     );
     expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
     expect(readFileSync(registry, "utf8")).toBe(before);
+
     const retained = readdirSync(join(root, "docs")).filter((name) =>
       name.startsWith(".promotion-"),
     );
+
     expect(retained).toHaveLength(1);
     expect(
       readFileSync(join(root, "docs", retained[0], "playground-backup/index.md"), "utf8"),
@@ -675,10 +723,12 @@ test("promotion never carries an examples folder into an archive", async () => {
   const before = readFileSync(registry, "utf8");
   mkdirSync(join(root, "docs/current/examples"));
   writeFileSync(join(root, "docs/current/examples/tabs.css"), ".tabs {}\n");
+
   await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("docs/current/examples");
   expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
   expect(existsSync(join(root, "docs/releases/1.0.0"))).toBe(false);
   expect(readFileSync(registry, "utf8")).toBe(before);
+
   rmSync(join(root, "docs/current/examples"), { recursive: true });
 
   const { snapshotRelease } = await import("../docs/scripts/snapshot-release.mts");
@@ -689,6 +739,7 @@ test("promotion never carries an examples folder into an archive", async () => {
     writeFileSync(join(output, "index.md"), "# Frozen current\n");
     return Promise.resolve();
   });
+
   await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("examples before promoting");
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
 });

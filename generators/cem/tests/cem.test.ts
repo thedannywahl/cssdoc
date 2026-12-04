@@ -24,8 +24,11 @@ const CSS = `
 
 test("toCem maps each record to a declaration with cssProperties, cssParts, and cssStates", () => {
   const cem = toCem(createIndex(CSS), { path: "components.css" });
+
   expect(cem.schemaVersion).toBe("2.1.0");
+
   const decl = cem.modules[0].declarations.find((d) => d.name === "button")!;
+
   expect(decl.tagName).toBe("button");
   expect(decl.customElement).toBe(true);
   expect(decl.cssProperties).toContainEqual({
@@ -42,10 +45,13 @@ test("toCem maps each record to a declaration with cssProperties, cssParts, and 
 
 test("uses the source path or fallback, while preserving non-class selectors", () => {
   const index = createIndex(CSS);
+
   expect(toCem(index).modules[0].path).toBe("styles.css");
   expect(toCem(createIndex(CSS, { file: "source.css" })).modules[0].path).toBe("source.css");
+
   const entry = index.entries[0];
   const attributeIndex = indexFromEntries([{ ...entry, className: "[data-button]" }]);
+
   expect(toCem(attributeIndex).modules[0].declarations[0].tagName).toBe("[data-button]");
 });
 
@@ -56,6 +62,7 @@ test("omits internal records and removes private target identities from descript
     { ...entry, name: "secret", className: ".secret", visibility: "internal" },
   ]);
   const output = JSON.stringify(toCem(index));
+
   expect(output).not.toContain("secret");
   expect(output).toContain("See internal details.");
 });
@@ -68,6 +75,7 @@ test("renders structured links in manifest descriptions", () => {
 .card::part(label) {}
 /** @component button */ .button {}`);
   const card = toCem(index).modules[0].declarations.find(({ name }) => name === "card");
+
   expect(card?.description).toBe("See [Button](./button.md).");
   expect(card?.deprecated).toBe("Use [Button](./button.md).");
   expect(card?.cssParts[0].description).toBe("See [Button](./button.md).");
@@ -82,8 +90,11 @@ test("uses configured record destinations in generated and written manifests", (
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-cem-links-"));
   try {
     const expected = "See [Button](/api/forms/button.md).";
+
     expect(toCem(index, options).modules[0].declarations[0].description).toBe(expected);
+
     const { outFile } = writeCem({ index, outFile: join(directory, "manifest.json"), ...options });
+
     expect(JSON.parse(readFileSync(outFile, "utf8"))).toEqual(toCem(index, options));
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -95,6 +106,7 @@ test("writes a manifest with the requested module path and creates its parent di
   try {
     const index = createIndex(CSS);
     const outFile = join(directory, "nested", "manifest.json");
+
     expect(writeCem({ index, outFile, path: "button.css" })).toEqual({ outFile });
     expect(JSON.parse(readFileSync(outFile, "utf8"))).toEqual(toCem(index, { path: "button.css" }));
     expect(readFileSync(outFile, "utf8").endsWith("\n")).toBe(true);

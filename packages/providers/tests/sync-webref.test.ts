@@ -23,8 +23,11 @@ test("generates a deterministic reachable closure and resolves scoped definition
     elements: [{ name: "button" }, { name: "old", obsolete: true }, { name: "button" }],
   };
   const files = generateWebref(input);
+
   expect(files).toEqual(generateWebref(input));
+
   const syntax = files["packages/providers/src/generated/css-syntax.ts"];
+
   expect(syntax).toContain('"scoped": "ok"');
   expect(syntax).not.toContain('"unused"');
   expect(files["packages/spec/src/generated/html-elements.ts"]).toContain('"old"');
@@ -66,8 +69,11 @@ test("keeps css-tree's url, adds relative color forms, and lists placeholder fun
     },
   });
   const syntax = files["packages/providers/src/generated/css-syntax.ts"];
+
   expect(syntax).not.toMatch(/"url\(?\)?": /u);
+
   const links = files["packages/providers/src/generated/css-spec-links.ts"];
+
   expect(links).toContain('"url": ');
   expect(links).toContain('"url()": ');
   expect(syntax).toContain(

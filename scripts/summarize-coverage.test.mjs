@@ -41,15 +41,20 @@ test("groups authored source paths, reconciles totals, and records inapplicable 
     [resolve("syntaxes/cssdoc/tmlanguage/scripts/generate.mts")]: metrics(1, 2),
   };
   const { dir, result } = runSummary(summary);
+
   expect(result.status).toBe(0);
   expect(result.stdout).toContain("| Overall | 4 | 50.0% |");
+
   const report = JSON.parse(readFileSync(join(dir, "package-summary.json"), "utf8"));
+
   expect(report.overall.lines).toEqual({ covered: 4, total: 8, pct: 50 });
   expect(report.packages["packages/core"].branches).toEqual({ covered: 2, total: 4, pct: 50 });
   expect(report.packages["docs/.vitepress"].functions).toEqual({ covered: 1, total: 2, pct: 50 });
   expect(report.packages.scripts.lines).toEqual({ covered: 0, total: 0, pct: null });
   expect(report.packages["syntaxes/cssdoc/tmlanguage"].lines.covered).toBe(1);
+
   const metadata = JSON.parse(readFileSync(join(dir, "metadata.json"), "utf8"));
+
   expect(metadata.testInventory).toContain("root script tests");
   expect(metadata.sourceScope).toContain(
     "packages/*/{src,bin}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -82,6 +87,7 @@ test.each([
   ],
 ])("rejects invalid reports", (summary, message) => {
   const { result } = runSummary(summary);
+
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain(message);
 });

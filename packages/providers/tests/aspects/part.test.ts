@@ -11,6 +11,7 @@ test("reports a functional part subject as invalid rather than missing", () => {
 .card__a {}
 .card__b {}`);
   const diagnostics = lintModel(index);
+
   expect(
     diagnostics.some(({ rule, tag }) => rule === "invalid-surface-subject" && tag === "part"),
   ).toBe(true);
@@ -27,6 +28,7 @@ test("accepts a functional selector in an ancestor of a part", () => {
 .card {}
 :is(.card, .panel) .card__title {}`);
   const diagnostics = lintModel(index);
+
   expect(
     diagnostics.some(({ rule, tag }) => rule === "invalid-surface-subject" && tag === "part"),
   ).toBe(false);
@@ -49,6 +51,7 @@ test("reports an undocumented selector-derived part and offers a doc scaffold", 
     { part: { "undocumented-surface": "warn" } },
   );
   const diagnostic = diagnostics.find((item) => item.rule === "undocumented-surface");
+
   expect(diagnostic?.tag).toBe("part");
   expect(diagnostic?.message).toContain(".card__title");
   expect(diagnostic?.fix?.edits[0].text).toContain("@part");

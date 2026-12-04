@@ -26,6 +26,7 @@ test("decorates CSS comments and updates decorations after edits", () => {
         insert: "/* cssdoc-disable missing-summary */",
       },
     });
+
     expect(view.dom.querySelector(".cm-cssdoc-tag")).toBeNull();
     expect(view.dom.querySelector(".cm-cssdoc-keyword")?.textContent).toBe("cssdoc-disable");
     expect(view.dom.querySelector(".cm-cssdoc-rule")?.textContent).toBe("missing-summary");

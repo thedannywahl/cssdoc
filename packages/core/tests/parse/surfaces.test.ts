@@ -9,6 +9,7 @@ test("authored replacement metadata sets the modifier's canonical", () => {
     { modifierConvention: "rscss" },
   );
   const alias = comp.modifiers.find((m) => m.name === "-variant-error")!;
+
   expect(alias.deprecated?.canonical).toBe("-color-danger");
 });
 
@@ -19,6 +20,7 @@ test("authored alias metadata sets the modifier's alias canonical", () => {
     { modifierConvention: "rscss" },
   );
   const alias = comp.modifiers.find((m) => m.name === "-size-small")!;
+
   expect(alias.alias?.canonical).toBe("-size-sm");
 });
 
@@ -28,6 +30,7 @@ test("an authored `@alias` cannot promote an unrecognized modifier under the def
       `.breadcrumb.-size-sm { font-size: 0.875rem; }\n.breadcrumb.-size-small {}`,
   );
   const alias = comp.modifiers.find((m) => m.name === "-size-small")!;
+
   expect(alias.alias).toBeUndefined();
 });
 
@@ -38,6 +41,7 @@ test("an authored interaction marker does not create an unbacked modifier", () =
       `.progress-circle {}`,
     { modifierConvention: "rscss" },
   );
+
   expect(comp.modifiers.find((m) => m.name === "-should-animate")).toBeUndefined();
 });
 
@@ -49,6 +53,7 @@ test("an `@interaction` marker also merges onto an AST-matched modifier", () => 
     { modifierConvention: "rscss" },
   );
   const mod = comp.modifiers.find((m) => m.name === "-should-animate")!;
+
   expect(mod.interaction).toBe(true);
 });
 
@@ -60,6 +65,7 @@ test("authored `@affects` blocks attach targets to a CSS-backed modifier", () =>
     { modifierConvention: "rscss" },
   );
   const mod = comp.modifiers.find((m) => m.name === "-layout-stacked")!;
+
   expect(mod.affects).toEqual([
     { target: "table-cell#pseudo-element(::before)", description: "Adds a label via ::before." },
   ]);
@@ -74,6 +80,7 @@ test("@affects keeps ordered references on renamed modifiers without inventing s
  */
 .table {}
 .table--stacked {}`);
+
   expect(entry.modifiers).toHaveLength(1);
   expect(entry.modifiers[0]).toMatchObject({
     name: "stacked",

@@ -41,10 +41,12 @@ test("unused public modules are tree-shaken but executable entries are retained"
     for (const target of Object.values(manifest.exports)) {
       if (typeof target !== "string" || !target.endsWith(".mjs")) continue;
       const entry = join(directory, target);
+
       await expect(bundledInputs(entry)).resolves.not.toContain(relative(root, entry));
     }
     for (const target of Object.values(manifest.bin ?? {})) {
       const entry = join(directory, target);
+
       await expect(bundledInputs(entry)).resolves.toContain(relative(root, entry));
     }
   }

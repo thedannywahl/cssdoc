@@ -64,5 +64,6 @@ test.each([
       expected.push(codeLines.has(index + 1));
     }
   }
+
   expect(actual).toEqual(expected);
 });

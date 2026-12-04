@@ -86,10 +86,13 @@ test("persists and resumes a 0.18 source migration without losing review issues"
       files: ["legacy.css"],
       sourceVersion: "0.18.x",
     });
+
     expect(first.report.sourceVersion).toBe("0.18.x");
     expect(first.report.files[0]?.status).toBe("needs-review");
     expect(readFileSync(join(root, "legacy.css"), "utf8")).toContain("@component shell");
+
     const resumed = migrateCssDocDirectiveFiles({ root, sourceVersion: "0.18.x", resume: true });
+
     expect(resumed.changedFiles).toEqual([]);
     expect(resumed.report).toEqual(first.report);
   });
@@ -113,6 +116,7 @@ test.each([
       files: [css],
       sourceVersion: "0.20.x",
     });
+
     expect(sourceResult.changedFiles).toEqual([]);
     expect(sourceResult.report.files).toHaveLength(1);
     expect(
@@ -126,6 +130,7 @@ test.each([
       files: [config],
       sourceVersion: "0.20.x",
     });
+
     expect(configResult.changedFiles).toEqual([]);
     expect(configResult.report.files).toHaveLength(1);
     expect(configResult.report.files.every((file) => file.status === "unchanged")).toBe(true);
@@ -136,6 +141,7 @@ test.each([
       sourceVersion: "0.20.x",
       resume: true,
     });
+
     expect(sourceRerun.changedFiles).toEqual([]);
     expect(sourceRerun.report).toEqual(sourceResult.report);
   });
@@ -144,9 +150,12 @@ test.each([
 test("the authoring example loads as a project and documents its CSS surface", () => {
   const corpus = fileURLToPath(new URL("../../../examples/button/", import.meta.url));
   const project = loadProject(CssDocConfigFile.loadFile(join(corpus, "cssdoc.json")));
+
   expect(project.messages).toEqual([]);
   expect(project.workspace.sources).toHaveLength(1);
+
   const [{ index }] = project.workspace.sources;
+
   expect(lintModel(index)).toEqual([]);
   expect(index.entries[0]?.modifiers.map((item) => item.name)).toContain("button--quiet");
   expect(index.entries[0]?.cssPropertiesConsumed.map((item) => item.name)).toContain(
@@ -163,9 +172,12 @@ test.each([
   (scenario, config, old, replacement) => {
     const corpus = fileURLToPath(new URL(`../../../examples/${scenario}/`, import.meta.url));
     const project = loadProject(CssDocConfigFile.loadFile(join(corpus, config)));
+
     expect(project.messages).toEqual([]);
     expect(project.workspace.sources).toHaveLength(1);
+
     const [{ index }] = project.workspace.sources;
+
     expect(lintModel(index)).toEqual([]);
     expect(
       index.entries[0]?.modifiers.find((modifier) => modifier.name === old)?.deprecated,
@@ -178,9 +190,12 @@ test.each([
 test("the banner example documents CSS-backed parts and consumed tokens", () => {
   const corpus = fileURLToPath(new URL("../../../examples/x-banner/", import.meta.url));
   const project = loadProject(CssDocConfigFile.loadFile(join(corpus, "cssdoc.jsonc")));
+
   expect(project.messages).toEqual([]);
   expect(project.workspace.sources).toHaveLength(1);
+
   const [{ index }] = project.workspace.sources;
+
   expect(lintModel(index)).toEqual([]);
   expect(index.entries[0]?.parts.map((part) => part.name)).toEqual(["action", "body", "close"]);
   expect(index.entries[0]?.cssPropertiesConsumed.map((token) => token.name)).toEqual([
@@ -199,17 +214,22 @@ test.each([
     const files = readdirSync(corpus).toSorted();
     const cssFiles = files.filter((name) => name.endsWith(".css"));
     const configFiles = files.filter((name) => name.endsWith(".json") || name.endsWith(".jsonc"));
+
     expect(cssFiles).toHaveLength(4);
     expect(configFiles).toHaveLength(4);
+
     for (const name of files) {
       writeFileSync(join(root, name), readFileSync(join(corpus, name)));
     }
 
     const config = migrateConfigFiles({ root, files: configFiles, sourceVersion });
     const source = migrateCssDocDirectiveFiles({ root, files: cssFiles, sourceVersion });
+
     expect({ config: config.report, source: source.report }).toMatchSnapshot("migration report");
+
     for (const name of cssFiles.filter((file) => file.startsWith("tabs"))) {
       const migrated = readFileSync(join(root, name), "utf8");
+
       expect(migrated).not.toContain("@summary");
       expect(parseCssDocs(migrated)[0]?.summary).toBe(
         "A tabbed interface — a labelled list of tabs, each revealing a panel.",
@@ -217,6 +237,7 @@ test.each([
     }
     const configResume = migrateConfigFiles({ root, sourceVersion, resume: true });
     const sourceResume = migrateCssDocDirectiveFiles({ root, sourceVersion, resume: true });
+
     expect(configResume.changedFiles).toEqual([]);
     expect(sourceResume.changedFiles).toEqual([]);
     expect(configResume.report).toEqual(config.report);
@@ -236,6 +257,7 @@ test("resolves the migrated frozen 0.20 corpus", () => {
 
     migrateConfigFiles({ root, files: configFiles, sourceVersion: "0.20.x" });
     migrateCssDocDirectiveFiles({ root, files: cssFiles, sourceVersion: "0.20.x" });
+
     expect(resolvedProjectSnapshot(root, configFiles)).toMatchSnapshot(
       "resolved models, lint diagnostics, and markdown",
     );
@@ -256,7 +278,9 @@ test.each([
       for (const file of files) writeFileSync(join(root, file), readFileSync(join(corpus, file)));
       const config = migrateConfigFiles({ root, files: configFiles, sourceVersion: version });
       const source = migrateCssDocDirectiveFiles({ root, files: cssFiles, sourceVersion: version });
+
       expect(config.report.files.flatMap(({ issues }) => issues)).toEqual([]);
+
       let reviewedReport = source.report;
       for (const [file, scenario, liveFile, configFile] of [
         ["tabs.css", "tabs-bem", "tabs.css", "cssdoc.json"],
@@ -268,6 +292,7 @@ test.each([
           throw new Error(`Missing review: ${file}`);
         }
         const syntaxIssues = reportFile.issues;
+
         expect(syntaxIssues.map(({ code }) => code)).toEqual([
           "ambiguous-legacy-syntax",
           "unsupported-legacy-syntax",
@@ -276,9 +301,12 @@ test.each([
           'The 1.0 parser doesn\'t recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.',
           'The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".',
         ]);
+
         const reviewed = reviewFrozenExample(readFileSync(join(root, file), "utf8"), scenario);
         const liveRoot = fileURLToPath(new URL(`../../../examples/${scenario}/`, import.meta.url));
+
         expect(reviewed).toBe(readFileSync(join(liveRoot, liveFile), "utf8"));
+
         writeFileSync(join(root, file), reviewed);
         writeFileSync(
           join(root, "resolution.json"),
@@ -297,10 +325,13 @@ test.each([
         assertReviewedProject(root, scenario, liveFile, configFile, reviewed, liveRoot);
       }
       const rerun = migrateCssDocDirectiveFiles({ root, sourceVersion: version, resume: true });
+
       expect(rerun.changedFiles).toEqual([]);
       expect(rerun.report.files.flatMap(({ issues }) => issues)).toEqual([]);
       expect(rerun.report).toEqual(reviewedReport);
+
       const configRerun = migrateConfigFiles({ root, sourceVersion: version, resume: true });
+
       expect(configRerun.changedFiles).toEqual([]);
       expect(configRerun.report).toEqual(config.report);
     });
@@ -327,11 +358,14 @@ function assertReviewedProject(
   const liveConfig =
     scenario === "tabs-bare" || scenario === "x-banner" ? "cssdoc.jsonc" : "cssdoc.json";
   const live = resolvedProjectSnapshot(liveRoot, [liveConfig])[0];
+
   expect(migrated.messages).toEqual([]);
   expect(migrated.linkErrors).toEqual(live.linkErrors);
   expect(migrated.sources).toEqual(live.sources);
+
   const migratedPolicy = CssDocConfigFile.loadFile(join(scenarioRoot, "cssdoc.jsonc"));
   const livePolicy = CssDocConfigFile.loadFile(join(liveRoot, liveConfig));
+
   expect(
     lintCssDocs(reviewed, lintOptionsForFile(migratedPolicy, join(scenarioRoot, liveFile))),
   ).toEqual(lintCssDocs(reviewed, lintOptionsForFile(livePolicy, join(liveRoot, liveFile))));
@@ -373,6 +407,7 @@ function reviewFrozenExample(source: string, scenario: string): string {
   ];
   for (const [before, after] of scenario === "x-banner" ? bannerEdits : tabsEdits) {
     expect(reviewed.split(before)).toHaveLength(2);
+
     reviewed = reviewed.replace(before, after);
   }
   return reviewed;
@@ -409,13 +444,16 @@ test.each([
     const bytes = Buffer.from([0x2f, 0x2a, 0xff, 0x2a, 0x2f]);
     writeFileSync(join(root, name), bytes);
     const result = migrate({ root, files: [name], sourceVersion: "0.20.x" });
+
     expect(result.changedFiles).toEqual([]);
     expect(result.report.files[0]).toMatchObject({
       status: "needs-review",
       issues: [expect.objectContaining({ code: "file-read-failed" })],
     });
     expect(readFileSync(join(root, name))).toEqual(bytes);
+
     const resumed = migrate({ root, sourceVersion: "0.20.x", resume: true });
+
     expect(resumed.changedFiles).toEqual([]);
     expect(readFileSync(join(root, name))).toEqual(bytes);
   });
@@ -489,6 +527,7 @@ test("migrates CSS directives atomically and preserves the report on rerun", () 
       status: "migrated",
       issues: [],
     });
+
     const reportBeforeRerun = readFileSync(
       join(root, ".cssdoc-source-migration-report.json"),
       "utf8",
@@ -498,6 +537,7 @@ test("migrates CSS directives atomically and preserves the report on rerun", () 
       sourceVersion: "0.20.x",
       resume: true,
     });
+
     expect(rerun.changedFiles).toEqual([]);
     expect(rerun.report).toEqual(result.report);
     expect(readFileSync(join(root, ".cssdoc-source-migration-report.json"), "utf8")).toBe(
@@ -533,10 +573,12 @@ test("migrates legacy example labels and preserves the source migration report o
       "@example docs, demo -\n * labels=[literal] remains example body text.",
     );
     expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+
     const persistedReport = readFileSync(
       join(root, ".cssdoc-source-migration-report.json"),
       "utf8",
     );
+
     expect(parseCssDocConfigMigrationReport(persistedReport)).toEqual(result.report);
 
     const rerun = migrateCssDocDirectiveFiles({
@@ -544,6 +586,7 @@ test("migrates legacy example labels and preserves the source migration report o
       sourceVersion: "0.20.x",
       resume: true,
     });
+
     expect(rerun.changedFiles).toEqual([]);
     expect(rerun.report).toEqual(result.report);
     expect(readFileSync(join(root, ".cssdoc-source-migration-report.json"), "utf8")).toBe(
@@ -589,7 +632,9 @@ test("reports ambiguous legacy remarks while applying safe source and config mig
     expect(readFileSync(join(root, "tabs.css"), "utf8")).toContain(
       "cssdoc-disable restricted-member-outside-structure",
     );
+
     const migratedCss = readFileSync(join(root, "tabs.css"), "utf8");
+
     expect(migratedCss).toContain("@component Tabs - Tabs for switching between panels.");
     expect(migratedCss).not.toContain("@summary");
     expect(migratedCss).toContain("@remarks a11y - Ensure the active tab is announced.");
@@ -598,9 +643,13 @@ test("reports ambiguous legacy remarks while applying safe source and config mig
     );
     expect(migratedCss).not.toContain("@a11y");
     expect(migratedCss).not.toContain("@compat");
+
     const sourceFile = sourceResult.report.files[0];
+
     expect(sourceFile?.status).toBe("needs-review");
+
     const issueCodes = sourceFile?.issues.map(({ code }) => code);
+
     expect(issueCodes).toContain("ambiguous-legacy-syntax");
     expect(issueCodes).toContain("manual-integration-update");
     expect(sourceFile?.issues.some(({ reason }) => reason.includes("missing-prose-divider"))).toBe(
@@ -609,10 +658,13 @@ test("reports ambiguous legacy remarks while applying safe source and config mig
     expect(
       sourceFile?.issues.some(({ reason }) => reason.includes('remark kind "troubleshooting"')),
     ).toBe(true);
+
     const issue = sourceFile?.issues.find(({ code }) => code === "ambiguous-legacy-syntax");
+
     expect(
       readFileSync(join(root, "tabs.css"), "utf8").slice(issue?.range?.start, issue?.range?.end),
     ).toContain("@remarks usage");
+
     const reportBeforeRerun = readFileSync(
       join(root, ".cssdoc-source-migration-report.json"),
       "utf8",
@@ -622,6 +674,7 @@ test("reports ambiguous legacy remarks while applying safe source and config mig
       sourceVersion: "0.20.x",
       resume: true,
     });
+
     expect(sourceRerun.changedFiles).toEqual([]);
     expect(sourceRerun.report).toEqual(sourceResult.report);
     expect(readFileSync(join(root, ".cssdoc-source-migration-report.json"), "utf8")).toBe(
@@ -771,12 +824,14 @@ test.each(["0.18.x", "0.19.x", "0.20.x"] as const)(
       );
 
       const resumed = migrateConfigFiles({ root, sourceVersion, resume: true });
+
       expect(resumed.report.sourceVersion).toBe(sourceVersion);
       expect(resumed.changedFiles).toEqual(["cssdoc.json"]);
       expect(resumed.report.files[0]?.issues[0]?.code).toBe("ambiguous-legacy-syntax");
 
       const reportBeforeRerun = readFileSync(join(root, ".cssdoc-migration-report.json"), "utf8");
       const rerun = migrateConfigFiles({ root, sourceVersion, resume: true });
+
       expect(rerun.changedFiles).toEqual([]);
       expect(rerun.report).toEqual(resumed.report);
       expect(readFileSync(join(root, ".cssdoc-migration-report.json"), "utf8")).toBe(
@@ -808,6 +863,7 @@ test("resuming a pending journal also migrates newly selected files", () => {
       sourceVersion: "0.20.x",
       resume: true,
     });
+
     expect(result.changedFiles).toEqual(["first.json", "second.json"]);
     expect(result.report.files.map(({ path }) => path)).toEqual(["first.json", "second.json"]);
     expect(readFileSync(join(root, "second.json"), "utf8")).toContain('"configVersion": 1');
@@ -826,6 +882,7 @@ test("reports edits made after migration without overwriting them", () => {
     writeFileSync(join(root, "cssdoc.json"), authorEdit);
 
     const resumed = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
+
     expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toBe(authorEdit);
     expect(resumed.report.files[0]).toMatchObject({
       status: "needs-review",
@@ -872,6 +929,7 @@ test("resumes author-reviewed content without losing unresolved report entries",
     );
 
     const resumed = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
+
     expect(resumed.changedFiles).toEqual([]);
     expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toBe(reviewedContent);
     expect(resumed.report.files[0]?.issues).toEqual([

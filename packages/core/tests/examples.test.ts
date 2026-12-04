@@ -18,6 +18,7 @@ test("selects labeled and unlabeled examples while always excluding private exam
       { text: "private", labels: ["docs"], private: true },
     ],
   };
+
   expect(selectExamples(entry)).toEqual(["unlabeled", "docs", "demo"]);
   expect(selectExamples(entry, { labels: ["docs"] })).toEqual(["unlabeled", "docs"]);
   expect(selectExamples(entry, { labels: ["demo"], includeUnlabeled: false })).toEqual(["demo"]);
@@ -48,6 +49,7 @@ test("projects private examples and prose without mutating their metadata", () =
     prose: [prose("general"), prose("hidden", true)],
   };
   const projected = projectPublicExamples(entry);
+
   expect(projected.examples.map(({ text, labels }) => ({ text, labels }))).toEqual([
     { text: "public", labels: ["docs"] },
     { text: "unlabeled", labels: undefined },
@@ -85,6 +87,7 @@ test("removes private remarks and todos while retaining public fields", () => {
     ],
   };
   const projected = projectPublicEntry(entry);
+
   expect(projected.remarks).toBeUndefined();
   expect(projected.todos).toEqual([]);
   expect(projected.prose).toBeUndefined();
@@ -100,6 +103,7 @@ test("never publishes undivided private remarks alongside public remarks", () =>
  * @remarks - More.
  */ .card {}`);
   const projected = projectPublicEntry(entry);
+
   expect(projected.remarks).toBe("Public.\n\nMore.");
   expect(JSON.stringify(projected)).not.toContain("Fix later.");
   expect(JSON.stringify(projected)).not.toContain("Secret.");
@@ -107,6 +111,7 @@ test("never publishes undivided private remarks alongside public remarks", () =>
 
 test("removes a private record-header summary from public projection", () => {
   const entry = parseCssDocs("/** @component card {@private} - Secret.\n */\n.card {}")[0];
+
   expect(entry.summary).toBe("Secret.");
   expect(entry.visibility).toBe("internal");
   expect(projectPublicEntry(entry).summary).toBeUndefined();

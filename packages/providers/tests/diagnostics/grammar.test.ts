@@ -12,14 +12,17 @@ test("validates well-formed element names without rejecting groups or custom ele
   const diagnostics = lintModel(index).filter(
     ({ rule }) => rule === "unknown-element" || rule === "obsolete-element",
   );
+
   expect(diagnostics).toMatchObject([
     { rule: "unknown-element", tag: "element", span: { start: { line: 2, column: 13 } } },
     { rule: "obsolete-element", tag: "element", span: { start: { line: 2, column: 20 } } },
   ]);
   expect(lintModel(index).some(({ rule }) => rule === "invalid-surface-subject")).toBe(true);
+
   const scoped = lintModel(index, undefined, undefined, undefined, undefined, undefined, {
     element: { "unknown-element": "off", "obsolete-element": "error" },
   });
+
   expect(scoped.some(({ rule }) => rule === "unknown-element")).toBe(false);
   expect(scoped.find(({ rule }) => rule === "obsolete-element")?.severity).toBe("error");
 });
@@ -32,6 +35,7 @@ test("element-scoped directives suppress only the requested element rule", () =>
 .card {}
 /* cssdoc-enable unknown-element(element) */`;
   const diagnostics = applyDirectives(lintModel(createIndex(source)), source);
+
   expect(diagnostics.some(({ rule }) => rule === "unknown-element")).toBe(false);
   expect(diagnostics.some(({ rule }) => rule === "obsolete-element")).toBe(true);
 });
@@ -46,6 +50,7 @@ test("selector tags reject prose and invalid CSS selector subjects", () => {
  */
 .card {}`);
   const diagnostics = lintModel(index).filter(({ tag }) => tag === "selector");
+
   expect(diagnostics.map(({ rule }) => rule)).toEqual([
     "malformed-tag-header",
     "invalid-surface-subject",
@@ -66,6 +71,7 @@ test("duplicate singleton tags share canonical identity while repeatable tags re
   const duplicates = lintModel(indexWithDuplicates).filter(
     ({ rule }) => rule === "duplicate-singleton-tag",
   );
+
   expect(duplicates).toHaveLength(1);
   expect(duplicates[0]).toMatchObject({
     message: 'Block tag "@since" repeats singleton "@since".',
@@ -98,6 +104,7 @@ test("membership tags require the explicit restriction marker", () => {
  * @member panel, private
  */
 .tabs {}`);
+
   expect(canonical.records[0]?.entry.members).toEqual(["panel", "private"]);
   expect(
     lintModel(canonical).some(
@@ -132,6 +139,7 @@ test("configured tag order and since formats diagnose without changing the model
     undefined,
     ruleOptions,
   ).filter(({ rule }) => rule === "tag-order");
+
   expect(defaultOrderDiagnostics).toHaveLength(2);
   expect(defaultOrderDiagnostics.every(({ severity }) => severity === "warning")).toBe(true);
 
@@ -163,6 +171,7 @@ test("configured tag order and since formats diagnose without changing the model
     undefined,
     ruleOptions,
   );
+
   expect(suppressed.some(({ rule }) => rule === "tag-order" || rule === "since-format")).toBe(
     false,
   );
@@ -182,6 +191,7 @@ test("configured tag order and since formats diagnose without changing the model
     undefined,
     { tagOrder: ["remarks.compat", "remarks.usage"] },
   );
+
   expect(malformedOrderDiagnostics.map(({ rule }) => rule)).toEqual(["missing-prose-divider"]);
 });
 
@@ -192,6 +202,7 @@ test("legacy summary tags are diagnosed and don't change the record summary", ()
  */
 .button {}`);
   const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "unknown-block-tag");
+
   expect(sourceIndex.records[0]?.entry.summary).toBe("Header summary.");
   expect(diagnostics).toMatchObject([
     {
@@ -270,6 +281,7 @@ test("authoring grammar diagnostics report malformed, undivided, duplicate, and 
       "invalid-surface-subject",
     ].includes(rule),
   );
+
   expect(diagnostics.map(({ rule, span }) => [rule, span?.start.line])).toEqual([
     ["missing-prose-divider", 2],
     ["missing-prose-divider", 3],
@@ -284,10 +296,12 @@ test("authoring grammar diagnostics report malformed, undivided, duplicate, and 
     ["malformed-tag-header", 12],
     ["malformed-tag-header", 13],
   ]);
+
   const withUnknownKindDisabled = lintModel(
     sourceIndex,
     resolveRuleSeverities({ "unknown-remark-kind": "off" }),
   ).filter(({ rule }) => rule === "missing-prose-divider");
+
   expect(withUnknownKindDisabled.map(({ span }) => span?.start.line)).toEqual([2, 3, 6, 7]);
   expect(JSON.stringify(sourceIndex.records[0]?.entry)).toBe(entryBefore);
 });
@@ -303,6 +317,7 @@ test("annotation prose without a divider receives a missing-divider diagnostic",
     ({ tag, rule }) =>
       tag === "annotation" && (rule === "missing-prose-divider" || rule === "empty-prose"),
   );
+
   expect(diagnostics.map(({ rule, span }) => [rule, span?.start.line])).toEqual([
     ["missing-prose-divider", 2],
     ["missing-prose-divider", 3],
@@ -319,6 +334,7 @@ test("missing remark dividers take precedence over unknown kinds", () => {
   const diagnostics = lintModel(sourceIndex).filter(({ rule }) =>
     ["missing-prose-divider", "unknown-remark-kind"].includes(rule),
   );
+
   expect(diagnostics.map(({ rule, span }) => [rule, span?.start.line])).toEqual([
     ["missing-prose-divider", 3],
     ["unknown-remark-kind", 4],
@@ -335,6 +351,7 @@ test("invalid example headers are diagnosed without losing example bodies", () =
  */
 .card {}`);
   const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "malformed-tag-header");
+
   expect(diagnostics.map(({ span, tag }) => [span?.start.line, tag])).toEqual([
     [3, "example"],
     [4, "example"],
@@ -369,6 +386,7 @@ test("empty prose diagnostics respect their tag-scoped severities at tag boundar
     undefined,
     { remarks: { "empty-prose": "off" }, example: { "empty-prose": "error" } },
   ).filter(({ rule }) => rule === "empty-prose");
+
   expect(diagnostics).toMatchObject([{ tag: "example", severity: "error" }]);
 });
 
@@ -379,6 +397,7 @@ test("authored grammar and surface diagnostics retain their canonical tag withou
  */
 .button {}`);
   const diagnostics = lintModel(sourceIndex);
+
   expect(diagnostics.filter(({ rule }) => rule === "missing-prose-divider")).toMatchObject([
     { tag: "remarks" },
   ]);
@@ -392,6 +411,7 @@ test("reports prose before the first block tag with its source location", () => 
     "/**\r\n * Introductory text.\r\n * @component card - Card.\r\n */\r\n.card {}",
   );
   const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "unattached-prose");
+
   expect(diagnostics).toMatchObject([
     {
       span: { start: { line: 2, column: 4 }, end: { line: 2, column: 22 } },
@@ -430,6 +450,7 @@ test("modifier header metadata requires appropriate arguments and a deprecation 
 .button--b {}
 .button--c {}`);
   const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "invalid-inline-tag");
+
   expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([2, 3, 4]);
 });
 
@@ -439,6 +460,7 @@ test.each(["component", "utility", "declaration", "name"])(
     const invalid = createIndex(`/** @${kind} {@private} card - Internal. */
 .card {}`);
     const diagnostics = lintModel(invalid).filter(({ rule }) => rule === "invalid-inline-tag");
+
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0].message).toContain("must follow the record name");
     expect(diagnostics[0].span?.start.column).toBe(`/** @${kind} `.length + 1);
@@ -446,6 +468,7 @@ test.each(["component", "utility", "declaration", "name"])(
 
     const valid = createIndex(`/** @${kind} card {@private} - Internal. */
 .card {}`);
+
     expect(lintModel(valid).filter(({ rule }) => rule === "invalid-inline-tag")).toEqual([]);
     expect(valid.entries[0].visibility).toBe("internal");
   },
@@ -457,6 +480,7 @@ test("accepts private remarks with and without a kind", () => {
  * @remarks usage {@private} - Private usage.
  */
 .card {}`);
+
   expect(lintModel(privateIndex).filter(({ rule }) => rule === "invalid-inline-tag")).toEqual([]);
   expect(privateIndex.entries[0].prose?.filter((body) => body.tag === "remarks")).toMatchObject([
     { private: true, text: "Secret." },
@@ -476,6 +500,7 @@ test("unclosed modifier metadata retains its final argument character for diagno
   const diagnostics = lintModel(createIndex(source)).filter(
     ({ rule }) => rule === "invalid-inline-tag",
   );
+
   expect(diagnostics.map(({ message }) => message)).toContain(
     'Inline metadata "{@interaction}" doesn\'t accept an argument.',
   );
@@ -492,6 +517,7 @@ test("element profile metadata requires an identifier", () => {
  */
 .button {}`);
   const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "invalid-inline-tag");
+
   expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([2, 3]);
   expect(sourceIndex.records[0].entry.elements?.default.include).toEqual([
     "button",
@@ -506,6 +532,7 @@ test("an unclosed profile before an element reports only the malformed header", 
  */
 .button {}`);
   const diagnostics = lintModel(index);
+
   expect(diagnostics.filter(({ tag }) => tag === "element").map(({ rule }) => rule)).toEqual([
     "malformed-tag-header",
   ]);
@@ -522,6 +549,7 @@ test("reports invalid element selections without interpreting them as profiles",
   const diagnostics = lintModel(sourceIndex).filter(
     ({ rule }) => rule === "invalid-surface-subject",
   );
+
   expect(diagnostics).toMatchObject([
     { tag: "element", message: 'Invalid @element selection "compact: span".' },
   ]);
@@ -536,6 +564,7 @@ test("accepts CSS identifier escapes and reports invalid metadata values", () =>
  */
 .button {}`);
   const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "invalid-inline-tag");
+
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0].message).toContain('"1bad"');
 });
@@ -551,6 +580,7 @@ test("unsafe prose links are diagnosed with source ranges, excluding code", () =
   const diagnostics = lintModel(createIndex(source)).filter(
     ({ rule }) => rule === "unsafe-prose-link",
   );
+
   expect(diagnostics).toHaveLength(2);
   expect(
     diagnostics.map(({ span }) => {
@@ -570,6 +600,7 @@ test("unsafe link diagnostics follow effective prose mode", () => {
  * @component button - [literal](javascript:alert)
  */
 .button {}`;
+
   expect(
     lintModel(createIndex(source, { configuration })).filter(
       ({ rule }) => rule === "unsafe-prose-link",
@@ -594,6 +625,7 @@ test("unknown inline tags exclude registered tags and Markdown code", () => {
   const diagnostics = lintModel(createIndex(source, { configuration })).filter(
     ({ rule }) => rule === "unknown-inline-tag",
   );
+
   expect(diagnostics).toHaveLength(2);
   expect(diagnostics.map(({ message }) => message)).toEqual([
     'Unknown inline tag "{@typo}".',
@@ -640,6 +672,7 @@ test("custom inline metadata enforces configured parent scopes and argument pres
     { configuration },
   );
   const diagnostics = lintModel(metadataIndex).filter(({ rule }) => rule === "invalid-inline-tag");
+
   expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([4, 5, 6]);
   expect(lintModel(metadataIndex).filter(({ rule }) => rule === "malformed-tag-header")).toEqual(
     [],
@@ -666,6 +699,7 @@ test("tag-scoped severities override general rules for the matching authored tag
     undefined,
     { remarks: { "missing-prose-divider": "off" } },
   );
+
   expect(diagnostics.filter(({ rule }) => rule === "missing-prose-divider")).toMatchObject([
     {
       message: 'Prose on "@deprecated" must be preceded by "-" or "—".',
@@ -684,5 +718,6 @@ test("structured example bodies aren't mistaken for prose that needs a divider",
  */
 .card {}`);
   const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "missing-prose-divider");
+
   expect(diagnostics).toEqual([]);
 });

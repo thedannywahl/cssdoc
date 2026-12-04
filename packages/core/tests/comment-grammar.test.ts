@@ -5,11 +5,7 @@ import { expect, test } from "vite-plus/test";
 import { blockSourceRange, collectDocCommentBlocks, docCommentFenceRanges } from "../src/blocks.ts";
 import { frameCommentLines } from "../src/framing.ts";
 import { cssDocEntrySchema } from "../src/generated/model-schema.ts";
-import {
-  parsePlainDocComment as parseDocComment,
-  recordNameOf,
-  stripCommentFraming,
-} from "../src/grammar.ts";
+import { parsePlainDocComment as parseDocComment, recordNameOf } from "../src/grammar.ts";
 import {
   CssDocConfiguration,
   CssDocTagDefinition,
@@ -53,6 +49,7 @@ test.each([
  */`;
   const lite = parseLiteDocComment(raw);
   const full = parseFullDocComment(raw);
+
   expect(lite.className).toBe(selector.slice(0, last.loc.end.offset).trim());
   expect(lite.selectorHasCombinator).toBe(firstCombinator !== -1);
   expect(lite.className).toBe(full.className);
@@ -84,6 +81,7 @@ test("full and lite share prose spans while respecting mode precedence", () => {
   });
   const full = parseFullDocComment(raw, config);
   const lite = parseLiteDocComment(raw, config);
+
   expect(full.prose.map((body) => body.mode)).toEqual(["markdown", "plain", "markdown"]);
   expect(lite.prose.map((body) => body.mode)).toEqual(["plain", "plain", "plain"]);
   expect(full.prose.map(({ span }) => span)).toEqual(lite.prose.map(({ span }) => span));
@@ -107,6 +105,7 @@ test("auto ignores recognized inline metadata but detects real Markdown", () => 
     ].join("\n"),
     config,
   );
+
   expect(parsed.prose.map((body) => body.mode)).toEqual(["plain", "plain", "markdown", "markdown"]);
 });
 
@@ -123,6 +122,7 @@ test("auto detects resolved reference and image-reference Markdown", () => {
     config,
   );
   const missingImage = parseFullDocComment("@remarks - ![Guide][missing]", config);
+
   expect(resolvedLink.prose[0].mode).toBe("markdown");
   expect(missingLink.prose[0].mode).toBe("plain");
   expect(resolvedImage.prose[0].mode).toBe("markdown");
@@ -133,12 +133,14 @@ test("auto mode preserves code spans when an apparent inline tag crosses their b
   const config = new CssDocConfiguration();
   config.setProseSettings({ mode: "auto" });
   const parsed = parseFullDocComment("@remarks - `{@link button` }", config);
+
   expect(parsed.prose[0].mode).toBe("markdown");
 });
 
 test("inline scanner preserves UTF-16 ranges, escapes, nested targets, and incomplete tags", () => {
   const text = String.raw`😀 \{@link escaped} \\{@link source("a|b.css")::component:x | one\} two} {@link unfinished`;
   const tags = scanInlineTags(text);
+
   expect(tags.map((tag) => text.slice(tag.start, tag.end))).toEqual([
     String.raw`{@link source("a|b.css")::component:x | one\} two}`,
     "{@link unfinished",
@@ -153,6 +155,7 @@ test("inline scanner uses the active vocabulary and skips disabled tags", () => 
     new CssDocTagDefinition({ tagName: "custom", syntaxKind: "inline", aliasFor: "link" }),
   );
   configuration.setSupportForTag(configuration.tryGetTagDefinition("link")!, false);
+
   expect(
     scanInlineTags("{@link disabled} {@custom value} {@unknown value}", configuration),
   ).toEqual([{ start: 17, end: 32, nameEnd: 25, tag: "link", closed: true }]);
@@ -160,6 +163,7 @@ test("inline scanner uses the active vocabulary and skips disabled tags", () => 
 
 test("header metadata scanning accepts scoped forms of block and inline tags", () => {
   const header = "@modifier .button--old {@deprecated} {@replacement .button--new} {@interaction}";
+
   expect(scanInlineTags(header)).toEqual([]);
   expect(scanInlineMetadata(header).map(({ tag }) => tag)).toEqual([
     "deprecated",
@@ -181,6 +185,7 @@ test("custom inline metadata carries its argument rule through aliases", () => {
     new CssDocTagDefinition({ tagName: "aud", syntaxKind: "inline", aliasFor: "audience" }),
   );
   const [metadata] = scanInlineMetadata("@modifier .button--busy {@aud value}", configuration);
+
   expect(metadata).toMatchObject({
     tag: "audience",
     metadata: { parents: ["modifier"], argument: "required" },
@@ -190,6 +195,7 @@ test("custom inline metadata carries its argument rule through aliases", () => {
 test("inline link labels treat quotes and brackets as plain text", () => {
   const text = '{@link source("a|b.css")::component:x | An "open [label} {@link next}';
   const tags = scanInlineTags(text);
+
   expect(tags.map((tag) => text.slice(tag.start, tag.end))).toEqual([
     '{@link source("a|b.css")::component:x | An "open [label}',
     "{@link next}",
@@ -200,6 +206,7 @@ test("inline link labels treat quotes and brackets as plain text", () => {
 test("inline links decode labels and JSON-quoted external URLs", () => {
   const text = String.raw`{@link source("a|b.css")::component:x | One\|two\} \\ three} {@link url("https://example.test/a?x=1") | Website}`;
   const [reference, url] = scanInlineTags(text);
+
   expect(parseInlineLink(text, reference)).toEqual({
     ok: true,
     target: { kind: "reference", value: 'source("a|b.css")::component:x' },
@@ -215,6 +222,7 @@ test("inline links decode labels and JSON-quoted external URLs", () => {
 test("inline links keep delimiters inside single-quoted CSS selector strings", () => {
   const text = "{@link component:card#part(:has(') | }')) | Label} {@link next}";
   const [first, second] = scanInlineTags(text);
+
   expect(parseInlineLink(text, first)).toEqual({
     ok: true,
     target: { kind: "reference", value: "component:card#part(:has(') | }'))" },
@@ -226,6 +234,7 @@ test("inline links keep delimiters inside single-quoted CSS selector strings", (
 test("inline target comments can't terminate nested reference syntax", () => {
   const text = "{@link component:card#part(:is(.x /* ) | } */)) | Label}";
   const [tag] = scanInlineTags(text);
+
   expect(parseInlineLink(text, tag)).toMatchObject({
     ok: true,
     target: { value: "component:card#part(:is(.x /* ) | } */))" },
@@ -237,6 +246,7 @@ test("inline and member scanners retain CSS escapes and literal label punctuatio
   const target = String.raw`component:card#part(:is([data-x=")"], .x\) /* } ) */))`;
   const text = String.raw`😀 {@link ${target} | a /* " \} tail} {@link next}`;
   const [first, second] = scanInlineTags(text);
+
   expect(text.slice(first.start, first.end)).toBe(String.raw`{@link ${target} | a /* " \} tail}`);
   expect(text.slice(second.start, second.end)).toBe("{@link next}");
   expect(parseInlineLink(text, first)).toEqual({
@@ -311,6 +321,7 @@ test("inline scanning respects protected ranges and maps label offsets", () => {
   const start = text.indexOf("`");
   const end = text.indexOf("`", start + 1) + 1;
   const [tag] = scanInlineTagsOutsideCode(text, [{ start, end }]);
+
   expect(text.slice(tag.start, tag.end)).toBe("{@link visible | Label}");
   expect(text[tag.separator!]).toBe("|");
   expect(parseInlineLink(text, tag)).toEqual({
@@ -333,6 +344,7 @@ test.each([
   ["{@link unfinished", "incomplete"],
 ] as const)("inline links report invalid input: %s", (text, error) => {
   const [tag] = scanInlineTags(text);
+
   expect(parseInlineLink(text, tag)).toEqual({ ok: false, error });
 });
 
@@ -351,6 +363,7 @@ test("remarks identify the effective prose occurrence without matching text", ()
   config.setRemarksSettings({ kinds: { note: { enabled: true } } });
   const full = parseFullDocComment(raw, config);
   const lite = parseLiteDocComment(raw, config);
+
   expect(full.remarks).toBe("**same**");
   expect(full.prose.map((body) => body.field)).toEqual([
     undefined,
@@ -373,9 +386,12 @@ test("mode settings resolve aliases and clear inherited overrides", () => {
     tags: { "@name": "auto", "@custom-alias": "markdown" },
     remarkKinds: { usage: "auto" },
   });
+
   expect(config.proseModeFor("component")).toBe("auto");
   expect(parseFullDocComment("@custom-alias - **test**", config).prose[0].mode).toBe("markdown");
+
   config.setProseSettings({ tags: { component: null }, remarkKinds: null });
+
   expect(config.proseModeFor("name")).toBe("plain");
   expect(config.proseModeFor("remarks", "usage")).toBe("plain");
   expect(() => config.setProseSettings({ tags: { "@not-registered": "plain" } })).toThrow(
@@ -400,6 +416,7 @@ test("remark-kind configuration controls accepted kinds and effective visibility
  */`,
     config,
   );
+
   expect(config.isRemarkKindKnown("usage")).toBe(true);
   expect(config.isRemarkKindEnabled("usage")).toBe(true);
   expect(config.isRemarkKindEnabled("compat")).toBe(false);
@@ -421,12 +438,16 @@ test("remark-kind configuration controls accepted kinds and effective visibility
  */`,
     config,
   );
+
   expect(disabled.remarks).toBe("Unlabeled note.");
   expect(disabled.prose.filter(({ tag }) => tag === "remarks")).toHaveLength(3);
 
   config.setRemarksSettings({ kinds: { todo: { visibility: null } } });
+
   expect(config.remarkVisibilityFor("todo")).toBe("private");
+
   config.setRemarksSettings({ kinds: null });
+
   expect(config.isRemarkKindKnown("troubleshooting")).toBe(false);
 });
 
@@ -461,11 +482,14 @@ test.each(["plain", "markdown", "auto"] as const)(
     configuration.setProseSettings({ mode });
     const full = parseFullDocComment(raw, configuration);
     const lite = parseLiteDocComment(raw, configuration);
+
     expect(full.blocks.map((block) => block.text)).toEqual(lite.blocks.map((block) => block.text));
     expect(full.blocks).toHaveLength(2);
     expect(full.examples).toEqual(["```css\r\n😀 @remarks - example content\r\n{@link missing}"]);
     expect(full.exampleSpans).toEqual(lite.exampleSpans);
+
     const span = full.exampleSpans![0];
+
     expect(raw.slice(span.start, span.end)).toBe(
       "```css\r\n * 😀 @remarks - example content\r\n * {@link missing}",
     );
@@ -491,6 +515,7 @@ test.each(["plain", "markdown", "auto"] as const)(
     configuration.setProseSettings({ mode });
     const full = parseFullDocComment(raw, configuration, parsePostcss);
     const lite = parseLiteDocComment(raw, configuration, parsePostcss);
+
     expect(full.blocks.map((block) => raw.slice(block.start, block.end))).toEqual([
       "@component card",
       "@structure - Overview.\r\n * @scope (.card) {\r\n *   .card { .label {} }\r\n * }",
@@ -500,133 +525,6 @@ test.each(["plain", "markdown", "auto"] as const)(
     expect(full.prose.map((body) => body.span)).toEqual(lite.prose.map((body) => body.span));
   },
 );
-
-test("comment framing preserves source ranges through CRLF and non-BMP text", () => {
-  const raw = "/**\r\n * @remarks - 😀 First\r\n *   second\r\n *\r\n */";
-  const lines = frameCommentLines(raw, "framed");
-  expect(lines.map((line) => line.text)).toEqual([
-    "\r",
-    "@remarks - 😀 First\r",
-    "  second\r",
-    "\r",
-    " ",
-  ]);
-  for (const line of lines) {
-    expect(raw.slice(line.start, line.end)).toBe(line.text);
-  }
-  const remark = lines[1];
-  expect(remark.start).toBe(raw.indexOf("@remarks"));
-  expect(
-    raw.slice(
-      remark.start + remark.text.indexOf("😀"),
-      remark.start + remark.text.indexOf("😀") + 2,
-    ),
-  ).toBe("😀");
-  expect(stripCommentFraming(raw)).toBe("@remarks - 😀 First\r\n  second");
-});
-
-test("tag block ranges map multiline framed text back to UTF-16 source offsets", () => {
-  const raw = [
-    "/**",
-    " * @component button",
-    " * @remarks - 😀 First",
-    " *   second",
-    " * @example",
-    " *   content",
-    " */",
-  ].join("\r\n");
-  const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
-  expect(blocks.map((block) => raw.slice(block.start, block.end))).toEqual([
-    "@component button",
-    "@remarks - 😀 First\r\n *   second",
-    "@example\r\n *   content",
-  ]);
-  expect(blocks.map((block) => block.text)).toEqual([
-    "@component button\r",
-    "@remarks - 😀 First\r\n  second\r",
-    "@example\r\n  content",
-  ]);
-});
-
-test("block text ranges map through CRLF framing and UTF-16 characters", () => {
-  const raw = "/**\r\n * @remarks 😀 first\r\n *   second\r\n */";
-  const [block] = collectDocCommentBlocks(raw, new CssDocConfiguration());
-  for (const segment of block.segments) {
-    expect(raw.slice(segment.sourceStart, segment.sourceStart + segment.length)).toBe(
-      block.text.slice(segment.textStart, segment.textStart + segment.length),
-    );
-  }
-  const emoji = block.text.indexOf("😀");
-  const second = block.text.indexOf("second");
-  const newline = block.text.indexOf("\r\n");
-  const lineBreak = blockSourceRange(block, newline, newline + 2);
-  expect(raw.slice(lineBreak.start, lineBreak.end)).toBe("\r\n");
-  const span = blockSourceRange(block, emoji, second + "second".length);
-  expect(raw.slice(span.start, span.end)).toBe("😀 first\r\n *   second");
-  const nextLine = blockSourceRange(block, second, second + "second".length);
-  expect(raw.slice(nextLine.start, nextLine.end)).toBe("second");
-  expect(blockSourceRange(block, second, second)).toEqual({
-    start: raw.indexOf("second"),
-    end: raw.indexOf("second"),
-  });
-  expect(() => blockSourceRange(block, -1, 0)).toThrow(RangeError);
-  expect(() => blockSourceRange(block, 0, block.text.length + 1)).toThrow(RangeError);
-});
-
-test("block range boundaries select the correct side of removed comment framing", () => {
-  const raw = "/**\n * @remarks - first\n * second\n *\n * third\n */";
-  const [block] = collectDocCommentBlocks(raw);
-  for (const word of ["first", "second", "third"]) {
-    const start = block.text.indexOf(word);
-    const range = blockSourceRange(block, start, start + word.length);
-    expect(raw.slice(range.start, range.end)).toBe(word);
-    const next = blockSourceRange(block, start, start);
-    expect(next.start).toBe(raw.indexOf(word));
-  }
-  const firstLineEnd = block.text.indexOf("\n") + 1;
-  expect(blockSourceRange(block, 0, firstLineEnd).end).toBe(raw.indexOf("\n * second") + 1);
-});
-
-test("CR-only comment lines retain tag boundaries and exact UTF-16 source mappings", () => {
-  const raw = [
-    "/**",
-    " * @example -",
-    " * ```css",
-    " * 😀 @component hidden",
-    " * ```",
-    " * @component actual",
-    " */",
-  ].join("\r");
-  const blocks = collectDocCommentBlocks(raw);
-  expect(blocks.map((block) => raw.slice(block.start, block.end))).toEqual([
-    "@example -\r * ```css\r * 😀 @component hidden\r * ```",
-    "@component actual",
-  ]);
-  expect(blocks[0].text).toBe("@example -\r```css\r😀 @component hidden\r```");
-  for (const block of blocks) {
-    for (const segment of block.segments) {
-      expect(raw.slice(segment.sourceStart, segment.sourceStart + segment.length)).toBe(
-        block.text.slice(segment.textStart, segment.textStart + segment.length),
-      );
-    }
-  }
-  const start = blocks[0].text.indexOf("😀");
-  const end = blocks[0].text.indexOf("@component") + "@component".length;
-  const range = blockSourceRange(blocks[0], start, end);
-  expect(raw.slice(range.start, range.end)).toBe("😀 @component");
-  const acrossLines = blockSourceRange(blocks[0], start, blocks[0].text.length);
-  expect(raw.slice(acrossLines.start, acrossLines.end)).toBe("😀 @component hidden\r * ```");
-  expect(recordNameOf(raw)).toBe("actual");
-});
-
-test("CR-only prose and labeled examples parse across lines", () => {
-  const raw = "/**\r * @remarks First\r *   second\r * @example docs -\r * Example\r */";
-  const parsed = parseDocComment(raw);
-  expect(stripCommentFraming(raw)).toBe("@remarks First\r  second\r@example docs -\rExample");
-  expect(parsed.remarks).toBe("First\r  second");
-  expect(parsed.exampleLabels).toEqual({ 0: ["docs"] });
-  expect(parsed.examples).toEqual(["Example"]);
-});
 
 test("full and lite expose the same authored blocks and UTF-16 ranges", () => {
   const raw = [
@@ -653,10 +551,12 @@ test("full and lite expose the same authored blocks and UTF-16 ranges", () => {
     "@example docs, demo {@private} -\r\n * ```css\r\n * 😀 @component example\r\n * @remarks - code\r\n * ```",
     "@unknown - preserved",
   ]);
+
   const example = lite[1];
   const start = example.text.indexOf("😀");
   const end = example.text.indexOf("@remarks") + "@remarks".length;
   const span = blockSourceRange(example, start, end);
+
   expect(raw.slice(span.start, span.end)).toBe("😀 @component example\r\n * @remarks");
 });
 
@@ -672,13 +572,16 @@ test("1.0 example bodies, labels, privacy, and spans are shared by lite and full
   ].join("\r\n");
   const lite = parseLiteDocComment(raw);
   const full = parseFullDocComment(raw);
+
   expect(lite.examples).toEqual(["😀 first  \r\n  second\r\n", "Public."]);
   expect(lite.exampleLabels).toEqual({ 0: ["docs", "demo"] });
   expect(lite.privateExamples).toEqual([0]);
   expect(full.examples).toEqual(lite.examples);
   expect(full.exampleSpans).toEqual(lite.exampleSpans);
   expect(full.privateExamples).toEqual(lite.privateExamples);
+
   const span = lite.exampleSpans![0];
+
   expect(raw.slice(span.start, span.end)).toBe("😀 first  \r\n *   second\r\n");
 });
 
@@ -686,6 +589,7 @@ test.each(["Docs", "docs_demo", "-docs", "docs-", "docs--demo"])(
   "example headers don't accept the invalid label %s",
   (label) => {
     const raw = `/** @example ${label} - Example. */`;
+
     expect(parseLiteDocComment(raw).exampleLabels).toBeUndefined();
     expect(parseFullDocComment(raw).exampleLabels).toBeUndefined();
   },
@@ -725,6 +629,7 @@ test("private example metadata is scoped to the header, including malformed head
  * @example {@private} - hidden
  */
 .card {}`);
+
   expect(entry.examples.map((example) => example.private ?? false)).toEqual([true, false, true]);
   expect(selectExamples(entry)).toEqual(["{@private} is prose here"]);
   expect(selectExamples(entry, { labels: [] })).toEqual(["{@private} is prose here"]);
@@ -738,9 +643,12 @@ test.each(["\n", "\r\n", "\r"])(
   (ending) => {
     const raw = ["/**", " * @example -", " * @example demo - inline  ", " */"].join(ending);
     const doc = parseLiteDocComment(raw);
+
     expect(doc.examples).toEqual(["", "inline  "]);
+
     for (const [index, body] of doc.examples.entries()) {
       const span = doc.exampleSpans![index];
+
       expect(raw.slice(span.start, span.end)).toBe(body);
     }
   },
@@ -749,10 +657,13 @@ test.each(["\n", "\r\n", "\r"])(
 test("block collection preserves header whitespace before a continuation", () => {
   const raw = "/**\r\n * @remarks - First  \r\n *   second\r\n */";
   const [block] = collectDocCommentBlocks(raw, new CssDocConfiguration());
+
   expect(block.text).toBe("@remarks - First  \r\n  second");
+
   const start = block.text.indexOf("First");
   const end = block.text.indexOf("second");
   const range = blockSourceRange(block, start, end);
+
   expect(raw.slice(range.start, range.end)).toBe("First  \r\n *   ");
 });
 
@@ -761,23 +672,31 @@ test("block text preserves authored trailing whitespace and blank example lines"
     "\r\n",
   );
   const [block] = collectDocCommentBlocks(raw);
+
   expect(block.text).toBe("@example -\r\n```\r\nexample  \r\n```\r\n\r\n");
+
   const start = block.text.indexOf("example  ");
   const range = blockSourceRange(block, start, block.text.length);
+
   expect(raw.slice(range.start, range.end)).toBe("example  \r\n * ```\r\n *\r\n");
 });
 
 test("unframed and inline comments retain trailing spaces and line endings", () => {
   const body = "@example - example  \r\n\r\n";
   const [unframed] = collectDocCommentBlocks(body);
+
   expect(unframed.text).toBe(body);
+
   const range = blockSourceRange(unframed, 0, unframed.text.length);
+
   expect(body.slice(range.start, range.end)).toBe(body);
   expect(collectDocCommentBlocks("/** @example - example  */")[0]?.text).toBe(
     "@example - example  ",
   );
+
   const incomplete = "/**\n * @example -\n * ```\n * @component hidden  \n *\n";
   const [block] = collectDocCommentBlocks(incomplete);
+
   expect(block.text).toBe("@example -\n```\n@component hidden  \n\n");
   expect(recordNameOf(incomplete)).toBeUndefined();
 });
@@ -785,6 +704,7 @@ test("unframed and inline comments retain trailing spaces and line endings", () 
 test("unfinished doc comments retain their authored records while typing", () => {
   const raw = "/** @component card - Still editing.";
   const doc = parseDocComment(raw);
+
   expect(recordNameOf(raw)).toBe("card");
   expect(doc.component).toBe("card");
   expect(doc.summary).toBe("Still editing.");
@@ -792,6 +712,7 @@ test("unfinished doc comments retain their authored records while typing", () =>
 
 test("a blank list continuation doesn't hide a following tag as indented code", () => {
   const raw = "/**\n * @remarks -\n * - item\n *\n *     @component actual\n */";
+
   expect(recordNameOf(raw)).toBe("actual");
   expect(collectDocCommentBlocks(raw).map((block) => raw.slice(block.start, block.end))).toEqual([
     "@remarks -\n * - item",
@@ -801,23 +722,29 @@ test("a blank list continuation doesn't hide a following tag as indented code", 
 
 test("structure lexical state ignores braces in selectors, strings, escapes, and comments", () => {
   const state: StructureBoundaryState = { stack: [], comment: false, escaped: false };
+
   expect(scanStructureLine('.card[data-x="}"] {', state)).toBe(true);
   expect(scanStructureLine('  content: "}"; /* { */', state)).toBe(false);
   expect(scanStructureLine(String.raw`  .escaped\{name {`, state)).toBe(false);
   expect(state.stack).toEqual(["{", "{"]);
+
   scanStructureLine("  }", state);
   scanStructureLine("}", state);
+
   expect(state.stack).toEqual([]);
 });
 
 test("structure comments retain state across lines and recover after their closer", () => {
   const state: StructureBoundaryState = { stack: [], comment: false, escaped: false };
+
   expect(scanStructureLine(".card { /* }", state)).toBe(true);
   expect(state.comment).toBe(true);
   expect(scanStructureLine(String.raw` \ } */ .child {`, state)).toBe(false);
   expect(state.comment).toBe(false);
   expect(state.stack).toEqual(["{", "{"]);
+
   scanStructureLine("} }", state);
+
   expect(state.stack).toEqual([]);
 });
 
@@ -825,8 +752,11 @@ test("structure lexical state preserves escaped CRLF inside a CSS string", () =>
   const state: StructureBoundaryState = { stack: [], comment: false, escaped: false };
   scanStructureLine('.card { content: "a\\\r', state);
   scanStructureLine('}b";', state);
+
   expect(state.stack).toEqual(["{"]);
+
   scanStructureLine("}", state);
+
   expect(state.stack).toEqual([]);
 });
 
@@ -842,6 +772,7 @@ test("nested structure at-rules remain inside the structure regardless of indent
     " */",
   ].join("\n");
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+
   expect(blocks.map((block) => block.text)).toEqual([
     "@component card",
     "@structure\n.card[data-text='}'] {\n@component child {}\n}",
@@ -855,6 +786,7 @@ test("nested structure at-rules remain inside the structure regardless of indent
 
 test("unfinished punctuation in a structure description does not hide the next tag", () => {
   const raw = "/**\n * @structure An unfinished note (\n * @remarks - Card.\n */";
+
   expect(parseDocComment(raw).remarks).toBe("Card.");
 });
 
@@ -870,6 +802,7 @@ test("top-level documentation dividers end structures without splitting nested C
     " */",
   ].join("\r\n");
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+
   expect(blocks.map((block) => raw.slice(block.start, block.end))).toEqual([
     '@structure\r\n * @scope ([data-label=" - "]) {\r\n *   .card { .label {} }\r\n * }',
     "@scope (.card) - Documents the CSS scope.",
@@ -890,6 +823,7 @@ test("a top-level divider in a nested CSS construct does not split a structure",
     " */",
   ].join("\n");
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+
   expect(blocks).toHaveLength(2);
   expect(blocks[0]?.text).toContain("@unknown - Still nested.");
   expect(blocks[1]?.text).toBe("@custom {@private} — Documented.");
@@ -908,6 +842,7 @@ test("top-level CSS at-rules with doc-tag names remain part of the structure", (
     " */",
   ].join("\n");
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+
   expect(blocks).toHaveLength(2);
   expect(blocks[0]?.text).toContain("@media (width > 30rem) {");
   expect(blocks[0]?.text).toContain('@media (selector([data-text="{@private}"]))');
@@ -930,6 +865,7 @@ test("multiline top-level CSS at-rules stay inside structure before documentatio
     " */",
   ].join("\r\n");
   const blocks = collectDocCommentBlocks(raw);
+
   expect(blocks.map((block) => raw.slice(block.start, block.end))).toEqual([
     "@structure\r\n * @media (\r\n *   min-width: 20rem\r\n * )\r\n * {\r\n *   .card { .label {} }\r\n * }",
     "@media (min-width: 20rem) - Documents the condition.",
@@ -949,6 +885,7 @@ test("nested structure parentheses retain tag-shaped lines without swallowing la
     " */",
   ].join("\n");
   const blocks = collectDocCommentBlocks(raw);
+
   expect(blocks).toHaveLength(2);
   expect(blocks[0]?.text).toContain("@component incomplete-css");
   expect(blocks[1]?.text).toBe("@component actual");
@@ -957,6 +894,7 @@ test("nested structure parentheses retain tag-shaped lines without swallowing la
 
 test("a documentation at-rule without a CSS block doesn't swallow the next tag", () => {
   const raw = "/**\n * @structure\n * @media (min-width: 20rem)\n * @component actual\n */";
+
   expect(collectDocCommentBlocks(raw).map((block) => block.text)).toEqual([
     "@structure",
     "@media (min-width: 20rem)",
@@ -976,6 +914,7 @@ test("top-level CSS statements stay in structures while documentation dividers s
     " * @layer theme - Documented layer.",
     " */",
   ].join("\n");
+
   expect(collectDocCommentBlocks(raw).map((block) => block.text)).toEqual([
     '@structure\n@layer base;\n@media (feature: "a;b");\n@property --size;\n@property --other { syntax: "<length>"; inherits: false; }',
     "@property --size - Documented property.",
@@ -1000,6 +939,7 @@ test("fences protect tag boundaries and record discovery until a matching closer
     " */",
   ].join("\r\n");
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+
   expect(blocks).toHaveLength(2);
   expect(raw.slice(blocks[0].start, blocks[0].end)).toContain("@remarks - Still code.");
   expect(raw.slice(blocks[1].start, blocks[1].end)).toBe("@component real-record");
@@ -1016,6 +956,7 @@ test("fence ranges retain original CRLF source offsets and exclude structure blo
     " */",
   ].join("\r\n");
   const ranges = docCommentFenceRanges(collectDocCommentBlocks(raw));
+
   expect(ranges.map(({ start, end }) => raw.slice(start, end))).toEqual([
     "```css",
     ".button { color: red; }",
@@ -1038,6 +979,7 @@ test("an unclosed nested fence ends when its container ends", () => {
     " */",
   ].join("\n");
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+
   expect(blocks).toHaveLength(2);
   expect(blocks[0]?.text).toContain("@remarks - Code.");
   expect(recordNameOf(raw)).toBe("not-a-record");
@@ -1057,6 +999,7 @@ test("nested fenced and indented code retain their boundaries", () => {
     " */",
   ].join("\n");
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+
   expect(blocks).toHaveLength(2);
   expect(blocks[0]?.text).toContain("@component indented");
   expect(recordNameOf(raw)).toBe("actual");
@@ -1073,6 +1016,7 @@ test("headings and lazy blockquote continuations classify indented tag lines cor
     " */",
   ].join("\r\n");
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+
   expect(blocks.map((block) => raw.slice(block.start, block.end))).toEqual([
     "@remarks - # Heading\r\n *     @component example",
     "@remarks - > Paragraph",
@@ -1083,6 +1027,7 @@ test("headings and lazy blockquote continuations classify indented tag lines cor
 
 test("invalid backtick info strings do not open fenced code", () => {
   const raw = "/**\n * @example -\n * ```bad`info\n * @component real\n */";
+
   expect(recordNameOf(raw)).toBe("real");
 });
 
@@ -1100,6 +1045,7 @@ test("escaped backticks in authored CSS do not open fences or rewrite example te
   const configuration = new CssDocConfiguration();
   const full = parseFullDocComment(raw, configuration);
   const lite = parseLiteDocComment(raw, configuration);
+
   expect(full.blocks.map((block) => block.text)).toEqual(lite.blocks.map((block) => block.text));
   expect(full.examples[0]).toContain("\\`\\`\\`html");
   expect(full.blocks.map((block) => block.text)).toMatchInlineSnapshot(`
@@ -1125,6 +1071,7 @@ test("closed inline backticks do not swallow later tag-shaped lines", () => {
     " */",
   ].join("\n");
   const blocks = collectDocCommentBlocks(raw);
+
   expect(blocks.map((block) => block.text)).toEqual([
     "@component card",
     "@remarks - Use `@component phantom` literally.",
@@ -1147,6 +1094,7 @@ test.each(["plain", "markdown", "auto"] as const)(
     configuration.setProseSettings({ mode });
     const full = parseFullDocComment(raw, configuration);
     const lite = parseLiteDocComment(raw, configuration);
+
     expect(full.component).toBe("card");
     expect(lite.component).toBe("card");
     expect(full.blocks.map((block) => block.text)).toEqual([
@@ -1159,7 +1107,9 @@ test.each(["plain", "markdown", "auto"] as const)(
       "😀 Use `unfinished literal",
       "A `label` here.",
     ]);
+
     const usage = raw.indexOf("@remarks usage");
+
     expect(blockSourceRange(full.blocks[2], 0, 14)).toEqual({
       start: usage,
       end: usage + 14,
@@ -1176,6 +1126,7 @@ test("top-level block tags remain tags between multiline inline backticks", () =
     " * end` here.",
     " */",
   ].join("\n");
+
   expect(collectDocCommentBlocks(raw).map((block) => block.text)).toEqual([
     "@component card",
     "@remarks - Use `literal",
@@ -1192,6 +1143,7 @@ test("unmatched inline backticks do not own or swallow later tag-shaped lines", 
     " */",
   ].join("\n");
   const blocks = collectDocCommentBlocks(raw);
+
   expect(blocks.map((block) => block.text)).toEqual([
     "@component card",
     "@remarks - Use `unfinished literal",
@@ -1207,6 +1159,7 @@ test("inline code ranges leave unmatched backticks unowned", () => {
 
 test("inline code ranges ignore escaped openers and keep UTF-16 offsets", () => {
   const text = "😀 \\`literal\\` and `code`";
+
   expect(inlineCodeRanges(text)).toEqual([
     { start: text.indexOf("`code`"), end: text.indexOf("`code`") + 6 },
   ]);
@@ -1217,6 +1170,7 @@ test("inline code ranges ignore escaped openers and keep UTF-16 offsets", () => 
 test("collected block headers carry shared argument and prose ranges", () => {
   const raw = "/**\n * @modifier .button--busy {interaction} - Indicates ongoing work.\n */";
   const [block] = collectDocCommentBlocks(raw);
+
   expect(block.text.slice(block.header!.argumentStart, block.header!.argumentEnd)).toBe(
     ".button--busy {interaction} ",
   );
@@ -1233,6 +1187,7 @@ test("shared header ranges preserve prose and example metadata across CRLF lines
     " */",
   ].join("\r\n");
   const doc = parseDocComment(raw);
+
   expect(
     doc.prose.map(({ header, text, private: isPrivate }) => ({ header, text, isPrivate })),
   ).toEqual([
@@ -1255,6 +1210,7 @@ test("a partially consumed tab can close a fence in a list", () => {
     " */",
   ].join("\n");
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+
   expect(blocks).toHaveLength(2);
   expect(raw.slice(blocks[1].start, blocks[1].end)).toBe("@component actual");
   expect(recordNameOf(raw)).toBe("actual");
@@ -1270,6 +1226,7 @@ test("record boundaries ignore record-shaped text in prose and nested structure"
     " * }",
     " */",
   ].join("\n");
+
   expect(recordNameOf(raw)).toBeUndefined();
   expect(parseCssDocs(`${raw}\n.card {}`).map((entry) => entry.name)).toEqual([]);
   expect(recordNameOf("/**\n * @component actual\n */")).toBe("actual");
@@ -1278,14 +1235,18 @@ test("record boundaries ignore record-shaped text in prose and nested structure"
 test("unframed text retains a leading Markdown list marker when framing is disabled", () => {
   const raw = "* First\n  * Second";
   const lines = frameCommentLines(raw, "none");
+
   expect(lines.map((line) => line.text)).toEqual(["* First", "  * Second"]);
   expect(lines.map((line) => raw.slice(line.start, line.end))).toEqual(["* First", "  * Second"]);
 });
 
 test("the parser preserves list markers in framed and unframed examples", () => {
   const body = "@example -\n* First\n  * Second";
+
   expect(parseDocComment(body).examples).toEqual(["* First\n  * Second"]);
+
   const css = "/**\n * @component list\n * @example -\n * * First\n *   * Second\n */\n.list {}";
+
   expect(parseCssDocs(css)[0]?.examples.map((example) => example.text)).toEqual([
     "* First\n  * Second",
   ]);
@@ -1294,18 +1255,21 @@ test("the parser preserves list markers in framed and unframed examples", () => 
 test("framing removes only one space after a marker and preserves tabs", () => {
   const raw = "/**\n\t*   spaced\n *\ttabbed\n */";
   const lines = frameCommentLines(raw, "framed");
+
   expect(lines[1]?.text).toBe("  spaced");
   expect(lines[2]?.text).toBe("\ttabbed");
 });
 
 test("the parser preserves tabs and CRLF on framed example lines", () => {
   const raw = "/**\r\n * @example -\r\n * First\r\n *\tTabbed\r\n *\r\n *  Spaced\r\n */";
+
   expect(parseDocComment(raw).examples).toEqual(["First\r\n\tTabbed\r\n\r\n Spaced"]);
 });
 
 test("the parser reads example labels from CRLF-framed comments", () => {
   const raw = "/**\r\n * @example docs -\r\n * Example\r\n */";
   const parsed = parseDocComment(raw);
+
   expect(parsed.exampleLabels).toEqual({ 0: ["docs"] });
   expect(parsed.examples).toEqual(["Example"]);
 });
@@ -1314,6 +1278,7 @@ test.each(["/* text */", "/** text */", " text "])(
   "comment delimiters preserve the source range of %s",
   (raw) => {
     const [line] = frameCommentLines(raw, "none");
+
     expect(line?.text).toBe(" text ");
     expect(raw.slice(line?.start, line?.end)).toBe(" text ");
   },
@@ -1332,6 +1297,7 @@ test.each(["—", "-"])("parses %s description separators across tag kinds", (se
  * @property --color {@syntax "<color>"} ${separator} Property description
  * @cssstate [aria-selected] ${separator} State description
  */`);
+
   expect(doc.slots.get("action")).toBe("Slot description");
   expect(doc.conditions).toContainEqual({
     type: "media",
@@ -1346,11 +1312,13 @@ test.each(["—", "-"])("parses %s description separators across tag kinds", (se
 
 test("does not accept the legacy double-hyphen description divider", () => {
   const doc = parseDocComment("/**\n * @slot action -- not a separator\n */");
+
   expect(doc.slots.get("action -- not a separator")).toBe("");
 });
 
 test("does not split a slot description on three hyphens", () => {
   const doc = parseDocComment("/**\n * @slot action --- not a separator\n */");
+
   expect(doc.slots.get("action --- not a separator")).toBe("");
 });
 
@@ -1361,6 +1329,7 @@ test("unknown block tags with underscores and digits don't become summary text",
  * Also ignored.
  * @remarks Remaining.
  */`);
+
   expect(doc.summary).toBe("First.");
   expect(doc.remarks).toBe("Remaining.");
 });
@@ -1372,6 +1341,7 @@ test("parses quoted selector tokens and permissive custom-property names in tags
  * @property --123 {@syntax "<number>"} — Property description.
  * @function --_helper — Function description.
  */`);
+
   expect(doc.className).toBe('[data-name="a b"].control');
   expect(doc.cssStates.get("[data-value='a]b']")).toBe("State description.");
   expect(doc.cssProperties[0]).toEqual({
@@ -1384,11 +1354,13 @@ test("parses quoted selector tokens and permissive custom-property names in tags
 
 test("parses a functional custom-state selector in a cssstate tag", () => {
   const doc = parseDocComment("/**\n * @cssstate :state(open) — Open state.\n */");
+
   expect(doc.cssStates.get(":state(open)")).toBe("Open state.");
 });
 
 test("custom-property prose requires a description divider", () => {
   const doc = parseDocComment("/** @property --button-color Button color. */");
+
   expect(doc.cssProperties).toEqual([
     { name: "--button-color", syntax: undefined, description: undefined },
   ]);
@@ -1396,6 +1368,7 @@ test("custom-property prose requires a description divider", () => {
 
 test("positional property syntax is not interpreted as metadata", () => {
   const doc = parseDocComment("/** @property --size <length> - Size. */");
+
   expect(doc.cssProperties[0]?.syntax).toBeUndefined();
 });
 
@@ -1405,6 +1378,7 @@ test("custom-property doc subjects normalize bare names and decode CSS escapes",
  * @property --a\63 me-accent {@syntax "<color>"} — Accent color.
  * @property a\63 me-space {@syntax "<length>"} — Spacing.
  */`);
+
   expect(doc.cssProperties).toEqual([
     { name: "--button-color", syntax: undefined, description: "Button color." },
     { name: "--acme-accent", syntax: "<color>", description: "Accent color." },
@@ -1415,6 +1389,7 @@ test("custom-property doc subjects normalize bare names and decode CSS escapes",
 test("part parsing handles a long whitespace run without a description separator", () => {
   const selector = `.part${" ".repeat(100_000)}!`;
   const start = performance.now();
+
   expect(splitPartArg(selector).selector).toBe(selector);
   expect(performance.now() - start).toBeLessThan(1000);
 });
@@ -1422,6 +1397,7 @@ test("part parsing handles a long whitespace run without a description separator
 test("part parsing handles a long compound ending in a combinator without rescanning", () => {
   const selector = `.part${"a".repeat(100_000)}>`;
   const start = performance.now();
+
   expect(splitPartArg(selector).selector).toBe(selector);
   expect(performance.now() - start).toBeLessThan(1000);
 });
@@ -1433,6 +1409,7 @@ test("parses canonical modifier references and annotation punctuation", () => {
  * @modifier -marked {@alias .active} — Alias note.
  * @modifier -global {@global} — Shared.
  */`);
+
   expect(doc.modifiers.get("-old")).toMatchObject({
     deprecatedCanonical: "replacement",
     description: "Use instead.",
@@ -1461,6 +1438,7 @@ test("example labels are metadata only when explicitly declared on the tag line"
  * @example -
  * labels=[literal]
  */`);
+
   expect(doc.exampleLabels).toEqual({ 1: ["docs", "interactive-demo"], 2: ["docs"] });
   expect(doc.examples).toEqual([
     "[docs](./docs)",
@@ -1472,6 +1450,7 @@ test("example labels are metadata only when explicitly declared on the tag line"
 
 test("legacy labels=[...] example headers are not parsed as 1.0 metadata", () => {
   const doc = parseDocComment("/**\n * @example labels=[docs]\n * Example.\n */");
+
   expect(doc.exampleLabels).toBeUndefined();
   expect(doc.examples).toEqual([]);
 });

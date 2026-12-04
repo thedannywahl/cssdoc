@@ -51,6 +51,7 @@ function runRatchet(report, enforce = false, writeSummary = false) {
 
 test("enforces exact package boundaries and appends the report to the job summary", () => {
   const { result, summary } = runRatchet(packageReport(), true, true);
+
   expect(result.status).toBe(0);
   expect(result.stdout).toContain("All configured package floors are met.");
   expect(result.stdout).toContain("| packages/core | 85% | 85% | 70% | 70% | Pass |");
@@ -63,6 +64,7 @@ test("reports missing and below-floor metrics without blocking advisory runs", (
   report.packages["packages/index"].lines.pct = null;
   delete report.packages["packages/regex"];
   const { result } = runRatchet(report);
+
   expect(result.status).toBe(0);
   expect(result.stdout).toContain("3 package floors not met");
   expect(result.stdout).toContain("packages/regex is missing");

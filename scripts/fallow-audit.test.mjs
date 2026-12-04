@@ -33,7 +33,9 @@ function git(dir, ...args) {
     cwd: dir,
     encoding: "utf8",
   });
+
   expect(result.status).toBe(0);
+
   return result.stdout.trim();
 }
 
@@ -68,9 +70,12 @@ function audit(dir, ...args) {
 test("clean and docs-only PRs pass against the explicit target SHA", () => {
   const dir = fixture();
   const base = git(dir, "rev-parse", "HEAD");
+
   expect(audit(dir, "--base", base).status).toBe(0);
+
   writeFileSync(join(dir, "README.md"), "# Fixture\n\nDocumentation only.\n");
   const result = audit(dir, "--base", base);
+
   expect(result.status).toBe(0);
   expect(JSON.parse(result.stdout)).toMatchObject({
     kind: "audit",
@@ -83,12 +88,17 @@ test("clean and docs-only PRs pass against the explicit target SHA", () => {
 test("deleting the last import catches the untouched library in the full gate and audit", () => {
   const dir = fixture();
   const library = readFileSync(join(dir, "library.ts"), "utf8");
+
   expect(run(dir, "dead-code", "--fail-on-issues").status).toBe(0);
+
   writeFileSync(join(dir, "main.ts"), 'console.log("removed");');
   const full = run(dir, "dead-code", "--fail-on-issues");
+
   expect(full.status).toBe(1);
   expect(full.stdout).toContain("library.ts");
+
   const result = audit(dir, "--base", "HEAD");
+
   expect(JSON.parse(result.stdout).attribution.dead_code_introduced).toBeGreaterThan(0);
   expect(result.stdout).toContain("library.ts");
   expect(readFileSync(join(dir, "library.ts"), "utf8")).toBe(library);
@@ -98,10 +108,13 @@ test("the index audit ignores dirty and untracked source but sees a staged last-
   const dir = fixture();
   writeFileSync(join(dir, "main.ts"), 'console.log("removed");');
   writeFileSync(join(dir, "untracked.ts"), "export const untracked = 1;");
+
   expect(audit(dir, "--staged").status).toBe(0);
+
   git(dir, "add", "main.ts");
   writeFileSync(join(dir, "main.ts"), 'import { value } from "./library.ts"; console.log(value);');
   const result = JSON.parse(audit(dir, "--staged").stdout);
+
   expect(result.attribution.dead_code_introduced).toBeGreaterThan(0);
   expect(result.changed_files_count).toBe(1);
   expect(JSON.stringify(result.dead_code)).not.toContain("untracked.ts");
@@ -113,7 +126,9 @@ test.each(["health", "architecture", "dupes"])(
     const dir = fixture();
     const flags =
       command === "health" ? ["--complexity", "--min-severity", "moderate"] : ["--fail-on-issues"];
+
     expect(run(dir, command, ...flags).status).toBe(0);
+
     if (command === "health") {
       const branches = Array.from(
         { length: 21 },
@@ -146,6 +161,7 @@ test.each(["health", "architecture", "dupes"])(
       );
     }
     const failed = run(dir, command, ...flags);
+
     expect(failed.status).toBe(1);
   },
 );
@@ -162,8 +178,11 @@ test("the duplication gate detects a four-line clone below the former line floor
     join(dir, "main.ts"),
     `function clone(input: number) {\n${body} }\nconsole.log(clone(1));`,
   );
+
   expect(run(dir, "dupes", "--min-lines", "5", "--fail-on-issues").status).toBe(0);
+
   const failed = run(dir, "dupes", "--fail-on-issues");
+
   expect(failed.status).toBe(1);
   expect(JSON.parse(failed.stdout).stats.clone_groups).toBeGreaterThan(0);
 });
@@ -180,6 +199,7 @@ test.each([[[]], [["--advisory"]]])(
         encoding: "utf8",
       },
     );
+
     expect(result.status).toBe(2);
   },
 );
@@ -196,6 +216,7 @@ test("advisory mode keeps a real new error report without treating it as a tool 
       encoding: "utf8",
     },
   );
+
   expect(result.status).toBe(0);
   expect(result.stderr).toContain("pilot is advisory");
   expect(JSON.parse(readFileSync(join(dir, "report.json"), "utf8"))).toMatchObject({
@@ -210,6 +231,7 @@ test("the wrapper rejects conflicting base and staged options", () => {
     cwd: fixture(),
     encoding: "utf8",
   });
+
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain("A staged audit uses HEAD");
 });
@@ -222,6 +244,7 @@ test("the wrapper preserves a failing staged audit without advisory mode", () =>
     cwd: dir,
     encoding: "utf8",
   });
+
   expect(result.status).toBe(1);
   expect(result.stderr).not.toContain("pilot is advisory");
   expect(JSON.parse(result.stdout).verdict).toBe("fail");

@@ -19,8 +19,11 @@ test.each(["eslint", "stylelint"] as const)(
       sourceVersion: "0.20.x",
       path: "config.json",
     });
+
     expect(result.content).toBe(source);
+
     const issues = result.report.files[0]?.issues ?? [];
+
     expect(issues.map(({ reason }) => reason).join("\n")).toContain("ruleOptions.structureIgnore");
     expect(issues.map(({ reason }) => reason).join("\n")).toContain("modifierConvention");
   },
@@ -36,6 +39,7 @@ test("reports boolean host severities for manual migration", () => {
     path: ".stylelintrc.json",
   });
   const issue = result.report.files[0]?.issues[0];
+
   expect(issue?.reason).toContain("boolean severity");
   expect(result.content.slice(issue?.range?.start, issue?.range?.end)).toBe("false");
 });
@@ -85,7 +89,9 @@ test.each(["eslint", "stylelint"] as const)(
     expect(result.report.files[0]?.issues.slice(1).map((issue) => issue.code)).toEqual(
       host === "eslint" ? ["manual-integration-update"] : [],
     );
+
     const issue = result.report.files[0]?.issues[0];
+
     expect(result.content.slice(issue?.range?.start, issue?.range?.end)).toBe('"unknown-modifier"');
   },
 );
@@ -111,8 +117,11 @@ test.each(["eslint", "stylelint"] as const)(
       sourceVersion: "0.20.x",
       path: host === "eslint" ? "eslint.config.json" : ".stylelintrc.json",
     });
+
     expect(result.content).toBe(source);
+
     const issues = result.report.files[0]?.issues ?? [];
+
     expect(result.report.files[0]?.status).toBe("needs-review");
     expect(issues.some((issue) => issue.reason.includes('"summary"'))).toBe(true);
     expect(issues.some((issue) => issue.reason.includes('"record-summary-conflict"'))).toBe(true);
@@ -130,6 +139,7 @@ test("reports a removed summary-conflict host rule once", () => {
     sourceVersion: "0.20.x",
     path: ".stylelintrc.json",
   });
+
   expect(result.content).toBe(source);
   expect(
     result.report.files[0]?.issues.filter((issue) =>
@@ -145,6 +155,7 @@ test("reports dynamic host configs without changing their source", () => {
     sourceVersion: "0.20.x",
     path: "eslint.config.js",
   });
+
   expect(result.content).toBe(source);
   expect(result.report.files[0]).toMatchObject({
     status: "needs-review",
@@ -231,6 +242,7 @@ test("reports removed ESLint presets and wrapper references in static configs", 
     sourceVersion: "0.20.x",
     path: "eslint.config.json",
   });
+
   expect(result.report.files[0]?.issues.map((issue) => issue.code)).toEqual([
     "manual-integration-update",
     "manual-integration-update",

@@ -20,6 +20,7 @@ test("traverses typed, untyped, and variant references while rejecting malformed
     ],
   };
   const refs = structureCustomMediaRefs([entry]);
+
   expect(refs.map(({ record, recordKind, profile }) => ({ record, recordKind, profile }))).toEqual([
     { record: "nav", recordKind: "component", profile: "--wide" },
     { record: "menu", recordKind: "utility", profile: "--compact" },

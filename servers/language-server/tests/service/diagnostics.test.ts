@@ -16,10 +16,15 @@ test("reuses the embedded parser analysis for unchanged diagnostics", () => {
   try {
     service.diagnostics(source, "vue", path);
     const calls = parser.mock.calls.length;
+
     expect(calls).toBeGreaterThan(0);
+
     service.diagnostics(source, "vue", path);
+
     expect(parser).toHaveBeenCalledTimes(calls);
+
     service.diagnostics(source.replace(">A<", ">B<"), "vue", path);
+
     expect(parser).toHaveBeenCalledTimes(calls);
   } finally {
     parser.mockRestore();
@@ -31,6 +36,7 @@ test("reports a parser diagnostic for unsupported indented Sass documents", () =
   const source = "/** @component card - Card. */\n.card\n  color: red";
   const diagnostics = service.diagnostics(source, "sass", "/app/card.sass");
   const parserError = diagnostics.find(({ code }) => code === "cssdoc-parser");
+
   expect(parserError?.severity).toBe(1);
   expect(parserError?.message).toContain("Indented Sass syntax isn't supported");
   expect(
@@ -54,6 +60,7 @@ test("reports indented Sass in untitled and embedded documents", () => {
     const error = service
       .diagnostics(source, languageId, path)
       .find(({ code }) => code === "cssdoc-parser");
+
     expect(error?.message).toContain("Indented Sass syntax isn't supported");
   }
 });
@@ -65,6 +72,7 @@ test("reports an unclosed embedded comment at its original position", () => {
   const diagnostic = service
     .diagnostics(source, "vue", "/app/card.vue")
     .find(({ code }) => code === "cssdoc-parser");
+
   expect(diagnostic?.message).toContain("Unclosed comment");
   expect(diagnostic?.range.start).toEqual({ line: 1, character: '<style lang="scss">'.length });
 });
@@ -76,6 +84,7 @@ test("keeps unaffected embedded records available while reporting an unfinished 
   const path = "/app/card.vue";
   const position = (offset: number) => ({ line: 0, character: offset });
   const cache = new EmbeddedIndexCache(createIndex);
+
   expect(cache.index(source, path, "html", undefined).entries.map((entry) => entry.name)).toEqual([
     "good",
   ]);
@@ -98,6 +107,7 @@ test("keeps unaffected embedded records available while reporting an unfinished 
 
 test("uses untitled preprocessor language IDs for CSS diagnostics", () => {
   const service = new CssDocLanguageService(createIndex(""));
+
   expect(
     service
       .diagnostics("/** @component box */\n.box { .mixin(); }", "less")

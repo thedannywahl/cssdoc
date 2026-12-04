@@ -14,6 +14,7 @@ test("the button preview matches the Markdown build output", () => {
   try {
     buildCssApi({ css: readFileSync(source, "utf8"), sourceKey: "button.css", outDir });
     const markdown = readFileSync(join(outDir, "button.md"), "utf8");
+
     expect(loader.load()).toBe(markdown);
     expect(markdown).toContain("Triggers an action.");
     expect(markdown).toContain("--button-radius");

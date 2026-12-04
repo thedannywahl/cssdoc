@@ -14,6 +14,7 @@ test("reports invalid documented surfaces in nested records at their source", ()
     ({ rule, record, tag }) =>
       rule === "surface-not-found" && record === "card" && tag === "modifier",
   );
+
   expect(diagnostic?.span?.start.line).toBe(3);
 });
 
@@ -48,6 +49,7 @@ test("undocumented registered properties use the property surface scope", () => 
   const diagnostic = lintModel(index).find(
     (item) => item.rule === "undocumented-surface" && item.tag === "property",
   );
+
   expect(diagnostic?.message).toContain("--card-progress");
   expect(diagnostic?.fix?.edits[0].text).toContain("@property --card-progress");
   expect(
@@ -55,10 +57,12 @@ test("undocumented registered properties use the property surface scope", () => 
       property: { "undocumented-surface": "off" },
     }).some((item) => item.rule === "undocumented-surface" && item.tag === "property"),
   ).toBe(false);
+
   const authoredOnly = createIndex(`/** @component card
  * @property --card-color - A card color.
  */
 .card {}`);
+
   expect(
     lintModel(authoredOnly).some(
       (item) => item.rule === "undocumented-surface" && item.tag === "property",
@@ -83,6 +87,7 @@ test("authored CSS state subjects resolve against selectors and report invalid o
       },
     },
   );
+
   expect(lintModel(matched).filter((diagnostic) => diagnostic.tag === "cssstate")).toEqual([]);
 
   const unmatched = createIndex(`/** @component button
@@ -91,6 +96,7 @@ test("authored CSS state subjects resolve against selectors and report invalid o
  */
 .button {}`);
   const diagnostics = lintModel(unmatched).filter((diagnostic) => diagnostic.tag === "cssstate");
+
   expect(diagnostics.map((diagnostic) => diagnostic.rule)).toEqual([
     "surface-not-found",
     "invalid-surface-subject",

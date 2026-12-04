@@ -481,6 +481,15 @@ export const baseConfig: UserConfig = defineConfig({
       // These inverse rules both belong to style; choose the dedicated single-call matcher.
       "vitest/prefer-called-times": "off",
       "vitest/prefer-called-once": "warn",
+      // The combined spacing rule includes all seven rules below; don't report every gap twice.
+      "vitest/padding-around-all": "warn",
+      "vitest/padding-around-after-all-blocks": "off",
+      "vitest/padding-around-after-each-blocks": "off",
+      "vitest/padding-around-before-all-blocks": "off",
+      "vitest/padding-around-before-each-blocks": "off",
+      "vitest/padding-around-describe-blocks": "off",
+      "vitest/padding-around-expect-groups": "off",
+      "vitest/padding-around-test-blocks": "off",
       "vitest/consistent-test-it": ["warn", { fn: "test", withinDescribe: "test" }],
       // Feature and grammar titles needn't mirror a function name or use one capitalization.
       "vitest/prefer-lowercase-title": "off",

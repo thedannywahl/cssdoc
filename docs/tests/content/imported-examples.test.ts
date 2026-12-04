@@ -39,8 +39,11 @@ test.each([...globSync("examples/documentation/**/*.{json,jsonc}", { cwd: reposi
     const value: unknown = parse(readFileSync(join(repository, file), "utf8"), errors, {
       allowTrailingComma: true,
     });
+
     expect(errors).toEqual([]);
+
     const isConfig = value !== null && typeof value === "object" && "configVersion" in value;
+
     expect(!isConfig || validate(value)).toBe(true);
   },
 );
@@ -60,17 +63,21 @@ test("the imported first-run and Markdown scripts produce the documented result"
       join(directory, "button.css"),
       readFileSync(join(repository, "examples/getting-started/button.css")),
     );
+
     expect(run("examples/documentation/guide-getting-started/parse-it.mjs.txt")).toContain(
       "button .button",
     );
+
     writeFileSync(
       join(directory, "button.css"),
       readFileSync(join(repository, "examples/button/button.css")),
     );
     run("examples/documentation/guide-publish-emitters/write-a-build-script.mjs.txt");
+
     expect(readFileSync(join(directory, "generated/css/button.md"), "utf8")).toContain(
       "--button-radius",
     );
+
     mkdirSync(join(directory, "src"));
     writeFileSync(join(directory, "src/button.css"), readFileSync(join(directory, "button.css")));
     writeFileSync(
@@ -80,6 +87,7 @@ test("the imported first-run and Markdown scripts produce the documented result"
       ),
     );
     run("examples/documentation/guide-publish-emitters/build-a-project-2.mjs.txt");
+
     expect(readFileSync(join(directory, "generated/css/css-sidebar.json"), "utf8")).toContain(
       "button",
     );
@@ -94,10 +102,14 @@ test("other output surfaces and generators accept the documented keyed source or
     const css = readFileSync(join(repository, "examples/x-toggle/toggle.css"), "utf8");
     const index = createIndex(css);
     writeCem({ index, outFile: join(directory, "custom-elements.json") });
+
     expect(readFileSync(join(directory, "custom-elements.json"), "utf8")).toContain('"label"');
+
     writeDtcg({ index, outFile: join(directory, "tokens.json") });
     const custom = writeVscodeCustomData({ index, outDir: directory });
+
     expect(JSON.parse(readFileSync(custom.cssPath, "utf8"))).toMatchObject({ version: 1.1 });
+
     symlinkSync(join(repository, "docs/node_modules"), join(directory, "node_modules"), "dir");
     writeFileSync(join(directory, "toggle.css"), css);
     writeFileSync(
@@ -110,7 +122,9 @@ test("other output surfaces and generators accept the documented keyed source or
       ),
     );
     execFileSync(process.execPath, ["export-manifest.mjs"], { cwd: directory });
+
     expect(readFileSync(join(directory, "custom-elements.json"), "utf8")).toContain('"label"');
+
     const input = { css, sourceKey: "toggle.css", outDir: directory };
     buildHtml(input);
     const json = writeJson({ ...input, perRecord: true, schema: true });
@@ -118,9 +132,12 @@ test("other output surfaces and generators accept the documented keyed source or
       JSON.parse(readFileSync(json.recordPaths[0], "utf8")),
     );
     if (model instanceof ArkErrors) throw new TypeError(model.summary);
+
     expect(model.entries).toHaveLength(1);
     expect(model.modelSchemaVersion).toMatch(/^1\.0\.0-preview\.\d+$/u);
+
     writeLlms({ css, sourceKey: "toggle.css", outFile: join(directory, "llms.txt") });
+
     expect(readFileSync(join(directory, "llms.txt"), "utf8")).toContain("x-toggle");
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -137,6 +154,7 @@ test.each([...globSync("examples/documentation/**/*.{ts,tsx,mjs}.txt", { cwd: re
       reportDiagnostics: true,
       compilerOptions: { target: ts.ScriptTarget.ESNext, jsx: ts.JsxEmit.Preserve, allowJs: true },
     });
+
     expect(
       result.diagnostics?.filter(
         (diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error,
@@ -151,6 +169,7 @@ test.each([...globSync("examples/documentation/**/*.vue.txt", { cwd: repository 
     const entries = parseCssDocsFromSource(readFileSync(join(repository, file), "utf8"), {
       filename: "example.vue",
     });
+
     expect(entries.length).toBeGreaterThan(0);
   },
 );

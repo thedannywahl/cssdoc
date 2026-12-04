@@ -31,6 +31,7 @@ test("loads a BOM-prefixed JSONC config", () => {
   try {
     writeFileSync(file, '\uFEFF{ "configVersion": 1, // comment\n "sources": ["*.css"] }');
     const config = CssDocConfigFile.loadFile(file);
+
     expect(config.hasErrors).toBe(false);
     expect(config.sources).toEqual(["*.css"]);
   } finally {
@@ -45,14 +46,23 @@ test("source globs replace inherited lists and null restores discovery", () => {
     write("base.json", { sources: ["src/**/*.css"] });
     write("cssdoc.json", { extends: ["./base.json"] });
     const config = () => CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(config().sources).toEqual(["src/**/*.css"]);
+
     write("cssdoc.json", { extends: ["./base.json"], sources: ["styles/**/*.scss"] });
+
     expect(config().sources).toEqual(["styles/**/*.scss"]);
+
     write("cssdoc.json", { extends: ["./base.json"], sources: [] });
+
     expect(config().sources).toEqual([]);
+
     write("cssdoc.json", { extends: ["./base.json"], sources: null });
+
     expect(config().sources).toBeUndefined();
+
     write("cssdoc.json", { sources: [""] });
+
     expect(config().hasErrors).toBe(true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -64,15 +74,20 @@ test("validates explicitly assigned provider identities", () => {
   const file = join(dir, "cssdoc.json");
   try {
     writeConfigFile(file, { providers: [{ id: "design-system", path: "./model.json" }] });
+
     expect(CssDocConfigFile.loadFile(file).hasErrors).toBe(false);
+
     writeConfigFile(file, { providers: [{ id: "Bad_ID", path: "./model.json" }] });
+
     expect(CssDocConfigFile.loadFile(file).getErrorSummary()).toContain("/providers/0/id");
+
     writeConfigFile(file, {
       providers: [
         { id: "design-system", path: "./first.json" },
         { id: "design-system", path: "./second.json" },
       ],
     });
+
     expect(CssDocConfigFile.loadFile(file).getErrorSummary()).toContain(
       'Duplicate provider ID "design-system"',
     );
@@ -93,14 +108,19 @@ test("prose settings inherit, reset, and report unknown tags during loading", ()
       prose: { tags: { "@name": null }, remarkKinds: { usage: null } },
     });
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(config.hasErrors).toBe(false);
     expect(config.toConfiguration().proseModeFor("@component")).toBe("plain");
     expect(config.toConfiguration().proseModeFor("@remarks", "usage")).toBe("plain");
+
     write("cssdoc.json", { prose: { tags: { "@unknown": "plain" } } });
     const invalid = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(invalid.getErrorSummary()).toContain("Unknown prose block tag");
     expect(invalid.toConfiguration().proseModeFor("@part")).toBe("markdown");
+
     write("cssdoc.json", { prose: { mode: "other" } });
+
     expect(CssDocConfigFile.loadFile(join(dir, "cssdoc.json")).hasErrors).toBe(true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -124,8 +144,11 @@ test("remark-kind policies inherit and reset through config layers", () => {
       remarks: { kinds: { todo: { visibility: null } } },
     });
     const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
     expect(config.getErrorSummary()).toBe("");
+
     const configuration = config.toConfiguration();
+
     expect(configuration.remarkVisibilityFor("todo")).toBe("private");
     expect(configuration.isRemarkKindEnabled("troubleshooting")).toBe(true);
     expect(configuration.remarkVisibilityFor("troubleshooting")).toBe("private");
@@ -135,10 +158,12 @@ test("remark-kind policies inherit and reset through config layers", () => {
       remarks: { kinds: { troubleshooting: null } },
     });
     const resetKind = CssDocConfigFile.loadFile(join(dir, "cssdoc.json")).toConfiguration();
+
     expect(resetKind.isRemarkKindKnown("troubleshooting")).toBe(false);
 
     write("cssdoc.json", { extends: ["./base.json"], remarks: null });
     const resetAll = CssDocConfigFile.loadFile(join(dir, "cssdoc.json")).toConfiguration();
+
     expect(resetAll.remarkVisibilityFor("todo")).toBe("private");
     expect(resetAll.isRemarkKindKnown("troubleshooting")).toBe(false);
   } finally {
@@ -163,13 +188,17 @@ test("example filters inherit by surface and select without changing the model",
     render: { exampleFilters: { markdown: { labels: ["docs"] }, hover: null } },
   });
   const file = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
   expect(file.messages).toEqual([]);
   expect(file.hasErrors).toBe(false);
+
   const filters = file.render.exampleFilters;
+
   expect(filters).toEqual({
     markdown: { labels: ["docs"] },
     html: { labels: ["demo"] },
   });
+
   const entry = {
     examples: [
       { text: "Unlabeled" },
@@ -180,27 +209,33 @@ test("example filters inherit by surface and select without changing the model",
   };
   const selectConfiguredExamples = (filter: NonNullable<typeof filters>["markdown"]) =>
     selectExamples(entry, filter === "all" ? undefined : filter);
+
   expect(selectConfiguredExamples(filters?.markdown)).toEqual(["Unlabeled", "Shared"]);
   expect(selectConfiguredExamples(filters?.html)).toEqual(["Unlabeled", "Shared", "Demo"]);
   expect(selectConfiguredExamples(filters?.hover)).toEqual(entry.examples.map(({ text }) => text));
   expect(selectExamples(entry, { labels: [], includeUnlabeled: false })).toEqual([]);
 
   write("cssdoc.json", { render: { exampleFilters: { hover: { labels: ["INVALID"] } } } });
+
   expect(CssDocConfigFile.loadFile(join(dir, "cssdoc.json")).hasErrors).toBe(true);
 });
 
 test("loadFile applies tagDefinitions, extends, and supportForTags to a configuration", () => {
   const configFile = CssDocConfigFile.loadFile(fixture("cssdoc.json"));
+
   expect(configFile.fileNotFound).toBe(false);
   expect(configFile.hasErrors).toBe(false);
 
   const configuration = configFile.toConfiguration();
+
   // From extends (base.cssdoc.json):
   expect(configuration.tryGetTagDefinition("@fixture-token")?.syntaxKind).toBe("block");
   // From this file:
   expect(configuration.tryGetTagDefinition("@pattern")?.recordKind).toBe("component");
+
   // supportForTags disabled a standard tag:
   const since = configuration.tryGetTagDefinition("@since")!;
+
   expect(configuration.isTagSupported(since)).toBe(false);
 });
 
@@ -211,22 +246,26 @@ test("the resulting configuration drives parseCssDocs (custom tag captured, cust
     `/**\n * @component chip\n * @fixture-token --chip-bg\n */\n.chip { color: red; }`,
     { configuration },
   );
+
   expect(chip[0].customBlocks).toEqual({ "fixture-token": ["--chip-bg"] });
 
   const [card] = parseCssDocs(`/**\n * @pattern card\n */\n.card { display: block; }`, {
     configuration,
   });
+
   expect(card?.name).toBe("card");
 });
 
 test("loadForFolder finds the nearest cssdoc.json", () => {
   const configFile = CssDocConfigFile.loadForFolder(fixturesDir);
+
   expect(configFile.fileNotFound).toBe(false);
   expect(configFile.filePath).toBe(fixture("cssdoc.json"));
 });
 
 test("loads a cssdoc.jsonc with comments and a trailing comma", () => {
   const configFile = CssDocConfigFile.loadFile(fixture("comments.cssdoc.jsonc"));
+
   expect(configFile.fileNotFound).toBe(false);
   expect(configFile.hasErrors).toBe(false);
   expect(configFile.modifierConvention).toBe("rscss");
@@ -235,10 +274,13 @@ test("loads a cssdoc.jsonc with comments and a trailing comma", () => {
 
 test("an invalid cssdoc.json reports schema errors instead of throwing", () => {
   const configFile = CssDocConfigFile.loadFile(fixture("invalid.cssdoc.json"));
+
   expect(configFile.hasErrors).toBe(true);
   expect(configFile.getErrorSummary()).toContain("Schema error");
+
   // Applying it is still safe (no throw); the invalid tag simply isn't registered.
   const configuration = configFile.toConfiguration();
+
   expect(configuration.tryGetTagDefinition("@bad")).toBeUndefined();
 });
 
@@ -248,20 +290,24 @@ test("a removed record kind fails configuration validation", () => {
   writeConfigFile(file, {
     tagDefinitions: [{ tagName: "@pattern", syntaxKind: "record", recordKind: "layout" }],
   });
+
   expect(CssDocConfigFile.loadFile(file).hasErrors).toBe(true);
 });
 
 test("a missing file yields fileNotFound, not an error", () => {
   const configFile = CssDocConfigFile.loadForFolder("/nonexistent-folder-xyz");
+
   expect(configFile.fileNotFound).toBe(true);
   expect(configFile.hasErrors).toBe(false);
 });
 
 test("modifierConvention and rules load onto the configuration and config file", () => {
   const configFile = CssDocConfigFile.loadFile(fixture("convention.cssdoc.json"));
+
   expect(configFile.hasErrors).toBe(false);
 
   const configuration = configFile.toConfiguration();
+
   expect(configuration.modifierConvention.structure).toBe("chained");
   expect(configuration.modifierConvention.separator).toBe("-");
   expect(configFile.ruleSeverities["unknown-modifier"]).toBe("off");
@@ -274,6 +320,7 @@ test("modifierConvention and rules load onto the configuration and config file",
   const [button] = parseCssDocs(`/**\n * @component button\n */\n.button {}\n.button.-color-x {}`, {
     configuration,
   });
+
   expect(button.modifiers.map((m) => m.name)).toEqual(["-color-x"]);
 });
 
@@ -300,6 +347,7 @@ test("globalPrecedence inherits explicit values before applying its default", ()
       ["restore.json", "global"],
     ] as const) {
       const config = CssDocConfigFile.loadFile(join(dir, file));
+
       expect(config.hasErrors).toBe(false);
       expect(config.globalPrecedence).toBe(expected);
       expect(config.toConfiguration().globalPrecedence).toBe(expected);
@@ -319,6 +367,7 @@ test("rule overrides apply to matching files in declaration order", () => {
     ],
   });
   const configFile = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
   expect(configFile.hasErrors).toBe(false);
   expect(configFile.ruleSeveritiesForFile(join(dir, "src/a.css"))["missing-summary"]).toBe("error");
   expect(configFile.ruleSeveritiesForFile(join(dir, "docs/a.css"))["missing-summary"]).toBe("off");
@@ -335,12 +384,17 @@ test("all registered rules are accepted globally and in file overrides", () => {
   try {
     writeConfigFile(file, { rules, overrides: [{ files: "*.css", rules: overrides }] });
     const config = CssDocConfigFile.loadFile(file);
+
     expect(config.messages).toEqual([]);
     expect(config.ruleSeverities).toEqual(rules);
     expect(config.ruleSeveritiesForFile(join(dir, "card.css"))).toEqual(overrides);
+
     writeConfigFile(file, { rules: { "not-a-rule": "warn" } });
+
     expect(CssDocConfigFile.loadFile(file).hasErrors).toBe(true);
+
     writeConfigFile(file, { overrides: [{ files: "*.css", rules: { "not-a-rule": "warn" } }] });
+
     expect(CssDocConfigFile.loadFile(file).hasErrors).toBe(true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -361,6 +415,7 @@ test("inherited rule overrides stay relative to the file that authored them", ()
     overrides: [{ files: "local/*.css", rules: { "missing-summary": "warn" } }],
   });
   const configFile = CssDocConfigFile.loadFile(join(dir, "app", "cssdoc.json"));
+
   expect(configFile.hasErrors).toBe(false);
   expect(
     configFile.ruleSeveritiesForFile(join(dir, "base", "legacy", "a.css"))["undocumented-surface"],
@@ -375,6 +430,7 @@ test("inherited rule overrides stay relative to the file that authored them", ()
 
 test("unknown rule keys are rejected by schema validation", () => {
   const configFile = CssDocConfigFile.loadFile(fixture("invalid-rules.cssdoc.json"));
+
   expect(configFile.hasErrors).toBe(true);
   expect(configFile.getErrorSummary()).toContain(
     'Schema error at /rules: must NOT have additional properties: "unknown-rule"',
@@ -387,6 +443,7 @@ test("unknown override rule keys are rejected by schema validation", () => {
     overrides: [{ files: "*.css", rules: { nope: "off" } }],
   });
   const configFile = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
   expect(configFile.hasErrors).toBe(true);
   expect(configFile.getErrorSummary()).toContain(
     'Schema error at /overrides/0/rules: must NOT have additional properties: "nope"',
@@ -395,6 +452,7 @@ test("unknown override rule keys are rejected by schema validation", () => {
 
 test("an invalid modifierConvention value is a collected schema error", () => {
   const configFile = CssDocConfigFile.loadFile(fixture("invalid-convention.cssdoc.json"));
+
   expect(configFile.hasErrors).toBe(true);
   expect(configFile.getErrorSummary()).toContain("Schema error");
 });
@@ -412,6 +470,7 @@ test("providers is this file's own, not inherited via extends", () => {
   writeConfigFile(join(dir, "base.json"), { providers: [{ path: "./x.json" }] });
   writeConfigFile(join(dir, "cssdoc.json"), { extends: ["./base.json"] });
   const cf = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+
   expect(cf.providers).toEqual([]);
 });
 
@@ -444,6 +503,7 @@ test("resolveProviders loads a .css provider (its own convention) and a .json mo
   const { entries, href, messages } = resolveProviders(
     CssDocConfigFile.loadFile(join(dir, "cssdoc.json")),
   );
+
   expect(messages).toEqual([]);
   expect(entries.map((e) => e.name).sort()).toEqual(["chip", "widget"]);
   // The .css provider parsed with ITS convention (rscss), not the consumer's bem.
@@ -494,6 +554,7 @@ test("resolveProviders validates complete models before prefix rewriting", () =>
       ],
     });
     const result = resolveProviders(CssDocConfigFile.loadFile(configPath));
+
     expect(result.messages).toEqual([]);
     expect(result.entries).toEqual([{ ...entry, className: ".vendor-widget" }]);
     expect(result.href("vendor-widget")).toBe("/vendor/widget.md");
@@ -542,6 +603,7 @@ test.each([
       ],
     });
     const result = resolveProviders(CssDocConfigFile.loadFile(configPath));
+
     expect(result.entries).toEqual(healthy);
     expect(result.messages).toHaveLength(1);
     expect(result.messages[0]).toContain('Cannot load provider "');
@@ -564,6 +626,7 @@ test.each([null, { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries: nul
       const configPath = join(dir, "cssdoc.json");
       writeConfigFile(configPath, { providers: [{ path: "./model.json" }] });
       const result = resolveProviders(CssDocConfigFile.loadFile(configPath));
+
       expect(result.entries).toEqual([]);
       expect(result.messages).toHaveLength(1);
       expect(result.messages[0]).toContain("Cannot load provider");
@@ -635,6 +698,7 @@ test("resolveProviders reports an unresolvable provider without throwing", () =>
   const { entries, messages } = resolveProviders(
     CssDocConfigFile.loadFile(join(dir, "cssdoc.json")),
   );
+
   expect(entries).toEqual([]);
   expect(messages[0]).toContain("missing.json");
 });
@@ -653,6 +717,7 @@ test("resolveProviders reports invalid configuration governing a provider styles
     );
     writeFileSync(join(dir, "provider", "components.css"), ".button { color: red; }");
     const result = resolveProviders(CssDocConfigFile.loadFile(join(dir, "cssdoc.json")));
+
     expect(result.entries).toEqual([]);
     expect(result.messages.join("\n")).toContain('additional properties: "unknown-rule"');
     expect(result.messages.join("\n")).toContain("components.css");
@@ -680,6 +745,7 @@ test("resolveProviders expands stylesheet globs and reports unmatched patterns",
       }),
     );
     const result = resolveProviders(CssDocConfigFile.loadFile(configPath));
+
     expect(result.entries.map((entry) => entry.name)).toEqual(["alpha", "beta"]);
     expect(result.messages).toEqual(['Provider "./missing/*.css": glob pattern matched no files']);
   } finally {
@@ -726,6 +792,7 @@ test("resolveProviders' prefix rewrite is verbatim — no separator assumed or a
 
   // Modifiers and custom properties are untouched — only the base `className` is rewritten.
   const rewritten = resolve({ from: "vendor-", to: "acme-" }).entries[0];
+
   expect(rewritten.modifiers.map((m) => m.name)).toContain("-color-danger");
   expect(rewritten.cssPropertiesConsumed.map((t) => t.name)).toContain("--vendor-alert-color");
 });

@@ -10,6 +10,7 @@ import { renderLlms, writeLlms } from "../src/index.ts";
 
 test("renders a bare deprecation notice", () => {
   const entries = parseCssDocs("/** @component card\n * @deprecated\n */ .card {}");
+
   expect(renderLlms(entries)).toContain("\nDeprecated\n");
 });
 
@@ -46,6 +47,7 @@ test("renders public structured links in record deprecation guidance", () => {
 /** @component other */ .other {}
 /** @component secret {@private} */ .secret {}`);
   const output = renderLlms(index.entries);
+
   expect(output).toContain("Use [Other](./other.md); ask Hidden.");
   expect(output).not.toContain("component:secret");
 });
@@ -64,6 +66,7 @@ test("renders public summary links with configured digest destinations", () => {
     baseHref: "/docs/",
     destinations: { other: "widgets/other" },
   });
+
   expect(out).toContain("😀 See [Other](/docs/widgets/other.md) and Hidden.");
   expect(out).not.toContain("component:secret");
 });
@@ -77,6 +80,7 @@ test("renders structured links in digest member descriptions", () => {
 .card__icon {}
 /** @component other */ .other {}`);
   const digest = renderLlms(index.entries);
+
   expect(digest).toContain("[Other](./other.md)");
   expect(digest).toContain("[Icon guide](./other.md)");
 });
@@ -88,6 +92,7 @@ test("includes declared custom-property descriptions and their links", () => {
 @property --card-size { syntax: "<length>"; inherits: false; initial-value: 0px; }
 /** @component other */ .other {}`);
   const output = renderLlms(entries);
+
   expect(output).toContain("`--card-size` &lt;length> (See [sizing](./other.md).)");
 });
 
@@ -101,6 +106,7 @@ test("retains modifier descriptions and links alongside relationship markers", (
 .card--alt {}
 .card--new {}`);
   const digest = renderLlms([entry]);
+
   expect(digest).toContain("deprecated → `.card--new`");
   expect(digest).toContain("See [guide](https://example.com).");
   expect(digest).toContain("alias → `.card--new`");
@@ -113,6 +119,7 @@ test("renders BEM modifier names without inventing a prefix", () => {
 .card {}
 .card--large {}`),
   );
+
   expect(digest).toContain("`card--large`");
   expect(digest).not.toContain("`-card--large`");
 });
@@ -128,6 +135,7 @@ test("includes consumed tokens and guidance without duplicating declarations", (
 /** @component other */ .other {}
 /** @component secret {@private} */ .secret {}`);
   const digest = renderLlms(entries);
+
   expect(digest).toContain("Tokens consumed: `--card-radius` (See [Guide](./other.md).)");
   expect(digest).toContain("`--card-secret` (See Hidden.)");
   expect(digest).not.toContain("secret.md");
@@ -139,6 +147,7 @@ test("includes consumed tokens and guidance without duplicating declarations", (
 test("keeps private token prose out of the public digest", () => {
   const [entry] = parseCssDocs("/** @component card */ .card {}");
   entry.tokenProse.push({ text: "Private token guidance.", private: true });
+
   expect(renderLlms([entry])).not.toContain("Private token guidance.");
 });
 
@@ -148,6 +157,7 @@ test("renders accessibility remarks with links and omits private guidance", () =
  * @remarks a11y {@private} - Private guidance.
  */ .card {}`);
   const digest = renderLlms([entry]);
+
   expect(digest).toContain("Accessibility: See [guide](https://example.com/a11y).");
   expect(digest).not.toContain("Private guidance.");
 });
@@ -161,6 +171,7 @@ test("includes documentation names and CSS selectors in the digest", () => {
 .button--busy {}
 .button__icon {}`);
   const out = renderLlms([entry]);
+
   expect(out).toContain("`loading` (`.button--busy`) (Busy.)");
   expect(out).toContain("`glyph` (`.button__icon`) (Icon.)");
 });
@@ -172,6 +183,7 @@ test("includes modifier effect targets and prose in the digest", () => {
  */
 .card {}
 .card--busy {}`);
+
   expect(renderLlms([entry])).toContain(
     "Busy.; affects `card#pseudo-element(::before)` — Adds content.",
   );
@@ -182,6 +194,7 @@ test("renders a compact per-component digest with a title and blockquote", () =>
     title: "My CSS",
     intro: "Class-based styles.",
   });
+
   expect(out.startsWith("# My CSS\n")).toBe(true);
   expect(out).toContain("> Class-based styles.");
   expect(out).toContain("## button — `.button`");
@@ -191,6 +204,7 @@ test("renders a compact per-component digest with a title and blockquote", () =>
 test("collapses Unicode whitespace in summaries without changing literal modifier prefixes", () => {
   const entries = parseCssDocs(CSS, { modifierConvention: "rscss" });
   entries[0].summary = "First\u00A0 \nsecond";
+
   expect(renderLlms(entries)).toContain("First second");
   expect(renderLlms(entries)).toContain("`-color-secondary`");
 });
@@ -200,6 +214,7 @@ test("sanitizes authored Markdown links and escapes markup outside code", () => 
   entry.summary =
     '[unsafe](javascript:alert(1)) [safe](https://example.com) <https://example.com> <user@example.com> <javascript:alert(1)> <img src="https://example.com/p"> {{value}} `<tag>`';
   const out = renderLlms([entry], { title: "<title> {{name}}" });
+
   expect(out).not.toContain("](javascript:");
   expect(out).toContain("&lt;javascript:alert(1)>");
   expect(out).toContain("[safe](https://example.com)");
@@ -213,6 +228,7 @@ test("sanitizes authored Markdown links and escapes markup outside code", () => 
 
 test("summarizes each facet on one line and marks the utility kind", () => {
   const out = renderLlms(parseCssDocs(CSS, { modifierConvention: "rscss" }));
+
   expect(out).toContain(
     "- Modifiers: `-color-secondary` (A lower-emphasis action.), `-size-sm`, `-size-small` (alias → `-size-sm`), `-variant-old` (deprecated → `-color-secondary`)",
   );
@@ -231,6 +247,7 @@ test("projects private links in llms output", () => {
   const index = createIndex(css);
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
   const digest = renderLlms(index.entries, { lookupFor: () => lookup });
+
   expect(digest).toContain("See reference.");
   expect(digest).not.toContain("component:card");
 });
@@ -242,6 +259,7 @@ test("private-link labels stay plain and escaped in llms Markdown", () => {
   const index = createIndex(css);
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
   const digest = renderLlms(index.entries, { lookupFor: () => lookup });
+
   expect(digest).not.toContain("{@link");
   expect(digest).not.toContain("component:card");
   expect(digest).toContain("&#60;tag&#62;");
@@ -256,6 +274,7 @@ test("omits internal records by default and includes them on request", () => {
 /** @component author-note {@private} */
 .author-note {}
 `);
+
   expect(renderLlms(entries)).not.toContain("author-note");
   expect(renderLlms(entries, { includeInternal: true })).toContain("## author-note [internal]");
 });
@@ -283,6 +302,7 @@ test("summarizes less common component facets and modifier guidance", () => {
   );
   entry.deprecated = "Replace this component.";
   const digest = renderLlms([entry]);
+
   expect(digest).toContain("- Shadow parts: `::part(label)` (Label text), `::part(icon)`");
   expect(digest).toContain("- Parts: `.content`");
   expect(digest).toContain("- Custom properties: `--card-color`");
@@ -308,10 +328,12 @@ test("targeted remarks render beside their modifier without private leakage", ()
 .card {}
 .card--old {}`);
   const digest = renderLlms([entry]);
+
   expect(digest).toContain("deprecated Replace old variant.");
   expect(digest).not.toContain("Private migration detail.");
 
   const privateDigest = renderLlms([entry], { includePrivate: true });
+
   expect(privateDigest).toContain("Private migration detail.");
 });
 
@@ -325,6 +347,7 @@ test("targeted remarks retain links when the same prose occurs elsewhere", () =>
 .card {}
 .card--old {}`);
   const digest = renderLlms([entry]);
+
   expect(digest).toContain("[Guide](https://example.com/guide)");
   expect(digest).not.toContain("example.com/private");
   expect(renderLlms([entry], { includePrivate: true })).toContain(
@@ -357,6 +380,7 @@ test("requires a single identified source for llms output", () => {
   const outFile = join(directory, "llms.txt");
   try {
     const css = "/** @component card */ .card {}";
+
     expect(() => writeLlms({ css, outFile })).toThrow(/sourceKey/u);
     expect(() => writeLlms({ css, sourceKey: "../card.css", outFile })).toThrow(/sourceKey/u);
     expect(() =>

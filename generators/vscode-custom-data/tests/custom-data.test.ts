@@ -21,6 +21,7 @@ const index = createIndex(CSS);
 
 test("cssCustomData lists declared custom properties", () => {
   const data = cssCustomData(index);
+
   expect(data.version).toBe(1.1);
   expect(data.properties).toContainEqual({
     name: "--button-radius",
@@ -31,6 +32,7 @@ test("cssCustomData lists declared custom properties", () => {
 test("htmlCustomData exposes component classes and modifiers as class values", () => {
   const data = htmlCustomData(index);
   const values = data.globalAttributes[0].values.map((v) => v.name);
+
   expect(data.globalAttributes[0].name).toBe("class");
   expect(values).toEqual(expect.arrayContaining(["button", "-color-secondary"]));
 });
@@ -40,6 +42,7 @@ test("htmlCustomData preserves AST-derived BEM modifier class names", () => {
 .card {}
 .card--large {}`);
   const values = htmlCustomData(bem).globalAttributes[0].values.map(({ name }) => name);
+
   expect(values).toContain("card--large");
   expect(values).not.toContain("-card--large");
 });
@@ -61,6 +64,7 @@ test("custom data omits internal records and private link identities", () => {
     },
   ]);
   const output = JSON.stringify([cssCustomData(privateIndex), htmlCustomData(privateIndex)]);
+
   expect(output).not.toContain("secret");
   expect(output).toContain("See details.");
 });
@@ -75,6 +79,7 @@ test("custom data renders structured links in class and property descriptions", 
 @property --card-size { syntax: "<length>"; inherits: false; initial-value: 0px; }
 /** @component button */ .button {}`);
   const { values } = htmlCustomData(indexed).globalAttributes[0];
+
   expect(values).toContainEqual({ name: "card", description: "See [Button](./button.md)." });
   expect(values).toContainEqual({ name: "card--large", description: "See [Button](./button.md)." });
   expect(cssCustomData(indexed).properties).toContainEqual({
@@ -93,15 +98,18 @@ test("uses configured destinations in both custom-data outputs and writer", () =
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-custom-links-"));
   try {
     const expected = "See [Button](/api/forms/button.md).";
+
     expect(htmlCustomData(indexed, options).globalAttributes[0].values[0].description).toBe(
       expected,
     );
     expect(cssCustomData(indexed, options).properties[0].description).toBe(expected);
+
     const { cssPath, htmlPath } = writeVscodeCustomData({
       index: indexed,
       outDir: directory,
       ...options,
     });
+
     expect(JSON.parse(readFileSync(cssPath, "utf8"))).toEqual(cssCustomData(indexed, options));
     expect(JSON.parse(readFileSync(htmlPath, "utf8"))).toEqual(htmlCustomData(indexed, options));
   } finally {
@@ -112,6 +120,7 @@ test("uses configured destinations in both custom-data outputs and writer", () =
 test("writeVscodeCustomData writes both files", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-vsc-"));
   const { cssPath, htmlPath } = writeVscodeCustomData({ index, outDir });
+
   expect(JSON.parse(readFileSync(cssPath, "utf8"))).toEqual(cssCustomData(index));
   expect(JSON.parse(readFileSync(htmlPath, "utf8"))).toEqual(htmlCustomData(index));
 });
@@ -135,6 +144,7 @@ test("formats optional property details, deprecated modifiers, and duplicate cla
     },
     { ...entry, name: "other", className: "[data-button]", modifiers: [] },
   ]);
+
   expect(cssCustomData(varied).properties).toEqual([
     { name: "--plain", description: undefined },
     { name: "--described", description: "Size" },

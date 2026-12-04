@@ -27,8 +27,11 @@ test("collects nested record boundaries without mixing their CSS", () => {
 }
  .prefix-panel--after {}
 /** @component after */ .after {}`);
+
   expect(entries.map(({ name }) => name)).toEqual(["before", "card", "menu", "panel", "after"]);
+
   const [before, card, menu, panel, after] = entries;
+
   expect(entries.map(({ className }) => className)).toEqual([
     ".before",
     ".prefix-card",
@@ -147,6 +150,7 @@ test("treats modifier flag names in prose as prose, not header metadata", () => 
 
   const busy = entry.modifiers.find(({ name }) => name === "button--busy");
   const wide = entry.modifiers.find(({ name }) => name === "button--wide");
+
   expect(busy?.description).toBe("@interaction describes the event.");
   expect(busy?.interaction).toBeUndefined();
   expect(wide?.description).toBe("@global describes the context.");
@@ -165,6 +169,7 @@ test("does not turn legacy-looking prose links into modifier relationships", () 
 
   const old = entry.modifiers.find(({ name }) => name === "button--old");
   const alt = entry.modifiers.find(({ name }) => name === "button--alt");
+
   expect(old?.description).toBe("@deprecated {@link .button--new} is prose.");
   expect(old?.deprecated).toBeUndefined();
   expect(alt?.description).toBe("@alias {@link .button--new} is prose.");
@@ -203,6 +208,7 @@ test("keeps unresolved authored relationships out of CSS-backed modifier metadat
 .button--old {}
 .button--alias {}
 .button--self {}`);
+
   expect(entry.modifiers.find((modifier) => modifier.name === "button--old")?.deprecated).toEqual(
     {},
   );
@@ -227,6 +233,7 @@ test("preserves attribute selector spelling for resolved aliases", () => {
     },
   );
   const alias = entry.modifiers.find(({ selector }) => selector === '[data-variant="old"]')?.alias;
+
   expect(alias).toMatchObject({ target: '[data-variant="quiet"]', canonicalSource: "authored" });
 });
 
@@ -267,6 +274,7 @@ test("treats an object-prototype name as an element name rather than a group", (
  * @element constructor
  */
 .card {}`);
+
   expect(entry.elements?.default.allowed).toContain("constructor");
 });
 
@@ -279,6 +287,7 @@ test("keeps unmatched modifier and part annotations out of CSS surfaces", () => 
  */
 .button {}
 .button [data-slot=label] {}`);
+
   expect(entry.modifiers).toEqual([]);
   expect(entry.parts).toContainEqual(
     expect.objectContaining({ name: "data-slot", selector: '[data-slot="label"]' }),
@@ -300,6 +309,7 @@ test("does not apply attribute documentation to a different same-named class", (
 .menu[data-mode="grid"] {}`,
     { modifierConvention: "bem" },
   );
+
   expect(entry.parts.find(({ name }) => name === "data-slot")?.description).toBeUndefined();
   expect(entry.modifiers.find(({ name }) => name === "menu--grid")?.description).toBeUndefined();
 });
@@ -315,6 +325,7 @@ test("names the same CSS-backed modifier and part with header metadata", () => {
 .button__icon {}`,
     { modifierConvention: "bem" },
   );
+
   expect(entry.modifiers).toHaveLength(1);
   expect(entry.modifiers[0]).toMatchObject({
     name: "loading",
@@ -339,6 +350,7 @@ test("names wrapper structure nodes without changing their selectors", () => {
  */
 .card {}
 .card [data-slot=body] {}`);
+
   expect(entry.structure?.[0].children[0]).toMatchObject({
     selector: "[data-slot=body]",
     name: "content",
@@ -358,6 +370,7 @@ test("keeps CSS surfaces intact when distinct modifiers or parts share a documen
 .button--waiting {}
 .button__icon {}
 .button__image {}`);
+
   expect(entry.modifiers.map(({ name }) => name).sort()).toEqual([
     "button--busy",
     "button--waiting",
@@ -377,6 +390,7 @@ test("an unbacked competing name doesn't hide a CSS-backed annotation", () => {
 .button {}
 .button--busy {}
 .button__icon {}`);
+
   expect(entry.modifiers).toMatchObject([
     { name: "loading", selector: ".button--busy", description: "Busy." },
   ]);
@@ -394,6 +408,7 @@ test("does not apply relationship metadata when a renamed modifier collides with
 .button--waiting {}
 .button--ready {}`);
   const busy = entry.modifiers.find(({ name }) => name === "button--busy");
+
   expect(busy?.description).toBeUndefined();
   expect(busy?.alias).toBeUndefined();
 });
@@ -405,6 +420,7 @@ test("coalesces repeated names for equivalent CSS selectors", () => {
  */
 .card {}
 .card [data-slot=icon] {}`);
+
   expect(entry.parts).toMatchObject([
     { name: "glyph", selector: '[data-slot="icon"]', description: "Second." },
   ]);
@@ -421,6 +437,7 @@ test("does not rename wrappers when different CSS-backed selectors share a name"
 .card .body {}
 .card .footer {}`);
   const children = entry.structure?.[0].children ?? [];
+
   expect(children.map(({ selector }) => selector)).toEqual([".body", ".footer"]);
   expect(children.every(({ name, description }) => !name && !description)).toBe(true);
 });
@@ -435,6 +452,7 @@ test("does not rename a wrapper to another structure node's derived name", () =>
 .card .body {}
 .card .footer {}`);
   const children = entry.structure?.[0].children ?? [];
+
   expect(children[0]).toMatchObject({ selector: ".body" });
   expect(children[0].name).toBeUndefined();
   expect(children[0].description).toBeUndefined();
@@ -478,6 +496,7 @@ test("accepts CSS identifier spellings in profile and alias metadata", () => {
  */
 .button {}
 .button .icon {}`);
+
   expect(entry.elements?.profiles["-compact"].allowed).toEqual(["a"]);
   expect(entry.elements?.profiles[String.raw`\63 ompact`].allowed).toEqual(["button"]);
   expect(entry.parts.map(({ name }) => name)).toContain("-icon");
@@ -489,6 +508,7 @@ test("applies one authored description to each comma-separated layer", () => {
  */
 @layer theme.dark, theme.light;
 .card {}`);
+
   expect(entry.layers.map(({ name, description }) => [name, description])).toEqual([
     ["theme.dark", "Themes."],
     ["theme.light", "Themes."],
@@ -524,6 +544,7 @@ test("merges authored facets with declarations and selector-derived members", ()
   @container panel (width > 20px) { .card {} }
   @supports (display: grid) { .card {} }
 }`);
+
   expect(entry.modifiers.find((m) => m.name === "card--busy")).toMatchObject({
     interaction: true,
     description: "Busy.",
@@ -619,6 +640,7 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
   `,
     { modifierConvention: "bem" },
   );
+
   expect(entry.modifiers).toEqual([]);
   expect(entry.parts).toEqual([]);
   expect(entry.shadowParts).toContainEqual({ name: "icon", description: "Icon." });
@@ -680,6 +702,7 @@ test("standalone parsing uses stylesheet registrations outside a record", () => 
  */ .first {}
 /** @component second */ .second {}
 @property --esc\\61 ped { inherits: true; initial-value: 4px; }`);
+
   expect(entries[0].cssPropertiesDeclared).toMatchObject([
     { name: "--before", inherits: false, initialValue: "2px", initialValueSource: "css" },
     { name: "--escaped", inherits: true, initialValue: "4px", initialValueSource: "css" },
@@ -725,6 +748,7 @@ test.each([
   `,
     { configuration },
   );
+
   expect(entry.modifiers.find((m) => m.name === "card--busy")?.description).toBe(expected);
   expect(entry.todos).toContain("Review busy state.");
 });
@@ -742,6 +766,7 @@ test("collects authored annotations and inline references with their prose", () 
   /* @ref 4. Local note. */
   .card--focus {}
   `);
+
   expect(entry.annotations).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ ref: "detail", text: "Further detail." }),
@@ -776,6 +801,7 @@ test("merges inline replacement and selector descriptions with authored modifier
 /* Inline decoration. */
 .card::before {}
 `);
+
   expect(entry.modifiers.find((m) => m.name === "card--old")).toMatchObject({
     deprecated: { canonical: "card--new" },
     alias: { canonical: "card--new" },
@@ -803,6 +829,7 @@ test("preserves examples and explicit groups in assembled entries", () => {
  */
 .card {}
 `);
+
   expect(entry.elements?.default.groups).toContain("forms");
   expect(entry.elements?.default.exclude).toContain("button");
   expect(entry.examples[0]).toMatchObject({
@@ -816,6 +843,7 @@ test("preserves examples and explicit groups in assembled entries", () => {
 test("supports custom record boundaries and comments without source offsets", () => {
   expect(isCssDocComment(comment({ text: "* @component card" }), "")).toBe(true);
   expect(isCssDocComment(comment({ text: "ordinary comment" }), "")).toBe(false);
+
   const visited: string[] = [];
   const entries = parseCssDocs("/** @component card */\n.card {}\n/** ignored */", {
     isRecordBoundary: (text) => {
@@ -824,6 +852,7 @@ test("supports custom record boundaries and comments without source offsets", ()
     },
     fileName: "cards.css",
   });
+
   expect(entries).toHaveLength(1);
   expect(visited).toHaveLength(2);
   expect(entries[0]).toMatchObject({
@@ -839,6 +868,7 @@ test("uses the first record tag for the boundary and parses following prose", ()
  * @remarks - See {@link first}.
  */
 .first {}`);
+
   expect(entries).toHaveLength(1);
   expect(entries[0]).toMatchObject({ name: "first", summary: "Second summary." });
   expect(entries[0].prose).toEqual(
@@ -860,6 +890,7 @@ test("merges definitions over references and collects deduplicated conditional r
 @function invalid() { result: red; }
 @function --empty { color: red; }
 `);
+
   expect(entry.annotations.filter(({ ref }) => ref === 1)).toEqual([
     { ref: 1, text: "Legend text." },
   ]);

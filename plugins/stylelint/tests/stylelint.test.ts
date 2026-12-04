@@ -26,6 +26,7 @@ test.each([{ modifierConvention: "rscss" }, { structureIgnore: ["vendor-*"] }])(
       code: CSS,
       config: { plugins: [plugin], rules: { [ruleName]: [true, options] } },
     });
+
     expect(result.results[0].invalidOptionWarnings).not.toEqual([]);
   },
 );
@@ -80,6 +81,7 @@ test.each([
       JSON.stringify({ configVersion: 1, rules: { "unknown-rule": "warn" } }),
     );
     writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ configVersion: 1, ...config }));
+
     await expect(
       stylelint.lint({
         code: ".card { color: red; }",
@@ -95,6 +97,7 @@ test.each([
 test("the rule reports doc-hygiene violations from lint-core", async () => {
   const warnings = await lint(CSS);
   const texts = warnings.map((w) => w.text);
+
   // button has no summary; -size-sm has no @modifier description.
   expect(texts.some((t) => t.includes("missing-summary"))).toBe(true);
   expect(texts.some((t) => t.includes("undocumented-surface") && t.includes("-size-sm"))).toBe(
@@ -105,9 +108,12 @@ test("the rule reports doc-hygiene violations from lint-core", async () => {
 
 test("catalog diagnostics start with their rule ID", async () => {
   const warnings = await lint(CSS);
+
   expect(warnings.length).toBeGreaterThan(0);
+
   for (const warning of warnings) {
     const id = /^\[([\w-]+)\]/u.exec(warning.text)?.[1];
+
     expect(typeof id === "string" && isRuleId(id)).toBe(true);
   }
 });
@@ -123,6 +129,7 @@ test("the rule preserves lint-core warning severity", async () => {
       },
     },
   });
+
   expect(result.errored).toBe(false);
   expect(result.results[0].warnings.map((w) => w.severity)).toEqual([
     "warning",
@@ -145,6 +152,7 @@ test.each([false, true])(
         codeFilename: join(dir, "a.css"),
         config: { plugins: [plugin], rules: { [ruleName]: true } },
       });
+
       expect(result.results[0].warnings.some((w) => w.text.includes("sealed-reset-value"))).toBe(
         !allowInherit,
       );
@@ -173,6 +181,7 @@ test("the rule preserves cssdoc-configured error severity", async () => {
       },
     },
   });
+
   expect(result.errored).toBe(true);
   expect(result.results[0].warnings.map((w) => w.severity)).toEqual(["error", "warning"]);
 });
@@ -209,6 +218,7 @@ test("host rules supersede config tag severities, and host tag severities win la
       });
     const suppressed = await verify(false);
     const restored = await verify(true);
+
     expect(suppressed.results[0].warnings.some((w) => w.text.includes("since-format"))).toBe(false);
     expect(restored.results[0].warnings.some((w) => w.text.includes("since-format"))).toBe(true);
   } finally {
@@ -251,6 +261,7 @@ test("host naming and configured structure-ignore reach the shared rules", async
     };
     const result = await stylelint.lint({ code, codeFilename: join(dir, "a.css"), config });
     const messages = result.results[0].warnings.map((warning) => warning.text);
+
     expect(messages.some((message) => message.includes("component-name-case"))).toBe(true);
     expect(messages.some((message) => message.includes("structure-unknown-selector"))).toBe(false);
   } finally {
@@ -263,6 +274,7 @@ test("invalid secondary options are reported without running cssdoc diagnostics"
     code: CSS,
     config: { plugins: [plugin], rules: { [ruleName]: [true, { naming: "invalid" }] } },
   });
+
   expect(result.results[0].invalidOptionWarnings).toHaveLength(1);
   expect(result.results[0].warnings).toEqual([]);
 });
@@ -276,12 +288,14 @@ test("a fully documented stylesheet produces no warnings", async () => {
 .chip { color: red; }
 .chip.-color-info { color: blue; }
 `;
+
   await expect(lint(clean)).resolves.toEqual([]);
 });
 
 test("undocumented-surface points at the offending CSS rule, not the whole file", async () => {
   const warnings = await lintRanged(CSS);
   const w = warnings.find((x) => x.text.includes("undocumented-surface"));
+
   expect(w?.line).toBe(7); // `.button.-size-sm { font-size: small; }`
   expect(w?.endLine).toBe(7);
 });
@@ -296,6 +310,7 @@ test("surface-not-found points at the @modifier tag's own line, not the whole do
 `;
   const warnings = await lintRanged(css);
   const w = warnings.find((x) => x.text.includes("surface-not-found"));
+
   expect(w?.line).toBe(4); // the `@modifier -color-nope` line
   expect(w?.endLine).toBe(4);
 });
@@ -325,6 +340,7 @@ test("lints a Vue <style> block through postcss-html (comment inside the block)"
 .btn.-size-sm { font-size: small; }
 </style>`;
   const warnings = await lintWith(vue, "postcss-html");
+
   // btn has no summary; -size-sm is used but undocumented.
   expect(warnings.some((t) => t.includes("missing-summary"))).toBe(true);
   expect(warnings.some((t) => t.includes("undocumented-surface"))).toBe(true);
@@ -340,5 +356,6 @@ const Button = styled.button\`
   &.-size-sm { font-size: small; }
 \`;`;
   const warnings = await lintWith(ts, "postcss-styled-syntax");
+
   expect(warnings.some((t) => t.includes("missing-summary"))).toBe(true);
 });

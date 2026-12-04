@@ -28,9 +28,12 @@ test("JSDoc lint accepts cssdoc tags but still reports unknown tags", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect([0, 1]).toContain(lint.status);
+
       const output = lint.stdout;
       const result = parseLintOutput(output);
+
       expect(
         result.diagnostics
           .filter((diagnostic) => diagnostic.code === "jsdoc(check-tag-names)")
@@ -56,8 +59,11 @@ test("unassigned CSS imports are allowed while other side-effect imports warn", 
         cwd,
         encoding: "utf8",
       });
+
       expect(lint.status).toBe(0);
+
       const result = parseLintOutput(lint.stdout);
+
       expect(
         result.diagnostics
           .filter((diagnostic) => diagnostic.code === "import(no-unassigned-import)")
@@ -96,13 +102,20 @@ test("style fixes preserve explicit Vitest imports, strict assertions, and catal
         encoding: "utf8",
       });
     const before = lint();
+
     expect(before.status, `${before.stdout}\n${before.stderr}`).toBe(0);
+
     const diagnostics = parseLintOutput(before.stdout);
+
     expect(diagnostics.diagnostics.map(({ code }) => code)).toContain("eslint(curly)");
     expect(lint("--fix").status).toBe(0);
+
     const after = parseLintOutput(lint().stdout);
+
     expect(after.diagnostics.map(({ code }) => code)).not.toContain("eslint(curly)");
+
     const fixed = readFileSync(file, "utf8");
+
     expect(fixed).toContain('from "vite-plus/test"');
     expect(fixed).toContain("expect(actual).toBe(true)");
     expect(fixed).toContain("expect(false).toBe(false)");
@@ -175,11 +188,15 @@ test("restriction lint preserves repository conventions and checks unsafe forms"
     ]) {
       expect(production).toContain(rule);
     }
+
     expect(production.filter((rule) => rule === "eslint(no-use-before-define)")).toHaveLength(1);
     expect(production).not.toContain("import(no-default-export)");
+
     const allowed = diagnostics("allowed.js", 'console.error("error");\nvoid Promise.resolve();\n');
+
     expect(allowed).not.toContain("eslint(no-console)");
     expect(allowed).not.toContain("eslint(no-void)");
+
     const fixture = diagnostics(
       "example.test.js",
       [
@@ -206,6 +223,7 @@ test("restriction lint preserves repository conventions and checks unsafe forms"
       "scripts/build.mts",
       'await Promise.resolve();\nconsole.log("done");',
     );
+
     expect(script).not.toContain("node(no-top-level-await)");
     expect(script).not.toContain("eslint(no-console)");
     expect(diagnostics("ambient.d.ts", 'declare module "example" {}')).not.toContain(
@@ -236,6 +254,7 @@ test("lint prefers native import.meta path properties", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -268,6 +287,7 @@ test("lint prefers flat for flattening arrays", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -300,6 +320,7 @@ test("lint prefers sets for repeated membership checks", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -331,6 +352,7 @@ test("lint prefers replaceAll for global replacements", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -362,6 +384,7 @@ test("lint flags callback references that receive extra iterator arguments", () 
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -394,6 +417,7 @@ test("lint prefers Unicode code point APIs", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -422,6 +446,7 @@ test("import lint flags anonymous default exports", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -458,6 +483,7 @@ test("promise lint checks rejection handlers and prefers await, including for VS
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -506,6 +532,7 @@ test("Vitest lint flags ambiguous truthiness assertions", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -544,6 +571,7 @@ test("JSDoc lint requires documented types in JavaScript but not TypeScript", ()
         ["lint", "--no-ignore", "--format", "json", javascript, typescript],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -598,6 +626,7 @@ test("Vitest lint prefers resolves for asynchronous assertions", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -632,6 +661,7 @@ test("Vitest lint consistently uses test inside and outside describe", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -671,6 +701,7 @@ test("import lint uses top-level type imports only when every import is a type",
         cwd,
         encoding: "utf8",
       });
+
       // The type-only inline import also violates no-import-type-side-effects.
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
@@ -703,6 +734,7 @@ test("promise lint prefers withResolvers over executor constructors", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -738,7 +770,9 @@ test("model schema inference rejects drift in optional nested model fields", () 
         { cwd: root, encoding: "utf8" },
       );
     const baseline = compile();
+
     expect(baseline.status, `${baseline.stdout}\n${baseline.stderr}`).toBe(0);
+
     writeFileSync(
       file,
       `${source}declare module "../../../core/src/model.ts" {
@@ -747,6 +781,7 @@ test("model schema inference rejects drift in optional nested model fields", () 
 `,
     );
     const drift = compile();
+
     expect(drift.status, `${drift.stdout}\n${drift.stderr}`).toBe(2);
     expect(drift.stdout).toContain("packages/core/src/schema.ts");
     expect(drift.stdout).toContain("is not assignable to type 'never[]'");
@@ -782,6 +817,7 @@ test("type-aware lint flags redundant assertions and distinguishes non-null from
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -834,6 +870,7 @@ test("lint prefers TypeError for a failed type check without changing operationa
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -864,6 +901,7 @@ test("lint prefers at for end-relative access but leaves ordinary indices alone"
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -896,6 +934,7 @@ test("lint prefers structuredClone for copying but permits JSON serialization", 
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -926,6 +965,7 @@ test("lint prefers Number for decimal coercion but permits explicit nondecimal p
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -956,6 +996,7 @@ test("lint checks search results against the documented minus-one sentinel", () 
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -989,6 +1030,7 @@ test("lint hoists independent production functions but preserves closures and te
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -1030,6 +1072,7 @@ test("lint keeps public members implicit while preserving constructor parameter 
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -1066,8 +1109,11 @@ test("lint prefers function-property contracts and the compiler rejects narrower
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+
       const { diagnostics } = parseLintOutput(result.stdout);
+
       expect(
         diagnostics
           .filter(({ code }) => code === "typescript(method-signature-style)")
@@ -1106,6 +1152,7 @@ test("lint requires async promise declarations without wrapping arrow forwarders
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)

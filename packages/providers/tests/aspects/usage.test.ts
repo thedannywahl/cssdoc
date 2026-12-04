@@ -12,6 +12,7 @@ test("checks element, state, and part usages against a documented component", ()
 .card__title {}
 `);
   const usage = { base: "card", token: "card", tokens: ["card"] };
+
   expect(elementUsage({ ...usage, elementName: "button" }, index)).toEqual([]);
   expect(elementUsage({ ...usage, elementName: "input" }, index)).toMatchObject([
     { rule: "disallowed-element" },

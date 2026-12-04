@@ -21,7 +21,9 @@ test("undocumented-surface flags a @csspart without a description", () => {
 .switch {}
 .switch::part(thumb) {}`;
   const rules = lintModel(createIndex(css)).map((d) => d.rule);
+
   expect(rules).toContain("undocumented-surface");
+
   // A described shadow part does not flag.
   const ok = `/**
  * @component switch - A toggle.
@@ -29,6 +31,7 @@ test("undocumented-surface flags a @csspart without a description", () => {
  */
 .switch {}
 .switch::part(thumb) {}`;
+
   expect(lintModel(createIndex(ok)).map((d) => d.rule)).not.toContain("undocumented-surface");
 });
 
@@ -39,6 +42,7 @@ test("invalid private csspart metadata doesn't cause cascades or expose prose", 
 .switch {}
 .switch::part(thumb) {}`);
   const diagnostics = lintModel(shadowIndex);
+
   expect(diagnostics.filter(({ tag }) => tag === "csspart").map(({ rule }) => rule)).toEqual([
     "invalid-inline-tag",
   ]);
@@ -48,9 +52,11 @@ test("invalid private csspart metadata doesn't cause cascades or expose prose", 
       expect.objectContaining({ text: "Secret description.", private: true }),
     ]),
   );
+
   const projected = projectPublicModel(shadowIndex.entries, {
     lookupFor: () => ({ workspace: { complete: true, sources: [{ index: shadowIndex }] } }),
   });
+
   expect(JSON.stringify(projected)).not.toContain("Secret description.");
 });
 
@@ -60,6 +66,7 @@ test("private csspart recovery resolves escaped identifiers", () => {
  */
 .switch {}
 .switch::part(thumb) {}`);
+
   expect(
     lintModel(shadowIndex)
       .filter(({ tag }) => tag === "csspart")
@@ -142,6 +149,7 @@ test.each([
 .card {}
 ${selector} {}`);
   const { parts } = indexed.records[0].entry;
+
   expect(parts).toContainEqual(expect.objectContaining({ name, description: "The icon." }));
   expect(parts).not.toContainEqual(expect.objectContaining({ name: "card__icon:hover" }));
   expect(
@@ -158,6 +166,7 @@ test("a compound part declaration covers its CSS-derived class without prose", (
  */
 .card {}
 .card__icon:hover {}`);
+
   expect(
     lintModel(indexed).filter(({ rule, tag }) => rule === "undocumented-surface" && tag === "part"),
   ).toEqual([]);
@@ -169,6 +178,7 @@ test("a compound part declaration identifies the CSS-derived class regardless of
  */
 .card {}
 .active.card__icon {}`);
+
   expect(indexed.records[0].entry.parts).toEqual([
     expect.objectContaining({ name: "card__icon", description: "The icon." }),
   ]);
@@ -180,6 +190,7 @@ test("an explicit part alias retains its prose when another class precedes the C
  */
 .card {}
 .active.card__icon {}`);
+
   expect(indexed.records[0].entry.parts).toEqual([
     expect.objectContaining({ name: "glyph", description: "The icon." }),
   ]);
@@ -193,6 +204,7 @@ test.each(["", " {@as combined}"])(
  */
 .card {}
 .card__icon.card__label {}`);
+
     expect(indexed.records[0].entry.parts).toEqual([
       expect.objectContaining({ name: "card__icon" }),
       expect.objectContaining({ name: "card__label" }),
@@ -211,6 +223,7 @@ test("part identity ignores classes in ancestor compounds and repeated class sel
 .card {}
 .card__label {}
 .card__label > .card__icon.card__icon {}`);
+
   expect(indexed.records[0].entry.parts).toContainEqual(
     expect.objectContaining({ name: "card__icon", description: "The icon." }),
   );
@@ -230,6 +243,7 @@ test.each([".card__icon", ".active.card__icon"])(
 ${aliasedSelector} {}
 .card__label {}
 .card__icon.card__label {}`);
+
     expect(lintModel(indexed)).toContainEqual(
       expect.objectContaining({ rule: "ambiguous-surface", tag: "part" }),
     );
@@ -244,6 +258,7 @@ test("a shared state class on an alias doesn't make another part ambiguous", () 
 .card {}
 .active.card__icon {}
 .active.card__label {}`);
+
   expect(lintModel(indexed)).not.toContainEqual(
     expect.objectContaining({ rule: "ambiguous-surface", tag: "part" }),
   );
@@ -320,6 +335,7 @@ test("pseudo-element subjects are validated and AST-derived pseudo-elements need
  */
 .switch {}`),
   ).find(({ rule }) => rule === "invalid-surface-subject");
+
   expect(invalid).toMatchObject({ tag: "pseudo" });
 
   const escaped = lintModel(
@@ -328,12 +344,14 @@ test("pseudo-element subjects are validated and AST-derived pseudo-elements need
  */
 .switch::before {}`),
   ).filter(({ rule }) => rule === "invalid-surface-subject" || rule === "surface-not-found");
+
   expect(escaped).toEqual([]);
 
   const undocumented = lintModel(
     createIndex(`/** @component switch - A toggle. */
 .switch::before {}`),
   ).find(({ rule }) => rule === "undocumented-surface");
+
   expect(undocumented).toMatchObject({ tag: "pseudo" });
   expect(undocumented?.message).toContain('Pseudo-element "::before"');
 
@@ -369,6 +387,7 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
  */
 .spinner {}`),
   );
+
   expect(
     missing
       .filter(({ rule }) => rule === "surface-not-found")
@@ -384,6 +403,7 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
  */
 .spinner {}`),
   );
+
   expect(
     invalid
       .filter(({ rule }) => rule === "invalid-surface-subject")
@@ -396,6 +416,7 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
  */
 @layer components;
 .spinner {}`);
+
   expect(
     lintModel(escapedLayer)
       .filter(({ rule }) => rule === "invalid-surface-subject" || rule === "surface-not-found")
@@ -409,6 +430,7 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
 @layer components;
 .spinner {}`),
   ).filter(({ rule }) => rule === "undocumented-surface");
+
   expect(undocumented.map(({ tag }) => tag ?? "").sort((a, b) => a.localeCompare(b))).toEqual([
     "function",
     "keyframes",
@@ -424,6 +446,7 @@ test("validates and documents each layer in a comma-separated subject", () => {
 @layer theme.dark, theme.light, theme.extra;
 .card {}`);
   const diagnostics = lintModel(index).filter(({ tag }) => tag === "layer");
+
   expect(diagnostics.map(({ rule }) => rule)).toEqual(["surface-not-found"]);
   expect(diagnostics[0].message).toContain('"missing"');
   expect(index.entries[0].layers.map(({ name, description }) => [name, description])).toEqual([
@@ -440,6 +463,7 @@ test("@scope tags resolve against owned AST occurrences and scope docs are tag-s
  */
 .card {}`),
   ).find(({ rule }) => rule === "surface-not-found");
+
   expect(missing).toMatchObject({ tag: "scope" });
 
   const invalid = lintModel(
@@ -448,6 +472,7 @@ test("@scope tags resolve against owned AST occurrences and scope docs are tag-s
  */
 .card {}`),
   ).find(({ rule }) => rule === "invalid-surface-subject");
+
   expect(invalid).toMatchObject({ tag: "scope" });
 
   const ambiguous = lintModel(
@@ -457,6 +482,7 @@ test("@scope tags resolve against owned AST occurrences and scope docs are tag-s
 @scope (.card) { .card {} }
 @scope (.card) { .card { color: red; } }`),
   ).find(({ rule }) => rule === "ambiguous-surface");
+
   expect(ambiguous).toMatchObject({ tag: "scope" });
 
   const ambiguousSubjectless = lintModel(
@@ -466,6 +492,7 @@ test("@scope tags resolve against owned AST occurrences and scope docs are tag-s
 @scope (.card) { .card {} }
 @scope (.card) { .card { color: red; } }`),
   ).find(({ rule }) => rule === "ambiguous-surface");
+
   expect(ambiguousSubjectless).toMatchObject({ tag: "scope" });
 
   const missingSubjectless = lintModel(
@@ -474,6 +501,7 @@ test("@scope tags resolve against owned AST occurrences and scope docs are tag-s
  */
 .card {}`),
   ).find(({ rule }) => rule === "surface-not-found");
+
   expect(missingSubjectless).toMatchObject({ tag: "scope" });
 
   const explicitUnique = createIndex(`/** @component card - A card.
@@ -481,6 +509,7 @@ test("@scope tags resolve against owned AST occurrences and scope docs are tag-s
  */
 @scope (.card) to (.end) { .card {} }
 .end {}`);
+
   expect(lintModel(explicitUnique).map(({ rule }) => rule)).not.toContain("surface-not-found");
   expect(explicitUnique.records[0].entry.scopes[0]?.description).toBe("The card's bounded scope.");
 
@@ -488,6 +517,7 @@ test("@scope tags resolve against owned AST occurrences and scope docs are tag-s
  * @scope - Unique scope.
  */
 @scope (.card) { .card {} }`);
+
   expect(lintModel(unique).map(({ rule }) => rule)).not.toContain("surface-not-found");
   expect(unique.records[0].entry.scopes[0]?.description).toBe("Unique scope.");
 
@@ -513,6 +543,7 @@ test("scope without a description doesn't diagnose an unmatched occurrence", () 
  */
 .card {}`);
   const rules = lintModel(scopeIndex).map(({ rule }) => rule);
+
   expect(rules).not.toContain("surface-not-found");
   expect(rules).not.toContain("invalid-surface-subject");
 });
@@ -529,6 +560,7 @@ test("scope and condition diagnostics distinguish records with the same name but
   const diagnostics = lintModel(distinctKinds).filter(
     ({ tag, rule }) => (tag === "scope" || tag === "media") && rule === "ambiguous-reference",
   );
+
   expect(diagnostics).toEqual([]);
 
   const duplicate = createIndex(`/** @component card
@@ -537,6 +569,7 @@ test("scope and condition diagnostics distinguish records with the same name but
 @scope (.card) { .card {} }
 /** @component card */
 .other-card {}`);
+
   expect(lintModel(duplicate)).toContainEqual(
     expect.objectContaining({ tag: "scope", rule: "ambiguous-reference" }),
   );
@@ -567,10 +600,13 @@ test("checkClassUsage flags an unknown modifier and a deprecated one", () => {
     index,
   );
   const byRule = diagnostics.map((d) => d.rule);
+
   expect(byRule).toContain("unknown-modifier"); // -color-danger
   expect(byRule).toContain("deprecated-modifier"); // -variant-old
   expect(byRule).not.toContain("__none__");
+
   const deprecated = diagnostics.find((d) => d.rule === "deprecated-modifier")!;
+
   expect(deprecated.message).toContain("-color-secondary"); // suggests the canonical
 });
 
@@ -589,6 +625,7 @@ test("checkClassUsage does not flag aliased modifiers as deprecated", () => {
     idx,
   );
   const rules = diagnostics.map((d) => d.rule);
+
   expect(rules).not.toContain("deprecated-modifier");
 });
 
@@ -603,6 +640,7 @@ test("a concrete usage resolves to a `*` family modifier (AST-derived from a [cl
     '.alert[class*="-legacy-icon-"] {}',
   ].join("\n");
   const idx = createIndex(css, { modifierConvention: "rscss" });
+
   // A concrete instance of the AST-derived `-icon-*` family is known → no unknown-modifier.
   expect(
     checkClassUsage(
@@ -636,6 +674,7 @@ test("checkClassUsage flags unknown element and state classes, not documented on
   const idx = createIndex(css, { modifierConvention: conv });
   const rules = (token: string) =>
     checkClassUsage([{ base: "card", tokens: ["card", token], token }], idx).map((d) => d.rule);
+
   expect(rules("card__title")).toEqual([]); // documented element part
   expect(rules("card__title--active")).toEqual([]); // documented element modifier
   expect(rules("card__bogus")).toEqual(["unknown-part"]);
@@ -667,9 +706,11 @@ test("checkClassUsage flags disallowed host elements from @element constraints",
 
 test("completions: components with no base, modifiers with a base", () => {
   const components = completeClasses(undefined, index).map((c) => c.label);
+
   expect(components).toEqual(expect.arrayContaining(["button", "chip"]));
 
   const modifiers = completeClasses("button", index);
+
   expect(modifiers.map((c) => c.label)).toEqual(
     expect.arrayContaining(["-color-secondary", "-size-sm", "-variant-old"]),
   );
@@ -695,13 +736,16 @@ test("completions: a @global record's modifiers are listed after the component's
 `;
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const completions = completeClasses("button", idx);
+
   expect(completions.map((c) => c.label)).toEqual(["-size-sm", "-density-compact"]);
   expect(completions.find((c) => c.label === "-density-compact")?.documentation).toContain(
     "(global)",
   );
+
   // Direct modifiers sort before global ones regardless of alphabetical order.
   const direct = completions.find((c) => c.label === "-size-sm")!;
   const global = completions.find((c) => c.label === "-density-compact")!;
+
   expect(direct.sortText! < global.sortText!).toBe(true);
 });
 
@@ -725,6 +769,7 @@ test("completions: a same-named global modifier is deduped, resolved per globalP
   // Default ("base"): the component's own definition wins, and the name appears only once.
   const base = createIndex(css, { modifierConvention: "rscss" });
   const baseCompletions = completeClasses("button", base);
+
   expect(baseCompletions.map((c) => c.label)).toEqual(["-color-secondary"]);
   expect(baseCompletions[0].deprecated).toBe(false);
 
@@ -734,6 +779,7 @@ test("completions: a same-named global modifier is deduped, resolved per globalP
   configuration.setModifierConvention("rscss");
   const preferGlobal = createIndex(css, { modifierConvention: "rscss", configuration });
   const globalCompletions = completeClasses("button", preferGlobal);
+
   expect(globalCompletions.map((c) => c.label)).toEqual(["-color-secondary"]);
   expect(globalCompletions[0].deprecated).toBe(true);
 });
@@ -758,6 +804,7 @@ test("conflicting-global-modifier severity is configurable (default warn, off/er
   const idx = createIndex(css, { modifierConvention: "rscss" });
 
   const byDefault = lintModel(idx).filter((d) => d.rule === "conflicting-global-modifier");
+
   expect(byDefault).toHaveLength(1);
   expect(byDefault[0].severity).toBe("warning");
 
@@ -771,21 +818,25 @@ test("conflicting-global-modifier severity is configurable (default warn, off/er
     idx,
     resolveRuleSeverities({ "conflicting-global-modifier": "error" }),
   ).filter((d) => d.rule === "conflicting-global-modifier");
+
   expect(errored).toHaveLength(1);
   expect(errored[0].severity).toBe("error");
 });
 
 test("hover and definition resolve a modifier to its docs and its rule location", () => {
   const hover = hoverForClass("button", "-color-secondary", index);
+
   expect(hover?.contents).toContain("A lower-emphasis action.");
 
   const def = definitionForClass("button", "-color-secondary", index);
+
   expect(def?.file).toBe("components.css");
   expect(def?.span.start.line).toBe(8); // the .button.-color-secondary rule
 });
 
 test("var(--…) completions include declared custom properties", () => {
   const props = completeCustomProperties(index).map((c) => c.label);
+
   expect(props).toContain("--chip-bg");
 });
 
@@ -797,6 +848,7 @@ test("rule severities: unknown-modifier defaults to warn (BEM), and is off/error
 
   // Default: the undocumented BEM modifier warns.
   const def = checkClassUsage(usage, bem);
+
   expect(def.find((d) => d.rule === "unknown-modifier")?.severity).toBe("warning");
 
   // off → silenced entirely.
@@ -810,6 +862,7 @@ test("rule severities: unknown-modifier defaults to warn (BEM), and is off/error
     bem,
     resolveRuleSeverities({ "unknown-modifier": "error" }),
   );
+
   expect(errored.find((d) => d.rule === "unknown-modifier")?.severity).toBe("error");
 
   // An unrelated class on an unknown base is never a candidate.
@@ -838,6 +891,7 @@ test("component hover card: full renders every present facet, compact shows coun
   ].join("\n");
   const idx = createIndex(css); // BEM default
   const full = hoverForClass("button", "button", idx, "full")?.contents ?? "";
+
   // Markdown structure with codicons; names get symbol-category colour spans, descriptions stay prose.
   expect(full).toContain(
     '$(symbol-class) <code style="color:var(--vscode-symbolIcon-classForeground);">.button</code>',
@@ -861,6 +915,7 @@ test("component hover card: full renders every present facet, compact shows coun
   expect(full).toContain('```html\n<button class="button">Save</button>\n```');
 
   const compact = hoverForClass("button", "button", idx, "compact")?.contents ?? "";
+
   expect(compact).not.toContain("Modifiers**");
   expect(compact).toContain("2 modifiers");
 });
@@ -887,6 +942,7 @@ test("portable component hovers retain sections and examples without VS Code mar
     undefined,
     "markdown",
   )?.contents;
+
   expect(card).toContain("`.button`");
   expect(card).toContain("**Modifiers**");
   expect(card).toContain("`.button--quiet`");
@@ -912,6 +968,7 @@ test("hover custom detail: per-section on/off/auto", () => {
       modifiers: "off", // hidden even though it has content
       see: "on", // forced on even though it's empty → placeholder
     })?.contents ?? "";
+
   expect(custom).not.toContain("Modifiers**"); // off
   expect(custom).toContain("**$(symbol-field) Parts**"); // auto (default) + has content
   expect(custom).toContain("**$(references) See also**\n_—_"); // on + empty → placeholder
@@ -933,6 +990,7 @@ test("hover sectionOrder: reorders sections and drops unlisted ones", () => {
   const contents =
     hoverForClass("button", "button", idx, "full", undefined, ["parts", "modifiers"])?.contents ??
     "";
+
   // Parts renders before Modifiers (reversed from the default), and unlisted sections are dropped.
   expect(contents.indexOf("**$(symbol-field) Parts**")).toBeLessThan(
     contents.indexOf("**$(symbol-property) Modifiers**"),
@@ -954,6 +1012,7 @@ test("lintModel flags @ref values that have no matching annotation legend row", 
   const cardIndex = createIndex(css);
   cardIndex.entries[0].refs.push({ ref: "named" });
   const diagnostics = lintModel(cardIndex).filter((d) => d.rule === "unknown-annotation-ref");
+
   expect(diagnostics.map((d) => d.message)).toEqual([
     '@ref 2 has no matching annotation in "card".',
     '@ref named has no matching annotation in "card".',
@@ -971,6 +1030,7 @@ test("readonly/frozen and sealed checks use declaration values and ruleOptions",
     ".card { color: blue; }",
   ].join("\n");
   const base = lintModel(createIndex(css));
+
   expect(base.map((d) => d.rule)).toContain("readonly-redefinition");
   expect(base.map((d) => d.rule)).toContain("sealed-reset-value");
 
@@ -979,6 +1039,7 @@ test("readonly/frozen and sealed checks use declaration values and ruleOptions",
     values: { allowInherit: true },
     sealed: { mode: "compat" },
   });
+
   expect(compat.some((d) => d.rule === "sealed-reset-value" && d.message.includes("inherit"))).toBe(
     false,
   );

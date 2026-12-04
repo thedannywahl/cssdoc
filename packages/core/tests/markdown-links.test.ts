@@ -15,12 +15,14 @@ test("removes unsafe reference links and definitions", () => {
 
 test("leaves unsafe-looking links inside code untouched", () => {
   const code = "`[bad](javascript:alert)`";
+
   expect(sanitizeMarkdownLinks(code)).toBe(code);
 });
 
 test("finds unsafe destinations and reference definitions outside code", () => {
   const source =
     "[bad](javascript:alert) [label][unsafe]\n\n[unsafe]: data:text/html,hi\n`[code](javascript:alert)`";
+
   expect(
     unsafeMarkdownLinkRanges(source).map(({ start, end }) => source.slice(start, end)),
   ).toEqual(["[bad](javascript:alert)", "[label][unsafe]", "[unsafe]: data:text/html,hi"]);

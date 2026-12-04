@@ -42,6 +42,7 @@ test("full record hover renders the available CSS facets", () => {
     undefined,
     { baseHref: "/", extension: ".md", view: "author" },
   )?.contents;
+
   expect(hover).toContain("Shadow parts");
   expect(hover).toContain("Pseudo-elements");
   expect(hover).toContain("States");
@@ -73,6 +74,7 @@ test("custom hover sections show requested empty fields and omit disabled conten
     undefined,
     "markdown",
   )?.contents;
+
   expect(hover).not.toContain("A card.");
   expect(hover).not.toContain("Use panel.");
   expect(hover).not.toContain("Example content.");
@@ -91,6 +93,7 @@ test("custom hover sections show requested empty fields and omit disabled conten
     undefined,
     "markdown",
   )?.contents;
+
   expect(empty).toContain("**Deprecated**");
   expect(empty).toContain("**Example**");
   expect(empty).toContain("_—_");
@@ -118,11 +121,13 @@ test("compact and full hovers preserve internal release and deprecation details"
     "markdown",
     { baseHref: "/", extension: ".md", view: "author" },
   )?.contents;
+
   expect(compact).toContain("beta");
   expect(compact).toContain("since 1.2.0");
   expect(compact).toContain("Internal card.");
   expect(compact).toContain("Use panel.");
   expect(compact).toContain("1 states");
+
   const full = hoverForClass(
     "card",
     "card",
@@ -134,6 +139,7 @@ test("compact and full hovers preserve internal release and deprecation details"
     "markdown",
     { baseHref: "/", extension: ".md", view: "author" },
   )?.contents;
+
   expect(full).toContain("**Deprecated**");
   expect(full).toContain(":disabled");
   expect(full).toContain("`*`");

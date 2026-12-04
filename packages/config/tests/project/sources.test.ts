@@ -25,6 +25,7 @@ test("discovers project CSS without generated, hidden, or nested project files",
     write("nested/cssdoc.json", '{"configVersion": 1}');
     write("nested/component.css");
     const config = CssDocConfigFile.loadFile(join(root, "cssdoc.jsonc"));
+
     expect(discoverProjectSources(config).map((path) => relative(root, path))).toEqual([
       "src/a.css",
       "src/b.css",
@@ -32,6 +33,7 @@ test("discovers project CSS without generated, hidden, or nested project files",
 
     write("cssdoc.jsonc", '{"configVersion": 1, "sources": ["dist/*.css", "src/*"]}');
     const explicit = CssDocConfigFile.loadFile(join(root, "cssdoc.jsonc"));
+
     expect(discoverProjectSources(explicit).map((path) => relative(root, path))).toEqual([
       "dist/generated.css",
       "src/a.css",
@@ -48,6 +50,7 @@ test("rejects escaping source globs and missing project configs", () => {
   try {
     const path = join(root, "cssdoc.json");
     writeFileSync(path, '{"configVersion": 1, "sources": ["../*.css"]}');
+
     expect(() => discoverProjectSources(CssDocConfigFile.loadFile(path))).toThrow(
       "Source glob must be project-relative",
     );

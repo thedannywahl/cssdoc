@@ -30,6 +30,7 @@ test("updates parsed output and diagnostics as the editors and preset change", a
   const cssOutput = wrapper.getComponent(PlaygroundCssOutput);
   const htmlOutput = wrapper.getComponent(PlaygroundHtmlOutput);
   const editors = wrapper.findAllComponents(CodeEditor);
+
   expect(configEditor.props("schema")).toBe('{"title":"test schema"}');
   expect(presetBar.props("active")).toBe("bem");
   expect(presets.bem.css).toContain("@component tabs");
@@ -40,11 +41,14 @@ test("updates parsed output and diagnostics as the editors and preset change", a
 
   configEditor.vm.$emit("update:modelValue", "{");
   await nextTick();
+
   expect(configEditor.props("error")).toContain("offset");
+
   configEditor.vm.$emit("update:modelValue", "{}");
   editors[0]?.vm.$emit("update:modelValue", "/** @component button */\n.button { --size: 2rem; }");
   editors[1]?.vm.$emit("update:modelValue", '<div class="button button--missing"></div>');
   await nextTick();
+
   expect(configEditor.props("error")).toBeUndefined();
   expect(cssOutput.props("entries")).toEqual([expect.objectContaining({ name: "button" })]);
   expect(cssOutput.props("assignedValues")).toEqual({ "--size": "2rem" });
@@ -55,6 +59,7 @@ test("updates parsed output and diagnostics as the editors and preset change", a
 
   editors[0]?.vm.$emit("update:modelValue", ".button {");
   await nextTick();
+
   expect(cssOutput.props("error")).toEqual(expect.any(String));
   expect(cssOutput.props("entries")).toEqual([]);
   expect(cssOutput.props("assignedValues")).toEqual({});
@@ -62,6 +67,7 @@ test("updates parsed output and diagnostics as the editors and preset change", a
 
   presetBar.vm.$emit("select", "bare");
   await nextTick();
+
   expect(presetBar.props("active")).toBe("bare");
   expect(editors[0]?.props("modelValue")).toBe(presets.bare.css);
   expect(editors[1]?.props("modelValue")).toBe(presets.bare.html);
@@ -120,11 +126,14 @@ test("applies the current ruleOptions.structureIgnore setting", async () => {
     },
   });
   const output = wrapper.getComponent(PlaygroundCssOutput);
+
   expect(output.props("diagnostics")).not.toEqual(
     expect.arrayContaining([expect.objectContaining({ rule: "structure-unknown-selector" })]),
   );
+
   wrapper.getComponent(PlaygroundConfigEditor).vm.$emit("update:modelValue", "{}");
   await nextTick();
+
   expect(output.props("diagnostics")).toEqual(
     expect.arrayContaining([expect.objectContaining({ rule: "structure-unknown-selector" })]),
   );

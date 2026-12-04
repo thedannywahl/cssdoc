@@ -38,6 +38,7 @@ test("historical entries forward the release's diagram and property renderers", 
     props: { entry, toMermaid, mdnUrlForType, assignedValues: { "--tabs-gap": "2rem" } },
     global: { stubs: { "vitepress-mermaid": true } },
   });
+
   expect(toMermaid).toHaveBeenCalledWith(entry.structure);
   expect(mdnUrlForType).toHaveBeenCalledWith(expect.any(String));
   expect(wrapper.text()).toContain("resolved: 2rem");
@@ -49,6 +50,7 @@ test("0.20 renders and updates its historical playground", async () => {
     global: { stubs: { CodeEditor: true, "vitepress-mermaid": true } },
   });
   const editor = wrapper.findAllComponents(CodeEditor);
+
   expect(editor[0]?.props("modelValue")).toBe(presets020.bem.config);
   expect(editor[1]?.props("modelValue")).toBe('{"title":"custom"}');
   expect(editor[2]?.props("version")).toBe("0.20");
@@ -59,13 +61,16 @@ test("0.20 renders and updates its historical playground", async () => {
 
   wrapper.getComponent(PlaygroundConfigEditor).vm.$emit("update:modelValue", "{");
   await nextTick();
+
   expect(wrapper.text()).toContain("Invalid JSON");
 
   editor[2]?.vm.$emit("update:modelValue", ".tabs {");
   await nextTick();
+
   expect(wrapper.find(".pg__error").exists()).toBe(true);
 
   await wrapper.findAll(".pg__preset")[2].trigger("click");
+
   expect(editor[2]?.props("modelValue")).toBe(presets020.bare.css);
   expect(editor[3]?.props("modelValue")).toBe(presets020.bare.html);
   expect(editor[0]?.props("modelValue")).toBe(presets020.bare.config);
@@ -74,5 +79,6 @@ test("0.20 renders and updates its historical playground", async () => {
   const replacement = { ...presets020, bare: { ...presets020.bare, css: ".replacement {}" } };
   await wrapper.setProps({ presets: replacement });
   await wrapper.findAll(".pg__preset")[2].trigger("click");
+
   expect(editor[2]?.props("modelValue")).toBe(".replacement {}");
 });

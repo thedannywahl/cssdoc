@@ -15,6 +15,7 @@ test("generates the committed model schema byte-for-byte", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-model-schema-"));
   try {
     syncModelSchema(directory, version);
+
     expect(readFileSync(join(directory, target), "utf8")).toBe(
       readFileSync(join(root, target), "utf8"),
     );
@@ -28,9 +29,12 @@ test("check mode reports drift and leaves generated files untouched", () => {
   try {
     syncModelSchema(directory, version);
     writeFileSync(join(directory, target), "outdated");
+
     expect(syncModelSchema(directory, version, true)).toBe(false);
     expect(readFileSync(join(directory, target), "utf8")).toBe("outdated");
+
     syncModelSchema(directory, version);
+
     expect(syncModelSchema(directory, version, true)).toBe(true);
   } finally {
     rmSync(directory, { recursive: true, force: true });

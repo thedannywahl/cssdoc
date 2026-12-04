@@ -20,14 +20,17 @@ test("the default runtime forwards output, exit codes, and prompt operations", a
     defaultRuntime.writeOut("output");
     defaultRuntime.writeErr("error");
     defaultRuntime.setExitCode(7);
+
     expect(out).toHaveBeenCalledWith("output");
     expect(err).toHaveBeenCalledWith("error");
     expect(process.exitCode).toBe(7);
+
     defaultRuntime.prompts.intro("intro");
     defaultRuntime.prompts.outro("outro");
     defaultRuntime.prompts.cancel("cancel");
     await defaultRuntime.prompts.text({ message: "path" });
     await defaultRuntime.prompts.confirm({ message: "fix" });
+
     expect(clack.intro).toHaveBeenCalledWith("intro");
     expect(clack.outro).toHaveBeenCalledWith("outro");
     expect(clack.cancel).toHaveBeenCalledWith("cancel");
@@ -45,6 +48,7 @@ test("guided lint validates the entered path before running", async () => {
   vi.mocked(clack.text).mockImplementation((options) => {
     expect(options.validate(" ")).toBe("Enter a CSS path or glob.");
     expect(options.validate("a.css")).toBeUndefined();
+
     return Promise.resolve("a.css");
   });
   vi.mocked(clack.confirm).mockResolvedValue(false);
@@ -64,6 +68,7 @@ test("guided lint validates the entered path before running", async () => {
     setExitCode,
   };
   await createCssDocProgram(runtime).parseAsync([], { from: "user" });
+
   expect(lint).toHaveBeenCalledWith({
     globs: ["a.css"],
     format: "pretty",

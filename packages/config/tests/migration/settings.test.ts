@@ -38,13 +38,19 @@ test("reports conflicting legacy and current restriction severities without choo
       "restricted-member-outside-structure": "error",
     },
   });
+
   const file = result.report.files[0];
+
   expect(file?.status).toBe("needs-review");
+
   const conflict = file?.issues.find((issue) => issue.code === "conflicting-declarations");
+
   expect(conflict?.reason).toContain("different severities");
+
   const unsupportedSetting = file?.issues.find(
     (issue) => issue.code === "unsupported-config-setting",
   );
+
   expect(unsupportedSetting?.reason).toContain("rules.private-member-orphaned");
 });
 
@@ -118,6 +124,7 @@ test("keeps commented JSONC valid when migrating its only trailing-comma rule", 
 }`;
   const first = migrateConfigText(source, migrationOptions);
   const errors: ParseError[] = [];
+
   expect(parse(first.content, errors, { allowTrailingComma: true })).toMatchObject({
     configVersion: 1,
     modifierConvention: "bare",
@@ -134,6 +141,7 @@ test("keeps commented JSONC valid when migrating its only trailing-comma rule", 
   expect(first.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 
   const second = migrateConfigText(first.content, migrationOptions);
+
   expect(second.content).toBe(first.content);
   expect(second.report.files[0]).toMatchObject({ status: "unchanged", issues: [] });
 });
@@ -150,6 +158,7 @@ test("preserves repeated comments while deleting legacy rules without copying st
   "$schema": "https://example.test/not-a-comment.jsonc"
 }`;
   const result = migrateConfigText(source, migrationOptions);
+
   expect(result.content.match(/\/\/ shared explanation/gu)).toHaveLength(2);
   expect(
     result.content.split("\n").filter((line) => line.startsWith("    // shared explanation")),
@@ -162,7 +171,9 @@ test("preserves repeated comments while deleting legacy rules without copying st
     },
   });
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+
   const second = migrateConfigText(result.content, migrationOptions);
+
   expect(second.content).toBe(result.content);
   expect(second.report.files[0]).toMatchObject({ status: "unchanged", issues: [] });
 });
@@ -176,6 +187,7 @@ test("preserves inline block comments and CRLF when removing an emptied rules ma
   ].join("\r\n");
   const result = migrateConfigText(source, migrationOptions);
   const errors: ParseError[] = [];
+
   expect(parse(result.content, errors, { allowTrailingComma: true })).toMatchObject({
     $schema: "https://example.test/a//b",
     ruleSeveritiesByTag: { part: { "undocumented-surface": "off" } },
@@ -196,6 +208,7 @@ test("reports conflicting scoped legacy rule settings without choosing a severit
 }`,
     migrationOptions,
   );
+
   expect(parse(result.content)).toMatchObject({
     rules: { "undocumented-part": "warn" },
     ruleSeveritiesByTag: { part: { "undocumented-surface": "error" } },
@@ -214,6 +227,7 @@ test("keeps removed alias rule settings and flags them for review", () => {
   ]
 }`;
   const result = migrateConfigText(source, migrationOptions);
+
   expect(parse(result.content)).toMatchObject({
     configVersion: 1,
     rules: { "alias-requires-canonical": "error" },
@@ -221,11 +235,14 @@ test("keeps removed alias rule settings and flags them for review", () => {
   });
 
   expect(result.report.files[0]?.status).toBe("needs-review");
+
   const removed = result.report.files[0]?.issues.filter((issue) =>
     issue.reason.startsWith('"alias-requires-canonical" was removed'),
   );
+
   expect(removed).toHaveLength(2);
   expect(result.report.files[0]?.issues).toHaveLength(2);
+
   for (const issue of removed ?? []) {
     expect(issue.code).toBe("ambiguous-rule-mapping");
     expect(issue.range).toBeDefined();
@@ -239,6 +256,7 @@ test("reports a removed rule once at its final location after earlier edits", ()
     migrationOptions,
   );
   const issues = result.report.files[0]?.issues ?? [];
+
   expect(issues).toHaveLength(1);
   expect(result.content.slice(issues[0]?.range?.start, issues[0]?.range?.end)).toBe(
     '"alias-requires-canonical"',

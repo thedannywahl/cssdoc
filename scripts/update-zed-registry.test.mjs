@@ -55,6 +55,7 @@ test("validates the release version, submodule, and unique version field", () =>
 
 test("updates an entry at end of file without changing preceding sections", () => {
   const content = registry.slice(0, registry.indexOf("[next]"));
+
   expect(updateRegistryVersion(content, "1.0.0")).toBe(
     content.replace('version = "0.20.1"', 'version = "1.0.0"'),
   );
@@ -67,9 +68,12 @@ test("the command updates a supplied registry and rejects missing arguments", ()
     const script = fileURLToPath(new URL("./update-zed-registry.mts", import.meta.url));
     writeFileSync(file, registry);
     const result = spawnSync(process.execPath, [script, file, "1.0.0"], { encoding: "utf8" });
+
     expect(result.status).toBe(0);
     expect(readFileSync(file, "utf8")).toContain('version = "1.0.0"\n\n[next]');
+
     const invalid = spawnSync(process.execPath, [script, file], { encoding: "utf8" });
+
     expect(invalid.status).not.toBe(0);
     expect(invalid.stderr).toContain("Usage: node update-zed-registry.mts");
   } finally {

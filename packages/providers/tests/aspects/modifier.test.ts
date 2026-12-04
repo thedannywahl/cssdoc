@@ -19,6 +19,7 @@ test("modifier hover reports alias, deprecation, interaction, and affected membe
 /** @component child */
 .child {}
 `);
+
   expect(hoverForClass("card", "card--old", index)?.contents).toContain("**Deprecated**");
   expect(hoverForClass("card", "card--alias", index)?.contents).toContain("**Alias**");
   expect(hoverForClass("card", "card--active", index)?.contents).toContain("**Interaction**");
@@ -41,6 +42,7 @@ test("deprecated modifiers need a replacement or note", () => {
       "deprecated-requires-canonical": "warn",
     }),
   );
+
   expect(diagnostics.map((item) => item.rule)).toContain("deprecated-requires-canonical");
   expect(
     diagnostics.find((item) => item.rule === "deprecated-requires-canonical")?.message,
@@ -105,6 +107,7 @@ test("targeted guidance must match an existing modifier relationship", () => {
   const diagnostics = lintModel(index);
 
   const mismatch = diagnostics.find(({ rule }) => rule === "modifier-guidance-mismatch");
+
   expect(mismatch?.message).toContain("no matching alias relationship");
   expect(mismatch?.tag).toBe("remarks");
 });

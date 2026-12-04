@@ -127,6 +127,7 @@ function assertFirstUpdate(dir, gitExecutable, fork, invoke, env) {
     "show",
     "cssdoc-release-update:extensions.toml",
   ]);
+
   expect(
     run(dir, gitExecutable, [
       "--git-dir",
@@ -135,6 +136,7 @@ function assertFirstUpdate(dir, gitExecutable, fork, invoke, env) {
       "cssdoc-release-update:extensions/cssdoc-language-server",
     ]),
   ).toBe(env.GITHUB_SHA);
+
   const firstBranch = run(dir, gitExecutable, [
     "--git-dir",
     fork,
@@ -143,11 +145,13 @@ function assertFirstUpdate(dir, gitExecutable, fork, invoke, env) {
   ]);
   const second = invoke();
   if (second.status !== 0) throw new Error(second.stderr);
+
   expect(run(dir, gitExecutable, ["--git-dir", fork, "rev-parse", "cssdoc-release-update"])).toBe(
     firstBranch,
   );
   expect(readFileSync(env.TEST_LOG, "utf8")).toContain("pr create");
   expect(readFileSync(env.TEST_LOG, "utf8")).toContain("pr edit");
+
   return registry;
 }
 
@@ -185,13 +189,16 @@ test("opens and updates registry PRs, and rejects an older release", () => {
   };
   const invoke = () =>
     spawnSync("bash", ["scripts/update-zed-registry.sh"], { cwd: source, env, encoding: "utf8" });
+
   expect(assertFirstUpdate(dir, git, fork, invoke, env)).toContain('version = "1.1.0"');
+
   const next = setVersion(source, "1.2.0");
   env.GITHUB_REF_NAME = "v1.2.0";
   env.GITHUB_SHA = next;
   const newer = invoke();
   if (newer.status !== 0) throw new Error(newer.stderr);
   const older = runOlderRelease(source, git, invoke, release, env);
+
   expect(older.status).not.toBe(0);
   expect(older.stderr).toContain("newer or unrelated commit");
 }, 30_000);

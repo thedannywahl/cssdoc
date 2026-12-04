@@ -18,6 +18,7 @@ const missingSummaryFixture = (): string => {
 
 test("resolveFiles expands a glob relative to cwd", () => {
   const files = resolveFiles(["dirty/*.css"], FIXTURES);
+
   expect(files).toEqual([resolve(FIXTURES, "dirty/a.css")]);
 });
 
@@ -33,6 +34,7 @@ test("resolveFiles honors root .gitignore patterns and negations", () => {
   mkdirSync(join(dir, "build"));
   writeFileSync(join(dir, "build", "a.css"), "");
   const files = resolveFiles(["**/*.css"], dir).map((file) => file.slice(dir.length + 1));
+
   expect(files).toEqual(["keep.css", "src/keep.css"]);
 });
 
@@ -42,17 +44,20 @@ test("resolveFiles always excludes node_modules", () => {
   writeFileSync(join(dir, "a.css"), "");
   writeFileSync(join(dir, "node_modules", "a.css"), "");
   const files = resolveFiles(["**/*.css"], dir).map((file) => file.slice(dir.length + 1));
+
   expect(files).toEqual(["a.css"]);
 });
 
 test("missing-summary is off by default", () => {
   const [result] = lintFiles(["dirty/*.css"], FIXTURES);
+
   expect(result?.file).toBe("dirty/a.css");
   expect(result?.violations.some((v) => v.rule === "missing-summary")).toBe(false);
 });
 
 test("lintFiles honors the nearest cssdoc.jsonc's rule off-list", () => {
   const [result] = lintFiles(["clean/*.css"], FIXTURES);
+
   expect(result?.violations).toEqual([]);
 });
 
@@ -65,6 +70,7 @@ test("lintFiles checks the first record in BOM-prefixed CSS with a BOM-prefixed 
     );
     writeFileSync(join(dir, "card.css"), "\uFEFF/** @component card */\n.card {}");
     const [result] = lintFiles(["card.css"], dir);
+
     expect(result.violations).toContainEqual(
       expect.objectContaining({ rule: "missing-summary", line: 1, severity: "error" }),
     );
@@ -86,6 +92,7 @@ test.each([
       `${prefix}/** @component card */\n.card { & .title { color: red; } }${suffix}`,
     );
     const [result] = lintFiles([filename], dir);
+
     expect(result.violations).toContainEqual(
       expect.objectContaining({
         rule: "missing-summary",
@@ -107,6 +114,7 @@ test("lintFiles checks each embedded stylesheet with its own dialect", () => {
       '<style lang="scss">/** @component scss */ .scss { $color: red; }</style>\n<style lang="less">/** @component less */ .less { .mixin(); }</style>',
     );
     const [result] = lintFiles(["mixed.vue"], dir);
+
     expect(
       result.violations.filter((v) => v.rule === "missing-summary").map((v) => v.line),
     ).toEqual([1, 2]);
@@ -122,6 +130,7 @@ test.each([
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-sass-"));
   try {
     writeFileSync(join(dir, filename), source);
+
     expect(() => lintFiles([filename], dir)).toThrow(
       "Indented Sass syntax isn't supported; use SCSS instead.",
     );
@@ -140,6 +149,7 @@ test("--fix edits embedded CSS without changing its host", () => {
       "<template><div>Hi</div></template>\n<style>\n/** @component card */\n.card {}\n</style>\n",
     );
     const result = runLint({ globs: ["card.vue"], cwd: dir, fix: true });
+
     expect(readFileSync(file, "utf8")).toBe(
       "<template><div>Hi</div></template>\n<style>\n/** @component card - TODO. */\n.card {}\n</style>\n",
     );
@@ -165,6 +175,7 @@ test("lintFiles applies inherited rule resets and matching file overrides", () =
       writeFileSync(join(dir, name), "/** @component button */\n.button {}\n");
     }
     const results = lintFiles(["*.css"], dir);
+
     expect(results.find((result) => result.file === "normal.css")?.violations).not.toContainEqual(
       expect.objectContaining({ rule: "missing-summary" }),
     );
@@ -189,6 +200,7 @@ test.each([
     writeFileSync(join(dir, "base.json"), configJson({ rules: { "unknown-rule": "warn" } }));
     writeFileSync(join(dir, "cssdoc.json"), configJson(config));
     writeFileSync(join(dir, "a.css"), ".button { color: red; }");
+
     expect(() => lintFiles(["*.css"], dir)).toThrow(error);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -210,6 +222,7 @@ test("lintFiles applies per-glob rule overrides from cssdoc.jsonc", () => {
   writeFileSync(join(dir, "docs", "a.css"), "/**\n * @component card\n */\n.card {}\n");
 
   const results = lintFiles(["**/*.css"], dir);
+
   expect(results.find((r) => r.file === "src/a.css")?.violations[0]?.severity).toBe("error");
   expect(results.find((r) => r.file === "docs/a.css")?.violations).toEqual([]);
 });
@@ -227,6 +240,7 @@ test("lintFiles applies a child rule after a matching inherited override", () =>
     );
     writeFileSync(join(dir, "a.css"), "/**\n * @component button\n */\n.button {}\n");
     const { violations } = lintFiles(["*.css"], dir)[0];
+
     expect(violations.find((violation) => violation.rule === "missing-summary")?.severity).toBe(
       "error",
     );
@@ -292,6 +306,7 @@ test("generic reference rules honor tag-scoped and file-override severities", ()
     const overridden = results.find((result) => result.file === "docs/a.css");
     for (const name of names) {
       const rule = name === "restricted-member-outside-structure" ? name : "reference-not-found";
+
       expect(
         global?.violations.some(
           (violation) =>
@@ -329,8 +344,11 @@ test.each(["explicit", "discovery"])(
       );
       writeFileSync(join(dir, "base.css"), "/** @component base */\n.base {}");
       const lintChild = () => lintFiles(["child.css"], dir)[0].violations;
+
       expect(lintChild().filter(({ rule }) => rule === "reference-not-found")).toEqual([]);
+
       writeFileSync(join(dir, "base.css"), "/** @component renamed */\n.renamed {}");
+
       expect(lintChild().filter(({ rule }) => rule === "reference-not-found")).not.toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -345,6 +363,7 @@ test("lintFiles doesn't report missing cross-file references without a config", 
       join(dir, "child.css"),
       "/**\n * @component child\n * @extends base\n */\n.child {}",
     );
+
     expect(lintFiles(["child.css"], dir)[0].violations).not.toContainEqual(
       expect.objectContaining({ rule: "reference-not-found" }),
     );
@@ -366,6 +385,7 @@ test("lintFiles keeps each configuration's project references separate", () => {
     }
     writeFileSync(join(dir, "first", "base.css"), "/** @component base */\n.base {}");
     const results = lintFiles(["**/child.css"], dir);
+
     expect(results[0].violations.map(({ rule }) => rule)).not.toContain("reference-not-found");
     expect(results[1].violations.map(({ rule }) => rule)).toContain("reference-not-found");
   } finally {
@@ -386,6 +406,7 @@ test("discovery excludes generated and nested-project records from CLI scope", (
     );
     writeFileSync(join(dir, "dist", "hidden.css"), "/** @component hidden */\n.hidden {}");
     writeFileSync(join(dir, "nested", "hidden.css"), "/** @component hidden */\n.hidden {}");
+
     expect(lintFiles(["child.css"], dir)[0].violations).toContainEqual(
       expect.objectContaining({ rule: "reference-not-found" }),
     );
@@ -406,6 +427,7 @@ test("lintFiles passes configured rule options to authoring checks", () => {
         join(dir, "a.css"),
         "/**\n * @component card\n * @sealed\n */\n.card { margin: inherit; }",
       );
+
       expect(
         lintFiles(["*.css"], dir)[0].violations.some((v) => v.rule === "sealed-reset-value"),
       ).toBe(!allowInherit);
@@ -433,6 +455,7 @@ test("lintFiles applies ruleOptions resets from inherited config", () => {
       join(dir, "a.css"),
       "/**\n * @component card\n * @sealed\n */\n.card { margin: inherit; }",
     );
+
     expect(
       lintFiles(["*.css"], dir)[0].violations.some(
         (violation) => violation.rule === "sealed-reset-value",
@@ -456,6 +479,7 @@ test("lintFiles applies naming resets from inherited config", () => {
     );
     writeFileSync(join(dir, "a.css"), "/** @component MyButton */\n.MyButton {}");
     const [{ violations }] = lintFiles(["*.css"], dir);
+
     expect(violations.some((violation) => violation.rule === "component-name-case")).toBe(false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -464,11 +488,13 @@ test("lintFiles applies naming resets from inherited config", () => {
 
 test("runLint exits 0 on a clean tree", () => {
   const { exitCode } = runLint({ globs: ["clean/*.css"], cwd: FIXTURES });
+
   expect(exitCode).toBe(0);
 });
 
 test("runLint applies maxWarnings to an explicitly enabled missing-summary warning", () => {
   const cwd = missingSummaryFixture();
+
   expect(runLint({ globs: ["*.css"], cwd }).exitCode).toBe(0);
   // ...but --max-warnings 0 turns any warning into a failure.
   expect(runLint({ globs: ["*.css"], cwd, maxWarnings: 0 }).exitCode).toBe(1);
@@ -476,6 +502,7 @@ test("runLint applies maxWarnings to an explicitly enabled missing-summary warni
 
 test("--quiet drops warnings from the report and from the warning count", () => {
   const { output } = runLint({ globs: ["*.css"], cwd: missingSummaryFixture(), quiet: true });
+
   expect(output).toBe("");
 });
 
@@ -494,6 +521,7 @@ test("--fix writes deterministic doc-comment scaffolds before reporting", () => 
   );
   const result = runLint({ globs: ["*.css"], cwd: dir, fix: true, maxWarnings: 0 });
   const fixed = readFileSync(join(dir, "a.css"), "utf8");
+
   expect(fixed).toContain(" * @component button - TODO.\n");
   expect(fixed).toContain(" * @modifier -size-sm — TODO.\n");
   expect(result.output).toBe("");
@@ -507,6 +535,7 @@ test("--fix inserts record descriptions safely in single-line and multiline comm
   writeFileSync(join(dir, "a.css"), css);
 
   const result = runLint({ globs: ["*.css"], cwd: dir, fix: true, maxWarnings: 0 });
+
   expect(readFileSync(join(dir, "a.css"), "utf8")).toBe(
     "/** @component card - TODO. */\n.card {}\n/**\n * @component button - TODO.\n */\n.button {}\n",
   );
@@ -522,6 +551,7 @@ test("--fix leaves uncertain record headers unchanged and reports their missing 
   writeFileSync(join(dir, "a.css"), css);
 
   const result = runLint({ globs: ["*.css"], cwd: dir, fix: true, maxWarnings: 0 });
+
   expect(readFileSync(join(dir, "a.css"), "utf8")).toBe(css);
   expect(result.output).toContain("[missing-summary]");
   expect(result.exitCode).toBe(1);
@@ -531,6 +561,7 @@ test("formatResults: json includes the rule and file", () => {
   const results = lintFiles(["dirty/*.css"], FIXTURES);
   const json: unknown = JSON.parse(formatResults(results, "json"));
   if (!Array.isArray(json)) throw new TypeError("Expected JSON results to be an array");
+
   expect(json[0]).toHaveProperty("file", "dirty/a.css");
 });
 
@@ -538,6 +569,7 @@ test("formatResults: github emits an annotation per violation", () => {
   const cwd = missingSummaryFixture();
   const results = lintFiles(["*.css"], cwd);
   const output = formatResults(results, "github");
+
   expect(output).toContain("::warning file=a.css");
   expect(output).toContain("[missing-summary]");
 });

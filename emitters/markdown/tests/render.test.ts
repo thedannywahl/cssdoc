@@ -22,6 +22,7 @@ test("resolved restricted membership renders a parent notice", () => {
     resolveComponent: (name) =>
       name === "parent" ? { name: "parent", href: "./parent.md" } : undefined,
   });
+
   expect(markdown).toContain("Only used within [parent](./parent.md).");
 });
 
@@ -34,6 +35,7 @@ test("Vue-safe code spans protect state selectors, class names, and tokens", asy
   for (const resolveToken of [undefined, () => ({ value: "red" })]) {
     const html = renderer.render(renderEntry(entry, { resolveToken }));
     const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+
     expect(compiled.errors).toEqual([]);
     expect(compiled.code).not.toContain("_toDisplayString");
     expect(html).toContain('<code v-pre="">');
@@ -48,6 +50,7 @@ test("single-record rendering hides unverified inline targets", () => {
     parseCssDocs(`/** @component visible - Read {@link component:secret} or {@link component:hidden | Guide}.
  */ .visible {}`);
   const output = renderEntry(entry);
+
   expect(output).toContain("reference");
   expect(output).toContain("Guide");
   expect(output).not.toContain("secret");
@@ -58,6 +61,7 @@ test("renders registered initial values instead of legacy defaults", () => {
   const [entry] = parseCssDocs(`/** @component card - Card. */ .card {}
 @property --color { syntax: "<color>"; inherits: false; initial-value: red; }`);
   const page = renderEntry(entry);
+
   expect(page).toContain("| Property | Type | Initial value | Description |");
   expect(page).toContain("`red`");
 });
@@ -68,6 +72,7 @@ test("table code containing Vue interpolation remains literal", async () => {
   const renderer = await createMarkdownRenderer(process.cwd());
   const html = renderer.render(renderEntry(entry));
   const compiled = compileTemplate({ source: html, filename: "fixture.vue", id: "fixture" });
+
   expect(compiled.errors).toEqual([]);
   expect(html).toContain('<code v-pre="">');
   expect(compiled.code).toContain("{{danger}}");
@@ -80,6 +85,7 @@ test("escapes authored group headings on the index page", () => {
  */
 .card {}`);
   const page = renderIndex(entries);
+
   expect(page).toContain("## &#123;&#123; group }} &lt;script>");
   expect(page).not.toContain("{{ group }}");
   expect(page).not.toContain("<script>");
@@ -98,6 +104,7 @@ test("renders documentation names with their CSS selectors", () => {
 .button__icon {}
 .frame {}`);
   const page = renderEntry(entry);
+
   expect(page).toContain("`loading` (`.button--busy`)");
   expect(page).toContain("`glyph` (`.button__icon`)");
   expect(page).toContain("shell (.frame)");
@@ -110,6 +117,7 @@ test("renders legacy-looking modifier descriptions as prose, not alias relations
 .button {}
 .button--alt {}`);
   const page = renderEntry(entry);
+
   expect(page).toContain("@alias [guide](https://example.com) is prose.");
   expect(page).not.toContain("_Alias_");
   expect(page).not.toContain("maps to");
@@ -117,6 +125,7 @@ test("renders legacy-looking modifier descriptions as prose, not alias relations
 
 test("renders a bare deprecation notice", () => {
   const [entry] = parseCssDocs("/** @component card\n * @deprecated\n */ .card {}");
+
   expect(renderEntry(entry)).toContain("> Deprecated");
 });
 
@@ -211,6 +220,7 @@ test("renders resolved and unresolved record references with cardinality and nes
     structureView: "text",
     resolveComponent: (name) => (name === "badge" ? { name: "Badge", href: "/badge" } : undefined),
   });
+
   expect(page).toContain("Badge (component, 0..1)");
   expect(page).toContain("panel (component, 0..n)");
   expect(page).toContain(".item + #shell (component)");

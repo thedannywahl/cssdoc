@@ -50,8 +50,11 @@ test("Vue lint runs only for the documentation site in root and package runs", (
           encoding: "utf8",
         },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+
       const { diagnostics } = parseLintOutput(result.stdout);
+
       expect(diagnostics).toContainEqual(
         expect.objectContaining({
           code: "vue(define-props-destructuring)",
@@ -68,6 +71,7 @@ test("Vue lint runs only for the documentation site in root and package runs", (
       cwd: root,
       encoding: "utf8",
     });
+
     expect(other.status, `${other.stdout}\n${other.stderr}`).toBe(0);
     expect(
       parseLintOutput(other.stdout).diagnostics.filter(({ code }) => code.startsWith("vue(")),
@@ -92,10 +96,13 @@ test("Node imports use the node: protocol in root and package lint runs", () => 
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+
       const diagnostics = parseLintOutput(result.stdout).diagnostics.filter(
         ({ code }) => code === "unicorn(prefer-node-protocol)",
       );
+
       expect(diagnostics.map(({ severity, labels }) => [severity, labels[0].span.line])).toEqual([
         ["error", 1],
       ]);
@@ -125,11 +132,14 @@ test("regexp lint detects dangerous native patterns in root and package runs", (
         cwd: workspace,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+
       const output = parseLintOutput(result.stdout);
       const backtracking = output.diagnostics.filter(
         ({ code }) => code === "regexp(no-super-linear-backtracking)",
       );
+
       expect(
         backtracking
           .toSorted((a, b) => a.labels[0].span.line - b.labels[0].span.line)
@@ -190,6 +200,7 @@ test("TSDoc definitions follow the cssdoc vocabulary", () => {
     syntaxKind: tag.kind === "record" ? "block" : tag.kind,
     ...(tag.allowMultiple ? { allowMultiple: true } : {}),
   }));
+
   expect(tsdocConfig.tagDefinitions).toEqual([
     { tagName: "@module", syntaxKind: "block" },
     ...definitions,
@@ -226,6 +237,7 @@ test("lint permits workspace filename conventions but rejects snake-case module 
         ],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -267,6 +279,7 @@ test("lint keeps declarations separate without splitting destructuring or loop i
         ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -308,6 +321,7 @@ test("lint permits regex contracts consistently across native and JavaScript che
         ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout).diagnostics.filter(({ code }) => incompatible.has(code)),
@@ -340,6 +354,7 @@ test("root and docs lint enforce the same Vue correctness rules", () => {
         cwd,
         encoding: "utf8",
       });
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -391,6 +406,7 @@ test("lint checks JSX semantics without imposing a framework or breaking focus c
         ],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -477,13 +493,16 @@ test("lint treats dynamic execution, lost exports, and invalid interpolation as 
     const files = createSeverityFixtures(directory);
     for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
       const { status, stdout, stderr, diagnostics } = runSeverityLint(root, cwd, files);
+
       expect(status, `${stdout}\n${stderr}`).toBe(1);
+
       const checked = new Set([
         "typescript(restrict-template-expressions)",
         "eslint(no-implied-eval)",
         "eslint(no-new-func)",
         "node(no-exports-assign)",
       ]);
+
       expect(
         diagnostics
           .filter(({ code }) => checked.has(code))
@@ -533,8 +552,11 @@ test("lint avoids redundant switch blocks while preserving lexical case scope", 
         ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+
       const { diagnostics } = parseLintOutput(result.stdout);
+
       expect(
         diagnostics
           .filter(({ code }) => code === "unicorn(switch-case-braces)")
@@ -588,6 +610,7 @@ test("lint checks Oxc correctness without rejecting valid numeric and ownership 
         ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -637,8 +660,11 @@ test("lint narrows unknown conditions while preserving known truthiness and retu
         ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+
       const { diagnostics } = parseLintOutput(result.stdout);
+
       expect(
         diagnostics
           .filter(({ code }) => code === "typescript(strict-boolean-expressions)")
@@ -676,6 +702,7 @@ test("lint distinguishes redundant iterator arrays from explicit snapshots", () 
         ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -714,8 +741,11 @@ test("lint validates statically resolved regex constructor patterns", () => {
         ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+
       const { diagnostics } = parseLintOutput(result.stdout);
+
       expect(
         diagnostics
           .filter(({ code }) =>
@@ -770,6 +800,7 @@ test("lint normalizes literal spelling, catch names, and DOM data attributes", (
         ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -820,6 +851,7 @@ test("lint uses suffixes for simple array types and generics for complex array t
         ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -858,6 +890,7 @@ test("lint simplifies strict Boolean comparisons but preserves nullable and unkn
         ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -897,6 +930,7 @@ test("lint rejects broad empty-object types but permits objects, unknown, and no
         ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -934,6 +968,7 @@ test("lint rejects unrelated generic parameters but preserves input-output relat
         ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -988,6 +1023,7 @@ test("workspace lint rejects unsafe assertions but accepts guarded narrowing", (
           ],
           { cwd, encoding: "utf8" },
         );
+
         expect(result.status, `${cwd}\n${result.stdout}\n${result.stderr}`).toBe(1);
         expect(
           parseLintOutput(result.stdout)
@@ -1023,8 +1059,11 @@ test("TSDoc lint recognizes cssdoc tags without accepting unknown tags", () => {
         ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
         { cwd, encoding: "utf8" },
       );
+
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+
       const output = parseLintOutput(result.stdout);
+
       expect(
         output.diagnostics
           .filter(
@@ -1059,8 +1098,11 @@ test("documentation lint accepts TSDoc return descriptions and rejects empty one
       "/** Returns a value.\n * @returns\n */\nexport const value = (): number => 1;\n",
     );
     const missing = lint();
+
     expect(missing.status).toBe(1);
+
     const output = parseLintOutput(missing.stdout);
+
     expect(output.diagnostics.map((diagnostic) => diagnostic.code)).toContain(
       "jsdoc(require-returns-description)",
     );
@@ -1069,6 +1111,7 @@ test("documentation lint accepts TSDoc return descriptions and rejects empty one
       file,
       "/** Returns a value.\n * @returns The value.\n */\nexport const value = (): number => 1;\n",
     );
+
     expect(lint().status).toBe(0);
   } finally {
     rmSync(directory, { recursive: true, force: true });

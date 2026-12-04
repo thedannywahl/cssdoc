@@ -20,8 +20,11 @@ vi.mock(import("vitepress"), async (importOriginal) => ({
 test("the site theme registers Mermaid and lazily loads the client-only playground", async () => {
   const app = createApp({});
   theme.enhanceApp?.({ app, router: undefined, siteData: undefined });
+
   expect(app.component("vitepress-mermaid")).toBeDefined();
+
   const playground = app.component("CssdocPlayground");
+
   expect(playground).toBeDefined();
   expect((await playground.loader()).default).toBeDefined();
 });

@@ -29,6 +29,7 @@ test.skipIf(process.platform === "win32")(
     try {
       const path = join(dir, "report.json");
       atomicWrite(path, "written");
+
       expect(readFileSync(path, "utf8")).toBe("written");
       expect(warning).toHaveBeenCalledWith(
         expect.stringContaining("was written, but syncing its parent directory failed"),

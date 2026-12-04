@@ -108,10 +108,12 @@ test("the bundled server.mjs starts and answers LSP diagnostics", async () => {
   // here (build failure), and a bundle that builds but crashes on load is caught by the process below.
   execFileSync("node", ["scripts/build.mts", "--sourcemap"], { cwd: root });
   const bundle = readFileSync(serverBundle, "utf8");
+
   expect(bundle).toContain(
     'import { createRequire as __cssdocCreateRequire } from "node:module"; const require = __cssdocCreateRequire(import.meta.url);',
   );
   expect(bundle).not.toContain("patch.json");
+
   const map: unknown = JSON.parse(readFileSync(`${serverBundle}.map`, "utf8"));
   if (
     !isRecord(map) ||
@@ -120,6 +122,7 @@ test("the bundled server.mjs starts and answers LSP diagnostics", async () => {
   ) {
     throw new TypeError("Expected a source map with source paths");
   }
+
   expect(map.sources.some((source) => source.includes("css-tree/dist/csstree.esm.js"))).toBe(true);
   expect(map.sources.some((source) => source.includes("css-tree/lib/data.js"))).toBe(false);
   expect(map.sources.some((source) => source.includes("jsonc-parser/lib/umd/"))).toBe(false);
@@ -160,7 +163,9 @@ test("the bundled server.mjs starts and answers LSP diagnostics", async () => {
 
   try {
     const codes = await Promise.race([promise, deadline.promise]);
+
     expect(codes).toContain("invalid-default-value");
+
     send({ jsonrpc: "2.0", id: 2, method: "shutdown" });
     await Promise.race([stopped.promise, deadline.promise]);
   } finally {
@@ -342,6 +347,7 @@ async function waitForHoverContaining(hover: Hover, expected: string): Promise<v
     matched = Boolean((await hover())?.includes(expected));
     if (!matched) await delay(50);
   }
+
   await expect(hover()).resolves.toContain(expected);
 }
 
@@ -392,6 +398,7 @@ async function removeStylesheet(
   while ((await hover()) !== undefined && Date.now() < deadline) {
     await delay(50);
   }
+
   await expect(hover()).resolves.toBeUndefined();
 }
 
@@ -446,6 +453,7 @@ test("the bundled ESM server handles IPC, CSS syntax, and JSONC workspace config
       "css",
       source,
     );
+
     expect(defaultDiagnostics.map((diagnostic) => diagnostic.code)).toContain("surface-not-found");
     expect(defaultDiagnostics.map((diagnostic) => diagnostic.code)).toContain(
       "invalid-default-value",
@@ -456,6 +464,7 @@ test("the bundled ESM server handles IPC, CSS syntax, and JSONC workspace config
     expect(configuredDiagnostics.map((diagnostic) => diagnostic.code)).toContain(
       "invalid-default-value",
     );
+
     await request("shutdown", null);
     server.send({ jsonrpc: "2.0", method: "exit" });
   } finally {
@@ -495,6 +504,7 @@ test("the bundled server applies file overrides and reloads them for open docume
     });
     server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
     const scoped = await getOverrideScopeDiagnostics(server, fixture, source);
+
     expect(scoped.source).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ code: "missing-summary", severity: 1 }),
@@ -511,7 +521,9 @@ test("the bundled server applies file overrides and reloads them for open docume
     expect(
       scoped.embedded.find((diagnostic) => diagnostic.code === "cssdoc-directive")?.severity,
     ).toBe(2);
+
     const reloaded = await reloadOverrideDiagnostics(server, docsUri, configPath, writeConfig);
+
     expect(reloaded.find((diagnostic) => diagnostic.code === "missing-summary")?.severity).toBe(2);
   } finally {
     server.kill();
@@ -564,6 +576,7 @@ test("the bundled server returns an explicit replacement for doc-tag completions
     const part: unknown = reply.result.find(
       (item: unknown) => isRecord(item) && item.label === "@part",
     );
+
     expect(part).toHaveProperty("kind", 14);
     expect(part).toHaveProperty("textEdit", {
       range: { start: { line: 1, character: 3 }, end: { line: 1, character: 6 } },
@@ -609,6 +622,7 @@ test("hover presentation follows client format and VS Code opt-in", async () => 
       });
       const { result } = reply;
       const contents = hoverText(result);
+
       expect(result).toHaveProperty("contents.kind", format);
       expect(contents).toContain("A widget.");
       expect(contents).toContain('<button class="widget">Save</button>');
@@ -681,8 +695,10 @@ test("the server applies per-folder project sources and reloads them on change",
     while (!(await hover(first))?.includes("Scoped settings") && Date.now() < deadline) {
       await delay(50);
     }
+
     await expect(hover(first)).resolves.toContain("Scoped settings");
     await expect(hover(second)).resolves.toBeUndefined();
+
     config(first, "**/*.css");
     config(second, "**/*.scss");
     notifyWatchedFile(server, pathToFileURL(join(first, "cssdoc.json")).href, 2);
@@ -691,6 +707,7 @@ test("the server applies per-folder project sources and reloads them on change",
     while (!(await hover(second))?.includes("Scoped settings") && Date.now() < changedDeadline) {
       await delay(50);
     }
+
     await expect(hover(first)).resolves.toBeUndefined();
     await expect(hover(second)).resolves.toContain("Scoped settings");
   } finally {
@@ -744,6 +761,7 @@ test("the server discovers CSS and keeps workspace folders independent", async (
         textDocument: { uri },
         position: { line: 0, character: 13 },
       });
+
       expect(hoverText(reply.result)).toContain(expected);
       expect(hoverText(reply.result)).not.toContain(other);
     }
@@ -791,7 +809,9 @@ test("the server refreshes discovered files and unsaved stylesheet changes", asy
         },
       },
     });
+
     await expect(hover()).resolves.toBeUndefined();
+
     await assertDiskStylesheetLoaded(server, css, cssUri, hover, text);
     await assertUnsavedStylesheetLoaded(server, cssUri, hover, text);
     await removeStylesheet(server, css, cssUri, hover);
@@ -845,7 +865,9 @@ test("the server retains an open document's project as workspace folders change"
         textDocument: { uri, languageId: "html", version: 1, text: '<div class="widget"></div>' },
       },
     });
+
     await expect(hover()).resolves.toContain("Added workspace");
+
     server.send({
       jsonrpc: "2.0",
       method: "workspace/didChangeWorkspaceFolders",
@@ -857,7 +879,9 @@ test("the server retains an open document's project as workspace folders change"
     while (!(await hover())?.includes("Added workspace") && Date.now() < deadline) {
       await delay(50);
     }
+
     await expect(hover()).resolves.toContain("Added workspace");
+
     server.send({
       jsonrpc: "2.0",
       method: "workspace/didChangeWorkspaceFolders",
@@ -866,6 +890,7 @@ test("the server retains an open document's project as workspace folders change"
       },
     });
     await delay(250);
+
     await expect(hover()).resolves.toContain("Added workspace");
   } finally {
     server.kill();
@@ -914,6 +939,7 @@ test("the server loads a nested document's provider config without a local style
         textDocument: { uri, languageId: "html", version: 1, text: '<div class="widget"></div>' },
       },
     });
+
     await expect(hover()).resolves.toContain("Provider widget");
   } finally {
     server.kill();
@@ -954,6 +980,7 @@ test("inlay hint requests return only hints within the requested range", async (
       textDocument: { uri },
       range: { start: { line: 2, character: 0 }, end: { line: 3, character: 0 } },
     });
+
     expect(reply.result).toMatchObject([{ position: { line: 2 } }]);
   } finally {
     server.kill();
@@ -1001,6 +1028,7 @@ test("definitions from a multi-file index retain their source URI and local line
         textDocument: { uri },
         position: { line: 0, character: 13 },
       });
+
       expect(reply.result).toMatchObject({
         uri: pathToFileURL(file).href,
         range: { start: { line: 3 } },
@@ -1066,6 +1094,7 @@ test("the bundled server uses the nearest config for example filtering in hover"
         position: { line: 0, character: 13 },
       });
       const contents = hoverText(reply.result);
+
       expect(contents, `hover for ${dir}`).toContain("Shared example");
       expect(contents?.includes("Audit fixture")).toBe(dir === nested);
       expect(contents?.includes("Interactive example")).toBe(dir === nested);

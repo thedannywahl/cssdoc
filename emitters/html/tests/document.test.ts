@@ -7,6 +7,7 @@ import { CSS } from "./html-fixture.ts";
 test("renderPage produces a standalone, escaped HTML document", () => {
   const [button] = parseCssDocs(CSS);
   const html = renderPage(button);
+
   expect(html.startsWith("<!doctype html>")).toBe(true);
   expect(html).toContain("<style>");
   expect(html).toContain('<link rel="icon" href="data:image/svg+xml;base64,');

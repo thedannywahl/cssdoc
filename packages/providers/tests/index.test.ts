@@ -35,6 +35,7 @@ test("provides function completions, hover, and source definitions", () => {
 
 test("custom property reference sites handle dialect comments without changing CSS defaults", () => {
   const dialectSource = "// var(--hidden) url(\r\nvar(--visible)";
+
   expect(customPropertyReferenceSites(dialectSource, true)).toEqual([
     { name: "--visible", start: dialectSource.indexOf("--visible") },
   ]);
@@ -50,16 +51,19 @@ test("property diagnostics respect severity for assignments and fallback values"
     "invalid-property-value": "error",
     "invalid-fallback-value": "error",
   });
+
   expect(checkPropertyAssignments(sites.assignments, index, errors)).toMatchObject([
     { rule: "invalid-property-value", severity: "error" },
   ]);
   expect(checkPropertyUsage(sites.usages, index, {}, errors)).toMatchObject([
     { rule: "invalid-fallback-value", severity: "error" },
   ]);
+
   const disabled = resolveRuleSeverities({
     "invalid-property-value": "off",
     "invalid-fallback-value": "off",
   });
+
   expect(checkPropertyAssignments(sites.assignments, index, disabled)).toEqual([]);
   expect(checkPropertyUsage(sites.usages, index, {}, disabled)).toEqual([]);
 });
@@ -69,6 +73,7 @@ test("invalid registration syntax doesn't cascade into assignment or fallback di
 @property --size { syntax: "<colour>"; inherits: false; initial-value: red; }
 .widget { --size: red; width: var(--size, red); }`);
   const sites = cssValueSites(".widget { --size: red; width: var(--size, red); }");
+
   expect(checkPropertyAssignments(sites.assignments, invalid)).toEqual([]);
   expect(checkPropertyUsage(sites.usages, invalid, {})).toEqual([]);
 });
@@ -78,6 +83,7 @@ test("unquoted registration syntax doesn't cause cascading value diagnostics", (
 @property --size { syntax: <length>; inherits: false; initial-value: red; }
 .widget { --size: red; width: var(--size, red); }`);
   const sites = cssValueSites(".widget { --size: red; width: var(--size, red); }");
+
   expect(checkPropertyAssignments(sites.assignments, invalid)).toEqual([]);
   expect(checkPropertyUsage(sites.usages, invalid, {})).toEqual([]);
 });

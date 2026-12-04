@@ -40,6 +40,7 @@ test("renders imported lint examples with the site's diagnostic decorations", as
   disposeMdItInstance();
   const renderer = await createMarkdownRenderer(docs, options);
   const html = await renderer.renderAsync(readFileSync(file, "utf8"), { path: file });
+
   expect(html).toContain("cssdoc-example-warning");
   expect(html).toContain("cssdoc-example-error");
 });

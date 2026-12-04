@@ -37,6 +37,7 @@ test("renders graph changes and switches accessible labels and themes", async ()
       suppressErrors: false,
     }),
   );
+
   expect(wrapper.get(".mermaid").attributes("aria-label")).toBe(
     "Flow diagram showing component structure",
   );
@@ -45,11 +46,17 @@ test("renders graph changes and switches accessible labels and themes", async ()
   expect(mermaid.initialize.mock.lastCall?.[0].themeVariables.primaryColor).toBe("#f6f6f7");
 
   await wrapper.setProps({ graph: encodeURIComponent("sequenceDiagram") });
+
   expect(wrapper.get(".mermaid").attributes("aria-label")).toBe("Sequence diagram");
+
   await wrapper.setProps({ graph: encodeURIComponent("classDiagram") });
+
   expect(wrapper.get(".mermaid").attributes("aria-label")).toBe("Class diagram");
+
   await wrapper.setProps({ graph: encodeURIComponent("pie") });
+
   expect(wrapper.get(".mermaid").attributes("aria-label")).toBe("Mermaid diagram");
+
   isDark.value = true;
   await nextTick();
   await vi.waitFor(() =>
@@ -72,18 +79,22 @@ test("exports and copies an SVG, but does nothing when none exists", async () =>
   const buttons = wrapper.findAll(".export-button");
   await buttons[0]?.trigger("click");
   await buttons[1]?.trigger("click");
+
   expect(download).not.toHaveBeenCalled();
   expect(clipboard).not.toHaveBeenCalled();
 
   wrapper.get(".mermaid").element.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
   await buttons[0]?.trigger("click");
+
   expect(createUrl).toHaveBeenCalledWith(expect.any(Blob));
   expect(download).toHaveBeenCalledWith();
   expect(revokeUrl).toHaveBeenCalledWith("blob:diagram");
+
   await buttons[1]?.trigger("click");
   await vi.waitFor(() =>
     expect(clipboard).toHaveBeenCalledWith('<svg xmlns="http://www.w3.org/2000/svg"/>'),
   );
+
   expect(log).not.toHaveBeenCalled();
 
   const error = new Error("Clipboard unavailable");
@@ -97,9 +108,13 @@ test("exports and copies an SVG, but does nothing when none exists", async () =>
   vi.stubGlobal("event", { target: copyButton.element });
   await copyButton.trigger("click");
   await nextTick();
+
   expect(copyButton.text()).toBe("✓ Copied!");
+
   vi.advanceTimersByTime(2000);
+
   expect(copyButton.text()).toContain("Copy");
+
   vi.useRealTimers();
   wrapper.unmount();
 });

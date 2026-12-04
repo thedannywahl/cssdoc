@@ -18,6 +18,7 @@ test("private examples don't appear in hover cards", () => {
  */
 .button {}`);
   const hover = hoverForClass("button", "button", idx, "full")?.contents ?? "";
+
   expect(hover).toContain("Visible example.");
   expect(hover).not.toContain("Private example.");
 });
@@ -37,6 +38,7 @@ test("hover renders selected plain remarks literally, including their line break
     { configuration },
   );
   const hover = hoverForClass("button", "button", idx, "full")?.contents ?? "";
+
   expect(hover).toContain(
     "&#42;&#42;Same&#42;&#42;  \n&#91;unsafe&#93;&#40;javascript&#58;alert&#41;",
   );
@@ -52,6 +54,7 @@ test.each(["compact", "full"] as const)(
       configuration,
     });
     const hover = hoverForClass("card", "card", summaryIndex, detail)?.contents ?? "";
+
     expect(hover).toContain("&#42;&#42;Literal&#42;&#42;");
     expect(hover).not.toContain("**Literal**");
   },
@@ -86,10 +89,13 @@ test.each(["markdown", "plain"] as const)(
           extension: ".html",
         },
       )?.contents ?? "";
+
     expect(hover).toContain("[Other](/api/other.html)");
     expect(hover).toContain("[Guide](https://example.com/guide)");
     expect(hover).toContain("[Example](/api/other.html)");
+
     const compact = hoverForClass("card", "card", hoverIndex, "compact")?.contents ?? "";
+
     expect(compact).toContain("[Other](/other.md)");
   },
 );
@@ -101,6 +107,7 @@ test("record hover doesn't publish private reference identities", () => {
 .card {}
 /** @component secret {@private} */ .secret {}`);
   const hover = hoverForClass("card", "card", hoverIndex, "full")?.contents ?? "";
+
   expect(hover).not.toContain("secret");
   expect(hover).toContain("Hidden");
 });
@@ -127,12 +134,15 @@ test("author record hovers label private guidance and resolve private links", ()
       "markdown",
       references,
     )?.contents ?? "";
+
   expect(hover).toContain("Internal");
   expect(hover).toContain("[Secret](/docs/secret.md)");
   expect(hover).toContain("**Private, not published** — Private guidance.");
   expect(hover).toContain("**Private, not published** — Private task.");
   expect(hover).toContain("**Private, not published** — Private example.");
+
   const publicHover = hoverForClass("card", "card", hoverIndex, "full")?.contents ?? "";
+
   expect(publicHover).toBe("");
 });
 
@@ -143,6 +153,7 @@ test("public record hovers omit private remarks, examples, and to-dos", () => {
  * @example docs {@private} - Private example.
  */ .card {}`);
   const hover = hoverForClass("card", "card", hoverIndex, "full")?.contents ?? "";
+
   expect(hover).toContain("Public.");
   expect(hover).not.toContain("Private guidance");
   expect(hover).not.toContain("Private task");
@@ -159,6 +170,7 @@ test("record hovers retain multiple public remark kinds and render their links",
   const hover =
     hoverForClass("card", "card", idx, "full", undefined, undefined, undefined, "markdown")
       ?.contents ?? "";
+
   expect(hover).toContain("General [other](/other.md).");
   expect(hover).toContain("Accessibility guidance.");
   expect(hover).not.toContain("Private guidance.");
@@ -174,6 +186,7 @@ test("class completion documents project records and excludes private providers"
     view: "author",
   });
   const card = completions.find((item) => item.label === "card");
+
   expect(card?.detail).toContain("Internal");
   expect(card?.documentation).toContain("[secret](/docs/secret.md)");
   expect(card?.documentation).toContain("Private, not published");
@@ -186,8 +199,10 @@ test("modifier hovers resolve private links only in the author view", () => {
  */ .card {} .card--busy {}
 /** @component secret {@private} */ .secret {}`);
   const publicHover = hoverForClass("card", "card--busy", hoverIndex)?.contents ?? "";
+
   expect(publicHover).not.toContain("secret");
   expect(publicHover).toContain("reference");
+
   const authorHover =
     hoverForClass(
       "card",
@@ -204,6 +219,7 @@ test("modifier hovers resolve private links only in the author view", () => {
         view: "author",
       },
     )?.contents ?? "";
+
   expect(authorHover).toContain("[secret](/docs/secret.md)");
 });
 
@@ -215,13 +231,16 @@ test("modifier completions project links according to the owner's view", () => {
   const publicCompletion = completeClasses("card", hoverIndex).find(
     (item) => item.label === "card--busy",
   );
+
   expect(publicCompletion?.documentation).toContain("reference");
   expect(publicCompletion?.documentation).not.toContain("secret");
+
   const authorCompletion = completeClasses("card", hoverIndex, {
     baseHref: "/docs",
     extension: ".md",
     view: "author",
   }).find((item) => item.label === "card--busy");
+
   expect(authorCompletion?.documentation).toContain("[secret](/docs/secret.md)");
 });
 
@@ -251,6 +270,7 @@ test("per-record author view labels private modifier documentation", () => {
   const completion = completeClasses("card", idx, references).find(
     (item) => item.label === "card--busy",
   );
+
   expect(hover?.contents).toContain("Private, not published");
   expect(completion?.documentation).toContain("Private, not published");
 });
@@ -295,6 +315,7 @@ test("property and function completions project their owning records", () => {
   for (const complete of [completeCustomProperties, completeFunctions]) {
     const publicItems = complete(idx);
     const authorItems = complete(idx, references);
+
     expect(publicItems[0]?.documentation).toContain("reference");
     expect(publicItems[0]?.documentation).not.toContain("secret");
     expect(authorItems[0]?.documentation).toContain("[secret](/docs/secret.md)");
@@ -329,10 +350,13 @@ test("record hover member descriptions render links in the selected view", () =>
       "markdown",
       references,
     )?.contents ?? "";
+
   expect(author).toContain("Body links to [secret](/docs/secret.md).");
   expect(author).toContain("Tone links to [secret](/docs/secret.md).");
   expect(author).toContain("Scale links to [secret](/docs/secret.md).");
+
   const publicHover = hoverForClass("card", "card", idx)?.contents ?? "";
+
   expect(publicHover).not.toContain("secret");
   expect(publicHover).toContain("reference");
 });
@@ -354,6 +378,7 @@ test("filtered plain examples stay literal in hover after private examples", () 
       labels: ["docs"],
       includeUnlabeled: false,
     })?.contents ?? "";
+
   expect(hover).toContain(
     "&#42;&#42;Literal&#42;&#42; &#91;bad&#93;&#40;javascript&#58;alert&#41;",
   );
@@ -369,6 +394,7 @@ test("hover respects Markdown example prose and escaped openers", () => {
  */
 .button {}`);
   const hover = hoverForClass("button", "button", idx, "full")?.contents ?? "";
+
   expect(hover).toContain("&#123;@link literal}");
   expect(hover).toContain("**Prose** &#123;@link literal}");
   expect(hover).not.toContain("```css\n**Prose**");
@@ -381,6 +407,7 @@ test("hover removes unsafe Markdown destinations without altering code", () => {
  */
 .button {}`);
   const hover = hoverForClass("button", "button", idx, "full")?.contents ?? "";
+
   expect(hover).toContain("bad [good](https://example.test)");
   expect(hover).not.toContain("[bad](javascript:");
   expect(hover).toContain("`[code](javascript:alert)`");

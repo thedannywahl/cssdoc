@@ -32,6 +32,7 @@ test("generation sorts entries and deduplicates nested and optional capture name
     PRIMITIVE: {},
   };
   const source = generateCaptureNames(definitions);
+
   expect(source).toContain('"Z_EXAMPLE": "last" | "optional" | "outer";');
   expect(source).toContain('"A_EXAMPLE": "same";');
   expect(source.indexOf('"A_EXAMPLE":')).toBeLessThan(source.indexOf('"Z_EXAMPLE":'));
@@ -43,6 +44,7 @@ test("generation sorts entries and deduplicates nested and optional capture name
 test("renaming only a linked capture changes its generated type without identifier drift", () => {
   const regex = new RegExp(CSSDOC_PART_NAME.source.replace("(?<name>", "(?<renamed>"));
   const source = generateCaptureNames({ ...PATTERN_DEFINITIONS, CSSDOC_PART_NAME: { regex } });
+
   expect(source).toContain('"CSSDOC_PART_NAME": "renamed";');
   expect(source).not.toContain('"CSSDOC_PART_NAME": "name";');
 });
@@ -57,7 +59,9 @@ test("identifier drift fails regeneration before overwriting or creating the out
       /CSSDOC_PART_NAME: identifier fragment differs[\s\S]*Expected:[\s\S]*Actual:/,
     );
     expect(existsSync(target)).toBe(false);
+
     writeFileSync(target, "sentinel");
+
     expect(() => syncRegex(false, target, definitions)).toThrow("CSSDOC_PART_NAME");
     expect(readFileSync(target, "utf8")).toBe("sentinel");
     expect(() => syncRegex(true, target, definitions)).toThrow("CSSDOC_PART_NAME");
@@ -70,6 +74,7 @@ test.each(["i", "m", "s", "u", "v"])(
   "matching flag %s drift identifies the affected pattern",
   (flag) => {
     const regex = new RegExp(CSSDOC_PART_NAME, flag);
+
     expect(() =>
       generateCaptureNames({ ...PATTERN_DEFINITIONS, CSSDOC_PART_NAME: { regex } }),
     ).toThrow(
@@ -80,25 +85,32 @@ test.each(["i", "m", "s", "u", "v"])(
 
 test("inline modifiers and invalid positional capture paths fail explicitly", () => {
   const inline = new RegExp(`(?i:${CSSDOC_PART_NAME.source})`);
+
   expect(() =>
     generateCaptureNames({ ...PATTERN_DEFINITIONS, CSSDOC_PART_NAME: { regex: inline } }),
   ).toThrow("CSSDOC_PART_NAME: inline flag modifiers");
   expect(() =>
     generateCaptureNames({ ...PATTERN_DEFINITIONS, CSSDOC_PART_NAME: { regex: /a/ } }),
   ).toThrow("CSSDOC_PART_NAME: expected a single outer capture");
+
   const dimension = new RegExp(PATTERN_DEFINITIONS.CSS_DIMENSION.source.replace("(?<unit>", "(?:"));
+
   expect(() =>
     generateCaptureNames({ ...PATTERN_DEFINITIONS, CSS_DIMENSION: { regex: dimension } }),
   ).toThrow("CSS_DIMENSION: expected a dimension boundary, numeric capture, and unit capture");
+
   const property = new RegExp(
     PATTERN_DEFINITIONS.CSS_PROPERTY_NAME.source.replace("(?<custom>", "(?:"),
   );
+
   expect(() =>
     generateCaptureNames({ ...PATTERN_DEFINITIONS, CSS_PROPERTY_NAME: { regex: property } }),
   ).toThrow("CSS_PROPERTY_NAME: expected an optional custom-property capture");
+
   const nested = new RegExp(
     PATTERN_DEFINITIONS.CSSDOC_COMPONENT_REF.source.replace("(?<identifier>", "(?:"),
   );
+
   expect(() =>
     generateCaptureNames({ ...PATTERN_DEFINITIONS, CSSDOC_COMPONENT_REF: { regex: nested } }),
   ).toThrow("CSSDOC_COMPONENT_REF: expected the first nested capture");
@@ -126,10 +138,13 @@ test.each(["CSSDOC_MODIFIER_NAME", "CSS_DIMENSION", "CSS_PROPERTY_NAME", "CSSDOC
       original.source.replace(name === "CSS_DIMENSION" ? "(?<unit>" : "(?<name>", "(?<renamed>"),
       original.flags,
     );
+
     expect(generateCaptureNames({ ...PATTERN_DEFINITIONS, [name]: { regex: renamed } })).toContain(
       '"renamed',
     );
+
     const drift = new RegExp(original.source.replace("*", "+"), original.flags);
+
     expect(() =>
       generateCaptureNames({ ...PATTERN_DEFINITIONS, [name]: { regex: drift } }),
     ).toThrow(`${name}: identifier fragment differs`);
@@ -144,6 +159,7 @@ test.each(["CSSDOC_MODIFIER_NAME", "CSS_DIMENSION", "CSS_PROPERTY_NAME", "CSSDOC
 
 test("CLI formatting matches the checked-in capture map", () => {
   const target = join(import.meta.dirname, "../src/generated/capture-names.ts");
+
   expect(formatCaptureMap(generateCaptureNames(), target)).toBe(readFileSync(target, "utf8"));
 });
 
@@ -153,12 +169,16 @@ test("read-only checks reject missing and stale maps; repeated regeneration is b
   try {
     expect(() => syncRegex(true, target)).toThrow("missing or stale");
     expect(existsSync(target)).toBe(false);
+
     syncRegex(false, target);
     const first = readFileSync(target, "utf8");
     syncRegex(false, target);
+
     expect(readFileSync(target, "utf8")).toBe(first);
+
     syncRegex(true, target);
     writeFileSync(target, `${first}// stale\n`);
+
     expect(() => syncRegex(true, target)).toThrow("missing or stale");
     expect(readFileSync(target, "utf8")).toBe(`${first}// stale\n`);
   } finally {
@@ -179,6 +199,7 @@ void MATCH.exec("a")?.groups.name;
     );
     const result = spawnSync("vp", ["lint", target, "--format", "json"], { encoding: "utf8" });
     if (result.error) throw result.error;
+
     expect(result.stderr).toBe("");
     expect(result.stdout).toContain("regexp(no-dupe-disjunctions)");
   } finally {

@@ -12,7 +12,9 @@ test("published class and interface members have documentation", async () => {
     logLevel: "Error",
   });
   const project = await app.convert();
+
   expect(project).toBeDefined();
+
   const undocumented = [];
   let checked = 0;
   for (const member of project.getReflectionsByKind(ReflectionKind.Property)) {
@@ -22,6 +24,7 @@ test("published class and interface members have documentation", async () => {
     checked++;
     if (!member.hasComment()) undocumented.push(member.getFriendlyFullName());
   }
+
   expect(checked).toBeGreaterThan(300);
   expect(undocumented).toEqual([]);
 }, 30_000);

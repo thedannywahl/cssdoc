@@ -15,6 +15,7 @@ test("an inline /* */ comment above a rule becomes the modifier's description (d
     ].join("\n"),
     { modifierConvention: "rscss" },
   );
+
   expect(alert.modifiers.find((m) => m.name === "-without-shadow")?.description).toBe(
     "Opt out of the default elevation.",
   );
@@ -37,6 +38,7 @@ test("inlineComments mode controls how an inline comment combines with @modifier
     return parseCssDocs(css, { configuration: cfg })[0].modifiers.find((m) => m.name === "-x")
       ?.description;
   };
+
   expect(desc("append")).toBe("Tag prose.\n\nInline note.");
   expect(desc("prepend")).toBe("Inline note.\n\nTag prose.");
   expect(desc("replace")).toBe("Inline note.");
@@ -68,6 +70,7 @@ test("inlineComments: ignore still parses inline references, not removed legends
     ].join("\n"),
     { configuration: cfg, modifierConvention: "rscss" },
   );
+
   expect(card.annotations).toEqual([]);
   expect(card.refs).toEqual([2, 3]);
   expect(card.modifiers.find((m) => m.name === "-z")?.description).toBeUndefined();
@@ -87,6 +90,7 @@ test("inline @todo comments collect record to-dos, distinct from descriptions", 
     ].join("\n"),
     { modifierConvention: "rscss" },
   );
+
   expect(alert.todos).toEqual(["make -x responsive"]);
   expect(alert.prose).toContainEqual(
     expect.objectContaining({

@@ -11,6 +11,7 @@ test("projects adjacent private links while preserving public, invalid, URL, and
   const projected = projectPrivateLinks(text, "plain", (reference) =>
     reference.name === "secret" ? "private" : "public",
   );
+
   expect(projected.unavailable).toBe(false);
   expect(projected.fragments.slice(0, 2)).toEqual([
     { kind: "literal", text: "First" },

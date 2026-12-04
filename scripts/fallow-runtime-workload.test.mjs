@@ -54,6 +54,7 @@ register(${JSON.stringify(loader)}, import.meta.url);
     );
     if (result.status !== 0) throw new Error(`Workload failed: ${result.stderr}`);
     const recorded = JSON.parse(readFileSync(calls, "utf8"));
+
     expect(recorded).toEqual([
       "parseDocComment",
       "parseCssDocs",
@@ -76,7 +77,9 @@ register(${JSON.stringify(loader)}, import.meta.url);
         "the bundled server.mjs starts and answers LSP diagnostics",
       ],
     ]);
+
     const css = readFileSync(join(dir, "card.css"), "utf8");
+
     expect(parseCssDocs(css)[0]?.summary).toBe("Runtime card.");
   } finally {
     rmSync(dir, { recursive: true, force: true });

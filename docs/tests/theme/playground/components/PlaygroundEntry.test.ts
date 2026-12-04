@@ -23,6 +23,7 @@ test("passes the entry and assigned values to its three sections", () => {
       },
     },
   });
+
   expect(wrapper.getComponent(PlaygroundEntryIntro).props("entry")).toEqual(entry);
   expect(wrapper.getComponent(PlaygroundEntryStructure).props("entry")).toEqual(entry);
   expect(wrapper.getComponent(PlaygroundEntryFacets).props()).toMatchObject({

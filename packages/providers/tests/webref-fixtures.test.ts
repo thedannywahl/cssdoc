@@ -23,6 +23,7 @@ test.each(Object.entries(WEBREF_FIXTURES))(
       const diagnostics = lintModel(createIndex(fixture.css)).filter(
         (diagnostic) => diagnostic.rule === rule,
       );
+
       expect(diagnostics).toHaveLength(fixture.expect?.count ?? 1);
       expect(
         diagnostics.every(({ tag }) => !fixture.expect?.tag || tag === fixture.expect.tag),

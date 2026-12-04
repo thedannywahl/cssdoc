@@ -15,6 +15,7 @@ test("shows clean, error, and diagnostic states without overlapping success mess
   expect(wrapper.get(".pg__ok").text()).toContain("No lint issues");
 
   await wrapper.setProps({ error: "Could not parse CSS" });
+
   expect(wrapper.get(".pg__error").text()).toContain("Could not parse CSS");
   expect(wrapper.find(".pg__ok").exists()).toBe(false);
 
@@ -25,6 +26,7 @@ test("shows clean, error, and diagnostic states without overlapping success mess
     severity: "warning",
   };
   await wrapper.setProps({ error: undefined, diagnostics: [diagnostic] });
+
   expect(wrapper.find(".pg__error").exists()).toBe(false);
   expect(wrapper.find(".pg__ok").exists()).toBe(false);
   expect(wrapper.get(".pg__diag--warning").text()).toContain("unknown-modifier Unknown modifier");
@@ -32,7 +34,9 @@ test("shows clean, error, and diagnostic states without overlapping success mess
 
 test("passes each documented entry and assigned values to its renderer", () => {
   const entries = parseCssDocs("/** @component button */\n.button { color: red; }");
+
   expect(entries).toHaveLength(1);
+
   const assignedValues = { "--button-color": "red" };
   const wrapper = mount(PlaygroundCssOutput, {
     props: { entries, assignedValues, diagnostics: [], error: undefined },
@@ -40,6 +44,7 @@ test("passes each documented entry and assigned values to its renderer", () => {
   });
 
   const entry = wrapper.getComponent({ name: "PlaygroundEntry" });
+
   expect(entry.props("entry")).toEqual(entries[0]);
   expect(entry.props("assignedValues")).toEqual(assignedValues);
 });

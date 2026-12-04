@@ -26,6 +26,7 @@ const lint = (code: string): Array<{ ruleId: string | null; message: string }> =
 
 test("the recommended config reports doc-hygiene violations on a .css file", () => {
   const messages = lint(CSS);
+
   expect(messages.length).toBeGreaterThan(0);
   expect(messages.every((m) => m.ruleId?.startsWith("cssdoc/doc-"))).toBe(true);
   expect(messages.some((m) => m.message.includes("missing-summary"))).toBe(false);
@@ -45,11 +46,13 @@ test("a fully documented stylesheet produces no messages", () => {
 .chip { color: red; }
 .chip--color-info { color: blue; }
 `;
+
   expect(lint(clean)).toEqual([]);
 });
 
 test("the recommended preset includes upstream recommended CSS rules", () => {
   const messages = new Linter().verify(".card {}", plugin.configs.recommended, "test.css");
+
   expect(
     messages
       .filter((message) => message.ruleId === "css/no-empty-blocks")
@@ -62,8 +65,11 @@ test("the two severity rules share one lint pass and release it after each run",
   try {
     const linter = new Linter();
     linter.verify(CSS, plugin.configs.recommended, "test.css");
+
     expect(spy).toHaveBeenCalledOnce();
+
     linter.verify(CSS, plugin.configs.recommended, "test.css");
+
     expect(spy).toHaveBeenCalledTimes(2);
   } finally {
     spy.mockRestore();
@@ -72,6 +78,7 @@ test("the two severity rules share one lint pass and release it after each run",
 
 test("rejects differing severity-rule options instead of producing inconsistent diagnostics", () => {
   const [recommended] = plugin.configs.recommended;
+
   expect(() =>
     new Linter().verify(
       CSS,
@@ -94,6 +101,7 @@ test.each([{ modifierConvention: "rscss" }, { structureIgnore: ["vendor-*"] }])(
   "rejects removed host parser policy %o",
   (options) => {
     const [recommended] = plugin.configs.recommended;
+
     expect(() =>
       new Linter().verify(
         CSS,
@@ -117,6 +125,7 @@ test("the rule passes configured rule options to authoring checks", () => {
         plugin.configs.recommended,
         join(dir, "a.css"),
       );
+
       expect(messages.some((m) => m.message.includes("sealed-reset-value"))).toBe(!allowInherit);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -151,6 +160,7 @@ test("the rule accepts tag-scoped severities in host options", () => {
     config,
     "test.css",
   );
+
   expect(messages.some((message) => message.message.includes(".card--busy"))).toBe(false);
   expect(messages.some((message) => message.message.includes("undocumented-surface"))).toBe(true);
 });
@@ -194,6 +204,7 @@ test("host rules supersede config tag severities, and host tag severities win la
         ],
         join(dir, "a.css"),
       );
+
     expect(verify(false).some((message) => message.message.includes("since-format"))).toBe(false);
     expect(verify(true).some((message) => message.message.includes("since-format"))).toBe(true);
   } finally {
@@ -210,6 +221,7 @@ test.each([
   ],
 ])("rejects invalid rule settings in host options", (options, error) => {
   const [recommended] = plugin.configs.recommended;
+
   expect(() =>
     new Linter().verify(
       "/** @component card */ .card {}",
@@ -243,6 +255,7 @@ test.each([
       JSON.stringify({ configVersion: 1, rules: { "unknown-rule": "warn" } }),
     );
     writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ configVersion: 1, ...config }));
+
     expect(() =>
       new Linter({ cwd: dir }).verify(
         ".card { color: red; }",

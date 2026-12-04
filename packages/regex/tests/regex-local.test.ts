@@ -22,6 +22,7 @@ const SECOND = /(?<renamed>b)/ satisfies RegExp;
 const JAVASCRIPT = /** @type {RegExp} */ (/(?<local>c)/);
 const BOOLEAN = /a/;
 `;
+
   expect(localCaptureNames(source, "consumer.ts")).toEqual({
     FIRST: ["optional", "outer"],
     SECOND: ["renamed"],
@@ -47,23 +48,37 @@ test("untracked local sources produce deterministic maps and stale or orphan map
   try {
     mkdirSync(directory, { recursive: true });
     writeFileSync(source, 'throw new Error("not executed"); const TOKEN = /(?<value>a)?/u;');
+
     expect(() => sync(true)).toThrow("missing or stale");
     expect(existsSync(local)).toBe(false);
+
     sync(false);
     const first = readFileSync(local, "utf8");
+
     expect(first).toContain('"local.TOKEN": "value";');
+
     sync(false);
+
     expect(readFileSync(local, "utf8")).toBe(first);
+
     sync(true);
     writeFileSync(source, "const TOKEN = /(?<updated>a)?/u;");
+
     expect(() => sync(true)).toThrow("missing or stale");
     expect(readFileSync(local, "utf8")).toBe(first);
+
     sync(false);
+
     expect(readFileSync(local, "utf8")).toContain('"local.TOKEN": "updated";');
+
     writeFileSync(source, "const TOKEN = /a/u;");
+
     expect(() => sync(true)).toThrow("Orphan regex capture map");
+
     sync(false);
+
     expect(existsSync(local)).toBe(false);
+
     sync(true);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -79,6 +94,7 @@ test("a local parse error fails before any shared or local output is overwritten
     writeFileSync(target, "sentinel");
     writeFileSync(join(directory, "valid.ts"), "const TOKEN = /(?<name>a)/;");
     writeFileSync(join(directory, "invalid.ts"), "const TOKEN = ;");
+
     expect(() => syncRegex(false, target, PATTERN_DEFINITIONS, root, (source) => source)).toThrow(
       "invalid.ts",
     );
@@ -96,6 +112,7 @@ test("module-stem collisions reject ambiguous local contracts", () => {
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(directory, "local.ts"), "const TOKEN = /(?<name>a)/;");
     writeFileSync(join(directory, "local.mts"), "const TOKEN = /(?<other>b)/;");
+
     expect(() => localCaptureMaps(root)).toThrow("duplicate local regex key local.TOKEN");
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -108,6 +125,7 @@ import type {NamedRegExp as Native} from "@cssdoc/regex";
 import type {CaptureNames as Local} from "./generated/regex-capture-names.ts";
 const NUMBER = /(?<number>\\d+)/ as Native<Local["consumer.NUMBER"]>;
 `;
+
   expect(localCaptureNames(local, "consumer.ts")).toEqual({ NUMBER: ["number"] });
   expect(() =>
     localCaptureNames(
@@ -131,11 +149,13 @@ const NUMBER = /(?<number>\\d+)/ as Native<Local["consumer.NUMBER"]>;
       "consumer.ts",
     ),
   ).toEqual({ NUMBER: ["number"] });
+
   const namespace = `
 import type * as Types from "@cssdoc/regex";
 import type * as Fields from "./generated/regex-capture-names.ts";
 const NUMBER = /(?<number>\\d+)/ as (Types.NamedRegExp<Fields.CaptureNames["consumer.OTHER"]> & RegExp);
 `;
+
   expect(() => localCaptureNames(namespace, "consumer.ts")).toThrow(
     'own generated key "consumer.NUMBER"',
   );
@@ -147,10 +167,13 @@ import type {NamedRegExp} from "../types.ts";
 import type {CaptureNames} from "../generated/capture-names.ts";
 const NUMBER = /(?<number>\\d+)/ as NamedRegExp<CaptureNames["CSSDOC_PART_NAME"]>;
 `;
+
   expect(() => localCaptureNames(shared, "tier.ts", { shared: true })).toThrow(
     'own generated key "NUMBER"; actual key "CSSDOC_PART_NAME"',
   );
+
   const correct = shared.replace("CSSDOC_PART_NAME", "NUMBER");
+
   expect(
     localCaptureNames(
       correct.replace(
@@ -173,7 +196,9 @@ const NUMBER = /(?<number>\\d+)/ as NamedRegExp<CaptureNames["CSSDOC_PART_NAME"]
       registry: { NUMBER: { regex: /(?<number>\d+)/ } },
     }),
   ).toEqual({ NUMBER: ["number"] });
+
   const js = `const NUMBER = /** @type {import("../types.ts").NamedRegExp<import("./generated/regex-capture-names.ts").CaptureNames["consumer.OTHER"]>} */ (/(?<number>\\d+)/);`;
+
   expect(() => localCaptureNames(js, "consumer.mjs")).toThrow(
     'own generated key "consumer.NUMBER"',
   );
@@ -203,6 +228,7 @@ import type { CaptureNames } from "../generated/capture-names.ts";
 const NUMBER = /(?<number>\\d+)/u as NamedRegExp<CaptureNames["NUMBER"]>;`,
     );
     const registry = { NUMBER: { regex: /(?<number>\d+)/u } };
+
     expect(() => validateSharedCaptureAssertions(root, registry)).not.toThrow();
     expect(() => validateSharedCaptureAssertions(root, {})).toThrow(
       "NUMBER does not match its shared registry entry",

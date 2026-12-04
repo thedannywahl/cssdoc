@@ -21,6 +21,7 @@ async function versionsFrom(cwd: string) {
 
 test("version sources resolve from the docs package directory", async () => {
   const { latestDocsDir, versionsConfig } = await versionsFrom(docsDir);
+
   expect(versionsConfig.sources).toBe("current");
   expect(versionsConfig.archive).toBe("archive");
   expect(latestDocsDir).toBe(resolve(docsDir, "current"));
@@ -28,6 +29,7 @@ test("version sources resolve from the docs package directory", async () => {
 
 test("version sources resolve from the repository root", async () => {
   const { versionsConfig } = await versionsFrom(resolve(docsDir, ".."));
+
   expect(versionsConfig.sources).toBe(join("docs", "current"));
   expect(versionsConfig.archive).toBe(join("docs", "archive"));
 });

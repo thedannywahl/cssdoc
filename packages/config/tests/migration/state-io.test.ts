@@ -20,6 +20,7 @@ test("reports invalid or missing migration state with stable codes without modif
     writeFileSync(config, source);
     const expectCode = (code: string, path: string) => {
       const run = () => migrateConfigFiles(options);
+
       expect(run).toThrow(MigrationStateError);
       expect(run).toThrow(expect.objectContaining({ code, path }));
       expect(readFileSync(config, "utf8")).toBe(source);
@@ -35,6 +36,7 @@ test("reports invalid or missing migration state with stable codes without modif
     rmSync(report);
     writeFileSync(journal, "{}");
     expectCode("journal-invalid", ".cssdoc-migration-journal.json");
+
     expect(readFileSync(journal, "utf8")).toBe("{}");
   });
 });
@@ -49,6 +51,7 @@ test("retains known fingerprints when a previously migrated file is missing", ()
     rmSync(config);
 
     const missing = migrateConfigFiles({ ...options, resume: true }).report.files[0];
+
     expect(missing).toMatchObject({
       status: "needs-review",
       beforeSha256: first?.beforeSha256,
@@ -70,6 +73,7 @@ test("retains known fingerprints when a previously migrated file is missing", ()
       resolutionPath: "resolution.json",
     });
     const resumed = migrateConfigFiles({ ...options, resume: true });
+
     expect(resumed.report.files[0]?.issues).toEqual([]);
     expect(readFileSync(config, "utf8")).toBe(migratedContent);
   });
@@ -82,17 +86,21 @@ test("retains structure-policy provenance when a migrated config is missing", ()
     writeFileSync(config, JSON.stringify({ extends: ["./base.json"], structureIgnore: ["local"] }));
     const options = { root, files: ["cssdoc.json"], sourceVersion: "0.20.x" as const };
     const first = migrateConfigFiles(options).report.files[0];
+
     expect(first?.legacyStructureIgnore).toEqual({ kind: "add", patterns: ["local"] });
     expect(first?.structureIgnoreContext?.inherited).toEqual(["shared"]);
     expect(first?.changes?.length).toBeGreaterThan(0);
+
     const migratedContent = readFileSync(config, "utf8");
     rmSync(config);
 
     const missing = migrateConfigFiles({ ...options, resume: true }).report.files[0];
+
     expect(missing?.legacyStructureIgnore).toEqual(first?.legacyStructureIgnore);
     expect(missing?.structureIgnoreContext).toEqual(first?.structureIgnoreContext);
     expect(missing?.changes).toEqual(first?.changes);
     expect(missing?.issues.map(({ code }) => code)).toContain("file-missing");
+
     writeFileSync(config, migratedContent);
     writeFileSync(
       join(root, "resolution.json"),
@@ -108,6 +116,7 @@ test("retains structure-policy provenance when a migrated config is missing", ()
       reportPath: ".cssdoc-migration-report.json",
       journalPath: ".cssdoc-migration-journal.json",
     }).files[0];
+
     expect(restored?.legacyStructureIgnore).toEqual(first?.legacyStructureIgnore);
     expect(restored?.structureIgnoreContext).toEqual(first?.structureIgnoreContext);
   });
@@ -119,7 +128,9 @@ test("records reviewed issues in a saved report and resumes the edited file", ()
     writeFileSync(join(root, "cssdoc.json"), source);
     const first = migrateConfigFiles({ root, files: ["cssdoc.json"], sourceVersion: "0.20.x" });
     const issues = first.report.files[0]?.issues ?? [];
+
     expect(issues.length).toBeGreaterThan(1);
+
     const content = `${readFileSync(join(root, "cssdoc.json"), "utf8")}// reviewed\n`;
     writeFileSync(join(root, "cssdoc.json"), content);
     writeFileSync(
@@ -137,13 +148,18 @@ test("records reviewed issues in a saved report and resumes the edited file", ()
       journalPath: ".cssdoc-migration-journal.json",
     };
     writeFileSync(join(root, options.journalPath), "{}");
+
     expect(() => recordMigrationResolution(options)).toThrow("pending migration journal");
+
     rmSync(join(root, options.journalPath));
     const updated = recordMigrationResolution(options);
+
     expect(updated.files[0]?.issues.map(({ id }) => id)).toEqual(
       issues.slice(1).map(({ id }) => id),
     );
+
     const resumed = migrateConfigFiles({ root, sourceVersion: "0.20.x", resume: true });
+
     expect(resumed.report).toEqual(updated);
     expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toBe(content);
   });
@@ -167,6 +183,7 @@ test("rejects malformed or unsafe migration resolutions without changing the rep
       { path: "cssdoc.json", resolvedIssueIds: [], issueRanges: { bad: { start: -1, end: 0 } } },
     ]) {
       writeFileSync(join(root, options.resolutionPath), JSON.stringify(resolution));
+
       expect(() => recordMigrationResolution(options)).toThrow(/.+/u);
       expect(readFileSync(join(root, options.reportPath), "utf8")).toBe(original);
     }

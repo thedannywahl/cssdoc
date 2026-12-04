@@ -27,6 +27,7 @@ test("keeps the published model schema immutable for each format version", () =>
     "utf8",
   ).replaceAll("\r\n", "\n");
   const hash = createHash("sha256").update(schema).digest("hex");
+
   expect(hashes[CSSDOC_MODEL_SCHEMA_VERSION], "Add a fingerprint for each new model version").toBe(
     hash,
   );
@@ -36,6 +37,7 @@ test("validates parsed models without changing them", () => {
   const entries = parseCssDocs(
     "/**\n * @component button\n * @element button {@profile compact} - Rationale.\n */\n.button {}",
   );
+
   expect(entries).toHaveLength(1);
   expect(validateCssDocModel(entries)).toBe(entries);
 });
@@ -48,10 +50,12 @@ test("rejects removed legacy record fields while preserving named remark prose",
  * @remarks see - References.
  * @remarks {@private} - Internal.
  */ .card {}`);
+
   expect(
     entry.prose?.filter((body) => body.tag === "remarks").map((body) => body.remarkKind),
   ).toEqual(["usage", "a11y", "compat", "see", undefined]);
   expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
+
   for (const [field, value] of Object.entries({
     usage: "legacy",
     accessibility: "legacy",
@@ -85,8 +89,11 @@ test("validates structured prose links with portable targets", () => {
       status: "resolved",
     },
   ];
+
   expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
+
   prose.links[0].status = "missing";
+
   expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
 });
 
@@ -95,16 +102,20 @@ test("validates inherited field provenance in model snapshots", () => {
     "/** @component base - Base. */ .base {} /** @component child\n * @extends base\n */ .child {}",
     { fileName: "styles.css" },
   );
+
   expect(entries[1].inheritedFields?.summary).toEqual({ name: "base", file: "styles.css" });
+
   entries[1].inheritedFields!.summary!.providerId = "ui";
   entries[1].inheritance = { status: "resolved" };
   const snapshot = { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
+
   expect(validateCssDocModelSnapshot(snapshot)).toBe(snapshot);
 });
 
 test("validates versioned model snapshots, including empty models", () => {
   const entries = parseCssDocs("/**\n * @component button\n */\n.button {}");
   const snapshot = { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
+
   expect(validateCssDocModelSnapshot(snapshot)).toBe(snapshot);
   expect(
     validateCssDocModelSnapshot({
@@ -120,13 +131,17 @@ test("validates versioned model snapshots, including empty models", () => {
 test("rejects malformed entries and reports their paths", () => {
   const entries = parseCssDocs("/**\n * @component button\n */\n.button {}");
   const result = validateCssDocModel([{ ...entries[0], kind: "invalid" }]);
+
   expect(result).toBeInstanceOf(ArkErrors);
+
   if (!(result instanceof ArkErrors)) throw new TypeError("Expected model validation errors");
+
   expect(result.summary).toContain("[0].kind");
 });
 
 test("rejects removed legacy property defaults", () => {
   const [entry] = parseCssDocs("/** @component card */ .card {}");
+
   expect(
     validateCssDocModel([
       { ...entry, cssPropertiesDeclared: [{ name: "--color", defaultValue: "red" }] },
@@ -146,6 +161,7 @@ test("validates label uniqueness and stored structure cardinality", () => {
     examples: [{ text: "Example", labels: ["demo", "docs"], private: true }],
     structure: [{ selector: ".button", children: [], cardinality: "one-or-more-max-3" }],
   };
+
   expect(validateCssDocModel([valid])).not.toBeInstanceOf(ArkErrors);
   expect(
     validateCssDocModel([{ ...valid, examples: [{ text: "Example", labels: ["demo", "demo"] }] }]),

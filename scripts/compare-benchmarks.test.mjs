@@ -70,10 +70,12 @@ test("reports missing workload IDs and rejects incomparable environments", () =>
   const base = [createRun("base", 1), createRun("base", 1)];
   const head = [createRun("head", 1, { omit: ["core-plain-lite"] }), createRun("head", 1)];
   const comparison = compareBenchmarkRuns({ baseDirectories: base, headDirectories: head });
+
   expect(comparison.baselineChanges).toContain("trial 1 head is missing core-plain-lite");
   expect(comparison.text).toContain("### Workload-set changes");
 
   const incompatible = createRun("head", 1, { runtime: "v27.0.0" });
+
   expect(() =>
     compareBenchmarkRuns({
       baseDirectories: base,
@@ -91,11 +93,16 @@ test("validates metadata and latency before comparing results", () => {
   const compare = () => compareBenchmarkRuns({ baseDirectories: base, headDirectories: head });
 
   writeFileSync(metadataPath, JSON.stringify({ ...metadata, schemaVersion: 1 }));
+
   expect(compare).toThrow("Unsupported benchmark metadata");
+
   writeFileSync(metadataPath, JSON.stringify({ ...metadata, commit: "" }));
+
   expect(compare).toThrow("missing: commit");
+
   writeFileSync(metadataPath, JSON.stringify(metadata));
   writeFileSync(join(bad, `${workloads[0]}.json`), JSON.stringify({ latency: { mean: 0 } }));
+
   expect(compare).toThrow(`Invalid latency result for ${workloads[0]}`);
   expect(() => compareBenchmarkRuns({ baseDirectories: [], headDirectories: head })).toThrow(
     "at least two base runs",
@@ -106,6 +113,7 @@ test("normalizes query batches and rejects mixed commits on a side", () => {
   const base = [createRun("base", 256), createRun("base", 256)];
   const head = [createRun("head", 512), createRun("head", 512)];
   const comparison = compareBenchmarkRuns({ baseDirectories: base, headDirectories: head });
+
   expect(comparison.rows.find((row) => row.workload === "query-typical")).toMatchObject({
     baseMedian: 1,
     headMedian: 2,
@@ -133,6 +141,7 @@ test("reports added workloads, mismatched inventories, and missing median values
     baseDirectories: base,
     headDirectories: [changed, createRun("head", 0.5)],
   });
+
   expect(comparison.baselineChanges).toContain("trial 1 head has unexpected workload unexpected");
   expect(comparison.baselineChanges).toContain(
     "trial 1 head metadata does not match its result files",
@@ -154,11 +163,13 @@ test("CLI writes the comparison and optional job summary and rejects bad argumen
     encoding: "utf8",
     env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
   });
+
   expect(result.status).toBe(0);
   expect(result.stdout).toContain("Workload IDs match");
   expect(readFileSync(summary, "utf8")).toContain("Advisory benchmark comparison");
 
   const invalid = spawnSync(process.execPath, [script, "--base"], { encoding: "utf8" });
+
   expect(invalid.status).toBe(2);
   expect(invalid.stderr).toContain("Expected repeated --base");
 });

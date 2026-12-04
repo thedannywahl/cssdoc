@@ -65,6 +65,7 @@ test("published declaration maps resolve their sources inside each package tarba
         checkMap(files, tarball, mapPath, manifest.name);
       }
     }
+
     expect(checkedMaps).toBeGreaterThan(0);
   } finally {
     rmSync(directory, { recursive: true, force: true });

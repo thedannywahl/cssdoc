@@ -18,6 +18,7 @@ function virtualEntry(code: string): Plugin {
 
 test("enforces the ordinary chunk limit in bytes, including at the exact boundary", () => {
   const chunk = { fileName: "app.js", moduleIds: ["/docs/.vitepress/theme/index.ts"] };
+
   expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(600_000) })).not.toThrow();
   expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(600_001) })).toThrow(
     "600001/600000 bytes",
@@ -33,6 +34,7 @@ test("doesn't let ordinary code borrow an indivisible payload's larger budget", 
     code: "x".repeat(700_000),
     moduleIds: ["/node_modules/elkjs/lib/elk.bundled.js"],
   };
+
   expect(() => assertDocsChunkBudget(chunk)).not.toThrow();
   expect(() =>
     assertDocsChunkBudget({ ...chunk, moduleIds: [...chunk.moduleIds, "/docs/app.ts"] }),
@@ -58,6 +60,7 @@ test("enforces raw and transfer limits even for a recognized vendor payload", ()
     fileName: "layout.js",
     moduleIds: ["/node_modules/elkjs/lib/elk.bundled.js"],
   };
+
   expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(1_600_001) })).toThrow(
     "1600001/1600000 bytes",
   );
@@ -68,6 +71,7 @@ test("enforces raw and transfer limits even for a recognized vendor payload", ()
 
 test("enforces the local search index's raw budget at its boundary", () => {
   const chunk = { fileName: "search.js", moduleIds: ["/@localSearchIndex1.0.0"] };
+
   expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(1_800_000) })).not.toThrow();
   expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(1_800_001) })).toThrow(
     "1800001/1800000 bytes",
@@ -86,6 +90,7 @@ test("frozen pattern references retain the existing payload cap without covering
     ],
     code: "x".repeat(700_000),
   };
+
   expect(() => assertDocsChunkBudget(chunk)).not.toThrow();
   expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(750_001) })).toThrow(
     "750001/750000 bytes",
@@ -135,6 +140,7 @@ test("the client keeps frozen runtime chunks separate instead of recombining the
         ? `export default function value() { return "${"x".repeat(310_000)}"; }`
         : undefined,
   };
+
   await expect(
     build({
       configFile: false,
@@ -158,6 +164,7 @@ test("the client budget ignores assets when checking chunks", async () => {
       this.emitFile({ type: "asset", fileName: "large.svg", source: "x".repeat(500_001) });
     },
   };
+
   await expect(
     build({
       configFile: false,

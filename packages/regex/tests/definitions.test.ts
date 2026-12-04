@@ -129,6 +129,7 @@ test("distinguishes literal line characters and splits CRLF as one line ending",
 
 test("captures only a trailing lowercase ASCII filename extension", () => {
   const pattern = requiredRegex(PATTERN_DEFINITIONS.FILE_EXTENSION);
+
   expect("dir/file.scss".match(pattern)?.[1]).toBe("scss");
   expect("file.scss1".match(pattern)).toBeNull();
   expect("file.".match(pattern)).toBeNull();
@@ -165,12 +166,14 @@ test.each(["\u00A0button", "\u2028button", " \tbutton"])(
   "retains Unicode identifier and ASCII whitespace selector branches in %j",
   (selector) => {
     const pattern = requiredRegex(PATTERN_DEFINITIONS.CSSDOC_SELECTOR);
+
     expect(new RegExp(`^(?:${pattern.source})$`, pattern.flags).test(selector)).toBe(true);
   },
 );
 
 test("captures simple code spans when splitting Markdown prose", () => {
   const pattern = MARKDOWN_SINGLE_BACKTICK_CODE_SPAN;
+
   expect("a `x` b `` c `y\nz`".split(pattern)).toEqual([
     "a ",
     "`x`",
@@ -194,6 +197,7 @@ test("preserves HTML attribute value captures for either quote style", () => {
 
 test("matches HTML comments separately, including multiline comments", () => {
   const comments = new RegExp(HTML_COMMENT, "gu");
+
   expect([..."<!-- a\nb --> text <!-- c -->".matchAll(comments)].map((match) => match[0])).toEqual([
     "<!-- a\nb -->",
     "<!-- c -->",
@@ -208,12 +212,14 @@ test.each([
   ["[class$=   ]", ["$", undefined, undefined, ""]],
 ])("captures the operator and value in %s", (selector, captures) => {
   const pattern = requiredRegex(PATTERN_DEFINITIONS.CSS_CLASS_ATTRIBUTE_SELECTOR);
+
   expect(selector.match(pattern)?.slice(1)).toEqual(captures);
 });
 
 test("attribute patterns reject long unterminated whitespace without backtracking", () => {
   const whitespace = " ".repeat(100_000);
   const start = performance.now();
+
   expect(
     requiredRegex(PATTERN_DEFINITIONS.CSS_CLASS_ATTRIBUTE_SELECTOR).test(`[class=${whitespace}`),
   ).toBe(false);
@@ -240,6 +246,7 @@ test.each([
   const pattern = requiredRegex(PATTERN_DEFINITIONS[name]);
   const input = fragment.repeat(100_000);
   const start = performance.now();
+
   expect(pattern.exec(input)).toBeNull();
   expect(performance.now() - start).toBeLessThan(1000);
 });
@@ -261,9 +268,13 @@ test.each([
 
 test("keeps numeric captures and complete Unicode function names at token boundaries", () => {
   expect(CSS_PERCENTAGE.exec("width: 12.5%")?.groups.value).toBe("12.5");
+
   const dimension = CSS_DIMENSION.exec("width: 12.5px");
+
   expect(dimension?.groups).toMatchObject({ value: "12.5", unit: "px" });
+
   const fn = CSS_FUNCTION;
+
   expect(fn.exec("\u00E9var (")?.groups.name).toBe("\u00E9var");
   expect(fn.exec("1var(")).toBeNull();
 });
@@ -275,6 +286,7 @@ test("custom-element scanners do not extract a name suffix from an invalid token
     "HTML_ELEMENT_NAME",
   ]) {
     const pattern = requiredRegex(PATTERN_DEFINITIONS[name]);
+
     expect(pattern.exec("1my-element")).toBeNull();
     expect(pattern.exec(" my-element ")?.[0]).toBe("my-element");
   }
@@ -289,12 +301,14 @@ test.each(["div", "<div>", "< div", "div >", "  <div>", " \tdiv"])(
   "captures the element name from %s",
   (token) => {
     const pattern = requiredRegex(PATTERN_DEFINITIONS.CSSDOC_ELEMENT_TAG);
+
     expect(pattern.exec(token)?.[1]).toBe("div");
   },
 );
 
 test("element-tag sources can follow a consumed whitespace separator", () => {
   const pattern = requiredRegex(PATTERN_DEFINITIONS.CSSDOC_ELEMENT_TAG);
+
   expect(new RegExp(`@element\\s+${pattern.source}`, pattern.flags).exec("@element div")?.[1]).toBe(
     "div",
   );
@@ -302,6 +316,7 @@ test("element-tag sources can follow a consumed whitespace separator", () => {
 
 test("captures base-class references without admitting modifier or digit prefixes", () => {
   const pattern = new RegExp(CSSDOC_BASE_CLASS_REFERENCE, "gu");
+
   expect(
     [...".Card ._part-1 .-modifier .1part".matchAll(pattern)].map((match) => match[1]),
   ).toEqual(["Card", "_part-1"]);
@@ -309,6 +324,7 @@ test("captures base-class references without admitting modifier or digit prefixe
 
 test("captures permissive class references, including modifiers and digit prefixes", () => {
   const pattern = new RegExp(CSS_CLASS_REFERENCE, "gu");
+
   expect(
     [...".Card ._part-1 .-modifier .1part".matchAll(pattern)].map((match) => match[1]),
   ).toEqual(["Card", "_part-1", "-modifier", "1part"]);
@@ -320,6 +336,7 @@ test("preserves selector scanning captures and strips functional pseudo selector
   const part = new RegExp(CSSDOC_SHADOW_PART_SELECTOR, "gu");
   const pseudo = /::?[\w-]+(?:\([^)]*\))?/gu;
   const selector = ".card:state( -open )::part(label):not(.hidden):hover";
+
   expect([...selector.matchAll(state)].map((match) => match[1])).toEqual(["-open"]);
   expect([...selector.matchAll(part)].map((match) => match[1])).toEqual(["label"]);
   expect(selector.replaceAll(pseudo, "")).toBe(".card");
@@ -332,6 +349,7 @@ test("preserves selector scanning captures and strips functional pseudo selector
 test("preserves typed and shorthand structure reference captures", () => {
   const typed = CSSDOC_TYPED_REFERENCE;
   const shorthand = CSSDOC_SHORTHAND_REFERENCE;
+
   expect(typed.exec("component menu.item:compact restricted")?.slice(1)).toEqual([
     "component",
     "menu.item",
@@ -362,8 +380,11 @@ describe("Pattern Definitions", () => {
 
       test("has a canonical native regex or is a literal primitive", () => {
         const literal = name.endsWith("_CHAR") || name.endsWith("_TEXT");
+
         expect(def.regex === undefined).toBe(literal);
+
         const source = literal ? def.source : requiredRegex(def).source;
+
         expect(source).toBeTypeOf("string");
         expect(source.length).toBeGreaterThan(0);
       });
@@ -381,6 +402,7 @@ describe("Pattern Definitions", () => {
           : TWO_VALUE_PATTERNS.has(name)
             ? 2
             : 3;
+
         expect(passes.size).toBeGreaterThanOrEqual(minimumPasses);
         expect(fails.size).toBeGreaterThanOrEqual(2);
       });

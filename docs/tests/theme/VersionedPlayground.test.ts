@@ -31,6 +31,7 @@ test("switches the pinned runtime and forwards custom inputs", async () => {
   await vi.waitFor(() => expect(wrapper.findAllComponents(CodeEditor)).toHaveLength(4), {
     timeout: 10_000,
   });
+
   expect(wrapper.text()).toContain("0.20.1");
   expect(wrapper.findAllComponents(CodeEditor)[1].props("modelValue")).toBe("custom schema");
   expect(wrapper.findAllComponents(CodeEditor)[2].props("version")).toBe("0.20");
@@ -52,6 +53,7 @@ test("switches the pinned runtime and forwards custom inputs", async () => {
       },
       { timeout: 10_000 },
     );
+
     expect(wrapper.findAllComponents(CodeEditor)[1].props("modelValue")).toBe("custom schema");
     expect(wrapper.text()).toContain(".widget");
   } finally {
@@ -90,7 +92,9 @@ test("a current-line patch release without a bundle keeps the pinned runtime", a
     await vi.waitFor(() => expect(wrapper.findComponent(PlaygroundInputs020).exists()).toBe(true), {
       timeout: 10_000,
     });
+
     expect(wrapper.text()).toContain("Playground runtime: 0.20.99");
+
     wrapper.unmount();
   } finally {
     entry.release = release;

@@ -13,17 +13,23 @@ test("renders a diagram only for a nonempty structure, with its optional descrip
     props: { entry },
     global: { stubs: { "vitepress-mermaid": true } },
   });
+
   expect(wrapper.find(".pg__facet").exists()).toBe(false);
+
   await wrapper.setProps({ entry: { ...entry, structure: [] } });
+
   expect(wrapper.find(".pg__facet").exists()).toBe(false);
 
   const structure = [{ selector: ".button", children: [{ selector: ".label", children: [] }] }];
   await wrapper.setProps({ entry: { ...entry, structure } });
+
   expect(wrapper.get("h5").text()).toBe("Structure");
   expect(wrapper.find(".pg__summary").exists()).toBe(false);
   expect(wrapper.get("vitepress-mermaid-stub").attributes("graph")).toBe(
     encodeURIComponent(toMermaid(structure)),
   );
+
   await wrapper.setProps({ entry: { ...entry, structure, structureDescription: "A label" } });
+
   expect(wrapper.get(".pg__summary").text()).toBe("A label");
 });

@@ -10,6 +10,7 @@ import { expect, test } from "vite-plus/test";
 test("the published executable delegates to the CLI and exposes its commands", () => {
   const bin = fileURLToPath(new URL("../bin/cssdoc.mjs", import.meta.url));
   const result = spawnSync(process.execPath, [bin, "--help"], { encoding: "utf8" });
+
   expect(result.status).toBe(0);
   expect(result.stdout).toContain("lint");
   expect(result.stdout).toContain("Usage:");
@@ -23,12 +24,16 @@ test("the published executable records an explicitly moved migration entry", () 
   try {
     writeFileSync(join(dir, "old.css"), ".button {}");
     const first = run("migrate-source", "old.css", "--source-version", "0.20.x");
+
     expect(first.stderr).toBe("");
     expect(first.status).toBe(0);
+
     renameSync(join(dir, "old.css"), join(dir, "new.css"));
     const missing = run("migrate-source", "--source-version", "0.20.x", "--resume");
+
     expect(missing.stderr).toBe("");
     expect(missing.status).toBe(1);
+
     writeFileSync(
       join(dir, "review.json"),
       JSON.stringify({
@@ -46,6 +51,7 @@ test("the published executable records an explicitly moved migration entry", () 
       "--journal",
       ".cssdoc-source-migration-journal.json",
     );
+
     expect(result.stderr).toBe("");
     expect(result.status).toBe(1);
     expect(parseCssDocConfigMigrationReport(result.stdout).files[0]).toMatchObject({

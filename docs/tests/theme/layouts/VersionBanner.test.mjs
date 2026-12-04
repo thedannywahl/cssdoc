@@ -51,6 +51,7 @@ vi.mock(import("vitepress/theme"), async () => {
 });
 
 const wrappers = [];
+
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount();
   globalThis.document.body.replaceChildren();
@@ -114,16 +115,23 @@ test("the installed plugin retains same-page release links and latest-home fallb
     "next",
   );
   await settle();
+
   expect(globalThis.document.querySelector(".VPBanner [role]")).toBeNull();
   expect(link()?.getAttribute("href")).toBe("/0.20/guide/introduction.md");
+
   route.data.relativePath = "1.0.0/guide/new-page.md";
   await settle();
+
   expect(link()?.getAttribute("href")).toBe("/0.20/index.md");
+
   route.data.relativePath = "1.0.0/index.md";
   await settle();
+
   expect(link()?.getAttribute("href")).toBe("/0.20/index.md");
+
   theme.value.versioning.latestVersion = "1.0.0";
   await settle();
+
   expect(link()?.getAttribute("href")).toBe("/1.0.0/index.md");
 });
 
@@ -137,14 +145,19 @@ test("expired preview paths show a current-docs link, but unrelated 404s do not"
   const layout = mount(siteTheme.Layout, { attachTo: globalThis.document.body });
   wrappers.push(layout);
   await settle();
+
   expect(layout.text()).toContain("This preview has been released");
   expect(layout.find("main h1").text()).toBe("Preview no longer available");
   expect(layout.find("a[href='/']").text()).toBe("Current documentation");
+
   route.data.relativePath = "nextish/missing";
   await settle();
+
   expect(layout.text()).not.toContain("This preview has been released");
+
   route.data.relativePath = "missing";
   await settle();
+
   expect(layout.text()).not.toContain("This preview has been released");
 });
 
@@ -159,6 +172,7 @@ test("the expired preview link respects the site base", async () => {
   const layout = mount(siteTheme.Layout);
   wrappers.push(layout);
   await settle();
+
   expect(layout.find("a[href='/cssdoc/']").text()).toBe("Current documentation");
 });
 
@@ -173,6 +187,7 @@ test("archive rules use the current release and the generic warning theme", asyn
     "archive",
   );
   await settle();
+
   expect(globalThis.document.querySelector(".VPBanner > .content.warning")?.textContent).toContain(
     "Archived",
   );
@@ -189,10 +204,13 @@ test("the current preview announcement respects its enabled flag and brand style
     },
     "current-preview",
   );
+
   expect(globalThis.document.querySelector(".VPBanner")).toBeNull();
+
   theme.value.banner.rules[2].enabled = true;
   await settle();
   const banner = globalThis.document.querySelector(".VPBanner > .content.brand");
+
   expect(banner?.querySelector(".label")?.textContent).toBe("News: ");
   expect(banner?.textContent).toContain("A new release is coming.");
   expect(link()?.getAttribute("href")).toBe("/release-news");
@@ -209,9 +227,12 @@ test("current docs can use frontmatter without showing release-specific rules", 
     },
     "current",
   );
+
   expect(globalThis.document.querySelector(".VPBanner")).toBeNull();
+
   route.data.frontmatter.banner = { message: "Page announcement" };
   await settle();
+
   expect(globalThis.document.querySelector(".VPBanner [role]")).toBeNull();
   expect(globalThis.document.querySelector(".VPBanner")?.textContent).toBe("Page announcement");
 });

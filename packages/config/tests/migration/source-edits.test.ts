@@ -43,6 +43,7 @@ test("combines same-offset insertions in order and maps later issue ranges", () 
     ],
     "a.css",
   );
+
   expect(result.content).toBe("afirstsecondbcd");
   expect(result.issues[0]?.range).toEqual({ start: 13, end: 15 });
   expect(result.issues[1]?.range).toEqual({ start: 12, end: 12 });

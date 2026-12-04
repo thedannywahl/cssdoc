@@ -21,6 +21,7 @@ test("loads a shared diamond ancestor once and keeps layer precedence", () => {
       '{"configVersion": 1, "extends": ["./left.json", "./right.json"]}',
     );
     const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+
     expect(config.hasErrors).toBe(false);
     expect(config.sources).toEqual(["left.css"]);
     expect(config.extendsFiles[0].extendsFiles[0]).toBe(config.extendsFiles[1].extendsFiles[0]);
@@ -38,6 +39,7 @@ test("reports a shared invalid ancestor once without hiding cycle diagnostics", 
     const configPath = join(root, "cssdoc.json");
     writeFileSync(configPath, '{"configVersion": 1, "extends": ["./left.json", "./right.json"]}');
     const config = CssDocConfigFile.loadFile(configPath);
+
     expect(config.hasErrors).toBe(true);
     expect(config.getErrorSummary().split("\n")).toHaveLength(1);
     expect(config.getErrorSummary()).toContain("base.json");
@@ -45,11 +47,14 @@ test("reports a shared invalid ancestor once without hiding cycle diagnostics", 
 
     writeFileSync(join(root, "base.json"), '{"configVersion": 1, "extends": ["./cssdoc.json"]}');
     const cycle = CssDocConfigFile.loadFile(configPath);
+
     expect(cycle.hasErrors).toBe(true);
+
     const cycles = cycle
       .getErrorSummary()
       .split("\n")
       .filter((message) => message.includes("Circular extends reference"));
+
     expect(cycles).toHaveLength(2);
     expect(cycles[0]).toContain("left.json");
     expect(cycles[1]).toContain("right.json");

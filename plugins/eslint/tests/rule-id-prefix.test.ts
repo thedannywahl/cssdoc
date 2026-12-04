@@ -78,6 +78,7 @@ test("catalog diagnostics start with a real rule ID", () => {
   for (const { ruleId, message } of messages) {
     if (!CATALOG_HOSTS.includes(ruleId ?? "")) continue;
     const id = /^\[([\w-]+)\] /u.exec(message)?.[1];
+
     expect(id !== undefined && isRuleId(id), `${String(ruleId)}: ${message}`).toBe(true);
   }
 });

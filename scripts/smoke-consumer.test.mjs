@@ -39,6 +39,7 @@ test("selects only the public runtime dependency closure and handles cycles", ()
   );
   const core = candidate("@cssdoc/core", { postcss: "^8", "@cssdoc/cssdoc": "workspace:*" });
   const selected = candidateClosure([root, core], ["@cssdoc/cssdoc"]);
+
   expect(selected).toEqual(["@cssdoc/core", "@cssdoc/cssdoc"]);
   expect(() => candidateClosure([root], ["@cssdoc/cssdoc"])).toThrow("Missing public candidate");
   expect(() =>
@@ -56,6 +57,7 @@ test("packed manifests must contain the candidate versions and resolved protocol
     dependencies: { "@cssdoc/core": "1.0.0", postcss: "8.0.0" },
   };
   const versions = new Map([["@cssdoc/core", "1.0.0"]]);
+
   expect(() => validatePackedManifest(manifest, manifest, versions)).not.toThrow();
   expect(() =>
     validatePackedManifest(
@@ -89,6 +91,7 @@ test("resolution cannot escape the installation through symlinks or sibling pref
     writeFileSync(local, "");
     writeFileSync(external, "");
     symlinkSync(external, join(consumer, "linked.mjs"));
+
     expect(() => assertInside(consumer, local)).not.toThrow();
     expect(() => assertInside(consumer, external)).toThrow("escaped");
     expect(() => assertInside(consumer, join(consumer, "linked.mjs"))).toThrow("escaped");
@@ -124,6 +127,7 @@ test("transitive imports cannot use a different installation with the same publi
       join(shadowed, "node_modules/@cssdoc/cssdoc/node_modules/@cssdoc/core"),
       "@cssdoc/core",
     );
+
     expect(() => verifyInstallation(clean, artifacts)).not.toThrow();
     expect(() => verifyInstallation(shadowed, artifacts)).toThrow("isn't the installed candidate");
   } finally {
@@ -136,6 +140,7 @@ test("CLI output must contain an error diagnostic rather than an unrelated failu
   const output = (violations) => JSON.stringify([{ file: "button.css", violations }]);
   const violation = { rule: "undocumented-surface", severity: "error", line: 8 };
   const verify = (items, dirty = true) => verifyCliOutput(output(items), dirty, source);
+
   expect(() => verify([], false)).not.toThrow();
   expect(() => verify([violation])).not.toThrow();
   expect(() => verify([])).toThrow("Missing undocumented-surface error");
@@ -159,6 +164,7 @@ test("Stylelint output must preserve the cssdoc diagnostic and its host location
   };
   const output = (warnings) => JSON.stringify([{ warnings }]);
   const verify = (items, dirty = true) => verifyStylelintOutput(output(items), dirty, source);
+
   expect(() => verify([], false)).not.toThrow();
   expect(() => verify([warning])).not.toThrow();
   expect(() => verify([])).toThrow("Missing undocumented-surface error");
@@ -328,6 +334,7 @@ test("consumer orchestration persists evidence, runs both controls, and removes 
   try {
     smokeConsumer();
     const report = JSON.parse(readFileSync(join(state.out, "report.json"), "utf8"));
+
     expect(report.status).toBe("passed");
     expect(report.artifacts).toHaveLength(6);
     expect(state.exports).toContain("@cssdoc/html");
@@ -361,7 +368,9 @@ test.each([
   const { state, cleanup } = simulatedCommands(failure);
   try {
     expect(smokeConsumer).toThrow(message);
+
     const report = JSON.parse(readFileSync(join(state.out, "report.json"), "utf8"));
+
     expect(report.status).toBe("failed");
     expect(report.checks.at(-1)).toEqual({ name: "declarations", status: "failed" });
     expect(report.error).toContain("declarations.log");

@@ -52,6 +52,7 @@ test("published packages declare the root Node.js requirement", () => {
     const manifest: unknown = JSON.parse(readFileSync(join(root, path), "utf8"));
     if (!isObject(manifest)) throw new TypeError(`Invalid package manifest: ${path}`);
     if (manifest.private === true) continue;
+
     expect([path, manifest.engines]).toEqual([path, { node: rootManifest.engines.node }]);
   }
 });
@@ -64,6 +65,7 @@ test("root lint fixtures use a gitignored temporary directory", () => {
       cwd: root,
       encoding: "utf8",
     });
+
     expect(result.status).toBe(0);
     expect(dirname(directory)).toBe(join(root, ".test-tmp"));
   } finally {
@@ -108,6 +110,7 @@ test("every installed e18e rule has an explicit evaluated disposition", () => {
   const rules = baseConfig.lint?.rules;
   const installed = e18e.rules;
   if (!rules || !installed) throw new Error("Missing base or e18e lint rules");
+
   expect(
     Object.keys(rules)
       .filter((name) => name.startsWith("e18e/"))
@@ -179,8 +182,11 @@ test("e18e checks add root/package coverage while preserving semantic exceptions
     const files = createE18eFixtures(directory);
     for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
       const { status, stdout, stderr, diagnostics } = runE18eLint(root, cwd, files);
+
       expect([0, 1], `${stdout}\n${stderr}`).toContain(status);
+
       const additions = diagnostics.filter(({ code }) => code.startsWith("e18e("));
+
       expect(
         additions
           .toSorted((a, b) => a.code.localeCompare(b.code))
@@ -206,6 +212,7 @@ test("every installed JSON rule has an explicit evaluated disposition", async ()
     join(root, "package.json"),
   );
   if (!isObject(config) || !isObject(config.rules)) throw new Error("Missing JSON lint rules");
+
   expect(
     Object.keys(config.rules)
       .filter((name) => name.startsWith("json/"))
@@ -231,6 +238,7 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
     ["lint-probe.json", "docs/lint-probe.json"].flatMap((file) =>
       invalid.map(async ([text, ruleId]) => {
         const [result] = await eslint.lintText(text, { filePath: join(root, file) });
+
         expect(
           result?.messages.map((message) => [message.ruleId, message.severity]),
           `Unsafe JSON: ${file}`,
@@ -246,6 +254,7 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
       "42",
     ].map(async (text) => {
       const [result] = await eslint.lintText(text, { filePath: join(root, "lint-probe.json") });
+
       expect(result?.messages).toEqual([]);
     }),
   );
@@ -263,10 +272,13 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
       "examples/tabs-rscss/cssdoc.json",
     ].map(async (file) => {
       const [result] = await eslint.lintText(jsonc, { filePath: join(root, file) });
+
       expect(result?.messages, `JSONC dialect: ${file}`).toEqual([]);
+
       const [duplicate] = await eslint.lintText('{"key":1,"key":2,}', {
         filePath: join(root, file),
       });
+
       expect(
         duplicate?.messages.map((message) => message.ruleId),
         `JSONC duplicate: ${file}`,
@@ -281,9 +293,11 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
       ["lint-probe.jsonc", "{value:1}"],
     ].map(async ([file, text]) => {
       const [result] = await eslint.lintText(text, { filePath: join(root, file) });
+
       expect(result?.fatalErrorCount, `Invalid syntax: ${file}`).toBe(1);
     }),
   );
+
   await expect(eslint.isPathIgnored(join(root, "scripts/update-zed-registry.mts"))).resolves.toBe(
     true,
   );
@@ -304,6 +318,7 @@ test("JSON task and staged gate fail on unsafe data without linting JavaScript",
     writeFileSync(file, '{"key":1,"key":2,"limit":9007199254740993}');
     writeFileSync(javascript, "not JavaScript!");
     const failed = spawnSync("vp", ["run", "lint:json"], { cwd: root, encoding: "utf8" });
+
     expect(failed.status, `${failed.stdout}\n${failed.stderr}`).toBe(1);
     expect(failed.stdout).toContain("json/no-duplicate-keys");
     expect(failed.stdout).toContain("json/no-unsafe-values");
@@ -319,17 +334,21 @@ test("JSON task and staged gate fail on unsafe data without linting JavaScript",
       cwd: root,
       encoding: "utf8",
     });
+
     expect(staged.status, `${staged.stdout}\n${staged.stderr}`).toBe(1);
     expect(staged.stdout).toContain("json/no-duplicate-keys");
     expect(staged.stdout).toContain("json/no-unsafe-values");
 
     writeFileSync(file, '{"key":1,"limit":"9007199254740993"}');
     const passed = spawnSync("vp", ["run", "lint:json"], { cwd: root, encoding: "utf8" });
+
     expect(passed.status, `${passed.stdout}\n${passed.stderr}`).toBe(0);
+
     const accepted = spawnSync(executable, [...args, file, javascript], {
       cwd: root,
       encoding: "utf8",
     });
+
     expect(accepted.status, `${accepted.stdout}\n${accepted.stderr}`).toBe(0);
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -348,6 +367,7 @@ test("every installed docs Markdown rule has an explicit evaluated disposition",
     overrideConfigFile: "eslint.config.mjs",
   }).calculateConfigForFile(join(docs, "next/guide/config.md"));
   if (!isObject(config) || !isObject(config.rules)) throw new Error("Missing Markdown lint rules");
+
   expect(
     Object.keys(config.rules)
       .filter((name) => name.startsWith("markdown/"))
@@ -365,6 +385,7 @@ test("every installed docs Markdown rule has an explicit evaluated disposition",
   if (!isObject(schema) || !isObject(schema.properties)) {
     throw new Error("Missing markdownlint rule schema");
   }
+
   expect(
     Object.keys(rules)
       .filter((name) => name.startsWith("MD"))
@@ -405,7 +426,9 @@ test("docs Markdown lint preserves VitePress syntax and validates static content
     "| a | b |",
   ].join("\n");
   const [result] = await eslint.lintText(valid, { filePath });
+
   expect(result?.messages).toEqual([]);
+
   const invalid: Array<[string, string, number]> = [
     ["[missing][undefined]", "markdown/no-missing-label-refs", 2],
     ["# Guide\n\n[broken](#missing)", "markdown/no-missing-link-fragments", 2],
@@ -416,6 +439,7 @@ test("docs Markdown lint preserves VitePress syntax and validates static content
   await Promise.all(
     invalid.map(async ([text, ruleId, severity]) => {
       const [diagnostic] = await eslint.lintText(text, { filePath });
+
       expect(diagnostic?.messages.map((message) => [message.ruleId, message.severity])).toEqual([
         [ruleId, severity],
       ]);
@@ -427,10 +451,12 @@ test("docs Markdown lint preserves VitePress syntax and validates static content
         const [dynamic] = await eslint.lintText("[generated](#runtime-anchor)", {
           filePath: join(docs, file),
         });
+
         expect(dynamic?.messages).toEqual([]);
       },
     ),
   );
+
   await expect(
     eslint.isPathIgnored(join(docs, "next/api/packages/classes/Generated.md")),
   ).resolves.toBe(true);
@@ -439,13 +465,17 @@ test("docs Markdown lint preserves VitePress syntax and validates static content
     true,
   );
   await expect(eslint.isPathIgnored(join(docs, "scripts/copy-schema.mts"))).resolves.toBe(true);
+
   const root = dirname(docs);
   const fromRoot = new ESLint({
     cwd: root,
     overrideConfigFile: join(docs, "eslint.config.mjs"),
   });
+
   await expect(fromRoot.isPathIgnored(join(root, "README.md"))).resolves.toBe(true);
+
   const [rootResult] = await fromRoot.lintText("[missing][undefined]", { filePath });
+
   expect(rootResult?.messages.map((message) => message.ruleId)).toEqual([
     "markdown/no-missing-label-refs",
   ]);
@@ -492,7 +522,9 @@ test("supplemental Markdown checks catch formatter-surviving gaps without bannin
   try {
     for (const [rule, text] of cases) writeFileSync(join(directory, `${rule}.md`), text);
     const formatted = spawnSync("vp", ["fmt", directory], { cwd: root, encoding: "utf8" });
+
     expect(formatted.status, `${formatted.stdout}\n${formatted.stderr}`).toBe(0);
+
     await Promise.all(
       cases.map(async ([rule]) => {
         const result: unknown = await lint({
@@ -513,6 +545,7 @@ test("supplemental Markdown checks catch formatter-surviving gaps without bannin
           }
           return error.ruleNames[0];
         });
+
         expect([...new Set(names)], `Formatter-surviving ${rule}`).toEqual([rule]);
       }),
     );
@@ -530,6 +563,7 @@ test("supplemental Markdown checks catch formatter-surviving gaps without bannin
       ].map(async (text) => {
         const result: unknown = await lint({ strings: { valid: text }, config: rules });
         if (!isObject(result)) throw new Error("Missing supplemental Markdown results");
+
         expect(result.valid, `Valid Markdown: ${text}`).toEqual([]);
       }),
     );
@@ -546,8 +580,10 @@ test("docs Markdown task reports syntax errors and supplemental Markdown warning
     const file = join(directory, "example.md");
     writeFileSync(file, "[missing][undefined]\n");
     const failed = spawnSync("vp", ["run", "docs:lint"], { cwd: root, encoding: "utf8" });
+
     expect(failed.status, `${failed.stdout}\n${failed.stderr}`).toBe(1);
     expect(failed.stdout).toContain("markdown/no-missing-label-refs");
+
     const command = getStagedCommands()[0];
     if (!command?.startsWith("vp exec eslint --config docs/eslint.config.mjs ")) {
       throw new Error("Missing Markdown lint gate before staged formatting");
@@ -558,17 +594,20 @@ test("docs Markdown task reports syntax errors and supplemental Markdown warning
       cwd: root,
       encoding: "utf8",
     });
+
     expect(staged.status, `${staged.stdout}\n${staged.stderr}`).toBe(1);
     expect(staged.stdout).toContain("markdown/no-missing-label-refs");
 
     writeFileSync(file, "[here](https://example.com)\n\nUse ` padded`.\n");
     const advisory = spawnSync("vp", ["run", "docs:lint"], { cwd: root, encoding: "utf8" });
+
     expect(advisory.status, `${advisory.stdout}\n${advisory.stderr}`).toBe(0);
     expect(`${advisory.stdout}\n${advisory.stderr}`).toContain("MD059");
     expect(`${advisory.stdout}\n${advisory.stderr}`).toContain("MD038");
 
     writeFileSync(file, "[Documentation](https://example.com)\n");
     const passed = spawnSync("vp", ["run", "docs:lint"], { cwd: root, encoding: "utf8" });
+
     expect(passed.status, `${passed.stdout}\n${passed.stderr}`).toBe(0);
     expect(`${passed.stdout}\n${passed.stderr}`).not.toContain("MD059");
     expect(`${passed.stdout}\n${passed.stderr}`).not.toContain("MD038");

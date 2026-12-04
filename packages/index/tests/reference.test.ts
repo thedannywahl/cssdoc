@@ -43,6 +43,7 @@ test("renders structured references using safe consumer-side destinations", () =
       "provider(ui)::component:card": "widgets/card",
     },
   };
+
   expect(renderReference(source, context)).toEqual({ label: "Card", href: "/api/forms/card.md" });
   expect(renderReference(provider, context)).toEqual({
     label: "card",
@@ -67,7 +68,9 @@ test("renders structured references using safe consumer-side destinations", () =
   expect(renderReference(source, { ...context, baseHref: "//example.com" })).toEqual({
     label: "Card",
   });
+
   const text = "😀 {@link card}";
+
   expect(
     mapProseReferences(
       text,
@@ -94,6 +97,7 @@ test("associates duplicate prose only when its link interpretations agree", () =
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
   const { entry } = resolveEntryProseLinks(index.entries[0], () => lookup);
   const body = entry.prose?.[0];
+
   expect(linkedProseBody(entry, body?.text)).toBe(body);
   expect(linkedProseBody({ ...entry, prose: [body!, body!] }, body?.text)).toBe(body);
   expect(
@@ -136,6 +140,7 @@ test("resolves prose links with source offsets and explicit incomplete or ambigu
     "`{@link hidden}` {@link missing#bogus(x)}",
   ].join("\r\n");
   const result = resolveProseLinks(text, "markdown", lookup);
+
   expect(result.links.map((link) => link.status)).toEqual([
     "resolved",
     "ambiguous",
@@ -195,6 +200,7 @@ test("resolves provider-qualified and typed member links without accepting unsaf
     "plain",
     lookup,
   );
+
   expect(result.links).toHaveLength(1);
   expect(result.links[0]).toMatchObject({
     label: "action",
@@ -231,6 +237,7 @@ test("reference resolution retains duplicates and distinguishes unavailable scop
     if (!parsed.ok) throw new Error(parsed.error);
     return resolveRecordReference(parsed.reference, lookup);
   };
+
   expect(resolve("button")).toMatchObject({ status: "ambiguous", candidates: [{}, {}, {}] });
   expect(resolve("utility:button")).toMatchObject({
     status: "resolved",
@@ -254,8 +261,10 @@ test("reference resolution retains duplicates and distinguishes unavailable scop
     reason: "unknown-provider",
     providerId: "absent",
   });
+
   const member = parseReference("provider(absent)::component:button#slot(label)");
   if (!member.ok) throw new Error(member.error);
+
   expect(resolveNamedMemberReference(member.reference, lookup)).toMatchObject({
     status: "unavailable",
     reason: "unknown-provider",
@@ -277,6 +286,7 @@ test("reference resolution retains duplicates and distinguishes unavailable scop
 test("reference resolution doesn't overwrite duplicates within one index", () => {
   const base = createIndex("/** @component button */ .button {}").entries[0];
   const duplicate = indexFromEntries([base, { ...base }]);
+
   expect(
     resolveRecordReference(
       { scope: { kind: "workspace" }, name: "button" },
@@ -307,8 +317,10 @@ test("source-qualified resolution accounts for matching unkeyed inputs", () => {
     status: "resolved",
     candidate: { sourceKey: "a.css" },
   });
+
   const provider = parseReference('provider(ui, "a.css")::component:button');
   if (!provider.ok) throw new Error(provider.error);
+
   expect(
     resolveRecordReference(provider.reference, {
       workspace: { complete: true, sources: [] },
@@ -341,6 +353,7 @@ test("reference candidates retain occurrence availability and source order", () 
       },
     },
   );
+
   expect(result).toMatchObject({
     status: "ambiguous",
     candidates: [
@@ -362,7 +375,9 @@ test("reference candidates retain occurrence availability and source order", () 
       },
     ],
   });
+
   if (result.status !== "ambiguous") throw new Error("Expected ambiguous records");
+
   expect(result.candidates[0]).not.toHaveProperty("selectorMemberOccurrences");
   expect(result.candidates[1]).not.toHaveProperty("namedMemberOccurrences");
 });
@@ -387,6 +402,7 @@ test("private-link projection resolves visibility in the original lookup context
     if (!parsed.ok) throw new Error(parsed.error);
     return referenceVisibility(parsed.reference, lookup);
   };
+
   expect(resolve('source("private.css")::component:secret')).toBe("private");
   expect(resolve('source("public.css")::component:secret')).toBe("public");
   expect(resolve("secret")).toBe("unavailable");
@@ -401,6 +417,7 @@ test("private-link projection resolves visibility in the original lookup context
     '`{@link source("private.css")::component:secret}`',
   ].join(" ");
   const projection = projectPrivateLinksInLookup(text, "markdown", lookup);
+
   expect(projection.unavailable).toBe(false);
   expect(projection.fragments.filter((fragment) => fragment.kind === "literal")).toEqual([
     { kind: "literal", text: "*Label*" },
@@ -413,11 +430,13 @@ test("private-link projection resolves visibility in the original lookup context
       .join(""),
   ).toContain('{@link source("public.css")::component:secret}');
   expect(projectPrivateLinksInLookup("{@link secret}", "markdown", lookup).unavailable).toBe(true);
+
   const incomplete = projectPrivateLinksInLookup(
     '{@link source("private.css")::component:secret | Hidden}',
     "plain",
     { workspace: { ...lookup.workspace, complete: false } },
   );
+
   expect(incomplete.unavailable).toBe(true);
   expect(incomplete.fragments).toEqual([
     { kind: "prose", text: '{@link source("private.css")::component:secret | Hidden}' },
@@ -446,10 +465,12 @@ test("member link visibility requires a complete and uniquely resolved member", 
   ]) {
     const parsed = parseReference(text);
     if (!parsed.ok) throw new Error(parsed.error);
+
     expect(referenceVisibility(parsed.reference, lookup)).toBe("private");
   }
   const missing = parseReference("secret#slot(missing)");
   if (!missing.ok) throw new Error(missing.error);
+
   expect(referenceVisibility(missing.reference, lookup)).toBe("unavailable");
 });
 
@@ -489,14 +510,17 @@ test("named member resolution uses CSS identifiers and preserves duplicates", ()
   ]) {
     expect(resolve(reference)).toMatchObject({ status: "resolved" });
   }
+
   expect(resolve("button#property(accent)")).toEqual({ status: "invalid-subject" });
   expect(resolve("button#slot(two words)")).toEqual({ status: "invalid-subject" });
   expect(resolve(String.raw`button#layer(components\.forms)`)).toEqual({ status: "missing" });
   expect(resolve("button#csspart(label)", false)).toMatchObject({ status: "unavailable" });
   expect(resolve("button#modifier(.button--quiet)")).toMatchObject({ status: "unavailable" });
+
   const duplicate = indexFromEntries([{ ...record, slots: [{ name: "" }, { name: "" }] }]);
   const parsed = parseReference("button#slot()");
   if (!parsed.ok) throw new Error(parsed.error);
+
   expect(
     resolveNamedMemberReference(parsed.reference, {
       workspace: { complete: true, sources: [{ index: duplicate, membersComplete: true }] },
@@ -527,6 +551,7 @@ test("named member resolution uses pre-deduplication occurrences and their spans
     if (!parsed.ok) throw new Error(parsed.error);
     return resolveNamedMemberReference(parsed.reference, lookup(items));
   };
+
   expect(resolve("button#slot(label)")).toMatchObject({
     status: "ambiguous",
     stage: "member",
@@ -551,6 +576,7 @@ test("indexes selector header tags without interpreting CSS string contents as t
  */ .card {}
 .card [data-label="{@unknown hidden}"] {}`);
   const tag = index.records[0].authoredDocTags?.find(({ name }) => name === "part");
+
   expect(tag?.headerMetadata.map(({ tag: name }) => name)).toEqual(["as"]);
   expect(
     tag?.headerText.slice(tag.headerMetadata[0].nameEnd, tag.headerMetadata[0].end - 1).trim(),
@@ -606,6 +632,7 @@ test("selector members match CSS identities against complete original occurrence
   ]) {
     expect(resolve(reference)).toMatchObject({ status: "resolved" });
   }
+
   expect(resolve("button#modifier(.button--busy)")).toMatchObject({
     candidate: { occurrence: { span }, record: { sourceKey: "buttons.css" } },
   });
@@ -661,10 +688,13 @@ test("reference resolution reflects changes to retained occurrence text", () => 
   };
   const media = reference("card#media((width > 10px))");
   const part = reference("card#part(.old)");
+
   expect(resolveMediaMemberReference(media, lookup).status).toBe("resolved");
   expect(resolveSelectorMemberReference(part, lookup).status).toBe("resolved");
+
   occurrence.prelude = "(width > 20px)";
   selector.selector = ".new";
+
   expect(resolveMediaMemberReference(media, lookup).status).toBe("missing");
   expect(resolveSelectorMemberReference(part, lookup).status).toBe("missing");
 });

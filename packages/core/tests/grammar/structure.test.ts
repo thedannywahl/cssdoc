@@ -14,6 +14,7 @@ test("parses scoped and nested structure references and skips invalid references
     }`,
     parsePostcss,
   );
+
   expect(nodes[0].children).toMatchObject([
     { scope: "(.card)", children: [{ selector: ".content" }] },
     {
@@ -39,6 +40,7 @@ test("structure references handle typed profiles, bare references, and invalid m
     parsePostcss,
     "card",
   );
+
   expect(nodes[0].children).toMatchObject([
     { selector: "@badge" },
     { selector: "@badge:compact" },

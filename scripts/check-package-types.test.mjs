@@ -19,10 +19,14 @@ async function check(types) {
 
 test("package type check packs and checks declarations and cleans up", async () => {
   await expect(check(true)).resolves.toBeDefined();
+
   const { calls } = vi.mocked(execFileSync).mock;
+
   expect(calls).toHaveLength(3);
   expect(calls[0][0]).toBe("vp");
+
   const tarball = calls[0][1].at(-1);
+
   expect(calls[1][1]).toContain(tarball);
   expect(calls[2][1]).toContain("--format");
   expect(existsSync(tarball)).toBe(false);
@@ -31,6 +35,8 @@ test("package type check packs and checks declarations and cleans up", async () 
 
 test("package type check reports absent declarations and cleans up", async () => {
   await expect(check(false)).rejects.toThrow("package has no type declarations");
+
   const tarball = vi.mocked(execFileSync).mock.calls[0][1].at(-1);
+
   expect(existsSync(dirname(tarball))).toBe(false);
 });

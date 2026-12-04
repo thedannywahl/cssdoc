@@ -48,12 +48,15 @@ test("freezes VitePress snippets with region, metadata, and fence content intact
     ].join("\n");
     const renderer = await createMarkdownRenderer(directory);
     const frozen = freezeSnippets(renderer, sourceFile, source);
+
     expect(frozen).toMatch(/^---\ntitle: Examples\n---/);
     expect(frozen).toContain("````css [Example]");
     expect(frozen).toContain('content: "```"');
     expect(frozen).not.toContain("<<<");
+
     // Shiki's token colors can vary with highlighter state under load; compare structure and text.
     const expected = withoutStyles(await renderer.renderAsync(source, { path: sourceFile }));
+
     expect(withoutStyles(await renderer.renderAsync(frozen, { path: sourceFile }))).toBe(expected);
     expect(() => freezeSnippets(renderer, sourceFile, "<<< @/example.css#missing{css}")).toThrow(
       'Code snippet region "missing" not found',
@@ -85,6 +88,7 @@ test("leftover check accepts inlined files whose content starts lines with snipp
     const page = join(directory, "page.md");
     writeFileSync(join(directory, "snippets.md"), "<<< ./example.css\n  <<< ./other.css\n");
     const frozen = freezeSnippets(renderer, page, "<<< ./snippets.md\n\n- <<< ./snippets.md");
+
     expect(frozen.split("\n").filter((line) => line.trimStart().startsWith("<<<"))).toHaveLength(4);
     expect(() => assertSnippetsFrozen(renderer, page, frozen)).not.toThrow();
   });
@@ -110,6 +114,7 @@ test("reads snippet content without queueing highlighter work", async () => {
   await withRenderer((renderer, directory) => {
     writeFileSync(join(directory, "example.css"), ".button { color: red; }\n");
     const frozen = freezeSnippets(renderer, join(directory, "page.md"), "<<< ./example.css");
+
     expect(frozen).toBe("```css [example.css]\n.button { color: red; }\n```");
     expect(renderer.placeholderMap.size).toBe(0);
   });
@@ -138,6 +143,7 @@ test("freezes expected diagnostic metadata for imported invalid examples", async
     const page = join(directory, "page.md");
     writeFileSync(join(directory, "invalid.css"), "/** @component card */\n.card {}\n");
     const frozen = freezeSnippets(renderer, page, "<<< ./invalid.css{css invalid=missing-summary}");
+
     expect(frozen).toContain("invalid=missing-summary");
     expect(frozen).toContain(".card {}");
     expect(() => freezeSnippets(renderer, page, "<<< ./missing.css")).toThrow(

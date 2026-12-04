@@ -67,6 +67,7 @@ test("skips what can't be checked statically", () => {
   expect(matchesSyntax("<length>", "inherit").skipped).toBe(true);
   // A skipped value never counts as a failure.
   expect(matchesSyntax("<length>", "var(--x)").ok).toBe(true);
+
   for (const value of [
     "attr(data-size)",
     "if(style(--x: 1): 2px)",
@@ -75,6 +76,7 @@ test("skips what can't be checked statically", () => {
   ]) {
     expect(matchesSyntax("<length>", value)).toEqual({ ok: true, skipped: true });
   }
+
   expect(matchesSyntax("<unknown-cssdoc-type>", "anything")).toEqual({ ok: true, skipped: true });
 });
 

@@ -37,6 +37,7 @@ function fixture() {
 
 test("updates all Zed release versions and detects drift", () => {
   const directory = fixture();
+
   expect(() => syncZedVersion(directory)).toThrow("Zed versions differ");
   expect(syncZedVersion(directory, true)).toBe("1.2.3-beta.1");
   expect(syncZedVersion(directory)).toBe("1.2.3-beta.1");
@@ -62,6 +63,7 @@ test("rejects malformed or duplicate fields without writing partial changes", ()
   const manifest = join(directory, "servers/zed/extension.toml");
   const original = readFileSync(manifest, "utf8");
   writeFileSync(manifest, `${original}version = "1.0.0"\n`);
+
   expect(() => syncZedVersion(directory, true)).toThrow("Expected one version field");
   expect(readFileSync(join(directory, "servers/zed/Cargo.toml"), "utf8")).toContain(
     'version = "0.1.0"',
@@ -76,6 +78,7 @@ test.each(["1.2", "1.2.3+build", "", 123])(
     const manifest = join(directory, "servers/zed/extension.toml");
     const original = readFileSync(manifest, "utf8");
     writeFileSync(packagePath, JSON.stringify({ version }));
+
     expect(() => syncZedVersion(directory, true)).toThrow("Invalid language-server version");
     expect(readFileSync(manifest, "utf8")).toBe(original);
   },
@@ -84,8 +87,11 @@ test.each(["1.2", "1.2.3+build", "", 123])(
 test("the command checks the repository and reports invalid modes", () => {
   const script = fileURLToPath(new URL("./sync-zed-version.mts", import.meta.url));
   const check = spawnSync(process.execPath, [script, "--check"], { encoding: "utf8" });
+
   expect(check.status).toBe(0);
+
   const invalid = spawnSync(process.execPath, [script, "--invalid"], { encoding: "utf8" });
+
   expect(invalid.status).not.toBe(0);
   expect(invalid.stderr).toContain("Usage: node scripts/sync-zed-version.mts");
 });

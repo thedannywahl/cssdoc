@@ -20,6 +20,7 @@ import { snapshotRelease } from "../../scripts/snapshot-release.mts";
 
 test("the release snapshot module loads in native Node", () => {
   const moduleUrl = new URL("../../scripts/snapshot-release.mts", import.meta.url).href;
+
   expect(() =>
     execFileSync(process.execPath, [
       "--input-type=module",
@@ -65,8 +66,11 @@ test("snapshot link check rejects links to example directories", () => {
     mkdirSync(guide, { recursive: true });
     const file = join(guide, "example.md");
     writeFileSync(file, "[example](../../examples/button/button.css#component)");
+
     expect(() => assertFrozenExampleLinks(target)).toThrow("links to an examples directory");
+
     writeFileSync(file, "[example](../../../examples/button/button.css)");
+
     expect(() => assertFrozenExampleLinks(target)).toThrow("links to an examples directory");
   } finally {
     rmSync(target, { recursive: true, force: true });
@@ -80,16 +84,20 @@ test("builds a self-contained release playground and freezes API, reference data
     await snapshotRelease(root, target, { key: "1.0", version: "1.0.3" }, join(target, "docs"));
     assertFrozenExampleLinks(target);
     const read = (file) => readFileSync(join(target, file), "utf8");
+
     expect(read("docs/playground.md")).toContain('<CssdocPlayground version="1.0" />');
     expect(read("docs/reference/specification/grammar.md")).not.toContain("<<<");
+
     const example = readFileSync(join(root, "examples/button/button.css"), "utf8")
       .split("/* #region component */\n")[1]
       .split("\n/* #endregion component */")[0];
+
     expect(read("docs/guide/write/authoring.md")).toContain(example);
     expect(read("docs/guide/write/authoring.md")).not.toContain("<<<");
     expect(read("docs/guide/write/authoring.md")).not.toContain("examples/button/");
     expect(read("docs/guide/write/authoring.md")).toContain("../../snapshot/button-example");
     expect(read("docs/guide/write/authoring.md")).not.toContain(".vitepress/data/button-example");
+
     for (const [page, source, region] of [
       ["getting-started", "getting-started/button.css", "component"],
       ["write/variants-and-states", "button-states/button.css", "component"],
@@ -99,9 +107,11 @@ test("builds a self-contained release playground and freezes API, reference data
       const css = readFileSync(join(root, "examples", source), "utf8")
         .split(`/* #region ${region} */\n`)[1]
         .split(`\n/* #endregion ${region} */`)[0];
+
       expect(read(`docs/guide/${page}.md`)).toContain(css);
       expect(read(`docs/guide/${page}.md`)).not.toContain("<<<");
     }
+
     expect(read("docs/snapshot/button-example.ts")).toBe(
       `export const data = ${JSON.stringify(buttonExample.load())};\n`,
     );
@@ -109,21 +119,26 @@ test("builds a self-contained release playground and freezes API, reference data
     expect(read("docs/reference/project/config.md")).not.toContain("schemas/next/");
     expect(read("docs/guide/setup/config.md")).toContain("schemas/1.0/cssdoc.schema.json");
     expect(read("docs/guide/setup/config.md")).not.toContain("schemas/next/");
+
     for (const scenario of ["config-bem", "config-rscss", "config-bare", "config-cube"]) {
       const css = readFileSync(join(root, "examples", scenario, "button.css"), "utf8")
         .split("/* #region component */\n")[1]
         .split("\n/* #endregion component */")[0];
+
       expect(read("docs/guide/setup/config.md")).toContain(css);
     }
+
     expect(read("docs/reference/project/lint.md")).toContain("../../snapshot/lint-rule-reference");
     expect(read("docs/snapshot/lint-rule-reference.ts")).toContain("export const data = ");
     expect(read("docs/snapshot/pattern-reference.ts")).toContain("export const data = ");
     expect(existsSync(join(target, "examples"))).toBe(false);
     expect(existsSync(join(target, "docs/api/packages/typedoc-sidebar.json"))).toBe(true);
+
     const sidebar = JSON.parse(read("docs/snapshot/sidebar.json"));
     const links = (items) =>
       items.flatMap((item) => [...(item.link ? [item.link] : []), ...links(item.items ?? [])]);
     const all = Object.values(sidebar).flatMap((items) => links(items));
+
     expect(all.filter((link) => link.startsWith("/next/"))).toEqual([]);
     expect(all).toContain("/api/packages/@cssdoc/core/");
     expect(all).toContain("/api/packages/@cssdoc/regex/");
@@ -136,10 +151,12 @@ test("builds a self-contained release playground and freezes API, reference data
     ]);
     expect(read("playground/dist/playground.js")).toContain('import "./playground.css";');
     expect(read("playground/dist/playground.css")).toContain(".code-editor");
+
     const scripts = readdirSync(join(target, "playground/dist"))
       .filter((name) => name.endsWith(".js"))
       .map((name) => read(`playground/dist/${name}`))
       .join("\n");
+
     expect(scripts).toContain("schemas/1.0/cssdoc.schema.json");
     expect(scripts).not.toContain("schemas/next/cssdoc.schema.json");
     expect(scripts).toContain("A tabbed interface");

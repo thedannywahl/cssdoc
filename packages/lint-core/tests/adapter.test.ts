@@ -23,6 +23,7 @@ test("preserves a provider diagnostic without a record or source span", () => {
       severity: "warning",
     },
   ];
+
   expect(lintCssDocs("")).toEqual([
     {
       rule: "invalid-default-value",
@@ -40,5 +41,6 @@ test("rejects a consumer-only provider rule at the author-side adapter boundary"
   provider.diagnostics = [
     { aspect: "state", rule: "unknown-state", message: "Unknown.", severity: "warning" },
   ];
+
   expect(() => lintCssDocs("")).toThrow("Unexpected author-side rule: unknown-state");
 });

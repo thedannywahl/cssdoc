@@ -16,6 +16,7 @@ test("generates preview API only when a preview is active", () => {
   try {
     docsVersions.next = "1.0.0";
     prepareBuild(directory);
+
     expect(execFileSync).toHaveBeenCalledWith(
       "vp",
       ["exec", "typedoc"],
@@ -26,6 +27,7 @@ test("generates preview API only when a preview is active", () => {
     vi.mocked(execFileSync).mockClear();
     delete docsVersions.next;
     prepareBuild(directory);
+
     expect(execFileSync).not.toHaveBeenCalled();
     expect(existsSync(join(directory, "schemas/next/cssdoc.schema.json"))).toBe(false);
     expect(existsSync(join(directory, "schemas/0.20/cssdoc.schema.json"))).toBe(true);

@@ -17,6 +17,7 @@ test("modifier relationship targets must resolve to CSS-backed modifiers", () =>
   const diagnostics = lintModel(createIndex(css)).filter(
     (item) => item.tag === "modifier" && item.message.includes("target"),
   );
+
   expect(diagnostics.map(({ rule }) => rule)).toEqual([
     "surface-not-found",
     "invalid-surface-subject",
@@ -34,6 +35,7 @@ test("reports a conflicting authored replacement without overriding CSS", () => 
 /* @deprecated use .card--new */
 .card--old {}`;
   const conflictIndex = createIndex(css);
+
   expect(
     conflictIndex.entries[0].modifiers.find(({ name }) => name === "card--old")?.deprecated,
   ).toMatchObject({
@@ -41,7 +43,9 @@ test("reports a conflicting authored replacement without overriding CSS", () => 
     canonicalSource: "css",
     authoredTarget: ".card--alternate",
   });
+
   const conflict = lintModel(conflictIndex).find(({ rule }) => rule === "relationship-conflict");
+
   expect(conflict?.tag).toBe("modifier");
   expect(conflict?.span?.start.line).toBe(2);
   expect(
@@ -63,6 +67,7 @@ test("reports a CSS replacement with no matching modifier at the source comment"
   const diagnostics = lintModel(createIndex(css)).filter(
     ({ rule, message }) => rule === "surface-not-found" && message.includes("CSS replacement"),
   );
+
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0].span?.start.line).toBe(3);
 });
@@ -73,6 +78,7 @@ test("reports a self-referential modifier alias", () => {
  */
 .card {}
 .card--same {}`;
+
   expect(lintModel(createIndex(css))).toContainEqual(
     expect.objectContaining({ rule: "relationship-conflict", tag: "modifier" }),
   );

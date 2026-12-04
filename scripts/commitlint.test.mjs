@@ -9,8 +9,11 @@ test("commit policy accepts conventional messages and rejects invalid ones", () 
       input: `${message}\n`,
       encoding: "utf8",
     });
+
   expect(lint("feat(core): add support").status).toBe(0);
+
   const result = lint("not a conventional commit");
+
   expect(result.status).toBe(1);
   expect(result.stdout).toContain("type-empty");
 });

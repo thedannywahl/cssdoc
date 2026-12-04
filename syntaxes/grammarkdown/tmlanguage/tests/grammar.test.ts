@@ -58,6 +58,7 @@ test("is a well-formed TextMate grammar", () => {
 test("composed rules retain grammarkdown token and capture behavior", () => {
   const { production, parameters, nonterminal, codepoint, directive } = buildGrammar().repository;
   const productionPattern = new RegExp(production.match!);
+
   expect(productionPattern.exec("  Name2[Param] ::: rhs")?.slice(1)).toEqual([
     "Name2",
     "[Param]",
@@ -81,5 +82,6 @@ test("every #include resolves to a repository rule", () => {
   const repo: Record<string, unknown> = grammar.repository ?? {};
   const refs = includeReferences(grammar.patterns, repo);
   const missing = [...refs].filter((ref) => !(ref in repo));
+
   expect(missing).toEqual([]);
 });

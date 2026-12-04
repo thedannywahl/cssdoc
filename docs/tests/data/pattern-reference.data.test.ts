@@ -15,6 +15,7 @@ test("stripping tags preserves incomplete and empty tags", () => {
 test("the pattern reference preserves registry patterns and their test fixtures", async () => {
   const groups = await loader.load();
   const rows = groups.flatMap((group) => group.patterns);
+
   expect(rows.map((row) => row.name).sort()).toEqual(Object.keys(PATTERN_DEFINITIONS).sort());
   expect(
     rows.filter((row) => {
@@ -22,6 +23,7 @@ test("the pattern reference preserves registry patterns and their test fixtures"
       return row.source !== pattern.source || row.flags !== (pattern.flags ?? "");
     }),
   ).toEqual([]);
+
   for (const row of rows) {
     expect(row.fixtures).toEqual(PATTERN_DEFINITIONS[row.name].fixtures);
     expect(row.codeGroupHtml).toContain('class="vp-code-group"');
@@ -30,10 +32,12 @@ test("the pattern reference preserves registry patterns and their test fixtures"
     expect(row.codeGroupHtml).toContain(`name="regex-${row.name}-group-`);
     expect(row.codeGroupHtml).toContain(`id="regex-${row.name}-tab-`);
     expect(row.codeGroupHtml).toContain(`for="regex-${row.name}-tab-`);
+
     const ids = [...row.codeGroupHtml.matchAll(TAB_IDS)].map((match) => match.groups!.id);
     const targets = [...row.codeGroupHtml.matchAll(LABEL_TARGETS)].map(
       (match) => match.groups!.target,
     );
+
     expect(ids).toHaveLength(2);
     expect(targets).toEqual(ids);
     expect(row.codeGroupHtml).toContain("language-ts");
@@ -41,9 +45,12 @@ test("the pattern reference preserves registry patterns and their test fixtures"
     expect(row.codeGroupHtml.match(/class="shiki /gu)).toHaveLength(2);
   }
   const fileExtension = rows.find((row) => row.name === "FILE_EXTENSION")?.codeGroupHtml;
+
   expect(fileExtension).toContain("[a-z]");
+
   const commentStart = rows.find((row) => row.name === "COMMENT_START")?.codeGroupHtml;
   const actual = commentStart?.match(CODE_CONTENT)?.groups?.content?.replaceAll(HTML_TAG, "");
+
   expect(actual).toBe(String.raw`/\/\*/`);
   expect(
     groups.flatMap((group) =>
@@ -55,11 +62,13 @@ test("the pattern reference preserves registry patterns and their test fixtures"
         .map((row) => row.name),
     ),
   ).toEqual([]);
+
   const populatedTiers = new Set(
     Object.values(PATTERN_DEFINITIONS)
       .filter(({ grammarSource }) => !grammarSource)
       .map(({ tier }) => tier),
   );
+
   expect(groups.map(({ id }) => id)).toEqual([
     "cssdoc-grammar",
     "css-grammar",

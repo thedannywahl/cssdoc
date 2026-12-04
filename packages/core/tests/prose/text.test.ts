@@ -17,6 +17,7 @@ test("finds only the opener of an unclosed fenced code block", () => {
 
 test("fences end with their containers and later openers retain their own ranges", () => {
   const text = "> ```\n> code\noutside\n```\nnew code";
+
   expect(fencedProseRanges(text).map(({ start, end }) => text.slice(start, end))).toEqual([
     "> ```",
     "> code",

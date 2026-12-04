@@ -10,6 +10,7 @@ test("shows optional entry metadata and safely renders its summary", async () =>
   const entry = parseCssDocs("/** @component button */\n.button {}")[0];
   if (entry === undefined) throw new Error("Expected a button entry");
   const wrapper = mount(PlaygroundEntryIntro, { props: { entry } });
+
   expect(wrapper.get(".pg__cls").text()).toBe(".button");
   expect(wrapper.get(".pg__pill").text()).toBe("component");
   expect(wrapper.find(".pg__pill--stage").exists()).toBe(false);
@@ -25,6 +26,7 @@ test("shows optional entry metadata and safely renders its summary", async () =>
       deprecated: "Use link",
     },
   });
+
   expect(wrapper.findAll(".pg__pill--stage").map((pill) => pill.text())).toEqual([
     "beta",
     "since 1.2",

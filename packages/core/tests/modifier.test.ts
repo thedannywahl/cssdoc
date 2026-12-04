@@ -4,6 +4,7 @@ import { ModifierMatcher, resolveModifierConvention } from "../src/modifier.ts";
 
 test("classifies and renders BEM modifiers, element usages, and unrelated classes", () => {
   const matcher = new ModifierMatcher(resolveModifierConvention("bem"));
+
   expect(matcher.selectorFor("card--large")).toBe(".card--large");
   expect(matcher.usageKind(".card--large", "card")).toBe("modifier");
   expect(matcher.usageKind("card__title", "card")).toBe("element");
@@ -24,6 +25,7 @@ test("classifies chained states separately from modifiers and their base", () =>
       pseudoElements: [],
     }),
   );
+
   expect(matcher.usageKind("is-open", "card")).toBe("state");
   expect(matcher.usageKind("-large", "card")).toBe("modifier");
   expect(matcher.usageKind("card", "card")).toBeUndefined();
@@ -36,6 +38,7 @@ test("recognizes CUBE attribute expressions and normalizes their quotes", () => 
   const matcher = new ModifierMatcher(
     resolveModifierConvention({ structure: "attribute", separator: "data-" }),
   );
+
   expect(matcher.normalizeMember("[data-variant='ghost']")).toBe('data-variant="ghost"');
   expect(matcher.normalizeMember("[data-variant = 'ghost']")).toBe('data-variant="ghost"');
   expect(matcher.selectorFor('data-variant="ghost"')).toBe('[data-variant="ghost"]');
@@ -48,6 +51,7 @@ test("recognizes CUBE attribute expressions and normalizes their quotes", () => 
 
 test("derives concrete and wildcard class-attribute modifiers only when appropriate", () => {
   const matcher = new ModifierMatcher(resolveModifierConvention("rscss"));
+
   expect(
     matcher.modifiersIn(
       '.card[class*="-icon-"][class$="-end"][class~="-selected"][class^="-skip"][class*="layout"][class*="-"]',
