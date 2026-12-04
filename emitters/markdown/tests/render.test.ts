@@ -5,6 +5,24 @@ import { compileTemplate } from "vue/compiler-sfc";
 
 import { renderEntry, renderIndex } from "../src/render.ts";
 
+test("Vue-safe code spans protect state selectors, class names, and tokens", async () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.className = '[data-value="{{classValue}}"]';
+  entry.states = [{ name: "aria-label", kind: "attribute", selector: '[aria-label="{{state}}"]' }];
+  entry.cssPropertiesConsumed = [{ name: "--{{token}}" }];
+  const renderer = await createMarkdownRenderer(process.cwd());
+  for (const resolveToken of [undefined, () => ({ value: "red" })]) {
+    const html = renderer.render(renderEntry(entry, { resolveToken }));
+    const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+    expect(compiled.errors).toEqual([]);
+    expect(compiled.code).not.toContain("_toDisplayString");
+    expect(html).toContain('<code v-pre="">');
+    expect(html).toContain("{{state}}");
+    expect(html).toContain("{{token}}");
+    expect(html).toContain("{{classValue}}");
+  }
+});
+
 test("single-record rendering hides unverified inline targets", () => {
   const [entry] =
     parseCssDocs(`/** @component visible - Read {@link component:secret} or {@link component:hidden | Guide}.

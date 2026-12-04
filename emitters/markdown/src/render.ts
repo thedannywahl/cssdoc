@@ -269,12 +269,12 @@ function entryHeader(
   const lines: string[] = [`# ${prefix}${entry.name}`, ""];
 
   const stage = entry.releaseStage
-    ? ` · ${tag(options.classNames?.stage?.[entry.releaseStage], entry.releaseStage, `\`${entry.releaseStage}\``)}`
+    ? ` · ${tag(options.classNames?.stage?.[entry.releaseStage], entry.releaseStage, code(entry.releaseStage))}`
     : "";
   const visibility = entry.visibility === "internal" ? " · `internal`" : "";
   const summary = entry.prose?.find((body) => body.field === "summary");
   lines.push(
-    `\`${entry.className}\`${stage}${visibility}${entry.summary && !summary ? ` — ${escProse(entry.summary)}` : ""}`,
+    `${code(entry.className)}${stage}${visibility}${entry.summary && !summary ? ` — ${escProse(entry.summary)}` : ""}`,
     "",
   );
   if (entry.summary && summary) {
@@ -306,7 +306,7 @@ function entryNotices(
     const parent = options.resolveComponent?.(entry.memberOf.component);
     const parentLabel = parent
       ? `[${escProse(parent.name)}](${parent.href})`
-      : `\`${entry.memberOf.component}\``;
+      : code(entry.memberOf.component);
     lines.push("> [!NOTE]", `> Only used within ${parentLabel}.`, "");
   }
 }
@@ -317,7 +317,7 @@ function entryMetadata(entry: CssDocEntry, options: RenderEntryOptions, lines: s
   if (entry.since) meta.push(`**Since:** ${escProse(entry.since)}`);
   if (entry.group) meta.push(`**Group:** ${escProse(entry.group)}`);
   if (options.includeDecorators && entry.decorators?.length) {
-    meta.push(`**Decorators:** ${entry.decorators.map((d) => `\`@${d}\``).join(" ")}`);
+    meta.push(`**Decorators:** ${entry.decorators.map((d) => code(`@${d}`)).join(" ")}`);
   }
   const src = options.resolveSource?.(entry);
   if (src) meta.push(`**Source:** [${escProse(src.label ?? "source")}](${src.href})`);
@@ -387,13 +387,13 @@ function annotationSection(
       fragments.annotations.push(
         ...table(
           ["Ref", "Annotation"],
-          annotations.map((a) => [`\`${a.ref}\``, cell(a.text).replaceAll("\n", "<br>")]),
+          annotations.map((a) => [code(String(a.ref)), cell(a.text).replaceAll("\n", "<br>")]),
         ),
       );
     }
     if (refs.length > 0) {
       fragments.annotations.push(
-        `**Refs:** ${refs.map((r) => `\`${typeof r === "object" ? r.ref : r}\``).join(", ")}`,
+        `**Refs:** ${refs.map((r) => code(String(typeof r === "object" ? r.ref : r))).join(", ")}`,
         "",
       );
     }
@@ -417,14 +417,14 @@ function memberSections(
     fragments.shadowParts,
     "Shadow parts",
     ["Part", "Description"],
-    entry.shadowParts.map((part) => [`\`::part(${part.name})\``, description(part.description)]),
+    entry.shadowParts.map((part) => [code(`::part(${part.name})`), description(part.description)]),
   );
   appendTableSection(
     fragments.pseudoElements,
     "Pseudo-elements",
     ["Pseudo-element", "Description"],
     entry.pseudoElements.map((element) => [
-      `\`::${element.name}\``,
+      code(`::${element.name}`),
       description(element.description),
     ]),
   );
@@ -433,15 +433,15 @@ function memberSections(
     "States",
     ["State", "Description"],
     entry.states.map((state) => [
-      `\`${
+      code(
         state.kind === "custom"
           ? `:state(${state.name})`
           : state.kind === "pseudo-class"
             ? `:${state.name}`
             : state.kind === "attribute"
               ? (state.selector ?? `[${state.name}]`)
-              : `.${state.name}`
-      }\``,
+              : `.${state.name}`,
+      ),
       description(state.description),
     ]),
   );
@@ -450,7 +450,7 @@ function memberSections(
     "Slots",
     ["Slot", "Description"],
     entry.slots.map((slot) => [
-      slot.name ? `\`${slot.name}\`` : "_(default)_",
+      slot.name ? code(slot.name) : "_(default)_",
       description(slot.description),
     ]),
   );
@@ -479,7 +479,7 @@ function declarationSections(
     "Custom properties",
     ["Property", "Type", "Initial value", "Description"],
     entry.cssPropertiesDeclared.map((property) => [
-      `\`${property.name}\``,
+      code(property.name),
       code(property.syntax),
       code(property.initialValue),
       description(property.description),
@@ -490,10 +490,8 @@ function declarationSections(
     "Functions",
     ["Function", "Parameters", "Returns", "Description"],
     entry.functions.map((fn) => [
-      `\`${fn.name}\``,
-      fn.parameters.length > 0
-        ? fn.parameters.map((parameter) => `\`${parameter}\``).join(", ")
-        : "—",
+      code(fn.name),
+      fn.parameters.length > 0 ? fn.parameters.map((parameter) => code(parameter)).join(", ") : "—",
       code(fn.result),
       description(fn.description),
     ]),
@@ -502,16 +500,13 @@ function declarationSections(
     fragments.animations,
     "Animations",
     ["Animation", "Description"],
-    entry.animations.map((animation) => [
-      `\`${animation.name}\``,
-      description(animation.description),
-    ]),
+    entry.animations.map((animation) => [code(animation.name), description(animation.description)]),
   );
   appendTableSection(
     fragments.layers,
     "Cascade layers",
     ["Layer", "Description"],
-    entry.layers.map((layer) => [`\`${layer.name}\``, description(layer.description)]),
+    entry.layers.map((layer) => [code(layer.name), description(layer.description)]),
   );
   conditionSections(entry, fragments, description);
 }
@@ -586,7 +581,7 @@ function relatedLink(
   baseHref: string,
   references: MarkdownReferenceContext,
 ): string {
-  if (!baseHref) return `\`${related.name}\``;
+  if (!baseHref) return code(related.name);
   return (
     references.resolveRelated?.(entry, related, index) ??
     `[${escProse(related.name)}](${baseHref}${related.name}.md)`
@@ -703,7 +698,7 @@ export function renderIndex(
         ["Name", "Class", "Summary"],
         group.entries.map((e) => [
           `[${e.name}](${baseHref}${resolveEntryDestination(e, references.destinations)}.md)`,
-          `\`${e.className}\``,
+          code(e.className),
           summaryCell(e, references),
         ]),
       ),
