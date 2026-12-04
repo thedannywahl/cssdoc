@@ -6,9 +6,10 @@ import { expect, test } from "vite-plus/test";
 import {
   MigrationStateError,
   migrateConfigFiles,
+  migrateConfigText,
   recordMigrationResolution,
 } from "../../src/migrate.ts";
-import { resolveProjectPath } from "../../src/migration/state-io.ts";
+import { parseJournal, resolveProjectPath } from "../../src/migration/state-io.ts";
 import { withProject } from "./project.ts";
 
 test("reports invalid or missing migration state with stable codes without modifying files", () => {
@@ -222,4 +223,30 @@ test("refuses non-directory parents in migration paths", () => {
       "A parent path component is not a directory",
     );
   });
+});
+
+test("rejects duplicated paths and invalid states in a migration journal", () => {
+  const file = migrateConfigText("{}", {
+    path: "cssdoc.json",
+    sourceVersion: "0.20.x",
+  }).report.files[0];
+  const journal = (files: unknown[]) =>
+    JSON.stringify({
+      journalVersion: 1,
+      sourceVersion: "0.20.x",
+      targetVersion: "1.0",
+      files,
+    });
+
+  expect(() =>
+    parseJournal(
+      journal([
+        { file, state: "pending" },
+        { file, state: "written" },
+      ]),
+    ),
+  ).toThrow("Duplicate migration file path: cssdoc.json");
+  expect(() => parseJournal(journal([{ file, state: "unknown" }]))).toThrow(
+    "Invalid migration journal file entry",
+  );
 });
