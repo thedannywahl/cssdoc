@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 
+import { maskLeadingBom } from "@cssdoc/core/lite";
 import { parse as parseJsonc, type ParseError } from "jsonc-parser";
 
 import { readUtf8File as readMigrationInput } from "../read-utf8.ts";
@@ -57,7 +58,7 @@ function inheritedStructureIgnore(
 /** Parses one inherited config without accepting malformed input. */
 function parseInheritedConfig(text: string, file: string): object {
   const errors: ParseError[] = [];
-  const value: unknown = parseJsonc(text, errors, { allowTrailingComma: true });
+  const value: unknown = parseJsonc(maskLeadingBom(text), errors, { allowTrailingComma: true });
   if (errors.length > 0 || typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error(`Cannot parse config ${file}.`);
   }
@@ -217,7 +218,7 @@ export function legacyStructureOperation(
 /** Parses a config for operation tracking without interfering with migration diagnostics. */
 function parseLegacyOperationConfig(source: string): object | undefined {
   const errors: ParseError[] = [];
-  const config: unknown = parseJsonc(source, errors, { allowTrailingComma: true });
+  const config: unknown = parseJsonc(maskLeadingBom(source), errors, { allowTrailingComma: true });
   if (errors.length > 0 || typeof config !== "object" || config === null || Array.isArray(config)) {
     return undefined;
   }

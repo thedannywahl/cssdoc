@@ -17,6 +17,16 @@ import {
 } from "../src/index.ts";
 import { ModifierMatcher } from "../src/modifier.ts";
 
+test("parses the first doc comment after a BOM without shifting its source location", () => {
+  const entries = parseCssDocs("\uFEFF/** @component card - Card. */\n.card {}");
+  expect(entries).toHaveLength(1);
+  expect(entries[0]).toMatchObject({
+    name: "card",
+    summary: "Card. ",
+    source: { line: 1, column: 2 },
+  });
+});
+
 // A fixture mirroring the real generated output: authored @component doc comments delimit records; the
 // modifiers / parts / tokens / deprecations are all things the parser must derive from the CSS itself.
 const FIXTURE = `

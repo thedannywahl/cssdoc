@@ -488,13 +488,17 @@ flowchart TD
 | --- | --- |
 | \`(.tabs)\` | — |
 
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
 ## Accessibility
 
 The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
 
 ",
         ],
-        "modelSha256": "ef3546db02faea5b0af13d3030f44d56216fcaf923dfdb66c04814702bb734a8",
+        "modelSha256": "b3b52e91d4da1e00ee8d297c5da6d2db4f5224ca78be39fd33e03c5adcef70bc",
         "records": [
           {
             "className": ".tabs",
@@ -744,13 +748,17 @@ flowchart TD
 | --- | --- |
 | \`(.tabs)\` | — |
 
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
 ## Accessibility
 
 The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
 
 ",
         ],
-        "modelSha256": "7c7ed7f7d1330618924fae864d1cbb5a55410f18509cbe2e1a4045edb10115c3",
+        "modelSha256": "65f6d98ac2c32316d6bd0f7d7bc3f0a9acf6ae076b315a8aa4883f86c82a8da6",
         "records": [
           {
             "className": ".tabs",
@@ -1001,13 +1009,17 @@ flowchart TD
 | --- | --- |
 | \`(.tabs)\` | — |
 
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
 ## Accessibility
 
 The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
 
 ",
         ],
-        "modelSha256": "d151af8d9a356ad42f07c1a8a9a8391a26ab571796f5ef2f189f4a7b7f152b1b",
+        "modelSha256": "07e69eb162e2d28612452c6f5107a938463eaffeea1d5e7c268e537789286cb6",
         "records": [
           {
             "className": ".tabs",
@@ -1408,13 +1420,17 @@ flowchart TD
 | --- | --- |
 | \`(.tabs)\` | — |
 
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
 ## Accessibility
 
 The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
 
 ",
         ],
-        "modelSha256": "c27d196bd041ac0c82238bd51b413659646a50e90b586f3e9e24cb5bb2dfe0b2",
+        "modelSha256": "9c25a3d96c09a6bfcdb4b15cb5c8c0159c48691b95d1f0fa6d3e67d1cf69196d",
         "records": [
           {
             "className": ".tabs",
@@ -1665,13 +1681,17 @@ flowchart TD
 | --- | --- |
 | \`(.tabs)\` | — |
 
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
 ## Accessibility
 
 The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
 
 ",
         ],
-        "modelSha256": "0f1f467ff7c73bcd57ef010a9b730d5f5225f54f7325c30acc8a2e350fee0c17",
+        "modelSha256": "68dab4b10b0f64a6ad623356c5419811af14307230d31d377349b9e946e9d48c",
         "records": [
           {
             "className": ".tabs",
@@ -1921,13 +1941,17 @@ flowchart TD
 | --- | --- |
 | \`(.tabs)\` | — |
 
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
 ## Accessibility
 
 The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
 
 ",
         ],
-        "modelSha256": "b997b531112031f76f6c2379719ed5cfa380333096f80c3926794fb690b68b37",
+        "modelSha256": "65f60516a5ff9d5bd3aef5cc5459f69dd506df26a79437c1ad6ee0e44c9bc22e",
         "records": [
           {
             "className": ".tabs",
@@ -2329,13 +2353,17 @@ flowchart TD
 | --- | --- |
 | \`(.tabs)\` | — |
 
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
 ## Accessibility
 
 The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
 
 ",
         ],
-        "modelSha256": "c27d196bd041ac0c82238bd51b413659646a50e90b586f3e9e24cb5bb2dfe0b2",
+        "modelSha256": "9c25a3d96c09a6bfcdb4b15cb5c8c0159c48691b95d1f0fa6d3e67d1cf69196d",
         "records": [
           {
             "className": ".tabs",
@@ -2586,13 +2614,17 @@ flowchart TD
 | --- | --- |
 | \`(.tabs)\` | — |
 
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
 ## Accessibility
 
 The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
 
 ",
         ],
-        "modelSha256": "9a81e96bc80847a5572701cd3c6310277364f17ac7e0e5e21f9e11b00ef3724e",
+        "modelSha256": "10e412feaf6da5cdd6d26f5c2575ceaa3e9bf0134a6b3bd4d27b50ff1a5e8e95",
         "records": [
           {
             "className": ".tabs",
@@ -2843,13 +2875,17 @@ flowchart TD
 | --- | --- |
 | \`(.tabs)\` | — |
 
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
 ## Accessibility
 
 The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
 
 ",
         ],
-        "modelSha256": "8ea1405b153a04027a5b561db79981083b5a03866628fd6d63c03a8232832945",
+        "modelSha256": "7c3a62d3239d5ef26154887f5b17a687a80d5ffb82bcbe317722ff526845b646",
         "records": [
           {
             "className": ".tabs",
@@ -3250,13 +3286,17 @@ flowchart TD
 | --- | --- |
 | \`(.tabs)\` | — |
 
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
 ## Accessibility
 
 The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
 
 ",
         ],
-        "modelSha256": "ef3546db02faea5b0af13d3030f44d56216fcaf923dfdb66c04814702bb734a8",
+        "modelSha256": "b3b52e91d4da1e00ee8d297c5da6d2db4f5224ca78be39fd33e03c5adcef70bc",
         "records": [
           {
             "className": ".tabs",
@@ -3506,13 +3546,17 @@ flowchart TD
 | --- | --- |
 | \`(.tabs)\` | — |
 
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
 ## Accessibility
 
 The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
 
 ",
         ],
-        "modelSha256": "7c7ed7f7d1330618924fae864d1cbb5a55410f18509cbe2e1a4045edb10115c3",
+        "modelSha256": "65f6d98ac2c32316d6bd0f7d7bc3f0a9acf6ae076b315a8aa4883f86c82a8da6",
         "records": [
           {
             "className": ".tabs",
@@ -3763,13 +3807,17 @@ flowchart TD
 | --- | --- |
 | \`(.tabs)\` | — |
 
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
 ## Accessibility
 
 The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
 
 ",
         ],
-        "modelSha256": "d151af8d9a356ad42f07c1a8a9a8391a26ab571796f5ef2f189f4a7b7f152b1b",
+        "modelSha256": "07e69eb162e2d28612452c6f5107a938463eaffeea1d5e7c268e537789286cb6",
         "records": [
           {
             "className": ".tabs",

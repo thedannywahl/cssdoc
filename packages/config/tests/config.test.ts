@@ -25,6 +25,19 @@ const modelSnapshot = (entries: readonly unknown[]) => ({
   entries,
 });
 
+test("loads a BOM-prefixed JSONC config", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-bom-config-"));
+  const file = join(dir, "cssdoc.jsonc");
+  try {
+    writeFileSync(file, '\uFEFF{ "configVersion": 1, // comment\n "sources": ["*.css"] }');
+    const config = CssDocConfigFile.loadFile(file);
+    expect(config.hasErrors).toBe(false);
+    expect(config.sources).toEqual(["*.css"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("source globs replace inherited lists and null restores discovery", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-sources-"));
   const write = (file: string, value: object) => writeConfigFile(join(dir, file), value);

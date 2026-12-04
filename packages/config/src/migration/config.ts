@@ -1,3 +1,4 @@
+import { maskLeadingBom } from "@cssdoc/core/lite";
 import { applyEdits, modify, parse, type ParseError } from "jsonc-parser";
 
 import packageMetadata from "../../package.json" with { type: "json" };
@@ -284,7 +285,10 @@ export function migrateConfigText(
 
   const issues: CssDocConfigMigrationIssue[] = [];
   const changes: string[] = [];
-  const content = migrateConfigSource(source, options, issues, changes);
+  const migrated = migrateConfigSource(maskLeadingBom(source), options, issues, changes);
+  const content = source.startsWith("\uFEFF")
+    ? `\uFEFF${migrated.startsWith(" ") ? migrated.slice(1) : migrated}`
+    : migrated;
   return migrationOutcome(
     source,
     content,

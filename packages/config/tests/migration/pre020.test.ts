@@ -9,6 +9,15 @@ import {
   parseCssDocConfigMigrationReport,
 } from "../../src/migrate.ts";
 
+test("migrates a BOM-prefixed pre-0.20 first record without corrupting source", () => {
+  const result = migrateCssDocDirectivesText("\uFEFF/** @rule card */\n.card {}", {
+    sourceVersion: "0.18.x",
+    path: "card.css",
+  });
+  expect(result.content).toContain("\uFEFF/** @component card");
+  expect(parseCssDocs(result.content)[0]?.name).toBe("card");
+});
+
 test("migrates an archived 0.18 layout guide scenario", () => {
   const path = fileURLToPath(
     new URL("../../../../docs/archive/0.18/guide/layouts.md", import.meta.url),

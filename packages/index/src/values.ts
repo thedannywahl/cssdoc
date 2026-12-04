@@ -1,3 +1,4 @@
+import { maskLeadingBom } from "@cssdoc/core/lite";
 import { parse as parsePostcss } from "postcss";
 import valueParser from "postcss-value-parser";
 
@@ -121,7 +122,7 @@ export function cssValueSites(
 ): CssValueSites {
   const assignments: PropertyAssignment[] = [];
   const usages: PropertyUsage[] = [];
-  const root = (options.parse ?? parsePostcss)(css);
+  const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
   root.walkDecls((decl) => {
     const loc = spanOf(decl);
     if (decl.prop.startsWith("--")) {

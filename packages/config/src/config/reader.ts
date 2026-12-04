@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 
+import { maskLeadingBom } from "@cssdoc/core/lite";
 import { type ParseError, parse as parseJsonc, printParseErrorCode } from "jsonc-parser";
 
 import type { RawConfig } from "./types.ts";
@@ -26,7 +27,7 @@ function validateConfigVersion(raw: unknown, messages: string[]): boolean {
 /** Parses JSONC from disk and records syntax errors without throwing. */
 function parseConfig(filePath: string, messages: string[]): unknown {
   const parseErrors: ParseError[] = [];
-  const raw: unknown = parseJsonc(readFileSync(filePath, "utf8"), parseErrors, {
+  const raw: unknown = parseJsonc(maskLeadingBom(readFileSync(filePath, "utf8")), parseErrors, {
     allowTrailingComma: true,
   });
   if (parseErrors.length > 0 || raw === undefined) {

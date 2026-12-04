@@ -61,6 +61,7 @@ import {
   selectorKey,
   type SelectorSubjectMatcher,
 } from "./selector-normalization.ts";
+import { maskLeadingBom } from "./source.ts";
 
 /** Reuses the shared leading-dot pattern for class names. */
 const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
@@ -694,7 +695,7 @@ function collectDocRecords(
   options: ParseOptions,
 ): CssDocRecord[] {
   const parse = options.parse ?? parsePostcss;
-  const root = parse(css);
+  const root = parse(maskLeadingBom(css));
   const records = new WeakMap<Extract<ChildNode, { type: "comment" }>, CssDocRecord>();
   return segmentCssDocRecords(root, (comment) => {
     const record = recordFromComment(comment, css, configuration, parse, options);

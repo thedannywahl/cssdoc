@@ -16,6 +16,7 @@ import { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
 import type { CssDocEntry } from "./model.ts";
 
 export { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
+export { maskLeadingBom } from "./source.ts";
 
 export {
   parsePlainDocComment as parseDocComment,

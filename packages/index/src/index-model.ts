@@ -15,6 +15,7 @@ import {
   DEFAULT_RELEASE_STAGES,
   DEFAULT_MODIFIER_CONVENTION,
   ModifierMatcher,
+  maskLeadingBom,
   parseCssDocsWithPartNames,
   resolveModifierConvention,
   splitModifierArg,
@@ -362,7 +363,7 @@ export function createIndex(
     fileName: options.file,
     deferInheritance: options.deferInheritance,
   });
-  const root = (options.parse ?? parsePostcss)(css);
+  const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
   const builds = collectBuilds(root, css, entries, matcher, options.configuration);
 
   const records = entries.map((entry, index) => ({

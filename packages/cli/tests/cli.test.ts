@@ -56,6 +56,23 @@ test("lintFiles honors the nearest cssdoc.jsonc's rule off-list", () => {
   expect(result?.violations).toEqual([]);
 });
 
+test("lintFiles checks the first record in BOM-prefixed CSS with a BOM-prefixed config", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-bom-"));
+  try {
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      `\uFEFF${configJson({ rules: { "missing-summary": "error" } })}`,
+    );
+    writeFileSync(join(dir, "card.css"), "\uFEFF/** @component card */\n.card {}");
+    const [result] = lintFiles(["card.css"], dir);
+    expect(result.violations).toContainEqual(
+      expect.objectContaining({ rule: "missing-summary", line: 1, severity: "error" }),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test.each([
   ["card.vue", '<template><div>Hi</div></template>\n<style lang="scss">\n', "\n</style>\n"],
   ["card.scss", "", ""],

@@ -39,6 +39,14 @@ const CSS = `
 
 let sharedIndex: CssDocIndex;
 
+test("indexes a BOM-prefixed first comment with original source offsets", () => {
+  const source = "\uFEFF/** @component card - Card. */\n.card {}";
+  const info = createIndex(source).recordInfo("card");
+  expect(info?.entry.summary).toBe("Card. ");
+  expect(info?.docCommentSpan?.start).toEqual({ line: 1, column: 2 });
+  expect(info?.authoredDocTags?.[0]?.span?.start).toEqual({ line: 1, column: 6 });
+});
+
 test("configured modifier convention governs both indexing and parsing", () => {
   const configuration = new CssDocConfiguration();
   configuration.setModifierConvention("rscss");

@@ -3,6 +3,17 @@ import { expect, test } from "vite-plus/test";
 
 import { migrateCssDocDirectivesText } from "../../src/migrate.ts";
 
+test("migrates a BOM-prefixed first comment without shifting edits", () => {
+  const source = "\uFEFF/** @component card\n * @example labels=[docs]\n * Example.\n */\n.card {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "card.css",
+  });
+  expect(result.content.startsWith("\uFEFF/** @component card")).toBe(true);
+  expect(result.content).toContain("@example docs -");
+  expect(parseCssDocs(result.content)[0]?.examples[0].labels).toEqual(["docs"]);
+});
+
 test("migrates recognized legacy example labels without changing their meaning or body", () => {
   const source = [
     "/**",

@@ -6,6 +6,20 @@ import { migrateConfigText } from "../../src/migrate.ts";
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
 
+test("migrates BOM-prefixed JSONC without discarding the BOM", () => {
+  const result = migrateConfigText(
+    '\uFEFF{ "rules": { "missing-summary": "error" } }',
+    migrationOptions,
+  );
+  expect(result.content.startsWith("\uFEFF")).toBe(true);
+  expect(parse(result.content.slice(1))).toMatchObject({
+    configVersion: 1,
+    rules: { "missing-summary": "error" },
+  });
+  expect(result.report.files[0]?.status).toBe("migrated");
+  expect(migrateConfigText(result.content, migrationOptions).content).toBe(result.content);
+});
+
 test("migrates deterministic legacy settings while preserving JSONC comments", () => {
   const source = `{
   // Keep the existing project settings.

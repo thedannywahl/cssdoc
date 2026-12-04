@@ -3,6 +3,7 @@ import {
   collectDocCommentBlocks,
   CssDocConfiguration,
   CssDocTagDefinition,
+  maskLeadingBom,
   type DocCommentBlock,
 } from "@cssdoc/core/lite";
 import { parse as parsePostcss } from "postcss";
@@ -176,7 +177,7 @@ export function inspectPre020Tags(source: string): {
   const issues: SourceMigrationIssue[] = [];
   const configuration = pre020Configuration();
   try {
-    parsePostcss(source).walkComments((comment) => {
+    parsePostcss(maskLeadingBom(source)).walkComments((comment) => {
       const start = comment.source?.start?.offset;
       const end = comment.source?.end?.offset;
       if (start === undefined || end === undefined) throw new Error("Missing CSS comment offsets.");

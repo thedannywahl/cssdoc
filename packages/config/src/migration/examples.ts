@@ -1,4 +1,4 @@
-import { collectDocCommentBlocks } from "@cssdoc/core/lite";
+import { collectDocCommentBlocks, maskLeadingBom } from "@cssdoc/core/lite";
 import type { createIndex, AuthoredDocTag } from "@cssdoc/index";
 import { CSSDOC_EXAMPLE_LABEL } from "@cssdoc/regex";
 import { parse as parsePostcss } from "postcss";
@@ -138,7 +138,7 @@ export function inspectLegacyExampleSyntax(
 export function inspectLegacyAnnotationLegends(source: string): SourceMigrationIssue[] {
   const issues: SourceMigrationIssue[] = [];
   try {
-    parsePostcss(source).walkComments((comment) => {
+    parsePostcss(maskLeadingBom(source)).walkComments((comment) => {
       const start = comment.source?.start?.offset;
       const end = comment.source?.end?.offset;
       if (start === undefined || end === undefined) throw new Error("Missing CSS comment offsets.");
