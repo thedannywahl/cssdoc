@@ -34,6 +34,7 @@ jobs:
           vp exec fallow doctor
           vp exec fallow workspaces --format json --quiet > .fallow-reports/workspaces.json
           vp exec fallow list --entry-points --format json --quiet > .fallow-reports/entries.json
+      - run: vp run build
       - name: Collect advisory Fallow baseline
         continue-on-error: true
         run: |
@@ -52,7 +53,6 @@ jobs:
           path: .fallow-reports/
           include-hidden-files: true
           if-no-files-found: error
-      - run: vp run build
       - run: vp run check # required Fallow gates + format + lint + typecheck
         env:
           DOCS_SNAPSHOT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
