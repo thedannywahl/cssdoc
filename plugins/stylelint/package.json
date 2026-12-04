@@ -18,6 +18,7 @@
     "directory": "plugins/stylelint"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

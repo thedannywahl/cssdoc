@@ -21,6 +21,7 @@
     "cssdoc-language-server": "./bin/cssdoc-language-server.mjs"
   },
   "files": [
+    "src",
     "dist",
     "bin"
   ],

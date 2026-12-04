@@ -18,6 +18,7 @@
     "directory": "emitters/llms"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

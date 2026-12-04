@@ -18,6 +18,7 @@
     "directory": "packages/config"
   },
   "files": [
+    "src",
     "dist",
     "cssdoc.schema.json"
   ],

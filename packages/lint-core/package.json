@@ -17,6 +17,7 @@
     "directory": "packages/lint-core"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

@@ -18,6 +18,7 @@
     "directory": "emitters/json"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

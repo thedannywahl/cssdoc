@@ -17,6 +17,7 @@
     "directory": "packages/index"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

@@ -19,6 +19,7 @@
     "directory": "syntaxes/grammarkdown/codemirror"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

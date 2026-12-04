@@ -18,6 +18,7 @@
     "directory": "packages/embedded"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

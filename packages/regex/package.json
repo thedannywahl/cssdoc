@@ -19,6 +19,7 @@
     "directory": "packages/regex"
   },
   "files": [
+    "src",
     "dist",
     "README.md"
   ],

@@ -11,6 +11,8 @@ Write [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fi
 the full gate (`build`, `check`, `test`, `publint`, and Are the Types Wrong?).
 The type-package check uses pnpm-packed tarballs and ATTW's ESM-only profile, matching the published
 packages' module format.
+Packages with declaration maps include their source files; the declaration-map test checks that
+packed maps and their source references resolve inside each tarball.
 
 Webref data is pinned and updated deliberately, not as part of grouped dependency updates. Bump
 `@webref/css` and `@webref/elements` in their own commit, run `vp install` and `vp run sync:webref`,

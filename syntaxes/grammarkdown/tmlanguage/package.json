@@ -19,6 +19,7 @@
     "directory": "syntaxes/grammarkdown/tmlanguage"
   },
   "files": [
+    "src",
     "dist",
     "grammarkdown.tmLanguage.json"
   ],

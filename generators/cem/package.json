@@ -17,6 +17,7 @@
     "directory": "generators/cem"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

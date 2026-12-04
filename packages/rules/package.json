@@ -17,6 +17,7 @@
     "directory": "packages/rules"
   },
   "files": [
+    "src",
     "dist",
     "README.md"
   ],

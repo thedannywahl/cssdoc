@@ -18,6 +18,7 @@
     "directory": "emitters/markdown"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

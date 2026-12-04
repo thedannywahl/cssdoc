@@ -18,6 +18,7 @@
     "directory": "emitters/html"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

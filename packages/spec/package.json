@@ -19,6 +19,7 @@
     "directory": "packages/spec"
   },
   "files": [
+    "src",
     "dist",
     "grammar"
   ],

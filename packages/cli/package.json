@@ -21,6 +21,7 @@
     "cssdoc": "./bin/cssdoc.mjs"
   },
   "files": [
+    "src",
     "dist",
     "bin"
   ],

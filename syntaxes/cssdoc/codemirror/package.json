@@ -19,6 +19,7 @@
     "directory": "syntaxes/cssdoc/codemirror"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

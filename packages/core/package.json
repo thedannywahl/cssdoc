@@ -19,6 +19,7 @@
     "directory": "packages/core"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

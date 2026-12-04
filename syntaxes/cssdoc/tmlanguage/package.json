@@ -20,6 +20,7 @@
     "directory": "syntaxes/cssdoc/tmlanguage"
   },
   "files": [
+    "src",
     "dist",
     "cssdoc.injection.tmLanguage.json",
     "cssdoc.atrules.injection.tmLanguage.json"

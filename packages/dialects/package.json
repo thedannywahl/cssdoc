@@ -18,6 +18,7 @@
     "directory": "packages/dialects"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

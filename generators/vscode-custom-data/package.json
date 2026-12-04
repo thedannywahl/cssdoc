@@ -18,6 +18,7 @@
     "directory": "generators/vscode-custom-data"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",

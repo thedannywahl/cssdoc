@@ -17,6 +17,7 @@
     "directory": "packages/providers"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",
