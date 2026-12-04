@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-import { schemaId, syncSchemaId } from "./sync-schema.mts";
+import { schemaId, syncSchema, syncSchemaId } from "./sync-schema.mts";
 
 const repository = fileURLToPath(new URL("..", import.meta.url));
 const targets = [
@@ -103,6 +103,39 @@ test("reports missing and modified schema mirrors as drift", async () => {
   } finally {
     vi.doUnmock("node:fs");
     vi.resetModules();
+  }
+});
+
+test("writes mirrors and rejects schema content or version drift", () => {
+  const { root } = fixture();
+  const log = vi.spyOn(console, "log").mockReturnValue(undefined);
+  const error = vi.spyOn(console, "error").mockReturnValue(undefined);
+  try {
+    writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.0.0-beta.1" }));
+
+    expect(syncSchema(false, root)).toBe(true);
+    expect(syncSchema(true, root)).toBe(true);
+
+    writeFileSync(join(root, targets[0]), "{}");
+
+    expect(syncSchema(true, root)).toBe(false);
+    expect(error).toHaveBeenCalledWith(
+      "cssdoc.schema.json is out of sync — run `vp run sync:schema`:",
+    );
+
+    writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.0.0" }));
+
+    expect(syncSchema(true, root)).toBe(false);
+    expect(error).toHaveBeenCalledWith(
+      "cssdoc.schema.json $id must be https://cssdoc.dev/schemas/1.0/cssdoc.schema.json for the package version",
+    );
+
+    writeFileSync(join(root, "package.json"), "{}");
+
+    expect(() => syncSchema(true, root)).toThrow("Missing root package version");
+  } finally {
+    log.mockRestore();
+    error.mockRestore();
   }
 });
 

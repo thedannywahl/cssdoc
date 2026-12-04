@@ -48,8 +48,8 @@ const SCHEMA_TARGETS = [
 /** The canonical bytes every target must contain (2-space JSON + trailing newline). */
 const SCHEMA_JSON: string = `${JSON.stringify(cssDocSchema, null, 2)}\n`;
 
-/** Resolves a repository-relative schema path against this script's location. */
-const resolve = (rel: string): string => fileURLToPath(new URL(`../${rel}`, import.meta.url));
+/** Repository root containing the committed schema mirrors. */
+const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 
 /** The hand-edited schema source whose `$id` the release hook pins. */
 const SCHEMA_SOURCE = "packages/config/src/schema.ts";
@@ -81,8 +81,8 @@ export function syncSchemaId(root: string, version: string): void {
 }
 
 /** Returns the expected schema ID when the source doesn't match the root package version. */
-function schemaIdDrift(): string | undefined {
-  const pkg: unknown = JSON.parse(readFileSync(resolve("package.json"), "utf8"));
+function schemaIdDrift(directory: string): string | undefined {
+  const pkg: unknown = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
   const version =
     pkg !== null && typeof pkg === "object" && "version" in pkg ? pkg.version : undefined;
   if (typeof version !== "string") throw new TypeError("Missing root package version");
@@ -91,32 +91,35 @@ function schemaIdDrift(): string | undefined {
 }
 
 /** Return the targets whose on-disk bytes differ from the source (missing files count as drifted). */
-export function findSchemaDrift(): string[] {
+export function findSchemaDrift(directory: string = repositoryRoot): string[] {
   return SCHEMA_TARGETS.filter((rel) => {
     try {
-      return readFileSync(resolve(rel), "utf8") !== SCHEMA_JSON;
+      return readFileSync(join(directory, rel), "utf8") !== SCHEMA_JSON;
     } catch {
       return true;
     }
   });
 }
 
-if (import.meta.main) {
-  if (process.argv.includes("--check")) {
-    const drifted = findSchemaDrift();
-    const expectedId = schemaIdDrift();
+/** Writes schema mirrors or reports their drift from the canonical source. */
+export function syncSchema(check: boolean, directory: string = repositoryRoot): boolean {
+  if (check) {
+    const drifted = findSchemaDrift(directory);
+    const expectedId = schemaIdDrift(directory);
     if (expectedId) {
       console.error(`cssdoc.schema.json $id must be ${expectedId} for the package version`);
-      process.exitCode = 1;
+      return false;
     } else if (drifted.length > 0) {
       console.error("cssdoc.schema.json is out of sync — run `vp run sync:schema`:");
       for (const rel of drifted) console.error(`  ✗ ${rel}`);
-      process.exitCode = 1;
-    } else {
-      console.log(`cssdoc.schema.json in sync across ${SCHEMA_TARGETS.length} locations`);
+      return false;
     }
+    console.log(`cssdoc.schema.json in sync across ${SCHEMA_TARGETS.length} locations`);
   } else {
-    for (const rel of SCHEMA_TARGETS) writeFileSync(resolve(rel), SCHEMA_JSON);
+    for (const rel of SCHEMA_TARGETS) writeFileSync(join(directory, rel), SCHEMA_JSON);
     console.log(`Wrote cssdoc.schema.json to ${SCHEMA_TARGETS.length} locations`);
   }
+  return true;
 }
+
+if (import.meta.main && !syncSchema(process.argv.includes("--check"))) process.exitCode = 1;
