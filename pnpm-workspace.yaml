@@ -14,13 +14,13 @@ catalog:
   # Match the upstream TypeScript version used by Vite+'s bundled tsrs.
   typescript: 7.1.0-beta
   "@types/node": ^26.6.11
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vite-plus: 1.8.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
   # Build-time regex capture and fragment checks
   # Schema validation (ArkType - TypeScript-first schema validation)
   arktype: ^2.2.10
   # Core
-  postcss: ^8.5.33
+  postcss: ^8.5.34
   postcss-value-parser: ^4.2.0
   grammarkdown: ^3.3.2
   # CSS value / @property syntax matching
@@ -55,9 +55,9 @@ catalog:
   ovsx: ^1.4.0
   "@resvg/resvg-js": ^2.6.2
   # Docs site
-  "@vue/compiler-dom": ^3.5.45
+  "@vue/compiler-dom": ^3.5.47
   # Quality gates
-  "@vitest/coverage-v8": 5.1.1
+  "@vitest/coverage-v8": 5.1.2
   publint: ^0.3.25
   # Release
   postcss-styled-syntax: ^0.7.4
@@ -69,7 +69,7 @@ catalog:
   vue: ^3.5.45
   postcss-less: ^7.1.1
   postcss-scss: ^4.0.9
-  vitest: 5.1.1
+  vitest: 5.1.2
   mdast-util-from-markdown: ^2.1.0
   mdast-util-to-hast: 13.2.1
   hast-util-to-html: 9.0.5
