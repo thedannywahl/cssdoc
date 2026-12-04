@@ -64,6 +64,9 @@ build output are excluded. Reports and per-package summaries go to the ignored
 production-mode measured Fallow reports. Production mode excludes tests and many tooling files, but still
 includes the docs site; neither report is a complete measurement of subprocess or browser execution.
 V8 coverage doesn't measure Rust or shell scripts.
+The coverage runner resolves public workspace JavaScript exports to their source entry points so
+cross-package tests contribute to the source report. Ordinary tests and consumer smoke checks still
+exercise the built package exports.
 The branch and line floors for core and emitter packages are advisory while the baseline settles;
 `vp run coverage:ratchet` reports them, and the checker has an enforcement mode for a later ratchet.
 `vp run test:coverage` and CI use Vitest's native thresholds to enforce 85% for every applicable

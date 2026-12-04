@@ -20,6 +20,7 @@ import grammarConfig from "../../../syntaxes/cssdoc/tmlanguage/vite.config.ts";
 import grammarkdownConfig from "../../../syntaxes/grammarkdown/tmlanguage/vite.config.ts";
 import benchmarkConfig from "../../../vite.bench.config.ts";
 import rootConfig from "../../../vite.config.ts";
+import coverageConfig from "../../../vite.coverage.config.ts";
 import { baseConfig } from "../../../vite.shared.ts";
 import cliConfig from "../../cli/vite.config.ts";
 import coreConfig from "../../core/vite.config.ts";
@@ -30,6 +31,23 @@ import { createRootFixture, isObject, parseLintOutput } from "./toolchain-fixtur
 vi.setConfig({ testTimeout: 30_000 });
 
 afterAll(() => vi.resetConfig());
+
+test("coverage resolves workspace JavaScript exports to source without rewriting package metadata", () => {
+  const aliases = coverageConfig.resolve?.alias;
+  if (!Array.isArray(aliases)) throw new TypeError("Missing coverage source aliases");
+  const entries: readonly unknown[] = aliases;
+  const sourceFor = (name: string): string | undefined => {
+    const alias = entries.find(
+      (entry) => isObject(entry) && entry.find instanceof RegExp && entry.find.test(name),
+    );
+    return isObject(alias) && typeof alias.replacement === "string" ? alias.replacement : undefined;
+  };
+
+  expect(sourceFor("@cssdoc/index")).toMatch(/packages\/index\/src\/index\.ts$/u);
+  expect(sourceFor("@cssdoc/core/lite")).toMatch(/packages\/core\/src\/lite\.ts$/u);
+  expect(sourceFor("@cssdoc/index/package.json")).toBeUndefined();
+  expect(sourceFor("@cssdoc/core/lite-extra")).toBeUndefined();
+});
 
 test("published packages declare the root Node.js requirement", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
