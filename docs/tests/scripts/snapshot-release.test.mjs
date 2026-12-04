@@ -113,7 +113,7 @@ test("builds a self-contained release playground and freezes API, reference data
     }
 
     expect(read("docs/snapshot/button-example.ts")).toBe(
-      `export const data = ${JSON.stringify(buttonExample.load())};\n`,
+      `export const data = ${JSON.stringify(await buttonExample.load())};\n`,
     );
     expect(read("docs/reference/project/config.md")).not.toContain("<<<");
     expect(read("docs/reference/project/config.md")).not.toContain("schemas/next/");

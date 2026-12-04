@@ -74,3 +74,19 @@ test("reports an undocumented part without an unsafe insertion when its record h
   expect(diagnostic?.message).toContain(".card__title");
   expect(diagnostic?.fix).toBeUndefined();
 });
+
+test("detects ambiguous parts when an index omits optional selector metadata", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__icon.card__label - Either.
+ */
+.card {}
+.card__icon {}
+.card__label {}
+.card__icon.card__label {}`);
+  delete index.records[0].cssPartNames;
+  delete index.records[0].selectorSources;
+
+  expect(lintModel(index)).toContainEqual(
+    expect.objectContaining({ rule: "ambiguous-surface", tag: "part" }),
+  );
+});
