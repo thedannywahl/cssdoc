@@ -513,6 +513,31 @@ test("an archive without a navigation snapshot fails the build", async () => {
   }
 });
 
+test.each(["null", "[]", '"invalid"'])(
+  "rejects a frozen sidebar snapshot that is not an object: %s",
+  async (snapshot) => {
+    vi.resetModules();
+    vi.doMock(import("node:fs"), async (importOriginal) => {
+      const original = await importOriginal();
+      return {
+        ...original,
+        readFileSync: (path, ...args) =>
+          String(path).endsWith("/current/snapshot/sidebar.json")
+            ? snapshot
+            : original.readFileSync(path, ...args),
+      };
+    });
+    try {
+      const { frozenSidebars } = await import("../.vitepress/config/versions.ts");
+
+      expect(() => frozenSidebars()).toThrow("Invalid frozen navigation for 0.20");
+    } finally {
+      vi.doUnmock("node:fs");
+      vi.resetModules();
+    }
+  },
+);
+
 test("a missing modern navigation snapshot fails instead of falling back to legacy", async () => {
   vi.resetModules();
   vi.doMock(import("node:fs"), async (importOriginal) => {
