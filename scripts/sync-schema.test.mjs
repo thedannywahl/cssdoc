@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, expect, test } from "vite-plus/test";
+import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { schemaId, syncSchemaId } from "./sync-schema.mts";
 
@@ -76,6 +76,34 @@ test("refuses a schema source without exactly one cssdoc.dev ID", () => {
 
   expect(() => syncSchemaId(root, "1.0.0")).toThrow("Expected one cssdoc.dev schema $id");
   expect(readFileSync(source, "utf8")).toBe("export const cssDocSchema = {};\n");
+});
+
+test("reports missing and modified schema mirrors as drift", async () => {
+  vi.resetModules();
+  vi.doMock(import("node:fs"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      readFileSync(path, ...args) {
+        if (String(path).endsWith("/servers/vscode/schemas/cssdoc.schema.json")) {
+          throw new Error("Missing mirror");
+        }
+        if (String(path).endsWith("/schemas/cssdoc.schema.json")) return "modified";
+        return original.readFileSync(path, ...args);
+      },
+    };
+  });
+  try {
+    const { findSchemaDrift } = await import("./sync-schema.mts");
+
+    expect(findSchemaDrift()).toEqual([
+      "servers/vscode/schemas/cssdoc.schema.json",
+      "schemas/cssdoc.schema.json",
+    ]);
+  } finally {
+    vi.doUnmock("node:fs");
+    vi.resetModules();
+  }
 });
 
 test("the schema check accepts the committed ID for the root package version", () => {
