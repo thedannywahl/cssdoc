@@ -19,12 +19,13 @@ Webref data is pinned and updated deliberately, not as part of grouped dependenc
 and describe changed accepted values or diagnostics in the changelog. Updates that only accept more
 values or add warnings can ship in a patch; new error diagnostics wait for a minor release.
 
-CI also runs `vp run smoke:consumer`. It builds the umbrella, CLI, and Stylelint runtime dependency
-closure, packs each candidate with `vp pm pack`, and installs the tarballs outside the checkout.
+CI also runs `vp run smoke:consumer`. It builds and packs every public workspace with `vp pm pack`
+and installs the tarballs outside the checkout.
 Installed resolution must stay inside that installation and use the same candidates for transitive
-cssdoc imports. The check covers runtime and lite parsing, declarations, clean and dirty lint output,
-and a required-file removal control. Reports include archive checksums and per-surface results;
-CI uploads them even when a check fails.
+cssdoc imports. The check loads every public export, exercises the language-server binary and CLI,
+and covers runtime and lite parsing, declarations, clean and dirty lint output, and a required-file
+removal control. Reports include archive checksums and per-surface results; CI uploads them even when
+a check fails.
 
 The tag workflow repeats this smoke before publishing. **Publication still repacks** the workspace:
 the smoke uses the same package build tasks and pnpm pack inputs, but doesn't promote the verified

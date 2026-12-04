@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -74,8 +75,6 @@ interface SmokeReport {
   error?: string;
 }
 
-/** Entry packages whose runtime dependency closure is smoke-tested. */
-const roots = ["@cssdoc/cssdoc", "@cssdoc/cli", "@cssdoc/stylelint-plugin"];
 /** Checkout location; installed probes run outside this directory. */
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -175,10 +174,36 @@ function command(
 /** Install the exact tool versions used by the checkout, rather than floating registry tags. */
 function toolVersion(from: string, name: string): string {
   const require = createRequire(join(from, "package.json"));
-  const manifest: unknown = JSON.parse(
-    readFileSync(require.resolve(`${name}/package.json`), "utf8"),
-  );
-  return Manifest.assert(manifest).version;
+  try {
+    const manifest: unknown = JSON.parse(
+      readFileSync(require.resolve(`${name}/package.json`), "utf8"),
+    );
+    return Manifest.assert(manifest).version;
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      !("code" in error) ||
+      error.code !== "ERR_PACKAGE_PATH_NOT_EXPORTED"
+    ) {
+      throw error;
+    }
+    return findToolVersion(dirname(require.resolve(name)), name);
+  }
+}
+
+/** Finds package metadata when its exports hide package.json. */
+function findToolVersion(start: string, name: string): string {
+  let directory = start;
+  while (true) {
+    const file = join(directory, "package.json");
+    if (existsSync(file)) {
+      const manifest: unknown = JSON.parse(readFileSync(file, "utf8"));
+      if (Manifest.allows(manifest) && manifest.name === name) return manifest.version;
+    }
+    const parent = dirname(directory);
+    assert.notEqual(parent, directory, `Cannot find installed metadata for ${name}`);
+    directory = parent;
+  }
 }
 
 /** Check direct and transitive cssdoc resolution from each installed package's own location. */
@@ -274,6 +299,7 @@ interface Harness {
   temporary: string;
   consumer: string;
   report: SmokeReport;
+  peers: Record<string, string>;
   run: (name: string, check: () => void) => void;
   execute: (
     name: string,
@@ -286,7 +312,7 @@ interface Harness {
 }
 
 /** Build the same package inputs used for publication and inspect every candidate tarball. */
-function prepareArtifacts({ out, report, execute, run }: Harness): void {
+function prepareArtifacts({ out, report, peers, execute, run }: Harness): void {
   const workspaceList: unknown = JSON.parse(
     execute("inventory", root, "vp", ["pm", "list", "-r", "--depth", "0", "--json"]),
   );
@@ -298,8 +324,16 @@ function prepareArtifacts({ out, report, execute, run }: Harness): void {
         JSON.parse(readFileSync(join(workspace.path, "package.json"), "utf8")),
       ),
     }));
+  const roots = workspaces
+    .filter(({ manifest }) => !manifest.private)
+    .map(({ manifest }) => manifest.name);
   const names = candidateClosure(workspaces, roots);
   const candidates = workspaces.filter(({ manifest }) => names.includes(manifest.name));
+  for (const candidate of candidates) {
+    for (const name of Object.keys(candidate.manifest.peerDependencies ?? {})) {
+      if (!name.startsWith("@cssdoc/")) peers[name] = toolVersion(candidate.path, name);
+    }
+  }
   run("build", () => {
     execute("build", root, "vp", [
       "run",
@@ -333,7 +367,7 @@ function prepareArtifacts({ out, report, execute, run }: Harness): void {
 
 /** Pin direct and transitive cssdoc dependencies to tarballs; third-party tools use exact versions. */
 function installConsumer(
-  { consumer, report, out, execute }: Harness,
+  { consumer, report, peers, out, execute }: Harness,
   logName = "install",
   replacement?: string,
 ): void {
@@ -343,7 +377,8 @@ function installConsumer(
   if (replacement) overrides["@cssdoc/cssdoc"] = `file:${replacement}`;
   const dependencies: Record<string, string> = {
     ...overrides,
-    typescript: toolVersion(root, "typescript"),
+    ...peers,
+    typescript: toolVersion(join(root, "plugins/typedoc"), "typescript"),
     "@types/node": toolVersion(root, "@types/node"),
     stylelint: toolVersion(join(root, "plugins/stylelint"), "stylelint"),
   };
@@ -467,6 +502,7 @@ export function smokeConsumer(): void {
     temporary,
     consumer,
     report,
+    peers: {},
     run,
     execute: (name, cwd, executable, args, status = 0, output = "stdout") =>
       command(cwd, executable, args, join(out, `${name}.log`), status, output),
@@ -476,6 +512,12 @@ export function smokeConsumer(): void {
     cpSync(join(root, "fixtures/consumers/basic"), consumer, { recursive: true });
     run("install", () => installConsumer(context));
     run("isolated-resolution", () => verifyInstallation(consumer, report.artifacts));
+    run("public-exports", () => {
+      context.execute("public-exports", consumer, process.execPath, [
+        "exports.mjs",
+        ...report.artifacts.map(({ name }) => name),
+      ]);
+    });
     run("runtime-and-lite", () => {
       const result = context.execute("runtime", consumer, process.execPath, ["inspect.mjs"]);
       assert.deepEqual(JSON.parse(result), { runtime: "passed", lite: "passed" });
@@ -485,6 +527,12 @@ export function smokeConsumer(): void {
         binary(consumer, "typescript", "tsc"),
         "--project",
         "tsconfig.json",
+      ]);
+    });
+    run("language-server", () => {
+      context.execute("language-server", consumer, process.execPath, [
+        "language-server.mjs",
+        binary(consumer, "@cssdoc/language-server", "cssdoc-language-server"),
       ]);
     });
     for (const dirty of [false, true]) probeLinters(context, dirty);

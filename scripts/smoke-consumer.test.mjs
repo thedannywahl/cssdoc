@@ -257,6 +257,11 @@ function simulatedTar(args, state) {
 }
 
 function simulatedNode(args, cwd, state, failDeclarations) {
+  if (args[0] === "exports.mjs") {
+    state.exports = args.slice(1);
+    return subprocessResult();
+  }
+  if (args[0] === "language-server.mjs") return subprocessResult();
   if (args[0] === "inspect.mjs") {
     return state.broken
       ? subprocessResult("", "ERR_MODULE_NOT_FOUND dist/index.mjs", 1)
@@ -282,18 +287,23 @@ function simulatedNode(args, cwd, state, failDeclarations) {
 
 function simulatedCommands(failDeclarations = false) {
   const workspace = mkdtempSync(join(tmpdir(), "cssdoc-smoke-commands-"));
-  const packages = ["core", "cssdoc", "cli", "stylelint-plugin"].map((name) => {
-    const manifest = {
-      name: `@cssdoc/${name}`,
-      version: "1.0.0",
-      dependencies: name === "core" ? { postcss: "8.0.0" } : { "@cssdoc/core": "1.0.0" },
-      ...(name === "cli" ? { bin: { cssdoc: "dist/index.mjs" } } : {}),
-    };
-    const path = join(workspace, name);
-    mkdirSync(path);
-    writeFileSync(join(path, "package.json"), JSON.stringify(manifest));
-    return { name: manifest.name, path, manifest };
-  });
+  const packages = ["core", "cssdoc", "cli", "stylelint-plugin", "html", "language-server"].map(
+    (name) => {
+      const manifest = {
+        name: `@cssdoc/${name}`,
+        version: "1.0.0",
+        dependencies: name === "core" ? { postcss: "8.0.0" } : { "@cssdoc/core": "1.0.0" },
+        ...(name === "cli" ? { bin: { cssdoc: "dist/index.mjs" } } : {}),
+        ...(name === "language-server"
+          ? { bin: { "cssdoc-language-server": "dist/index.mjs" } }
+          : {}),
+      };
+      const path = join(workspace, name);
+      mkdirSync(path);
+      writeFileSync(join(path, "package.json"), JSON.stringify(manifest));
+      return { name: manifest.name, path, manifest };
+    },
+  );
   const state = { out: "", consumer: "", broken: false };
   const logs = vi.spyOn(console, "log").mockReturnValue(undefined);
   vi.mocked(spawnSync).mockImplementation((executable, args, { cwd }) => {
@@ -319,14 +329,17 @@ test("consumer orchestration persists evidence, runs both controls, and removes 
     smokeConsumer();
     const report = JSON.parse(readFileSync(join(state.out, "report.json"), "utf8"));
     expect(report.status).toBe("passed");
-    expect(report.artifacts).toHaveLength(4);
+    expect(report.artifacts).toHaveLength(6);
+    expect(state.exports).toContain("@cssdoc/html");
     expect(report.checks.map(({ name }) => name)).toEqual([
       "build",
       "pack",
       "install",
       "isolated-resolution",
+      "public-exports",
       "runtime-and-lite",
       "declarations",
+      "language-server",
       "cli-clean",
       "stylelint-clean",
       "cli-dirty",
