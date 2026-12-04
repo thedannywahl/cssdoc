@@ -455,3 +455,18 @@ test("records selector metadata, decorators, and description-free declarations",
   expect(doc.decorators.isReadonly).toBe(true);
   expect(doc.global).toBe(true);
 });
+
+test("resolves authored selector compounds while retaining malformed selectors", () => {
+  const descendant = parsePlainDocComment(
+    "/** @component card\n * @selector .card[data-x='a > b'] > .body\n */",
+  );
+
+  expect(descendant.fullSelector).toBe(".card[data-x='a > b'] > .body");
+  expect(descendant.className).toBe(".card[data-x='a > b']");
+  expect(descendant.selectorHasCombinator).toBe(true);
+
+  const malformed = parsePlainDocComment("/** @component card\n * @selector .card:not(\n */");
+
+  expect(malformed.fullSelector).toBe(".card:not(");
+  expect(malformed.selectorHasCombinator).toBeUndefined();
+});
