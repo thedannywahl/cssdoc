@@ -42,8 +42,9 @@ use their configured base URL.
 
 The DTCG generator groups declared custom properties by record. It maps CSS syntax `<color>`,
 `<length>`, and `<time>` to `color`, `dimension`, and `duration`; `<number>`, `<integer>`, and
-`<percentage>` map to `number`. Unmapped syntax omits `$type`, and duplicate record names with
-declared tokens fail rather than overwrite a group.
+`<percentage>` map to `number`. Inline links in descriptions become their display text. Unmapped
+syntax omits `$type`. Duplicate record names and names containing `.` fail rather than producing
+ambiguous groups.
 
 VS Code custom data includes component classes and modifiers for HTML class completion, and declared
 custom properties for CSS completion. After generating the files, point the editor at them:

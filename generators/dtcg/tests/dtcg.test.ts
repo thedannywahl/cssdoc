@@ -66,6 +66,36 @@ test("omits internal records and projects private links from property descriptio
   expect(output).toContain("See details.");
 });
 
+test("renders public inline links as text in token descriptions", () => {
+  const index = createIndex(`/**
+ * @component button
+ * @property --color - See {@link card | cards} and {@link url("https://example.com") | the guide}.
+ */
+.button { --color: red; }
+/** @component card */ .card {}`);
+  expect(toDtcg(index).button.color.$description).toBe("See cards and the guide.");
+});
+
+test("renders links in model-only descriptions without altering code spans", () => {
+  const entry = createIndex(CSS).entries[0];
+  const index = indexFromEntries([
+    {
+      ...entry,
+      cssPropertiesDeclared: [
+        { name: "--color", description: "See {@link button | buttons} and `{@link button}`." },
+      ],
+    },
+  ]);
+  expect(toDtcg(index).button.color.$description).toBe("See buttons and `{@link button}`.");
+});
+
+test("rejects record names containing a DTCG group path separator", () => {
+  const entry = createIndex(CSS).entries[0];
+  expect(() => toDtcg(indexFromEntries([{ ...entry, name: "forms.button" }]))).toThrow(
+    'Invalid DTCG group name "forms.button"',
+  );
+});
+
 test("rejects duplicate record groups rather than overwriting tokens", () => {
   const entry = createIndex(CSS).entries[0];
   const index = indexFromEntries([entry, { ...entry }]);
