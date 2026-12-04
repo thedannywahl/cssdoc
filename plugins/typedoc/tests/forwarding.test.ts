@@ -37,7 +37,7 @@ test("emitCssApi forwards every Markdown render option to the builder", () => {
     resolveComponent: () => ({ name: "child", href: "/child" }),
     members: [{ name: "child", href: "/child" }],
     sectionOrder: ["structure"],
-    includeAnnotations: true,
+    includeAnnotations: false,
     includeDecorators: true,
     headingPrefix: "CSS",
     structureView: "text",

@@ -163,8 +163,7 @@ export interface RenderEntryOptions {
   /** Reorder (or drop) the `##` sections; defaults to {@link DEFAULT_SECTION_ORDER}. */
   sectionOrder?: readonly SectionKey[];
   /**
-   * Emit the `## Annotations` section. Annotations are internal guidance (like private remarks);
-   * defaults to `false` so public emitters omit them by default.
+   * Emit the `## Annotations` section. Defaults to `true`; private content is filtered separately.
    */
   includeAnnotations?: boolean;
   /**
@@ -382,7 +381,7 @@ function annotationSection(
 ): void {
   const annotations = entry.annotations ?? [];
   const refs = entry.refs ?? [];
-  if ((annotations.length > 0 || refs.length > 0) && options.includeAnnotations) {
+  if ((annotations.length > 0 || refs.length > 0) && options.includeAnnotations !== false) {
     fragments.annotations.push("## Annotations", "");
     if (annotations.length > 0) {
       fragments.annotations.push(

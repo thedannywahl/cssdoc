@@ -74,9 +74,10 @@ test("renders annotation line breaks without interpreting authored HTML", () => 
  * @annotation 1 - First <tag>
  * Second line.
  */ .card {}`);
-  const page = renderEntry(entry, { includeAnnotations: true });
+  const page = renderEntry(entry);
   expect(page).toContain("First &lt;tag><br>Second line.");
   expect(page).not.toContain("&lt;br>");
+  expect(renderEntry(entry, { includeAnnotations: false })).not.toContain("## Annotations");
 });
 
 test("safe Markdown preserves web and email autolinks without allowing HTML or unsafe links", async () => {
@@ -636,9 +637,9 @@ test("renders an Annotations section with legend rows and refs", () => {
   expect(md).toContain("**Refs:** `1`");
 });
 
-test("omits the Annotations section by default", () => {
+test("can omit the Annotations section", () => {
   const [card] = parseCssDocs(RICH_CSS);
-  expect(renderEntry(card)).not.toContain("## Annotations");
+  expect(renderEntry(card, { includeAnnotations: false })).not.toContain("## Annotations");
 });
 
 test("Tokens consumed renders general @token prose and excludes unconsumed names", () => {
