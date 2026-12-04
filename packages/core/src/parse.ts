@@ -467,6 +467,7 @@ function entryDocumentationFields(doc: ParsedDoc) {
     structureVariants: doc.structureVariants,
     structureDescription: doc.structureDescription,
     deprecated: doc.deprecated,
+    deprecatedReplacement: doc.deprecatedReplacement,
     tokenProse: doc.tokenProse.map((text) => ({ text })),
   };
 }

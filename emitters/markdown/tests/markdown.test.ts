@@ -1326,7 +1326,7 @@ const STATUS_CSS = `
 /**
  * @component legacy-box - Old container.
  * @stage experimental
- * @deprecated Use \`.card\` instead.
+ * @deprecated - Use \`.card\` instead.
  * @modifier -variant-old {@deprecated} {@replacement -color-secondary}
  * @modifier -size-small {@alias -size-sm}
  */

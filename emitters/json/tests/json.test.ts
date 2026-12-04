@@ -205,6 +205,16 @@ test("JSON retains structured deprecation prose and resolved links", () => {
   expect(body?.text.slice(body.links![0].start, body.links![0].end)).toBe("{@link card | cards}");
 });
 
+test("JSON retains replacement references separately from deprecation guidance", () => {
+  const entries = parseCssDocs(`/** @component button
+ * @deprecated card - Use the new layout.
+ */ .button {}
+/** @component card */ .card {}`);
+  const [entry] = parseModel(renderJson(entries));
+  expect(entry.deprecatedReplacement).toBe("card");
+  expect(entry.deprecated).toBe("Use the new layout.");
+});
+
 test("JSON removes private link targets from deprecation prose", () => {
   const entries = parseCssDocs(`/** @component button
  * @deprecated - Use {@link secret | the replacement}.

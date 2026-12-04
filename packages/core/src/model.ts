@@ -554,8 +554,10 @@ export interface CssDocEntry {
   structureVariants?: StructureVariant[];
   /** An optional prose description leading the `@structure` body, when authored. */
   structureDescription?: string;
-  /** Component-level deprecation replacement text, when authored (the argument to a `@deprecated` tag). */
+  /** Component-level deprecation guidance, or the replacement when no guidance is authored. */
   deprecated?: string;
+  /** Replacement reference authored before a `@deprecated` prose divider. */
+  deprecatedReplacement?: string;
   /** Local annotation definitions, in author order. */
   annotations: CssAnnotation[];
   /** Local annotation references from `@ref`, in author order. */

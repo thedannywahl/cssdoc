@@ -111,6 +111,7 @@ export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
     related: projected.related.filter((item) => !item.private),
   };
   for (const field of privateFields) delete result[field];
+  if (privateFields.has("deprecated")) delete result.deprecatedReplacement;
   return result;
 }
 

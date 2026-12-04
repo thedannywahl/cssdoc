@@ -274,6 +274,9 @@ export function mergeInheritedEntry(
   for (const field of ["summary", "remarks", "deprecated", "structureDescription"] as const) {
     inheritSingleField(copy, inherited, field, configuration, providerId);
   }
+  if (entry.deprecated === undefined && copy.deprecated !== undefined) {
+    copy.deprecatedReplacement = inherited.deprecatedReplacement;
+  }
   copy.tokenProse = mergeInheritedArray(
     copy.tokenProse,
     inherited.tokenProse.map((item) => inheritedItem(item, inherited, providerId)),

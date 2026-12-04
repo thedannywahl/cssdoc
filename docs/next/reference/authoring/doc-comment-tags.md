@@ -57,20 +57,20 @@ property. Use `@structure` when the record describes an element composition.
 
 ## Prose tags
 
-| Tag                                   | Meaning                                                                                                                                                     |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@component <id> - <text>`            | Optional record introduction; also applies to the other record tags.                                                                                        |
-| `@remarks [kind] - <text>`            | Repeatable extended description; optional kinds include `usage`, `compat`, `a11y`, and `todo`.                                                              |
-| `@remarks [kind] {@private} - <text>` | Private prose omitted from public output.                                                                                                                   |
-| `@selector <selector>`                | The record's base CSS selector when it isn't inferred from a plain class: an attribute selector, an ID, a compound selector, or `:host`/`:host-context(…)`. |
-| `@stage <value>`                      | Release maturity: `alpha`, `beta`, `experimental`, or `stable` by default; config can add or remove stages.                                                 |
-| `{@private}`                          | Marks a record as internal when placed in its header; public emitters omit it by default.                                                                   |
-| `@since <version>`                    | Version introduced.                                                                                                                                         |
-| `@group <name>`                       | Documentation grouping.                                                                                                                                     |
-| `@example [labels] - <markdown>`      | An example with optional comma-separated labels and authored Markdown.                                                                                      |
-| `@remarks see - <text>`               | Cross-reference guidance; use `{@link …}` to link a target.                                                                                                 |
-| `@deprecated - <text>`                | Marks the record deprecated, with replacement guidance.                                                                                                     |
-| `@remarks todo - <text>`              | A private to-do by default; `/* @todo … */` is also recognized.                                                                                             |
+| Tag                                      | Meaning                                                                                                                                                     |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@component <id> - <text>`               | Optional record introduction; also applies to the other record tags.                                                                                        |
+| `@remarks [kind] - <text>`               | Repeatable extended description; optional kinds include `usage`, `compat`, `a11y`, and `todo`.                                                              |
+| `@remarks [kind] {@private} - <text>`    | Private prose omitted from public output.                                                                                                                   |
+| `@selector <selector>`                   | The record's base CSS selector when it isn't inferred from a plain class: an attribute selector, an ID, a compound selector, or `:host`/`:host-context(…)`. |
+| `@stage <value>`                         | Release maturity: `alpha`, `beta`, `experimental`, or `stable` by default; config can add or remove stages.                                                 |
+| `{@private}`                             | Marks a record as internal when placed in its header; public emitters omit it by default.                                                                   |
+| `@since <version>`                       | Version introduced.                                                                                                                                         |
+| `@group <name>`                          | Documentation grouping.                                                                                                                                     |
+| `@example [labels] - <markdown>`         | An example with optional comma-separated labels and authored Markdown.                                                                                      |
+| `@remarks see - <text>`                  | Cross-reference guidance; use `{@link …}` to link a target.                                                                                                 |
+| `@deprecated [<replacement>] [- <text>]` | Marks the record deprecated, with an optional replacement reference and guidance.                                                                           |
+| `@remarks todo - <text>`                 | A private to-do by default; `/* @todo … */` is also recognized.                                                                                             |
 
 Use `-` or `—` before prose, even when the tag has no subject. Metadata belongs before the
 divider; text after it is prose. The migrator recognizes older `@summary`, `@usage`, and related

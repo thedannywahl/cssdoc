@@ -274,6 +274,7 @@ const model = scope(
       "structureVariants?": "StructureVariant[]",
       "structureDescription?": "string",
       "deprecated?": "string",
+      "deprecatedReplacement?": "string",
       "memberOf?": "MemberOf",
       "members?": "string[]",
       "memberDeclarations?": "MemberDeclaration[]",

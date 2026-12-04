@@ -4,6 +4,39 @@ import { expect, test } from "vite-plus/test";
 import { createIndex, projectPublicSnapshot, resolveEntryProseLinks } from "../src/index.ts";
 import { projectPublicModel } from "../src/public-model.ts";
 
+test("redacts private deprecation replacement identities without dropping guidance", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @deprecated secret - Choose a supported card.
+ */ .card {}
+/** @component secret {@private} */ .secret {}`);
+  const [entry] = projectPublicSnapshot(entries);
+  expect(entry.deprecated).toBe("Choose a supported card.");
+  expect(entry.deprecatedReplacement).toBeUndefined();
+  expect(entry.prose?.find(({ tag }) => tag === "deprecated")?.header).toBe("@deprecated");
+  expect(JSON.stringify(entry)).not.toContain("secret");
+});
+
+test("keeps a public replacement and suppresses inherited private deprecation metadata", () => {
+  const entries = parseCssDocs(`/** @component public */ .public {}
+/** @component old
+ * @deprecated public - Migrate.
+ */ .old {}
+/** @component secret {@private}
+ * @deprecated public - Internal guidance.
+ */ .secret {}
+/** @component child
+ * @extends secret
+ */ .child {}`);
+  const projected = projectPublicSnapshot(entries);
+  expect(projected.find(({ name }) => name === "old")).toMatchObject({
+    deprecated: "Migrate.",
+    deprecatedReplacement: "public",
+  });
+  const child = projected.find(({ name }) => name === "child")!;
+  expect(child.deprecated).toBeUndefined();
+  expect(child.deprecatedReplacement).toBeUndefined();
+});
+
 test("removes relationships to internal targets and their source-preserved headers", () => {
   const entries = parseCssDocs(`/** @component parent
  * @related secret - Secret relation.

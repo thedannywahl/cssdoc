@@ -10,6 +10,11 @@ import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { renderProse } from "../src/prose.ts";
 import { CSS } from "./html-fixture.ts";
 
+test("renders a bare deprecation notice", () => {
+  const [entry] = parseCssDocs("/** @component card\n * @deprecated\n */ .card {}");
+  expect(renderPage(entry)).toContain("<strong>Deprecated</strong>");
+});
+
 test("single-record rendering hides unverified inline targets", () => {
   const [entry] =
     parseCssDocs(`/** @component visible - Read {@link component:secret} or {@link component:hidden | Guide}.

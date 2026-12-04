@@ -8,6 +8,11 @@ import { expect, test } from "vite-plus/test";
 
 import { renderLlms, writeLlms } from "../src/index.ts";
 
+test("renders a bare deprecation notice", () => {
+  const entries = parseCssDocs("/** @component card\n * @deprecated\n */ .card {}");
+  expect(renderLlms(entries)).toContain("\nDeprecated\n");
+});
+
 const CSS = `
 /**
  * @component button - The primary action control.

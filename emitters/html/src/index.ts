@@ -116,10 +116,11 @@ function pageHeading(entry: CssDocEntry, references: ReferenceRenderContext): st
 
 /** Renders a warning for a deprecated record. */
 function deprecatedSection(entry: CssDocEntry, references: ReferenceRenderContext): string[] {
-  if (!entry.deprecated) return [];
-  return [
-    `<div class="warn"><strong>Deprecated</strong> — ${linkedDescription(entry, entry.deprecated, references)}</div>`,
-  ];
+  if (entry.deprecated === undefined) return [];
+  const reason = entry.deprecated
+    ? ` — ${linkedDescription(entry, entry.deprecated, references)}`
+    : "";
+  return [`<div class="warn"><strong>Deprecated</strong>${reason}</div>`];
 }
 
 /** Renders record remarks using their configured prose mode. */

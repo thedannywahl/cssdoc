@@ -139,6 +139,19 @@ test("keeps group names and header prose separate", () => {
   expect(doc.prose.find(({ tag }) => tag === "group")?.text).toBe("Form controls.");
 });
 
+test("keeps deprecation replacement and guidance independently", () => {
+  const doc = parsePlainDocComment(`/** @component card
+ * @deprecated new-card - Use the new layout.
+ */`);
+  expect(doc.deprecatedReplacement).toBe("new-card");
+  expect(doc.deprecated).toBe("Use the new layout.");
+  expect(doc.prose.find(({ tag }) => tag === "deprecated")?.text).toBe("Use the new layout.");
+  expect(parsePlainDocComment("/** @component card\n * @deprecated\n */").deprecated).toBe("");
+  expect(
+    parsePlainDocComment("/** @component card\n * @deprecated new-card\n */").deprecatedReplacement,
+  ).toBe("new-card");
+});
+
 test("apostrophes in non-CSS subjects don't hide prose dividers", () => {
   const doc = parsePlainDocComment(`/** @component card
  * @group Children's controls - Controls for children.

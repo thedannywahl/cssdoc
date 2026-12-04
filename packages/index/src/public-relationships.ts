@@ -35,15 +35,43 @@ export function projectPublicRelationships(
       : undefined;
   const extendsVisible =
     entry.extends === undefined || referenceIsPublic(entry.extends, original, "extends", options);
-  const prose = filterRelationshipProse(entry, original, options, extendsVisible, hiddenRelated);
+  const replacementVisible = replacementIsVisible(entry, original, options);
+  const prose = filterRelationshipProse(
+    entry,
+    original,
+    options,
+    extendsVisible,
+    replacementVisible,
+    hiddenRelated,
+  );
   const result = { ...entry, ...projectEffectTargets(entry, original, options), related };
   redactInheritance(result, original, options, extendsVisible);
+  redactReplacement(result, replacementVisible);
   if (members) result.members = members;
   if (memberDeclarations) result.memberDeclarations = memberDeclarations;
   if (memberOf) result.memberOf = memberOf;
   else delete result.memberOf;
   if (prose) result.prose = prose;
   return result;
+}
+
+/** Keeps a replacement only when its referenced record is public and available. */
+function replacementIsVisible(
+  entry: CssDocEntry,
+  original: CssDocEntry,
+  options: PublicModelOptions,
+): boolean {
+  return (
+    !entry.deprecatedReplacement ||
+    referenceIsPublic(entry.deprecatedReplacement, original, "deprecatedReplacement", options)
+  );
+}
+
+/** Removes a hidden replacement without discarding independent guidance. */
+function redactReplacement(result: CssDocEntry, visible: boolean): void {
+  if (visible) return;
+  if (result.deprecated === result.deprecatedReplacement) result.deprecated = "";
+  delete result.deprecatedReplacement;
 }
 
 /** Removes private inheritance identity and unavailable provenance. */
@@ -65,21 +93,30 @@ function filterRelationshipProse(
   original: CssDocEntry,
   options: PublicModelOptions,
   extendsVisible: boolean,
+  replacementVisible: boolean,
   hiddenRelated: ReadonlySet<string>,
 ): CssDocEntry["prose"] {
-  return entry.prose?.filter((body) => {
-    if (body.tag === "extends" && !extendsVisible) return false;
-    if (body.tag === "affects") {
-      const header = parseAffectsHeader(body.header.slice("@affects".length));
-      return (
-        header !== undefined &&
-        header.targets.every((target) => referenceIsPublic(target, original, "prose", options))
-      );
+  return entry.prose?.flatMap((body) => {
+    if (body.tag === "deprecated" && !replacementVisible) {
+      return [{ ...body, header: "@deprecated" }];
     }
-    if (body.tag !== "related") return true;
+    if (body.tag === "extends" && !extendsVisible) return [];
+    if (body.tag === "affects") {
+      return effectHeaderIsPublic(body.header, original, options) ? [body] : [];
+    }
+    if (body.tag !== "related") return [body];
     const name = body.header.slice("@related".length).trim();
-    return !hiddenRelated.has(name.startsWith(".") ? name.slice(1) : name);
+    return hiddenRelated.has(name.startsWith(".") ? name.slice(1) : name) ? [] : [body];
   });
+}
+
+/** Keeps an effect header only when all referenced targets are public. */
+function effectHeaderIsPublic(header: string, original: CssDocEntry, options: PublicModelOptions) {
+  const parsed = parseAffectsHeader(header.slice("@affects".length));
+  return (
+    parsed !== undefined &&
+    parsed.targets.every((target) => referenceIsPublic(target, original, "prose", options))
+  );
 }
 
 /** Removes inaccessible targets from record and part modifier effects. */

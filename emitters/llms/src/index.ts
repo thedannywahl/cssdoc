@@ -221,7 +221,11 @@ function renderDigestEntry(
   const visibility = e.visibility === "internal" ? " [internal]" : "";
   lines.push(`## ${e.name}${kind}${stage}${visibility} — \`${e.className}\``);
   if (e.summary) lines.push(digestSummary(e, references));
-  if (e.deprecated) lines.push(`Deprecated: ${digestDescription(e, e.deprecated, references)}`);
+  if (e.deprecated !== undefined) {
+    lines.push(
+      e.deprecated ? `Deprecated: ${digestDescription(e, e.deprecated, references)}` : "Deprecated",
+    );
+  }
   const targeted = resolveTargetedModifierRemarks(e, { includePrivate }).byModifier;
   appendDigestFacets(e, lines, targeted, references);
 }

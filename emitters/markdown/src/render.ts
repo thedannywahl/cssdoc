@@ -293,11 +293,13 @@ function entryNotices(
   lines: string[],
   references: ReferenceRenderContext,
 ): void {
-  if (entry.deprecated) {
-    const reason = linkedDescription(entry, entry.deprecated, references);
+  if (entry.deprecated !== undefined) {
+    const reason = entry.deprecated
+      ? ` — ${linkedDescription(entry, entry.deprecated, references)}`
+      : "";
     lines.push(
       "> [!WARNING]",
-      `> ${tag(options.classNames?.deprecated, "Deprecated")} — ${reason}`,
+      `> ${tag(options.classNames?.deprecated, "Deprecated")}${reason}`,
       "",
     );
   }

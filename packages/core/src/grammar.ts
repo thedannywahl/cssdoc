@@ -51,7 +51,6 @@ import { requiredCapture } from "./grammar/captures.ts";
 import { applyExampleBlock } from "./grammar/examples.ts";
 import {
   SELECTOR,
-  DESCRIPTION_MARKER,
   modifierHeader,
   parsePartArg,
   removeHeaderMetadata,
@@ -648,7 +647,9 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     }
   },
   deprecated: (doc, rest) => {
-    doc.deprecated = rest.replace(DESCRIPTION_MARKER, "");
+    const { query, description } = splitQuery(` ${rest}`, false);
+    doc.deprecated = description ?? query;
+    doc.deprecatedReplacement = query || undefined;
   },
   annotation: (doc, rest, _parse, _canonical, configuration) => {
     const { privateMarker, cleaned } = referenceHeader(rest, configuration);

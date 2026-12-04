@@ -77,6 +77,11 @@ test("renders legacy-looking modifier descriptions as prose, not alias relations
   expect(page).not.toContain("maps to");
 });
 
+test("renders a bare deprecation notice", () => {
+  const [entry] = parseCssDocs("/** @component card\n * @deprecated\n */ .card {}");
+  expect(renderEntry(entry)).toContain("> Deprecated");
+});
+
 test("renders member, declaration, and modifier facets with optional details", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @remarks compat - Modern browsers

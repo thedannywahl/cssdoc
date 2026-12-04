@@ -199,8 +199,10 @@ export interface ParsedDoc {
   structureVariants?: StructureVariant[];
   /** An optional prose description leading the `@structure` body. */
   structureDescription?: string;
-  /** The `<replacement>` argument from a `@deprecated` tag. */
+  /** Deprecation guidance, or the replacement when no guidance is authored. */
   deprecated?: string;
+  /** The optional replacement argument from a `@deprecated` tag. */
+  deprecatedReplacement?: string;
   /** Parsed numeric annotation definitions, keyed by reference index. */
   annotations: Map<number, string>;
   /** Parsed `@ref` values in author order. */
