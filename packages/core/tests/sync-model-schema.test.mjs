@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, vi } from "vite-plus/test";
 
 import {
-  modelSchemaSource,
+  modelSchemaSource as expectedModelSchemaSource,
   runModelSchemaCli,
   syncModelSchema,
 } from "../../../scripts/sync-model-schema.mts";
@@ -73,7 +73,7 @@ test("the model schema CLI reports drift and rejects an invalid root version", (
     process.exitCode = 0;
     runModelSchemaCli(directory, []);
 
-    expect(readFileSync(join(directory, target), "utf8")).toBe(modelSchemaSource(version));
+    expect(readFileSync(join(directory, target), "utf8")).toBe(expectedModelSchemaSource(version));
 
     runModelSchemaCli(directory, ["--check"]);
 
