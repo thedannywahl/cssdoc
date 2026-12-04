@@ -474,6 +474,20 @@ test.each(["component", "utility", "declaration", "name"])(
   },
 );
 
+test("checks private record metadata after other header metadata", () => {
+  const misplaced = createIndex(`/** @component {@private} {@private} card - Internal. */
+.card {}`);
+  const valid = createIndex(`/** @component card {@private} {@private} - Internal. */
+.card {}`);
+
+  expect(
+    lintModel(misplaced).filter(({ message }) => message.includes("must follow the record name")),
+  ).toHaveLength(2);
+  expect(
+    lintModel(valid).filter(({ message }) => message.includes("must follow the record name")),
+  ).toEqual([]);
+});
+
 test("accepts private remarks with and without a kind", () => {
   const privateIndex = createIndex(`/** @component card - Card.
  * @remarks {@private} - Secret.
