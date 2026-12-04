@@ -8,7 +8,7 @@ import DefaultTheme from "vitepress/theme";
 import { h } from "vue";
 
 import VitePressMermaid from "../plugins/mermaid/index.vue";
-import { docsVersions } from "../versions/versions.ts";
+import { siteDocsVersions as docsVersions } from "../versions/versions.ts";
 import PreviewNotFound from "./layouts/PreviewNotFound.vue";
 import VersionBanner from "./layouts/VersionBanner.vue";
 import { versionBannerKind } from "./version-layout.ts";

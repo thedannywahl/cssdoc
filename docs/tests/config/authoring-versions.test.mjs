@@ -63,7 +63,7 @@ test("dev serves next with matching browser metadata and builds retain published
   vi.stubGlobal("cssdocSiteVersions", client);
   const browser = await import("../../.vitepress/versions/versions.ts");
 
-  expect(browser.docsVersions).toEqual(client);
+  expect(browser.siteDocsVersions).toEqual(client);
 
   const build = resolveSite({ command: "build", mode: "development" });
 

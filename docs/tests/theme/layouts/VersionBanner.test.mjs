@@ -148,7 +148,7 @@ test("expired preview paths show a current-docs link, but unrelated 404s do not"
 
   expect(layout.text()).toContain("This preview has been released");
   expect(layout.find("main h1").text()).toBe("Preview no longer available");
-  expect(layout.find("a[href='/']").text()).toBe("Current documentation");
+  expect(layout.find("a[href='/']").text()).toBe("Take me home");
 
   route.data.relativePath = "nextish/missing";
   await settle();
@@ -173,7 +173,7 @@ test("the expired preview link respects the site base", async () => {
   wrappers.push(layout);
   await settle();
 
-  expect(layout.find("a[href='/cssdoc/']").text()).toBe("Current documentation");
+  expect(layout.find("a[href='/cssdoc/']").text()).toBe("Take me home");
 });
 
 test("archive rules use the current release and the generic warning theme", async () => {

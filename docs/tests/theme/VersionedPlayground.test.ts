@@ -5,7 +5,7 @@ import { expect, test, vi } from "vite-plus/test";
 
 import CodeEditor from "../../.vitepress/theme/playground/components/CodeEditor.vue";
 import VersionedPlayground from "../../.vitepress/theme/VersionedPlayground.vue";
-import { docsVersions } from "../../.vitepress/versions/versions.ts";
+import { siteDocsVersions as docsVersions } from "../../.vitepress/versions/versions.ts";
 
 test("switches the pinned runtime and forwards custom inputs", async () => {
   await Promise.all([
