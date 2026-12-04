@@ -45,6 +45,9 @@ by default) or inject any parser through `ParseOptions.parse`, such as `resolveP
 [source documentation](https://github.com/thedannywahl/cssdoc/blob/main/packages/core/src/lite.ts) for
 import guidance.
 
+Browser consumers of `@cssdoc/core/lite` and `@cssdoc/embedded` need `RegExp.escape`.
+cssdoc doesn't include a polyfill.
+
 ## Emitters
 
 Turn the model into documentation.
