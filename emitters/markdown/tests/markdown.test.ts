@@ -1455,7 +1455,9 @@ test("an @affects block renders its full target reference in the Modifiers table
       `.table {}\n.table.-layout-stacked {}`,
     { modifierConvention: "rscss" },
   );
+  const index = createIndex(`/** @component table-cell */ .table-cell {}`);
   const md = renderEntry(table, {
+    lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }),
     resolveComponent: (c) =>
       c === "table-cell" ? { name: "table-cell", href: "./table-cell.md" } : undefined,
   });

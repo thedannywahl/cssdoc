@@ -1,4 +1,5 @@
-import type { CssDocEntry } from "@cssdoc/core";
+import type { CssDocEntry, CssDocReference, CssModifier } from "@cssdoc/core";
+import { parseAffectsHeader, parseReference } from "@cssdoc/core/lite";
 
 import type { PublicModelOptions } from "./public-model.ts";
 import { resolveRecordReference } from "./reference.ts";
@@ -32,18 +33,120 @@ export function projectPublicRelationships(
     entry.memberOf && relationshipIsVisible(entry.memberOf.component, original, "memberOf", options)
       ? entry.memberOf
       : undefined;
-  const prose = entry.prose?.filter((body) => {
-    if (body.tag !== "related") return true;
-    const name = body.header.slice("@related".length).trim();
-    return !hiddenRelated.has(name.startsWith(".") ? name.slice(1) : name);
-  });
-  const result = { ...entry, related };
+  const extendsVisible =
+    entry.extends === undefined || referenceIsPublic(entry.extends, original, "extends", options);
+  const prose = filterRelationshipProse(entry, original, options, extendsVisible, hiddenRelated);
+  const result = { ...entry, ...projectEffectTargets(entry, original, options), related };
+  redactInheritance(result, original, options, extendsVisible);
   if (members) result.members = members;
   if (memberDeclarations) result.memberDeclarations = memberDeclarations;
   if (memberOf) result.memberOf = memberOf;
   else delete result.memberOf;
   if (prose) result.prose = prose;
   return result;
+}
+
+/** Removes private inheritance identity and unavailable provenance. */
+function redactInheritance(
+  result: CssDocEntry,
+  original: CssDocEntry,
+  options: PublicModelOptions,
+  extendsVisible: boolean,
+): void {
+  if (!extendsVisible) delete result.extends;
+  if (result.inheritedFrom && !originIsPublic(result.inheritedFrom, original, options)) {
+    delete result.inheritedFrom;
+  }
+}
+
+/** Removes source headers that would reveal hidden relationship targets. */
+function filterRelationshipProse(
+  entry: CssDocEntry,
+  original: CssDocEntry,
+  options: PublicModelOptions,
+  extendsVisible: boolean,
+  hiddenRelated: ReadonlySet<string>,
+): CssDocEntry["prose"] {
+  return entry.prose?.filter((body) => {
+    if (body.tag === "extends" && !extendsVisible) return false;
+    if (body.tag === "affects") {
+      const header = parseAffectsHeader(body.header.slice("@affects".length));
+      return (
+        header !== undefined &&
+        header.targets.every((target) => referenceIsPublic(target, original, "prose", options))
+      );
+    }
+    if (body.tag !== "related") return true;
+    const name = body.header.slice("@related".length).trim();
+    return !hiddenRelated.has(name.startsWith(".") ? name.slice(1) : name);
+  });
+}
+
+/** Removes inaccessible targets from record and part modifier effects. */
+function projectEffectTargets(
+  entry: CssDocEntry,
+  original: CssDocEntry,
+  options: PublicModelOptions,
+): Pick<CssDocEntry, "modifiers" | "parts"> {
+  const modifier = (item: CssModifier, path: string): CssModifier => ({
+    ...item,
+    ...(item.affects
+      ? {
+          affects: item.affects.filter((affect, index) =>
+            referenceIsPublic(affect.target, original, `${path}.affects[${index}]`, options),
+          ),
+        }
+      : {}),
+  });
+  return {
+    modifiers: entry.modifiers.map((item, index) => modifier(item, `modifiers[${index}]`)),
+    parts: entry.parts.map((part, index) => ({
+      ...part,
+      ...(part.modifiers
+        ? {
+            modifiers: part.modifiers.map((item, child) =>
+              modifier(item, `parts[${index}].modifiers[${child}]`),
+            ),
+          }
+        : {}),
+    })),
+  };
+}
+
+/** Resolves inheritance provenance in its declared source or provider scope. */
+function originIsPublic(
+  origin: NonNullable<CssDocEntry["inheritedFrom"]>,
+  entry: CssDocEntry,
+  options: PublicModelOptions,
+): boolean {
+  const scope: CssDocReference["scope"] = origin.providerId
+    ? {
+        kind: "provider",
+        providerId: origin.providerId,
+        ...(origin.file ? { sourceKey: origin.file } : {}),
+      }
+    : origin.file
+      ? { kind: "source", sourceKey: origin.file }
+      : { kind: "workspace" };
+  const result = resolveRecordReference(
+    { name: origin.name, scope },
+    options.lookupFor({ entry, path: "inheritedFrom" }),
+  );
+  return result.status === "resolved" && result.candidate.record.entry.visibility !== "internal";
+}
+
+/** Keeps a reference only when its owning record is uniquely known and public. */
+function referenceIsPublic(
+  text: string,
+  entry: CssDocEntry,
+  path: string,
+  options: PublicModelOptions,
+): boolean {
+  const parsed = parseReference(text);
+  if (!parsed.ok) return false;
+  const lookup = options.lookupFor({ entry, path });
+  const result = resolveRecordReference(parsed.reference, lookup);
+  return result.status === "resolved" && result.candidate.record.entry.visibility !== "internal";
 }
 
 /** Resolves relationship names in their author's workspace or inherited provider scope. */

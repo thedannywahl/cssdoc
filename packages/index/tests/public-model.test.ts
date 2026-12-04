@@ -440,6 +440,59 @@ test("projects private links throughout members and structure without mutating t
   }
 });
 
+test("removes private effect targets and private inheritance identities from public models", () => {
+  const index = createIndex(`/** @component public
+ * @modifier .public--active - Active.
+ * @affects modifier(.public--active) -> component:secret, component:visible - Changes.
+ * @extends secret
+ */ .public {}
+ .public--active {}
+ /** @component secret {@private} */ .secret {}
+ /** @component visible */ .visible {}`);
+  const publicEntry = projectPublicSnapshot(index.entries).find(
+    (entry) => entry.name === "public",
+  )!;
+  expect(JSON.stringify(publicEntry)).not.toContain("secret");
+  expect(publicEntry.extends).toBeUndefined();
+  expect(publicEntry.modifiers[0].affects).toEqual([
+    expect.objectContaining({ target: "component:visible" }),
+  ]);
+  const internal = projectPublicSnapshot(index.entries, { includeInternal: true }).find(
+    (entry) => entry.name === "public",
+  )!;
+  expect(internal.extends).toBe("secret");
+  expect(internal.modifiers[0].affects).toHaveLength(2);
+});
+
+test("redacts unavailable qualified effect targets and nested modifier targets", () => {
+  const [entry] = parseCssDocs("/** @component public */ .public {}");
+  const modifier = {
+    name: "public--active",
+    prop: "active",
+    affects: [{ target: 'source("missing.css")::component:private', description: "Effect." }],
+  };
+  const [projected] = projectPublicSnapshot([
+    {
+      ...entry,
+      extends: 'source("missing.css")::component:private',
+      parts: [{ name: "part", modifiers: [modifier] }],
+    },
+  ]);
+  expect(projected.extends).toBeUndefined();
+  expect(projected.parts[0].modifiers?.[0].affects).toEqual([]);
+  expect(JSON.stringify(projected)).not.toContain("private");
+});
+
+test("redacts private inheritance provenance when inherited fields are removed", () => {
+  const entries = parseCssDocs(`/** @component secret {@private} - Secret summary. */ .secret {}
+/** @component public
+ * @extends secret
+ */ .public {}`);
+  const publicEntry = projectPublicSnapshot(entries).find((entry) => entry.name === "public")!;
+  expect(JSON.stringify(publicEntry)).not.toContain("secret");
+  expect(publicEntry.summary).toBeUndefined();
+});
+
 test("retains internal records only when requested, while still removing private content", () => {
   const index = createIndex(`/** @component hidden {@private}
  * @example {@private} - secret
