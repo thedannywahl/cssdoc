@@ -45,6 +45,6 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
-    "typedoc": ">=0.28"
+    "typedoc": "^0.28.20"
   }
 }

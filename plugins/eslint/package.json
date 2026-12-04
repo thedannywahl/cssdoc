@@ -53,9 +53,9 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
-    "@eslint/css": ">=1",
-    "@html-eslint/parser": ">=0.65",
-    "eslint": ">=10"
+    "@eslint/css": "^2.0.1",
+    "@html-eslint/parser": "^0.69.0",
+    "eslint": "^10.16.0"
   },
   "peerDependenciesMeta": {
     "@eslint/css": {
