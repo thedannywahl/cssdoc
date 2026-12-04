@@ -166,9 +166,9 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
   Release marked as a prerelease when appropriate;
 - builds and attaches the VS Code extension. Stable releases publish to the **VS Code Marketplace**
   (`vsce`) and **Open VSX** (`ovsx`); previews publish to the Marketplace with `--pre-release` and
-  remain an attached VSIX for Open VSX. Marketplace preview versions use the current stable
-  major/minor and an incrementing patch starting at 1000, recorded in the docs registry alongside
-  the bundled language-server version. Stable extensions use the npm version;
+  remain an attached VSIX for Open VSX. Marketplace preview versions use the major/minor of the
+  latest stable tag preceding the preview, with an incrementing patch starting at 1000, recorded in
+  the docs registry alongside the bundled language-server version. Stable extensions use the npm version;
 - builds the Zed extension for `wasm32-wasip2` and attaches a versioned archive to the GitHub Release,
   with registry update PRs temporarily disabled.
 
@@ -196,11 +196,11 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
 - **Branch protection** — require the CI `verify` and `commitlint` checks on `main`.
 - **GitHub Pages** — Settings → Pages → Source: GitHub Actions (for the docs deploy).
 - **Local commit hook (optional)** — to catch bad commit messages before pushing, add a `commit-msg`
-  hook that runs `pnpm exec commitlint --edit "$1"` (e.g. via `simple-git-hooks` or `lefthook`).
+  hook that runs `vp exec commitlint --edit "$1"` (e.g. via `simple-git-hooks` or `lefthook`).
 
 ## Notes
 
-- The private `cssdoc-vscode` extension is skipped by the npm `publish` (no `publishConfig`); it goes to
+- The private `cssdoc-vscode` extension is skipped by npm publishing; it goes to
   the VS Code Marketplace + Open VSX via the `publish-extension` job. The job packages the `.vsix` once,
   attaches it to the GitHub Release, then publishes to each marketplace independently — the Marketplace
   (`vsce`) is best-effort, so a failing PAT there doesn't skip Open VSX. Build/publish by hand with

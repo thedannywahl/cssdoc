@@ -1,4 +1,4 @@
-import { matchesGlob, relative, sep } from "node:path";
+import { isAbsolute, matchesGlob, relative, sep } from "node:path";
 
 import { mergeStringMap } from "./merge.ts";
 import type {
@@ -18,6 +18,7 @@ export function matchesOverride(
   return (
     relativeFilePath !== ".." &&
     !relativeFilePath.startsWith("../") &&
+    !isAbsolute(relativeFilePath) &&
     override.files.some((pattern) =>
       matchesGlob(relativeFilePath, pattern.startsWith("./") ? pattern.slice(2) : pattern),
     )
