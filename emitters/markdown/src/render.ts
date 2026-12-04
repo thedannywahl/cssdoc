@@ -107,7 +107,6 @@ export const DEFAULT_SECTION_ORDER: readonly SectionKey[] = [
   "scopes",
   "tokensConsumed",
   "remarks",
-  "remarks:usage",
   "remarks:compat",
   "remarks:a11y",
   "remarks:see",
@@ -657,10 +656,11 @@ export function renderEntry(
   declarationSections(entry, fragments, references);
   tokenSection(entry, options.resolveToken, fragments.tokensConsumed, references);
   relatedSection(entry, options, fragments, references);
-  const defaultSectionKeys = new Set<string>(DEFAULT_SECTION_ORDER);
+  const defaultSectionKeys = new Set(DEFAULT_SECTION_ORDER.map((key) => canonicalSectionKey(key)));
   const order = options.sectionOrder ?? [
-    ...DEFAULT_SECTION_ORDER,
+    ...DEFAULT_SECTION_ORDER.filter((key) => key !== "related"),
     ...dynamicRemarkSections.filter((key) => !defaultSectionKeys.has(key)),
+    "related",
   ];
   const rendered = new Set<SectionKey>();
   for (const requestedKey of order) {

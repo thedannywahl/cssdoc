@@ -710,12 +710,14 @@ test("remark kinds render as selectable sections, with custom kinds after built-
  * @remarks troubleshooting - Check the connection.
  * @remarks usage - Press to continue.
  * @remarks - General guidance.
+ * @related other - Related record.
  */
 .button {}`,
     { configuration },
   );
   const markdown = renderEntry(entry);
   expect(markdown.indexOf("## Usage")).toBeLessThan(markdown.indexOf("## Troubleshooting"));
+  expect(markdown.indexOf("## Troubleshooting")).toBeLessThan(markdown.indexOf("## Related"));
   expect(markdown).toContain("## Remarks");
   expect(markdown).toContain("General guidance.");
 
