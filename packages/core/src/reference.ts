@@ -100,6 +100,17 @@ const NUMBERED_RESERVED_DESTINATION: RegExp = /^(?:com|lpt)[1-9]$/u;
 /** Windows device names aren't portable output path segments. */
 const RESERVED_DESTINATIONS: ReadonlySet<string> = new Set(["con", "nul", "prn", "aux"]);
 
+/**
+ * Whether a file or directory segment uses a Windows-reserved device name.
+ *
+ * @param segment - File or directory name, including any extension.
+ * @returns Whether Windows reserves the segment.
+ */
+export function isReservedOutputName(segment: string): boolean {
+  const base = segment.split(".")[0].toLowerCase();
+  return RESERVED_DESTINATIONS.has(base) || NUMBERED_RESERVED_DESTINATION.test(base);
+}
+
 /** Bounded cache of destination reference syntax, independent of mutable destination maps. */
 const destinationReferences = new Map<string, ReferenceParseResult>();
 /** Maximum number of cached destination references. */
@@ -126,12 +137,7 @@ function destinationReference(input: string): ReferenceParseResult {
 export function isValidOutputDestination(value: string): boolean {
   return value
     .split("/")
-    .every(
-      (segment) =>
-        DESTINATION_SEGMENT.test(segment) &&
-        !RESERVED_DESTINATIONS.has(segment) &&
-        !NUMBERED_RESERVED_DESTINATION.test(segment),
-    );
+    .every((segment) => DESTINATION_SEGMENT.test(segment) && !isReservedOutputName(segment));
 }
 
 /**

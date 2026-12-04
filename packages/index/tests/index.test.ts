@@ -21,6 +21,30 @@ import {
   resolveSupportsMemberReference,
   resolveTargetedModifierRemarks,
 } from "../src/index.ts";
+import { preflightOutputDestinations } from "../src/output.ts";
+
+test("output collisions identify records and sources and suggest distinct destinations", () => {
+  const first = createIndex("/** @component duplicate */ .first {}", { file: "first.css" });
+  const second = createIndex("/** @component duplicate */ .second {}", { file: "second.css" });
+  expect(() =>
+    preflightOutputDestinations([...first.entries, ...second.entries], ".", "md", undefined, []),
+  ).toThrow(
+    /component:duplicate \(first\.css\).*component:duplicate \(second\.css\).*distinct destinations/u,
+  );
+});
+
+test.each(["con", "AUX", "com1", "lpt9.detail"])(
+  "rejects a derived Windows-reserved output name: %s",
+  (name) => {
+    const [entry] = createIndex(`/** @component ${name} */ .example {}`).entries;
+    expect(() => preflightOutputDestinations([entry], ".", "md", undefined, [])).toThrow(
+      /configure a portable destination/u,
+    );
+    expect(() =>
+      preflightOutputDestinations([entry], ".", "md", { [name]: "portable-name" }, []),
+    ).not.toThrow();
+  },
+);
 
 const CSS = `
 /**

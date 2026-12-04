@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import {
   isPortableSourceKey,
+  isReservedOutputName,
   isValidOutputDestination,
   resolveEntryDestination,
   type CssDocEntry,
@@ -52,6 +53,31 @@ function validateDestinations(destinations: Readonly<Record<string, string>> | u
   }
 }
 
+/** Reject derived Windows device names before any output is written. */
+function validateRecordDestination(entry: CssDocEntry, destination: string): void {
+  if (destination.split("/").some((segment) => isReservedOutputName(segment))) {
+    throw new TypeError(
+      `Invalid output destination "${destination}" for ${entry.kind}:${entry.name}; configure a portable destination.`,
+    );
+  }
+}
+
+/** Reject output files that would need to act as directories. */
+function validatePathHierarchy(paths: ReadonlyMap<string, string>): void {
+  for (const [path, owner] of paths) {
+    let parent = dirname(path);
+    while (parent !== dirname(parent)) {
+      const previous = paths.get(parent);
+      if (previous !== undefined) {
+        throw new TypeError(
+          `CSS output destination collision: ${previous} is a parent of ${owner}. Configure distinct destinations for these records.`,
+        );
+      }
+      parent = dirname(parent);
+    }
+  }
+}
+
 /** Preflight record and reserved paths before writing an emitter's output. */
 export function preflightOutputDestinations(
   entries: readonly CssDocEntry[],
@@ -67,35 +93,22 @@ export function preflightOutputDestinations(
     const previous = paths.get(key);
     if (previous !== undefined) {
       throw new TypeError(
-        `CSS output destination collision: "${previous}" and "${owner}" both resolve to "${path}".`,
+        `CSS output destination collision: ${previous} and ${owner} both resolve to "${path}". Configure distinct destinations for these records.`,
       );
     }
     paths.set(key, owner);
     validateOutputPath(outDir, path);
   };
-  for (const path of reserved) register(join(outDir, path), path);
+  for (const path of reserved) register(join(outDir, path), `reserved path "${path}"`);
   validateParent(outDir, join(outDir, directory));
   for (const entry of entries) {
-    const path = join(
-      outDir,
-      directory,
-      `${resolveEntryDestination(entry, destinations)}.${extension}`,
-    );
+    const destination = resolveEntryDestination(entry, destinations);
+    validateRecordDestination(entry, destination);
+    const path = join(outDir, directory, `${destination}.${extension}`);
     if (directory) validateOutputPath(join(outDir, directory), path);
-    register(path, entry.name);
+    register(path, `${entry.kind}:${entry.name} (${entry.source?.file ?? "source unavailable"})`);
   }
-  for (const [path, owner] of paths) {
-    let parent = dirname(path);
-    while (parent !== dirname(parent)) {
-      const previous = paths.get(parent);
-      if (previous !== undefined) {
-        throw new TypeError(
-          `CSS output destination collision: "${previous}" is a parent of "${owner}".`,
-        );
-      }
-      parent = dirname(parent);
-    }
-  }
+  validatePathHierarchy(paths);
   validateDestinations(destinations);
 }
 

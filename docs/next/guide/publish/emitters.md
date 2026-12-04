@@ -61,7 +61,8 @@ name. See the [Markdown API](/api/packages/@cssdoc/markdown/) for the complete o
 
 When you set `destinations` programmatically, each slash-separated path segment must use lowercase
 letters or digits, with optional hyphens, and must not be a reserved Windows device name. Don't
-include a file extension. Builds validate destinations before writing files.
+include a file extension. Builds validate destinations before writing files. Derived record names
+must also avoid reserved Windows device names; configure a portable destination when needed.
 
 ## Choose another output
 
