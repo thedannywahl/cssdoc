@@ -18,6 +18,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** Resolve one public JavaScript export to its source entry point. */
+function sourceAlias(
+  file: string,
+  packageName: string,
+  key: string,
+  target: unknown,
+): { find: RegExp; replacement: string } | undefined {
+  if (typeof target !== "string") throw new TypeError(`Unsupported export ${key} in ${file}`);
+  if (!target.startsWith("./dist/")) return undefined;
+  if (!target.endsWith(".mjs")) throw new Error(`Unsupported export ${key} in ${file}`);
+  const source = join(dirname(file), "src", `${target.slice("./dist/".length, -".mjs".length)}.ts`);
+  if (!existsSync(source)) throw new Error(`Missing source for ${packageName}${key}: ${source}`);
+  const name = packageName + (key === "." ? "" : key.slice(1));
+  return { find: new RegExp(`^${RegExp.escape(name)}$`), replacement: source };
+}
+
 /** Map public JavaScript exports to their source entry points for coverage collection. */
 function sourceAliases(manifestPath: string): Array<{ find: RegExp; replacement: string }> {
   const file = resolve(root, manifestPath);
@@ -29,21 +45,8 @@ function sourceAliases(manifestPath: string): Array<{ find: RegExp; replacement:
   if (!isRecord(manifest.exports)) throw new Error(`Invalid exports in ${manifestPath}`);
   const aliases: Array<{ find: RegExp; replacement: string }> = [];
   for (const [key, target] of Object.entries(manifest.exports)) {
-    if (typeof target !== "string") {
-      throw new TypeError(`Unsupported export ${key} in ${manifestPath}`);
-    }
-    if (!target.startsWith("./dist/")) continue;
-    if (!target.endsWith(".mjs")) throw new Error(`Unsupported export ${key} in ${manifestPath}`);
-    const source = join(
-      dirname(file),
-      "src",
-      `${target.slice("./dist/".length, -".mjs".length)}.ts`,
-    );
-    if (!existsSync(source)) {
-      throw new Error(`Missing source for ${manifest.name}${key}: ${source}`);
-    }
-    const name = manifest.name + (key === "." ? "" : key.slice(1));
-    aliases.push({ find: new RegExp(`^${RegExp.escape(name)}$`), replacement: source });
+    const alias = sourceAlias(file, manifest.name, key, target);
+    if (alias) aliases.push(alias);
   }
   return aliases;
 }
