@@ -18,6 +18,5 @@ test("the document selector covers stylesheets, markup hosts, and JS/TS flavors"
     "typescript",
     "typescriptreact",
   ]);
-  // Every entry is a file-scheme selector (the server only reads on-disk documents).
-  expect(DOCUMENT_SELECTOR.every((s) => s.scheme === "file")).toBe(true);
+  expect(DOCUMENT_SELECTOR.every((selector) => !("scheme" in selector))).toBe(true);
 });

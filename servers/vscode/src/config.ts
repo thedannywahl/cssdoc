@@ -12,16 +12,16 @@
  * `className` usage and for CSS-in-JS authoring inside `css`/`styled` templates).
  */
 export const DOCUMENT_SELECTOR = [
-  { scheme: "file", language: "css" },
-  { scheme: "file", language: "scss" },
-  { scheme: "file", language: "less" },
-  { scheme: "file", language: "html" },
-  { scheme: "file", language: "vue" },
-  { scheme: "file", language: "svelte" },
-  { scheme: "file", language: "astro" },
-  { scheme: "file", language: "markdown" },
-  { scheme: "file", language: "javascript" },
-  { scheme: "file", language: "javascriptreact" },
-  { scheme: "file", language: "typescript" },
-  { scheme: "file", language: "typescriptreact" },
+  { language: "css" },
+  { language: "scss" },
+  { language: "less" },
+  { language: "html" },
+  { language: "vue" },
+  { language: "svelte" },
+  { language: "astro" },
+  { language: "markdown" },
+  { language: "javascript" },
+  { language: "javascriptreact" },
+  { language: "typescript" },
+  { language: "typescriptreact" },
 ] as const;

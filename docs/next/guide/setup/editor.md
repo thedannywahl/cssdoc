@@ -39,6 +39,8 @@ you work.
 Open `button.css` from
 [Getting started](/guide/getting-started) and type `@` on a new line inside its doc comment.
 The completion menu should list cssdoc tags.
+The extension also serves open untitled and virtual documents. Features that depend on a filesystem
+project use the available project context.
 
 The extension uses the sources in the nearest cssdoc config. To include Vue styles and limit the
 project to `src`, add this to `cssdoc.json`:

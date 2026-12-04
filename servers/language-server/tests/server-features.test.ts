@@ -83,15 +83,15 @@ test("the source server handles LSP requests and document lifecycle over streams
   client.listen();
   const uri = pathToFileURL(file).href;
   try {
-    const initialized = await client.sendRequest<{ capabilities: { hoverProvider: boolean } }>(
-      "initialize",
-      {
-        processId: null,
-        rootUri: pathToFileURL(dir).href,
-        capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
-      },
-    );
+    const initialized = await client.sendRequest<{
+      capabilities: { hoverProvider: boolean; completionProvider: { triggerCharacters: string[] } };
+    }>("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
+    });
     expect(initialized.capabilities.hoverProvider).toBe(true);
+    expect(initialized.capabilities.completionProvider.triggerCharacters).not.toContain(" ");
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "css", version: 1, text: css },
@@ -254,46 +254,48 @@ test("the source server warns about invalid pushed settings", async () => {
   }
 });
 
-test("the source server layers pushed settings over initialization options", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-plaintext-"));
-  const file = join(dir, "card.css");
-  const css = "/** @component card - A card.\n * @remarks - Full-only remarks.\n */\n.card {}";
-  writeFileSync(file, css);
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
-  client.listen();
-  try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: null,
-      initializationOptions: { hoverDetail: "compact" },
-      capabilities: {},
-    });
-    await client.sendNotification("initialized", {});
-    await client.sendNotification("workspace/didChangeConfiguration", {
-      settings: { cssdoc: { hover: { detail: "full" } } },
-    });
-    const uri = "untitled:card.css";
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri, languageId: "css", version: 1, text: css },
-    });
-    const hover = await client.sendRequest<{ contents: { kind: string; value: string } }>(
-      "textDocument/hover",
-      { textDocument: { uri }, position: { line: 3, character: 2 } },
+test.each(["untitled:card.css", "vscode-remote://ssh-remote+host/project/card.css"])(
+  "the source server handles open %s documents with pushed settings",
+  async (uri) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-plaintext-"));
+    const file = join(dir, "card.css");
+    const css = "/** @component card - A card.\n * @remarks - Full-only remarks.\n */\n.card {}";
+    writeFileSync(file, css);
+    transport.streams = { input: new PassThrough(), output: new PassThrough() };
+    startLanguageServer();
+    const client = createMessageConnection(
+      new StreamMessageReader(transport.streams.output),
+      new StreamMessageWriter(transport.streams.input),
     );
-    expect(hover.contents.kind).toBe("plaintext");
-    expect(hover.contents.value).toContain("A card.");
-    expect(hover.contents.value).toContain("Full-only remarks.");
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
-  } finally {
-    disposeServer(client, dir);
-  }
-});
+    client.listen();
+    try {
+      await client.sendRequest("initialize", {
+        processId: null,
+        rootUri: null,
+        initializationOptions: { hoverDetail: "compact" },
+        capabilities: {},
+      });
+      await client.sendNotification("initialized", {});
+      await client.sendNotification("workspace/didChangeConfiguration", {
+        settings: { cssdoc: { hover: { detail: "full" } } },
+      });
+      await client.sendNotification("textDocument/didOpen", {
+        textDocument: { uri, languageId: "css", version: 1, text: css },
+      });
+      const hover = await client.sendRequest<{ contents: { kind: string; value: string } }>(
+        "textDocument/hover",
+        { textDocument: { uri }, position: { line: 3, character: 2 } },
+      );
+      expect(hover.contents.kind).toBe("plaintext");
+      expect(hover.contents.value).toContain("A card.");
+      expect(hover.contents.value).toContain("Full-only remarks.");
+      await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+      await client.sendRequest("shutdown");
+    } finally {
+      disposeServer(client, dir);
+    }
+  },
+);
 
 test.each([
   [
@@ -414,7 +416,7 @@ test("the source server reports invalid config and stylesheet indexing errors", 
 
 const incompleteProviderSource = `/**
  * @component host - Host component.
- * @member vendor
+ * @member provider(vendor)::component:vendor
  * @member ghost
  * @structure
  * .host {

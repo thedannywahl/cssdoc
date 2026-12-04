@@ -7,7 +7,7 @@ export const SERVER_CAPABILITIES: InitializeResult["capabilities"] = {
     change: TextDocumentSyncKind.Incremental,
     save: { includeText: false },
   },
-  completionProvider: { triggerCharacters: ["-", '"', "'", "(", " ", "@"] },
+  completionProvider: { triggerCharacters: ["-", '"', "'", "(", "@"] },
   hoverProvider: true,
   definitionProvider: true,
   codeActionProvider: true,
