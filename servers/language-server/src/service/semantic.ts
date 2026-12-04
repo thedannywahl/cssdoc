@@ -1,15 +1,12 @@
 import type { CssDocConfiguration } from "@cssdoc/core";
-import { highlightDirectives, highlightDocComment } from "@cssdoc/providers";
+import { highlightDirectives, highlightDocComments } from "@cssdoc/providers/highlighting";
 
 import type { LspPosition, LspSemanticToken } from "./types.ts";
 
 export type { LspSemanticToken } from "./types.ts";
 
-/** Matches documentation comments, including an unfinished comment. */
-const SEMANTIC_DOC_COMMENT: RegExp = /\/\*\*[\s\S]*?(?:\*\/|$)/gu;
-
 /** Aliases a syntax highlight produced for a documentation comment. */
-type DocHighlight = ReturnType<typeof highlightDocComment>[number];
+type DocHighlight = ReturnType<typeof highlightDocComments>[number];
 
 /** Maps semantic token roles to their LSP legend indexes. */
 const SEMANTIC_TYPES = { keyword: 0, variable: 1, type: 2, comment: 3, decorator: 4 };
@@ -45,12 +42,11 @@ function semanticHighlightModifiers(highlight: DocHighlight): number {
 /** Converts one documentation highlight into an LSP semantic token. */
 function semanticHighlightToken(
   positionAt: (offset: number) => LspPosition,
-  blockStart: number,
   highlight: DocHighlight,
 ): LspSemanticToken | undefined {
   if (highlight.role === "code") return undefined;
   const isTag = highlight.role === "inlineTag" || highlight.role === "blockTag";
-  const position = positionAt(blockStart + highlight.start + (isTag ? 1 : 0));
+  const position = positionAt(highlight.start + (isTag ? 1 : 0));
   return {
     line: position.line,
     startCharacter: position.character,
@@ -106,31 +102,14 @@ function semanticDirectiveType(
   return role === "directiveTag" ? SEMANTIC_TYPES.decorator : SEMANTIC_TYPES.variable;
 }
 
-/** Converts all highlights in one comment into semantic tokens. */
-function semanticCommentTokens(
-  positionAt: (offset: number) => LspPosition,
-  blockText: string,
-  blockStart: number,
-  configuration: CssDocConfiguration | undefined,
-): LspSemanticToken[] {
-  const tokens: LspSemanticToken[] = [];
-  const highlights = highlightDocComment(blockText, configuration);
-  for (const highlight of highlights) {
-    const token = semanticHighlightToken(positionAt, blockStart, highlight);
-    if (token) tokens.push(token);
-  }
-  return tokens;
-}
-
 /** Collects semantic tokens from every doc comment in a document. */
 export function semanticDocCommentTokens(
   positionAt: (offset: number) => LspPosition,
   projected: string,
   configuration: CssDocConfiguration | undefined,
 ): LspSemanticToken[] {
-  const tokens: LspSemanticToken[] = [];
-  for (const block of projected.matchAll(SEMANTIC_DOC_COMMENT)) {
-    tokens.push(...semanticCommentTokens(positionAt, block[0], block.index ?? 0, configuration));
-  }
-  return tokens;
+  return highlightDocComments(projected, configuration).flatMap((highlight) => {
+    const token = semanticHighlightToken(positionAt, highlight);
+    return token ? [token] : [];
+  });
 }

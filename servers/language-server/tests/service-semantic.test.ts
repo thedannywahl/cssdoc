@@ -51,6 +51,19 @@ test("semanticTokens: extracts doc comment tags as tokens", () => {
   expect(decoratorToken).toBeDefined();
 });
 
+test("semantic tokens ignore comment-like text in CSS strings", () => {
+  const text = '.a { content: "/** @component fake */"; }\n/** @component real */ .real {}';
+  const lines = text.split("\n");
+  const service = new CssDocLanguageService(createIndex(""));
+  const tags = service
+    .semanticTokens(text)
+    .filter((token) => token.tokenType === 4)
+    .map((token) =>
+      lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
+    );
+  expect(tags).toEqual(["component"]);
+});
+
 test("semantic tokens highlight directives in embedded CSS but not strings or host markup", () => {
   const text = [
     "<p>/* cssdoc-disable outside */</p>",
