@@ -23,9 +23,12 @@ import rootConfig from "../../../vite.config.ts";
 import coverageConfig from "../../../vite.coverage.config.ts";
 import { baseConfig } from "../../../vite.shared.ts";
 import cliConfig from "../../cli/vite.config.ts";
+import configConfig from "../../config/vite.config.ts";
 import coreConfig from "../../core/vite.config.ts";
+import indexConfig from "../../index/vite.config.ts";
 import providersConfig from "../../providers/vite.config.ts";
 import regexConfig from "../../regex/vite.config.ts";
+import rulesConfig from "../../rules/vite.config.ts";
 import { createRootFixture, isObject, parseLintOutput } from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -701,6 +704,12 @@ test("merged configs retain required artifact and publishing boundaries", () => 
     },
   });
   expect(coreConfig.run?.tasks?.build).toContain("sync-model-schema.mts");
+  expect(configConfig.pack).toMatchObject({ entry: ["src/index.ts", "src/migrate.ts"] });
+  expect(indexConfig.pack).toMatchObject({ entry: ["src/index.ts", "src/output.ts"] });
+  expect(rulesConfig.pack).toMatchObject({
+    entry: ["src/index.ts", "src/docs.ts"],
+    dts: true,
+  });
   expect(providersConfig).toMatchObject({
     pack: {
       entry: ["src/index.ts", "src/highlighting.ts"],
