@@ -56,3 +56,21 @@ test("reports an undocumented selector-derived part and offers a doc scaffold", 
   expect(diagnostic?.message).toContain(".card__title");
   expect(diagnostic?.fix?.edits[0].text).toContain("@part");
 });
+
+test("reports an undocumented part without an unsafe insertion when its record has no span", () => {
+  const index = createIndex("/** @component card */\n.card {}\n.card__title {}");
+  delete index.records[0].span;
+  const diagnostics = lintModel(
+    index,
+    resolveRuleSeverities({ "undocumented-surface": "warn" }),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { part: { "undocumented-surface": "warn" } },
+  );
+  const diagnostic = diagnostics.find((item) => item.rule === "undocumented-surface");
+
+  expect(diagnostic?.message).toContain(".card__title");
+  expect(diagnostic?.fix).toBeUndefined();
+});
