@@ -239,10 +239,8 @@ details {
   margin-top: 1.25rem;
 }
 
+.preview-not-found-link,
 summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
   padding: 0.1875rem 1rem;
   border: 1px solid var(--vp-c-brand-1);
   border-radius: 1rem;
@@ -252,6 +250,12 @@ summary {
   transition:
     border-color 0.25s,
     color 0.25s;
+}
+
+summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   cursor: pointer;
   list-style: none;
 }

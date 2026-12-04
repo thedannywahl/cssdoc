@@ -11,7 +11,7 @@ import { withBase } from "vitepress";
       <bdi>This preview has been released. Visit the current documentation.</bdi>
     </p>
     <div class="action">
-      <a class="link" :href="withBase('/')"><bdi>Take me home</bdi></a>
+      <a class="preview-not-found-link" :href="withBase('/')"><bdi>Take me home</bdi></a>
     </div>
   </main>
 </template>
@@ -56,20 +56,11 @@ import { withBase } from "vitepress";
   padding-top: 1.25rem;
 }
 
-.link {
+.preview-not-found-link {
   display: inline-block;
-  padding: 0.1875rem 1rem;
-  border: 1px solid var(--vp-c-brand-1);
-  border-radius: 1rem;
-  color: var(--vp-c-brand-1);
-  font-size: 0.875rem;
-  font-weight: 500;
-  transition:
-    border-color 0.25s,
-    color 0.25s;
 }
 
-.link:hover {
+.preview-not-found-link:hover {
   border-color: var(--vp-c-brand-2);
   color: var(--vp-c-brand-2);
 }
