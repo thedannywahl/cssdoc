@@ -1,6 +1,7 @@
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { createRecordSurfaceDiagnostics, cssPartModel } from "../../src/aspects/surface.ts";
 import { lintModel } from "../../src/index.ts";
 
 test("reports invalid documented surfaces in nested records at their source", () => {
@@ -101,4 +102,91 @@ test("authored CSS state subjects resolve against selectors and report invalid o
     "surface-not-found",
     "invalid-surface-subject",
   ]);
+});
+
+test("state and at-rule documentation reports ambiguous record references", () => {
+  const index = createIndex(`/** @component card
+ * @cssstate :disabled - Disabled.
+ * @function --scale - Scale.
+ * @keyframes fade - Fade.
+ * @layer cards - Cards.
+ */
+.card:disabled {}
+@function --scale() returns <number> { result: 1; }
+@keyframes fade {}
+@layer cards;
+/** @component card */
+.other-card {}`);
+  const diagnostics = lintModel(index).filter(({ rule }) => rule === "ambiguous-reference");
+
+  expect(diagnostics.map(({ tag }) => tag)).toEqual(
+    expect.arrayContaining(["cssstate", "function", "keyframes", "layer"]),
+  );
+});
+
+test("reports CSS-equivalent at-rule names as ambiguous", () => {
+  const index = createIndex(String.raw`/** @component card
+ * @keyframes fade - Fade.
+ * @layer cards - Cards.
+ */
+.card {}
+@keyframes fade {}
+@keyframes f\61 de {}
+@layer cards;
+@layer c\61 rds;`);
+  const diagnostics = lintModel(index).filter(({ rule }) => rule === "ambiguous-surface");
+
+  expect(diagnostics.map(({ tag }) => tag)).toEqual(expect.arrayContaining(["keyframes", "layer"]));
+});
+
+test("legacy indexes without authored tags still diagnose CSS-backed surfaces", () => {
+  const index = createIndex(`/** @component card */
+.card {}
+.card::part(thumb), .card::before {}
+@keyframes fade {}`);
+  const info = index.records[0];
+  delete info.authoredDocTags;
+
+  expect(cssPartModel(index)).toContainEqual(
+    expect.objectContaining({ rule: "undocumented-surface", tag: "csspart" }),
+  );
+  expect(createRecordSurfaceDiagnostics(index)(info)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ rule: "undocumented-surface", tag: "pseudo" }),
+      expect.objectContaining({ rule: "undocumented-surface", tag: "keyframes" }),
+    ]),
+  );
+});
+
+test("doesn't report a missing state when selector source is unavailable", () => {
+  const index = createIndex(`/** @component card
+ * @cssstate pending - Pending.
+ */
+.card {}`);
+  const info = index.records[0];
+  info.selectorText = "";
+
+  expect(
+    createRecordSurfaceDiagnostics(index)(info).filter(({ tag }) => tag === "cssstate"),
+  ).toEqual([]);
+});
+
+test("surface diagnostics fall back to the record span when tag locations are unavailable", () => {
+  const index = createIndex(`/** @component card
+ * @csspart absent - Shadow part.
+ * @pseudo ::after - Pseudo-element.
+ * @cssstate pending - State.
+ * @function --missing - Function.
+ */
+.card {}`);
+  const info = index.records[0];
+  delete info.docCommentSpan;
+  for (const tag of info.authoredDocTags ?? []) delete tag.span;
+  const diagnostics = [
+    ...cssPartModel(index),
+    ...createRecordSurfaceDiagnostics(index)(info),
+  ].filter(({ rule }) => rule === "surface-not-found");
+
+  expect(diagnostics.map(({ tag }) => tag)).toEqual(["csspart", "pseudo", "cssstate", "function"]);
+  expect(diagnostics.every(({ span }) => span === info.span)).toBe(true);
 });
