@@ -33,6 +33,8 @@ jobs:
       - name: Read prepared release channel
         id: release
         run: node scripts/publish-release.mts --metadata >> "$GITHUB_OUTPUT"
+      - name: Check model release version
+        run: node scripts/check-model-release.mts
       - name: Gate
         run: vp run ready
       # `ready` already built the docs. Check versioned search here so a broken search index stops

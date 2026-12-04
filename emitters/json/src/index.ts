@@ -209,10 +209,7 @@ function writeRecordFiles(
   for (const entry of entries) {
     const path = join(recordsDir, `${resolveEntryDestination(entry, options.destinations)}.json`);
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(
-      path,
-      `${JSON.stringify({ ...entry, modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION }, null, 2)}\n`,
-    );
+    writeFileSync(path, renderJson([entry], { includeInternal: true, includePrivate: true }));
     result.recordPaths.push(path);
   }
   const index: JsonIndexRow[] = entries.map((e) => ({

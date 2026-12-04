@@ -163,6 +163,9 @@ shipped with. The release hook pins the packaged `cssdoc.schema.json` `$id` (and
 stable release and to `/schemas/next/` for a prerelease, before capturing the release snapshot.
 `node scripts/sync-schema.mts --check` requires the `$id` to match the root package version. The
 repository examples keep `/schemas/next/`; snapshots rewrite them. Schema format versions don't change just because the package version changes.
+Before preparing or publishing a stable release, promote the model schema version from its preview
+revision to the stable contract version. The release hook and release workflow reject stable
+releases that still carry a preview model version.
 
 Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the gate and, in parallel:
 

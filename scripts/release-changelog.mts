@@ -12,6 +12,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { CSSDOC_MODEL_SCHEMA_VERSION } from "../packages/core/src/model-version.ts";
+import { assertReleaseModelVersion } from "./check-model-release.mts";
 import { writeReleaseChannel } from "./release-channel.mts";
 import { syncDocsVersion } from "./sync-docs-version.mts";
 import { syncModelSchema } from "./sync-model-schema.mts";
@@ -40,6 +42,7 @@ if (typeof version === "string" && version.length > 0) {
 
 /** Writes every release-owned artifact, then prepends the changelog section. */
 async function prepareRelease(root: string, release: string, npmTag?: string): Promise<void> {
+  assertReleaseModelVersion(release, CSSDOC_MODEL_SCHEMA_VERSION);
   syncRuleDocsUrl(root, release);
   syncSchemaId(root, release);
   syncModelSchema(root, release);

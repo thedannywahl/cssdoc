@@ -127,7 +127,8 @@ test("public JSON projects private links before aggregate, record, and index out
     const record: unknown = JSON.parse(
       readFileSync(join(outDir, "records", "visible.json"), "utf8"),
     );
-    expect(record).toEqual({ ...visible, modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION });
+    expect(record).toEqual(snapshot([visible]));
+    expect(new Ajv().compile(cssDocSchema)(record)).toBe(true);
     expect(output.entries.find((entry) => entry.name === "visible")).toMatchObject(visible);
     const rows: unknown = JSON.parse(readFileSync(output.indexPath!, "utf8"));
     expect(rows).toContainEqual(
@@ -693,10 +694,8 @@ test("writeJson writes the model, per-record files, an index, and the schema", (
   expect(parseModel(readFileSync(result.modelPath, "utf8"))).toHaveLength(1);
   expect(result.recordPaths).toHaveLength(1);
   const record: unknown = JSON.parse(readFileSync(result.recordPaths[0], "utf8"));
-  expect(record).toMatchObject({
-    name: "button",
-    modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION,
-  });
+  expect(record).toEqual(JSON.parse(readFileSync(result.modelPath, "utf8")));
+  expect(new Ajv().compile(cssDocSchema)(record)).toBe(true);
   const index: unknown = JSON.parse(readFileSync(result.indexPath!, "utf8"));
   expect(index).toEqual([
     expect.objectContaining({ name: "button", kind: "component", path: "records/button.json" }),
@@ -740,10 +739,10 @@ test("per-record output preflights collisions and supports nested destinations",
       expect.objectContaining({ kind: "utility", path: "records/utilities/card.json" }),
     ]);
     expect(JSON.parse(readFileSync(result.recordPaths[0], "utf8"))).toMatchObject({
-      kind: "component",
+      entries: [{ kind: "component" }],
     });
     expect(JSON.parse(readFileSync(result.recordPaths[1], "utf8"))).toMatchObject({
-      kind: "utility",
+      entries: [{ kind: "utility" }],
     });
   } finally {
     rmSync(outDir, { recursive: true, force: true });
