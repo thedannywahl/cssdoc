@@ -72,3 +72,17 @@ test("reports missing and below-floor metrics without blocking advisory runs", (
   expect(result.stdout).toContain("| packages/index | n/a | 80% | 70% | 70% | Below floor |");
   expect(runRatchet(report, true).result.status).toBe(1);
 });
+
+test.each([
+  [null, "Invalid package coverage report"],
+  [{ packages: { example: null } }, "Invalid package coverage metrics for example"],
+  [{ packages: { example: {} } }, "Missing lines coverage for example"],
+  [{ packages: { example: { lines: { pct: -1 } } } }, "Invalid lines coverage for example"],
+  [{ packages: { example: { lines: { pct: 101 } } } }, "Invalid lines coverage for example"],
+  [{ packages: { example: { lines: { pct: "90" } } } }, "Invalid lines coverage for example"],
+])("rejects malformed package coverage reports", (report, message) => {
+  const { result } = runRatchet(report);
+
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain(message);
+});
