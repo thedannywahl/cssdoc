@@ -195,6 +195,26 @@ test("renders member, declaration, and modifier facets with optional details", (
   }
 });
 
+test("renders modifier effects without authored descriptions", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.modifiers.push(
+    {
+      name: "active",
+      prop: "active",
+      affects: [{ target: "card" }],
+    },
+    {
+      name: "alias",
+      prop: "alias",
+      alias: {},
+    },
+  );
+  const page = renderEntry(entry);
+
+  expect(page).toContain("_Affects_: `card`");
+  expect(page).toContain("_Alias_");
+});
+
 test("renders resolved and unresolved record references with cardinality and nested variants", () => {
   const [entry] = parseCssDocs("/** @component card */ .card {}");
   entry.structure = [
