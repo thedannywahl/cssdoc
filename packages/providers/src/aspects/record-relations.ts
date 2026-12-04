@@ -271,7 +271,7 @@ export function parentMemberDeclarationDiagnostics(
   context: RecordModelContext,
 ): Diagnostic[] {
   const result: Diagnostic[] = [];
-  for (const declaration of info.entry.memberDeclarations ?? []) {
+  for (const declaration of coalescedMemberDeclarations(info)) {
     const resolved = resolveMembershipReference(declaration.name, context);
     if (resolved?.status !== "resolved") continue;
     const member = resolved.candidate.record;
@@ -279,6 +279,16 @@ export function parentMemberDeclarationDiagnostics(
     result.push(...parentMemberClaimDiagnostics(info, declaration, member, context));
   }
   return result;
+}
+
+function coalescedMemberDeclarations(info: RecordInfo) {
+  const declarations = new Map<string, { name: string; private: boolean }>();
+  for (const claim of info.entry.memberDeclarations ?? []) {
+    const existing = declarations.get(claim.name);
+    if (existing) existing.private ||= claim.private;
+    else declarations.set(claim.name, { ...claim });
+  }
+  return declarations.values();
 }
 
 /** Checks a parent-side membership declaration against the child's explicit relationship. */

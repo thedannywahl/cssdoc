@@ -457,6 +457,19 @@ test("restriction-mismatch keeps a one-sided restriction effective", () => {
   );
 });
 
+test("repeated parent claims produce one diagnostic with their combined restriction", () => {
+  const css = `/** @component tabs
+ * @member tab
+ * @member tab {@restricted}
+ */ .tabs {}
+/** @component tab
+ * @memberOf tabs
+ */ .tab {}`;
+  const diagnostics = lintModel(createIndex(css));
+  expect(diagnostics.filter(({ rule }) => rule === "restriction-mismatch")).toHaveLength(1);
+  expect(diagnostics.map(({ rule }) => rule)).toContain("restricted-member-outside-structure");
+});
+
 test("membership reciprocity infer suppresses missing reciprocal diagnostics", () => {
   const css = `/** @component tabs
  * @member tab
