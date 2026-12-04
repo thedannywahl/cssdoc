@@ -1392,12 +1392,27 @@ test.each([
   [String.raw`a\d800 b`, "--a\uFFFDb"],
   [String.raw`a\110000 b`, "--a\uFFFDb"],
   [String.raw`a\1f600 b`, "--a😀b"],
+  [String.raw`a\000061b`, "--aab"],
+  ["--a\\61\rx", "--aax"],
   [String.raw`--a\+b`, "--a+b"],
 ] as const)("decodes custom-property subject %s", (authoredName, canonicalName) => {
   expect(parseCssDocPropertyName(`${authoredName} - description`)).toEqual({
     authoredName,
     canonicalName,
     prefixed: authoredName.startsWith("--"),
+  });
+});
+
+test("accepts a custom-property name without trailing prose", () => {
+  expect(parseCssDocPropertyName("--color")).toEqual({
+    authoredName: "--color",
+    canonicalName: "--color",
+    prefixed: true,
+  });
+  expect(parseCssDocPropertyName(String.raw`--a\61`)).toEqual({
+    authoredName: String.raw`--a\61`,
+    canonicalName: "--aa",
+    prefixed: true,
   });
 });
 

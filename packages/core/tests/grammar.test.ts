@@ -3,6 +3,7 @@ import { expect, test } from "vite-plus/test";
 import { CssDocConfiguration } from "../src/configuration.ts";
 import { parsePlainDocComment, recordNameOf, stripCommentFraming } from "../src/grammar.ts";
 import { requiredCapture } from "../src/grammar/captures.ts";
+import { supportedBlockTag } from "../src/grammar/record.ts";
 import { parseAffectsHeader } from "../src/reference.ts";
 
 test("required grammar captures reject missing groups but accept empty captures", () => {
@@ -53,6 +54,19 @@ test("record metadata does not become the record name", () => {
   expect(doc.component).toBe("button");
   expect(doc.visibility).toBe("internal");
   expect(recordNameOf(raw)).toBe("button");
+});
+
+test("skips a nameless record header when finding the first record name", () => {
+  expect(recordNameOf("/**\n * @component\n * @component card\n */")).toBe("card");
+});
+
+test("ignores malformed and unsupported block headers", () => {
+  const configuration = new CssDocConfiguration();
+  for (const text of ["prose", "@not-a-cssdoc-tag value"]) {
+    expect(
+      supportedBlockTag({ text, start: 0, end: text.length, segments: [] }, configuration),
+    ).toBeUndefined();
+  }
 });
 
 test("shares one parsed description across a comma-separated layer list", () => {
