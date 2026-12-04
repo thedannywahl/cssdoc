@@ -77,6 +77,22 @@ test("does not expose private qualified membership targets in prose headers", ()
   expect(output).not.toContain("secret");
 });
 
+test("redacts private targets in conflicting child membership declarations", () => {
+  const entries = parseCssDocs(`/** @component child
+ * @memberOf visible - Public parent.
+ * @memberOf secret - Internal parent.
+ */ .child {}
+/** @component visible */ .visible {}
+/** @component secret {@private} */ .secret {}`);
+  const child = projectPublicSnapshot(entries).find((entry) => entry.name === "child")!;
+  expect(child.memberOf).toBeUndefined();
+  expect(child.memberOfDeclarations).toEqual([{ component: "visible", private: false }]);
+  expect(JSON.stringify(child)).not.toContain("secret");
+  expect(
+    projectPublicSnapshot(entries, { includeInternal: true })[0].memberOfDeclarations,
+  ).toHaveLength(2);
+});
+
 test("doesn't expose ambiguous or unavailable relationship targets", () => {
   const [parent, publicTarget, privateTarget] = parseCssDocs(`/** @component parent
  * @related duplicate - Related.

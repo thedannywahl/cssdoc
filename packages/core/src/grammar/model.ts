@@ -241,6 +241,10 @@ export interface ParsedDoc {
     /** Whether the relationship is restricted to that parent. */
     private: boolean;
   };
+  /** Source-ordered, valid child-side membership claims. */
+  memberOfDeclarations: Array<{ component: string; private: boolean }>;
+  /** Whether any child-side membership tag was authored, including malformed tags. */
+  hasMemberOfTag: boolean;
   /** Repeatable `@member` declarations on the parent record. */
   memberEntries: Array<{
     /** Name of the member record. */

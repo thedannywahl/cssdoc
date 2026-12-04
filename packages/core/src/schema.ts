@@ -276,6 +276,7 @@ const model = scope(
       "deprecated?": "string",
       "deprecatedReplacement?": "string",
       "memberOf?": "MemberOf",
+      "memberOfDeclarations?": "MemberOf[]",
       "members?": "string[]",
       "memberDeclarations?": "MemberDeclaration[]",
       "elements?": "Elements",

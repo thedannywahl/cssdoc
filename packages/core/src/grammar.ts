@@ -168,6 +168,7 @@ export function parsePlainDocCommentBlocks(
   if (ownership.summary) ownership.summary.field = "summary";
   if (ownership.remarks) ownership.remarks.field = "remarks";
   if (privateRecord) doc.visibility = "internal";
+  resolveAuthoredParentMembership(doc);
   inferParentMembership(doc);
   return doc;
 }
@@ -188,10 +189,20 @@ function proseForBlock(
 function inferParentMembership(doc: ParsedDoc): void {
   // A dotted component name (`menu.item`) implies membership in its immediate parent (`menu`), unless
   // an explicit @memberOf already said otherwise.
-  if (!doc.memberOf && doc.component?.includes(".")) {
+  if (!doc.hasMemberOfTag && doc.component?.includes(".")) {
     const dot = doc.component.lastIndexOf(".");
     doc.memberOf = { component: doc.component.slice(0, dot), private: false };
   }
+}
+
+/** Coalesces identical child-side claims without choosing between conflicting parents. */
+function resolveAuthoredParentMembership(doc: ParsedDoc): void {
+  const parents = new Set(doc.memberOfDeclarations.map(({ component }) => component));
+  if (parents.size !== 1) return;
+  doc.memberOf = {
+    component: doc.memberOfDeclarations[0].component,
+    private: doc.memberOfDeclarations.some((claim) => claim.private),
+  };
 }
 
 /** Tracks the source occurrence that owns each effective prose field. */
@@ -282,6 +293,8 @@ function createParsedDoc(
     },
     related: [],
     extends: undefined,
+    memberOfDeclarations: [],
+    hasMemberOfTag: false,
     memberEntries: [],
     customBlocks: new Map(),
   };
@@ -366,6 +379,7 @@ type BlockTagHandler = (
 
 /** Handles member and memberOf block tags. */
 const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical, configuration) => {
+  if (canonical === "memberOf") doc.hasMemberOfTag = true;
   const { query } = splitQuery(rest, false);
   const markers = scanInlineMetadata(query, configuration).filter(
     (tag) =>
@@ -391,7 +405,7 @@ const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical, configura
 function applyMemberOf(doc: ParsedDoc, names: string[], privateMarker: boolean): void {
   const [component] = names;
   if (names.length !== 1 || component === undefined) return;
-  doc.memberOf = { component, private: privateMarker };
+  doc.memberOfDeclarations.push({ component, private: privateMarker });
 }
 
 /** Stores reference prose while preserving privacy and precedence. */

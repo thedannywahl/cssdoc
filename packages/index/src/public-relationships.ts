@@ -56,17 +56,21 @@ function projectMembership(
   const declarations = entry.memberDeclarations?.filter(({ name }) =>
     relationshipIsVisible(name, original, "memberDeclarations", options),
   );
+  const parentDeclarations = entry.memberOfDeclarations?.filter(({ component }) =>
+    relationshipIsVisible(component, original, "memberOfDeclarations", options),
+  );
   const parentVisible =
     !entry.memberOf ||
     relationshipIsVisible(entry.memberOf.component, original, "memberOf", options);
   if (members) result.members = members;
   if (declarations) result.memberDeclarations = declarations;
+  if (parentDeclarations) result.memberOfDeclarations = parentDeclarations;
   if (!parentVisible) delete result.memberOf;
   return {
     member:
       hasFilteredItems(entry.members, members) ||
       hasFilteredItems(entry.memberDeclarations, declarations),
-    memberOf: !parentVisible,
+    memberOf: !parentVisible || hasFilteredItems(entry.memberOfDeclarations, parentDeclarations),
   };
 }
 

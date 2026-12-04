@@ -888,6 +888,31 @@ test("usage and compatibility remarks and @related retain their content", () => 
   ]);
 });
 
+test("repeated child membership claims retain conflicts and coalesce identical restrictions", () => {
+  const entries = parseCssDocs(`/** @component child.item
+ * @memberOf parent
+ * @memberOf other {@restricted}
+ */ .item {}
+/** @component repeated
+ * @memberOf parent
+ * @memberOf parent {@restricted}
+ */ .repeated {}
+/** @component invalid.item
+ * @memberOf two, parents
+ */ .invalid {}`);
+  const child = entries.find((entry) => entry.name === "child.item");
+  expect(child?.memberOf).toBeUndefined();
+  expect(child?.memberOfDeclarations).toEqual([
+    { component: "parent", private: false },
+    { component: "other", private: true },
+  ]);
+  expect(entries.find((entry) => entry.name === "repeated")?.memberOf).toEqual({
+    component: "parent",
+    private: true,
+  });
+  expect(entries.find((entry) => entry.name === "invalid.item")?.memberOf).toBeUndefined();
+});
+
 test("@memberOf parses the bare and restricted forms", () => {
   const [cell] = parseCssDocs(
     `/**\n * @component table-cell\n * @memberOf table\n */\n.table-cell {}`,

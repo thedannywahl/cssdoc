@@ -330,6 +330,28 @@ test("restricted-member-outside-structure doesn't fire for an unrestricted @memb
   expect(diagnostics.map((d) => d.rule)).not.toContain("restricted-member-outside-structure");
 });
 
+test("conflicting child claims do not appear as a missing reciprocal claim", () => {
+  const css = `/** @component tabs
+ * @member tab {@restricted}
+ */ .tabs {}
+/** @component other */ .other {}
+/** @component tab
+ * @memberOf tabs
+ * @memberOf other {@restricted}
+ */ .tab {}`;
+  const diagnostics = lintModel(
+    createIndex(css),
+    resolveRuleSeverities({ "missing-membership-reciprocity": "error" }),
+    undefined,
+    undefined,
+    undefined,
+    { membership: { reciprocity: "require" } },
+  );
+  expect(diagnostics.map(({ rule }) => rule)).toContain("duplicate-singleton-tag");
+  expect(diagnostics.map(({ rule }) => rule)).not.toContain("missing-membership-reciprocity");
+  expect(diagnostics.map(({ rule }) => rule)).not.toContain("restricted-member-outside-structure");
+});
+
 test("missing-membership-reciprocity flags a parent @member without a child @memberOf", () => {
   const css = [
     "/**",

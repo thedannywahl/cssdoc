@@ -274,9 +274,9 @@ export function parentMemberDeclarationDiagnostics(
   for (const declaration of info.entry.memberDeclarations ?? []) {
     const resolved = resolveMembershipReference(declaration.name, context);
     if (resolved?.status !== "resolved") continue;
-    result.push(
-      ...parentMemberClaimDiagnostics(info, declaration, resolved.candidate.record, context),
-    );
+    const member = resolved.candidate.record;
+    if (!member.entry.memberOf && member.entry.memberOfDeclarations?.length) continue;
+    result.push(...parentMemberClaimDiagnostics(info, declaration, member, context));
   }
   return result;
 }

@@ -571,6 +571,8 @@ export interface CssDocEntry {
    * optionally `private` (must only ever appear inside that parent). Absent when not authored.
    */
   memberOf?: CssMemberOf;
+  /** Valid child-side membership declarations in source order, including conflicting claims. */
+  memberOfDeclarations?: CssMemberOf[];
   /** Names from the parent's `@member` declarations. */
   members?: string[];
   /** Structured parent-side member declarations from `@member` tags. */

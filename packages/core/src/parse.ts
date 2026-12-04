@@ -559,6 +559,9 @@ function assembleEntry(
     decorators: entryDecorators(doc),
     related: doc.related,
     ...(doc.memberOf ? { memberOf: doc.memberOf } : {}),
+    ...(doc.memberOfDeclarations.length > 0
+      ? { memberOfDeclarations: doc.memberOfDeclarations }
+      : {}),
     ...(members.length > 0 ? { members } : {}),
     ...(memberDeclarations.length > 0 ? { memberDeclarations } : {}),
     elements,

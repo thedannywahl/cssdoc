@@ -672,7 +672,7 @@ Given this CSS with both a global and explicit modifier:
 Each `providers` entry requires `path`. It may point to a source stylesheet or a published `model.json`.
 Relative paths beginning with `.` resolve from the config file; package specifiers use Node resolution.
 Published models must be versioned snapshots. This prerelease accepts
-`modelSchemaVersion: "1.0.0-preview.14"` and rejects legacy arrays, unversioned `{ "entries": ... }`
+`modelSchemaVersion: "1.0.0-preview.15"` and rejects legacy arrays, unversioned `{ "entries": ... }`
 wrappers, and unsupported revisions with a regeneration message.
 Source provenance in a published model must use portable, project-relative keys with `/` separators;
 absolute paths and traversal segments are rejected.
