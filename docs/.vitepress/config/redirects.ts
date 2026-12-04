@@ -92,6 +92,16 @@ function writeVersionRedirects(
       writeRedirect(join(outDir, prefix, "guide", `${oldName}.html`), html);
     }
   }
+  writeApiRedirects(outDir, base, version, prefixes);
+}
+
+/** Redirect old API routes for each published version prefix. */
+function writeApiRedirects(
+  outDir: string,
+  base: string,
+  version: { key: string; source: string },
+  prefixes: string[],
+): void {
   for (const route of apiRoutes(join(version.source, apiPackages))) {
     const destination = route.endsWith("/index") ? route.slice(0, -"index".length) : route;
     const html = redirectPage(`${base}${version.key}/${apiPackages}/${destination}`);
