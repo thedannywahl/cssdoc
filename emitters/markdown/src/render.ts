@@ -152,7 +152,8 @@ export interface RenderEntryOptions {
   /**
    * Sibling records that declared `@memberOf` naming this record as their parent — the inverse
    * direction of `@structure` containment. Supplied by `buildCssApi` from the full set of records;
-   * merged into the "Subcomponents" section alongside structurally-nested children.
+   * merged into the "Subcomponents" section alongside structurally-nested children. Supplying this
+   * option to `buildCssApi` overrides its inferred members for each record.
    */
   members?: ReadonlyArray<{
     /** Member record name. */

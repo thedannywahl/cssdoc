@@ -229,7 +229,7 @@ export function buildCssApi(options: BuildCssApiOptions): BuildCssApiResult {
       pagePath,
       renderEntry(
         entry,
-        { ...renderOptions, members: membersByParent.get(entry.name) },
+        { ...renderOptions, members: options.members ?? membersByParent.get(entry.name) },
         { ...references, resolveRelated },
       ),
     );

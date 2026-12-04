@@ -291,6 +291,29 @@ test("preflights duplicate Markdown output destinations before writing", () => {
   expect(readdirSync(outDir)).toEqual([]);
 });
 
+test("buildCssApi honors explicitly supplied members instead of inferred ones", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-members-"));
+  const css = `/** @component parent
+ * @member child
+ */ .parent {}
+/** @component child */ .child {}`;
+  try {
+    buildCssApi({
+      css,
+      sourceKey: "fixture.css",
+      outDir,
+      members: [{ name: "external", href: "/external.md" }],
+    });
+    const page = readFileSync(join(outDir, "parent.md"), "utf8");
+    expect(page).toContain("[external](/external.md)");
+    expect(page).not.toContain("[child]");
+    buildCssApi({ css, sourceKey: "fixture.css", outDir, members: [] });
+    expect(readFileSync(join(outDir, "parent.md"), "utf8")).not.toContain("## Subcomponents");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("writes nested destinations and retains renamed top-level pages", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-nested-"));
   try {
