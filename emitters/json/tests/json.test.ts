@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -32,6 +32,44 @@ const CSS = `
 `;
 
 const validateModel = new Ajv({ allErrors: true }).compile<CssDocModelSnapshot>(cssDocSchema);
+
+test("removes stale generated record files and optional indexes without touching authored files", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-stale-"));
+  try {
+    writeJson({
+      css: "/** @component secret */ .secret {}",
+      sourceKey: "card.css",
+      outDir,
+      perRecord: true,
+      schema: true,
+    });
+    writeFileSync(join(outDir, "records", "authored.json"), "keep");
+    writeJson({ css: "/** @component public */ .public {}", sourceKey: "card.css", outDir });
+    expect(existsSync(join(outDir, "records", "secret.json"))).toBe(false);
+    expect(existsSync(join(outDir, "index.json"))).toBe(false);
+    expect(existsSync(join(outDir, "model.schema.json"))).toBe(false);
+    expect(readFileSync(join(outDir, "records", "authored.json"), "utf8")).toBe("keep");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("rejects unsafe JSON manifests before modifying output", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-manifest-"));
+  try {
+    writeFileSync(join(outDir, "model.json"), "keep");
+    writeFileSync(
+      join(outDir, ".cssdoc-json-pages.json"),
+      JSON.stringify({ version: 1, pages: ["model.json"] }),
+    );
+    expect(() => writeJson({ css: "", sourceKey: "card.css", outDir })).toThrow(
+      /Invalid CSS page manifest/u,
+    );
+    expect(readFileSync(join(outDir, "model.json"), "utf8")).toBe("keep");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
 
 function parseModel(json: string): CssDocEntry[] {
   const value: unknown = JSON.parse(json);

@@ -1,7 +1,12 @@
-import { lstatSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { isValidOutputDestination, resolveEntryDestination, type CssDocEntry } from "@cssdoc/core";
+import {
+  isPortableSourceKey,
+  isValidOutputDestination,
+  resolveEntryDestination,
+  type CssDocEntry,
+} from "@cssdoc/core";
 
 /** Reject an existing non-directory or a symlink inside the output tree. */
 function validateParent(outDir: string, parent: string): void {
@@ -92,4 +97,54 @@ export function preflightOutputDestinations(
     }
   }
   validateDestinations(destinations);
+}
+
+/** Loads and preflights the paths owned by an emitter's previous build. */
+export function readGeneratedPages(
+  outDir: string,
+  manifest: string,
+  extension: string,
+  accepts: (path: string) => boolean,
+): string[] {
+  const path = join(outDir, manifest);
+  if (!existsSync(path)) return [];
+  const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("version" in value) ||
+    value.version !== 1 ||
+    !("pages" in value) ||
+    !Array.isArray(value.pages)
+  ) {
+    throw new TypeError(`Invalid CSS page manifest: "${path}".`);
+  }
+  const pages: unknown[] = value.pages;
+  if (!pages.every((page): page is string => isPortableSourceKey(page) && accepts(page))) {
+    throw new TypeError(`Invalid CSS page manifest: "${path}".`);
+  }
+  preflightOutputDestinations([], outDir, extension, undefined, pages);
+  return pages;
+}
+
+/** Removes stale owned pages and records the successful build's output. */
+export function writeGeneratedPages(
+  outDir: string,
+  manifest: string,
+  previous: readonly string[],
+  current: readonly string[],
+  reserved: readonly string[],
+): void {
+  const retained = new Set(
+    [...current, ...reserved].map((path) => path.normalize("NFC").toLowerCase()),
+  );
+  for (const path of previous) {
+    if (!retained.has(path.normalize("NFC").toLowerCase())) {
+      rmSync(join(outDir, path), { force: true });
+    }
+  }
+  writeFileSync(
+    join(outDir, manifest),
+    `${JSON.stringify({ version: 1, pages: current }, null, 2)}\n`,
+  );
 }

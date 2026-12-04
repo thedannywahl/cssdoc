@@ -22,13 +22,19 @@ import {
   type ReferenceLookup,
   type ResolvedProject,
 } from "@cssdoc/index";
-import { preflightOutputDestinations } from "@cssdoc/index/output";
+import {
+  preflightOutputDestinations,
+  readGeneratedPages,
+  writeGeneratedPages,
+} from "@cssdoc/index/output";
 
 import { cssDocSchema } from "./schema.ts";
 
 export { cssDocEntrySchema, cssDocSchema } from "./schema.ts";
 
 export type { ModelInput } from "@cssdoc/embedded";
+
+const PAGE_MANIFEST = ".cssdoc-json-pages.json";
 
 /** Privacy options for JSON output. */
 export interface JsonProjectionOptions {
@@ -143,10 +149,20 @@ export function writeJson(options: WriteJsonOptions): WriteJsonResult {
     options.destinations,
     [
       "model.json",
+      PAGE_MANIFEST,
       ...(options.perRecord ? ["index.json"] : []),
       ...(options.schema ? ["model.schema.json"] : []),
     ],
     options.perRecord ? "records" : "",
+  );
+  const previous = readGeneratedPages(
+    options.outDir,
+    PAGE_MANIFEST,
+    "json",
+    (path) =>
+      path === "index.json" ||
+      path === "model.schema.json" ||
+      (path.startsWith("records/") && path.endsWith(".json")),
   );
   mkdirSync(options.outDir, { recursive: true });
 
@@ -155,32 +171,54 @@ export function writeJson(options: WriteJsonOptions): WriteJsonResult {
 
   const result: WriteJsonResult = { entries, modelPath, recordPaths: [] };
 
-  if (options.perRecord) {
-    const recordsDir = join(options.outDir, "records");
-    mkdirSync(recordsDir, { recursive: true });
-    for (const entry of entries) {
-      const path = join(recordsDir, `${resolveEntryDestination(entry, options.destinations)}.json`);
-      mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(
-        path,
-        `${JSON.stringify({ ...entry, modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION }, null, 2)}\n`,
-      );
-      result.recordPaths.push(path);
-    }
-    const index: JsonIndexRow[] = entries.map((e) => ({
-      name: e.name,
-      kind: e.kind,
-      className: e.className,
-      summary: e.summary,
-    }));
-    result.indexPath = join(options.outDir, "index.json");
-    writeFileSync(result.indexPath, `${JSON.stringify(index, null, 2)}\n`);
-  }
+  if (options.perRecord) writeRecordFiles(entries, options, result);
 
   if (options.schema) {
     result.schemaPath = join(options.outDir, "model.schema.json");
     writeFileSync(result.schemaPath, `${JSON.stringify(cssDocSchema, null, 2)}\n`);
   }
 
+  writeGeneratedPages(
+    options.outDir,
+    PAGE_MANIFEST,
+    previous,
+    [
+      ...(options.perRecord
+        ? entries.map(
+            (entry) => `records/${resolveEntryDestination(entry, options.destinations)}.json`,
+          )
+        : []),
+      ...(options.perRecord ? ["index.json"] : []),
+      ...(options.schema ? ["model.schema.json"] : []),
+    ],
+    ["model.json", PAGE_MANIFEST],
+  );
   return result;
+}
+
+/** Writes per-record files and their lightweight index. */
+function writeRecordFiles(
+  entries: readonly CssDocEntry[],
+  options: WriteJsonOptions,
+  result: WriteJsonResult,
+): void {
+  const recordsDir = join(options.outDir, "records");
+  mkdirSync(recordsDir, { recursive: true });
+  for (const entry of entries) {
+    const path = join(recordsDir, `${resolveEntryDestination(entry, options.destinations)}.json`);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(
+      path,
+      `${JSON.stringify({ ...entry, modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION }, null, 2)}\n`,
+    );
+    result.recordPaths.push(path);
+  }
+  const index: JsonIndexRow[] = entries.map((e) => ({
+    name: e.name,
+    kind: e.kind,
+    className: e.className,
+    summary: e.summary,
+  }));
+  result.indexPath = join(options.outDir, "index.json");
+  writeFileSync(result.indexPath, `${JSON.stringify(index, null, 2)}\n`);
 }

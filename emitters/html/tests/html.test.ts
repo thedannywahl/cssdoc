@@ -10,6 +10,37 @@ import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { renderProse } from "../src/prose.ts";
 import { CSS } from "./html-fixture.ts";
 
+test("removes stale generated HTML pages without touching authored files", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-stale-"));
+  try {
+    buildHtml({ css: "/** @component secret */ .secret {}", sourceKey: "card.css", outDir });
+    writeFileSync(join(outDir, "authored.html"), "keep");
+    buildHtml({ css: "/** @component public */ .public {}", sourceKey: "card.css", outDir });
+    expect(existsSync(join(outDir, "secret.html"))).toBe(false);
+    expect(readFileSync(join(outDir, "authored.html"), "utf8")).toBe("keep");
+    expect(existsSync(join(outDir, "public.html"))).toBe(true);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("rejects unsafe HTML manifests before modifying output", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-manifest-"));
+  try {
+    writeFileSync(join(outDir, "index.html"), "keep");
+    writeFileSync(
+      join(outDir, ".cssdoc-html-pages.json"),
+      JSON.stringify({ version: 1, pages: ["../secret.html"] }),
+    );
+    expect(() => buildHtml({ css: "", sourceKey: "card.css", outDir })).toThrow(
+      /Invalid CSS page manifest/u,
+    );
+    expect(readFileSync(join(outDir, "index.html"), "utf8")).toBe("keep");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("renders public structured links in record deprecation guidance", () => {
   const index = createIndex(`/** @component card
  * @deprecated - Use {@link component:other | Other}; ask {@link component:secret | Hidden}.

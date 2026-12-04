@@ -30,6 +30,8 @@ writes `index.md` and `css-sidebar.json`.
 The build tracks generated pages in `.cssdoc-pages.json` and removes only previously tracked pages
 that are no longer generated. It leaves other files alone. On the first build after upgrading,
 older generated pages aren't tracked yet; review and remove any stale pages yourself.
+HTML and per-record JSON builds use separate manifests and follow the same cleanup rule, including
+removing a previously generated JSON index or schema when that option is turned off.
 
 For several files, load the configured project and pass it instead of `css`:
 

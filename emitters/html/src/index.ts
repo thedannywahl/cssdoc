@@ -31,12 +31,18 @@ import {
   type CssDocIndex,
   type TargetedModifierRemark,
 } from "@cssdoc/index";
-import { preflightOutputDestinations } from "@cssdoc/index/output";
+import {
+  preflightOutputDestinations,
+  readGeneratedPages,
+  writeGeneratedPages,
+} from "@cssdoc/index/output";
 
 import { escapeHtml as esc, renderDocument as doc } from "./document.ts";
 import { renderLinkedProse, renderProse } from "./prose.ts";
 
 export type { ModelInput } from "@cssdoc/embedded";
+
+const PAGE_MANIFEST = ".cssdoc-html-pages.json";
 
 /** Renders an optional value in an escaped code element. */
 const code = (text: string | undefined): string => (text ? `<code>${esc(text)}</code>` : "—");
@@ -657,7 +663,14 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
     .toSorted((a, b) => a.name.localeCompare(b.name));
   preflightOutputDestinations(entries, options.outDir, "html", options.destinations, [
     "index.html",
+    PAGE_MANIFEST,
   ]);
+  const previous = readGeneratedPages(
+    options.outDir,
+    PAGE_MANIFEST,
+    "html",
+    (path) => path.endsWith(".html") && path.toLowerCase() !== "index.html",
+  );
   mkdirSync(options.outDir, { recursive: true });
   const pages = entries.map((entry) => writePage(entry, options));
   const indexPath = join(options.outDir, "index.html");
@@ -678,6 +691,13 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
         providers: options.project?.providers,
       },
     ),
+  );
+  writeGeneratedPages(
+    options.outDir,
+    PAGE_MANIFEST,
+    previous,
+    entries.map((entry) => `${resolveEntryDestination(entry, options.destinations)}.html`),
+    ["index.html", PAGE_MANIFEST],
   );
   return { entries, pages, indexPath };
 }
