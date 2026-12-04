@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import { expect, test } from "vite-plus/test";
 import { TextDocument } from "vscode-languageserver-textdocument";
 
@@ -13,5 +15,3 @@ test("collects live file documents while ignoring non-file URIs", () => {
   );
   expect(documentOverrides([])).toEqual(new Map());
 });
-
-import { fileURLToPath } from "node:url";
