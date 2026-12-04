@@ -977,6 +977,21 @@ test("scanClassUsages retains dotted host names, quote captures, and token offse
   ]);
 });
 
+test("scanClassUsages handles single-quoted Vue bindings and ignores empty sites", () => {
+  const source = `<div></div><div class=""></div><div title="other"></div>
+<Button v-bind:class='["btn", "btn--active"]' />`;
+  const sites = scanClassUsages(source);
+
+  expect(sites).toHaveLength(1);
+  expect(sites[0].elementName).toBe("button");
+  expect(sites[0].tokens.map(({ token, start, end }) => [token, source.slice(start, end)])).toEqual(
+    [
+      ["btn", "btn"],
+      ["btn--active", "btn--active"],
+    ],
+  );
+});
+
 test("HTML style scanning requires a tag-name boundary and ignores comments", () => {
   const src = `<!-- <style>.ignored {}</style> --><style-guide>.ignored {}</style-guide><STYLES>.ignored {}</STYLES><STYLE lang='scss'>.kept {}</STYLE>`;
   const [block] = extractCssBlocks(src, { host: "html" });

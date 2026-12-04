@@ -66,19 +66,10 @@ const WORD = new RegExp(NON_WHITESPACE_RUN, "gu");
 /* oxlint-disable jsdoc/require-yields -- @yields is not part of the repository's TSDoc vocabulary. */
 /** Iterates a clone of a global named-capture regex without changing its cursor. */
 function* namedMatches<Names extends string>(pattern: NamedRegExp<Names>, source: string) {
-  if (!pattern.global) throw new TypeError("Named match iteration requires a global regex");
-  // Like matchAll, iterate a clone so callers retain their cursor, including on early exit.
-  /* oxlint-disable typescript/no-unsafe-type-assertion -- Native clones retain their source capture contract. */
-  const matcher = new RegExp(pattern) as NamedRegExp<Names>;
-  /* oxlint-enable typescript/no-unsafe-type-assertion */
-  matcher.lastIndex = pattern.lastIndex;
-  for (let match = matcher.exec(source); match; match = matcher.exec(source)) {
-    if (match[0].length === 0) {
-      const point = source.codePointAt(matcher.lastIndex);
-      matcher.lastIndex +=
-        (matcher.unicode || matcher.unicodeSets) && point !== undefined && point > 0xff_ff ? 2 : 1;
-    }
-    yield match;
+  for (const match of source.matchAll(pattern)) {
+    /* oxlint-disable typescript/no-unsafe-type-assertion -- matchAll preserves the regex's generated capture contract. */
+    yield match as RegExpExecArray & { 0: string; groups: Record<Names, string | undefined> };
+    /* oxlint-enable typescript/no-unsafe-type-assertion */
   }
 }
 /* oxlint-enable jsdoc/require-yields */
@@ -106,7 +97,7 @@ function maskTemplateInterpolations(body: string): string {
 /** Adds whitespace-separated class tokens with absolute source offsets. */
 function pushClassWords(tokens: ClassToken[], raw: string, rawBase: number): void {
   for (const word of raw.matchAll(WORD)) {
-    const start = rawBase + (word.index ?? 0);
+    const start = rawBase + word.index;
     tokens.push({ token: word[0], start, end: start + word[0].length });
   }
 }
@@ -124,7 +115,7 @@ function pushClassLiterals(tokens: ClassToken[], expression: string, expressionB
 function classAttributeTokens(attrs: string, base: number): ClassToken[] {
   const tokens: ClassToken[] = [];
   for (const match of namedMatches(STATIC_CLASS, attrs)) {
-    const raw = match.groups.doubleValue ?? match.groups.singleValue ?? "";
+    const raw = requiredClassCapture(match.groups.doubleValue ?? match.groups.singleValue);
     pushClassWords(tokens, raw, base + match.index + match[0].length - 1 - raw.length);
   }
   for (const match of namedMatches(JSX_CLASS, attrs)) {
@@ -136,7 +127,7 @@ function classAttributeTokens(attrs: string, base: number): ClassToken[] {
     );
   }
   for (const match of namedMatches(VUE_BOUND, attrs)) {
-    const raw = match.groups.doubleValue ?? match.groups.singleValue ?? "";
+    const raw = requiredClassCapture(match.groups.doubleValue ?? match.groups.singleValue);
     pushClassLiterals(tokens, raw, base + match.index + match[0].length - 1 - raw.length);
   }
   for (const match of namedMatches(SVELTE_CLASS, attrs)) {
@@ -167,10 +158,10 @@ export function scanClassUsages(source: string): ClassUsageSite[] {
   for (const tag of namedMatches(TAG, scanned)) {
     const attrs = tag.groups.attributes;
     if (!attrs) continue;
-    const elementName = tag.groups.name?.toLowerCase();
-    const base = (tag.index ?? 0) + tag[0].length - 1 - attrs.length; // absolute start of the attrs
+    const elementName = requiredClassCapture(tag.groups.name).toLowerCase();
+    const base = tag.index + tag[0].length - 1 - attrs.length; // absolute start of the attrs
     const tokens = classAttributeTokens(attrs, base);
-    if (tokens.length > 0) sites.push({ tokens, ...(elementName ? { elementName } : {}) });
+    if (tokens.length > 0) sites.push({ tokens, elementName });
   }
   return sites;
 }
