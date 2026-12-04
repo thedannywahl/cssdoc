@@ -1,5 +1,6 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
+import { cachedNormalization } from "../src/normalization-cache.ts";
 import { createSelectorSubjectMatcher } from "../src/selector-normalization.ts";
 import {
   identifierKey,
@@ -93,4 +94,33 @@ test("cached scope and query identities are isolated from callers", () => {
 
   expect(queryKey("sidebar (width > 1px)", "container").status).toBe("valid");
   expect(queryKey("sidebar (width > 1px)", "media").status).not.toBe("valid");
+});
+
+test("normalization caches failures and evicts the oldest entry at capacity", () => {
+  const cache = new Map<string, string | undefined>();
+  const missing = vi.fn<() => undefined>(() => undefined);
+
+  expect(cachedNormalization(cache, "missing", missing)).toBeUndefined();
+  expect(cachedNormalization(cache, "missing", missing)).toBeUndefined();
+  expect(missing).toHaveBeenCalledOnce();
+
+  for (let index = 0; index < 511; index++) {
+    cachedNormalization(cache, String(index), () => String(index));
+  }
+  cachedNormalization(cache, "new", () => "new");
+
+  expect(cache.size).toBe(512);
+  expect(cache.has("missing")).toBe(false);
+  expect(cache.has("0")).toBe(true);
+});
+
+test("oversized normalization inputs bypass the cache", () => {
+  const cache = new Map<string, number>();
+  const compute = vi.fn<() => number>(() => 1);
+  const key = "x".repeat(2049);
+  cachedNormalization(cache, key, compute);
+  cachedNormalization(cache, key, compute);
+
+  expect(compute).toHaveBeenCalledTimes(2);
+  expect(cache.size).toBe(0);
 });
