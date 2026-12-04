@@ -1050,9 +1050,6 @@ importers:
       '@cssdoc/index':
         specifier: workspace:*
         version: link:../index
-      '@cssdoc/lint-core':
-        specifier: workspace:*
-        version: link:../lint-core
       '@cssdoc/providers':
         specifier: workspace:*
         version: link:../providers
@@ -1087,6 +1084,9 @@ importers:
       '@cssdoc/index-020':
         specifier: npm:@cssdoc/index@0.20.1
         version: '@cssdoc/index@0.20.1'
+      '@cssdoc/lint-core':
+        specifier: workspace:*
+        version: link:../lint-core
       '@cssdoc/markdown':
         specifier: workspace:*
         version: link:../../emitters/markdown

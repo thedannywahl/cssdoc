@@ -18,6 +18,10 @@
       "exports": ["plainProse"],
     },
     {
+      "file": "packages/index/src/index-model.ts",
+      "exports": ["descriptionTargets"],
+    },
+    {
       "file": "docs/.vitepress/data/button-example.data.ts",
       "exports": ["renderButtonExample", "data", "default"],
     },
@@ -87,6 +91,7 @@
     "@cssdoc/markdown",
     "@cssdoc/providers",
     "@cssdoc/regex",
+    "@cssdoc/rules",
     "@cssdoc/spec",
     "@cssdoc/stylelint-plugin",
     "@cssdoc/tmlanguage",
@@ -100,6 +105,7 @@
     "docs/scripts/snapshot-release.mts",
     "examples/**/*.css",
     "fixtures/migration/*/*.css",
+    "plugins/eslint/tests/fixtures/rscss/input.css",
   ],
   "supportEntry": [
     "packages/regex/vite.mutation.config.ts",
@@ -161,12 +167,20 @@
     // See .agents/fallow-adoption.md for the full review of each finding.
     "ignoredClones": [
       // Current and migration examples retain independently authored, release-specific inputs.
-      "dup:ab597dd4:5",
-      "dup:51c13c6d:5",
-      "dup:df25a929:5",
-      "dup:bbcc9401:5",
+      "dup:ab597dd4:4",
+      "dup:51c13c6d:4",
+      "dup:df25a929:4",
+      "dup:bbcc9401:4",
       // packages/index/src/reference.ts: media and container wrappers use different lookup policies.
-      "dup:ca1cdb54:2",
+      "dup:260b3561:2",
+      // Migration passes inspect different legacy comment forms and preserve their own error context.
+      "dup:bfa9fe22:2",
+      // HTML and Markdown project with format-specific escaping and render contexts.
+      "dup:bb4d7863:2",
+      // Independent schema generators validate the root version before different operations.
+      "dup:49a5d361:2",
+      // A manifest writer and a section helper have different parameters and side effects.
+      "dup:759ad8aa:2",
       // emitters/html/src/index.ts and emitters/markdown/src/build.ts: format-owned assembly.
       "dup:a6e47571:2",
       // Format-specific build orchestration projects, sorts, and preflights its own pages.
@@ -839,6 +853,10 @@
       },
       "plugins/stylelint": {
         "ignoreDependencies": ["postcss-html", "postcss-styled-syntax"],
+      },
+      "servers/vscode": {
+        // The build resolves this dependency via createRequire rather than an import.
+        "ignoreDependencies": ["css-tree"],
       },
     },
   },

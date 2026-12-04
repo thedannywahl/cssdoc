@@ -157,7 +157,7 @@ export function removeHeaderMetadata(text: string, tags: readonly InlineTag[]): 
 }
 
 /** Checks that metadata is separated from its subject and neighboring header text. */
-export function isSeparatedHeaderMetadata(tag: InlineTag, header: string): boolean {
+function isSeparatedHeaderMetadata(tag: InlineTag, header: string): boolean {
   return (
     tag.closed &&
     tag.start > 0 &&
