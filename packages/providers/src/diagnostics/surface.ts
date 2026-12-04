@@ -307,30 +307,37 @@ export function invalidPropertySyntaxDiagnostics(
 }
 
 /** Checks authored property syntax metadata independently of registrations. */
+function authoredPropertySyntaxDiagnostics(tag: AuthoredTag, recordName: string): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  for (const metadata of tag.headerMetadata) {
+    if (metadata.tag !== "syntax") continue;
+    const end = metadata.end - (metadata.closed ? 1 : 0);
+    const raw = tag.headerText.slice(metadata.nameEnd, end).trim();
+    const value = registrationSyntax(raw) ?? raw;
+    const reason = propertySyntaxError(value);
+    if (reason) {
+      diagnostics.push(
+        grammarDiagnostic(
+          "invalid-property-syntax",
+          `Invalid authored property syntax: ${reason}`,
+          recordName,
+          authoredTagRange(tag, metadata.start, metadata.end),
+          "property",
+        ),
+      );
+    }
+  }
+  return diagnostics;
+}
+
+/** Checks authored property syntax metadata independently of registrations. */
 function invalidAuthoredPropertySyntaxDiagnostics(
   recordInfo: CssDocIndex["records"][number],
 ): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   for (const tag of recordInfo.authoredDocTags ?? []) {
     if (!tag.known || !tag.enabled || tag.canonicalName !== "property") continue;
-    for (const metadata of tag.headerMetadata) {
-      if (metadata.tag !== "syntax") continue;
-      const end = metadata.end - (metadata.closed ? 1 : 0);
-      const raw = tag.headerText.slice(metadata.nameEnd, end).trim();
-      const value = registrationSyntax(raw) ?? raw;
-      const reason = propertySyntaxError(value);
-      if (reason) {
-        diagnostics.push(
-          grammarDiagnostic(
-            "invalid-property-syntax",
-            `Invalid authored property syntax: ${reason}`,
-            recordInfo.entry.name,
-            authoredTagRange(tag, metadata.start, metadata.end),
-            "property",
-          ),
-        );
-      }
-    }
+    diagnostics.push(...authoredPropertySyntaxDiagnostics(tag, recordInfo.entry.name));
   }
   return diagnostics;
 }

@@ -25,6 +25,29 @@ function elementRule(name: string): string | undefined {
   return undefined;
 }
 
+/** Checks a single element term and preserves its authored source range. */
+function elementDiagnostic(
+  tag: AuthoredTag,
+  recordName: string,
+  term: string,
+  start: number,
+): Diagnostic | undefined {
+  const selection = parseElementToken(term.startsWith("!") ? term.slice(1) : term);
+  if (selection?.kind !== "tag") return undefined;
+  const { name } = selection;
+  const rule = elementRule(name);
+  if (!rule) return undefined;
+  return grammarDiagnostic(
+    rule,
+    rule === "obsolete-element"
+      ? `Element "${name}" is obsolete.`
+      : `Element "${name}" isn't a known element or valid custom element name.`,
+    recordName,
+    start === -1 ? tag.span : authoredTagRange(tag, start, start + term.length),
+    "element",
+  );
+}
+
 /** Checks well-formed element names against the web platform's element lists. */
 export function elementNameDiagnostics(tag: AuthoredTag, recordName: string): Diagnostic[] {
   if (tag.canonicalName !== "element" || !enabledAuthoredGrammarTag(tag)) return [];
@@ -34,22 +57,8 @@ export function elementNameDiagnostics(tag: AuthoredTag, recordName: string): Di
     const term = item.trim();
     const start = tag.text.indexOf(term, cursor);
     if (start !== -1) cursor = start + term.length;
-    const selection = parseElementToken(term.startsWith("!") ? term.slice(1) : term);
-    if (selection?.kind !== "tag") continue;
-    const { name } = selection;
-    const rule = elementRule(name);
-    if (!rule) continue;
-    diagnostics.push(
-      grammarDiagnostic(
-        rule,
-        rule === "obsolete-element"
-          ? `Element "${name}" is obsolete.`
-          : `Element "${name}" isn't a known element or valid custom element name.`,
-        recordName,
-        start === -1 ? tag.span : authoredTagRange(tag, start, start + term.length),
-        "element",
-      ),
-    );
+    const diagnostic = elementDiagnostic(tag, recordName, term, start);
+    if (diagnostic) diagnostics.push(diagnostic);
   }
   return diagnostics;
 }
