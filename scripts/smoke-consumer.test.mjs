@@ -262,6 +262,19 @@ function simulatedTar(args, state) {
   return subprocessResult();
 }
 
+function simulatedDeclarations(failure) {
+  if (failure instanceof Error) {
+    return {
+      ...subprocessResult(),
+      stdout: null,
+      stderr: null,
+      status: null,
+      error: failure,
+    };
+  }
+  return failure ? subprocessResult("", "deliberate declaration failure", 1) : subprocessResult();
+}
+
 function simulatedNode(args, cwd, state, failDeclarations) {
   if (args[0] === "exports.mjs") {
     state.exports = args.slice(1);
@@ -274,18 +287,7 @@ function simulatedNode(args, cwd, state, failDeclarations) {
       : subprocessResult(JSON.stringify({ runtime: "passed", lite: "passed" }));
   }
   if (args[0].endsWith("/bin/tsc")) {
-    if (failDeclarations instanceof Error) {
-      return {
-        ...subprocessResult(),
-        stdout: null,
-        stderr: null,
-        status: null,
-        error: failDeclarations,
-      };
-    }
-    return failDeclarations
-      ? subprocessResult("", "deliberate declaration failure", 1)
-      : subprocessResult();
+    return simulatedDeclarations(failDeclarations);
   }
   if (args.includes("--format") || args.includes("--formatter")) return simulatedLint(args, cwd);
   throw new Error(`Unexpected simulated Node command: ${args.join(" ")}`);
