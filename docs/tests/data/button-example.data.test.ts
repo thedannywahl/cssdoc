@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { buildCssApi } from "@cssdoc/markdown";
 import { expect, test } from "vite-plus/test";
 
-import loader from "../../.vitepress/data/button-example.data.ts";
+import loader, { renderButtonExample } from "../../.vitepress/data/button-example.data.ts";
 
 test("the button preview matches the Markdown build output", () => {
   const source = fileURLToPath(new URL("../../../examples/button/button.css", import.meta.url));
@@ -21,4 +21,13 @@ test("the button preview matches the Markdown build output", () => {
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
+});
+
+test("the button preview rejects scenarios without exactly one component", () => {
+  expect(() => renderButtonExample(".undocumented {}")).toThrow(
+    "The button example must contain one record.",
+  );
+  expect(() => renderButtonExample("/** @component a */ .a {} /** @component b */ .b {}")).toThrow(
+    "The button example must contain one record.",
+  );
 });

@@ -3,9 +3,24 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { expect, test, vi } from "vite-plus/test";
 
+import defaultSchema from "../../../packages/config/cssdoc.schema.json?raw";
 import CodeEditor from "../../.vitepress/theme/playground/components/CodeEditor.vue";
+import { presets as defaultPresets } from "../../.vitepress/theme/playground/model/presets.ts";
+import PlaygroundInputsNext from "../../.vitepress/theme/playground/runtime/PlaygroundInputsNext.vue";
 import VersionedPlayground from "../../.vitepress/theme/VersionedPlayground.vue";
 import { siteDocsVersions as docsVersions } from "../../.vitepress/versions/versions.ts";
+
+test("the workspace playground uses default schema and presets when inputs are omitted", () => {
+  const playground = { template: "<div />", props: ["schemaJson", "presets"] };
+  const wrapper = mount(PlaygroundInputsNext, { props: { playground } });
+
+  expect(wrapper.findComponent(playground).props()).toEqual({
+    schemaJson: defaultSchema,
+    presets: defaultPresets,
+  });
+
+  wrapper.unmount();
+});
 
 test("switches the pinned runtime and forwards custom inputs", async () => {
   await Promise.all([

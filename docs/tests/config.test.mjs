@@ -362,6 +362,20 @@ test("Shiki applies diagnostic highlights and grammar production anchors", async
   await expect(markdown.renderAsync("```grammarkdown\nIdentifier : Name\n```")).resolves.toContain(
     'id="production-identifier"',
   );
+  await expect(markdown.renderAsync("```grammarkdown\n   Name\n```")).resolves.not.toContain(
+    'id="production-',
+  );
+  await expect(markdown.renderAsync("```css\n.card {}\n```")).resolves.not.toContain(
+    "cssdoc-example-warning",
+  );
+});
+
+test("the diagnostic transformer accepts examples without Shiki metadata", () => {
+  const options = {};
+
+  config.markdown.codeTransformers[0].preprocess(".card {}", options);
+
+  expect(options.decorations).toBeUndefined();
 });
 
 test("the configured Markdown plugin renders Mermaid fences", async () => {
