@@ -54,6 +54,20 @@ test("reports conflicting legacy and current restriction severities without choo
   expect(unsupportedSetting?.reason).toContain("rules.private-member-orphaned");
 });
 
+test("deduplicates equivalent legacy and current restriction rules", () => {
+  const result = migrateConfigText(
+    '{ "rules": { "private-member-orphaned": "warn", "restricted-member-outside-structure": "warn" } }',
+    migrationOptions,
+  );
+
+  expect(parse(result.content)).toMatchObject({
+    configVersion: 1,
+    rules: { "restricted-member-outside-structure": "warn" },
+  });
+  expect(result.content).not.toContain("private-member-orphaned");
+  expect(result.report.files[0]?.issues).toEqual([]);
+});
+
 test("migrates legacy surface and reference rules to tag-scoped settings", () => {
   const result = migrateConfigText(
     `{
