@@ -405,8 +405,6 @@ function structureRules(): InjectionGrammar["repository"] {
 /**
  * Build the retained, empty legacy at-rule injection. Structure syntax is highlighted only inside
  * doc comments by {@link buildInjectionGrammar}.
- *
- * @deprecated Use {@link buildInjectionGrammar}.
  */
 export function buildAtRuleInjectionGrammar(): InjectionGrammar {
   return {
@@ -445,7 +443,7 @@ export const injectTo: string[] = [
 /** The cssdoc doc-comment injection grammar, shaped as a Shiki `LanguageRegistration`. */
 export const cssdoc: InjectionLanguageRegistration = { ...buildInjectionGrammar(), injectTo };
 
-/** The retained empty legacy at-rule injection. @deprecated Use {@link cssdoc}. */
+/** The retained empty legacy at-rule injection; use {@link cssdoc} for highlighting. */
 export const cssdocAtRules: InjectionLanguageRegistration = {
   ...buildAtRuleInjectionGrammar(),
   injectTo,
