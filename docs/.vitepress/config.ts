@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -6,10 +6,11 @@ import {
   type ThemeInterface,
   type VitepressConfigInterface,
 } from "@viteplus/versions";
-import type { DefaultTheme, UserConfig } from "vitepress";
+import type { ConfigEnv, DefaultTheme, UserConfig } from "vitepress";
 import { banner, type BannerConfig } from "vitepress-plugin-banner";
 import llmstxt from "vitepress-plugin-llms";
 
+import workspace from "../../package.json" with { type: "json" };
 import { siteHead } from "./config/head.ts";
 import { markdown } from "./config/markdown.ts";
 import { writeGuideRedirects } from "./config/redirects.ts";
@@ -20,6 +21,7 @@ import { docsBundleBudget } from "./plugins/bundle-budget/index.ts";
 import { splitLocalSearchIndex } from "./plugins/local-search/index.ts";
 import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme/index.ts";
 import { checkSiteBudget, oversizedPagesWarning, SITE_LIMIT } from "./plugins/site-budget/index.ts";
+import { authoringVersions } from "./versions/authoring.ts";
 import { docsVersionPath } from "./versions/version-registry.ts";
 import { docsVersions } from "./versions/versions-node.ts";
 
@@ -94,22 +96,50 @@ const config: Omit<VitepressConfigInterface, "themeConfig"> & {
 };
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- @viteplus/versions exposes DeepPartialType, which is circular under TypeScript 7; this bridge pins the known config shape. */
-/** VitePress configuration with versioned routes and the plugin's resolved rewrites. */
-const resolvedConfig: UserConfig<DefaultTheme.Config> = (
-  defineVersionedConfig as unknown as (
-    configuration: Omit<VitepressConfigInterface, "themeConfig"> & {
-      versionsConfig: {
-        current: string;
-        latest: string;
-        sources: string;
-        archive: string;
-        versions: Record<string, { label: string }>;
-        versionSwitcher: false;
-      };
-      themeConfig: ThemeInterface & { banner: BannerConfig };
+/**
+ * Resolve development-only authoring metadata before the version plugin creates routes and locales.
+ * Builds use the published registry, including when NODE_ENV or the Vite mode is overridden.
+ */
+export default function resolveSite({ command }: ConfigEnv): UserConfig<DefaultTheme.Config> {
+  // The VitePress alpha CLI passes its options object as command in dev; builds pass "build".
+  const versions = authoringVersions(docsVersions, workspace.version, command !== "build");
+  const preview = versions.next;
+  const localPreview = preview !== undefined && docsVersions.next === undefined;
+  const siteConfig = {
+    ...config,
+    srcExclude: ["README.md", "releases/**", ...(preview ? [] : ["next/**"])],
+    versionsConfig: {
+      ...versionsConfig,
+      versions: localPreview
+        ? {
+            [preview]: {
+              label: versions.versions[preview].label,
+              path: relative(process.cwd(), fileURLToPath(new URL("../next", import.meta.url))),
+            },
+            ...versionsConfig.versions,
+          }
+        : versionsConfig.versions,
     },
-  ) => UserConfig<DefaultTheme.Config>
-)(config);
+    vite: {
+      ...config.vite,
+      // Use the same effective registry for the preview banner and workspace playground in the client.
+      define: { cssdocSiteVersions: JSON.stringify(versions) },
+    },
+  };
+  return (
+    defineVersionedConfig as unknown as (
+      configuration: Omit<VitepressConfigInterface, "themeConfig"> & {
+        versionsConfig: {
+          current: string;
+          latest: string;
+          sources: string;
+          archive: string;
+          versions: Record<string, { label: string }>;
+          versionSwitcher: false;
+        };
+        themeConfig: ThemeInterface & { banner: BannerConfig };
+      },
+    ) => UserConfig<DefaultTheme.Config>
+  )(siteConfig);
+}
 /* oxlint-enable typescript/no-unsafe-type-assertion */
-
-export default resolvedConfig;

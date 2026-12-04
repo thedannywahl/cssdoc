@@ -36,3 +36,16 @@ test("renders optional accessibility and examples and forwards the entry to chil
     assignedValues,
   );
 });
+
+test("renders structured workspace examples alongside historical string examples", () => {
+  const [entry] = parseCssDocs(`/** @component button
+ * @example docs - **Workspace example**
+ */ .button {}`);
+  if (entry === undefined) throw new Error("Expected a button entry");
+  const wrapper = mount(PlaygroundEntryFacets, {
+    props: { entry, assignedValues: {} },
+    global: { stubs: { PlaygroundMembers: true, PlaygroundProperties: true } },
+  });
+
+  expect(wrapper.get(".pg__example strong").text()).toBe("Workspace example");
+});

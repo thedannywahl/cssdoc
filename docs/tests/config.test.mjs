@@ -2,11 +2,12 @@ import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { MarkdownExit } from "markdown-exit";
 import { expect, test, vi } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
 
-import config from "../.vitepress/config.ts";
+import resolveSite from "../.vitepress/config.ts";
+
+const config = resolveSite({ command: "build", mode: "production" });
 
 const headFor = (page) =>
   config.transformHead({
@@ -107,7 +108,8 @@ test("an active preview uses the next route", async () => {
     };
   });
   try {
-    const { default: preview } = await import("../.vitepress/config.ts");
+    const { default: resolveConfig } = await import("../.vitepress/config.ts");
+    const preview = resolveConfig({ command: "build", mode: "production" });
 
     expect(preview.rewrites("docs/next/playground.md")).toBe("next/playground.md");
     expect(preview.themeConfig.versioning.versions).toContain("next");
@@ -362,8 +364,8 @@ test("Shiki applies diagnostic highlights and grammar production anchors", async
   );
 });
 
-test("the configured Markdown plugin renders Mermaid fences", () => {
-  const markdown = new MarkdownExit();
+test("the configured Markdown plugin renders Mermaid fences", async () => {
+  const markdown = await createMarkdownRenderer(process.cwd());
   config.markdown.config(markdown);
 
   expect(markdown.render("```mermaid\nflowchart LR\n A --> B\n```")).toContain("vitepress-mermaid");
@@ -396,7 +398,8 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
   });
 
   try {
-    const { default: frozen } = await import("../.vitepress/config.ts");
+    const { default: resolveConfig } = await import("../.vitepress/config.ts");
+    const frozen = resolveConfig({ command: "build", mode: "production" });
     const [group] = frozen.locales["1.0.0"].themeConfig.sidebar["1.0.0"];
 
     expect(group.base).toBe("/1.0.0/");
@@ -420,9 +423,11 @@ test("the site rejects an archive missing from the registry", async () => {
     },
   }));
   try {
-    await expect(import("../.vitepress/config.ts")).rejects.toThrow(
-      "Unregistered documentation archive:",
-    );
+    await expect(
+      import("../.vitepress/config.ts").then(({ default: resolveConfig }) =>
+        resolveConfig({ command: "build", mode: "production" }),
+      ),
+    ).rejects.toThrow("Unregistered documentation archive:");
   } finally {
     vi.doUnmock("../.vitepress/versions/versions-node.ts");
     vi.resetModules();
@@ -459,7 +464,8 @@ test("each frozen line restores its navigation snapshot unchanged", async () => 
     { text: "API reference", link: "/reference/" },
   ];
   try {
-    const { default: site } = await import("../.vitepress/config.ts");
+    const { default: resolveConfig } = await import("../.vitepress/config.ts");
+    const site = resolveConfig({ command: "build", mode: "production" });
 
     expect(site.locales["0.18"].themeConfig.nav).toEqual(prefixed("0.18", archived));
     expect(site.locales["0.19"].themeConfig.nav).toEqual(prefixed("0.19", archived));
@@ -482,9 +488,11 @@ test("an archive without a navigation snapshot fails the build", async () => {
     };
   });
   try {
-    await expect(import("../.vitepress/config.ts")).rejects.toThrow(
-      "Missing frozen navigation for 0.19",
-    );
+    await expect(
+      import("../.vitepress/config.ts").then(({ default: resolveConfig }) =>
+        resolveConfig({ command: "build", mode: "production" }),
+      ),
+    ).rejects.toThrow("Missing frozen navigation for 0.19");
   } finally {
     vi.doUnmock("node:fs");
     vi.resetModules();
@@ -506,7 +514,11 @@ test("a missing modern navigation snapshot fails instead of falling back to lega
     };
   });
   try {
-    await expect(import("../.vitepress/config.ts")).rejects.toThrow("Missing modern snapshot");
+    await expect(
+      import("../.vitepress/config.ts").then(({ default: resolveConfig }) =>
+        resolveConfig({ command: "build", mode: "production" }),
+      ),
+    ).rejects.toThrow("Missing modern snapshot");
   } finally {
     vi.doUnmock("node:fs");
     vi.resetModules();

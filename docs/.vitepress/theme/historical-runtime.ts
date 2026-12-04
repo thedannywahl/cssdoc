@@ -46,8 +46,11 @@ export type HistoricalEntry = Pick<
   | "slots"
   | "cssPropertiesDeclared"
   | "cssPropertiesConsumed"
-  | "examples"
-> & { releaseStage?: string };
+> & {
+  releaseStage?: string;
+  /** Historical releases use strings; the workspace model carries example text and prose metadata. */
+  examples: Array<string | { text: string }>;
+};
 
 /** Release-specific functions used by the historical playground. */
 export interface HistoricalRuntime {

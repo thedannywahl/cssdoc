@@ -1,5 +1,6 @@
 import { MarkdownExit } from "markdown-exit";
 import { expect, test } from "vite-plus/test";
+import { createMarkdownRenderer } from "vitepress";
 
 import { mermaidPlugin } from "../../../.vitepress/plugins/mermaid/index.js";
 
@@ -18,9 +19,10 @@ test("turns Mermaid fences into encoded components and preserves other code fenc
   );
 });
 
-test("leaves a renderer without a fence rule unchanged", () => {
-  const renderer = { rules: {} };
-  mermaidPlugin({ renderer });
+test("leaves a renderer without a fence rule unchanged", async () => {
+  const markdown = await createMarkdownRenderer(process.cwd());
+  delete markdown.renderer.rules.fence;
+  mermaidPlugin(markdown);
 
-  expect(renderer.rules).toEqual({});
+  expect(markdown.renderer.rules.fence).toBeUndefined();
 });

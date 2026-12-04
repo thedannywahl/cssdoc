@@ -6,8 +6,8 @@ when run manually.
 
 ## Layout
 
-- `next/` contains the authored documentation and workspace API output. It appears on the site only
-  while a preview is active.
+- `next/` contains the authored documentation and workspace API output. It appears in local dev before the first preview is published, and on the built site only
+  while a published preview is active.
   - `guide/` groups task-oriented pages under `write/`, `publish/`, and `setup/`.
   - `reference/` groups authoring, project behavior, and specification references.
   - `api/` contains the package directory, an old highlighting-route redirect, and generated `packages/` API. TypeDoc
@@ -109,10 +109,17 @@ The 1.0 rewrite covers 16 task guides and focused authoring/project/specificatio
 exercise configuration schemas, first-run parsing, single-source/project Markdown builds, and
 HTML/JSON/digest/generator output. Preserve old page anchors when splitting topics.
 
-When no preview is registered yet, the ordinary site build intentionally omits `next/`. Check the
-preview using an isolated copy prepared with the release tooling; don't manually promote the
-registry or rewrite historical snapshots just to preview content. Registry availability of beta
-install commands remains a publication-time check; local tests use built workspace packages.
+Run `vpr docs:dev` (or `vp run docs:dev`) and open `/next/` to author an unpublished first preview.
+The dev server adds a local preview to its in-memory version metadata, using the workspace package
+version and a `(local)` switcher label. Guides, generated API, reference pages, and the workspace
+playground are available immediately. An already registered preview keeps its published metadata.
+The stable docs remain available at `/`.
+
+This dev-only overlay does not edit `versions.jsonc`, freeze a release, or publish packages/schemas.
+The ordinary site build intentionally omits `next/` until release tooling registers a preview. Do
+not manually promote the registry or rewrite historical snapshots to author content. Registry
+availability of beta install commands remains a publication-time check; local tests use built
+workspace packages.
 
 The local-search build adapter splits large serialized indexes into separate data chunks and
 reconstructs the exact original string before MiniSearch loads it. It preserves every indexed page,

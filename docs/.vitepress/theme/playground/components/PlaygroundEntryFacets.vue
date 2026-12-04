@@ -28,7 +28,7 @@ defineProps<{
       v-for="(example, index) in entry.examples"
       :key="index"
       class="pg__example"
-      v-html="block(example)"
+      v-html="block(typeof example === 'string' ? example : example.text)"
     ></div>
   </section>
 </template>
