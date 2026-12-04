@@ -13,6 +13,27 @@ doc-comment syntax.
 You can write these comments in a plain `.css` file or in CSS embedded in a host file — a tagged
 template, a `<style>` block, or a Markdown fence. See [Embedded CSS](/guide/write/embedded-css).
 
+## Tag semantics
+
+Tags generally follow the same semantic structure regardless of the tag type, in an effort to keep it easy
+for authors to use:
+
+```text
+@<tagname> [arguments] [{params}] [- prose]
+```
+
+Individual tags carry rules about what arguments they support and which params are available as well as whether prose is required or not.
+
+```css
+/**
+ * @component button
+ * @element button, a - Links can look like buttons.
+ * @modifier .button--quiet - The secondary button style, after a primary button.
+ * @part .glyph {@as icon} - the painted glyph inside the button.
+ * @remarks todo {@private} - This still needs an accessibility check.
+ */
+```
+
 ## Tag index
 
 | Look up                                                                 | Tags and topics                                                                |
@@ -72,11 +93,7 @@ vocabulary. Remarks such as `@remarks todo` can be used on any record. Surface t
 | `@remarks todo - <text>`                 | A private to-do by default; `/* @todo … */` is also recognized.                                                                                             |
 
 Use `-` or `—` before prose, even when the tag has no subject. Metadata belongs before the
-divider; text after it is prose. The migrator recognizes older `@summary`, `@usage`, and related
-forms and reports ambiguous conversions for review. It converts `@usage` to `@remarks usage - ...`,
-legacy `@a11y` and
-`@accessibility` blocks to `@remarks a11y - ...`, `@compat` to `@remarks compat - ...`, and `@see`
-to `@remarks see - ...`.
+divider; text after it is prose.
 
 Full core interprets prose as Markdown by default. Configure `plain` or `auto` when needed; the
 lite parser always uses plain prose. Backticked code protects literal inline syntax.
@@ -174,9 +191,8 @@ disagree with authored metadata. A bare `{@inherits}` means `true`.
 The repeatable `@token` tag annotates the auto-derived "Tokens consumed" list: cssdoc collects every
 `var(--*)` a record references, and `@token --x — <desc>` attaches prose to a matching token. A comma-
 separated list shares one description. A named token without a matching `var()` reference is diagnosed
-and doesn't add a token to the list. Use unqualified `@token — <desc>` for general guidance. The
-migrator converts the former `@tokens` spelling to `@token`. Emitters resolve each token's type and
-value separately — see the markdown emitter's `resolveToken` hook.
+and doesn't add a token to the list. Use unqualified `@token — <desc>` for general guidance. Emitters
+resolve each token's type and value separately — see the markdown emitter's `resolveToken` hook.
 
 ## Allowed HTML elements
 
@@ -196,8 +212,7 @@ See [ElementTag](/reference/specification/grammar#production-elementtag) for the
 
 Use repeatable `@member` tags on a parent to declare members. A comma-separated list shares the
 same restriction. `{@restricted}` marks the relationship as usable only inside that
-parent; it doesn't hide the member or its documentation. The source migrator converts valid legacy
-`@members` lists to a comma-separated `@member` tag. A child can declare the same relationship with
+parent; it doesn't hide the member or its documentation. A child can declare the same relationship with
 `@memberOf <parent> {@restricted}`. Both tags accept record references, including dotted names and
 kind or source qualifiers, followed by optional prose after a divider.
 See [family membership](/reference/authoring/selectors-and-structure#declaring-family-membership-with-memberof)
@@ -275,9 +290,6 @@ Use repeatable `@annotation` blocks to define named or numbered explanations. `@
 the record, and a prose-bearing `@ref` also defines it:
 
 <<< ../../../../examples/documentation/reference-authoring-doc-comment-tags/annotations-and-refs.css{css}
-
-The source migrator reports legacy `@annotations` legends for review. Convert each row to an
-`@annotation ID - text` block, then check its references and any conflicting definitions.
 
 A `/* @ref ID */` comment on a member rule cites the annotation at that location. An inline
 reference can also define its explanation:
