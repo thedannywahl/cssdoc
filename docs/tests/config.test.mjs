@@ -31,6 +31,7 @@ test("the docs build checks dead links", () => {
 
 test("the completed build enforces the site budget and reports large pages", async () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-site-config-"));
+  const largeOutDir = mkdtempSync(join(tmpdir(), "cssdoc-site-budget-"));
   const logger = { info: vi.fn(), warn: vi.fn() };
   try {
     const page = join(outDir, "index.html");
@@ -39,11 +40,14 @@ test("the completed build enforces the site budget and reports large pages", asy
 
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("60000-byte guideline"));
 
-    truncateSync(page, 200_000_001);
+    const largePage = join(largeOutDir, "index.html");
+    writeFileSync(largePage, "");
+    truncateSync(largePage, 200_000_001);
 
-    await expect(config.buildEnd({ outDir, logger })).rejects.toThrow("budget");
+    await expect(config.buildEnd({ outDir: largeOutDir, logger })).rejects.toThrow("budget");
   } finally {
     rmSync(outDir, { recursive: true, force: true });
+    rmSync(largeOutDir, { recursive: true, force: true });
   }
 });
 
@@ -72,7 +76,7 @@ test("the site head includes each light and dark favicon variant", () => {
   });
 });
 
-test("current docs use their own tree while preview is inactive", () => {
+test("current docs use their own tree", () => {
   expect(config.rewrites("docs/current/guide/playground.md")).toBe("0.20/guide/playground.md");
   expect(config.rewrites("docs/current/reference/@cssdoc/core/functions/parseCssDocs.md")).toBe(
     "0.20/reference/@cssdoc/core/functions/parseCssDocs.md",
@@ -80,10 +84,27 @@ test("current docs use their own tree while preview is inactive", () => {
   expect(config.themeConfig.versioning.routes["0.20"]).toContain(
     "0.20/reference/@cssdoc/core/functions/parseCssDocs.md",
   );
-  expect(config.srcExclude).toContain("next/**");
-  expect(config.themeConfig.versioning.versions).not.toContain("next");
   expect(config.srcExclude).toContain("releases/**");
   expect(config.srcExclude).toContain("README.md");
+});
+
+test("inactive preview is excluded from the build", async () => {
+  vi.resetModules();
+  vi.doMock(import("../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
+    const { docsVersions } = await importOriginal();
+    const { next: _next, ...versions } = docsVersions.versions;
+    return { docsVersions: { latest: docsVersions.latest, versions } };
+  });
+  try {
+    const { default: resolveConfig } = await import("../.vitepress/config.ts");
+    const stable = resolveConfig({ command: "build", mode: "production" });
+
+    expect(stable.srcExclude).toContain("next/**");
+    expect(stable.themeConfig.versioning.versions).not.toContain("next");
+  } finally {
+    vi.doUnmock("../.vitepress/versions/versions-node.ts");
+    vi.resetModules();
+  }
 });
 
 test("version locales don't advertise separate languages", () => {

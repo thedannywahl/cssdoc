@@ -72,6 +72,7 @@ test("publishes release schemas, preview schemas, and latest-stable aliases", ()
 test("removes next aliases after promotion without removing exact release schemas", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-schema-promotion-"));
   const { next } = docsVersions;
+  const preview = docsVersions.versions.next;
   try {
     publishSchemas(directory);
     mkdirSync(join(directory, "schemas/next"), { recursive: true });
@@ -79,6 +80,7 @@ test("removes next aliases after promotion without removing exact release schema
       writeFileSync(join(directory, "schemas/next", `${name}.schema.json`), "{}\n");
     }
     delete docsVersions.next;
+    delete docsVersions.versions.next;
     publishSchemas(directory);
     for (const name of ["cssdoc", "model"]) {
       expect(existsSync(join(directory, "schemas/next", `${name}.schema.json`))).toBe(false);
@@ -87,6 +89,8 @@ test("removes next aliases after promotion without removing exact release schema
   } finally {
     if (next === undefined) delete docsVersions.next;
     else docsVersions.next = next;
+    if (preview === undefined) delete docsVersions.versions.next;
+    else docsVersions.versions.next = preview;
     rmSync(directory, { recursive: true, force: true });
   }
 });
@@ -183,6 +187,11 @@ test("publishes registered schemas when the releases directory is absent", async
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-schemas-no-releases-"));
   const releases = fileURLToPath(new URL("../../releases", import.meta.url));
   vi.resetModules();
+  vi.doMock(import("../../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
+    const { docsVersions: versions } = await importOriginal();
+    const { next: _next, ...stable } = versions.versions;
+    return { docsVersions: { latest: versions.latest, versions: stable } };
+  });
   vi.doMock(import("node:fs"), async (importOriginal) => {
     const original = await importOriginal();
     return {
@@ -200,6 +209,7 @@ test("publishes registered schemas when the releases directory is absent", async
     expect(existsSync(join(directory, "schemas/0.20.1/model.schema.json"))).toBe(true);
   } finally {
     vi.doUnmock("node:fs");
+    vi.doUnmock("../../.vitepress/versions/versions-node.ts");
     vi.resetModules();
     rmSync(directory, { recursive: true, force: true });
   }

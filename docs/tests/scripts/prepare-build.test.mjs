@@ -14,6 +14,7 @@ vi.mock(import("node:child_process"), () => ({ execFileSync: vi.fn() }));
 test("generates preview API only when a preview is active", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-prepare-build-"));
   const { next } = docsVersions;
+  const preview = docsVersions.versions.next;
   try {
     docsVersions.next = "1.0.0";
     prepareBuild(directory);
@@ -27,6 +28,7 @@ test("generates preview API only when a preview is active", () => {
 
     vi.mocked(execFileSync).mockClear();
     delete docsVersions.next;
+    delete docsVersions.versions.next;
     prepareBuild(directory);
 
     expect(execFileSync).not.toHaveBeenCalled();
@@ -35,6 +37,8 @@ test("generates preview API only when a preview is active", () => {
   } finally {
     if (next === undefined) delete docsVersions.next;
     else docsVersions.next = next;
+    if (preview === undefined) delete docsVersions.versions.next;
+    else docsVersions.versions.next = preview;
     rmSync(directory, { recursive: true, force: true });
   }
 });

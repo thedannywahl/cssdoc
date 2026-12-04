@@ -13,6 +13,10 @@ vi.mock(import("@viteplus/versions/components/version-switcher.component.vue"), 
   default: {},
 }));
 
+vi.mock(import("../../../.vitepress/versions/versions.ts"), () => ({
+  siteDocsVersions: { latest: "0.20", versions: { "0.20": { release: "0.20.1", label: "0.20" } } },
+}));
+
 vi.mock(import("vitepress"), async (importOriginal) => ({
   ...(await importOriginal()),
   dataSymbol: Symbol("vitepress-data"),

@@ -1,9 +1,7 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import workspace from "../../../package.json" with { type: "json" };
-import resolveSite from "../../.vitepress/config.ts";
 import { authoringVersions } from "../../.vitepress/versions/authoring.ts";
-import { docsVersions } from "../../.vitepress/versions/versions-node.ts";
 
 const { version } = workspace;
 
@@ -14,6 +12,7 @@ const published = {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.doUnmock("../../.vitepress/versions/versions-node.ts");
   vi.resetModules();
 });
 
@@ -49,6 +48,13 @@ test("the local overlay refuses to replace an existing published key", () => {
 });
 
 test("dev serves next with matching browser metadata and builds retain published versions", async () => {
+  vi.doMock(import("../../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
+    const { docsVersions } = await importOriginal();
+    const { next: _next, ...versions } = docsVersions.versions;
+    return { docsVersions: { latest: docsVersions.latest, versions } };
+  });
+  const { default: resolveSite } = await import("../../.vitepress/config.ts");
+  const { docsVersions } = await import("../../.vitepress/versions/versions-node.ts");
   const before = structuredClone(docsVersions);
   const dev = resolveSite({ command: "serve", mode: "development" });
   const client = JSON.parse(String(dev.vite?.define?.cssdocSiteVersions));
