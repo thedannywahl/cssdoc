@@ -1,7 +1,9 @@
 import { parseCssDocs } from "@cssdoc/core";
+import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { migrateCssDocDirectivesText } from "../../src/migrate.ts";
+import { inspectLegacyExampleSyntax } from "../../src/migration/examples.ts";
 
 test("migrates a BOM-prefixed first comment without shifting edits", () => {
   const source = "\uFEFF/** @component card\n * @example labels=[docs]\n * Example.\n */\n.card {}";
@@ -14,6 +16,24 @@ test("migrates a BOM-prefixed first comment without shifting edits", () => {
   expect(result.content).toContain("@example docs -");
   expect(parseCssDocs(result.content)[0]?.examples[0].labels).toEqual(["docs"]);
 });
+
+test.each(["labels=[docs]", "unlabeled prose"])(
+  "reports an example whose indexed header no longer matches the source",
+  (argument) => {
+    const source = `/** @component card\n * @example ${argument}\n */\n.card {}`;
+    const index = createIndex(source);
+    const tag = index.records[0]?.authoredDocTags?.find((item) => item.name === "example");
+    if (!tag) throw new Error("Expected an indexed example");
+    if (argument.startsWith("labels=")) tag.headerText = "@example different";
+    else tag.name = "renamed";
+    const result = inspectLegacyExampleSyntax(source, index);
+
+    expect(result.edits).toEqual([]);
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({ code: "unsupported-legacy-syntax" }),
+    );
+  },
+);
 
 test("migrates recognized legacy example labels without changing their meaning or body", () => {
   const source = [
