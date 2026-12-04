@@ -16,6 +16,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     outputs:
       prerelease: ${{ steps.release.outputs.prerelease }}
     steps:
@@ -74,6 +75,7 @@ jobs:
   publish-extension:
     needs: publish
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
@@ -132,6 +134,7 @@ jobs:
   package-zed:
     needs: publish
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
@@ -163,6 +166,7 @@ jobs:
     if: ${{ vars.ZED_REGISTRY_UPDATE_ENABLED == 'true' && !contains(github.ref_name, '-') }}
     needs: package-zed
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     concurrency:
       group: zed-registry-update
       cancel-in-progress: false
