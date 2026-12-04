@@ -48,5 +48,8 @@
     "vite-plus": "catalog:",
     "vitepress": "catalog:docs",
     "vue": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

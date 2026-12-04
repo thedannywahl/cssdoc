@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,6 +30,31 @@ import { createRootFixture, isObject, parseLintOutput } from "./toolchain-fixtur
 vi.setConfig({ testTimeout: 30_000 });
 
 afterAll(() => vi.resetConfig());
+
+test("published packages declare the root Node.js requirement", () => {
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const rootManifest: unknown = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  if (!isObject(rootManifest) || !isObject(rootManifest.engines)) {
+    throw new TypeError("Root package needs engines");
+  }
+  const manifests = globSync(
+    [
+      "packages/*/package.json",
+      "emitters/*/package.json",
+      "generators/*/package.json",
+      "plugins/*/package.json",
+      "syntaxes/*/*/package.json",
+      "servers/*/package.json",
+    ],
+    { cwd: root },
+  );
+  for (const path of manifests) {
+    const manifest: unknown = JSON.parse(readFileSync(join(root, path), "utf8"));
+    if (!isObject(manifest)) throw new TypeError(`Invalid package manifest: ${path}`);
+    if (manifest.private === true) continue;
+    expect([path, manifest.engines]).toEqual([path, { node: rootManifest.engines.node }]);
+  }
+});
 
 test("root lint fixtures use a gitignored temporary directory", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
