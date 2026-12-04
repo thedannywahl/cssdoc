@@ -29,7 +29,9 @@ function renderResolvedTokens(
   const rows = consumed.map((token) => {
     const info = resolve(token.name);
     const row = [code(token.name), code(info?.syntax), code(info?.value)];
-    if (hasDescriptions) row.push(proseCell(entry, token.description, references));
+    if (hasDescriptions) {
+      row.push(proseCell(entry, token.description, references, token.inheritedDescription ?? null));
+    }
     return row;
   });
   lines.push(...table(headers, rows));
@@ -44,7 +46,7 @@ function renderTokenBullets(
 ): void {
   for (const token of consumed) {
     const description = token.description
-      ? ` — ${linkedDescription(entry, token.description, references)}`
+      ? ` — ${linkedDescription(entry, token.description, references, token.inheritedDescription ?? null)}`
       : "";
     lines.push(`- ${code(token.name)}${description}`);
   }

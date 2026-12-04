@@ -1,8 +1,10 @@
-import { parseReference } from "@cssdoc/core";
+import type { CssDocEntry } from "@cssdoc/core";
 import {
   resolveInheritanceGraph,
+  resolveMembershipGraph,
   type CssDocIndex,
   type InheritanceResolution,
+  type MembershipResolution,
   type RecordInfo,
   type ReferenceLookup,
 } from "@cssdoc/index";
@@ -17,10 +19,8 @@ export interface RecordModelContext {
   referenceLookup: ReferenceLookup;
   effectLookup?: ReferenceLookup;
   inheritance: ReadonlyMap<RecordInfo, InheritanceResolution>;
-  membership: {
-    conflicts: "unresolved" | "prefer-child" | "prefer-unique-parent";
-    reciprocity: "infer" | "require";
-  };
+  membershipGraph: ReadonlyMap<RecordInfo, MembershipResolution>;
+  membershipByEntry: ReadonlyMap<CssDocEntry, MembershipResolution>;
   releaseStages: ReadonlySet<string>;
   naming?: ResolvedNaming;
   structureIgnore: readonly string[];
@@ -28,7 +28,6 @@ export interface RecordModelContext {
   nameKinds: Map<string, Set<string>>;
   siblingNameCounts: Map<string, number>;
   siblingNameKinds: Map<string, Set<string>>;
-  siblingMemberClaims: Map<string, RecordInfo[]>;
   siblingByClassName: Map<string, Set<string>>;
   siblingClasses: Set<string>;
   siblingNames: Set<string>;
@@ -42,21 +41,24 @@ function addKind(map: Map<string, Set<string>>, name: string, kind: string): voi
   map.set(name, kinds);
 }
 
-/** Groups parent claims by their parsed target name. */
-function addMemberClaims(map: Map<string, RecordInfo[]>, info: RecordInfo): void {
-  for (const declaration of info.entry.memberDeclarations ?? []) {
-    const parsed = parseReference(declaration.name);
-    if (!parsed.ok) continue;
-    const { name } = parsed.reference;
-    const claims = map.get(name) ?? [];
-    claims.push(info);
-    map.set(name, claims);
+function membershipByEntry(
+  graph: ReadonlyMap<RecordInfo, MembershipResolution>,
+): Map<CssDocEntry, MembershipResolution> {
+  const result = new Map<CssDocEntry, MembershipResolution>();
+  for (const [record, resolution] of graph) {
+    const previous = result.get(record.entry);
+    result.set(
+      record.entry,
+      previous
+        ? {
+            status: "unresolved",
+            reason: "incomplete",
+            claims: [...previous.claims, ...resolution.claims],
+          }
+        : resolution,
+    );
   }
-}
-
-/** Resolves membership policy values for record model diagnostics. */
-function resolvedMembership(options: RuleOptions | undefined): RecordModelContext["membership"] {
-  return resolveRuleOptions(options).membership;
+  return result;
 }
 
 /** Builds cross-record lookup data for model diagnostics. */
@@ -77,23 +79,23 @@ export function recordModelContext(
   }
   const siblingNameCounts = new Map<string, number>();
   const siblingNameKinds = new Map<string, Set<string>>();
-  const siblingMemberClaims = new Map<string, RecordInfo[]>();
   const siblingByClassName = new Map<string, Set<string>>();
   for (const info of siblingIndex.records) {
     siblingNameCounts.set(info.entry.name, (siblingNameCounts.get(info.entry.name) ?? 0) + 1);
     addKind(siblingNameKinds, info.entry.name, info.entry.kind);
     addKind(siblingByClassName, info.entry.className, info.entry.kind);
-    addMemberClaims(siblingMemberClaims, info);
   }
   const ruleOptions = resolveRuleOptions(options);
   const lookup = referenceLookup ?? {
     workspace: { complete: true, sources: [{ index: siblingIndex }] },
   };
+  const membershipGraph = resolveMembershipGraph(lookup, ruleOptions.membership);
   return {
     siblingIndex,
     referenceLookup: lookup,
     inheritance: resolveInheritanceGraph(lookup, index.records),
-    membership: resolvedMembership(options),
+    membershipGraph,
+    membershipByEntry: membershipByEntry(membershipGraph),
     releaseStages: index.releaseStages,
     naming,
     structureIgnore,
@@ -101,7 +103,6 @@ export function recordModelContext(
     nameKinds,
     siblingNameCounts,
     siblingNameKinds,
-    siblingMemberClaims,
     siblingByClassName,
     siblingClasses: new Set(siblingIndex.records.map((r) => stripDot(r.entry.className))),
     siblingNames: new Set(

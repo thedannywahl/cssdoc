@@ -4,6 +4,90 @@ import { expect, test } from "vite-plus/test";
 import { createIndex, projectPublicSnapshot, resolveEntryProseLinks } from "../src/index.ts";
 import { projectPublicModel } from "../src/public-model.ts";
 
+test("reconciles membership for closed public snapshots", () => {
+  const entries = parseCssDocs(`/** @component parent
+ * @member child {@restricted}
+ */ .parent {}
+/** @component child */ .child {}
+/** @component parent.item */ .parent-item {}`);
+  const projected = projectPublicSnapshot(entries);
+  expect(projected.find((entry) => entry.name === "child")?.membership).toMatchObject({
+    status: "resolved",
+    parent: { name: "parent" },
+    restricted: true,
+    implied: false,
+  });
+  expect(projected.find((entry) => entry.name === "parent.item")?.membership).toMatchObject({
+    status: "resolved",
+    parent: { name: "parent" },
+    implied: true,
+  });
+  expect(
+    projectPublicSnapshot(entries, { includePrivate: true }).find((entry) => entry.name === "child")
+      ?.membership,
+  ).toMatchObject({ status: "resolved", restricted: true });
+});
+
+test("reconciles missing outcomes in mixed snapshots without changing selected edges", () => {
+  const entries = parseCssDocs(`/** @component parent
+ * @member child
+ */ .parent {}
+/** @component child */ .child {}
+/** @component selected */ .selected {}`);
+  entries[2].membership = { status: "unresolved", reason: "conflict" };
+  const projected = projectPublicSnapshot(entries, { includePrivate: true });
+  expect(projected[1].membership).toMatchObject({
+    status: "resolved",
+    parent: { name: "parent" },
+  });
+  expect(projected[2].membership).toEqual({ status: "unresolved", reason: "conflict" });
+});
+
+test("uses each entry's supplied membership scope", () => {
+  const first = createIndex(`/** @component first
+ * @member one
+ */ .first {}
+/** @component one */ .one {}`);
+  const second = createIndex(`/** @component second
+ * @member two
+ */ .second {}
+/** @component two */ .two {}`);
+  const firstScope = { complete: true, sources: [{ index: first }] };
+  const secondScope = { complete: true, sources: [{ index: second }] };
+  const projected = projectPublicSnapshot([...first.entries, ...second.entries], {
+    includePrivate: true,
+    lookupFor: ({ entry }) => ({
+      workspace: first.entries.includes(entry) ? firstScope : secondScope,
+    }),
+  });
+  expect(projected.find((entry) => entry.name === "one")?.membership).toMatchObject({
+    status: "resolved",
+    parent: { name: "first" },
+  });
+  expect(projected.find((entry) => entry.name === "two")?.membership).toMatchObject({
+    status: "resolved",
+    parent: { name: "second" },
+  });
+});
+
+test("projects resolved parent identity only when its kind and source are public", () => {
+  const [child, utility] = parseCssDocs(`/** @component child */ .child {}
+/** @utility parent */ .parent {}`);
+  child.membership = {
+    status: "resolved",
+    parent: { name: "parent", kind: "component" },
+    restricted: false,
+    implied: false,
+    reciprocal: false,
+    missingReciprocity: false,
+    conflict: false,
+    restrictionMismatch: false,
+  };
+  expect(projectPublicSnapshot([child, utility])[0].membership).toBeUndefined();
+  child.membership.parent.kind = "utility";
+  expect(projectPublicSnapshot([child, utility])[0].membership?.status).toBe("resolved");
+});
+
 test("redacts private deprecation replacement identities without dropping guidance", () => {
   const entries = parseCssDocs(`/** @component card
  * @deprecated secret - Choose a supported card.
@@ -312,6 +396,86 @@ test("projects transitive single-value fields in their original file scope", () 
     inheritedFrom: undefined,
     inheritedFromFile: undefined,
   });
+});
+
+test("projects inherited surface descriptions in their original source scope", () => {
+  const [base, child] = parseCssDocs(
+    "/** @component base */ .base {} /** @component child */ .child {}",
+    { deferInheritance: true },
+  );
+  const original = {
+    ...base,
+    source: { file: "base.css" },
+    slots: [{ name: "label", description: "See {@link secret | detail}." }],
+  };
+  const inherited = mergeInheritedEntry(
+    { ...child, slots: [{ name: "label" }] },
+    original,
+    new CssDocConfiguration(),
+  );
+  const secret = createIndex("/** @component secret {@private} */ .secret {}");
+  const contexts: Array<string | undefined> = [];
+  const [projected] = projectPublicModel([inherited], {
+    lookupFor: ({ inheritedFromFile }) => {
+      contexts.push(inheritedFromFile);
+      return { workspace: { complete: true, sources: [{ index: secret }] } };
+    },
+  });
+  expect(projected.slots[0].description).toBe("See detail.");
+  expect(projected.slots[0].inheritedDescription).toBeUndefined();
+  expect(contexts).toContain("base.css");
+});
+
+test("projects identical local and inherited surface prose using each author's mode", () => {
+  const markdown = new CssDocConfiguration();
+  const plain = new CssDocConfiguration();
+  plain.setProseSettings({ tags: { slot: "plain" } });
+  const text = "`{@link secret | detail}`";
+  const [base] = parseCssDocs(`/** @component base\n * @slot inherited - ${text}\n */ .base {}`, {
+    configuration: markdown,
+  });
+  const [child] = parseCssDocs(
+    `/** @component child\n * @slot inherited\n * @slot local - ${text}\n */ .child {}`,
+    { configuration: plain },
+  );
+  const inherited = mergeInheritedEntry(child, base, markdown);
+  const lookup = createIndex("/** @component secret {@private} */ .secret {}");
+  const [projected] = projectPublicModel([inherited], {
+    lookupFor: () => ({ workspace: { complete: true, sources: [{ index: lookup }] } }),
+  });
+  expect(projected.slots.find((slot) => slot.name === "inherited")?.description).toBe(text);
+  expect(projected.slots.find((slot) => slot.name === "local")?.description).toBe("`detail`");
+});
+
+test("public snapshots remove inherited surface prose from internal records", () => {
+  const entries = parseCssDocs(`/** @component base {@private}
+ * @part .label - Secret label.
+ */ .base {}
+.base .label {}
+/** @component child
+ * @extends base
+ * @part .label
+ */ .child {}
+.child .label {}`);
+  const projected = projectPublicSnapshot(entries);
+  expect(projected.find((entry) => entry.name === "child")?.parts[0]?.description).toBeUndefined();
+  expect(JSON.stringify(projected)).not.toContain("Secret label");
+});
+
+test("redacts unavailable inherited surface and prose origins from public snapshots", () => {
+  const [base, child] = parseCssDocs(`/** @component hidden-origin
+ * @slot label - Public label.
+ */ .hidden-origin {}
+/** @component child
+ * @slot label
+ */ .child {}`);
+  const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration(), "ui");
+  const [projected] = projectPublicSnapshot([inherited]);
+  expect(projected.slots[0].description).toBe("Public label.");
+  expect(projected.slots[0].inheritedDescription).toBeUndefined();
+  expect(projected.prose?.find((body) => body.tag === "slot")?.inheritedFrom).toBeUndefined();
+  expect(JSON.stringify(projected)).not.toContain("hidden-origin");
+  expect(JSON.stringify(projected)).not.toContain('"providerId":"ui"');
 });
 
 test("retains example privacy, labels, and original scope through multiple inheritance levels", () => {

@@ -26,6 +26,53 @@ import { loadProjectInputs } from "../../src/project/inputs.ts";
 import { createProjectLoader, loadProject } from "../../src/project/load.ts";
 import * as utf8 from "../../src/read-utf8.ts";
 
+test("project membership policy selects the same parent in model and generated pages", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-membership-"));
+  try {
+    const configPath = join(root, "cssdoc.json");
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        configVersion: 1,
+        sources: ["components.css"],
+        membership: { conflicts: "prefer-child", reciprocity: "require" },
+      }),
+    );
+    writeFileSync(
+      join(root, "components.css"),
+      `/** @component first
+ * @member child {@restricted}
+ */ .first {}
+/** @component second */ .second {}
+/** @component child
+ * @memberOf second
+ */ .child {}`,
+    );
+    const project = loadProject(CssDocConfigFile.loadFile(configPath));
+    const child = project.workspace.sources[0].index.entries.find(
+      (entry) => entry.name === "child",
+    );
+    expect(child?.membership).toMatchObject({
+      status: "resolved",
+      parent: { name: "second" },
+      restricted: false,
+      conflict: true,
+      missingReciprocity: true,
+    });
+    const markdown = join(root, "markdown");
+    const html = join(root, "html");
+    buildCssApi({ project, outDir: markdown, baseHref: "/api/" });
+    buildHtml({ project, outDir: html });
+    expect(readFileSync(join(markdown, "second.md"), "utf8")).toContain("[child](/api/child.md)");
+    expect(readFileSync(join(markdown, "first.md"), "utf8")).not.toContain("[child]");
+    expect(readFileSync(join(html, "second.html"), "utf8")).toContain('href="./child.html"');
+    expect(readFileSync(join(html, "first.html"), "utf8")).not.toContain('href="./child.html"');
+    expect(renderJson(project)).toContain('"missingReciprocity": true');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test.each([
   ["button", "cssdoc.json", "button", "Triggers an action.", "--button-radius"],
   ["tabs-bem", "cssdoc.json", "tabs", "A tabbed interface", "--tabs-gap"],
@@ -231,6 +278,51 @@ test("inherited provider references use the consumer prefix across emitters", ()
       },
     );
     expect(hover?.contents).toContain("[Button](https://example.test/docs/button.md)");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("inherited surface links retain their author when identical local prose has another target", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-surface-provider-"));
+  try {
+    const configPath = join(root, "cssdoc.json");
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        configVersion: 1,
+        sources: ["consumer.css"],
+        providers: [{ id: "ui", path: "./provider.css", baseHref: "https://example.test/ui/" }],
+      }),
+    );
+    writeFileSync(
+      join(root, "consumer.css"),
+      `/** @component child
+ * @extends provider(ui)::component:base
+ * @slot inherited
+ * @slot local - See {@link component:target | target}.
+ */ .child {}
+/** @component target */ .target {}`,
+    );
+    writeFileSync(
+      join(root, "provider.css"),
+      `/** @component base
+ * @slot inherited - See {@link component:target | target}.
+ */ .base {}
+/** @component target */ .target {}`,
+    );
+    const project = loadProject(CssDocConfigFile.loadFile(configPath));
+    const markdown = buildCssApi({ project, outDir: join(root, "md"), baseHref: "/api/" });
+    const html = buildHtml({ project, outDir: join(root, "html") });
+    const md = readFileSync(join(root, "md", "child.md"), "utf8");
+    const page = readFileSync(join(root, "html", "child.html"), "utf8");
+    expect(markdown.entries.find((entry) => entry.name === "child")?.slots).toHaveLength(2);
+    expect(html.entries).toEqual(markdown.entries);
+    expect(md).toContain("[target](https://example.test/ui/target.md)");
+    expect(md).toContain("[target](/api/target.md)");
+    expect(page).toContain('<a href="https://example.test/ui/target.html">target</a>');
+    expect(page).toContain('<a href="./target.html">target</a>');
+    expect(renderJson(project)).toContain('"providerId": "ui"');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

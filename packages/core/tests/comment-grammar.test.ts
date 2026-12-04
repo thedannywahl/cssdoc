@@ -8,7 +8,6 @@ import { cssDocEntrySchema } from "../src/generated/model-schema.ts";
 import {
   parsePlainDocComment as parseDocComment,
   recordNameOf,
-  splitPartArg,
   stripCommentFraming,
 } from "../src/grammar.ts";
 import {
@@ -29,6 +28,7 @@ import {
   parseDocComment as parseLiteDocComment,
   splitPartArg as splitLitePartArg,
 } from "../src/lite.ts";
+import { splitAstPartArg as splitPartArg } from "../src/part-identity.ts";
 import { createModelJsonSchemas } from "../src/schema.ts";
 import { scanStructureLine, type StructureBoundaryState } from "../src/structure-boundaries.ts";
 

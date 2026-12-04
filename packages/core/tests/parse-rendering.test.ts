@@ -996,12 +996,12 @@ test("repeated @member lists retain each claim while deduplicating member names"
   ]);
 });
 
-test("a dotted @component name implies @memberOf its immediate parent", () => {
+test("dotted names do not synthesize authored @memberOf declarations", () => {
   const [item] = parseCssDocs(`/**\n * @component foo.bar\n */\n.bar {}`);
-  expect(item.memberOf).toEqual({ component: "foo", private: false });
+  expect(item.memberOf).toBeUndefined();
 
   const [nested] = parseCssDocs(`/**\n * @component a.b.c\n */\n.c {}`);
-  expect(nested.memberOf).toEqual({ component: "a.b", private: false });
+  expect(nested.memberOf).toBeUndefined();
 
   // An explicit @memberOf still wins over the inference.
   const [explicit] = parseCssDocs(

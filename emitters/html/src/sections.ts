@@ -14,6 +14,47 @@ import {
 import { escapeHtml } from "./document.ts";
 import { renderLinkedProse, renderProse } from "./prose.ts";
 
+/** Renders an optional value in an escaped code element. */
+export const code = (text: string | undefined): string =>
+  text ? `<code>${escapeHtml(text)}</code>` : "—";
+
+/** Renders a table from headers and preformatted cell content. */
+export function table(headers: string[], rows: string[][]): string {
+  if (rows.length === 0) return "";
+  const head = `<tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr>`;
+  const body = rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("\n");
+  return `<table>${head}\n${body}</table>`;
+}
+
+/** Renders condition and scope tables. */
+export function htmlConditionSections(
+  entry: CssDocEntry,
+  section: (title: HtmlSectionTitle, html: string) => void,
+  description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
+): void {
+  section(
+    "Conditions",
+    table(
+      ["Type", "Query", "Description"],
+      entry.conditions.map((c) => [
+        escapeHtml(c.type),
+        code(c.containerName ? `${c.containerName} ${c.query}` : c.query),
+        description(c.description, c.inheritedDescription) || "—",
+      ]),
+    ),
+  );
+  section(
+    "CSS scopes",
+    table(
+      ["Prelude", "Description"],
+      entry.scopes.map((scope) => [
+        code(scope.prelude || "—"),
+        description(scope.description, scope.inheritedDescription) || "—",
+      ]),
+    ),
+  );
+}
+
 /** Titles of the built-in HTML sections. */
 export type HtmlSectionTitle =
   | "Annotations"
@@ -24,6 +65,7 @@ export type HtmlSectionTitle =
   | "States"
   | "Slots"
   | "Structure"
+  | "Subcomponents"
   | "Examples"
   | "Custom properties"
   | "Tokens consumed"
@@ -50,6 +92,7 @@ const HTML_SECTION_KEYS: Record<HtmlSectionTitle, SectionKey> = {
   States: "states",
   Slots: "slots",
   Structure: "structure",
+  Subcomponents: "subcomponents",
   Examples: "examples",
   "Custom properties": "cssProperties",
   "Tokens consumed": "tokensConsumed",
@@ -82,6 +125,15 @@ export function pageIndexLink(indexHref: string | undefined): string[] {
     ? `<a href="${escapeHtml(indexHref)}">← Index</a>`
     : "← Index";
   return [`<p>${link}</p>`];
+}
+
+/** Renders optional since and group metadata. */
+export function pageMeta(entry: CssDocEntry): string[] {
+  const meta = [
+    entry.since && `<strong>Since:</strong> ${escapeHtml(entry.since)}`,
+    entry.group && `<strong>Group:</strong> ${escapeHtml(entry.group)}`,
+  ].filter(Boolean);
+  return meta.length > 0 ? [`<p>${meta.join(" · ")}</p>`] : [];
 }
 
 /** Groups rendered remarks without duplicating modifier-targeted guidance. */

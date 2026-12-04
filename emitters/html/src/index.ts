@@ -10,7 +10,6 @@ import { dirname, join, relative } from "node:path";
 import {
   type CssDocEntry,
   type ExampleFilter,
-  type StructureNode,
   resolveEntryDestination,
   isPortableSourceKey,
   safeProseUrl,
@@ -26,6 +25,7 @@ import {
   linkedProseBody,
   projectRenderSnapshot,
   relatedReferenceResolver,
+  resolvedMembers,
   resolveTargetedModifierRemarks,
   targetedModifierRemarkSpans,
   type PublicProseContext,
@@ -45,20 +45,28 @@ import {
 import { escapeHtml as esc, renderDocument as doc } from "./document.ts";
 import { renderLinkedProse, renderProse } from "./prose.ts";
 import {
+  code,
+  htmlConditionSections,
   pageSection,
   pageIndexLink,
+  pageMeta,
   relatedSection,
   remarksSections,
+  table,
   type HtmlSectionTitle,
   type RelatedResolver,
 } from "./sections.ts";
+import {
+  pageSubcomponents,
+  renderSubcomponents,
+  structureList,
+  subcomponents,
+  type Subcomponent,
+} from "./subcomponents.ts";
 
 export type { ModelInput } from "@cssdoc/embedded";
 
 const PAGE_MANIFEST = ".cssdoc-html-pages.json";
-
-/** Renders an optional value in an escaped code element. */
-const code = (text: string | undefined): string => (text ? `<code>${esc(text)}</code>` : "—");
 
 /** Renders optional prose as HTML. */
 const prose = (text: string | undefined): string => (text ? renderProse(text, true) : "");
@@ -68,36 +76,10 @@ function linkedDescription(
   entry: CssDocEntry,
   text: string | undefined,
   references: ReferenceRenderContext,
+  origin?: CssDocEntry["inheritedFrom"] | null,
 ): string {
-  const body = linkedProseBody(entry, text);
+  const body = linkedProseBody(entry, text, origin);
   return body ? renderLinkedProse(body, true, references) : prose(text);
-}
-
-/** Renders a table from headers and preformatted cell content. */
-function table(headers: string[], rows: string[][]): string {
-  if (rows.length === 0) return "";
-  const head = `<tr>${headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>`;
-  const body = rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("\n");
-  return `<table>${head}\n${body}</table>`;
-}
-
-/** Renders structure nodes and their variants as nested HTML lists. */
-function structureList(nodes: StructureNode[]): string {
-  if (nodes.length === 0) return "";
-  const items = nodes
-    .map((n) => {
-      if (n.variants !== undefined) {
-        // A nested `@variant` group: this position is exactly one of these alternatives.
-        const alts = n.variants
-          .map((v, i) => `<li>${esc(v.name ?? `Variant ${i + 1}`)}${structureList(v.nodes)}</li>`)
-          .join("");
-        return `<li>(choose one)<ul>${alts}</ul></li>`;
-      }
-      const label = n.name ? `${esc(n.name)} (${code(n.selector)})` : code(n.selector);
-      return `<li>${label}${structureList(n.children)}</li>`;
-    })
-    .join("");
-  return `<ul>${items}</ul>`;
 }
 
 /** Renders a record title, release metadata, class, and summary. */
@@ -127,15 +109,6 @@ function deprecatedSection(entry: CssDocEntry, references: ReferenceRenderContex
     ? ` — ${linkedDescription(entry, entry.deprecated, references)}`
     : "";
   return [`<div class="warn"><strong>Deprecated</strong>${reason}</div>`];
-}
-
-/** Renders optional since and group metadata. */
-function pageMeta(entry: CssDocEntry): string[] {
-  const meta = [
-    entry.since && `<strong>Since:</strong> ${esc(entry.since)}`,
-    entry.group && `<strong>Group:</strong> ${esc(entry.group)}`,
-  ].filter(Boolean);
-  return meta.length > 0 ? [`<p>${meta.join(" · ")}</p>`] : [];
 }
 
 /** Builds the record page introduction and metadata. */
@@ -169,6 +142,8 @@ export function renderPage(
     includePrivate?: boolean;
     lookupFor?: (context: PublicProseContext) => ReferenceLookup;
     sectionOrder?: readonly SectionKey[];
+    resolveComponent?: (name: string) => Subcomponent | undefined;
+    members?: readonly Subcomponent[];
   } = {},
   context?: ReferenceRenderContext,
 ): string {
@@ -187,6 +162,7 @@ export function renderPage(
     options,
     references,
     options.lookupFor ? relatedReferenceResolver([sourceEntry], options.lookupFor) : undefined,
+    subcomponents(entry, options.members ?? [], options.resolveComponent),
   );
 }
 
@@ -201,6 +177,7 @@ function renderProjectedPage(
   },
   references: ReferenceRenderContext,
   resolveRelated?: RelatedResolver,
+  members: readonly Subcomponent[] = [],
 ): string {
   const targeted = resolveTargetedModifierRemarks(entry, {
     includePrivate: options.includePrivate,
@@ -214,6 +191,7 @@ function renderProjectedPage(
   htmlStateSections(entry, section, references);
   htmlDeclarationSections(entry, section, references);
   htmlClosingSections(entry, options.exampleFilter, section, references, options.includePrivate);
+  section("Subcomponents", renderSubcomponents(members));
   section(
     "Related",
     relatedSection(entry, references, resolveRelated, (text) =>
@@ -287,11 +265,13 @@ function htmlModifierStatus(
 function modifierRow(
   modifier: CssDocEntry["modifiers"][number],
   targeted: readonly TargetedModifierRemark[],
-  description: (text: string | undefined) => string,
+  description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
   references: ReferenceRenderContext,
 ): string[] {
   const details = modifierStatusDetails(modifier, targeted, references);
-  if (modifier.description) details.push(description(modifier.description));
+  if (modifier.description) {
+    details.push(description(modifier.description, modifier.inheritedDescription));
+  }
   if (modifier.affects?.length) {
     const effects = modifier.affects.map(
       (effect) =>
@@ -313,23 +293,9 @@ function htmlMemberSections(
   targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
   references: ReferenceRenderContext,
 ): void {
-  const description = (text: string | undefined) => linkedDescription(entry, text, references);
-  const annotations = entry.annotations ?? [];
-  const refs = entry.refs ?? [];
-  section(
-    "Annotations",
-    (annotations.length > 0
-      ? table(
-          ["Ref", "Annotation"],
-          annotations.map((a) => [code(String(a.ref)), description(a.text)]),
-        )
-      : "") +
-      (refs.length > 0
-        ? `<p><strong>Refs:</strong> ${refs
-            .map((r) => code(String(typeof r === "object" ? r.ref : r)))
-            .join(", ")}</p>`
-        : ""),
-  );
+  const description = (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) =>
+    linkedDescription(entry, text, references, origin ?? null);
+  htmlAnnotations(entry, section, description);
 
   section(
     "Modifiers",
@@ -346,7 +312,7 @@ function htmlMemberSections(
       ["Part", "Description"],
       entry.parts.map((p) => [
         p.selector ? `${code(p.name)} (${code(p.selector)})` : code(`.${p.name}`),
-        description(p.description) || "—",
+        description(p.description, p.inheritedDescription) || "—",
       ]),
     ),
   );
@@ -354,15 +320,45 @@ function htmlMemberSections(
     "Shadow parts",
     table(
       ["Part", "Description"],
-      entry.shadowParts.map((p) => [code(`::part(${p.name})`), description(p.description) || "—"]),
+      entry.shadowParts.map((p) => [
+        code(`::part(${p.name})`),
+        description(p.description, p.inheritedDescription) || "—",
+      ]),
     ),
   );
   section(
     "Pseudo-elements",
     table(
       ["Pseudo-element", "Description"],
-      entry.pseudoElements.map((p) => [code(`::${p.name}`), description(p.description) || "—"]),
+      entry.pseudoElements.map((p) => [
+        code(`::${p.name}`),
+        description(p.description, p.inheritedDescription) || "—",
+      ]),
     ),
+  );
+}
+
+/** Renders annotations and reference identifiers. */
+function htmlAnnotations(
+  entry: CssDocEntry,
+  section: HtmlSection,
+  description: (text: string | undefined) => string,
+): void {
+  const annotations = entry.annotations ?? [];
+  const refs = entry.refs ?? [];
+  section(
+    "Annotations",
+    (annotations.length > 0
+      ? table(
+          ["Ref", "Annotation"],
+          annotations.map((a) => [code(String(a.ref)), description(a.text)]),
+        )
+      : "") +
+      (refs.length > 0
+        ? `<p><strong>Refs:</strong> ${refs
+            .map((r) => code(String(typeof r === "object" ? r.ref : r)))
+            .join(", ")}</p>`
+        : ""),
   );
 }
 
@@ -372,12 +368,16 @@ function htmlStateSections(
   section: HtmlSection,
   references: ReferenceRenderContext,
 ): void {
-  const description = (text: string | undefined) => linkedDescription(entry, text, references);
+  const description = (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) =>
+    linkedDescription(entry, text, references, origin ?? null);
   section(
     "States",
     table(
       ["State", "Description"],
-      entry.states.map((s) => [code(stateSelector(s)), description(s.description) || "—"]),
+      entry.states.map((s) => [
+        code(stateSelector(s)),
+        description(s.description, s.inheritedDescription) || "—",
+      ]),
     ),
   );
   section(
@@ -386,7 +386,7 @@ function htmlStateSections(
       ["Slot", "Description"],
       entry.slots.map((s) => [
         s.name ? code(s.name) : "<em>(default)</em>",
-        description(s.description) || "—",
+        description(s.description, s.inheritedDescription) || "—",
       ]),
     ),
   );
@@ -398,7 +398,8 @@ function htmlDeclarationSections(
   section: HtmlSection,
   references: ReferenceRenderContext,
 ): void {
-  const description = (text: string | undefined) => linkedDescription(entry, text, references);
+  const description = (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) =>
+    linkedDescription(entry, text, references, origin ?? null);
   section(
     "Custom properties",
     table(
@@ -407,7 +408,7 @@ function htmlDeclarationSections(
         code(p.name),
         code(p.syntax),
         code(p.initialValue),
-        description(p.description) || "—",
+        description(p.description, p.inheritedDescription) || "—",
       ]),
     ),
   );
@@ -420,7 +421,7 @@ function htmlDeclarationSections(
         code(f.name),
         f.parameters.map((p) => code(p)).join(", ") || "—",
         code(f.result),
-        description(f.description) || "—",
+        description(f.description, f.inheritedDescription) || "—",
       ]),
     ),
   );
@@ -428,14 +429,20 @@ function htmlDeclarationSections(
     "Animations",
     table(
       ["Animation", "Description"],
-      entry.animations.map((a) => [code(a.name), description(a.description) || "—"]),
+      entry.animations.map((a) => [
+        code(a.name),
+        description(a.description, a.inheritedDescription) || "—",
+      ]),
     ),
   );
   section(
     "Cascade layers",
     table(
       ["Layer", "Description"],
-      entry.layers.map((l) => [code(l.name), description(l.description) || "—"]),
+      entry.layers.map((l) => [
+        code(l.name),
+        description(l.description, l.inheritedDescription) || "—",
+      ]),
     ),
   );
   htmlConditionSections(entry, section, description);
@@ -462,38 +469,14 @@ function htmlTokenSection(
         ["Token", "Description"],
         consumed.map((token) => [
           code(token.name),
-          linkedDescription(entry, token.description, references) || "—",
+          linkedDescription(
+            entry,
+            token.description,
+            references,
+            token.inheritedDescription ?? null,
+          ) || "—",
         ]),
       ),
-  );
-}
-
-/** Renders condition and scope tables. */
-function htmlConditionSections(
-  entry: CssDocEntry,
-  section: HtmlSection,
-  description: (text: string | undefined) => string,
-): void {
-  section(
-    "Conditions",
-    table(
-      ["Type", "Query", "Description"],
-      entry.conditions.map((c) => [
-        esc(c.type),
-        code(c.containerName ? `${c.containerName} ${c.query}` : c.query),
-        description(c.description) || "—",
-      ]),
-    ),
-  );
-  section(
-    "CSS scopes",
-    table(
-      ["Prelude", "Description"],
-      entry.scopes.map((scope) => [
-        code(scope.prelude || "—"),
-        description(scope.description) || "—",
-      ]),
-    ),
   );
 }
 
@@ -671,7 +654,10 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
     originalEntries,
     options.project?.lookupFor ?? options.lookupFor,
   );
-  const pages = entries.map((entry) => writePage(entry, options, resolveRelated));
+  const membersByParent = resolvedMembers(entries);
+  const pages = entries.map((entry) =>
+    writePage(entry, entries, membersByParent, options, resolveRelated),
+  );
   const indexPath = join(options.outDir, "index.html");
   writeFileSync(
     indexPath,
@@ -704,6 +690,8 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
 /** Writes a record page with workspace links relative to its output directory. */
 function writePage(
   entry: CssDocEntry,
+  entries: readonly CssDocEntry[],
+  membersByParent: ReadonlyMap<CssDocEntry, CssDocEntry[]>,
   options: BuildHtmlOptions,
   resolveRelated: RelatedResolver,
 ): string {
@@ -730,6 +718,17 @@ function writePage(
         providers: options.project?.providers,
       },
       resolveRelated,
+      pageSubcomponents(
+        entry,
+        entries,
+        membersByParent,
+        {
+          destinations: options.destinations,
+          providers: options.project?.providers,
+          includeInternal: options.includeInternal,
+        },
+        baseHref,
+      ),
     ),
   );
   return path;

@@ -16,6 +16,36 @@ import { expect, test } from "vite-plus/test";
 
 import { buildCssApi } from "../src/build.ts";
 
+test("builds membership links from resolved and implied relationships", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-membership-md-"));
+  try {
+    buildCssApi({
+      css: `/** @component parent
+ * @member disputed
+ * @member child {@restricted}
+ */ .parent {}
+/** @component other */ .other {}
+/** @component disputed
+ * @memberOf other
+ */ .disputed {}
+/** @component parent.item */ .parent-item {}
+/** @component child */ .child {}`,
+      sourceKey: "components.css",
+      outDir,
+      baseHref: "/api/",
+    });
+    const parent = readFileSync(join(outDir, "parent.md"), "utf8");
+    expect(parent).toContain("- [parent.item](/api/parent.item.md)");
+    expect(parent).not.toContain("[disputed]");
+    expect(readFileSync(join(outDir, "other.md"), "utf8")).not.toContain("[disputed]");
+    expect(readFileSync(join(outDir, "child.md"), "utf8")).toContain(
+      "Only used within [parent](/api/parent.md).",
+    );
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("single-source builds require a portable source key and reject source arrays", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-source-"));
   try {

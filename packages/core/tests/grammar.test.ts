@@ -386,7 +386,7 @@ test("merges repeated profile entries and keeps empty annotation flags distinct 
  * @modifier .item--affects - @affects child.expanded
  * @example docs, docs - Example.
  */`);
-  expect(doc.memberOf).toEqual({ component: "menu", private: false });
+  expect(doc.memberOf).toBeUndefined();
   expect(doc.elements.get("menu")).toEqual(["button", "a"]);
   expect(doc.cssStates.get(":disabled")).toBe("Disabled.");
   expect(doc.modifiers.get("item--flag")).toEqual({ description: "" });

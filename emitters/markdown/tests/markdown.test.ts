@@ -885,24 +885,6 @@ test("@memberOf feeds the parent's Subcomponents section even without @structure
   expect(md).toContain("- [table-cell](./table-cell.md)");
 });
 
-test("@memberOf private renders an 'only used within' note on the member's own page", () => {
-  const [item] = parseCssDocs(
-    [
-      "/**",
-      " * @component side-nav-bar-item - A side nav item.",
-      " * @memberOf side-nav-bar {@restricted}",
-      " */",
-      ".side-nav-bar-item {}",
-    ].join("\n"),
-  );
-  const md = renderEntry(item, {
-    resolveComponent: (c) =>
-      c === "side-nav-bar" ? { name: "side-nav-bar", href: "./side-nav-bar.md" } : undefined,
-  });
-  expect(md).toContain("> [!NOTE]");
-  expect(md).toContain("Only used within [side-nav-bar](./side-nav-bar.md).");
-});
-
 test("@structure comma-separated selector list resolves every alternative in the text tree and Subcomponents", () => {
   const [table] = parseCssDocs(
     [

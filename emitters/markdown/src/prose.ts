@@ -243,8 +243,9 @@ export function linkedDescription(
   entry: CssDocEntry,
   text: string,
   references: ReferenceRenderContext,
+  origin?: CssDocEntry["inheritedFrom"] | null,
 ): string {
-  const body = linkedProseBody(entry, text);
+  const body = linkedProseBody(entry, text, origin);
   return body ? linkedProse(body, references) : escProse(text);
 }
 
@@ -253,9 +254,10 @@ export function proseCell(
   entry: CssDocEntry,
   text: string | undefined,
   references: ReferenceRenderContext,
+  origin?: CssDocEntry["inheritedFrom"] | null,
 ): string {
   if (!text) return cell(text);
-  const body = linkedProseBody(entry, text);
+  const body = linkedProseBody(entry, text, origin);
   if (!body) return cell(text);
   return linkedProse(body, references)
     .replaceAll(PIPE_CHAR, String.raw`\|`)

@@ -169,6 +169,35 @@ test.each([
   }
 });
 
+test("an undivided top-level CSS-named doc tag ends structure highlighting", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const lines = highlighter.codeToTokensBase(
+      [
+        "/**",
+        " * @structure",
+        " * .card {}",
+        " * @media (min-width: 20rem)",
+        " * Details.",
+        " */",
+      ].join("\n"),
+      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+    );
+    const scopes = lines[3]
+      .filter((token) => token.content === "@media")
+      .flatMap((token) =>
+        (token.explanation ?? []).flatMap((part) => part.scopes.map((scope) => scope.scopeName)),
+      );
+    expect(scopes).toContain("storage.type.class.cssdoc");
+    expect(scopes).not.toContain("meta.structure.cssdoc");
+  } finally {
+    highlighter.dispose();
+  }
+});
+
 test.each([" * ```", " * ``` */"])(
   "an unclosed fence stops at the comment boundary: %s",
   async (fence) => {

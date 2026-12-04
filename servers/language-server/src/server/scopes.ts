@@ -8,7 +8,7 @@ import {
 } from "@cssdoc/config";
 import { ModifierMatcher, type CssDocConfiguration } from "@cssdoc/core";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
-import { CssDocIndex, createIndex, indexFromEntries } from "@cssdoc/index";
+import { CssDocIndex, createIndex, indexFromEntries, replaceReferenceSource } from "@cssdoc/index";
 import { lintOptionsForFile } from "@cssdoc/lint-core";
 import { resolveNaming, resolveRuleSeverities } from "@cssdoc/providers";
 
@@ -257,8 +257,11 @@ export class ScopeBuilder {
       current.globalPrecedence,
       current.matcher,
     );
+    if (context.referenceScopeComplete && context.currentSourceKey === undefined) {
+      throw new Error("Complete project lint context must identify its current source.");
+    }
     const referenceLookup = context.referenceScopeComplete
-      ? context.referenceLookup
+      ? replaceReferenceSource(context.referenceLookup, context.currentSourceKey!, current)
       : {
           ...context.referenceLookup,
           workspace: {

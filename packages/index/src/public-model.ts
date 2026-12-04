@@ -10,6 +10,7 @@ import {
   type StructureVariant,
 } from "@cssdoc/core";
 
+import { matchingProseBodies } from "./prose-origin.ts";
 import { projectResolvedProse } from "./prose-projection.ts";
 import { projectPublicRelationships } from "./public-relationships.ts";
 import type { ReferenceLookup } from "./reference.ts";
@@ -88,10 +89,10 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
     path: string,
     explicitMode?: "plain" | "markdown",
     sourcePath = path,
-    origin?: CssDocEntry["inheritedFrom"],
+    origin?: CssDocEntry["inheritedFrom"] | null,
   ): string | undefined => {
     if (text === undefined) return undefined;
-    const bodies = original.prose?.filter((body) => body.text === text) ?? [];
+    const bodies = matchingProseBodies(original, text, origin);
     const fieldBodies = bodies.filter((body) => body.field === sourcePath);
     const matchingBodies = fieldBodies.length > 0 ? fieldBodies : bodies;
     const modes = explicitMode
@@ -99,7 +100,9 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
       : [...new Set(matchingBodies.map((body) => body.mode))];
     if (modes.length === 0) modes.push("markdown");
     const results = modes.map(
-      (mode) => projectStructured(text, mode, sourcePath, path, origin, original, options).text,
+      (mode) =>
+        projectStructured(text, mode, sourcePath, path, origin ?? undefined, original, options)
+          .text,
     );
     return consistentProjection(results, original, path);
   };
@@ -132,12 +135,24 @@ function projectStructured(
 
 /** Builds recursive projectors for prose-bearing member and structure model objects. */
 function memberProjectors(project: ReturnType<typeof proseProjector>) {
-  const described = <T extends { description?: string }>(item: T, path: string): T => ({
+  const described = <
+    T extends { description?: string; inheritedDescription?: CssDocEntry["inheritedFrom"] },
+  >(
+    item: T,
+    path: string,
+    surface = false,
+  ): T => ({
     ...item,
-    description: project(item.description, `${path}.description`),
+    description: project(
+      item.description,
+      `${path}.description`,
+      undefined,
+      `${path}.description`,
+      item.inheritedDescription ?? (surface ? null : undefined),
+    ),
   });
   const modifier = (item: CssModifier, path: string): CssModifier => ({
-    ...described(item, path),
+    ...described(item, path, true),
     ...(item.deprecated
       ? {
           deprecated: {
@@ -154,7 +169,7 @@ function memberProjectors(project: ReturnType<typeof proseProjector>) {
       : {}),
   });
   const part = (item: CssPart, path: string): CssPart => ({
-    ...described(item, path),
+    ...described(item, path, true),
     ...(item.modifiers
       ? {
           modifiers: item.modifiers.map((child, i) => modifier(child, `${path}.modifiers[${i}]`)),
@@ -358,20 +373,22 @@ function projectPublicMembers(
     modifiers: entry.modifiers.map((item, i) => modifier(item, `modifiers[${i}]`)),
     parts: entry.parts.map((item, i) => part(item, `parts[${i}]`)),
     shadowParts: entry.shadowParts.map((item, i) => part(item, `shadowParts[${i}]`)),
-    pseudoElements: entry.pseudoElements.map((item, i) => described(item, `pseudoElements[${i}]`)),
-    states: entry.states.map((item, i) => described(item, `states[${i}]`)),
-    slots: entry.slots.map((item, i) => described(item, `slots[${i}]`)),
+    pseudoElements: entry.pseudoElements.map((item, i) =>
+      described(item, `pseudoElements[${i}]`, true),
+    ),
+    states: entry.states.map((item, i) => described(item, `states[${i}]`, true)),
+    slots: entry.slots.map((item, i) => described(item, `slots[${i}]`, true)),
     cssPropertiesConsumed: entry.cssPropertiesConsumed.map((item, i) =>
-      described(item, `cssPropertiesConsumed[${i}]`),
+      described(item, `cssPropertiesConsumed[${i}]`, true),
     ),
     cssPropertiesDeclared: entry.cssPropertiesDeclared.map((item, i) =>
-      described(item, `cssPropertiesDeclared[${i}]`),
+      described(item, `cssPropertiesDeclared[${i}]`, true),
     ),
-    functions: entry.functions.map((item, i) => described(item, `functions[${i}]`)),
-    animations: entry.animations.map((item, i) => described(item, `animations[${i}]`)),
-    layers: entry.layers.map((item, i) => described(item, `layers[${i}]`)),
-    conditions: entry.conditions.map((item, i) => described(item, `conditions[${i}]`)),
-    scopes: entry.scopes.map((item, i) => described(item, `scopes[${i}]`)),
+    functions: entry.functions.map((item, i) => described(item, `functions[${i}]`, true)),
+    animations: entry.animations.map((item, i) => described(item, `animations[${i}]`, true)),
+    layers: entry.layers.map((item, i) => described(item, `layers[${i}]`, true)),
+    conditions: entry.conditions.map((item, i) => described(item, `conditions[${i}]`, true)),
+    scopes: entry.scopes.map((item, i) => described(item, `scopes[${i}]`, true)),
     related: entry.related.map((item, i) => ({
       ...item,
       description: project(

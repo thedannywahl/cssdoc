@@ -18,11 +18,65 @@ import type { CssDocConfiguration } from "./configuration.ts";
 import type { ModifierConventionInput } from "./modifier.ts";
 import type { DocCommentProse } from "./prose/shared.ts";
 
+/** Provenance and effective privacy of an inherited surface description. */
+export interface CssInheritedDescription {
+  /** Original record that authored the description. */
+  name: string;
+  /** Original source file, when known. */
+  file?: string;
+  /** Provider containing the original record, when applicable. */
+  providerId?: string;
+  /** Whether the inherited description is private. */
+  private?: boolean;
+}
+
+/** Resolved or inconclusive family membership for a record. */
+export type CssMembership =
+  | {
+      /** One parent was selected. */
+      status: "resolved";
+      /** Selected parent identity and source provenance. */
+      parent: {
+        /** Parent record name. */
+        name: string;
+        /** Parent record kind. */
+        kind: CssRecordKind;
+        /** Portable source key, when available. */
+        sourceKey?: string;
+        /** Provider containing the parent, when applicable. */
+        providerId?: string;
+      };
+      /** The selected pair is restricted. */
+      restricted: boolean;
+      /** The relationship was inferred from a dotted name. */
+      implied: boolean;
+      /** Both sides explicitly declare the pair. */
+      reciprocal: boolean;
+      /** The selected policy requires a missing reciprocal claim. */
+      missingReciprocity: boolean;
+      /** Explicit claims conflict. */
+      conflict: boolean;
+      /** Explicit sides disagree about restriction. */
+      restrictionMismatch: boolean;
+    }
+  | {
+      /** A parent could not be selected. */
+      status: "unresolved";
+      /** Why the relationship is inconclusive. */
+      reason: "conflict" | "incomplete" | "invalid";
+    };
+
+/** Description provenance shared by CSS-derived surfaces. */
+interface CssDescribedSurface {
+  /** Origin and visibility of inherited description text. */
+  inheritedDescription?: CssInheritedDescription;
+}
+
 /**
  * A modifier variation on a component's base class. How modifiers are spelled is configurable (see
  * {@link ParseOptions.modifierConvention}); the default is BEM (`.button--primary`).
  */
-export interface CssModifier {
+export interface CssModifier extends CssDescribedSurface {
   /**
    * The modifier as written, minus its outer punctuation — its exact spelling depends on the
    * convention: `button--primary` (BEM, the default), `-color-secondary` (rscss), `primary`
@@ -100,7 +154,7 @@ export interface CssModifier {
 }
 
 /** A sub-element ("part") of a component — a scoped child class like `.item` or `.tip`. */
-export interface CssPart {
+export interface CssPart extends CssDescribedSurface {
   /** The part's derived name without leading punctuation, e.g. `item` or `data-layout`. */
   name: string;
   /**
@@ -123,7 +177,7 @@ export interface CssPart {
 type CssStateKind = "custom" | "pseudo-class" | "class" | "attribute";
 
 /** A component state — from `:state()`, a native pseudo-class, a state class, or an attribute (`@cssstate`). */
-export interface CssState {
+export interface CssState extends CssDescribedSurface {
   /**
    * The state's derived name without its punctuation, e.g. `open`, `selected`, `disabled`, or
    * `aria-sort="ascending"` for an attribute state.
@@ -142,7 +196,7 @@ export interface CssState {
  * `@pseudo` doc tag or derived from a `::name` selector. Shadow `::part()` parts are modeled separately
  * as {@link CssPart} (`shadowParts`), since only they map to a Custom Elements Manifest entry.
  */
-export interface CssPseudoElement {
+export interface CssPseudoElement extends CssDescribedSurface {
   /** The pseudo-element name without the leading `::`, e.g. `before`. */
   name: string;
   /** Prose from a `@pseudo` doc tag, when authored. */
@@ -150,7 +204,7 @@ export interface CssPseudoElement {
 }
 
 /** A named slot a component shell exposes (`@slot`, Custom Elements Manifest). */
-export interface CssSlot {
+export interface CssSlot extends CssDescribedSurface {
   /** The slot name (empty string for the default slot). */
   name: string;
   /** Prose from a `@slot` doc tag, when authored. */
@@ -158,7 +212,7 @@ export interface CssSlot {
 }
 
 /** A custom property the component declares with an at-rule or documents with `@property`. */
-export interface CssPropertyDeclared {
+export interface CssPropertyDeclared extends CssDescribedSurface {
   /** The custom-property name, e.g. `--value`. */
   name: string;
   /** The `@property` `syntax` descriptor, e.g. `<number>`, when known. */
@@ -178,7 +232,7 @@ export interface CssPropertyDeclared {
 }
 
 /** A CSS custom function (`@function --name`) the stylesheet defines. */
-export interface CssFunction {
+export interface CssFunction extends CssDescribedSurface {
   /** The function name, e.g. `--negate`. */
   name: string;
   /** The declared parameters, e.g. `["--value"]`, when derivable from the `@function` at-rule. */
@@ -190,7 +244,7 @@ export interface CssFunction {
 }
 
 /** An animation the component exposes (`@keyframes` at-rule / doc tag). */
-export interface CssAnimation {
+export interface CssAnimation extends CssDescribedSurface {
   /** The animation (keyframes) name. */
   name: string;
   /** Prose from a `@keyframes` doc tag, when authored. */
@@ -198,7 +252,7 @@ export interface CssAnimation {
 }
 
 /** A cascade layer the stylesheet participates in (`@layer`). */
-export interface CssLayer {
+export interface CssLayer extends CssDescribedSurface {
   /** The layer name, possibly dotted (e.g. `theme.dark`). */
   name: string;
   /** Prose from a `@layer` doc tag, when authored. */
@@ -206,7 +260,7 @@ export interface CssLayer {
 }
 
 /** A conditional-support block the component's rules sit under. */
-export interface CssCondition {
+export interface CssCondition extends CssDescribedSurface {
   /** Which at-rule expressed the condition. */
   type: "container" | "supports" | "media";
   /** The condition text, e.g. `(min-width: 40rem)` or `(display: grid)`. */
@@ -218,7 +272,7 @@ export interface CssCondition {
 }
 
 /** A CSS `@scope` occurrence that encloses rules belonging to the component. */
-export interface CssScope {
+export interface CssScope extends CssDescribedSurface {
   /** The authored root/limit prelude, or an empty string when omitted. */
   prelude: string;
   /** Prose from an `@scope` doc tag, when authored. */
@@ -339,7 +393,7 @@ export interface StructureVariant {
  * `@token` tag can annotate a consumed token with prose but can't add one. Type and resolved value are
  * not modeled here — an emitter resolves them via its own token source (e.g. a `resolveToken` hook).
  */
-export interface CssTokenConsumed {
+export interface CssTokenConsumed extends CssDescribedSurface {
   /** The custom-property name, e.g. `--color-primary`. */
   name: string;
   /** Prose from an `@token` doc tag, when authored for a consumed token. */
@@ -573,6 +627,10 @@ export interface CssDocEntry {
   memberOf?: CssMemberOf;
   /** Valid child-side membership declarations in source order, including conflicting claims. */
   memberOfDeclarations?: CssMemberOf[];
+  /** At least one authored child-side membership header was malformed. */
+  memberOfInvalid?: boolean;
+  /** Resolved membership, when a project or snapshot has been reconciled. */
+  membership?: CssMembership;
   /** Names from the parent's `@member` declarations. */
   members?: string[];
   /** Structured parent-side member declarations from `@member` tags. */

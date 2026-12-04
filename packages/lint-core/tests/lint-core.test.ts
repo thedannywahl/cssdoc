@@ -159,6 +159,25 @@ test("passes project reference completeness to inheritance diagnostics", () => {
   }
 });
 
+test("replaces the keyed project source with live membership claims", () => {
+  const css = `/** @component tabs
+ * @member tab {@restricted}
+ */ .tabs {}
+/** @component tab
+ * @memberOf tabs
+ */ .tab {}`;
+  const stale = createIndex("/** @component stale */ .stale {}");
+  const referenceLookup = {
+    workspace: { complete: true, sources: [{ index: stale, sourceKey: "live.css" }] },
+  };
+  const diagnostics = lintCssDocs(css, { referenceLookup, currentSourceKey: "live.css" });
+  expect(byRule(diagnostics, "restriction-mismatch")).toHaveLength(1);
+  expect(byRule(diagnostics, "restricted-member-outside-structure")).toHaveLength(1);
+  expect(() => lintCssDocs(css, { referenceLookup, currentSourceKey: "missing.css" })).toThrow(
+    /exactly one/u,
+  );
+});
+
 test("directives: disable, disable-next-line, and expect-error suppress and verify", () => {
   const missing = "/**\n * @component chip\n */\n.chip { color: red; }"; // no summary → missing-summary
   expect(byRule(lintWithMissingSummary(missing), "missing-summary")).toHaveLength(1); // baseline

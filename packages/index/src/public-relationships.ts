@@ -1,5 +1,5 @@
 import type { CssDocEntry, CssDocReference, CssModifier } from "@cssdoc/core";
-import { parseAffectsHeader, parseReference } from "@cssdoc/core/lite";
+import { parseAffectsHeader, parseReference, redactSurfaceOrigins } from "@cssdoc/core/lite";
 
 import type { PublicModelOptions } from "./public-model.ts";
 import { resolveRecordReference } from "./reference.ts";
@@ -25,6 +25,11 @@ export function projectPublicRelationships(
   });
   const result = { ...entry, ...projectEffectTargets(entry, original, options), related };
   const hiddenMembership = projectMembership(result, entry, original, options);
+  if (result.membership?.status === "resolved") {
+    if (!membershipParentIsPublic(result.membership.parent, original, options)) {
+      delete result.membership;
+    }
+  }
   const extendsVisible =
     entry.extends === undefined || referenceIsPublic(entry.extends, original, "extends", options);
   const replacementVisible = replacementIsVisible(entry, original, options);
@@ -40,7 +45,23 @@ export function projectPublicRelationships(
   redactInheritance(result, original, options, extendsVisible);
   redactReplacement(result, replacementVisible);
   if (prose) result.prose = prose;
-  return result;
+  return redactSurfaceOrigins(result, (origin) => originIsPublic(origin, original, options));
+}
+
+function membershipParentIsPublic(
+  parent: Extract<NonNullable<CssDocEntry["membership"]>, { status: "resolved" }>["parent"],
+  entry: CssDocEntry,
+  options: PublicModelOptions,
+): boolean {
+  return identityIsPublic(
+    parent.name,
+    parent.kind,
+    parent.providerId,
+    parent.sourceKey,
+    entry,
+    "membership",
+    options,
+  );
 }
 
 /** Filters membership targets and reports whether authored headers need redaction. */
@@ -195,19 +216,36 @@ function originIsPublic(
   entry: CssDocEntry,
   options: PublicModelOptions,
 ): boolean {
-  const scope: CssDocReference["scope"] = origin.providerId
+  return identityIsPublic(
+    origin.name,
+    undefined,
+    origin.providerId,
+    origin.file,
+    entry,
+    "inheritedFrom",
+    options,
+  );
+}
+
+function identityIsPublic(
+  name: string,
+  kind: CssDocReference["kind"],
+  providerId: string | undefined,
+  sourceKey: string | undefined,
+  entry: CssDocEntry,
+  path: string,
+  options: PublicModelOptions,
+): boolean {
+  const scope: CssDocReference["scope"] = providerId
     ? {
         kind: "provider",
-        providerId: origin.providerId,
-        ...(origin.file ? { sourceKey: origin.file } : {}),
+        providerId,
+        ...(sourceKey ? { sourceKey } : {}),
       }
-    : origin.file
-      ? { kind: "source", sourceKey: origin.file }
+    : sourceKey
+      ? { kind: "source", sourceKey }
       : { kind: "workspace" };
-  const result = resolveRecordReference(
-    { name: origin.name, scope },
-    options.lookupFor({ entry, path: "inheritedFrom" }),
-  );
+  const result = resolveRecordReference({ name, kind, scope }, options.lookupFor({ entry, path }));
   return result.status === "resolved" && result.candidate.record.entry.visibility !== "internal";
 }
 

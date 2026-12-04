@@ -82,7 +82,7 @@ export function projectPublicExamples(entry: CssDocEntry): CssDocEntry {
  * @returns A non-mutating projection without private examples, prose, remarks, or to-dos.
  */
 export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
-  const projected = projectPublicExamples(entry);
+  const projected = publicSurfaceDescriptions(projectPublicExamples(entry));
   const privateFields = new Set([
     ...(entry.privateFields ?? []),
     ...(entry.prose?.flatMap((body) => (body.private && body.field ? [body.field] : [])) ?? []),
@@ -113,6 +113,108 @@ export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
   for (const field of privateFields) delete result[field];
   if (privateFields.has("deprecated")) delete result.deprecatedReplacement;
   return result;
+}
+
+function publicSurfaceDescriptions(entry: CssDocEntry): CssDocEntry {
+  const surfaces = [
+    ...entry.modifiers,
+    ...entry.parts,
+    ...entry.parts.flatMap((item) => item.modifiers ?? []),
+    ...entry.shadowParts,
+    ...entry.shadowParts.flatMap((item) => item.modifiers ?? []),
+    ...entry.pseudoElements,
+    ...entry.states,
+    ...entry.slots,
+    ...entry.cssPropertiesConsumed,
+    ...entry.cssPropertiesDeclared,
+    ...entry.functions,
+    ...entry.animations,
+    ...entry.layers,
+    ...entry.conditions,
+    ...entry.scopes,
+  ];
+  if (!surfaces.some((item) => item.inheritedDescription?.private)) return entry;
+  const described = <
+    T extends { description?: string; inheritedDescription?: { private?: boolean } },
+  >(
+    item: T,
+  ): T => {
+    if (!item.inheritedDescription?.private) return item;
+    const copy = { ...item };
+    delete copy.description;
+    delete copy.inheritedDescription;
+    return copy;
+  };
+  const part = <
+    T extends {
+      description?: string;
+      inheritedDescription?: { private?: boolean };
+      modifiers?: CssDocEntry["modifiers"];
+    },
+  >(
+    item: T,
+  ): T => ({
+    ...described(item),
+    ...(item.modifiers ? { modifiers: item.modifiers.map(described) } : {}),
+  });
+  return {
+    ...entry,
+    modifiers: entry.modifiers.map(described),
+    parts: entry.parts.map(part),
+    shadowParts: entry.shadowParts.map(part),
+    pseudoElements: entry.pseudoElements.map(described),
+    states: entry.states.map(described),
+    slots: entry.slots.map(described),
+    cssPropertiesConsumed: entry.cssPropertiesConsumed.map(described),
+    cssPropertiesDeclared: entry.cssPropertiesDeclared.map(described),
+    functions: entry.functions.map(described),
+    animations: entry.animations.map(described),
+    layers: entry.layers.map(described),
+    conditions: entry.conditions.map(described),
+    scopes: entry.scopes.map(described),
+  };
+}
+
+/** Removes inherited surface provenance whose author cannot be established as public. */
+export function redactSurfaceOrigins(
+  entry: CssDocEntry,
+  isPublic: (origin: NonNullable<CssDocEntry["inheritedFrom"]>) => boolean,
+): CssDocEntry {
+  const surface = <T extends { inheritedDescription?: CssDocEntry["inheritedFrom"] }>(
+    item: T,
+  ): T => {
+    if (!item.inheritedDescription || isPublic(item.inheritedDescription)) return item;
+    const copy = { ...item };
+    delete copy.inheritedDescription;
+    return copy;
+  };
+  const part = (item: CssDocEntry["parts"][number]) => ({
+    ...surface(item),
+    ...(item.modifiers ? { modifiers: item.modifiers.map(surface) } : {}),
+  });
+  const prose = entry.prose?.map((body) => {
+    if (!body.inheritedFrom || isPublic(body.inheritedFrom)) return body;
+    const copy = { ...body };
+    delete copy.inheritedFrom;
+    return copy;
+  });
+  return {
+    ...entry,
+    ...(prose ? { prose } : {}),
+    modifiers: entry.modifiers.map(surface),
+    parts: entry.parts.map(part),
+    shadowParts: entry.shadowParts.map(part),
+    pseudoElements: entry.pseudoElements.map(surface),
+    states: entry.states.map(surface),
+    slots: entry.slots.map(surface),
+    cssPropertiesConsumed: entry.cssPropertiesConsumed.map(surface),
+    cssPropertiesDeclared: entry.cssPropertiesDeclared.map(surface),
+    functions: entry.functions.map(surface),
+    animations: entry.animations.map(surface),
+    layers: entry.layers.map(surface),
+    conditions: entry.conditions.map(surface),
+    scopes: entry.scopes.map(surface),
+  };
 }
 
 /** Removes provenance for fields omitted from the public entry. */

@@ -247,13 +247,23 @@ function entryNotices(
       "",
     );
   }
-  if (entry.memberOf?.private) {
-    const parent = options.resolveComponent?.(entry.memberOf.component);
+  const restrictedParent = restrictedMembershipParent(entry);
+  if (restrictedParent) {
+    const parent = options.resolveComponent?.(restrictedParent);
     const parentLabel = parent
       ? `[${escProse(parent.name)}](${parent.href})`
-      : code(entry.memberOf.component);
+      : code(restrictedParent);
     lines.push("> [!NOTE]", `> Only used within ${parentLabel}.`, "");
   }
+}
+
+function restrictedMembershipParent(entry: CssDocEntry): string | undefined {
+  if (entry.membership?.status === "resolved") {
+    return entry.membership.restricted ? entry.membership.parent.name : undefined;
+  }
+  return entry.membership === undefined && entry.memberOf?.private
+    ? entry.memberOf.component
+    : undefined;
 }
 
 /** Adds release metadata, decorators, and an optional source link. */
@@ -351,18 +361,25 @@ function memberSections(
   fragments: Fragments,
   references: ReferenceRenderContext,
 ): void {
-  const description = (text: string | undefined) => proseCell(entry, text, references);
+  const description = (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) =>
+    proseCell(entry, text, references, origin ?? null);
   appendTableSection(
     fragments.parts,
     "Parts",
     ["Part", "Description"],
-    entry.parts.map((part) => [surfaceLabel(part), description(part.description)]),
+    entry.parts.map((part) => [
+      surfaceLabel(part),
+      description(part.description, part.inheritedDescription),
+    ]),
   );
   appendTableSection(
     fragments.shadowParts,
     "Shadow parts",
     ["Part", "Description"],
-    entry.shadowParts.map((part) => [code(`::part(${part.name})`), description(part.description)]),
+    entry.shadowParts.map((part) => [
+      code(`::part(${part.name})`),
+      description(part.description, part.inheritedDescription),
+    ]),
   );
   appendTableSection(
     fragments.pseudoElements,
@@ -370,14 +387,17 @@ function memberSections(
     ["Pseudo-element", "Description"],
     entry.pseudoElements.map((element) => [
       code(`::${element.name}`),
-      description(element.description),
+      description(element.description, element.inheritedDescription),
     ]),
   );
   appendTableSection(
     fragments.states,
     "States",
     ["State", "Description"],
-    entry.states.map((state) => [code(stateSelector(state)), description(state.description)]),
+    entry.states.map((state) => [
+      code(stateSelector(state)),
+      description(state.description, state.inheritedDescription),
+    ]),
   );
   appendTableSection(
     fragments.slots,
@@ -385,7 +405,7 @@ function memberSections(
     ["Slot", "Description"],
     entry.slots.map((slot) => [
       slot.name ? code(slot.name) : "_(default)_",
-      description(slot.description),
+      description(slot.description, slot.inheritedDescription),
     ]),
   );
 }
@@ -407,7 +427,8 @@ function declarationSections(
   fragments: Fragments,
   references: ReferenceRenderContext,
 ): void {
-  const description = (text: string | undefined) => proseCell(entry, text, references);
+  const description = (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) =>
+    proseCell(entry, text, references, origin ?? null);
   appendTableSection(
     fragments.cssProperties,
     "Custom properties",
@@ -416,7 +437,7 @@ function declarationSections(
       code(property.name),
       code(property.syntax),
       code(property.initialValue),
-      description(property.description),
+      description(property.description, property.inheritedDescription),
     ]),
   );
   appendTableSection(
@@ -427,20 +448,26 @@ function declarationSections(
       code(fn.name),
       fn.parameters.length > 0 ? fn.parameters.map((parameter) => code(parameter)).join(", ") : "—",
       code(fn.result),
-      description(fn.description),
+      description(fn.description, fn.inheritedDescription),
     ]),
   );
   appendTableSection(
     fragments.animations,
     "Animations",
     ["Animation", "Description"],
-    entry.animations.map((animation) => [code(animation.name), description(animation.description)]),
+    entry.animations.map((animation) => [
+      code(animation.name),
+      description(animation.description, animation.inheritedDescription),
+    ]),
   );
   appendTableSection(
     fragments.layers,
     "Cascade layers",
     ["Layer", "Description"],
-    entry.layers.map((layer) => [code(layer.name), description(layer.description)]),
+    entry.layers.map((layer) => [
+      code(layer.name),
+      description(layer.description, layer.inheritedDescription),
+    ]),
   );
   conditionSections(entry, fragments, description);
 }
@@ -449,7 +476,7 @@ function declarationSections(
 function conditionSections(
   entry: CssDocEntry,
   fragments: Fragments,
-  description: (text: string | undefined) => string,
+  description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
 ): void {
   appendTableSection(
     fragments.conditions,
@@ -460,14 +487,17 @@ function conditionSections(
       code(
         condition.containerName ? `${condition.containerName} ${condition.query}` : condition.query,
       ),
-      description(condition.description),
+      description(condition.description, condition.inheritedDescription),
     ]),
   );
   appendTableSection(
     fragments.scopes,
     "CSS scopes",
     ["Prelude", "Description"],
-    entry.scopes.map((scope) => [code(scope.prelude || "—"), description(scope.description)]),
+    entry.scopes.map((scope) => [
+      code(scope.prelude || "—"),
+      description(scope.description, scope.inheritedDescription),
+    ]),
   );
 }
 

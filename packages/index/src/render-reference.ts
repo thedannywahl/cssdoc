@@ -10,6 +10,7 @@ import {
 } from "@cssdoc/core";
 import { literalMarkdownText } from "@cssdoc/core/lite";
 
+import { matchingProseBodies } from "./prose-origin.ts";
 import type { ReferenceLookup } from "./reference.ts";
 
 /** Output-specific destinations for a structured prose link. */
@@ -34,9 +35,10 @@ export interface RenderedReference {
 export function linkedProseBody(
   entry: CssDocEntry,
   text: string | undefined,
+  origin?: CssDocEntry["inheritedFrom"] | null,
 ): DocCommentProse | undefined {
   if (!text) return undefined;
-  const bodies = entry.prose?.filter((body) => body.text === text) ?? [];
+  const bodies = matchingProseBodies(entry, text, origin);
   const first = bodies[0];
   if (!first?.links?.length) return undefined;
   const links = JSON.stringify(first.links);

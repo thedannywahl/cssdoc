@@ -100,6 +100,8 @@ when documentation is inherited.
 The repeatable `see`, `compat`, and `tokenProse` model fields also contain objects with `text`
 and optional `private` and `inheritedFrom` fields. Related records carry the same optional
 privacy and origin metadata. Single-value inherited prose records its origin in `inheritedFields`.
+Surface descriptions inherit only onto a unique existing child surface of the same kind and
+canonical subject; `inheritedDescription` records their origin and effective privacy.
 Origins from providers include the consumer-side `providerId` and, when available, the source file.
 Public projections omit private items and fields.
 

@@ -1,6 +1,7 @@
 import type { CssDocConfiguration } from "./configuration.ts";
 import type { CssDocEntry } from "./model.ts";
 import { parseReference } from "./reference.ts";
+import { inheritSurfaceDescriptions, isSurfaceProse } from "./surface-inheritance.ts";
 
 /** Identifies the original author, anchored to a provider when crossing a provider boundary. */
 function inheritedOrigin(
@@ -219,11 +220,16 @@ function inheritProse(
   inherited: CssDocEntry,
   configuration: CssDocConfiguration,
   providerId: string | undefined,
+  surfaceBodies: ReadonlySet<NonNullable<CssDocEntry["prose"]>[number]>,
 ): void {
   if (!entry.prose && !inherited.prose) return;
   const local = entry.prose ?? [];
   const inheritedBodies = (inherited.prose ?? [])
-    .filter((body) => shouldInheritProse(body, entry, configuration))
+    .filter(
+      (body) =>
+        (!isSurfaceProse(body) || surfaceBodies.has(body)) &&
+        shouldInheritProse(body, entry, configuration),
+    )
     .map((body) => {
       const inheritedBody = { ...body };
       if (inherited.visibility === "internal" && !body.inheritedFrom) {
@@ -241,18 +247,33 @@ function inheritProse(
     });
   const prose = mergeRemarkProse(local, inheritedBodies, configuration);
   reconcileInheritedRemarks(copy, entry, inheritedBodies, prose);
+  retainRequiredBodies(prose, inheritedBodies, copy);
+  copy.prose = prose;
+}
+
+function retainRequiredBodies(
+  prose: Array<NonNullable<CssDocEntry["prose"]>[number]>,
+  inheritedBodies: NonNullable<CssDocEntry["prose"]>,
+  copy: CssDocEntry,
+): void {
   for (const body of inheritedBodies) {
-    if (
-      body.private &&
-      body.field &&
-      body.remarkKind === undefined &&
-      copy[body.field] !== undefined &&
-      !prose.includes(body)
-    ) {
+    if (isSurfaceProse(body) && !prose.includes(body)) {
+      prose.push(body);
+      continue;
+    }
+    if (isRequiredPrivateProse(body, copy) && !prose.includes(body)) {
       prose.push(body);
     }
   }
-  copy.prose = prose;
+}
+
+function isRequiredPrivateProse(
+  body: NonNullable<CssDocEntry["prose"]>[number],
+  entry: CssDocEntry,
+): boolean {
+  return Boolean(
+    body.private && body.field && body.remarkKind === undefined && entry[body.field] !== undefined,
+  );
 }
 
 /**
@@ -289,7 +310,8 @@ export function mergeInheritedEntry(
     inherited.related.map((item) => inheritedItem(item, inherited, providerId)),
     configuration.inheritancePolicy("related", true),
   );
-  inheritProse(copy, entry, inherited, configuration, providerId);
+  const surfaceBodies = inheritSurfaceDescriptions(copy, inherited, providerId, inheritedOrigin);
+  inheritProse(copy, entry, inherited, configuration, providerId, surfaceBodies);
   return copy;
 }
 

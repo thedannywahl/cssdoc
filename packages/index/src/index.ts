@@ -20,6 +20,8 @@
  * otherwise matching input lacks a source key. When an explicitly supplied provider map lacks an ID,
  * the unavailable result carries `reason: "unknown-provider"` and `providerId`; an omitted map
  * leaves provider configuration unknown. Member resolution is separate.
+ * `resolveMembershipGraph` combines parent and child claims under a conflict policy, retaining
+ * their source spans and unresolved outcomes. Its results are authoring data, not public output.
  *
  * `resolveNamedMemberReference` resolves `csspart`, `slot`, `property`, `token`, `function`,
  * `keyframes`, and `layer` members. Set `membersComplete` only when every occurrence is available.
@@ -102,6 +104,7 @@ export {
   resolveNamedMemberReference,
   resolveMediaMemberReference,
   resolveRecordReference,
+  replaceReferenceSource,
   resolveScopeMemberReference,
   resolveSelectorMemberReference,
   resolveSupportsMemberReference,
@@ -174,3 +177,6 @@ export {
 } from "./sections.ts";
 export type { SectionKey } from "./sections.ts";
 export { relatedReferenceResolver } from "./related-reference.ts";
+export { resolveMembershipEntries, resolveMembershipGraph } from "./membership.ts";
+export type { MembershipClaim, MembershipPolicy, MembershipResolution } from "./membership.ts";
+export { resolvedMembers, structureComponents, unresolvedMemberNames } from "./subcomponents.ts";

@@ -1,11 +1,7 @@
 import { parse as parsePostcss } from "postcss";
 import { expect, test } from "vite-plus/test";
 
-import {
-  parsePlainDocComment as parseDocComment,
-  parseStructure,
-  splitPartArg,
-} from "../src/grammar.ts";
+import { parsePlainDocComment as parseDocComment, parseStructure } from "../src/grammar.ts";
 import {
   CssDocConfiguration,
   CssDocTagDefinition,
@@ -16,6 +12,7 @@ import {
   toMermaidVariants,
 } from "../src/index.ts";
 import { ModifierMatcher } from "../src/modifier.ts";
+import { splitAstPartArg as splitPartArg } from "../src/part-identity.ts";
 
 test("parses the first doc comment after a BOM without shifting its source location", () => {
   const entries = parseCssDocs("\uFEFF/** @component card - Card. */\n.card {}");
@@ -1082,6 +1079,29 @@ test("numeric annotation definitions match numeric refs and retain privacy", () 
   ]);
   expect(toJson([entry])).not.toContain("Private detail.");
   expect(toJson([entry])).not.toContain("Private reference.");
+});
+
+test("lite JSON only publishes resolved membership to a uniquely visible local parent", () => {
+  const [parent, child] = parseCssDocs(`/** @component parent */ .parent {}
+/** @component child */ .child {}`);
+  child.membership = {
+    status: "resolved",
+    parent: { name: "parent", kind: "component", sourceKey: "parent.css" },
+    restricted: false,
+    implied: false,
+    reciprocal: false,
+    missingReciprocity: false,
+    conflict: false,
+    restrictionMismatch: false,
+  };
+  parent.source = { file: "parent.css" };
+  expect(toJson([parent, child])).toContain('"membership"');
+  expect(toJson([child])).not.toContain('"membership"');
+  expect(toJson([{ ...parent, visibility: "internal" }, child])).not.toContain('"membership"');
+  expect(toJson([parent, { ...parent }, child])).not.toContain('"membership"');
+  child.membership.parent.providerId = "provider";
+  expect(toJson([parent, child])).not.toContain('"membership"');
+  expect(toJson([child], { includePrivate: true })).toContain('"membership"');
 });
 
 test("@ref inline prose and annotation definitions merge; definition wins on collision", () => {

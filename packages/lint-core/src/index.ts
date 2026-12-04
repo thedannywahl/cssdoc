@@ -18,6 +18,7 @@ import {
   createIndex,
   cssValueSites,
   indexFromEntries,
+  replaceReferenceSource,
   type CssDocIndex,
   type CssValueSites,
   type ReferenceLookup,
@@ -108,6 +109,8 @@ export interface LintOptions {
   siblingEntries?: readonly CssDocEntry[];
   /** Explicit project and provider scopes for documentation inheritance diagnostics. */
   referenceLookup?: ReferenceLookup;
+  /** Portable project key of this source, when the lookup includes it. */
+  currentSourceKey?: string;
   /** Whether the implicit source-local reference scope is complete; defaults to true. */
   referenceScopeComplete?: boolean;
   /** The PostCSS parser (inject a dialect parser for `.scss`/`.less`; default `postcss.parse`). */
@@ -342,6 +345,7 @@ function validateHostTagRules(
  */
 export function lintCssDocs(css: string, options: LintOptions = {}): Violation[] {
   const index = createIndex(css, {
+    file: options.currentSourceKey,
     configuration: options.configuration,
     modifierConvention: options.modifierConvention,
     parse: options.parse,
@@ -365,16 +369,7 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
       ...(options.membership ? { membership: options.membership } : {}),
     },
     ruleSeveritiesByTag: options.ruleSeveritiesByTag,
-    referenceLookup:
-      options.referenceScopeComplete === false
-        ? {
-            ...options.referenceLookup,
-            workspace: {
-              complete: false,
-              sources: [...(options.referenceLookup?.workspace.sources ?? []), { index }],
-            },
-          }
-        : options.referenceLookup,
+    referenceLookup: currentReferenceLookup(index, options),
     parse: options.parse,
   });
   return diagnostics.map((d) => {
@@ -391,4 +386,22 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
       fix: d.fix,
     };
   });
+}
+
+function currentReferenceLookup(
+  index: CssDocIndex,
+  options: LintOptions,
+): ReferenceLookup | undefined {
+  const lookup = options.referenceLookup;
+  if (options.referenceScopeComplete === false) {
+    return {
+      ...lookup,
+      workspace: {
+        complete: false,
+        sources: [...(lookup?.workspace.sources ?? []), { index }],
+      },
+    };
+  }
+  if (!lookup || options.currentSourceKey === undefined) return lookup;
+  return replaceReferenceSource(lookup, options.currentSourceKey, index);
 }

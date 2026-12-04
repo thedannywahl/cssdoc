@@ -1,0 +1,302 @@
+import { WHITESPACE_RUN } from "@cssdoc/regex";
+
+import { removeHeaderMetadata } from "./grammar/headers.ts";
+import { scanSelectorHeaderMetadata } from "./inline.ts";
+import type { CssDocEntry, CssInheritedDescription, CssPart } from "./model.ts";
+import {
+  indeterminatePreludeKeys,
+  queryKey,
+  supportsKey,
+  type QueryKey,
+  type SupportsKey,
+} from "./query-normalization.ts";
+import {
+  identifierKey,
+  scopeKey,
+  selectorKey,
+  type SelectorKey,
+} from "./selector-normalization.ts";
+import { stateSelector } from "./state.ts";
+
+type Surface = { description?: string; inheritedDescription?: CssInheritedDescription };
+type ProseBody = NonNullable<CssDocEntry["prose"]>[number];
+type Key = SelectorKey | QueryKey | SupportsKey;
+type Inherit = <T extends Surface>(
+  local: readonly T[],
+  inherited: readonly T[],
+  key: (item: T) => Key,
+  tag: string,
+  kind?: "media" | "container" | "supports",
+) => T[];
+
+const SURFACE_TAGS = new Set([
+  "modifier",
+  "part",
+  "csspart",
+  "pseudo",
+  "cssstate",
+  "slot",
+  "token",
+  "property",
+  "function",
+  "keyframes",
+  "layer",
+  "media",
+  "container",
+  "supports",
+  "scope",
+]);
+
+/** Whether this source body describes a named surface rather than general record prose. */
+export function isSurfaceProse(body: ProseBody): boolean {
+  if (!SURFACE_TAGS.has(body.tag)) return false;
+  return body.tag !== "token" || headerSubject(body.header) !== "";
+}
+
+function headerSubject(header: string): string {
+  const end = header.search(WHITESPACE_RUN);
+  if (end < 0) return "";
+  const subject = header.slice(end).trim();
+  return removeHeaderMetadata(subject, scanSelectorHeaderMetadata(subject)).trim();
+}
+
+function bodyKey(body: ProseBody): Key {
+  const subject = headerSubject(body.header);
+  switch (body.tag) {
+    case "modifier":
+    case "part":
+    case "cssstate":
+      return selectorKey(subject, body.tag === "cssstate" ? "state" : body.tag);
+    case "scope":
+      return scopeKey(subject);
+    case "supports":
+      return supportsKey(subject);
+    case "media":
+    case "container":
+      return queryKey(subject, body.tag);
+    default:
+      return namedKey(subject, body.tag === "layer", body.tag === "slot");
+  }
+}
+
+function namedKey(name: string, layer = false, empty = false): Key {
+  const parts = identifierKey(name, layer, empty);
+  return parts ? { status: "valid", key: JSON.stringify(parts) } : { status: "invalid" };
+}
+
+function uniqueMatch<T>(
+  local: readonly T[],
+  base: readonly T[],
+  index: number,
+  key: (item: T) => Key,
+  conditionKind?: "media" | "container" | "supports",
+): T | undefined {
+  const localKeys = local.map(key);
+  const baseKeys = base.map(key);
+  const target = localKeys[index];
+  if (target.status !== "valid") return undefined;
+  const candidates = base.flatMap((item, i) => {
+    const candidate = baseKeys[i];
+    return candidate.status === "valid" && candidate.key === target.key ? [item] : [];
+  });
+  const ambiguous = [...localKeys, ...baseKeys].some(
+    (candidate) =>
+      candidate.status !== "valid" ||
+      (candidate.key !== target.key && indeterminatePreludeKeys(candidate, target, conditionKind)),
+  );
+  if (
+    ambiguous ||
+    localKeys.filter((item) => item.status === "valid" && item.key === target.key).length !== 1 ||
+    candidates.length !== 1
+  ) {
+    return undefined;
+  }
+  return candidates[0];
+}
+
+function selectedSurfaceBodies(
+  entry: CssDocEntry,
+  tag: string,
+  description: string,
+  target: Key,
+  selected: Set<ProseBody>,
+): boolean {
+  let isPrivate = false;
+  const bodies = (entry.prose ?? []).filter(
+    (body) => body.tag === tag && body.text.trim() === description.trim(),
+  );
+  for (const body of bodies) {
+    const subject = bodyKey(body);
+    const matches = matchingSurfaceKey(subject, target);
+    if (matches) selected.add(body);
+    if (body.private && (matches || subject.status !== "valid")) isPrivate = true;
+  }
+  return isPrivate;
+}
+
+function matchingSurfaceKey(subject: Key, target: Key): boolean {
+  return subject.status === "valid" && target.status === "valid" && target.key === subject.key;
+}
+
+function surfaceDescription<T extends Surface>(
+  local: readonly T[],
+  base: readonly T[],
+  key: (item: T) => Key,
+  entry: CssDocEntry,
+  providerId: string | undefined,
+  tag: string,
+  selectedBodies: Set<ProseBody>,
+  origin: (
+    entry: CssDocEntry,
+    previous: CssDocEntry["inheritedFrom"] | undefined,
+    providerId: string | undefined,
+  ) => NonNullable<CssDocEntry["inheritedFrom"]>,
+  conditionKind?: "media" | "container" | "supports",
+): T[] {
+  return local.map((surface, index) => {
+    if (surface.description?.trim()) return surface;
+    const match = uniqueMatch(local, base, index, key, conditionKind);
+    if (!match?.description?.trim()) return surface;
+    const previous = match.inheritedDescription;
+    const privateBody = selectedSurfaceBodies(
+      entry,
+      tag,
+      match.description,
+      key(match),
+      selectedBodies,
+    );
+    const isPrivate =
+      previous?.private ||
+      privateBody ||
+      (entry.visibility === "internal" && previous === undefined);
+    return {
+      ...surface,
+      description: match.description,
+      inheritedDescription: {
+        ...origin(entry, previous, providerId),
+        ...(isPrivate ? { private: true } : {}),
+      },
+    };
+  });
+}
+
+/** Copies prose only onto uniquely matching existing CSS surfaces. */
+export function inheritSurfaceDescriptions(
+  copy: CssDocEntry,
+  base: CssDocEntry,
+  providerId: string | undefined,
+  origin: (
+    entry: CssDocEntry,
+    previous: CssDocEntry["inheritedFrom"] | undefined,
+    providerId: string | undefined,
+  ) => NonNullable<CssDocEntry["inheritedFrom"]>,
+): ReadonlySet<ProseBody> {
+  const selectedBodies = new Set<ProseBody>();
+  const inherit = <T extends Surface>(
+    local: readonly T[],
+    inherited: readonly T[],
+    key: (item: T) => Key,
+    tag: string,
+    kind?: "media" | "container" | "supports",
+  ) =>
+    surfaceDescription(local, inherited, key, base, providerId, tag, selectedBodies, origin, kind);
+  inheritSelectorDescriptions(copy, base, inherit);
+  inheritNamedDescriptions(copy, base, inherit);
+  inheritConditionDescriptions(copy, base, inherit);
+  return selectedBodies;
+}
+
+function inheritSelectorDescriptions(copy: CssDocEntry, base: CssDocEntry, inherit: Inherit): void {
+  copy.modifiers = inherit(
+    copy.modifiers,
+    base.modifiers,
+    (item) => selectorKey(item.selector ?? `.${item.name}`, "modifier"),
+    "modifier",
+  );
+  copy.parts = inherit(
+    copy.parts,
+    base.parts,
+    (item) => selectorKey(item.selector ?? `.${item.name}`, "part"),
+    "part",
+  );
+  const partKey = (item: CssPart) => selectorKey(item.selector ?? `.${item.name}`, "part");
+  copy.parts = copy.parts.map((part, index, all) => {
+    if (!part.modifiers) return part;
+    const inheritedPart = uniqueMatch(all, base.parts, index, partKey);
+    if (!inheritedPart?.modifiers) return part;
+    return {
+      ...part,
+      modifiers: inherit(
+        part.modifiers,
+        inheritedPart.modifiers,
+        (item) => selectorKey(item.selector ?? `.${item.name}`, "modifier"),
+        "modifier",
+      ),
+    };
+  });
+  copy.states = inherit(
+    copy.states,
+    base.states,
+    (item) => selectorKey(stateSelector(item), "state"),
+    "cssstate",
+  );
+}
+
+function inheritNamedDescriptions(copy: CssDocEntry, base: CssDocEntry, inherit: Inherit): void {
+  copy.shadowParts = inherit(
+    copy.shadowParts,
+    base.shadowParts,
+    (item) => namedKey(item.name),
+    "csspart",
+  );
+  copy.pseudoElements = inherit(
+    copy.pseudoElements,
+    base.pseudoElements,
+    (item) => namedKey(item.name),
+    "pseudo",
+  );
+  copy.slots = inherit(copy.slots, base.slots, (item) => namedKey(item.name, false, true), "slot");
+  copy.cssPropertiesConsumed = inherit(
+    copy.cssPropertiesConsumed,
+    base.cssPropertiesConsumed,
+    (item) => namedKey(item.name),
+    "token",
+  );
+  copy.cssPropertiesDeclared = inherit(
+    copy.cssPropertiesDeclared,
+    base.cssPropertiesDeclared,
+    (item) => namedKey(item.name),
+    "property",
+  );
+  copy.functions = inherit(
+    copy.functions,
+    base.functions,
+    (item) => namedKey(item.name),
+    "function",
+  );
+  copy.animations = inherit(
+    copy.animations,
+    base.animations,
+    (item) => namedKey(item.name),
+    "keyframes",
+  );
+  copy.layers = inherit(copy.layers, base.layers, (item) => namedKey(item.name, true), "layer");
+}
+
+function inheritConditionDescriptions(
+  copy: CssDocEntry,
+  base: CssDocEntry,
+  inherit: Inherit,
+): void {
+  copy.scopes = inherit(copy.scopes, base.scopes, (item) => scopeKey(item.prelude), "scope");
+  copy.conditions = copy.conditions.map((item) => {
+    const local = copy.conditions.filter((value) => value.type === item.type);
+    const inherited = base.conditions.filter((value) => value.type === item.type);
+    const key = (value: typeof item) => {
+      const prelude = value.containerName ? `${value.containerName} ${value.query}` : value.query;
+      return value.type === "supports" ? supportsKey(prelude) : queryKey(prelude, value.type);
+    };
+    const index = local.indexOf(item);
+    return inherit(local, inherited, key, item.type, item.type)[index];
+  });
+}

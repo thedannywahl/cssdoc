@@ -171,7 +171,6 @@ export function parsePlainDocCommentBlocks(
   if (ownership.remarks) ownership.remarks.field = "remarks";
   if (privateRecord) doc.visibility = "internal";
   resolveAuthoredParentMembership(doc);
-  inferParentMembership(doc);
   resolvePartDeclarations(doc);
   resolveSelectorHeader(doc);
   return doc;
@@ -187,16 +186,6 @@ function proseForBlock(
   while (cursor.index < prose.length && prose[cursor.index].span.start < start) cursor.index++;
   const candidate: DocCommentProse | undefined = prose[cursor.index];
   return candidate !== undefined && candidate.span.start < end ? candidate : undefined;
-}
-
-/** Infers immediate parent membership from a dotted component name. */
-function inferParentMembership(doc: ParsedDoc): void {
-  // A dotted component name (`menu.item`) implies membership in its immediate parent (`menu`), unless
-  // an explicit @memberOf already said otherwise.
-  if (!doc.hasMemberOfTag && doc.component?.includes(".")) {
-    const dot = doc.component.lastIndexOf(".");
-    doc.memberOf = { component: doc.component.slice(0, dot), private: false };
-  }
 }
 
 /** Coalesces identical child-side claims without choosing between conflicting parents. */
@@ -299,6 +288,7 @@ function createParsedDoc(
     extends: undefined,
     memberOfDeclarations: [],
     hasMemberOfTag: false,
+    memberOfInvalid: false,
     memberEntries: [],
     customBlocks: new Map(),
   };
@@ -381,11 +371,9 @@ type BlockTagHandler = (
   configuration: CssDocConfiguration,
 ) => void;
 
-/** Handles member and memberOf block tags. */
-const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical, configuration) => {
-  if (canonical === "memberOf") doc.hasMemberOfTag = true;
-  const { query } = splitQuery(rest, false);
-  const markers = scanInlineMetadata(query, configuration).filter(
+/** Finds a trailing restricted marker in a membership header. */
+function membershipMarker(query: string, configuration: CssDocConfiguration) {
+  return scanInlineMetadata(query, configuration).find(
     (tag) =>
       tag.tag === "restricted" &&
       tag.closed &&
@@ -394,16 +382,31 @@ const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical, configura
       query[tag.start - 1].trim() === "" &&
       query.slice(tag.end).trim() === "",
   );
-  const marker = markers.at(0);
+}
+
+/** Handles member and memberOf block tags. */
+const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical, configuration) => {
+  const child = canonical === "memberOf";
+  if (child) doc.hasMemberOfTag = true;
+  const { query } = splitQuery(rest, false);
+  const marker = membershipMarker(query, configuration);
   const names = parseRecordReferenceList(marker ? query.slice(0, marker.start).trim() : query);
-  if (!names) return;
-  const privateMarker = Boolean(marker);
-  if (canonical === "memberOf") {
-    applyMemberOf(doc, names, privateMarker);
-  } else {
-    for (const name of names) doc.memberEntries.push({ name, private: privateMarker });
+  if (!names || (child && names.length !== 1)) {
+    if (child) doc.memberOfInvalid = true;
+    return;
   }
+  storeMembership(doc, names, Boolean(marker), child);
 };
+
+function storeMembership(
+  doc: ParsedDoc,
+  names: string[],
+  restricted: boolean,
+  child: boolean,
+): void {
+  if (child) applyMemberOf(doc, names, restricted);
+  else for (const name of names) doc.memberEntries.push({ name, private: restricted });
+}
 
 /** Stores a single parent relationship when the membership header is unambiguous. */
 function applyMemberOf(doc: ParsedDoc, names: string[], privateMarker: boolean): void {
@@ -764,6 +767,5 @@ export { isExampleHeader } from "./grammar/examples.ts";
 export {
   deriveSelectorName,
   splitModifierArg,
-  splitPartArg,
   structureSelectorOccurrences,
 } from "./grammar/headers.ts";

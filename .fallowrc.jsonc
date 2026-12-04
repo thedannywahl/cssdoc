@@ -177,6 +177,10 @@
       "dup:bfa9fe22:2",
       // HTML and Markdown project with format-specific escaping and render contexts.
       "dup:bb4d7863:2",
+      // Separate Markdown section builders bind the same surface-prose renderer.
+      "dup:8886d3e8:2",
+      // Separate HTML section builders bind the same surface-prose renderer.
+      "dup:0f691e12:2",
       // Independent schema generators validate the root version before different operations.
       "dup:49a5d361:2",
       // A manifest writer and a section helper have different parameters and side effects.
@@ -292,6 +296,7 @@
           "packages/core/src/parse/collectors.ts",
           "packages/core/src/parse/surfaces.ts",
           "packages/core/src/inheritance.ts",
+          "packages/core/src/surface-inheritance.ts",
           "packages/core/src/compile.ts",
           "packages/core/src/full-grammar.ts",
           "packages/core/src/prose.ts",

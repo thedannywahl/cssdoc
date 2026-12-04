@@ -2,7 +2,131 @@ import { expect, test } from "vite-plus/test";
 
 import { CssDocConfiguration } from "../src/configuration.ts";
 import { projectPublicEntry } from "../src/examples.ts";
+import { mergeInheritedEntry } from "../src/inheritance.ts";
+import { toJson } from "../src/lite.ts";
 import { parseCssDocs } from "../src/parse.ts";
+
+test("inherits descriptions only for uniquely matching canonical surfaces", () => {
+  const [base, child] = parseCssDocs(`/** @component base */ .base {}
+/** @component child */ .child {}`);
+  base.parts = [
+    { name: "label", selector: String.raw`.\6c abel`, description: "Label prose." },
+    { name: "unused", description: "Not present." },
+  ];
+  child.parts = [{ name: "label" }, { name: "local", description: "Local prose." }];
+  base.cssPropertiesDeclared = [{ name: "--color", description: "Color prose." }];
+  child.cssPropertiesDeclared = [{ name: "--color" }];
+  base.conditions = [{ type: "media", query: "(min-width: 20rem)", description: "Wide." }];
+  child.conditions = [{ type: "media", query: "( min-width : 20rem )" }];
+  const merged = mergeInheritedEntry(child, base, new CssDocConfiguration());
+  expect(merged.parts).toMatchObject([
+    { name: "label", description: "Label prose.", inheritedDescription: { name: "base" } },
+    { name: "local", description: "Local prose." },
+  ]);
+  expect(merged.cssPropertiesDeclared[0].description).toBe("Color prose.");
+  expect(merged.conditions[0].description).toBe("Wide.");
+  expect(child.parts[0].description).toBeUndefined();
+  child.parts.push({ name: "label" });
+  expect(
+    mergeInheritedEntry(child, base, new CssDocConfiguration()).parts[0].description,
+  ).toBeUndefined();
+});
+
+test("inherits authored prose without creating child CSS surfaces", () => {
+  const entries = parseCssDocs(`/** @component base
+ * @part .label - Label description.
+ */ .base {}
+.base .label {}
+/** @component child
+ * @extends base
+ * @part .label
+ */ .child {}
+.child .label {}`);
+  const child = entries.find((item) => item.name === "child")!;
+  expect(child.parts).toContainEqual(
+    expect.objectContaining({ name: "label", description: "Label description." }),
+  );
+});
+
+test("inherited surface descriptions retain privacy through transitive inheritance", () => {
+  const [base, middle, leaf] = parseCssDocs(`/** @component base {@private} */ .base {}
+/** @component middle */ .middle {}
+/** @component leaf */ .leaf {}`);
+  base.slots = [{ name: "label", description: "Secret surface." }];
+  middle.slots = [{ name: "label" }];
+  leaf.slots = [{ name: "label" }];
+  const config = new CssDocConfiguration();
+  const inherited = mergeInheritedEntry(leaf, mergeInheritedEntry(middle, base, config), config);
+  expect(inherited.slots[0]).toMatchObject({
+    description: "Secret surface.",
+    inheritedDescription: { name: "base", private: true },
+  });
+  expect(projectPublicEntry(inherited).slots[0]).toEqual({ name: "label" });
+});
+
+test("inherited surface descriptions preserve an explicit private prose marker", () => {
+  const [base, child] = parseCssDocs(`/** @component base
+ * @slot label {@private} - Secret label.
+ */ .base {}
+/** @component child */ .child {}`);
+  base.slots = [{ name: "label", description: "Secret label." }];
+  child.slots = [{ name: "label" }];
+  const merged = mergeInheritedEntry(child, base, new CssDocConfiguration());
+  expect(merged.slots[0]).toMatchObject({
+    description: "Secret label.",
+    inheritedDescription: { private: true },
+  });
+  expect(projectPublicEntry(merged).slots[0].description).toBeUndefined();
+});
+
+test("inherited surface prose follows its matching subject, not a shared description", () => {
+  const [base, child] = parseCssDocs(`/** @component base
+ * @slot visible - Shared description.
+ * @slot hidden {@private} - Shared description.
+ * @slot absent - Unrelated description.
+ */ .base {}
+/** @component child */ .child {}`);
+  child.slots = [{ name: "visible" }];
+  const merged = mergeInheritedEntry(child, base, new CssDocConfiguration());
+  expect(merged.slots[0].description).toBe("Shared description.");
+  expect(projectPublicEntry(merged).slots[0].description).toBe("Shared description.");
+  expect(
+    merged.prose?.filter((body) => body.tag === "slot").map((body) => body.header.trim()),
+  ).toEqual(["@slot visible"]);
+  expect(JSON.stringify(merged)).not.toContain("Unrelated description.");
+});
+
+test("retains inherited surface source bodies when general prose inheritance is local-only", () => {
+  const config = new CssDocConfiguration();
+  config.setInheritanceSettings({ fields: { prose: "local-only" } });
+  const [base, child] = parseCssDocs(`/** @component base
+ * @slot label - See {@link target}.
+ */ .base {}
+/** @component child
+ * @slot label
+ */ .child {}`);
+  const merged = mergeInheritedEntry(child, base, config);
+  expect(merged.slots[0].description).toBe("See {@link target}.");
+  expect(
+    merged.prose?.find((body) => body.tag === "slot" && body.text.includes("@link")),
+  ).toMatchObject({
+    inheritedFrom: { name: "base" },
+  });
+});
+
+test("lite JSON redacts unavailable surface and prose origins", () => {
+  const [base, child] = parseCssDocs(`/** @component origin
+ * @slot label - Label text.
+ */ .origin {}
+/** @component child */ .child {}`);
+  child.slots = [{ name: "label" }];
+  const merged = mergeInheritedEntry(child, base, new CssDocConfiguration());
+  expect(toJson([base, merged])).toContain('"name": "origin"');
+  const unavailable = toJson([merged]);
+  expect(unavailable).toContain("Label text.");
+  expect(unavailable).not.toContain('"name": "origin"');
+  expect(toJson([merged], { includePrivate: true })).toContain('"name": "origin"');
+});
 
 test("documentation inheritance retains private base prose only in internal output", () => {
   const entries = parseCssDocs(

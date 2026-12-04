@@ -73,6 +73,80 @@ test("buildHtml forwards sectionOrder to generated pages", () => {
   }
 });
 
+test("HTML combines structural and resolved members in the requested section order", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-subcomponents-"));
+  try {
+    buildHtml({
+      css: `/** @component parent
+ * @member child {@restricted}
+ * @member disputed
+ * @structure
+ * .parent { .structural {} }
+ * @remarks - Notes.
+ */ .parent {}
+/** @component child */ .child {}
+/** @component structural */ .structural {}
+/** @component other */ .other {}
+/** @component disputed
+ * @memberOf other
+ */ .disputed {}
+/** @component secret {@private} */ .secret {}`,
+      sourceKey: "components.css",
+      outDir,
+      destinations: { parent: "nested/parent" },
+      sectionOrder: ["subcomponents", "remarks", "structure"],
+    });
+    const page = readFileSync(join(outDir, "nested", "parent.html"), "utf8");
+    expect(page).toContain('<a href="../child.html">child</a>');
+    expect(page).toContain('<a href="../structural.html">structural</a>');
+    expect(page).not.toContain('href="../disputed.html"');
+    expect(page.indexOf("<h2>Subcomponents</h2>")).toBeLessThan(page.indexOf("<h2>Remarks</h2>"));
+    expect(page.indexOf("<h2>Remarks</h2>")).toBeLessThan(page.indexOf("<h2>Structure</h2>"));
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("HTML structure resolves public provider components to their configured pages", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-subcomponents-provider-"));
+  const workspace = createIndex(
+    `/** @component card
+ * @structure
+ * .card { .widget {} .secret {} }
+ */ .card {}`,
+    { file: "card.css" },
+  );
+  const provider = createIndex(
+    "/** @component widget */ .widget {} /** @component secret {@private} */ .secret {}",
+    { file: "other.css" },
+  );
+  const lookup = {
+    workspace: { complete: true, sources: [{ index: workspace, sourceKey: "card.css" }] },
+    providers: new Map([
+      [
+        "ui",
+        {
+          complete: true,
+          sources: [{ index: provider, sourceKey: "other.css" }],
+          baseHref: "https://example.test/ui/",
+        },
+      ],
+    ]),
+  };
+  try {
+    buildHtml({
+      project: { ...lookup, messages: [], lookupFor: () => lookup },
+      outDir,
+      destinations: { 'provider(ui, "other.css")::component:widget': "controls/widget" },
+    });
+    const page = readFileSync(join(outDir, "card.html"), "utf8");
+    expect(page).toContain('<a href="https://example.test/ui/controls/widget.html">widget</a>');
+    expect(page).not.toContain('href="https://example.test/ui/secret.html"');
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("HTML related records use safe relative links and omit private targets", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-related-"));
   try {

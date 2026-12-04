@@ -6,6 +6,7 @@ import {
   type CssDocEntry,
   type StructureNode,
 } from "@cssdoc/core";
+import { structureComponents } from "@cssdoc/index";
 import {
   CSS_CLASS_REFERENCE,
   DOT_CHAR,
@@ -171,71 +172,6 @@ function renderTree(
   return out;
 }
 
-/** The sibling components referenced anywhere across one or more structure trees, resolved + de-duped by name. */
-type ResolvedSubcomponent = { name: string; href: string };
-
-/** Adds a resolved component to the de-duplicated subcomponent map. */
-function addSubcomponent(
-  name: string,
-  resolve: (className: string) => ResolvedSubcomponent | undefined,
-  byName: Map<string, ResolvedSubcomponent>,
-): void {
-  const component = resolve(name);
-  if (component) byName.set(component.name, component);
-}
-
-/** Collects component references from one structure node. */
-function collectDirectSubcomponents(
-  node: StructureNode,
-  self: string,
-  resolve: (className: string) => ResolvedSubcomponent | undefined,
-  byName: Map<string, ResolvedSubcomponent>,
-): void {
-  const ref = parseStructureRecordRef(node.selector);
-  if (ref && (!ref.kind || ref.kind === "component")) addSubcomponent(ref.name, resolve, byName);
-  for (const match of node.selector.matchAll(CLASS_REFERENCE)) {
-    if (match[1] !== self) addSubcomponent(match[1], resolve, byName);
-  }
-  if (node.colocated) addSubcomponent(colocNormalize(node.colocated), resolve, byName);
-}
-
-/** Collects components from each nested structure variant. */
-function collectVariantSubcomponents(
-  variants: StructureNode["variants"],
-  self: string,
-  resolve: (className: string) => ResolvedSubcomponent | undefined,
-  byName: Map<string, ResolvedSubcomponent>,
-): void {
-  for (const variant of variants ?? []) {
-    collectStructureSubcomponents(variant.nodes, self, resolve, byName);
-  }
-}
-
-/** Recursively collects components from structure nodes and variants. */
-function collectStructureSubcomponents(
-  nodes: StructureNode[],
-  self: string,
-  resolve: (className: string) => ResolvedSubcomponent | undefined,
-  byName: Map<string, ResolvedSubcomponent>,
-): void {
-  for (const node of nodes) {
-    collectDirectSubcomponents(node, self, resolve, byName);
-    collectStructureSubcomponents(node.children, self, resolve, byName);
-    collectVariantSubcomponents(node.variants, self, resolve, byName);
-  }
-}
-
-/** Collects unique component references from one or more structure trees. */
-function subcomponentsOf(
-  groups: readonly StructureNode[][],
-  self: string,
-  resolve: (className: string) => ResolvedSubcomponent | undefined,
-): ResolvedSubcomponent[] {
-  const byName = new Map<string, ResolvedSubcomponent>();
-  for (const nodes of groups) collectStructureSubcomponents(nodes, self, resolve, byName);
-  return [...byName.values()];
-}
-
 /** Renders structure views and returns resolved child components. */
 function renderStructureContent(
   entry: CssDocEntry,
@@ -253,7 +189,7 @@ function renderStructureContent(
   const self = entry.className.startsWith(DOT_CHAR) ? entry.className.slice(1) : entry.className;
   const view = options.structureView ?? "both";
   renderStructureViews(variants, normalizedStructure, self, view, options, fragments.structure);
-  return structureSubcomponents(variants, normalizedStructure, self, options.resolveComponent);
+  return options.resolveComponent ? structureComponents(entry, options.resolveComponent) : [];
 }
 
 /** Normalizes structures and variants before their Markdown rendering. */
@@ -268,20 +204,6 @@ function normalizedStructureContent(entry: CssDocEntry): {
     })),
     normalizedStructure: normalizeStructureRefCardinality(entry.structure ?? []),
   };
-}
-
-/** Resolves the child components referenced by a normalized structure. */
-function structureSubcomponents(
-  variants: CssDocEntry["structureVariants"],
-  normalizedStructure: StructureNode[],
-  self: string,
-  resolveComponent: StructureOptions["resolveComponent"],
-): Array<{ name: string; href: string }> {
-  if (!resolveComponent) return [];
-  const groups = variants?.length
-    ? variants.map((variant) => variant.nodes)
-    : [normalizedStructure];
-  return subcomponentsOf(groups, self, resolveComponent);
 }
 
 /** Renders structure content and its combined subcomponent section. */

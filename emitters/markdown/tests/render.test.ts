@@ -5,6 +5,26 @@ import { compileTemplate } from "vue/compiler-sfc";
 
 import { renderEntry, renderIndex } from "../src/render.ts";
 
+test("resolved restricted membership renders a parent notice", () => {
+  const [item] = parseCssDocs("/** @component item */ .item {}");
+  item.membership = {
+    status: "resolved",
+    parent: { name: "parent", kind: "component" },
+    restricted: true,
+    implied: false,
+    reciprocal: false,
+    missingReciprocity: false,
+    conflict: false,
+    restrictionMismatch: false,
+  };
+  const markdown = renderEntry(item, {
+    includePrivate: true,
+    resolveComponent: (name) =>
+      name === "parent" ? { name: "parent", href: "./parent.md" } : undefined,
+  });
+  expect(markdown).toContain("Only used within [parent](./parent.md).");
+});
+
 test("Vue-safe code spans protect state selectors, class names, and tokens", async () => {
   const [entry] = parseCssDocs("/** @component card */ .card {}");
   entry.className = '[data-value="{{classValue}}"]';

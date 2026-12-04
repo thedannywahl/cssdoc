@@ -38,7 +38,7 @@ test("embedded indexes are reused for unchanged projections and released on clos
   const initial = cache.index(text, path, "html", configuration);
   expect(cache.index(text, path, "html", configuration)).toBe(initial);
   expect(cache.index(text.replace("A", "B"), path, "html", configuration)).toBe(initial);
-  expect(build).toHaveBeenCalledTimes(1);
+  expect(build).toHaveBeenCalledOnce();
   expect(cache.index(text.replace(".card", ".card:hover"), path, "html", configuration)).not.toBe(
     initial,
   );
@@ -220,11 +220,8 @@ test("CSS syntax errors are surfaced without crashing the editor", () => {
 
 test("CSS diagnostics apply the scope's membership reciprocity policy", () => {
   const source = `/** @component tabs
- * @member tab
- */
-.tabs {}
-/** @component tab */
-.tab {}`;
+ * @member tab */ .tabs {}
+/** @component tab */ .tab {}`;
   const index = createIndex(source);
   const service = new CssDocLanguageService(index);
   for (const reciprocity of ["infer", "require"] as const) {
@@ -235,13 +232,16 @@ test("CSS diagnostics apply the scope's membership reciprocity policy", () => {
         severities: resolveRuleSeverities({ "missing-membership-reciprocity": "error" }),
         naming: {},
         membership: { reciprocity },
+        lintContext: (_path, _source, current) => ({
+          siblingIndex: current,
+          referenceLookup: { workspace: { complete: true, sources: [{ index: current }] } },
+          complete: true,
+        }),
       },
     ]);
-    expect(
-      service
-        .diagnostics(source, "css", "/app/test.css")
-        .some((diagnostic) => diagnostic.code === "missing-membership-reciprocity"),
-    ).toBe(reciprocity === "require");
+    const diagnostics = service.diagnostics(source, "css", "/app/test.css");
+    const missing = diagnostics.some(({ code }) => code === "missing-membership-reciprocity");
+    expect(missing).toBe(reciprocity === "require");
   }
 });
 

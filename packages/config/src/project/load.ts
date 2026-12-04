@@ -4,6 +4,7 @@ import type { CssDocConfiguration, CssDocEntry } from "@cssdoc/core";
 import {
   CssDocIndex,
   mergeProjectInheritance,
+  resolveMembershipEntries,
   resolveEntryProseLinks,
   type EntryLinkDiagnostic,
   type PublicProseContext,
@@ -29,6 +30,8 @@ export interface CssDocProject extends ProjectInputs {
 export interface ProjectLintContext {
   /** Source and provider scopes used for reference resolution. */
   referenceLookup: ReferenceLookup;
+  /** Portable key of the current source when it is included in the project lookup. */
+  currentSourceKey?: string;
   /** Other project records visible to relationship checks. */
   siblingEntries: readonly CssDocEntry[];
   /** Provider records visible to relationship checks. */
@@ -65,6 +68,7 @@ export function projectLintContext(
     ? project.workspace.sources
     : project.workspace.sources.filter((source) => !isCurrent(source));
   return {
+    ...(current?.sourceKey === undefined ? {} : { currentSourceKey: current.sourceKey }),
     referenceLookup: {
       providers: project.providers,
       workspace: {
@@ -166,7 +170,7 @@ function resolveProject(
     });
     return copySource(source, records);
   });
-  let workspace = { ...inputs.workspace, sources };
+  let workspace: ReferenceLookup["workspace"] = { ...inputs.workspace, sources };
   const lookupFor = (context: PublicProseContext): ReferenceLookup => {
     if (context.inheritedFromProvider) {
       return {
@@ -189,5 +193,27 @@ function resolveProject(
     return copySource(source, records);
   });
   workspace = { ...workspace, sources: resolvedSources };
+  workspace = resolveProjectMembership(workspace, inputs.providers, config.membership);
   return { ...inputs, workspace, configuration, linkErrors, lookupFor };
+}
+
+function resolveProjectMembership(
+  workspace: ReferenceLookup["workspace"],
+  providers: ReferenceLookup["providers"],
+  policy: CssDocConfigFile["membership"],
+): ReferenceLookup["workspace"] {
+  const membership = resolveMembershipEntries({ workspace, providers }, policy);
+  return {
+    ...workspace,
+    sources: workspace.sources.map((source) =>
+      copySource(
+        source,
+        source.index.records.map((record) => {
+          const entry = membership.get(record);
+          if (!entry) throw new Error(`Missing membership entry for "${record.entry.name}".`);
+          return { ...record, entry };
+        }),
+      ),
+    ),
+  };
 }

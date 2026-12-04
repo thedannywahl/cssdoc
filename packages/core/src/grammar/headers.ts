@@ -204,33 +204,6 @@ function selectorDocumentationName(
   return { text: removeHeaderMetadata(rest, tags), name };
 }
 
-/**
- * Parse a `@part` argument into its selector, derived name, and optional description.
- * Handles class (`.foo`), attribute (`[foo="bar"]`), ID (`#foo`), `:host`, `:host-context(…)`,
- * descendant chains (`A > B > C`), and an optional author alias. For chained selectors the
- * derived name comes from the final compound.
- *
- * @example `@part [data-layout="x"] {@as container} — Desc` → `{ selector: "[data-layout=\"x\"]", name: "container", description: "Desc" }`
- * @example `@part [data-layout="x"] — Desc`            → `{ selector: "[data-layout=\"x\"]", name: "data-layout", description: "Desc" }`
- * @example `@part .item — Desc`                         → `{ selector: ".item", name: "item", description: "Desc" }`
- * @example `@part A > B > C {@as alias} — Desc`         → `{ selector: "A > B > C", name: "alias", description: "Desc" }`
- * @example `@part A > B > C — Desc`                     → `{ selector: "A > B > C", name: "<derived from C>", description: "Desc" }`
- */
-export function splitPartArg(
-  rest: string,
-  configuration?: CssDocConfiguration,
-): {
-  /** Original selector, excluding an optional alias and description. */
-  selector: string;
-  /** Explicit alias or a name derived from the selector. */
-  name: string;
-  /** Description after the separator, when supplied. */
-  description?: string;
-} {
-  const { selector, name, description } = parsePartArg(rest, configuration);
-  return { selector, name, description };
-}
-
 /** Parses a part header while retaining an explicit documentation name. */
 export function parsePartArg(
   rest: string,

@@ -12,7 +12,7 @@
  *
  * @module \@cssdoc/core/lite
  */
-import { projectPublicEntry } from "./examples.ts";
+import { projectPublicEntry, redactSurfaceOrigins } from "./examples.ts";
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
 import type { CssDocEntry } from "./model.ts";
 
@@ -118,6 +118,7 @@ export type { BuildCustomMediaOptions, StructureCustomMediaRef } from "./custom-
 export {
   projectPublicExamples,
   projectPublicEntry,
+  redactSurfaceOrigins,
   selectExampleIndices,
   selectExamples,
   type ExampleFilter,
@@ -132,7 +133,9 @@ export type {
   CssElementDeclaration,
   CssElementProfile,
   CssFunction,
+  CssInheritedDescription,
   CssLayer,
+  CssMembership,
   CssModifier,
   CssParse,
   CssPart,
@@ -158,6 +161,31 @@ export type {
  * @returns A versioned model snapshot as JSON.
  */
 export function toJson(model: CssDocEntry[], options: { includePrivate?: boolean } = {}): string {
-  const entries = options.includePrivate ? model : model.map((entry) => projectPublicEntry(entry));
+  const entries = options.includePrivate
+    ? model
+    : model.map((entry) => {
+        const projected = redactSurfaceOrigins(projectPublicEntry(entry), (origin) => {
+          if (origin.providerId) return false;
+          const matches = model.filter(
+            (candidate) =>
+              candidate.name === origin.name &&
+              (!origin.file || candidate.source?.file === origin.file),
+          );
+          return matches.length === 1 && matches[0].visibility !== "internal";
+        });
+        const { membership } = projected;
+        if (membership?.status !== "resolved") return projected;
+        const { parent } = membership;
+        const matches = model.filter(
+          (candidate) =>
+            !parent.providerId &&
+            candidate.name === parent.name &&
+            candidate.kind === parent.kind &&
+            (!parent.sourceKey || candidate.source?.file === parent.sourceKey),
+        );
+        if (matches.length === 1 && matches[0].visibility !== "internal") return projected;
+        const { membership: _membership, ...safe } = projected;
+        return safe;
+      });
   return `${JSON.stringify({ modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries }, null, 2)}\n`;
 }

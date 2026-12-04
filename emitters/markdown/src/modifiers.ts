@@ -22,7 +22,8 @@ export function modifierSections(
   references: ReferenceRenderContext,
 ): void {
   if (entry.modifiers.length > 0) {
-    const description = (text: string | undefined) => proseCell(entry, text, references);
+    const description = (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) =>
+      proseCell(entry, text, references, origin ?? null);
     const rows = entry.modifiers.map((m) =>
       modifierRow(m, options, targeted.get(m.name) ?? [], description, references),
     );
@@ -35,7 +36,7 @@ function modifierRow(
   m: CssDocEntry["modifiers"][number],
   options: ModifierOptions,
   targeted: readonly TargetedModifierRemark[],
-  description: (text: string | undefined) => string,
+  description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
   references: ReferenceRenderContext,
 ): string[] {
   const row =
@@ -43,7 +44,7 @@ function modifierRow(
       ? modifierStatusRow(m, options, targeted, description, references)
       : m.interaction
         ? interactionModifierRow(m, options, description)
-        : [surfaceLabel(m), description(m.description)];
+        : [surfaceLabel(m), description(m.description, m.inheritedDescription)];
   if (m.affects?.length) {
     const note = affectsModifierNote(m, options).replaceAll(PIPE_CHAR, String.raw`\|`);
     row[1] = row[1] ? `${row[1]} ${note}` : note;
@@ -55,12 +56,12 @@ function modifierRow(
 function interactionModifierRow(
   modifier: CssDocEntry["modifiers"][number],
   options: ModifierOptions,
-  description: (text: string | undefined) => string,
+  description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
 ): string[] {
   const marker = tag(options.classNames?.interaction, "Interaction", "_Interaction_");
   const safeMarker = marker.replaceAll(PIPE_CHAR, String.raw`\|`);
   const cellText = modifier.description
-    ? `${safeMarker} — ${description(modifier.description)}`
+    ? `${safeMarker} — ${description(modifier.description, modifier.inheritedDescription)}`
     : safeMarker;
   return [surfaceLabel(modifier), cellText];
 }
@@ -136,7 +137,7 @@ function modifierStatusRow(
   m: CssDocEntry["modifiers"][number],
   options: ModifierOptions,
   targeted: readonly TargetedModifierRemark[],
-  description: (text: string | undefined) => string,
+  description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
   references: ReferenceRenderContext,
 ): string[] {
   const notes = [
@@ -145,6 +146,6 @@ function modifierStatusRow(
   ]
     .filter((note): note is string => note !== undefined)
     .map((note) => note.replaceAll(PIPE_CHAR, String.raw`\|`));
-  if (m.description) notes.push(description(m.description));
+  if (m.description) notes.push(description(m.description, m.inheritedDescription));
   return [surfaceLabel(m), notes.join(" ")];
 }

@@ -63,6 +63,49 @@ export type {
   SupportsMemberResolution,
 } from "./reference-types.ts";
 
+/**
+ * Replace one keyed workspace source with a live index.
+ *
+ * Occurrence maps are keyed by the old records and cannot describe the replacement.
+ *
+ * @param lookup - Project and provider scopes.
+ * @param sourceKey - Unique key of the source to replace.
+ * @param index - Live index for that source.
+ * @returns A lookup containing the replacement.
+ * @throws If the source key doesn't identify exactly one workspace source.
+ */
+export function replaceReferenceSource(
+  lookup: ReferenceLookup,
+  sourceKey: string,
+  index: ReferenceSource["index"],
+): ReferenceLookup {
+  const matching = lookup.workspace.sources.filter((source) => source.sourceKey === sourceKey);
+  if (matching.length !== 1) {
+    throw new Error(`Expected exactly one workspace source for ${JSON.stringify(sourceKey)}.`);
+  }
+  const source = matching[0];
+  return {
+    ...lookup,
+    workspace: {
+      ...lookup.workspace,
+      sources: lookup.workspace.sources.map((candidate) =>
+        candidate === source
+          ? {
+              index,
+              sourceKey,
+              ...(source.namedMemberOccurrences
+                ? { membersComplete: false }
+                : { membersComplete: source.membersComplete }),
+              ...(source.selectorMemberOccurrences
+                ? { selectorMembersComplete: false }
+                : { selectorMembersComplete: source.selectorMembersComplete }),
+            }
+          : candidate,
+      ),
+    },
+  };
+}
+
 /** Adds source provenance and occurrence completeness to a record candidate. */
 function referenceCandidate(
   source: ReferenceSource,

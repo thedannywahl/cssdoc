@@ -283,7 +283,10 @@ test("generic reference rules honor tag-scoped and file-override severities", ()
       }),
     );
     writeFileSync(join(dir, "a.css"), css);
-    writeFileSync(join(dir, "docs", "a.css"), css.replaceAll("tabs", "other-tabs"));
+    writeFileSync(
+      join(dir, "docs", "a.css"),
+      css.replaceAll("tabs", "other-tabs").replaceAll("tab\n", "other-tab\n"),
+    );
     const results = lintFiles(["**/*.css"], dir);
     const global = results.find((result) => result.file === "a.css");
     const overridden = results.find((result) => result.file === "docs/a.css");

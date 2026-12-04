@@ -1,4 +1,4 @@
-import { createIndex } from "@cssdoc/index";
+import { createIndex, indexFromEntries } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { lintModel, resolveRuleSeverities } from "../src/index.ts";
@@ -31,6 +31,34 @@ test("defers unresolved membership diagnostics for incomplete scopes", () => {
     },
   );
   expect(diagnostics.filter(({ tag }) => tag === "memberOf")).toEqual([]);
+});
+
+test("defers membership diagnostics when a shared entry occurs in multiple sources", () => {
+  const index = createIndex(`/** @component parent */ .parent {}
+/** @component child
+ * @memberOf parent {@restricted}
+ */ .child {}`);
+  const first = indexFromEntries(index.entries);
+  const second = indexFromEntries(index.entries);
+  const diagnostics = lintModel(
+    index,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      workspace: {
+        complete: true,
+        sources: [
+          { index: first, sourceKey: "a.css" },
+          { index: second, sourceKey: "b.css" },
+        ],
+      },
+    },
+  );
+  expect(diagnostics.map(({ rule }) => rule)).not.toContain("restricted-member-outside-structure");
 });
 
 test.each(["@member one,", "@member component:one#part(.x)", "@memberOf one, two"])(
@@ -435,6 +463,31 @@ test("relationship-conflict reports competing parent-side membership claims once
   expect(diagnostics[0]?.message).toContain("alpha, beta");
 });
 
+test.each([
+  ["unresolved", false],
+  ["prefer-child", false],
+  ["prefer-unique-parent", true],
+] as const)(
+  "membership conflict policy %s keeps diagnostics tied to the selected pair",
+  (conflicts, restricted) => {
+    const index = createIndex(`/** @component tabs
+ * @member tab {@restricted}
+ */ .tabs {}
+/** @component modal */ .modal {}
+/** @component tab
+ * @memberOf modal
+ */ .tab {}`);
+    const diagnostics = lintModel(index, undefined, undefined, undefined, undefined, {
+      membership: { conflicts, reciprocity: "require" },
+    });
+    expect(diagnostics.filter(({ rule }) => rule === "relationship-conflict")).toHaveLength(1);
+    expect(diagnostics.some(({ rule }) => rule === "restricted-member-outside-structure")).toBe(
+      restricted,
+    );
+    expect(diagnostics.some(({ rule }) => rule === "restriction-mismatch")).toBe(false);
+  },
+);
+
 test("restriction-mismatch keeps a one-sided restriction effective", () => {
   const css = [
     "/**",
@@ -456,6 +509,28 @@ test("restriction-mismatch keeps a one-sided restriction effective", () => {
     expect.objectContaining({ rule: "restricted-member-outside-structure" }),
   );
 });
+
+test.each(["warn", "off"] as const)(
+  "restriction remains effective when mismatch diagnostics are %s",
+  (severity) => {
+    const index = createIndex(`/** @component tabs
+ * @member tab {@restricted}
+ */ .tabs {}
+/** @component tab
+ * @memberOf tabs
+ */ .tab {}`);
+    const diagnostics = lintModel(
+      index,
+      resolveRuleSeverities({ "restriction-mismatch": severity }),
+    );
+    expect(diagnostics.some(({ rule }) => rule === "restriction-mismatch")).toBe(
+      severity === "warn",
+    );
+    expect(diagnostics.some(({ rule }) => rule === "restricted-member-outside-structure")).toBe(
+      true,
+    );
+  },
+);
 
 test("repeated parent claims produce one diagnostic with their combined restriction", () => {
   const css = `/** @component tabs
