@@ -153,6 +153,33 @@ function globPatterns(node: ts.CallExpression): string[] | undefined {
     : undefined;
 }
 
+/** Rejects dynamic imports that snapshots cannot resolve or freeze. */
+function rejectDynamicImport(
+  node: ts.CallExpression,
+  sourceFile: string,
+  live: (specifier: string) => boolean,
+): void {
+  const [specifier] = node.arguments;
+  if (specifier === undefined || !ts.isStringLiteralLike(specifier)) {
+    throw new Error(`Unsupported non-literal dynamic import in ${sourceFile}`);
+  }
+  if (live(specifier.text)) throw new Error(`Unsupported live data import: ${specifier.text}`);
+}
+
+/** Rejects glob imports that snapshots cannot resolve or freeze. */
+function rejectGlobImport(
+  node: ts.CallExpression,
+  sourceFile: string,
+  live: (specifier: string) => boolean,
+): void {
+  const patterns = globPatterns(node);
+  if (patterns === undefined) {
+    throw new Error(`Unsupported non-literal import.meta.glob in ${sourceFile}`);
+  }
+  const pattern = patterns.find((entry) => live(entry.startsWith("!") ? entry.slice(1) : entry));
+  if (pattern !== undefined) throw new Error(`Unsupported live glob import: ${pattern}`);
+}
+
 /** Rejects live loader references in import forms that the snapshot cannot rewrite. */
 function rejectUnsupportedImports(
   parsed: ts.SourceFile,
@@ -170,21 +197,10 @@ function rejectUnsupportedImports(
       throw new Error(`Unsupported live data import: ${node.moduleSpecifier.text}`);
     }
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      const [specifier] = node.arguments;
-      if (specifier === undefined || !ts.isStringLiteralLike(specifier)) {
-        throw new Error(`Unsupported non-literal dynamic import in ${sourceFile}`);
-      }
-      if (live(specifier.text)) throw new Error(`Unsupported live data import: ${specifier.text}`);
+      rejectDynamicImport(node, sourceFile, live);
     }
     if (ts.isCallExpression(node) && isGlobImport(node)) {
-      const patterns = globPatterns(node);
-      if (patterns === undefined) {
-        throw new Error(`Unsupported non-literal import.meta.glob in ${sourceFile}`);
-      }
-      const pattern = patterns.find((entry) =>
-        live(entry.startsWith("!") ? entry.slice(1) : entry),
-      );
-      if (pattern !== undefined) throw new Error(`Unsupported live glob import: ${pattern}`);
+      rejectGlobImport(node, sourceFile, live);
     }
     ts.forEachChild(node, check);
   };
