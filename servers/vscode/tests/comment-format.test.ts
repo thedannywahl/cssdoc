@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { cssDocEdits } from "../src/comment-format.ts";
+import { changedRanges, cssDocEdits } from "../src/comment-format.ts";
 
 const apply = (text: string, edits: ReturnType<typeof cssDocEdits>): string =>
   [...edits]
@@ -31,12 +31,32 @@ test("formats blank lines before an existing closer", () => {
   expect(apply(text, cssDocEdits(text, true))).toBe("/**\n * @component button\n * \n */");
 });
 
-test("formats every doc comment across repeated calls", () => {
+test("formats only the comment containing the edit", () => {
   const text = "/**\n * @component first\n\n */\n.first {}\n/**\n * @component second\n\n */";
+  const second = text.indexOf("@component second");
+  const changes = [{ start: second, end: second + 1 }];
   const expected =
-    "/**\n * @component first\n * \n */\n.first {}\n/**\n * @component second\n * \n */";
-  expect(apply(text, cssDocEdits(text, true))).toBe(expected);
-  expect(apply(text, cssDocEdits(text, true))).toBe(expected);
+    "/**\n * @component first\n\n */\n.first {}\n/**\n * @component second\n * \n */";
+  expect(apply(text, cssDocEdits(text, true, changes))).toBe(expected);
+});
+
+test("maps multiple document changes to updated offsets", () => {
+  expect(
+    changedRanges([
+      { rangeOffset: 10, rangeLength: 2, text: "z" },
+      { rangeOffset: 2, rangeLength: 0, text: "abc" },
+    ]),
+  ).toEqual([
+    { start: 2, end: 5 },
+    { start: 13, end: 14 },
+  ]);
+});
+
+test("preserves CRLF when formatting blank comment lines", () => {
+  const text = "/**\r\n * @component button\r\n\r\n */";
+  expect(apply(text, cssDocEdits(text, true, [{ start: 20, end: 20 }]))).toBe(
+    "/**\r\n * @component button\r\n * \r\n */",
+  );
 });
 
 test("preserves the comment indentation and line ending", () => {

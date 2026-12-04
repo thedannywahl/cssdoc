@@ -7,6 +7,20 @@ interface CssDocEdit {
   newText: string;
 }
 
+/** Converts pre-edit change offsets into ranges in the updated document. */
+export function changedRanges(
+  changes: ReadonlyArray<{ rangeOffset: number; rangeLength: number; text: string }>,
+): Array<{ start: number; end: number }> {
+  let delta = 0;
+  return [...changes]
+    .toSorted((a, b) => a.rangeOffset - b.rangeOffset)
+    .map((change) => {
+      const start = change.rangeOffset + delta;
+      delta += change.text.length - change.rangeLength;
+      return { start, end: start + change.text.length };
+    });
+}
+
 /** Matches the first body line that identifies a CSSDoc record comment. */
 const RECORD_TAG = /^\s*(?:\*\s*)?@(?:component|name|utility|declaration)\s+\S+/u;
 
@@ -79,38 +93,61 @@ function blankLineEdits(
   while (current < closeStart) {
     const end = lineEnd(text, current);
     if (text.slice(current, end).trim() === "") {
-      edits.push({ start: current, end, newText: `${indent} * ` });
+      const contentEnd = text[end - 1] === "\r" ? end - 1 : end;
+      edits.push({ start: current, end: contentEnd, newText: `${indent} * ` });
     }
     current = end + 1;
   }
   return edits;
 }
 
+/** Checks whether an updated range intersects a comment, including an unfinished comment's end. */
+function commentHasChange(
+  changes: ReadonlyArray<{ start: number; end: number }> | undefined,
+  start: number,
+  closeStart: number,
+  length: number,
+): boolean {
+  if (!changes) return true;
+  const end = closeStart === -1 ? length : closeStart + COMMENT_END_TEXT.length;
+  return changes.some(
+    (change) =>
+      (change.start < end || (closeStart === -1 && change.start === end)) && change.end >= start,
+  );
+}
+
+/** Computes formatting edits for one recognized comment. */
+function commentEdits(
+  text: string,
+  openerStart: number,
+  formatBlankLines: boolean,
+  changes: ReadonlyArray<{ start: number; end: number }> | undefined,
+): CssDocEdit[] {
+  const recordEnd = recordLineEnd(text, openerStart);
+  if (recordEnd === undefined) return [];
+  const closeStart = text.indexOf(COMMENT_END_TEXT, recordEnd);
+  if (!commentHasChange(changes, openerStart, closeStart, text.length)) return [];
+  const indent = lineIndent(text, openerStart);
+  const newline = text.slice(openerStart, recordEnd + 1).includes("\r\n") ? "\r\n" : "\n";
+  if (closeStart === -1) return [closingCommentEdit(text, recordEnd, indent, newline)];
+  return formatBlankLines ? blankLineEdits(text, recordEnd, closeStart, indent) : [];
+}
+
 /**
  * Find edits needed after a document change. Only the first body line of a `/**` block can identify it
  * as CSSDoc, which keeps TSDoc and ordinary block comments out of the formatter.
  */
-export function cssDocEdits(text: string, formatBlankLines: boolean): CssDocEdit[] {
+export function cssDocEdits(
+  text: string,
+  formatBlankLines: boolean,
+  changes?: ReadonlyArray<{ start: number; end: number }>,
+): CssDocEdit[] {
   const edits: CssDocEdit[] = [];
   const opener = /\/\*\*/gu;
   let match: RegExpExecArray | null;
 
   while ((match = opener.exec(text))) {
-    const openerStart = match.index;
-    const recordEnd = recordLineEnd(text, openerStart);
-    if (recordEnd === undefined) continue;
-
-    const closeStart = text.indexOf(COMMENT_END_TEXT, recordEnd);
-    const indent = lineIndent(text, openerStart);
-    const newline = text.includes("\r\n") ? "\r\n" : "\n";
-
-    if (closeStart === -1) {
-      edits.push(closingCommentEdit(text, recordEnd, indent, newline));
-      continue;
-    }
-
-    if (!formatBlankLines) continue;
-    edits.push(...blankLineEdits(text, recordEnd, closeStart, indent));
+    edits.push(...commentEdits(text, match.index, formatBlankLines, changes));
   }
 
   return edits;

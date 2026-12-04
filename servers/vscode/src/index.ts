@@ -13,7 +13,7 @@ import {
   TransportKind,
 } from "vscode-languageclient/node";
 
-import { cssDocEdits } from "./comment-format.ts";
+import { changedRanges, cssDocEdits } from "./comment-format.ts";
 import { DOCUMENT_SELECTOR } from "./config.ts";
 
 /** Active language client, retained for deactivation and editor event handlers. */
@@ -53,7 +53,11 @@ export async function activate(context: ExtensionContext): Promise<void> {
   client = createClient(context);
   client.outputChannel.appendLine(`Bundled CSS language server: ${manifest.cssdoc.serverVersion}`);
   await client.start();
+  registerCommentFormatter(context);
+}
 
+/** Formats the comment containing a document change. */
+function registerCommentFormatter(context: ExtensionContext): void {
   let applyingCommentEdits = false;
   context.subscriptions.push(
     workspace.onDidChangeTextDocument((event) => {
@@ -68,7 +72,11 @@ export async function activate(context: ExtensionContext): Promise<void> {
       );
       if (!editor) return;
       const hasNewline = event.contentChanges.some((change) => change.text.includes("\n"));
-      const edits = cssDocEdits(event.document.getText(), hasNewline);
+      const edits = cssDocEdits(
+        event.document.getText(),
+        hasNewline,
+        changedRanges(event.contentChanges),
+      );
       if (edits.length === 0) return;
       applyingCommentEdits = true;
       void (async () => {
