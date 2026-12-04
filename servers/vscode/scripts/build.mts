@@ -63,6 +63,7 @@ await build({
   },
   alias: {
     "css-tree": cssTreeBundle,
+    "css-tree/selector-parser": require.resolve("css-tree/selector-parser"),
     "css-tree/tokenizer": cssTreeBundle,
     "css-tree/utils": cssTreeBundle,
   },
