@@ -4,10 +4,9 @@ import { resolve } from "node:path";
 
 import { type } from "arktype";
 
+import { projectSourceMigration } from "./migration.ts";
 import { migrateConfigText } from "./migration/config.ts";
 import { migrateCssDocHostConfigText } from "./migration/host.ts";
-import type { reviewSourceMigrationPlan } from "./migration/project-warnings.ts";
-import { projectSourceMigration } from "./migration/project-warnings.ts";
 import {
   assertCssDocConfigSourceVersion,
   isRecord,
@@ -51,9 +50,7 @@ const DEFAULT_SOURCE_JOURNAL_PATH = ".cssdoc-source-migration-journal.json";
 /** Hash used to represent missing file content. */
 const EMPTY_SHA256 = createHash("sha256").update("").digest("hex");
 /** Pure text transformation used for one migration run. */
-type MigrationTextTransform = typeof migrateConfigText & {
-  reviewPlan?: typeof reviewSourceMigrationPlan;
-};
+type MigrationTextTransform = typeof migrateConfigText;
 /** Options for migrating config files beneath one project root. */
 export interface MigrateConfigFilesOptions {
   /** Project directory containing the files and migration state. */
@@ -518,8 +515,7 @@ function planMigrationFiles(
   migrateText: MigrationTextTransform,
 ): JournalFile[] {
   const previousFiles = new Map((previousReport?.files ?? []).map((file) => [file.path, file]));
-  const contents = new Map<string, string>();
-  const files = paths.map((path): JournalFile => {
+  return paths.map((path): JournalFile => {
     const resolved = resolveProjectPath(root, path, true);
     const previous = previousFiles.get(resolved.relative);
     if (!existsSync(resolved.absolute)) {
@@ -559,10 +555,8 @@ function planMigrationFiles(
     if (file === undefined) {
       throw new Error(`Migration did not produce a report for ${resolved.relative}.`);
     }
-    contents.set(resolved.absolute, result.content);
     return migrationOutcome(file, "pending");
   });
-  return migrateText.reviewPlan?.(root, files, contents, previousReport) ?? files;
 }
 
 /**

@@ -53,6 +53,18 @@ test("validates persisted report versions, issue codes, and file status invarian
   expect(() => parseCssDocConfigMigrationReport(JSON.stringify(invalidIssueCode))).toThrow(
     "Invalid migration issue fields",
   );
+  for (const code of ["post-migration-warning", "source-edit-conflict"]) {
+    const report = {
+      ...review.report,
+      files: review.report.files.map((file) => ({
+        ...file,
+        issues: file.issues.map((issue) => ({ ...issue, code })),
+      })),
+    };
+    expect(() => parseCssDocConfigMigrationReport(JSON.stringify(report))).toThrow(
+      "Invalid migration issue fields",
+    );
+  }
 
   const fileFailure = {
     ...review.report,

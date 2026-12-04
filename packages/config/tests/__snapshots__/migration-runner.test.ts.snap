@@ -61,24 +61,6 @@ exports[`migrates and resumes the frozen 0.18.x example corpus > migration repor
             },
             "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
           },
-          {
-            "code": "post-migration-warning",
-            "id": "config-a62c3dc92a7d3e4d",
-            "range": {
-              "end": 1822,
-              "start": 1772,
-            },
-            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: CSS state "disabled" of "tabs" has no @cssstate description.",
-          },
-          {
-            "code": "post-migration-warning",
-            "id": "config-045488910ae586cd",
-            "range": {
-              "end": 1291,
-              "start": 1188,
-            },
-            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
-          },
         ],
         "path": "tabs.bare.css",
         "status": "needs-review",
@@ -105,24 +87,6 @@ exports[`migrates and resumes the frozen 0.18.x example corpus > migration repor
             },
             "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
           },
-          {
-            "code": "post-migration-warning",
-            "id": "config-777666fec48bad61",
-            "range": {
-              "end": 1842,
-              "start": 1792,
-            },
-            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: CSS state "disabled" of "tabs" has no @cssstate description.",
-          },
-          {
-            "code": "post-migration-warning",
-            "id": "config-d3e7a0da3598569e",
-            "range": {
-              "end": 1309,
-              "start": 1206,
-            },
-            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
-          },
         ],
         "path": "tabs.css",
         "status": "needs-review",
@@ -148,24 +112,6 @@ exports[`migrates and resumes the frozen 0.18.x example corpus > migration repor
               "start": 114,
             },
             "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
-          },
-          {
-            "code": "post-migration-warning",
-            "id": "config-751fe7851a7639f3",
-            "range": {
-              "end": 1879,
-              "start": 1829,
-            },
-            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: CSS state "disabled" of "tabs" has no @cssstate description.",
-          },
-          {
-            "code": "post-migration-warning",
-            "id": "config-08d052504094fe29",
-            "range": {
-              "end": 1326,
-              "start": 1223,
-            },
-            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
           },
         ],
         "path": "tabs.rscss.css",
@@ -247,24 +193,6 @@ exports[`migrates and resumes the frozen 0.20.x example corpus > migration repor
             },
             "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
           },
-          {
-            "code": "post-migration-warning",
-            "id": "config-a62c3dc92a7d3e4d",
-            "range": {
-              "end": 1822,
-              "start": 1772,
-            },
-            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: CSS state "disabled" of "tabs" has no @cssstate description.",
-          },
-          {
-            "code": "post-migration-warning",
-            "id": "config-045488910ae586cd",
-            "range": {
-              "end": 1291,
-              "start": 1188,
-            },
-            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
-          },
         ],
         "path": "tabs.bare.css",
         "status": "needs-review",
@@ -291,24 +219,6 @@ exports[`migrates and resumes the frozen 0.20.x example corpus > migration repor
             },
             "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
           },
-          {
-            "code": "post-migration-warning",
-            "id": "config-777666fec48bad61",
-            "range": {
-              "end": 1842,
-              "start": 1792,
-            },
-            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: CSS state "disabled" of "tabs" has no @cssstate description.",
-          },
-          {
-            "code": "post-migration-warning",
-            "id": "config-d3e7a0da3598569e",
-            "range": {
-              "end": 1309,
-              "start": 1206,
-            },
-            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
-          },
         ],
         "path": "tabs.css",
         "status": "needs-review",
@@ -334,24 +244,6 @@ exports[`migrates and resumes the frozen 0.20.x example corpus > migration repor
               "start": 114,
             },
             "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
-          },
-          {
-            "code": "post-migration-warning",
-            "id": "config-751fe7851a7639f3",
-            "range": {
-              "end": 1879,
-              "start": 1829,
-            },
-            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: CSS state "disabled" of "tabs" has no @cssstate description.",
-          },
-          {
-            "code": "post-migration-warning",
-            "id": "config-08d052504094fe29",
-            "range": {
-              "end": 1326,
-              "start": 1223,
-            },
-            "reason": "The migrated source has a default 1.0 undocumented-surface warning; check your project configuration: Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
           },
         ],
         "path": "tabs.rscss.css",

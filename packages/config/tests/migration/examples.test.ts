@@ -68,10 +68,8 @@ test.each([
   });
 
   expect(result.content).toContain(` * ${expected}`);
-  expect(result.report.files[0]?.status).toBe(body === "" ? "needs-review" : "migrated");
-  expect(result.report.files[0]?.issues.map(({ code }) => code)).toEqual(
-    body === "" ? ["post-migration-warning"] : [],
-  );
+  expect(result.report.files[0]?.status).toBe("migrated");
+  expect(result.report.files[0]?.issues).toEqual([]);
   expect(parseCssDocs(result.content)[0]?.examples.map((example) => example.text)).toEqual([body]);
 });
 

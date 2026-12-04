@@ -69,11 +69,7 @@ test("migrates a modifier flag with no prose without leaving an empty divider", 
   });
 
   expect(result.content).toContain("@modifier .button--busy {@interaction}\n");
-  expect(result.report.files[0]?.status).toBe("needs-review");
-  expect(result.report.files[0]?.issues.map(({ code }) => code)).toEqual([
-    "post-migration-warning",
-  ]);
-  expect(result.report.files[0]?.issues[0]?.reason).toContain(".button--busy");
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
   expect(parseCssDocs(result.content)[0]?.modifiers[0]).toMatchObject({ interaction: true });
 });
 
@@ -93,13 +89,7 @@ test("migrates an inline effect only when both CSS-backed endpoints are unique",
   expect(result.content).toContain(
     "@modifier .table--stacked\n * @affects modifier(.table--stacked) -> cell#pseudo-element(::before) - Adds a label.",
   );
-  expect(result.report.files[0]?.status).toBe("needs-review");
-  expect(result.report.files[0]?.issues.map(({ code }) => code)).toEqual([
-    "post-migration-warning",
-    "post-migration-warning",
-  ]);
-  expect(result.report.files[0]?.issues[0]?.reason).toContain("::before");
-  expect(result.report.files[0]?.issues[1]?.reason).toContain(".table--stacked");
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
   expect(parseCssDocs(result.content)[0].modifiers[0].affects).toEqual([
     { target: "cell#pseudo-element(::before)", description: "Adds a label." },
   ]);

@@ -103,34 +103,17 @@ test("reports removed tags in scoped directives without broadening the suppressi
   expect(source.slice(issue?.range?.start, issue?.range?.end)).toBe("@summary");
 });
 
-test("reports source-local surface warnings and respects migrated suppressions", () => {
+test("ordinary source-local warnings don't make an unchanged migration need review", () => {
   const options = { sourceVersion: "0.20.x" as const, path: "src/card.css" };
   const css = `/** @component card - Card. */
 .card {}
 .card:state(disabled) { color: red; }`;
   const result = migrateCssDocDirectivesText(css, options);
-  const warning = result.report.files[0]?.issues.find((issue) =>
-    issue.reason.includes("undocumented-surface"),
-  );
-  expect(result.report.files[0]?.status).toBe("needs-review");
-  expect(warning?.code).toBe("post-migration-warning");
-  expect(warning?.reason).toContain("@cssstate");
-  expect(result.content.slice(warning?.range?.start, warning?.range?.end)).toContain(
-    ".card:state(disabled)",
-  );
-
-  const suppressed = migrateCssDocDirectivesText(
-    `/* cssdoc-disable undocumented-surface(cssstate) - documented elsewhere */\n${css}`,
-    options,
-  );
-  expect(
-    suppressed.report.files[0]?.issues.some((issue) =>
-      issue.reason.includes("undocumented-surface"),
-    ),
-  ).toBe(false);
+  expect(result.content).toBe(css);
+  expect(result.report.files[0]).toMatchObject({ status: "unchanged", issues: [] });
 });
 
-test("reports source-local prose warnings and respects suppression directives", () => {
+test("ordinary prose warnings don't mask deterministic source migration", () => {
   const options = { sourceVersion: "0.20.x" as const, path: "src/card.css" };
   const css = `/** @component card - Card.
  * @extends button
@@ -139,88 +122,10 @@ test("reports source-local prose warnings and respects suppression directives", 
  */
 .card {}`;
   const result = migrateCssDocDirectivesText(css, options);
-  const warnings = result.report.files[0]?.issues.filter(
-    (issue) => issue.code === "post-migration-warning",
-  );
-  expect(warnings?.map((issue) => issue.reason)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining("unsafe-prose-link"),
-      expect.stringContaining("empty-prose"),
-    ]),
-  );
-  expect(warnings?.some((issue) => issue.reason.includes("reference-not-found"))).toBe(false);
-  for (const warning of warnings ?? []) {
-    expect(warning.reason).toContain("check your project configuration");
-    expect(warning.range).toBeDefined();
-  }
-  const unsafe = warnings?.find((warning) => warning.reason.includes("unsafe-prose-link"));
-  expect(result.content.slice(unsafe?.range?.start, unsafe?.range?.end)).toBe(
-    "[the guide](javascript:alert)",
-  );
-  const suppressed = migrateCssDocDirectivesText(
-    `/* cssdoc-disable unsafe-prose-link, empty-prose - reviewed */\n${css}`,
-    options,
-  );
-  expect(
-    suppressed.report.files[0]?.issues.some((issue) => issue.code === "post-migration-warning"),
-  ).toBe(false);
+  expect(result.report.files[0]).toMatchObject({ status: "unchanged", issues: [] });
 });
 
-test("reports source-local tag and property warnings without assuming inherited annotations", () => {
-  const options = { sourceVersion: "0.20.x" as const, path: "src/card.css" };
-  const css = `/** @component card - Card.
- * @extends button
- * @ref missing
- * @mystery - Text.
- * @remarks - A {@unknown foo}.
- * @property --size - Size.
- */
-.card { --size: 1px; }
-@property --size { syntax: "<length>"; inherits: false; initial-value: red; }`;
-  const warnings = migrateCssDocDirectivesText(css, options).report.files[0]?.issues.filter(
-    ({ code }) => code === "post-migration-warning",
-  );
-  for (const rule of ["unknown-block-tag", "unknown-inline-tag", "invalid-default-value"]) {
-    const warning = warnings?.find(({ reason }) => reason.includes(rule));
-    expect(warning?.reason).toContain("check your project configuration");
-    expect(warning?.range).toBeDefined();
-  }
-  expect(warnings?.some(({ reason }) => reason.includes("unknown-annotation-ref"))).toBe(false);
-  const suppressed = migrateCssDocDirectivesText(
-    `/* cssdoc-disable unknown-block-tag, unknown-inline-tag, invalid-default-value - reviewed */\n${css}`,
-    options,
-  );
-  expect(
-    suppressed.report.files[0]?.issues.filter(({ code }) => code === "post-migration-warning"),
-  ).toEqual([]);
-});
-
-test("reports source-local stage and descriptor warnings and honors directives", () => {
-  const options = { sourceVersion: "0.20.x" as const, path: "src/card.css" };
-  const css = `/** @component card - Card.
- * @stage future
- * @property --size {@syntax "<length>"} - Size.
- */
-.card {}
-@property --size { syntax: "<color>"; }`;
-  const warnings = migrateCssDocDirectivesText(css, options).report.files[0]?.issues.filter(
-    ({ code }) => code === "post-migration-warning",
-  );
-  for (const rule of ["unknown-release-stage", "property-descriptor-conflict"]) {
-    const warning = warnings?.find(({ reason }) => reason.includes(rule));
-    expect(warning?.reason).toContain("check your project configuration");
-    expect(warning?.range).toBeDefined();
-  }
-  const suppressed = migrateCssDocDirectivesText(
-    `/* cssdoc-disable unknown-release-stage, property-descriptor-conflict - reviewed */\n${css}`,
-    options,
-  );
-  expect(
-    suppressed.report.files[0]?.issues.filter(({ code }) => code === "post-migration-warning"),
-  ).toEqual([]);
-});
-
-test("keeps an independent unknown inline tag beside a legacy block review issue", () => {
+test("keeps a legacy block review issue without treating a lint warning as a migration issue", () => {
   const css = `/** @component card - Card.
  * @visibility internal - Review {@mystery}.
  */
@@ -230,5 +135,5 @@ test("keeps an independent unknown inline tag beside a legacy block review issue
     path: "card.css",
   }).report.files[0]?.issues;
   expect(issues?.some(({ code }) => code === "ambiguous-legacy-syntax")).toBe(true);
-  expect(issues?.some(({ reason }) => reason.includes("unknown-inline-tag"))).toBe(true);
+  expect(issues?.some(({ reason }) => reason.includes("unknown-inline-tag"))).toBe(false);
 });

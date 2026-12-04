@@ -267,10 +267,7 @@ test.each([
         if (!reportFile || reportFile.issues.length === 0) {
           throw new Error(`Missing review: ${file}`);
         }
-        const syntaxIssues = reportFile.issues.filter(
-          ({ code }) => code !== "post-migration-warning",
-        );
-        expect(reportFile.issues.some(({ code }) => code === "post-migration-warning")).toBe(true);
+        const syntaxIssues = reportFile.issues;
         expect(syntaxIssues.map(({ code }) => code)).toEqual([
           "ambiguous-legacy-syntax",
           "unsupported-legacy-syntax",

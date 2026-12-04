@@ -22,6 +22,7 @@ import {
   assertCssDocConfigSourceVersion,
   migrationOutcome,
   migrationIssue,
+  migrationResult,
   priorMigrationResult,
   sha256,
   type CssDocConfigMigrationIssue,
@@ -44,6 +45,17 @@ import {
   type SourceMigrationIssue,
   type SourceSyntaxInspection,
 } from "./migration/source.ts";
+
+/** Reuses a prior source result when the planned bytes and fingerprints agree. */
+export const projectSourceMigration: typeof migrateCssDocDirectivesText = (source, options) => {
+  const result = migrateCssDocDirectivesText(source, options);
+  const previous = options.previousFile;
+  return previous &&
+    sha256(source) === previous.beforeSha256 &&
+    sha256(result.content) === previous.afterSha256
+    ? migrationResult(result.content, options.sourceVersion, previous)
+    : result;
+};
 
 /** Legacy prose-only tags that only need the 1.0 divider. */
 const LEGACY_DIVIDER_TAGS: ReadonlySet<string> = new Set(["deprecated"]);
@@ -636,11 +648,7 @@ function unparseableLegacyTagSyntax(source: string): SourceSyntaxInspection {
 }
 
 /** Reports source-local diagnostics without assuming project reference completeness. */
-function migratedGrammarIssues(
-  source: string,
-  path: string,
-  existing: readonly CssDocConfigMigrationIssue[],
-): CssDocConfigMigrationIssue[] {
+function migratedGrammarIssues(source: string, path: string): CssDocConfigMigrationIssue[] {
   const index = createIndex(source);
   const grammarErrors = new Set([
     "malformed-tag-header",
@@ -649,48 +657,17 @@ function migratedGrammarIssues(
     "duplicate-singleton-metadata",
     "invalid-surface-subject",
   ]);
-  const localWarnings = new Set([
-    "undocumented-surface",
-    "unknown-remark-kind",
-    "invalid-inline-tag",
-    "empty-prose",
-    "unattached-prose",
-    "unsafe-prose-link",
-    "unknown-block-tag",
-    "unknown-inline-tag",
-    "invalid-default-value",
-    "unknown-release-stage",
-    "property-descriptor-conflict",
-  ]);
   return applyDirectives(lintModel(index), source).flatMap((diagnostic) => {
-    const warning = localWarnings.has(diagnostic.rule);
-    if (!grammarErrors.has(diagnostic.rule) && !warning) return [];
+    if (!grammarErrors.has(diagnostic.rule)) return [];
     const range = diagnostic.span && sourceRangeForSpan(source, diagnostic.span);
     if (range === undefined) {
       throw new Error(`Cannot map migrated diagnostic ${diagnostic.rule} in ${path}.`);
     }
-    if (
-      (diagnostic.rule === "unknown-block-tag" || diagnostic.rule === "unknown-inline-tag") &&
-      existing.some((issue) => {
-        if (!issue.range || issue.range.start > range.start || issue.range.end < range.end) {
-          return false;
-        }
-        const tag = diagnostic.message.split('"')[1];
-        return (
-          issue.range.start === range.start ||
-          (tag !== undefined && issue.reason.toLowerCase().includes(tag.toLowerCase()))
-        );
-      })
-    ) {
-      return [];
-    }
     return [
       migrationIssue(
         path,
-        warning ? "post-migration-warning" : "unsupported-legacy-syntax",
-        warning
-          ? `The migrated source has a default 1.0 ${diagnostic.rule} warning; check your project configuration: ${diagnostic.message}`
-          : `The migrated source fails the 1.0 ${diagnostic.rule} rule: ${diagnostic.message}`,
+        "unsupported-legacy-syntax",
+        `The migrated source fails the 1.0 ${diagnostic.rule} rule: ${diagnostic.message}`,
         range,
       ),
     ];
@@ -711,7 +688,7 @@ export function migrateCssDocDirectivesText(
     if (!(error instanceof SourceMigrationEditError)) throw error;
     const { path, sourceVersion } = options;
     return migrationOutcome(source, source, path, sourceVersion, sha256(source), [
-      migrationIssue(path, "source-edit-conflict", error.message),
+      migrationIssue(path, "conflicting-declarations", error.message),
     ]);
   }
 }
@@ -743,7 +720,7 @@ function migrateSourceText(
     path,
   );
   const issues = syntax.parseable
-    ? [...migrated.issues, ...migratedGrammarIssues(migrated.content, path, migrated.issues)]
+    ? [...migrated.issues, ...migratedGrammarIssues(migrated.content, path)]
     : migrated.issues;
   return migrationOutcome(source, migrated.content, path, sourceVersion, beforeSha256, issues);
 }

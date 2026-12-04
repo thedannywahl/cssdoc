@@ -55,13 +55,10 @@ for example `["acme"]`, to turn it on for `--acme-*` properties.
 
 Each command prints a JSON report. Each file has a `migrated`, `unchanged`, or `needs-review`
 status, before and after hashes, and any issues with IDs, reasons, and source ranges when available.
-A `source-edit-conflict` leaves that file unchanged for manual review while other files continue. A command
+A `conflicting-declarations` issue for overlapping edits leaves that file unchanged for manual review while other files continue. A command
 exits non-zero if files still need review or saved state can't be recovered.
-When a valid project config includes the source, file migration checks warnings against the planned
-sources, project references, and configured lint rules. It reports when the project can't be
-checked. Without a config, source reports include selected unsuppressed source-local warnings under
-the default rules. The text API also uses default rules without project context. Run your configured
-linter afterward to check for changes made since migration.
+Migration reports contain unresolved migration issues, not ordinary lint warnings. Run your configured
+linter afterward to review warnings against the final project configuration.
 
 After command-line options are parsed, migration failures are JSON objects on standard error with
 `code` and `message` fields, and a `path` for state errors. Unclassified failures use

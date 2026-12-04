@@ -84,7 +84,7 @@ test("reports a conflicting file without stopping another source migration", () 
     expect(result.report.files[0]).toMatchObject({
       path: "conflict.css",
       status: "needs-review",
-      issues: [{ code: "source-edit-conflict" }],
+      issues: [{ code: "conflicting-declarations" }],
     });
     expect(result.report.files[0]?.issues[0]?.reason).toContain("conflict.css");
     expect(readFileSync(join(root, "conflict.css"), "utf8")).toBe(conflicting);

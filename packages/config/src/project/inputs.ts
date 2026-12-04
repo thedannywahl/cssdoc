@@ -48,7 +48,7 @@ function providerScope(provider: ResolvedProvider, baseHref?: string): Reference
 }
 
 /** Projects embedded styles and selects the parser used for a project source. */
-export function projectSourceParsing(path: string, text: string): { css: string; parse: CssParse } {
+function projectSourceParsing(path: string, text: string): { css: string; parse: CssParse } {
   const host = detectEmbeddedHost(path);
   const embeddedOptions = { filename: path, host };
   return {
