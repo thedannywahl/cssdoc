@@ -1,6 +1,7 @@
 import type { CssDocReference, ReferenceMemberKind } from "@cssdoc/core";
 import {
   identifierKey,
+  indeterminatePreludeKeys,
   queryKey,
   scopeKey,
   selectorKey,
@@ -461,7 +462,7 @@ export function resolveMediaMemberReference(
     (record) => record.mediaOccurrences,
     (input) => queryKey(input, "media"),
     mediaOccurrenceKeys,
-    (candidate, subject) => candidate.numericKey === subject.numericKey,
+    (candidate, subject) => indeterminatePreludeKeys(candidate, subject, "media"),
   );
 }
 
@@ -486,8 +487,7 @@ export function resolveContainerMemberReference(
     (record) => record.containerOccurrences,
     (input) => queryKey(input, "container"),
     containerOccurrenceKeys,
-    (candidate, subject) =>
-      candidate.opaque || subject.opaque || candidate.numericKey === subject.numericKey,
+    (candidate, subject) => indeterminatePreludeKeys(candidate, subject, "container"),
   );
 }
 
@@ -513,6 +513,6 @@ export function resolveSupportsMemberReference(
     (record) => record.supportsOccurrences,
     supportsKey,
     supportsOccurrenceKeys,
-    (candidate, subject) => candidate.caseFoldedKey === subject.caseFoldedKey,
+    (candidate, subject) => indeterminatePreludeKeys(candidate, subject, "supports"),
   );
 }

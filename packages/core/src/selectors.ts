@@ -15,4 +15,10 @@ export {
   type SelectorMemberKind,
   type SelectorSubjectMatch,
 } from "./selector-normalization.ts";
-export { queryKey, supportsKey, type QueryKey, type SupportsKey } from "./query-normalization.ts";
+export {
+  indeterminatePreludeKeys,
+  queryKey,
+  supportsKey,
+  type QueryKey,
+  type SupportsKey,
+} from "./query-normalization.ts";

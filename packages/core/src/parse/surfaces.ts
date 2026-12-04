@@ -28,7 +28,7 @@ import type {
 import type { ModifierMatcher } from "../modifier.ts";
 import { selectorPartCandidates, selectorPartName } from "../part-identity.ts";
 import { parseCssDocPropertyName } from "../property-name.ts";
-import { queryKey, supportsKey } from "../query-normalization.ts";
+import { indeterminatePreludeKeys, queryKey, supportsKey } from "../query-normalization.ts";
 import { parseReference } from "../reference.ts";
 import {
   matchSelectorSubject,
@@ -468,24 +468,6 @@ function conditionKey(condition: CssCondition) {
   return condition.type === "supports" ? supportsKey(prelude) : queryKey(prelude, condition.type);
 }
 
-/** Whether different normalized keys could still refer to the same CSS condition. */
-function indeterminateCondition(
-  candidate: Extract<ReturnType<typeof conditionKey>, { status: "valid" }>,
-  subject: Extract<ReturnType<typeof conditionKey>, { status: "valid" }>,
-  kind: CssCondition["type"],
-): boolean {
-  if ("caseFoldedKey" in candidate && "caseFoldedKey" in subject) {
-    return candidate.caseFoldedKey === subject.caseFoldedKey;
-  }
-  if ("numericKey" in candidate && "numericKey" in subject) {
-    return (
-      candidate.numericKey === subject.numericKey ||
-      (kind === "container" && (candidate.opaque || subject.opaque))
-    );
-  }
-  return false;
-}
-
 /** Resolves a condition only when all relevant occurrences have an unambiguous identity. */
 function matchingCondition(
   authored: CssCondition,
@@ -499,7 +481,7 @@ function matchingCondition(
     const candidate = conditionKey(condition);
     if (candidate.status !== "valid") return undefined;
     if (candidate.key === key.key) matches.push(condition);
-    else if (indeterminateCondition(candidate, key, authored.type)) return undefined;
+    else if (indeterminatePreludeKeys(candidate, key, authored.type)) return undefined;
   }
   return matches.length === 1 ? matches[0] : undefined;
 }

@@ -12,7 +12,7 @@ import {
 } from "css-tree";
 
 import { cachedNormalization } from "./normalization-cache.ts";
-import { asciiLower, selectorKey } from "./selector-normalization.ts";
+import { asciiLower, selectorKey, type SelectorKey } from "./selector-normalization.ts";
 
 /** Converts a CSS numeric token to a precision-preserving canonical form. */
 function canonicalCssNumber(text: string): string | undefined {
@@ -567,4 +567,22 @@ export function queryKey(input: string, kind: "media" | "container"): QueryKey {
   return {
     ...cachedNormalization(queryKeys, `${kind}\0${input}`, () => parseQueryKey(input, kind)),
   };
+}
+
+/** Whether different canonical preludes may still refer to the same CSS condition. */
+export function indeterminatePreludeKeys(
+  candidate: Extract<SelectorKey | QueryKey | SupportsKey, { status: "valid" }>,
+  subject: Extract<SelectorKey | QueryKey | SupportsKey, { status: "valid" }>,
+  kind: "media" | "container" | "supports" | undefined,
+): boolean {
+  if ("caseFoldedKey" in candidate && "caseFoldedKey" in subject) {
+    return candidate.caseFoldedKey === subject.caseFoldedKey;
+  }
+  if ("numericKey" in candidate && "numericKey" in subject) {
+    return (
+      candidate.numericKey === subject.numericKey ||
+      (kind === "container" && (candidate.opaque || subject.opaque))
+    );
+  }
+  return false;
 }

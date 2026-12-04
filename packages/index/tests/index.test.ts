@@ -2,6 +2,7 @@ import { CssDocConfiguration, parseReference } from "@cssdoc/core";
 import { parse as parsePostcss } from "postcss";
 import { expect, test } from "vite-plus/test";
 
+import { descriptionTargets } from "../src/index-model.ts";
 import {
   type CssDocIndex,
   createIndex,
@@ -626,6 +627,39 @@ test("condition documentation matches CSS-equivalent preludes", () => {
   expect(conditions.find(({ type }) => type === "media")?.description).toBe("Wide layout.");
   expect(conditions.find(({ type }) => type === "supports")?.description).toBe("Grid enhancement.");
   expect(conditions.find(({ type }) => type === "container")?.description).toBe("Wide container.");
+});
+
+test("surface descriptions match canonical model preludes rather than raw spelling", () => {
+  const index = createIndex(`/** @component card
+ * @scope (.card) - Scope.
+ * @media (width > 30rem) - Media.
+ */
+@scope (.card) { @media (width > 30rem) { .card {} } }`);
+  const record = index.records[0];
+  record.entry.scopes[0].prelude = String.raw`(.c\61 rd)`;
+  record.entry.conditions[0].query = "(width>30rem)";
+  const lookup = { workspace: { complete: true, sources: [{ index }] } };
+  const tags = record.authoredDocTags!;
+  const scope = tags.find((tag) => tag.canonicalName === "scope")!;
+  const media = tags.find((tag) => tag.canonicalName === "media")!;
+  expect(descriptionTargets(index, record, scope, lookup)).toEqual([record.entry.scopes[0]]);
+  expect(descriptionTargets(index, record, media, lookup)).toEqual([record.entry.conditions[0]]);
+  record.entry.scopes.push({ prelude: "(.card)" });
+  expect(descriptionTargets(index, record, scope, lookup)).toHaveLength(2);
+  record.entry.conditions.push({ type: "media", query: "(??)" });
+  expect(descriptionTargets(index, record, media, lookup)).toEqual([]);
+});
+
+test("surface descriptions defer when a model query has indeterminate identity", () => {
+  const index = createIndex(`/** @component card
+ * @media (width:1) - Media.
+ */
+@media (width:1) { .card {} }`);
+  const record = index.records[0];
+  record.entry.conditions.push({ type: "media", query: "(width:1.0)" });
+  const tag = record.authoredDocTags!.find((item) => item.canonicalName === "media")!;
+  const lookup = { workspace: { complete: true, sources: [{ index }] } };
+  expect(descriptionTargets(index, record, tag, lookup)).toEqual([]);
 });
 
 test("ordinary comments cannot steal a record's source scope occurrences", () => {

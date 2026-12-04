@@ -22,6 +22,7 @@ import {
   resolveModifierConvention,
   splitModifierArg,
 } from "@cssdoc/core";
+import { indeterminatePreludeKeys, queryKey, scopeKey, supportsKey } from "@cssdoc/core/selectors";
 import { parse as parsePostcss } from "postcss";
 
 import { collectBuilds, recordFromBuild } from "./build.ts";
@@ -433,7 +434,7 @@ function applyOccurrenceTagDescriptions(index: CssDocIndex): void {
 }
 
 /** Finds the model surfaces matched by an authored scope or condition tag. */
-function descriptionTargets(
+export function descriptionTargets(
   index: CssDocIndex,
   record: RecordInfo,
   tag: AuthoredDocTag,
@@ -442,19 +443,46 @@ function descriptionTargets(
   if (isDescriptiveScopeTag(tag)) {
     const occurrence = scopeOccurrenceForTag(index, record, tag, lookup);
     return occurrence
-      ? record.entry.scopes.filter((scope) => scope.prelude === occurrence.prelude)
+      ? matchingPreludeTargets(
+          record.entry.scopes,
+          occurrence.prelude,
+          scopeKey,
+          (scope) => scope.prelude,
+        )
       : [];
   }
   if (!isDescriptiveConditionTag(tag)) return [];
   const occurrence = conditionOccurrenceForTag(record, tag, lookup);
   if (!occurrence) return [];
-  const fields = conditionFields(tag.canonicalName, occurrence.prelude);
-  return record.entry.conditions.filter(
+  const type = tag.canonicalName;
+  return matchingPreludeTargets(
+    record.entry.conditions.filter((condition) => condition.type === type),
+    occurrence.prelude,
+    (prelude) => (type === "supports" ? supportsKey(prelude) : queryKey(prelude, type)),
     (condition) =>
-      condition.type === tag.canonicalName &&
-      condition.query === fields.query &&
-      condition.containerName === fields.containerName,
+      condition.containerName ? `${condition.containerName} ${condition.query}` : condition.query,
+    type,
   );
+}
+
+/** Match only when every model prelude has a known canonical identity. */
+function matchingPreludeTargets<T>(
+  candidates: T[],
+  prelude: string,
+  normalize: (value: string) => ReturnType<typeof scopeKey | typeof queryKey | typeof supportsKey>,
+  subject: (candidate: T) => string,
+  kind?: CssCondition["type"],
+): T[] {
+  const key = normalize(prelude);
+  if (key.status !== "valid") return [];
+  const matches: T[] = [];
+  for (const candidate of candidates) {
+    const candidateKey = normalize(subject(candidate));
+    if (candidateKey.status !== "valid") return [];
+    if (candidateKey.key === key.key) matches.push(candidate);
+    else if (indeterminatePreludeKeys(candidateKey, key, kind)) return [];
+  }
+  return matches;
 }
 
 /** Whether a source-preserved tag is an enabled scope annotation with a prose divider. */
@@ -526,18 +554,4 @@ function conditionOccurrenceForTag(
   return resolution.status === "resolved" && resolution.candidate.record.record === recordInfo
     ? resolution.candidate.occurrence
     : undefined;
-}
-
-/** Converts a CSS condition prelude into the fields used by the core model. */
-function conditionFields(
-  type: "container" | "media" | "supports",
-  prelude: string,
-): { query: string; containerName?: string } {
-  if (type !== "container" || !prelude || prelude.startsWith("(")) return { query: prelude };
-  const separator = prelude.indexOf(" ");
-  if (separator <= 0) return { query: prelude };
-  return {
-    containerName: prelude.slice(0, separator),
-    query: prelude.slice(separator + 1).trim(),
-  };
 }
