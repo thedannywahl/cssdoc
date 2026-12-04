@@ -119,6 +119,13 @@ test("cached scope and query identities are isolated from callers", () => {
   expect(queryKey("sidebar (width > 1px)", "media").status).not.toBe("valid");
 });
 
+test("query normalization rejects excessively long numeric exponents", () => {
+  const number = `1e${"1".repeat(1001)}`;
+
+  expect(queryKey(`(width > ${number}px)`, "media")).toEqual({ status: "unsupported" });
+  expect(supportsKey(`(width: ${number}px)`)).toEqual({ status: "unsupported" });
+});
+
 test("normalization caches failures and evicts the oldest entry at capacity", () => {
   const cache = new Map<string, string | undefined>();
   const missing = vi.fn<() => undefined>(() => undefined);
