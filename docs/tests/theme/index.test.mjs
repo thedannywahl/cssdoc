@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 
+import { installVersionFallback } from "@viteplus/versions/fallback";
 import { expect, test, vi } from "vite-plus/test";
 import { createApp } from "vue";
 
 import theme from "../../.vitepress/theme/index.ts";
 
+vi.mock(import("@viteplus/versions/fallback"), () => ({ installVersionFallback: vi.fn() }));
 vi.mock(import("vitepress/theme"), () => ({ default: {} }));
 vi.mock(import("@viteplus/versions/components/version-switcher.component.vue"), () => ({
   default: {},
@@ -27,4 +29,19 @@ test("the site theme registers Mermaid and lazily loads the client-only playgrou
 
   expect(playground).toBeDefined();
   expect((await playground.loader()).default).toBeDefined();
+});
+
+test("installs the version fallback only when router and site data are available", () => {
+  const app = createApp({});
+  const router = {};
+  const siteData = {};
+  vi.mocked(installVersionFallback).mockClear();
+  theme.enhanceApp?.({ app, router, siteData: undefined });
+  theme.enhanceApp?.({ app, router: undefined, siteData });
+
+  expect(installVersionFallback).not.toHaveBeenCalled();
+
+  theme.enhanceApp?.({ app, router, siteData });
+
+  expect(installVersionFallback).toHaveBeenCalledWith(router, siteData);
 });

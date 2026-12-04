@@ -82,3 +82,16 @@ test("does not create an editor after an immediate unmount", async () => {
 
   expect(wrapper.find(".cm-editor").exists()).toBe(false);
 });
+
+test.each(["next", "0.20"] as const)("loads the %s CSS highlighter", async (version) => {
+  const wrapper = mount(CodeEditor, {
+    props: { lang: "css", modelValue: "/** @component button */\n.button {}", version },
+  });
+  try {
+    await vi.waitFor(() => expect(wrapper.find(".cm-editor").exists()).toBe(true));
+
+    expect(wrapper.find(".cm-content").text()).toContain("@component");
+  } finally {
+    wrapper.unmount();
+  }
+});

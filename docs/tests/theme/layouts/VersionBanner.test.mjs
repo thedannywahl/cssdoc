@@ -118,6 +118,7 @@ test("the installed plugin retains same-page release links and latest-home fallb
 
   expect(globalThis.document.querySelector(".VPBanner [role]")).toBeNull();
   expect(link()?.getAttribute("href")).toBe("/0.20/guide/introduction.md");
+  expect(link()?.textContent).toBe("View the current release.");
 
   route.data.relativePath = "1.0.0/guide/new-page.md";
   await settle();
@@ -235,4 +236,37 @@ test("current docs can use frontmatter without showing release-specific rules", 
 
   expect(globalThis.document.querySelector(".VPBanner [role]")).toBeNull();
   expect(globalThis.document.querySelector(".VPBanner")?.textContent).toBe("Page announcement");
+});
+
+test("the versioned layout works when banners are disabled", async () => {
+  const { wrapper, theme } = setup(
+    "0.20/index.md",
+    { latestVersion: "0.20", versions: ["0.20"], routes: {} },
+    "current",
+  );
+  wrapper.unmount();
+  theme.value.banner = false;
+  const layout = mount(siteTheme.Layout);
+  wrappers.push(layout);
+  await settle();
+
+  expect(layout.find(".Layout").exists()).toBe(true);
+  expect(layout.find(".VPBanner").exists()).toBe(false);
+});
+
+test("the banner accepts boolean and non-string page layouts", async () => {
+  const { route } = setup(
+    "0.20/index.md",
+    { latestVersion: "0.20", versions: ["0.20"], routes: {} },
+    "current",
+    false,
+  );
+  await settle();
+
+  expect(globalThis.document.querySelector(".VPBanner")).toBeNull();
+
+  route.data.frontmatter.layout = { invalid: true };
+  await settle();
+
+  expect(globalThis.document.querySelector(".VPBanner")).toBeNull();
 });
