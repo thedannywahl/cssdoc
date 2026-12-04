@@ -17,7 +17,8 @@ test("highlights undivided subjects and header-only metadata without overlap", (
 });
 
 test("highlights prose custom properties outside inline code", () => {
-  const source = "/** @remarks - Uses --card-gap and `--hidden-token`. */";
+  const source =
+    "/** @remarks - Uses --card-gap, button--secondary, é--variant, and `--hidden-token`. */";
   const spans = highlightDocComment(source).filter(({ role }) => role === "property");
   expect(spans.map(({ start, end }) => source.slice(start, end))).toEqual(["--card-gap"]);
 });

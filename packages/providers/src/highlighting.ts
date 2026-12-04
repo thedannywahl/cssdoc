@@ -16,6 +16,7 @@ import {
 } from "@cssdoc/core/prose";
 import {
   CSSDOC_LEADING_TAG,
+  CSS_IDENTIFIER_CONT,
   TOKEN_CUSTOM_PROPERTY,
   LINE_ENDING as REGEX_LINE_ENDING,
   CARRIAGE_RETURN_CHAR,
@@ -313,6 +314,8 @@ export function highlightDocComment(
   for (const match of text.matchAll(CUSTOM_PROPERTIES)) {
     const start = match.index;
     const end = start + match[0].length;
+    const previous = text[start - 1];
+    if (previous && (previous === "\\" || CSS_IDENTIFIER_CONT.test(previous))) continue;
     if (result.some((span) => span.start < end && span.end > start)) continue;
     result.push({ start, end, role: "property", tag: "" });
   }
