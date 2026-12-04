@@ -29,6 +29,19 @@ function checkMap(files, tarball, path, name) {
   }
 }
 
+function checkPackageFiles(files, tarball, name) {
+  let checkedMaps = 0;
+  for (const path of files) {
+    if (path.endsWith(".d.mts") || path.endsWith(".d.ts")) {
+      checkDeclaration(files, tarball, path, name);
+    }
+    if (!path.endsWith(".d.mts.map") && !path.endsWith(".d.ts.map")) continue;
+    checkedMaps++;
+    checkMap(files, tarball, path, name);
+  }
+  return checkedMaps;
+}
+
 test("published declaration maps resolve their sources inside each package tarball", () => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-declaration-maps-"));
@@ -56,14 +69,7 @@ test("published declaration maps resolve their sources inside each package tarba
       const files = new Set(
         execFileSync("tar", ["-tzf", tarball], { encoding: "utf8" }).trim().split("\n"),
       );
-      for (const mapPath of files) {
-        if (mapPath.endsWith(".d.mts") || mapPath.endsWith(".d.ts")) {
-          checkDeclaration(files, tarball, mapPath, manifest.name);
-        }
-        if (!mapPath.endsWith(".d.mts.map") && !mapPath.endsWith(".d.ts.map")) continue;
-        checkedMaps++;
-        checkMap(files, tarball, mapPath, manifest.name);
-      }
+      checkedMaps += checkPackageFiles(files, tarball, manifest.name);
     }
 
     expect(checkedMaps).toBeGreaterThan(0);
