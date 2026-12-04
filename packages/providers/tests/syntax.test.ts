@@ -18,6 +18,14 @@ test("reads only complete CSS string tokens as registration syntax", () => {
   expect(registrationSyntax("<length>")).toBeUndefined();
 });
 
+test("suggests components for a single insertion, deletion, or substitution", () => {
+  for (const typo of ["<lengt>", "<lengthh>", "<lengtx>"]) {
+    expect(propertySyntaxError(typo)).toContain("Did you mean <length>?");
+  }
+
+  expect(propertySyntaxError("<lenght>")).not.toContain("Did you mean <length>?");
+});
+
 test.each([
   "<length>",
   "<length> | auto",

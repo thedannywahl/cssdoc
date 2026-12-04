@@ -19,21 +19,29 @@ export const registrationSyntax: typeof parseCssString = parseCssString;
 
 /** Whether two names differ by one insertion, deletion, or substitution. */
 function oneEditAway(a: string, b: string): boolean {
-  if (Math.abs(a.length - b.length) > 1 || a === b) return false;
+  const difference = a.length - b.length;
+  if (Math.abs(difference) > 1 || a === b) return false;
   let i = 0;
-  let j = 0;
-  let edits = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      i++;
-      j++;
-    } else {
-      if (++edits > 1) return false;
-      if (a.length >= b.length) i++;
-      if (b.length >= a.length) j++;
-    }
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return a.slice(i + Number(difference >= 0)) === b.slice(i + Number(difference <= 0));
+}
+
+/** Returns the reason an @property syntax string is invalid, if any. */
+function namedComponentError(
+  component: string,
+  multiplier: string | undefined,
+): string | undefined {
+  const name = component.slice(1, -1);
+  if (!COMPONENTS.has(name)) {
+    const suggestion = PROPERTY_SYNTAX_COMPONENT_NAMES.find((candidate) =>
+      oneEditAway(name, candidate),
+    );
+    return `Unknown syntax component <${name}>.${suggestion ? ` Did you mean <${suggestion}>?` : ""}`;
   }
-  return edits + Number(i < a.length || j < b.length) === 1;
+  if (name === "transform-list" && multiplier) {
+    return "<transform-list> cannot have a multiplier.";
+  }
+  return undefined;
 }
 
 /** Returns the reason an @property syntax string is invalid, if any. */
@@ -48,16 +56,7 @@ function componentError(part: string): string | undefined {
   });
   const component = multiplier ? part.slice(0, -1) : part;
   if (component.startsWith("<") && component.endsWith(">")) {
-    const name = component.slice(1, -1);
-    if (!COMPONENTS.has(name)) {
-      const suggestion = PROPERTY_SYNTAX_COMPONENT_NAMES.find((candidate) =>
-        oneEditAway(name, candidate),
-      );
-      return `Unknown syntax component <${name}>.${suggestion ? ` Did you mean <${suggestion}>?` : ""}`;
-    }
-    if (name === "transform-list" && multiplier) {
-      return "<transform-list> cannot have a multiplier.";
-    }
+    return namedComponentError(component, multiplier);
   } else if (!isCssIdentifier(component)) {
     return `Invalid syntax component ${JSON.stringify(part)}.`;
   } else if (RESERVED.has(ident.decode(component).toLowerCase())) {
