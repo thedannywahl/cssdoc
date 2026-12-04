@@ -1,5 +1,13 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -132,7 +140,7 @@ test("trees without current docs pass", () => {
 });
 
 test("snapshot provenance removes ignored metadata and rejects symbolic links", () => {
-  const { current } = repository();
+  const { root, current, base } = repository();
   writeFileSync(join(current, "guide/.DS_Store"), "metadata");
   writeSnapshotProvenance(current, "source-2");
 
@@ -142,6 +150,12 @@ test("snapshot provenance removes ignored metadata and rejects symbolic links", 
 
   expect(() => readSnapshotTree(current)).toThrow(
     "Docs snapshots can only contain files and directories: guide/link.md",
+  );
+
+  commit(root, "docs: add symbolic link");
+
+  expect(() => checkDocsSnapshots(root, base)).toThrow(
+    "Current docs can only contain files: docs/current/guide/link.md",
   );
 });
 
@@ -162,4 +176,20 @@ test("snapshot provenance CLI requires explicit acceptance", () => {
 
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("Usage: node scripts/docs-snapshot-hash.mts --accept");
+});
+
+test("snapshot guard CLI respects the configured base and head", () => {
+  const { root, base } = repository();
+  mkdirSync(join(root, "scripts"));
+  for (const name of ["check-docs-snapshots.mts", "docs-snapshot-hash.mts"]) {
+    copyFileSync(resolve("scripts", name), join(root, "scripts", name));
+  }
+  symlinkSync(resolve("node_modules"), join(root, "node_modules"), "dir");
+  const result = spawnSync(process.execPath, [join(root, "scripts/check-docs-snapshots.mts")], {
+    encoding: "utf8",
+    env: { ...process.env, DOCS_SNAPSHOT_BASE: base, DOCS_SNAPSHOT_HEAD: base },
+  });
+
+  expect(result.status).toBe(0);
+  expect(result.stderr).toBe("");
 });
