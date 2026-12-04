@@ -93,10 +93,15 @@ export function checkDocsSnapshots(root: string, base: string, head = "HEAD"): v
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+/** Applies the snapshot gate's environment overrides to a repository. */
+export function checkDocsSnapshotsCli(root: string, environment: NodeJS.ProcessEnv): void {
   checkDocsSnapshots(
-    fileURLToPath(new URL("..", import.meta.url)),
-    env.DOCS_SNAPSHOT_BASE ?? "origin/main",
-    env.DOCS_SNAPSHOT_HEAD ?? "HEAD",
+    root,
+    environment.DOCS_SNAPSHOT_BASE ?? "origin/main",
+    environment.DOCS_SNAPSHOT_HEAD ?? "HEAD",
   );
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+  checkDocsSnapshotsCli(fileURLToPath(new URL("..", import.meta.url)), env);
 }

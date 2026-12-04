@@ -13,7 +13,7 @@ import { join, resolve } from "node:path";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
-import { checkDocsSnapshots } from "./check-docs-snapshots.mts";
+import { checkDocsSnapshots, checkDocsSnapshotsCli } from "./check-docs-snapshots.mts";
 import {
   hashSnapshotFiles,
   readSnapshotTree,
@@ -192,4 +192,15 @@ test("snapshot guard CLI respects the configured base and head", () => {
 
   expect(result.status).toBe(0);
   expect(result.stderr).toBe("");
+});
+
+test("snapshot guard CLI defaults to HEAD and honors an explicit historical head", () => {
+  const { root, current, base } = repository();
+  writeFileSync(join(current, "index.md"), "edited\n");
+  commit(root, "docs: edit current");
+
+  expect(() => checkDocsSnapshotsCli(root, {})).toThrow("don't match the snapshot recorded");
+  expect(() =>
+    checkDocsSnapshotsCli(root, { DOCS_SNAPSHOT_BASE: base, DOCS_SNAPSHOT_HEAD: base }),
+  ).not.toThrow();
 });
