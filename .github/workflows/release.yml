@@ -104,17 +104,25 @@ jobs:
           prerelease: ${{ needs.publish.outputs.prerelease }}
           make_latest: ${{ needs.publish.outputs.prerelease == 'true' && 'false' || 'true' }}
       - name: Publish to VS Code Marketplace (best-effort)
+        id: vsce
         if: ${{ needs.publish.outputs.prerelease != 'true' }}
         continue-on-error: true
         run: vp run ext:publish:vsce
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
       - name: Publish preview to VS Code Marketplace (best-effort)
+        id: vsce-preview
         if: ${{ needs.publish.outputs.prerelease == 'true' }}
         continue-on-error: true
         run: vp run ext:publish:vsce:preview
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      - name: Report Marketplace failure
+        if: ${{ always() && (steps.vsce.outcome == 'failure' || steps.vsce-preview.outcome == 'failure') }}
+        run: |
+          echo "::warning::VS Code Marketplace publish failed. The release includes a VSIX for manual publishing."
+          echo "### VS Code Marketplace publish failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "Check the Marketplace publish step; the attached VSIX can be published manually." >> "$GITHUB_STEP_SUMMARY"
       - name: Publish to Open VSX
         if: ${{ needs.publish.outputs.prerelease != 'true' }}
         run: vp run ext:publish:ovsx
