@@ -517,6 +517,31 @@ test("scope without a description doesn't diagnose an unmatched occurrence", () 
   expect(rules).not.toContain("invalid-surface-subject");
 });
 
+test("scope and condition diagnostics distinguish records with the same name but different kinds", () => {
+  const distinctKinds = createIndex(`/** @component card
+ * @scope - Scope.
+ * @scope (.card) - Scope.
+ * @media (width > 30rem) - Media.
+ */
+@scope (.card) { @media (width > 30rem) { .card {} } }
+/** @utility card */
+.utility-card {}`);
+  const diagnostics = lintModel(distinctKinds).filter(
+    ({ tag, rule }) => (tag === "scope" || tag === "media") && rule === "ambiguous-reference",
+  );
+  expect(diagnostics).toEqual([]);
+
+  const duplicate = createIndex(`/** @component card
+ * @scope - Scope.
+ */
+@scope (.card) { .card {} }
+/** @component card */
+.other-card {}`);
+  expect(lintModel(duplicate)).toContainEqual(
+    expect.objectContaining({ tag: "scope", rule: "ambiguous-reference" }),
+  );
+});
+
 test("shadow-part tags without a prose divider don't produce derived-surface diagnostics", () => {
   const shadowPartIndex = createIndex(`/** @component switch - A toggle.
  * @csspart thumb

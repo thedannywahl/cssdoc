@@ -470,7 +470,9 @@ function scopeOccurrenceForTag(
   lookup: ReferenceLookup,
 ): ScopeOccurrence | undefined {
   if (!tag.argument.trim()) {
-    const sameName = index.records.filter(({ entry }) => entry.name === recordInfo.entry.name);
+    const sameName = index
+      .recordsForName(recordInfo.entry.name)
+      .filter(({ entry }) => entry.kind === recordInfo.entry.kind);
     return sameName.length === 1 && recordInfo.scopeOccurrences?.length === 1
       ? recordInfo.scopeOccurrences[0]
       : undefined;
@@ -479,6 +481,7 @@ function scopeOccurrenceForTag(
     {
       scope: { kind: "workspace" },
       name: recordInfo.entry.name,
+      kind: recordInfo.entry.kind,
       member: { kind: "scope", subject: tag.argument },
     },
     lookup,
@@ -511,6 +514,7 @@ function conditionOccurrenceForTag(
   const reference: CssDocReference = {
     scope: { kind: "workspace" },
     name: recordInfo.entry.name,
+    kind: recordInfo.entry.kind,
     member: { kind: tag.canonicalName, subject: tag.argument },
   };
   const resolution =

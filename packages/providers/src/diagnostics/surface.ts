@@ -350,10 +350,15 @@ function isConditionTag(tag: AuthoredTag): tag is ConditionTag {
 }
 
 /** Resolves one authored condition subject against the current index. */
-function resolveConditionTag(tag: ConditionTag, recordName: string, lookup: ReferenceLookup) {
+function resolveConditionTag(
+  tag: ConditionTag,
+  entry: CssDocIndex["records"][number]["entry"],
+  lookup: ReferenceLookup,
+) {
   const reference: CssDocReference = {
     scope: { kind: "workspace" },
-    name: recordName,
+    name: entry.name,
+    kind: entry.kind,
     member: { kind: tag.canonicalName, subject: tag.argument },
   };
   if (tag.canonicalName === "media") return resolveMediaMemberReference(reference, lookup);
@@ -413,7 +418,7 @@ export function conditionSurfaceDiagnostics(index: CssDocIndex): Diagnostic[] {
     ) {
       return [];
     }
-    const resolution = resolveConditionTag(tag, recordInfo.entry.name, lookup);
+    const resolution = resolveConditionTag(tag, recordInfo.entry, lookup);
     const diagnostic = conditionResolutionDiagnostic(resolution, tag, recordInfo.entry.name);
     return diagnostic ? [diagnostic] : [];
   });
@@ -454,7 +459,9 @@ function subjectlessScopeDiagnostic(
   recordInfo: CssDocIndex["records"][number],
   tag: AuthoredTag,
 ): Diagnostic[] {
-  const sameName = index.records.filter(({ entry }) => entry.name === recordInfo.entry.name);
+  const sameName = index
+    .recordsForName(recordInfo.entry.name)
+    .filter(({ entry }) => entry.kind === recordInfo.entry.kind);
   if (sameName.length > 1) {
     return [
       scopeDiagnostic(
@@ -543,6 +550,7 @@ export function scopeSurfaceDiagnostics(index: CssDocIndex): Diagnostic[] {
     const reference: CssDocReference = {
       scope: { kind: "workspace" },
       name: recordInfo.entry.name,
+      kind: recordInfo.entry.kind,
       member: { kind: "scope", subject: tag.argument },
     };
     const resolution = resolveScopeMemberReference(reference, lookup);
