@@ -11,7 +11,6 @@ import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from
 import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import { detectEmbeddedHost, projectCss, projectionParser } from "@cssdoc/embedded";
-import type { SourceSpan } from "@cssdoc/index";
 import { lintCssDocs, lintOptionsForFile, type Violation } from "@cssdoc/lint-core";
 
 /** One file's lint results. */
@@ -135,7 +134,7 @@ export function resolveFiles(globs: string[], cwd: string): string[] {
 }
 
 /** Converts a 1-based source position into a bounded UTF-16 offset. */
-function offsetAt(source: string, position: SourceSpan["start"]): number {
+function offsetAt(source: string, position: NonNullable<Violation["span"]>["start"]): number {
   const lineStarts = [0];
   for (let i = 0; i < source.length; i++) {
     if (source[i] === "\n") lineStarts.push(i + 1);

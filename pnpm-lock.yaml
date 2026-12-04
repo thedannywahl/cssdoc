@@ -1013,9 +1013,6 @@ importers:
       '@cssdoc/embedded':
         specifier: workspace:*
         version: link:../embedded
-      '@cssdoc/index':
-        specifier: workspace:*
-        version: link:../index
       '@cssdoc/lint-core':
         specifier: workspace:*
         version: link:../lint-core
