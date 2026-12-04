@@ -202,6 +202,11 @@ test("prose-only blocks require dividers and structured headers retain subjects"
   };
   expect(body("StageTag")).toContain("ReleaseStage WhiteSpace Separator");
   expect(body("SinceTag")).toContain("RecordName WhiteSpace Separator");
+  expect(body("GroupTag")).toContain("GroupName WhiteSpace Separator WhiteSpace Description");
+  expect(body("DeprecatedTag")).toContain("RecordReference WhiteSpace Separator");
+  expect(body("LinePrefix")).toContain("FramingSpace?");
+  expect(body("FramingSpace")).toContain("exactly one ASCII space");
+  expect(body("TextRun")).toContain("no unescaped inline tag outside a code span or code fence");
   expect(body("PseudoTag")).toContain("PseudoElementSubject");
   for (const name of ["ContainerTag", "SupportsTag", "MediaTag"]) {
     expect(body(name)).toContain("ConditionPrelude WhiteSpace Separator");

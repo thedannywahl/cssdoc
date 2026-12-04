@@ -31,7 +31,10 @@ CommentClose ::
     `*/`
 
 LinePrefix ::
-    WhiteSpace? `*` WhiteSpace?
+    WhiteSpace? `*` FramingSpace?
+
+FramingSpace ::
+    > exactly one ASCII space
 
 BlockSigil ::
     `@`
@@ -202,7 +205,7 @@ SyntaxDescriptor ::
     `<` SyntaxBody `>`
 
 TextRun ::
-    > a run of prose containing no inline tag
+    > a run of prose containing no unescaped inline tag outside a code span or code fence
 
 LayerName ::
     > a cascade-layer name, optionally dotted, e.g. theme.dark
@@ -398,12 +401,18 @@ SinceTag :
 GroupKeyword :
     `@group`
 
+GroupName ::
+    > a group name, which may contain spaces, up to an optional description separator
+
 GroupTag :
-    GroupKeyword WhiteSpace Description
+    GroupKeyword WhiteSpace GroupName
+    GroupKeyword WhiteSpace GroupName WhiteSpace Separator WhiteSpace Description
 
 DeprecatedTag :
     `@deprecated`
     `@deprecated` WhiteSpace Separator WhiteSpace? Description
+    `@deprecated` WhiteSpace RecordReference
+    `@deprecated` WhiteSpace RecordReference WhiteSpace Separator WhiteSpace? Description
 
 ExampleBody :
     > verbatim example text, which may span multiple lines
