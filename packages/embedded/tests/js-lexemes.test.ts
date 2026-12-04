@@ -13,3 +13,11 @@ test("unterminated JavaScript strings and templates stop at the input boundary",
   expect(skipTemplate("`unfinished", 0)).toBe("`unfinished".length);
   expect(skipInterpolation("${unfinished", 0)).toBe("${unfinished".length);
 });
+
+test("escaped delimiters do not terminate strings or templates", () => {
+  const quoted = String.raw`"before\"after"tail`;
+  const template = "`before\\`after`tail";
+
+  expect(skipString(quoted, 0, '"')).toBe(quoted.indexOf("tail") - 1);
+  expect(skipTemplate(template, 0)).toBe(template.indexOf("tail") - 1);
+});
