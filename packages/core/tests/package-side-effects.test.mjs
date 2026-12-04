@@ -22,6 +22,25 @@ async function bundledInputs(entry) {
   return Object.values(result.metafile.outputs).flatMap((output) => Object.keys(output.inputs));
 }
 
+async function checkPackageEntries(path) {
+  const manifest = JSON.parse(readFileSync(join(root, path), "utf8"));
+  if (manifest.private) return;
+  const directory = join(root, dirname(path));
+  /* oxlint-disable eslint/no-await-in-loop -- Keep esbuild jobs sequential to limit resource usage. */
+  for (const target of Object.values(manifest.exports)) {
+    if (typeof target !== "string" || !target.endsWith(".mjs")) continue;
+    const entry = join(directory, target);
+
+    await expect(bundledInputs(entry)).resolves.not.toContain(relative(root, entry));
+  }
+  for (const target of Object.values(manifest.bin ?? {})) {
+    const entry = join(directory, target);
+
+    await expect(bundledInputs(entry)).resolves.toContain(relative(root, entry));
+  }
+  /* oxlint-enable eslint/no-await-in-loop */
+}
+
 test("unused public modules are tree-shaken but executable entries are retained", async () => {
   const manifests = globSync(
     [
@@ -34,22 +53,12 @@ test("unused public modules are tree-shaken but executable entries are retained"
     ],
     { cwd: root },
   );
+
+  expect(manifests.length).toBeGreaterThan(0);
+
   /* oxlint-disable eslint/no-await-in-loop -- Keep esbuild jobs sequential to limit resource usage. */
   for (const path of manifests) {
-    const manifest = JSON.parse(readFileSync(join(root, path), "utf8"));
-    if (manifest.private) continue;
-    const directory = join(root, dirname(path));
-    for (const target of Object.values(manifest.exports)) {
-      if (typeof target !== "string" || !target.endsWith(".mjs")) continue;
-      const entry = join(directory, target);
-
-      await expect(bundledInputs(entry)).resolves.not.toContain(relative(root, entry));
-    }
-    for (const target of Object.values(manifest.bin ?? {})) {
-      const entry = join(directory, target);
-
-      await expect(bundledInputs(entry)).resolves.toContain(relative(root, entry));
-    }
-    /* oxlint-enable eslint/no-await-in-loop */
+    await checkPackageEntries(path);
   }
+  /* oxlint-enable eslint/no-await-in-loop */
 }, 120_000);
