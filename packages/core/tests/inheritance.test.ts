@@ -118,10 +118,10 @@ test("local inheritance resolves qualified references and reports incomplete sco
  * @extends component:base.part - Inherited documentation.
  */ .child {}
 /** @component external
- * @extends provider("lib")::base
+ * @extends provider(lib)::component:base
  */ .external {}
 /** @component remote
- * @extends source("other.css")::base
+ * @extends source("other.css")::component:base
  */ .remote {}`);
   const byName = new Map(entries.map((entry) => [entry.name, entry]));
   expect(byName.get("child")).toMatchObject({
@@ -129,8 +129,14 @@ test("local inheritance resolves qualified references and reports incomplete sco
     inheritance: { status: "resolved" },
     summary: "Base summary.",
   });
-  expect(byName.get("external")?.inheritance).toEqual({ status: "unavailable" });
-  expect(byName.get("remote")?.inheritance).toEqual({ status: "unavailable" });
+  expect(byName.get("external")).toMatchObject({
+    extends: "provider(lib)::component:base",
+    inheritance: { status: "unavailable" },
+  });
+  expect(byName.get("remote")).toMatchObject({
+    extends: 'source("other.css")::component:base',
+    inheritance: { status: "unavailable" },
+  });
 });
 
 test("local inheritance distinguishes ambiguous and kind-qualified records", () => {
