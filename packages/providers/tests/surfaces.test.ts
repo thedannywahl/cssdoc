@@ -300,6 +300,19 @@ test("@csspart subjects resolve CSS identifier escapes against AST names", () =>
   expect(diagnostics).not.toContainEqual(expect.objectContaining({ rule: "surface-not-found" }));
 });
 
+test("reports ambiguous record references for documented shadow parts and pseudo-elements", () => {
+  const indexed = createIndex(`/** @component card
+ * @csspart thumb - The knob.
+ * @pseudo before - Decoration.
+ */
+.card::part(thumb), .card::before {}
+/** @component card */
+.other-card {}`);
+  const diagnostics = lintModel(indexed).filter(({ rule }) => rule === "ambiguous-reference");
+
+  expect(diagnostics.map(({ tag }) => tag)).toEqual(expect.arrayContaining(["csspart", "pseudo"]));
+});
+
 test("surface-not-found flags documented pseudo-elements absent from CSS", () => {
   const missing = createIndex(`/** @component switch - A toggle.
  * @pseudo ::before - Decoration.
