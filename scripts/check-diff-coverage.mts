@@ -135,6 +135,8 @@ function collectAndScoreStaged(files: FileDiff[], snapshot: string): number {
       "test",
       "--run",
       "--coverage",
+      "--config",
+      "vite.coverage.config.ts",
       "--coverage.reporter=lcovonly",
       `--coverage.reportsDirectory=${directory}`,
       "--coverage.thresholds.perFile=false",

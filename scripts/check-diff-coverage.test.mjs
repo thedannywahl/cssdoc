@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 
@@ -142,6 +142,7 @@ function mockVp(directory, covered, afterTest = "") {
 case "$1" in
   run) exit 0 ;;
   test)
+    printf '%s\\n' "$@" > .coverage-reports/args
     for arg do
       case "$arg" in
         --coverage.reportsDirectory=*) report=$(printf '%s' "$arg" | cut -d = -f 2-) ;;
@@ -166,6 +167,9 @@ test.runIf(process.platform !== "win32")(
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("Overall diff coverage: 85%");
+    expect(readFileSync(join(directory, ".coverage-reports/args"), "utf8")).toContain(
+      "--config\nvite.coverage.config.ts\n",
+    );
     expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
   },
 );
