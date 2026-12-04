@@ -799,6 +799,22 @@ test('structureVariantView: "sections" renders one labelled subsection per @vari
 
   expect(textBlocks).toBe(2);
   expect(mermaidBlocks).toBe(2);
+
+  const textOnly = renderEntry(progress, {
+    structureVariantView: "sections",
+    structureView: "text",
+  });
+
+  expect(textOnly).toContain("```text");
+  expect(textOnly).not.toContain("```mermaid");
+
+  const diagramOnly = renderEntry(progress, {
+    structureVariantView: "sections",
+    structureView: "diagram",
+  });
+
+  expect(diagramOnly).toContain("```mermaid");
+  expect(diagramOnly).not.toContain("```text");
 });
 
 test("@structure @variant: Subcomponents scans across all variants", () => {
