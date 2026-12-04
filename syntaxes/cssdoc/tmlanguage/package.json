@@ -26,6 +26,7 @@
     "cssdoc.atrules.injection.tmLanguage.json"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./cssdoc.injection.tmLanguage.json": "./cssdoc.injection.tmLanguage.json",

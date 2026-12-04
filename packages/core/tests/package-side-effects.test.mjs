@@ -1,0 +1,51 @@
+import { globSync, readFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { build } from "esbuild";
+import { expect, test } from "vite-plus/test";
+
+const root = fileURLToPath(new URL("../../..", import.meta.url));
+
+async function bundledInputs(entry) {
+  const result = await build({
+    absWorkingDir: root,
+    stdin: { contents: `import ${JSON.stringify(entry)};`, resolveDir: root },
+    bundle: true,
+    write: false,
+    metafile: true,
+    packages: "external",
+    platform: "node",
+    format: "esm",
+    logLevel: "silent",
+  });
+  return Object.values(result.metafile.outputs).flatMap((output) => Object.keys(output.inputs));
+}
+
+test("unused public modules are tree-shaken but executable entries are retained", async () => {
+  const manifests = globSync(
+    [
+      "packages/*/package.json",
+      "emitters/*/package.json",
+      "generators/*/package.json",
+      "plugins/*/package.json",
+      "syntaxes/*/*/package.json",
+      "servers/*/package.json",
+    ],
+    { cwd: root },
+  );
+  for (const path of manifests) {
+    const manifest = JSON.parse(readFileSync(join(root, path), "utf8"));
+    if (manifest.private) continue;
+    const directory = join(root, dirname(path));
+    for (const target of Object.values(manifest.exports)) {
+      if (typeof target !== "string" || !target.endsWith(".mjs")) continue;
+      const entry = join(directory, target);
+      await expect(bundledInputs(entry)).resolves.not.toContain(relative(root, entry));
+    }
+    for (const target of Object.values(manifest.bin ?? {})) {
+      const entry = join(directory, target);
+      await expect(bundledInputs(entry)).resolves.toContain(relative(root, entry));
+    }
+  }
+}, 120_000);

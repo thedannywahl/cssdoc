@@ -26,6 +26,9 @@
     "bin"
   ],
   "type": "module",
+  "sideEffects": [
+    "./bin/cssdoc.mjs"
+  ],
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"

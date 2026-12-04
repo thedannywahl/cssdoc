@@ -23,6 +23,7 @@
     "cssdoc.schema.json"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./migrate": "./dist/migrate.mjs",

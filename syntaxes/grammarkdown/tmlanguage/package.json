@@ -24,6 +24,7 @@
     "grammarkdown.tmLanguage.json"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./grammarkdown.tmLanguage.json": "./grammarkdown.tmLanguage.json",
