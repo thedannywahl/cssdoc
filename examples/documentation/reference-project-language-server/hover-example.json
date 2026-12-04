@@ -1,0 +1,9 @@
+{
+  "cssdoc": {
+    "hover": {
+      "detail": "custom",
+      "sections": { "examples": "off", "parts": "on" },
+      "sectionOrder": ["summary", "deprecated", "parts"]
+    }
+  }
+}

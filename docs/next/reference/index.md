@@ -25,3 +25,16 @@ Look up syntax and settings, or explore how cssdoc handles more involved cases.
 - [Regex patterns](/reference/specification/patterns) connects the patterns used by cssdoc to grammar productions.
 
 For installation and programmatic APIs, see [Packages and API](/api/).
+
+## 1.0 behavior
+
+- [Prose and examples](/reference/authoring/prose-and-examples),
+  [reference targets](/reference/authoring/references), and
+  [relationships](/reference/authoring/relationships).
+- [Properties and tokens](/reference/authoring/properties-and-tokens).
+- [Parsing settings](/reference/project/config-parsing), [lint settings](/reference/project/config-lint),
+  and [render settings](/reference/project/config-render).
+- [Sources/providers](/reference/project/sources-and-providers), [CLI](/reference/project/cli),
+  and [migration recovery](/reference/project/migration).
+- [Outputs](/reference/project/outputs), [integrations](/reference/project/integrations),
+  [highlighting](/reference/project/syntax-highlighting), and [model format](/reference/specification/model-format).

@@ -47,8 +47,7 @@ declares a non-class base selector when inference is insufficient. `@name` is an
 
 Record kinds label the documented surface; they don't change the CSS or limit the record-level
 vocabulary. Remarks such as `@remarks todo` can be used on any record. Surface tags such as `@part` and
-`@modifier` describe matching selectors, while `@property` annotates a declared or consumed custom
-property. Use `@structure` when the record describes an element composition.
+`@modifier` describe matching selectors, while `@property` annotates a declared custom property and `@token` describes consumption. Use `@structure` when the record describes an element composition.
 
 <<< ../../../../examples/record-kinds/records.css#records{css}
 
@@ -97,13 +96,10 @@ In the JSON model, each example is an object containing `text` and optional `lab
 `private`, `prose`, and `inheritedFrom` fields. Labels and privacy travel with their example
 when documentation is inherited.
 
-The repeatable `see`, `compat`, and `tokenProse` model fields also contain objects with `text`
-and optional `private` and `inheritedFrom` fields. Related records carry the same optional
-privacy and origin metadata. Single-value inherited prose records its origin in `inheritedFields`.
-Surface descriptions inherit only onto a unique existing child surface of the same kind and
-canonical subject; `inheritedDescription` records their origin and effective privacy.
-Origins from providers include the consumer-side `providerId` and, when available, the source file.
-Public projections omit private items and fields.
+Kinded remarks live in structured `prose` bodies, with remarkKind and privacy/origin metadata.
+The tokenProse collection contains text items; removed see/compat model fields aren't restored.
+Single-value inherited prose records its origin in inheritedFields. See
+[prose and examples](/reference/authoring/prose-and-examples) for modes, kinds, and visibility.
 
 See [example filtering](/reference/project/config#example-filtering) to choose which labels appear
 in Markdown, HTML, or editor hovers.
@@ -159,7 +155,6 @@ modifier conventions — see [modifier and state conventions](/reference/project
 | `@extends <name>`                                      | Inherits prose from another record                                        | authored               |
 | `@memberOf <name> {@restricted}`                       | Declares this record a member of `<name>`'s family, restricted to it      | authored               |
 | `@member <name>, <name>, …`                            | Declares one or more members from the parent's side                       | authored               |
-| `@members <name>, <name>, …`                           | Legacy spelling; migrate to a comma-separated `@member` list              | migration              |
 
 `@csspart`, `@pseudo`, `@cssstate`, `@function`, `@keyframes`, `@layer`, and `@scope`
 add prose to surfaces found in CSS; they don't create model entries. `@property` adds property
@@ -188,15 +183,7 @@ value separately — see the markdown emitter's `resolveToken` hook.
 Use `@element` to declare which HTML elements may carry a component's class. For example, the
 `notice-dismiss` class below can be used on a `<button>`:
 
-```css
-/**
- * @component notice-dismiss - Dismisses a notice.
- * @element button
- */
-.notice-dismiss {
-  cursor: pointer;
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-doc-comment-tags/allowed-html-elements.css{css}
 
 A class usage check reports [`disallowed-element`](/reference/project/lint#disallowed-element) for a
 `<div class="notice-dismiss">`. List several elements with commas, or use `any` to allow all
@@ -216,42 +203,14 @@ kind or source qualifiers, followed by optional prose after a divider.
 See [family membership](/reference/authoring/selectors-and-structure#declaring-family-membership-with-memberof)
 for the relationship rules and [MemberTag](/reference/specification/grammar#production-membertag) for the syntax.
 
-```css
-/**
- * @component tabs - A tabbed panel.
- * @member tab
- */
-.tabs {
-  display: grid;
-}
-
-/** @component tab */
-.tab {
-  cursor: pointer;
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-doc-comment-tags/declaring-individual-members.css{css}
 
 ## Modifier annotations
 
 Add scoped metadata before the prose divider. Use `{@alias ...}` for a semantic relationship
 between two CSS-backed modifiers:
 
-```css
-/**
- * @component button - Triggers an action.
- * @modifier button--quiet — Use for secondary actions.
- * @modifier .button--subtle {@alias .button--quiet} - Alternative spelling.
- */
-.button {
-  padding: 0.5rem;
-}
-.button--quiet {
-  background: transparent;
-}
-.button--subtle {
-  background: transparent;
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-doc-comment-tags/modifier-annotations.css{css}
 
 cssdoc records `button--subtle` as an alias of `button--quiet`. Use
 [`{@deprecated}`](/reference/authoring/selectors-and-structure#deprecating-a-modifier) to mark a deprecated
@@ -266,12 +225,7 @@ See [ModifierTag](/reference/specification/grammar#production-modifiertag) for t
 Keep the modifier's general description on `@modifier`. Add repeatable, targeted guidance as a
 remark when a deprecation or alias needs a separate note:
 
-```css
-/**
- * @modifier .button--old {@deprecated}
- * @remarks deprecation {@for .button--old} - Update spacing tokens before switching.
- */
-```
+<<< ../../../../examples/documentation/reference-authoring-doc-comment-tags/modifier-annotations-2.css{css}
 
 `{@for ...}` is valid on `deprecation` and `alias` remark headers. Its selector must identify one
 CSS-backed modifier in the current record, and that modifier must have the corresponding relationship
@@ -279,93 +233,24 @@ metadata. An untargeted `@remarks deprecation` or `@remarks alias` remains recor
 
 ## Multi-line tag descriptions
 
-Many tags accept a description after the `—` or `-` separator (e.g., `@modifier`, `@part`, `@property`).
-When a description is too long for a single line, indent continuation lines for readability — the parser
-normalizes whitespace by joining them into a single line, except where **Markdown structure is detected
-and preserved**.
+Continue prose on following lines inside the same block. Full core interprets Markdown by default;
+lite uses plain prose. Mode selection and code boundaries determine formatting, rather than a
+heuristic that joins every line without visible Markdown. Dividers in CSS subjects must be outside
+strings, brackets, and functions. See [prose interpretation](/reference/authoring/prose-and-examples).
 
-For part selectors and conditional queries, the separator must be outside CSS strings and nested
-brackets or functions. For example, `@part [data-label="Save - changes"] - Action label` keeps the
-hyphen in the selector.
+<span id="wrapping-long-descriptions"></span>
+<span id="preserving-markdown-structure"></span>
+<span id="allowed-continuation-patterns"></span>
 
-### Wrapping long descriptions
-
-Continuation lines are joined with spaces unless they form Markdown list items, headers, blockquotes,
-or similar structures:
-
-```css
-/**
- * @modifier .button--busy {@interaction} — Toggled by JS
- *   while the ring's growth animation runs.
- */
-```
-
-The description is `"Toggled by JS while the ring's growth animation runs."`; `{@interaction}`
-is header metadata.
-
-### Preserving Markdown structure
-
-When your description contains Markdown — lists, numbered steps, paragraph breaks — it's automatically
-preserved:
-
-```css
-/**
- * @remarks -
- * ✅ Use when:
- * - Building a full product page
- * - The page includes GlobalNav
- *
- * ❌ Don't use when:
- * - You need a minimal sidebar
- * - You need maximum flexibility
- */
-```
-
-Parses as:
-
-```text
-✅ Use when:
-- Building a full product page
-- The page includes GlobalNav
-
-❌ Don't use when:
-- You need a minimal sidebar
-- You need maximum flexibility
-```
-
-The blank line is preserved as a paragraph break, and each list item stays on its own line.
-
-### Allowed continuation patterns
-
-Continuation works on any tag that accepts a description: `@modifier`, `@part`, `@cssstate`, `@csspart`,
-`@property`, `@remarks`, and others. It also works on tags describing
-conditions (`@container`, `@supports`, `@media`) and other constructs.
-
-Just indent continuation lines — the existing comment format (with `*`) handles the formatting:
-
-```css
-/**
- * @property --banner-bg {@syntax "<color>"} — Background color
- *   for the banner. Accepts any valid CSS color value.
- * @modifier [data-size="compact"] — Compressed layout for
- *   space-constrained containers.
- */
-```
-
-No special syntax needed — the parser automatically detects continuation lines and joins them. This
-makes long descriptions editor-friendly without breaking your code style.
+For examples, labels, escapes, and continuation ownership, use
+[prose and examples](/reference/authoring/prose-and-examples).
 
 ## Inline comments
 
 A plain `/* … */` comment on a member's rule describes that member — no `@modifier`/`@part`/`@pseudo`
 line needed:
 
-```css
-/* Opt out of the default elevation. */
-.alert.-without-shadow {
-  box-shadow: none;
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-doc-comment-tags/inline-comments.css{css}
 
 The comment attaches to whatever the next rule defines (a modifier, part, or pseudo-element); a comment
 above the base rule or a non-member rule is ignored. When a member has **both** an inline comment and an
@@ -389,17 +274,7 @@ are public.
 Use repeatable `@annotation` blocks to define named or numbered explanations. `@ref` cites one on
 the record, and a prose-bearing `@ref` also defines it:
 
-```css
-/**
- * @component card - A surface container.
- * @annotation focus-ring - Keep the focus ring visible.
- * @ref flex-shrink - Prevent shrinking in a flex row.
- */
-.card {
-  flex-shrink: 0; /* @ref flex-shrink */
-  outline-offset: 2px; /* @ref focus-ring */
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-doc-comment-tags/annotations-and-refs.css{css}
 
 The source migrator reports legacy `@annotations` legends for review. Convert each row to an
 `@annotation ID - text` block, then check its references and any conflicting definitions.
@@ -407,12 +282,7 @@ The source migrator reports legacy `@annotations` legends for review. Convert ea
 A `/* @ref ID */` comment on a member rule cites the annotation at that location. An inline
 reference can also define its explanation:
 
-```css
-/* @ref legacy - Legacy reset path. */
-.card.-legacy {
-  color: inherit;
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-doc-comment-tags/annotations-and-refs-2.css{css}
 
 Annotations and references are public unless marked `{@private}`. Public projection omits private
 annotation text and private reference prose, but retains each reference's authored ID and attachment
@@ -432,15 +302,7 @@ These flag tags constrain how downstream code can use or extend a record. They a
 | `@frozen`            | Combines the `@readonly` and `@sealed` checks.                                     |
 | `@preventExtensions` | Signals that downstream tools should avoid adding new properties.                  |
 
-```css
-/**
- * @component close-button - A dismiss control with a fixed appearance.
- * @sealed
- */
-.close-button {
-  padding: 0.5rem;
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-doc-comment-tags/object-model-decorators.css{css}
 
 The linter reports [`sealed-reset-value`](/reference/project/lint#sealed-reset-value) for a
 disallowed reset keyword and [`readonly-redefinition`](/reference/project/lint#readonly-redefinition)

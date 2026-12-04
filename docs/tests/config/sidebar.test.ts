@@ -170,15 +170,29 @@ describe("createSidebars reference navigation", () => {
     expect(find(reference, "Authoring")?.items?.map(({ text }) => text)).toEqual([
       "Doc-comment tags",
       "Selectors and structure",
+      "Prose and examples",
+      "References and links",
+      "Inheritance and membership",
+      "Properties and tokens",
     ]);
     expect(find(reference, "Project behavior")?.items?.map(({ text }) => text)).toEqual([
       "Configuration",
+      "Parsing settings",
+      "Lint settings",
+      "Render settings",
+      "Sources and providers",
+      "Command line",
+      "Migration and recovery",
+      "Outputs",
+      "Integrations",
+      "Syntax highlighting",
       "Lint rules and diagnostics",
       "Language server",
       "Embedded CSS support",
     ]);
     expect(find(reference, "Language server")?.link).toBe("/reference/project/language-server");
     expect(find(reference, "Specification")?.items).toEqual([
+      { text: "Model format", link: "/reference/specification/model-format" },
       { text: "Formal grammar", link: "/reference/specification/grammar" },
       { text: "Regex patterns", link: "/reference/specification/patterns" },
     ]);
@@ -197,9 +211,8 @@ describe("createSidebars package navigation", () => {
     const routes = createSidebars(generated);
     const overview = sidebarFor(routes, "/api/index.html");
     expect(sidebarFor(routes, "/api/packages/index.html")).toBe(overview);
-    expect(find(overview, "API")?.items?.slice(0, 2)).toEqual([
+    expect(find(overview, "API")?.items?.slice(0, 1)).toEqual([
       { text: "Packages", link: "/api/" },
-      { text: "Syntax highlighting guide", link: "/api/syntax-highlighting" },
     ]);
     expect(find(overview, "Reference")?.link).toBe("/reference/");
   });
@@ -219,7 +232,10 @@ describe("createSidebars package navigation", () => {
     expect(find(core, "buildHtml")).toBeUndefined();
     expect(find(regex, "@cssdoc/regex")?.link).toBe("/api/packages/@cssdoc/regex/");
     expect(find(regex, "ALPHA")).toBeUndefined();
-    expect(find(overview, "Syntax highlighting guide")?.link).toBe("/api/syntax-highlighting");
+    expect(find(overview, "Syntax highlighting guide")).toBeUndefined();
+    expect(find(sidebarFor(routes, "/guide/"), "Set up syntax highlighting")?.link).toBe(
+      "/guide/setup/syntax-highlighting",
+    );
     expect(find(overview, "Syntax highlighting")?.items?.[0]?.link).toBe(
       "/api/packages/@cssdoc/codemirror/",
     );

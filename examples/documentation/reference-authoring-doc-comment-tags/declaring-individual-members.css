@@ -1,0 +1,12 @@
+/**
+ * @component tabs - A tabbed panel.
+ * @member tab
+ */
+.tabs {
+  display: grid;
+}
+
+/** @component tab */
+.tab {
+  cursor: pointer;
+}

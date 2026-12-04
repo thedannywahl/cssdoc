@@ -36,6 +36,12 @@ you work.
 
 ## VS Code and compatible editors
 
+For these beta docs, select **Switch to Pre-Release Version** in the VS Code Marketplace extension
+page. VS Code previews use the current stable major/minor with increasing patch numbers starting
+at 1000, so the extension version differs from npm's 1.0.0-beta.1. The extension bundles its matching
+server; you don't need a separate npm server installation for it. Open VSX preview distribution
+isn't assumed equivalent; use a matching opt-in asset when available.
+
 Open `button.css` from
 [Getting started](/guide/getting-started) and type `@` on a new line inside its doc comment.
 The completion menu should list cssdoc tags.
@@ -45,12 +51,7 @@ project use the available project context.
 The extension uses the sources in the nearest cssdoc config. To include Vue styles and limit the
 project to `src`, add this to `cssdoc.json`:
 
-```json
-{
-  "configVersion": 1,
-  "sources": ["src/**/*.{css,vue}"]
-}
-```
+<<< ../../../../examples/documentation/guide-setup-editor/vs-code-and-compatible-editors.json{json}
 
 The server uses the nearest [cssdoc config](/guide/setup/config) for each stylesheet. For extension
 settings such as hover display, see the [language server reference](/reference/project/language-server).
@@ -61,7 +62,7 @@ Install the language server in your project and make its executable available to
 example, with Vite+:
 
 ```sh
-vp add -D @cssdoc/language-server
+vp add -D @cssdoc/language-server@1.0.0-beta.1
 export PATH="$PWD/node_modules/.bin:$PATH"
 ```
 
@@ -80,17 +81,7 @@ and refresh behavior.
 
 For Neovim 0.11 or later, add this to your Lua configuration:
 
-```lua
-vim.lsp.config("cssdoc", {
-  cmd = { "cssdoc-language-server", "--stdio" },
-  root_markers = { { "cssdoc.json", "cssdoc.jsonc", "package.json", ".git" } },
-  filetypes = {
-    "css", "scss", "less", "html", "vue", "svelte", "astro", "markdown",
-    "javascript", "javascriptreact", "typescript", "typescriptreact",
-  },
-})
-vim.lsp.enable("cssdoc")
-```
+<<< ../../../../examples/documentation/guide-setup-editor/neovim.lua{lua}
 
 Open a supported file under a project root, then use `:checkhealth vim.lsp` to check the client.
 Configure `sources` in `cssdoc.jsonc` to include embedded stylesheets.
@@ -99,15 +90,7 @@ Configure `sources` in `cssdoc.jsonc` to include embedded stylesheets.
 
 Add this to `.helix/languages.toml` to attach cssdoc alongside Helix's default CSS language server:
 
-```toml
-[language-server.cssdoc]
-command = "cssdoc-language-server"
-args = ["--stdio"]
-
-[[language]]
-name = "css"
-language-servers = ["vscode-css-language-server", "cssdoc"]
-```
+<<< ../../../../examples/documentation/guide-setup-editor/helix.toml{toml}
 
 The `language-servers` list replaces the configured list for that language. Add cssdoc to other
 languages in the same way, keeping the existing servers you use. Start Helix from the project root.
@@ -123,18 +106,7 @@ install its pinned language server. Automatic installation needs network access 
 newer, and the pinned version must be published. To select a locally built server, set its absolute
 path and arguments in `.zed/settings.json`:
 
-```json
-{
-  "lsp": {
-    "cssdoc-language-server": {
-      "binary": {
-        "path": "/absolute/path/to/cssdoc-language-server",
-        "arguments": ["--stdio"]
-      }
-    }
-  }
-}
-```
+<<< ../../../../examples/documentation/guide-setup-editor/zed.json{json}
 
 Zed reads `initialization_options` and `settings` from the same entry. Settings use a nested
 `cssdoc` object; initialization options use the flat names in the language server reference.

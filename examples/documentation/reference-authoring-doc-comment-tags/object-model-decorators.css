@@ -1,0 +1,7 @@
+/**
+ * @component close-button - A dismiss control with a fixed appearance.
+ * @sealed
+ */
+.close-button {
+  padding: 0.5rem;
+}

@@ -1,0 +1,9 @@
+/**
+ * @wrapper #dismiss — Dismiss trigger; present when the banner is dismissible.
+ * @wrapper [data-slot="action"] — Optional call-to-action area.
+ * @structure
+ * :host {
+ *   #dismiss:optional {}
+ *   [data-slot="action"]:optional {}
+ * }
+ */

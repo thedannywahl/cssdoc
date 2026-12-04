@@ -7,19 +7,13 @@ adds them to the generated sidebar.
 ## Add the plugin to your build
 
 ```sh
-npm install -D @cssdoc/typedoc
+npm install -D @cssdoc/typedoc@1.0.0-beta.1
 ```
 
 Add `@cssdoc/typedoc` to the end of your plugin list. In `typedoc.json`, point `cssdocConfig` at
 the project config. For example, with `button.css` in the project root:
 
-```json
-{
-  "plugin": ["typedoc-plugin-markdown", "typedoc-vitepress-theme", "@cssdoc/typedoc"],
-  "cssdocConfig": "./cssdoc.json",
-  "cssdocBaseHref": "/api/css/"
-}
-```
+<<< ../../../../examples/documentation/guide-publish-publish-with-typedoc/add-the-plugin-to-your-build.json{json}
 
 Merge these fields into your existing TypeDoc config. Set `cssdocBaseHref` to the path where your
 site serves the CSS pages. This example assumes TypeDoc output is served under `/api/`.
@@ -47,20 +41,7 @@ file must retain doc comments, and cssdoc lint uses that same project source.
 
 Call `emitCssApi` from a build script to pass Markdown rendering hooks such as `resolveToken`:
 
-```ts
-import { CssDocConfigFile, loadProject } from "@cssdoc/config";
-import { emitCssApi } from "@cssdoc/typedoc";
-
-const configFile = CssDocConfigFile.loadFile("cssdoc.json");
-const tokenIndex = new Map([["--accent", { syntax: "<color>", value: "rebeccapurple" }]]);
-emitCssApi({
-  outputDirectory: "docs/api",
-  project: loadProject(configFile),
-  configFile,
-  baseHref: "/api/css/",
-  resolveToken: (name) => tokenIndex.get(name),
-});
-```
+<<< ../../../../examples/documentation/guide-publish-publish-with-typedoc/emit-programmatically.ts{ts}
 
 `emitCssApi` forwards Markdown builder options, including rendering hooks, visibility, providers,
 and destinations. For a single source, pass its text as `css` and its portable path as `sourceKey`.

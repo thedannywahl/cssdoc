@@ -15,20 +15,12 @@ For example, put this in `toggle.css` to document a shadow part that consumers c
 <<< ../../../../examples/x-toggle/toggle.css#component{css}
 
 ```sh
-npm install -D @cssdoc/cssdoc @cssdoc/cem
+npm install -D @cssdoc/cssdoc@1.0.0-beta.1 @cssdoc/cem@1.0.0-beta.1
 ```
 
 Save this as `export-manifest.mjs` next to the stylesheet:
 
-```js
-import { readFileSync } from "node:fs";
-
-import { writeCem } from "@cssdoc/cem";
-import { createIndex } from "@cssdoc/cssdoc";
-
-const index = createIndex(readFileSync("toggle.css", "utf8"));
-writeCem({ index });
-```
+<<< ../../../../examples/documentation/guide-publish-generators/export-a-web-component-s-shadow-part.mjs{js}
 
 Run `node export-manifest.mjs`. Open `custom-elements.json` and look for the `x-toggle` declaration
 with `label` under `cssParts`.
@@ -52,9 +44,4 @@ ambiguous groups.
 VS Code custom data includes component classes and modifiers for HTML class completion, and declared
 custom properties for CSS completion. After generating the files, point the editor at them:
 
-```jsonc
-{
-  "css.customData": [".vscode/css-custom-data.json"],
-  "html.customData": [".vscode/html-custom-data.json"],
-}
-```
+<<< ../../../../examples/documentation/guide-publish-generators/export-tokens-and-editor-data.jsonc{jsonc}

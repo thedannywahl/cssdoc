@@ -23,31 +23,26 @@ providers.
 | [`@cssdoc/embedded`](/api/packages/@cssdoc/embedded/)   | Extracts CSS from host languages.                          | [npm](https://www.npmjs.com/package/@cssdoc/embedded)  |
 | [`@cssdoc/dialects`](/api/packages/@cssdoc/dialects/)   | Resolves parsers for CSS dialects.                         | [npm](https://www.npmjs.com/package/@cssdoc/dialects)  |
 
-### Embedding without postcss
+### Public entry points
 
-`@cssdoc/core` uses [postcss](https://postcss.org/) to parse CSS, but only `parseCssDocs` needs it. If
-you consume the model, the doc-comment grammar, the tag config, or the helpers (`toJson`, `toMermaid`)
-without parsing at runtime, import the **parse-free** entry so postcss never enters your bundle:
+All npm packages in these docs target Node.js 26 or later and 1.0.0-beta.1. Install matching
+versions. @beta and @next are moving prerelease channels, not immutable version pins.
 
-```ts
-import type { CssDocEntry } from "@cssdoc/core/lite";
-import { parseDocComment, toJson, CssDocConfiguration } from "@cssdoc/core/lite";
-```
+| Entry                          | Use                                                                         |
+| ------------------------------ | --------------------------------------------------------------------------- |
+| @cssdoc/core                   | CSS parsing and the model; full Markdown-aware comments                     |
+| @cssdoc/core/lite              | Comment parsing in plain mode; no full stylesheet parser or Markdown engine |
+| @cssdoc/core/prose             | Markdown-aware prose without a stylesheet parser                            |
+| @cssdoc/core/schema            | Runtime model validators                                                    |
+| @cssdoc/core/selectors         | Selector-only parser/normalization                                          |
+| @cssdoc/config/migrate         | Migration APIs kept separate from config loading                            |
+| @cssdoc/index/output           | Node-only output preflight and generated-page manifests                     |
+| @cssdoc/providers/highlighting | Source-mapped comment/directive highlighting                                |
+| @cssdoc/rules/docs             | Rule explanations, categories, and tested fixtures                          |
 
-`parseDocComment` accepts a complete doc comment or unframed text without leading comment markers.
-For a PostCSS comment node, pass `node.toString()` rather than `node.text`.
-
-`@cssdoc/core/lite` re-exports everything except `parseCssDocs` and uses a selector-only parser for
-doc-comment subjects, without loading a stylesheet parser. The main
-`@cssdoc/core` entry statically imports postcss for `parseCssDocs`, so importing from it can still
-bundle postcss even if you only use parse-free names. When you _do_ parse, use `parseCssDocs` (postcss
-by default) or inject any parser through `ParseOptions.parse`, such as `resolveParser` from
-`@cssdoc/dialects` for SCSS and Less. See the
-[source documentation](https://github.com/thedannywahl/cssdoc/blob/main/packages/core/src/lite.ts) for
-import guidance.
-
-Browser consumers of `@cssdoc/core/lite` and `@cssdoc/embedded` need `RegExp.escape`.
-cssdoc doesn't include a polyfill.
+Lite shares a selector-only parser; it is not a full stylesheet parser. Browser consumers of
+lite/embedded need RegExp.escape without a bundled polyfill. For behavioral contracts, use
+[Reference](/reference/) and [model format](/reference/specification/model-format).
 
 ## Emitters
 
@@ -73,7 +68,7 @@ Export documentation in standard interchange formats.
 ## Syntax highlighting
 
 Highlight cssdoc and grammarkdown in editors and documentation. See the
-[syntax highlighting guide](/api/syntax-highlighting) for integration examples.
+[syntax highlighting guide](/guide/setup/syntax-highlighting) for integration examples.
 
 | Package                                                                             | What it does                           | Install                                                              |
 | ----------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------- |

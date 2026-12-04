@@ -7,38 +7,17 @@ write it inside the `<style>` block so the parser and linters configured for Vue
 
 Save this as `Button.vue`:
 
-```vue
-<template>
-  <button class="button">Save</button>
-</template>
-
-<style scoped>
-/**
- * @component button - Saves the current changes.
- */
-.button {
-  padding: 0.5rem 1rem;
-}
-</style>
-```
+<<< ../../../../examples/documentation/guide-write-embedded-css/read-the-styles-in-a-vue-file.vue{vue}
 
 To inspect what cssdoc found, install the embedded CSS parser:
 
 ```sh
-npm install -D @cssdoc/embedded
+npm install -D @cssdoc/embedded@1.0.0-beta.1
 ```
 
 Save this as `inspect-vue.mjs` beside the Vue file:
 
-```js
-import { readFileSync } from "node:fs";
-
-import { parseCssDocsFromSource } from "@cssdoc/embedded";
-
-const source = readFileSync("Button.vue", "utf8");
-const [button] = parseCssDocsFromSource(source, { filename: "Button.vue" });
-console.log(button.name, button.className);
-```
+<<< ../../../../examples/documentation/guide-write-embedded-css/read-the-styles-in-a-vue-file-2.mjs{js}
 
 Run `node inspect-vue.mjs`. It prints `button .button`.
 

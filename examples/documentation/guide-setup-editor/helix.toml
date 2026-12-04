@@ -1,0 +1,7 @@
+[language-server.cssdoc]
+command = "cssdoc-language-server"
+args = ["--stdio"]
+
+[[language]]
+name = "css"
+language-servers = ["vscode-css-language-server", "cssdoc"]

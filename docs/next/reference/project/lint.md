@@ -62,12 +62,7 @@ and flags `button--loud`.
 <<< ../../../../examples/button/button.css#component{css} [button.css]
 
 <!-- prettier-ignore -->
-```html [index.html] diagnostic-warning="button--loud"
-<button class="button button--quiet">Cancel</button>
-<button class="button button--loud">Save</button> <!-- [!code warning] -->
-Warning: unknown-modifier - ".button--loud" is not a documented  <!-- [!code warning] -->
-modifier of "button". <!-- [!code warning] -->
-```
+<<< ../../../../examples/documentation/reference-project-lint/class-usage.html{html diagnostic-warning="button--loud"} [index.html]
 
 :::
 
@@ -77,33 +72,7 @@ If a component and a utility share the ID `badge`, cssdoc reports
 [`ambiguous-reference`](#ambiguous-reference) for the untyped `@badge` reference:
 
 <!-- prettier-ignore -->
-```css diagnostic-warning="@badge" invalid=ambiguous-reference,duplicate-record-id-cross-kind
-/**
- * @component shell
- * @structure
- * .shell {
- *   @badge {}
- * }
- */
-
-.shell {
-  display: flex;
-}
-
-/** @component badge */ /* [!code warning] */
-/* Warning: duplicate-record-id-cross-kind - Record id "badge" is shared */ /* [!code warning] */
-/* across kinds (component, utility); use typed structure refs like @component badge. */ /* [!code warning] */
-.badge {
-  display: inline-block;
-}
-
-/** @utility badge */ /* [!code warning] */
-/* Warning: duplicate-record-id-cross-kind - Record id "badge" is shared */ /* [!code warning] */
-/* across kinds (component, utility); use typed structure refs like @component badge. */ /* [!code warning] */
-.badge-utility {
-  font-weight: bold;
-}
-```
+<<< ../../../../examples/documentation/reference-project-lint/resolve-an-ambiguous-structure-reference.css{css diagnostic-warning="@badge" invalid=ambiguous-reference,duplicate-record-id-cross-kind}
 
 Use `@component badge {}` inside the structure tree to select the component. The shared ID still
 triggers [`duplicate-record-id-cross-kind`](#duplicate-record-id-cross-kind).
@@ -122,30 +91,10 @@ length. Replacing the fallback `red` with `0.5rem` clears
 
 ::: code-group
 
-```jsonc [cssdoc.jsonc]
-{
-  "configVersion": 1,
-  "rules": {
-    "invalid-fallback-value": "error",
-  },
-}
-```
+<<< ../../../../examples/documentation/reference-project-lint/registered-custom-properties.jsonc{jsonc} [cssdoc.jsonc]
 
 <!-- prettier-ignore -->
-```css [card.css] diagnostic-error="var(--card-gap, red)" invalid=invalid-fallback-value
-/** @declaration card-gap */
-@property --card-gap {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 1rem;
-}
-
-.card {
-  padding: var(--card-gap, red); /* [!code error] */
-  /* Error: invalid-fallback-value - `var(--card-gap, …)` fallback `red` */ /* [!code error] */
-  /* doesn't match the declared syntax `<length>`. */ /* [!code error] */
-}
-```
+<<< ../../../../examples/documentation/reference-project-lint/registered-custom-properties-2.css{css diagnostic-error="var(--card-gap, red)" invalid=invalid-fallback-value} [card.css]
 
 :::
 
@@ -167,30 +116,9 @@ directive with the suppressed example:
 ::: code-group
 
 <!-- prettier-ignore -->
-```css [Without suppression] diagnostic-warning=".button--quiet" invalid=undocumented-surface
-/** @component button */
-.button {
-  padding: 0.5rem;
-}
+<<< ../../../../examples/documentation/reference-project-lint/suppress-diagnostics.css{css diagnostic-warning=".button--quiet" invalid=undocumented-surface} [Without suppression]
 
-.button--quiet { /* [!code warning] */
-  /* Warning: undocumented-surface - Modifier ".button--quiet" of "button" */ /* [!code warning] */
-  /* has no @modifier description. */ /* [!code warning] */
-  background: transparent;
-}
-```
-
-```css [With suppression]
-/** @component button */
-.button {
-  padding: 0.5rem;
-}
-
-/* cssdoc-disable-next-line undocumented-surface - documented by the upstream package */
-.button--quiet {
-  background: transparent;
-}
-```
+<<< ../../../../examples/documentation/reference-project-lint/suppress-diagnostics-2.css{css} [With suppression]
 
 :::
 

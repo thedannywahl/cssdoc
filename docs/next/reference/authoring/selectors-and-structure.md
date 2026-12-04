@@ -9,15 +9,7 @@ See [Doc-comment tags](/reference/authoring/doc-comment-tags) for the tag vocabu
 When a component's base isn't a plain class — it's an attribute selector, an ID, a compound selector,
 or a shadow-DOM host — use `@selector` to tell cssdoc what the root element looks like:
 
-```css
-/**
- * @component x-banner - A dismissible announcement banner (shadow DOM web component).
- * @selector :host
- */
-:host {
-  display: block;
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-selectors-and-structure/non-class-base-selectors-selector.css{css}
 
 Without `@selector`, cssdoc looks for a bare single-class rule that matches the record name or ends
 with it. For `@component button`, `.app-button` takes precedence over an earlier `.helper` rule.
@@ -79,22 +71,7 @@ thing (`@csspart`).
 
 Mark a modifier deprecated in its header and point at its replacement with `{@replacement ...}`:
 
-```css
-/**
- * @component alert
- * @modifier .alert--error {@deprecated} {@replacement .alert--danger} - Use the new variant.
- * @modifier alert--danger — Destructive or irreversible actions.
- */
-.alert {
-  padding: 1rem;
-}
-.alert--danger {
-  color: red;
-}
-.alert--error {
-  color: red;
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-selectors-and-structure/deprecating-a-modifier.css{css}
 
 The deprecation and its canonical replacement flow into the model — and into the lint rules and the
 editor's replace-with-canonical quick-fix.
@@ -104,19 +81,7 @@ editor's replace-with-canonical quick-fix.
 Some classes are toggled by script, such as an animation trigger or loading flag. Mark a CSS-backed
 modifier with `{@interaction}` in its header:
 
-```css
-/**
- * @component progress-circle
- * @modifier .progress-circle--animate {@interaction} - Toggled by JS while the ring's
- *   growth animation runs.
- */
-.progress-circle {
-  display: inline-block;
-}
-.progress-circle--animate {
-  animation: grow 1s;
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-selectors-and-structure/documenting-a-js-interaction-hook.css{css}
 
 The marker doesn't create a modifier or exempt it from CSS backing. An unmatched annotation stays
 available for diagnostics and migration but isn't added to the resolved CSS surface.
@@ -149,74 +114,27 @@ outside a table), or when it lives in a different file/sheet than its parent.
 Markdown builds resolve related links in the relationship's source scope and use the configured
 destination and base URL. Missing or ambiguous destinations render as plain names.
 
-```css
-/** @component table */
-.table {
-  width: 100%;
-}
-
-/**
- * @component table-cell - A table data cell.
- * @memberOf table
- */
-.table-cell {
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-selectors-and-structure/declaring-family-membership-with-memberof.css{css}
 
 The `{@restricted}` marker marks the member as **never valid standalone or under a different parent**:
 
-```css
-/**
- * @component side-nav-bar
- * @structure
- * .side-nav-bar {
- *   .side-nav-bar-item {}
- * }
- */
-.side-nav-bar {
-  display: grid;
-}
-
-/**
- * @component side-nav-bar-item - One navigation entry in a side nav rail.
- * @memberOf side-nav-bar {@restricted}
- */
-.side-nav-bar-item {
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-selectors-and-structure/declaring-family-membership-with-memberof-2.css{css}
 
 `{@restricted}` is independent of `@sealed`/`@preventExtensions` — those constrain whether a record's _own_
 API surface can be extended; `{@restricted}` constrains _where the record may appear at all_. It
 doesn't make the record private in rendered output.
 
-A dotted `@component` name (`menu.item`) implies `@memberOf` its immediate parent automatically — writing
-`@component menu.item` alone is equivalent to `@component menu.item` + `@memberOf menu`. An explicit
-`@memberOf` still wins if it names a different parent.
+A dotted name (`menu.item`) can imply its immediate parent only during resolution, with complete
+scope and no explicit child or parent-side claim. It isn't an authored memberOf declaration.
+See [membership policies](/reference/authoring/relationships#resolution-policies) for conflicts,
+reciprocity, restrictions, and unresolved outcomes.
 
 ### Declaring members from the parent's side with `@member`
 
 `@memberOf` is authored on the child. When a set of members doesn't share a dotted name with their
 parent (so there's nothing to infer from), the parent can declare them directly instead:
 
-```css
-/**
- * @component tabs - A tabbed panel.
- * @member tab, panel
- */
-.tabs {
-  display: grid;
-}
-
-/** @component tab */
-.tab {
-  cursor: pointer;
-}
-
-/** @component panel */
-.panel {
-  padding: 1rem;
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-selectors-and-structure/declaring-members-from-the-parent-s-side-with-member.css{css}
 
 Each name is validated the same way `@memberOf`'s parent reference is — it must be a documented
 record, or linting flags it. `@member` and `@memberOf` both feed the same Subcomponents section; a
@@ -252,27 +170,12 @@ is an element, and the rules nested inside it are its children. Keep selectors f
 document modifiers, states, icons, and utilities in their respective surfaces instead.
 For example, the following tree requires a tab in the list:
 
-```css
-/**
- * @structure
- * .tabs {
- *   .list { .tab {} }
- *   .panel {}
- * }
- */
-```
+<<< ../../../../examples/documentation/reference-authoring-selectors-and-structure/structure-trees.css{css}
 
 You can caption the tree with a leading one-line description before the CSS begins — the prose up to
 the first rule is the description, and everything from the first selector on is the tree:
 
-```css
-/**
- * @structure - How the parts nest in the DOM.
- * .tabs {
- *   .list { .tab {} }
- * }
- */
-```
+<<< ../../../../examples/documentation/reference-authoring-selectors-and-structure/structure-trees-2.css{css}
 
 Three more things a node can express:
 
@@ -289,28 +192,11 @@ Three more things a node can express:
 - **Scope boundary** — a `@scope (…) { … }` at-rule wraps its children in a named scope group. The
   scope prelude is used as a label in both the Mermaid diagram (a subgraph) and the text tree.
 
-```css
-/**
- * @slot — The alert message.
- * @structure
- * .alert {
- *   slot {}
- *   @component close-button:optional {}
- * }
- */
-```
+<<< ../../../../examples/documentation/reference-authoring-selectors-and-structure/structure-trees-3.css{css}
 
 Using `@scope` inside `@structure`:
 
-```css
-/**
- * @structure
- * @scope (.menu) {
- *   :scope > .item {}
- *   :scope > .separator:optional {}
- * }
- */
-```
+<<< ../../../../examples/documentation/reference-authoring-selectors-and-structure/structure-trees-4.css{css}
 
 CSS at-rules whose names are not cssdoc tags (`@scope`, `@media`, `@layer`, etc.) are treated as CSS
 content within `@structure` and are never mis-read as new doc-comment tag blocks.
@@ -326,23 +212,7 @@ wrapped inside its `<label>`, or a `<label for>` pointing at a sibling `<progres
 tree has a single root, so express "pick one of these" with a top-level `@variant <name>? { … }` block
 per alternative — the name is optional (an unlabeled `@variant` renders as "Variant N"):
 
-```css
-/**
- * @component progress-display
- * @selector progress
- * @structure
- * @variant wrapped {
- *   label { progress {} }
- * }
- * @variant labelled {
- *   label {}
- *   progress {}
- * }
- */
-progress {
-  width: 100%;
-}
-```
+<<< ../../../../examples/documentation/reference-authoring-selectors-and-structure/alternative-structures-variant.css{css}
 
 Each variant is validated independently against the record's base class and documented members.
 The lint rule doesn't resolve sibling records by bare class, so use typed record references where
@@ -378,31 +248,11 @@ the root. `@wrapper` adds prose to a wrapper node the same way `@modifier` annot
 `@wrapper` accepts the same selector forms as `@part` and `@modifier` — class, attribute, ID, and
 `:host` — with an optional `{@as name}` documentation-name override:
 
-```css
-/**
- * @slot — The target being badged.
- * @wrapper .badge-wrapper — Optional; anchors the badge over a target.
- * @structure
- * .badge-wrapper:opt {
- *   slot {}
- *   .badge {}
- * }
- */
-```
+<<< ../../../../examples/documentation/reference-authoring-selectors-and-structure/optional-ancestor-wrappers.css{css}
 
 When the wrapper node isn't a plain class, use the appropriate selector form:
 
-```css
-/**
- * @wrapper #dismiss — Dismiss trigger; present when the banner is dismissible.
- * @wrapper [data-slot="action"] — Optional call-to-action area.
- * @structure
- * :host {
- *   #dismiss:optional {}
- *   [data-slot="action"]:optional {}
- * }
- */
-```
+<<< ../../../../examples/documentation/reference-authoring-selectors-and-structure/optional-ancestor-wrappers-2.css{css}
 
 An override (`@wrapper <sel> {@as name} — <desc>`) changes the derived name while the original selector
 is used for matching against the structure node.

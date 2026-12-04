@@ -14,7 +14,7 @@ has changed.
 Use `button.css` from [Getting started](/guide/getting-started):
 
 ```sh
-npm install -D @cssdoc/cli
+npm install -D @cssdoc/cli@1.0.0-beta.1
 npx cssdoc lint button.css
 ```
 
@@ -46,12 +46,7 @@ supported shells are `zsh`, `bash`, `fish`, and `powershell`.
 Install `stylelint` and `@cssdoc/stylelint-plugin`. Add the plugin and rule to your Stylelint config.
 For a fresh project, save this as `stylelint.config.mjs`:
 
-```js
-export default {
-  plugins: ["@cssdoc/stylelint-plugin"],
-  rules: { "cssdoc/valid-doc-comments": true },
-};
-```
+<<< ../../../../examples/documentation/guide-setup-linting/add-cssdoc-to-stylelint.mjs{js}
 
 Run `npx stylelint button.css`. For Vue files or tagged templates, see
 [embedded CSS lint setup](/reference/project/embedded-css-support#linting).
@@ -82,45 +77,12 @@ lack a doc comment. Configure its `pattern` and `skipUtilities` options to match
 
 For a manual flat config, enable both severity rules on the CSS language:
 
-```js
-import cssdoc from "@cssdoc/eslint-plugin";
-import css from "@eslint/css";
-
-export default [
-  {
-    files: ["**/*.css"],
-    plugins: { css, cssdoc },
-    language: "css/css",
-    rules: {
-      "cssdoc/doc-errors": "error",
-      "cssdoc/doc-warnings": "warn",
-    },
-  },
-];
-```
+<<< ../../../../examples/documentation/guide-setup-linting/require-component-docs.mjs{js}
 
 To check JSX and HTML class usage with ESLint, install `@html-eslint/parser` for HTML and configure
 the usage rule separately:
 
-```js
-import cssdoc from "@cssdoc/eslint-plugin";
-import html from "@html-eslint/parser";
-
-export default [
-  {
-    files: ["**/*.jsx", "**/*.tsx"],
-    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
-    plugins: { cssdoc },
-    rules: { "cssdoc/valid-class-usage": "warn" },
-  },
-  {
-    files: ["**/*.html"],
-    languageOptions: { parser: html },
-    plugins: { cssdoc },
-    rules: { "cssdoc/valid-class-usage": "warn" },
-  },
-];
-```
+<<< ../../../../examples/documentation/guide-setup-linting/require-component-docs-2.mjs{js}
 
 The usage rule loads the nearest cssdoc project and its providers. Without a governing config, it
 doesn't report class-usage diagnostics. It leaves utility classes alone when no documented component
@@ -131,25 +93,13 @@ configured for `cssdoc/valid-class-usage` to all reports from that rule.
 The JS/JSX usage rule also runs through oxlint's `jsPlugins` bridge. The HTML visitor and the CSS
 doc-hygiene rules need ESLint or Stylelint instead.
 
-```jsonc
-{
-  "jsPlugins": [{ "name": "cssdoc", "specifier": "@cssdoc/eslint-plugin" }],
-  "rules": { "cssdoc/valid-class-usage": "error" },
-}
-```
+<<< ../../../../examples/documentation/guide-setup-linting/require-component-docs-3.jsonc{jsonc}
 
 ## Set rule severity
 
 To require summaries, add this to `cssdoc.json` beside your stylesheet:
 
-```json
-{
-  "configVersion": 1,
-  "rules": {
-    "missing-summary": "error"
-  }
-}
-```
+<<< ../../../../examples/documentation/guide-setup-linting/set-rule-severity.json{json}
 
 Remove the description after `@component button` and rerun your linter to see the error.
 See [lint settings](/reference/project/config#lint-rules) for per-file overrides and

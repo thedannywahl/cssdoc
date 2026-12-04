@@ -14,12 +14,7 @@ documented component by kind and name. `main` names the element that holds the p
 
 ## Write markup that follows the structure
 
-```html
-<div class="app-shell">
-  <header class="site-header">Acme</header>
-  <main>Page content</main>
-</div>
-```
+<<< ../../../../examples/documentation/guide-write-layouts/write-markup-that-follows-the-structure.html{html}
 
 [Generate documentation](/guide/publish/emitters) with `shell.css` as the input. In `app-shell.md`, look for
 the Structure section and the link to the site header.

@@ -107,6 +107,9 @@ const config: UserConfig = mergeConfig(
     lint: {
       // These declarations are generated and formatter-ignored; lint their source instead.
       ignorePatterns: [
+        // Imported teaching fixtures include host-specific configs and deliberate fragments.
+        // docs/tests/content validates their syntax, schemas, displayed CSS, and runnable workflows.
+        "examples/documentation/**",
         "plugins/stylelint/src/index.d.ts",
         "packages/core/src/generated/model-schema.ts",
         "packages/providers/src/generated/css-syntax.ts",

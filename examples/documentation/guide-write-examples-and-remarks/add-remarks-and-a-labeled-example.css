@@ -1,0 +1,8 @@
+/**
+ * @remarks a11y - Use a visible label that explains the action.
+ * @remarks todo - Review the focus colors before release.
+ * @example docs -
+ * ```html
+ * <button class="button button--quiet">Cancel</button>
+ * ```
+ */

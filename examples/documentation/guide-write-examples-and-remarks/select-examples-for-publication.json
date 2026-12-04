@@ -1,0 +1,8 @@
+{
+  "configVersion": 1,
+  "render": {
+    "exampleFilters": {
+      "markdown": { "labels": ["docs"], "includeUnlabeled": false }
+    }
+  }
+}

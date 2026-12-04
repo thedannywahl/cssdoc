@@ -1,0 +1,11 @@
+/** @component button */
+.button {
+  padding: 0.5rem;
+}
+
+.button--quiet {
+  /* [!code warning] */
+  /* Warning: undocumented-surface - Modifier ".button--quiet" of "button" */ /* [!code warning] */
+  /* has no @modifier description. */ /* [!code warning] */
+  background: transparent;
+}

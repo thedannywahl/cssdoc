@@ -1,0 +1,12 @@
+/** @declaration card-gap */
+@property --card-gap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 1rem;
+}
+
+.card {
+  padding: var(--card-gap, red); /* [!code error] */
+  /* Error: invalid-fallback-value - `var(--card-gap, …)` fallback `red` */ /* [!code error] */
+  /* doesn't match the declared syntax `<length>`. */ /* [!code error] */
+}

@@ -57,23 +57,7 @@ Inside a template, escape backticks in fenced `@example` blocks so they survive 
 
 In `Card.vue`, put the doc comment inside the SCSS block:
 
-```vue
-<template>
-  <article class="card">Account details</article>
-</template>
-
-<style lang="scss" scoped>
-$card-padding: 1rem;
-
-/**
- * @component card - Groups account details.
- */
-.card {
-  // Keep the card padding in one place.
-  padding: $card-padding;
-}
-</style>
-```
+<<< ../../../../examples/documentation/reference-project-embedded-css-support/emit-docs-from-scss-in-a-vue-file.vue{vue}
 
 Use `lang: "html"` to extract the style block. cssdoc reads `lang="scss"` on the tag and
 selects the SCSS parser. If you move the contents of that block to `card.scss`, use
@@ -81,31 +65,9 @@ selects the SCSS parser. If you move the contents of that block to `card.scss`, 
 
 ::: code-group
 
-```js [Vue file]
-import { readFileSync } from "node:fs";
+<<< ../../../../examples/documentation/reference-project-embedded-css-support/emit-docs-from-scss-in-a-vue-file-2.mjs{js} [Vue file]
 
-import { buildCssApi } from "@cssdoc/markdown";
-
-buildCssApi({
-  css: readFileSync("Card.vue", "utf8"),
-  sourceKey: "Card.vue",
-  lang: "html",
-  outDir: "generated/css",
-});
-```
-
-```js [Standalone SCSS]
-import { readFileSync } from "node:fs";
-
-import { buildCssApi } from "@cssdoc/markdown";
-
-buildCssApi({
-  css: readFileSync("card.scss", "utf8"),
-  sourceKey: "card.scss",
-  dialect: "scss",
-  outDir: "generated/css",
-});
-```
+<<< ../../../../examples/documentation/reference-project-embedded-css-support/emit-docs-from-scss-in-a-vue-file-3.mjs{js} [Standalone SCSS]
 
 :::
 
@@ -125,40 +87,16 @@ server also recognize the same comment immediately above the declaration.
 
 ::: code-group
 
-```tsx [Inside the template]
-import styled from "styled-components";
+<<< ../../../../examples/documentation/reference-project-embedded-css-support/place-comments-in-styled-components.tsx{tsx} [Inside the template]
 
-export const Notice = styled.aside`
-  /**
-   * @component notice - Highlights a short message.
-   */
-  padding: 1rem;
-`;
-```
-
-```tsx [Above the declaration]
-import styled from "styled-components";
-
-/**
- * @component notice - Highlights a short message.
- */
-export const Notice = styled.aside`
-  padding: 1rem;
-`;
-```
+<<< ../../../../examples/documentation/reference-project-embedded-css-support/place-comments-in-styled-components-2.tsx{tsx} [Above the declaration]
 
 :::
 
 With `postcss-styled-syntax` installed, add a matching override to your
 [Stylelint config](/guide/setup/linting#add-cssdoc-to-stylelint):
 
-```js
-export default {
-  plugins: ["@cssdoc/stylelint-plugin"],
-  rules: { "cssdoc/valid-doc-comments": true },
-  overrides: [{ files: ["**/*.tsx"], customSyntax: "postcss-styled-syntax" }],
-};
-```
+<<< ../../../../examples/documentation/reference-project-embedded-css-support/place-comments-in-styled-components-3.mjs{js}
 
 Stylelint receives the comment inside the template. For the comment above the declaration,
 use cssdoc's embedded parser or the language server.

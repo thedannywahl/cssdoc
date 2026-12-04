@@ -1,0 +1,9 @@
+/**
+ * @component card - A surface container.
+ * @annotation focus-ring - Keep the focus ring visible.
+ * @ref flex-shrink - Prevent shrinking in a flex row.
+ */
+.card {
+  flex-shrink: 0; /* @ref flex-shrink */
+  outline-offset: 2px; /* @ref focus-ring */
+}

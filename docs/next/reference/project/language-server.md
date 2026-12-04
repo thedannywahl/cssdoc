@@ -6,14 +6,7 @@ the service in code, see the generated [`@cssdoc/language-server` API](/api/pack
 
 The pure service can also be embedded without the LSP runtime:
 
-```ts
-import { createIndex } from "@cssdoc/index";
-import { CssDocLanguageService } from "@cssdoc/language-server";
-
-const service = new CssDocLanguageService(createIndex(css, { file: "components.css" }));
-service.completions(documentText, { line, character });
-service.diagnostics(documentText);
-```
+<<< ../../../../examples/documentation/reference-project-language-server/language-server.ts{ts}
 
 ## Starting the server
 
@@ -50,12 +43,7 @@ warnings instead of being applied.
 Set `sources` in `cssdoc.json` to select the same files for the editor and other cssdoc hosts.
 Globs are relative to the config file. For example, to select CSS and Vue files under `src`:
 
-```json
-{
-  "configVersion": 1,
-  "sources": ["src/**/*.{css,vue}"]
-}
-```
+<<< ../../../../examples/documentation/reference-project-language-server/file-discovery.json{json}
 
 When `sources` is omitted, cssdoc discovers CSS files under the config directory, excluding
 dependency, build, and hidden directories and stopping at nested configs. Include other supported
@@ -96,17 +84,7 @@ The VS Code extension's settings schema currently lists a subset of these keys f
 
 For example, a client can request a shorter card:
 
-```json
-{
-  "cssdoc": {
-    "hover": {
-      "detail": "custom",
-      "sections": { "examples": "off", "parts": "on" },
-      "sectionOrder": ["summary", "deprecated", "parts"]
-    }
-  }
-}
-```
+<<< ../../../../examples/documentation/reference-project-language-server/hover-example.json{json}
 
 The nearest config's `render.exampleFilters.hover` can also filter examples in hover cards; see
 [render options](/reference/project/config#render-options).
@@ -162,7 +140,8 @@ support or enable each feature; it controls how results appear.
 | Inlay hints     | Shows indexed custom-property metadata at matching property names. The client controls whether hints are displayed.                                                                                                          |
 
 File-glob rule severity overrides apply to the open document's path, including embedded CSS and
-class usage checks. After a config refresh, the server republishes diagnostics for open documents.
+class usage checks. After a config refresh, the server republishes diagnostics for open documents and requests
+semantic-token and inlay-hint refreshes when the client supports them.
 
 CSS inside supported hosts is projected for editor features; the server also recognizes CSS in the
 open host document itself. See [Embedded CSS support](/reference/project/embedded-css-support) for supported

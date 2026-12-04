@@ -22,6 +22,7 @@ const guides: SidebarItem[] = [
       { text: "Describe variants and states", link: "/guide/write/variants-and-states" },
       { text: "Document composition", link: "/guide/write/layouts" },
       { text: "Document embedded CSS", link: "/guide/write/embedded-css" },
+      { text: "Add examples and guidance", link: "/guide/write/examples-and-remarks" },
     ],
   },
   {
@@ -38,6 +39,8 @@ const guides: SidebarItem[] = [
       { text: "Configure cssdoc", link: "/guide/setup/config" },
       { text: "Set up linting", link: "/guide/setup/linting" },
       { text: "Set up your editor", link: "/guide/setup/editor" },
+      { text: "Use upstream docs", link: "/guide/setup/providers" },
+      { text: "Set up syntax highlighting", link: "/guide/setup/syntax-highlighting" },
     ],
   },
 ];
@@ -49,12 +52,25 @@ const reference: SidebarItem[] = [
     items: [
       { text: "Doc-comment tags", link: "/reference/authoring/doc-comment-tags" },
       { text: "Selectors and structure", link: "/reference/authoring/selectors-and-structure" },
+      { text: "Prose and examples", link: "/reference/authoring/prose-and-examples" },
+      { text: "References and links", link: "/reference/authoring/references" },
+      { text: "Inheritance and membership", link: "/reference/authoring/relationships" },
+      { text: "Properties and tokens", link: "/reference/authoring/properties-and-tokens" },
     ],
   },
   {
     text: "Project behavior",
     items: [
       { text: "Configuration", link: "/reference/project/config" },
+      { text: "Parsing settings", link: "/reference/project/config-parsing" },
+      { text: "Lint settings", link: "/reference/project/config-lint" },
+      { text: "Render settings", link: "/reference/project/config-render" },
+      { text: "Sources and providers", link: "/reference/project/sources-and-providers" },
+      { text: "Command line", link: "/reference/project/cli" },
+      { text: "Migration and recovery", link: "/reference/project/migration" },
+      { text: "Outputs", link: "/reference/project/outputs" },
+      { text: "Integrations", link: "/reference/project/integrations" },
+      { text: "Syntax highlighting", link: "/reference/project/syntax-highlighting" },
       { text: "Lint rules and diagnostics", link: "/reference/project/lint" },
       { text: "Language server", link: "/reference/project/language-server" },
       { text: "Embedded CSS support", link: "/reference/project/embedded-css-support" },
@@ -63,6 +79,7 @@ const reference: SidebarItem[] = [
   {
     text: "Specification",
     items: [
+      { text: "Model format", link: "/reference/specification/model-format" },
       { text: "Formal grammar", link: "/reference/specification/grammar" },
       { text: "Regex patterns", link: "/reference/specification/patterns" },
     ],
@@ -81,6 +98,7 @@ const apiGroups = [
       "@cssdoc/core",
       "@cssdoc/spec",
       "@cssdoc/regex",
+      "@cssdoc/rules",
       "@cssdoc/config",
       "@cssdoc/index",
       "@cssdoc/providers",
@@ -130,11 +148,7 @@ const sectionSidebar = (
   active === "api"
     ? {
         text: "API",
-        items: [
-          { text: "Packages", link: "/api/" },
-          { text: "Syntax highlighting guide", link: "/api/syntax-highlighting" },
-          ...apiItems,
-        ],
+        items: [{ text: "Packages", link: "/api/" }, ...apiItems],
       }
     : sectionLink("API", "/api/"),
   sectionLink("Reference", referenceHome),

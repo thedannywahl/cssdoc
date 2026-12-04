@@ -1,0 +1,9 @@
+/**
+ * @slot — The target being badged.
+ * @wrapper .badge-wrapper — Optional; anchors the badge over a target.
+ * @structure
+ * .badge-wrapper:opt {
+ *   slot {}
+ *   .badge {}
+ * }
+ */

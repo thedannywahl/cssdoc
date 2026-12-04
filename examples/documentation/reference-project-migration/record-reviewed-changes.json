@@ -1,0 +1,7 @@
+{
+  "path": "src/components.css",
+  "resolvedIssueIds": ["resolved-issue-id"],
+  "issueRanges": {
+    "remaining-issue-id": { "start": 10, "end": 20 }
+  }
+}

@@ -1,0 +1,7 @@
+/**
+ * @component notice-dismiss - Dismisses a notice.
+ * @element button
+ */
+.notice-dismiss {
+  cursor: pointer;
+}

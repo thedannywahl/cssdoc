@@ -1,0 +1,7 @@
+/**
+ * @component x-banner - A dismissible announcement banner (shadow DOM web component).
+ * @selector :host
+ */
+:host {
+  display: block;
+}

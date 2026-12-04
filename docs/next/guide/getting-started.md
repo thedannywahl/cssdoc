@@ -6,7 +6,7 @@ or later and a project with a `package.json`. In an empty directory, run `npm in
 ## Install
 
 ```sh
-npm install -D @cssdoc/cssdoc
+npm install -D @cssdoc/core@1.0.0-beta.1
 ```
 
 ## Document a component
@@ -24,17 +24,7 @@ CSS after its comment, through the next record comment, including its enclosing 
 
 Create `inspect.mjs` next to `button.css`:
 
-```js
-import { readFileSync } from "node:fs";
-
-import { parseCssDocs } from "@cssdoc/cssdoc";
-
-const css = readFileSync(new URL("./button.css", import.meta.url), "utf8");
-const [button] = parseCssDocs(css);
-
-console.log(button.name, button.className);
-console.log(button.modifiers.map(({ name }) => name).join(", "));
-```
+<<< ../../../examples/documentation/guide-getting-started/parse-it.mjs{js}
 
 Run it:
 

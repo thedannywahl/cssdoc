@@ -4,6 +4,7 @@
     "**/node_modules",
     "servers/vscode/examples",
     "fixtures/consumers",
+    "examples/documentation",
     "docs/releases",
     "docs/current",
     "docs/archive",

@@ -1,0 +1,9 @@
+/** @component button */
+.button {
+  padding: 0.5rem;
+}
+
+/* cssdoc-disable-next-line undocumented-surface - documented by the upstream package */
+.button--quiet {
+  background: transparent;
+}

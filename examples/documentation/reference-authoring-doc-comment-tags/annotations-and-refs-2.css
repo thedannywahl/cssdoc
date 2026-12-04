@@ -1,0 +1,4 @@
+/* @ref legacy - Legacy reset path. */
+.card.-legacy {
+  color: inherit;
+}

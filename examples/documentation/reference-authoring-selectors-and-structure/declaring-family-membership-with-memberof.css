@@ -1,0 +1,11 @@
+/** @component table */
+.table {
+  width: 100%;
+}
+
+/**
+ * @component table-cell - A table data cell.
+ * @memberOf table
+ */
+.table-cell {
+}
