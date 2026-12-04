@@ -195,7 +195,7 @@ export function generateWebref(input: WebrefInput): Record<string, string> {
 }
 
 /** Reads the pinned packages and generates or verifies the checked-in files. */
-function syncWebref(check: boolean): boolean {
+export function syncWebref(check: boolean, outputRoot: string = root): boolean {
   const cssDir = dirname(require.resolve("@webref/css"));
   const elementsDir = dirname(require.resolve("@webref/elements"));
   const css = CssData.assert(JSON.parse(readFileSync(join(cssDir, "css.json"), "utf8")));
@@ -220,7 +220,7 @@ function syncWebref(check: boolean): boolean {
   });
   let valid = true;
   for (const [path, content] of Object.entries(files)) {
-    const target = join(root, path);
+    const target = join(outputRoot, path);
     if (check) {
       if (readFileSync(target, "utf8") !== content) {
         console.error(`${path} is out of sync; run vp run sync:webref`);

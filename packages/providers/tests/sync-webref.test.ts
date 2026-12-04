@@ -1,7 +1,11 @@
-import { PROPERTY_SYNTAX_COMPONENT_NAMES } from "@cssdoc/spec";
-import { expect, test } from "vite-plus/test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { generateWebref, type WebrefInput } from "../../../scripts/sync-webref.mts";
+import { PROPERTY_SYNTAX_COMPONENT_NAMES } from "@cssdoc/spec";
+import { expect, test, vi } from "vite-plus/test";
+
+import { generateWebref, syncWebref, type WebrefInput } from "../../../scripts/sync-webref.mts";
 
 test("generates a deterministic reachable closure and resolves scoped definitions", () => {
   const input: WebrefInput = {
@@ -104,4 +108,21 @@ test("asks for channel keywords when a new function takes relative color", () =>
       },
     }),
   ).toThrow("Add relative color channel keywords for newspace");
+});
+
+test("writes pinned data and detects drift in the generated snapshot", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-webref-"));
+  const error = vi.spyOn(console, "error").mockReturnValue(undefined);
+  try {
+    expect(syncWebref(false, root)).toBe(true);
+    expect(syncWebref(true, root)).toBe(true);
+
+    writeFileSync(join(root, "packages/spec/src/generated/html-elements.ts"), "stale");
+
+    expect(syncWebref(true, root)).toBe(false);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("html-elements.ts is out of sync"));
+  } finally {
+    error.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
 });
