@@ -292,11 +292,15 @@ function interpretProse(
 }
 
 /**
- * Collect source-mapped blocks and interpreted prose without building a semantic tag model.
+ * Collect comment blocks and interpret prose without constructing the semantic record model.
  *
- * @param raw - A complete doc comment or unframed text.
- * @param configuration - Active tags and prose settings.
- * @returns Authored blocks and interpreted prose.
+ * Use this surface for highlighting, diagnostics, or prose transforms that need original boundaries
+ * and effective modes without extracting CSS facts. Ranges refer to the supplied UTF-16 string;
+ * framing removal doesn't renumber original offsets. Lite uses the same boundaries with plain prose.
+ *
+ * @param raw - Complete framed comment or unframed text.
+ * @param configuration - Vocabulary, prose modes, and kind policies; defaults to standard settings.
+ * @returns Ordered authored blocks and interpreted prose bodies. Private content remains present.
  */
 export function parseDocCommentProse(
   raw: string,
@@ -307,12 +311,17 @@ export function parseDocCommentProse(
 }
 
 /**
- * Parse a doc comment with the configured full-core prose interpretation.
+ * Interpret a doc comment with full-core prose semantics while preserving authored boundaries.
  *
- * @param raw - A complete doc comment or unframed text.
- * @param configuration - Active tags and prose settings.
- * @param parse - Optional CSS parser for structure trees.
- * @returns Parsed tags and source-preserving prose.
+ * Recognized, unknown, and disabled blocks remain available for diagnostics. Prose defaults to
+ * Markdown; remark-kind overrides win over tag overrides and the global mode. Protected code and
+ * block ownership are determined by the shared scanner, so mode changes cannot hide a later tag.
+ *
+ * @param raw - Complete framed comment or unframed comment body; preserve original bytes for spans.
+ * @param configuration - Active vocabulary, metadata parents, prose modes, and remark policies.
+ * @param parse - Optional stylesheet parser used for authored structure trees.
+ * @returns Parsed tag data and source-preserving prose, including private authoring content.
+ * This function doesn't perform project lookup or establish that every authored tag is valid.
  */
 export function parseDocComment(
   raw: string,

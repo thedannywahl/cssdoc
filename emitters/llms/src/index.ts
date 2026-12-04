@@ -40,7 +40,10 @@ import { WHITESPACE_RUN } from "@cssdoc/regex";
 
 export type { ModelInput } from "@cssdoc/embedded";
 
-/** Options for the digest header. */
+/** Content, visibility, and link options for the compact digest.
+ * Source-aware lookup is required for prose inherited from outside a closed snapshot. These
+ * presentation options do not change CSS facts or make the digest a lossless model export.
+ */
 export interface RenderLlmsOptions {
   /** The H1 title (default `"CSS components"`). */
   title?: string;
@@ -415,8 +418,7 @@ export interface WriteLlmsOptions extends Omit<ModelInput, "css">, RenderLlmsOpt
  *
  * @param options - Input, header, visibility, and output options.
  * @returns The output path, defaulting to `llms.txt`.
- * @throws If parsing plain CSS or a filesystem operation fails. Embedded-source parsing returns no
- * records on failure.
+ * @throws If parsing plain CSS or a filesystem operation fails. Embedded-source parsing failures propagate to the caller.
  */
 export function writeLlms(options: WriteLlmsOptions): {
   /** Path where the digest was written. */

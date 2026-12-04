@@ -16,7 +16,14 @@ export interface RuleCategory {
   description: string;
 }
 
-/** Example input for a diagnostic rule. */
+/**
+ * One complete diagnostic scenario shared by rule tests and reference rendering.
+ *
+ * The CSS provides documentation and selector evidence. Optional consumer markup exercises usage
+ * checks; optional config supplies scenario-specific policy, and note explains context to readers.
+ * Render all provided fields together: dropping config or consumer text can reverse the example's
+ * meaning. This object is structured data, not an executable script or a published model snapshot.
+ */
 export interface RuleFixture {
   /** Stylesheet under test. */
   css: string;
@@ -44,7 +51,13 @@ export interface RuleFixtures {
   fails: FailingRuleFixture[];
 }
 
-/** User-facing explanation and executable examples for a rule. */
+/**
+ * User-facing rule explanation and the executable examples that establish its behavior.
+ *
+ * Documentation loaders consume this shape from `@cssdoc/rules/docs`. Keep a rule's explanation and
+ * passing/failing scenarios here so generated reference pages, editors, and tests share one owner.
+ * Descriptions are inline Markdown; fixture bodies are source text and must be rendered as code.
+ */
 export interface RuleDoc {
   /** Inline Markdown explaining the rule. */
   description: string;

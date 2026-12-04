@@ -651,7 +651,7 @@ export type CssParse = (css: string) => Root;
 export interface ParseOptions {
   /**
    * How records are delimited. By default a new record begins at any doc comment (`/** … *\/`) that
-   * carries an `@component` or `@name` tag, which is the recommended, framework-agnostic convention.
+   * carries a configured record tag (`@component`/`@name`, `@utility`, or `@declaration`).
    * Supply a custom test to split on something else (e.g. a per-component header comment).
    */
   isRecordBoundary?: (commentText: string) => string | undefined;
@@ -673,7 +673,7 @@ export interface ParseOptions {
    */
   parse?: CssParse;
   /**
-   * The source file name to record on each entry's {@link CssSource}, enabling source links. The parser
+   * The source filename or portable identity recorded on each entry's {@link CssSource}. The parser
    * always records line/column; supply this to also record the file.
    */
   fileName?: string;

@@ -180,7 +180,13 @@ export function parseJournal(source: string): MigrationJournal {
   };
 }
 
-/** Atomically replaces a file, optionally requiring its current hash to match. */
+/** Replace one migration file through a same-directory temporary file and rename.
+ *
+ * Preserve existing permissions, fsync content before rename, and recheck the planned hash just
+ * before replacing the target. Failures before rename remove the temporary file without hiding
+ * cleanup errors. Directory fsync runs only after the file is committed: Windows skips it and
+ * other failures warn rather than misreport an already-completed replacement as a failed write.
+ * This protects one file, not an entire multi-file migration transaction. */
 export function atomicWrite(path: string, content: string, expectedCurrentHash?: string): void {
   const mode = existsSync(path) ? lstatSync(path).mode & 0o777 : 0o600;
   const temporary = resolve(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);

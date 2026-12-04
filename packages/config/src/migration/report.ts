@@ -126,6 +126,7 @@ export type CssDocDirectiveMigrationOptions = CssDocConfigMigrationOptions;
 
 /** Host whose static JSON configuration contains cssdoc rule options. */
 export interface CssDocHostConfigMigrationOptions extends CssDocConfigMigrationOptions {
+  /** Host whose static JSON/JSONC options are migrated; dynamic configs require manual review. */
   host: "eslint" | "stylelint";
 }
 

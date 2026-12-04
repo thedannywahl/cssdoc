@@ -25,6 +25,7 @@ import { discoverProjectSources } from "./sources.ts";
 /** Source indexes and errors collected before project-wide reference resolution. */
 export interface ProjectInputs extends ReferenceLookup {
   providers: ReadonlyMap<string, ReferenceLookupScope>;
+  /** Discovery/provider errors; nonempty messages mean the project is unsuitable for complete publication. */
   messages: readonly string[];
 }
 

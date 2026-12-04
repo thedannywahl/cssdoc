@@ -1,4 +1,5 @@
 // Generated from @webref/css 8.8.2 and @webref/elements 2.9.2 (MIT). Do not edit.
+/** Standard HTML element names from the pinned Webref snapshot, for element constraints and completions. */
 export const KNOWN_ELEMENTS: readonly string[] = [
   "a",
   "abbr",
@@ -240,6 +241,7 @@ export const KNOWN_ELEMENTS: readonly string[] = [
   "wbr",
   "xmp"
 ];
+/** Obsolete HTML element names from the same snapshot; accepted for recognition but diagnosed separately. */
 export const OBSOLETE_ELEMENTS: readonly string[] = [
   "acronym",
   "applet",

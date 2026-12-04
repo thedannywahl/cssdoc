@@ -1,7 +1,7 @@
 /**
  * Pure markdown rendering of the `@cssdoc/core` model — no filesystem. {@link renderEntry} renders one
  * record, {@link renderIndex} the overview. The output targets `typedoc-plugin-markdown` /
- * `typedoc-vitepress-theme` conventions (GFM tables, Mermaid and demo code fences, VitePress-safe
+ * `typedoc-vitepress-theme` conventions (GFM tables, Mermaid and authored example code fences, VitePress-safe
  * prose escaping), so CSS pages theme identically to a TypeDoc site.
  *
  * @module
@@ -75,7 +75,7 @@ export interface RenderEntryOptions {
   resolveSource?: ResolveSource;
   /**
    * Produce an include/usage snippet for a record, rendered as a fenced block in the "Usage" section
-   * alongside any authored `@usage` prose (e.g. the `@import` line and class-prefix convention).
+   * alongside any authored `@remarks usage` prose (e.g. the `@import` line and class-prefix convention).
    */
   importSnippet?: (entry: CssDocEntry) => string | undefined;
   /** Base href for resolved cross-links (defaults to `./`). Set to `""` to render related names without links. */
@@ -561,7 +561,19 @@ function emptyFragments(): Fragments {
   };
 }
 
-/** Render one record to a markdown page. */
+/**
+ * Render one record as a Markdown reference page without writing files.
+ *
+ * The passed record may itself be internal; collection-level record selection is the builder's
+ * responsibility. Private prose is projected unless includePrivate is enabled. Supply lookupFor
+ * for references in their original source scope; otherwise unverified links become literal labels
+ * instead of exposing target identities. Output escapes Vue-sensitive prose and unsafe links.
+ *
+ * @param sourceEntry - Authoring record whose CSS facts and prose should be presented.
+ * @param options - Section/example selection, visibility, links, source/token hooks, and display options.
+ * @param context - Optional record-page destinations and provider link context.
+ * @returns Markdown for the selected sections. This operation does not create or clean output files.
+ */
 export function renderEntry(
   sourceEntry: CssDocEntry,
   options: RenderEntryOptions = {},

@@ -275,6 +275,7 @@ export class ModifierMatcher {
   /** Native pseudo-elements (no `::`) recognized as documented pseudo-elements. */
   private readonly pseudoElements: Set<string>;
 
+  /** Compile recognition for an already resolved convention; this does not parse or rewrite CSS. */
   constructor(convention: ModifierConvention) {
     this.convention = convention;
     this.separators = longestFirst(convention.separator);

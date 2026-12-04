@@ -73,7 +73,7 @@ export interface CssDocTagDefinitionOptions {
   allowMultiple?: boolean;
   /** For `record` tags, the {@link CssRecordKind} the tag selects. */
   recordKind?: CssRecordKind;
-  /** The canonical tag (without `@`) this tag is an alias of, e.g. `@csspart` aliases `part`. */
+  /** The canonical tag (without `@`) this tag is an alias of, e.g. `@name` aliases `component`. */
   aliasFor?: string;
   /** A one-line description of the tag's purpose, surfaced in editor completions/hover. */
   description?: string;
@@ -347,6 +347,7 @@ export class CssDocConfiguration {
   private readonly inheritanceFields = new Map<string, InheritancePolicy>();
   private readonly inheritanceRemarkKinds = new Map<string, Exclude<InheritancePolicy, "fill">>();
 
+  /** Create an independent standard vocabulary with built-in stages and default parser policies. */
   constructor() {
     this.addTagDefinitions(CssDocConfiguration.standardTags(), true);
   }

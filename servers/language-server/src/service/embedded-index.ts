@@ -4,7 +4,12 @@ import type { CssDocIndex, createIndex } from "@cssdoc/index";
 
 import { embeddedAuthoringParser } from "./embedded-authoring.ts";
 
-/** Reuses embedded indexes only while their document remains open. */
+/** Cache embedded source indexes only for explicitly open documents.
+ *
+ * A text-only change outside CSS may reuse the index if the projection and dialect parser key
+ * remain equal. Configuration identity and host are part of eligibility. close releases source
+ * text, projection, and index; requests for untracked/anonymous inputs are computed without
+ * retaining them. This prevents a long-lived language server from accumulating closed files. */
 export class EmbeddedIndexCache {
   private readonly build: typeof createIndex;
   private readonly documents = new Map<

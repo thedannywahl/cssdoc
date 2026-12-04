@@ -704,20 +704,25 @@ function collectDocRecords(
 }
 
 /**
- * Parse a CSS string into a documentation model. Records are delimited by `/**` doc comments carrying a
- * record tag (`@component`/`@name` by default; override via {@link ParseOptions.isRecordBoundary});
- * everything from one boundary comment to the next belongs to that record.
+ * Parse authored comments and stylesheet syntax into the authoring documentation model.
  *
- * @param css - The CSS source (a generated stylesheet, with authored doc comments).
- * @param options - {@link ParseOptions}.
- * @returns One {@link CssDocEntry} per record, in document order.
+ * Configured record-opening tags divide the stylesheet in source order, including records inside
+ * at-rules. CSS supplies surface facts; tags attach prose without inventing unmatched modifiers,
+ * parts, or consumption. The full entry defaults to Markdown-aware prose. Results retain private
+ * content: use a resolved project and an output adapter before publishing across sources.
+ *
+ * @param css - One complete stylesheet, optionally beginning with a BOM.
+ * @param options - Parser/configuration, convention overrides, and source metadata. This call doesn't
+ * load cssdoc.json, discover project files, or resolve unavailable provider scopes automatically.
+ * @returns One entry per configured record boundary in document order, or an empty array if none exist.
+ * @throws If the selected CSS parser fails; tolerant doc-comment parsing is not a validity check.
  *
  * @example
  * ```ts
  * import { parseCssDocs } from "@cssdoc/core";
- *
- * const [badge] = parseCssDocs(badgeCssWithDocComments);
- * badge.modifiers.map((m) => m.name); // ["-color-danger", "-color-success", …]
+ * const css = "/** @component button - Saves changes. *\/\n.button {}";
+ * const [button] = parseCssDocs(css);
+ * console.log(button.name, button.className); // button .button
  * ```
  */
 export function parseCssDocs(css: string, options: ParseOptions = {}): CssDocEntry[] {

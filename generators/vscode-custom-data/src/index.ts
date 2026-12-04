@@ -66,7 +66,17 @@ export interface CustomDataOptions {
   destinations?: Readonly<Record<string, string>>;
 }
 
-/** Build the `css.customData` document: the declared custom properties. */
+/**
+ * Convert declared custom properties into VS Code CSS custom-data version 1.1.
+ *
+ * Public projection is applied before conversion. Property descriptions retain supported inline
+ * links using the selected destinations/baseHref. Consumed tokens without declarations are omitted.
+ * This is an interoperability view, not a serialization of every cssdoc field.
+ *
+ * @param index - An index or resolved project; a project preserves original inherited lookup scopes.
+ * @param options - Workspace documentation URL prefix and destination mappings.
+ * @returns A new custom-data object with the selected property entries, without filesystem writes.
+ */
 export function cssCustomData(
   index: CssDocIndex | ResolvedProject,
   options: CustomDataOptions = {},
@@ -92,7 +102,17 @@ export function cssCustomData(
   return { version: 1.1, properties };
 }
 
-/** Build the `html.customData` document: component classes and modifiers as `class` values. */
+/**
+ * Convert documented component/modifier classes into HTML class-value completion data.
+ *
+ * Values are deduplicated by class spelling, preserving the first description. Deprecated modifiers
+ * receive a marker. Public projection removes private authoring content before descriptions are
+ * linked; provider links use their configured page prefix.
+ *
+ * @param index - An index or resolved project with documented classes.
+ * @param options - Workspace documentation URL prefix and destination mappings.
+ * @returns VS Code HTML custom-data version 1.1 with one global class attribute definition.
+ */
 export function htmlCustomData(
   index: CssDocIndex | ResolvedProject,
   options: CustomDataOptions = {},
@@ -132,7 +152,17 @@ export function htmlCustomData(
   };
 }
 
-/** Write `css-custom-data.json` and `html-custom-data.json` into `outDir`. */
+/**
+ * Write the CSS and HTML custom-data documents into one output directory.
+ *
+ * Creates missing parent directories and replaces css-custom-data.json and html-custom-data.json.
+ * No general cleanup of other files is performed. Register the returned paths in the editor's
+ * css.customData and html.customData settings respectively.
+ *
+ * @param options - Source index/project, required output directory, and documentation link options.
+ * @returns Paths to the CSS and HTML custom-data files.
+ * @throws If model projection or a filesystem operation fails.
+ */
 export function writeVscodeCustomData(
   options: CustomDataOptions & {
     index: CssDocIndex | ResolvedProject;

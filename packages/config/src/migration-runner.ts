@@ -75,6 +75,7 @@ export type MigrateCssDocDirectiveFilesOptions = MigrateConfigFilesOptions;
 
 /** Options for migrating static or dynamic ESLint and Stylelint host configs. */
 export interface MigrateCssDocHostConfigFilesOptions extends MigrateConfigFilesOptions {
+  /** Host whose static JSON/JSONC options are migrated; dynamic configs require manual review. */
   host: "eslint" | "stylelint";
 }
 
@@ -97,9 +98,9 @@ export interface RecordMigrationResolutionOptions {
   /** Project-relative pending journal; resolution requires no journal. */
   journalPath?: string;
 }
-
 /** A migration state failure that cannot safely be written into its own report. */
 export class MigrationStateError extends Error {
+  /** Stable failure category, suitable for programmatic handling without parsing messages. */
   readonly code:
     | "report-missing"
     | "report-invalid"
@@ -107,9 +108,9 @@ export class MigrationStateError extends Error {
     | "report-write-failed"
     | "journal-invalid"
     | "journal-write-failed";
-
+  /** Project state/input path associated with this failure. */
   readonly path: string;
-
+  /** Preserve a stable failure code/path and optional underlying cause without writing report state. */
   constructor(code: MigrationStateError["code"], path: string, message: string, cause?: unknown) {
     super(message, { cause });
     this.name = "MigrationStateError";

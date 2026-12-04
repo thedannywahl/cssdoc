@@ -1,4 +1,9 @@
-/** Reuses small normalization results without retaining an unbounded set of authored values. */
+/** Reuse normalization results with bounded retention of authored source strings.
+ *
+ * Oversized keys bypass the cache; insertion evicts the oldest key at the entry ceiling. This is
+ * insertion-order eviction, not an LRU guarantee. Cache hits must use has before get because an
+ * undefined result can itself be a valid cached failure. Callers copy mutable results before
+ * exposing them, so cached identities cannot be changed by a consumer. */
 export function cachedNormalization<T>(cache: Map<string, T>, key: string, compute: () => T): T {
   if (key.length > 2048) return compute();
   if (cache.has(key)) return cache.get(key)!;

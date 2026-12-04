@@ -74,7 +74,9 @@ export interface PublicModelOptions {
   literalText?: (text: string, mode: "plain" | "markdown", path: string) => string;
 }
 
-/** Rejects differing projections when a text has multiple possible prose modes. */
+/** Reject differing projections when duplicated text has multiple possible prose modes.
+ * Choosing one mode arbitrarily could interpret a literal label as a link and expose a private
+ * identity. Only identical projected text is safe when the original body cannot be selected. */
 function consistentProjection(results: string[], entry: CssDocEntry, path: string): string {
   if (results.some((result) => result !== results[0])) {
     throw new Error(`Cannot establish prose mode in ${entry.name} at ${path}`);

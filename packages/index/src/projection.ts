@@ -63,7 +63,12 @@ function resolveSnapshotMembership(
   return resolved.every((entry, index) => entry === entries[index]) ? entries : resolved;
 }
 
-/** Builds the fallback lookup for a closed model snapshot. */
+/** Build the fallback lookup for a caller-declared closed snapshot.
+ *
+ * Keep private records in the lookup so projection can redact their identities rather than
+ * misclassifying them as missing. Portable source keys partition sources; absent keys do not
+ * become guessed absolute paths. Inherited provider prose cannot use this local fallback and
+ * remains unavailable until a caller supplies its original lookup context. */
 function snapshotLookup(entries: readonly CssDocEntry[]): PublicModelOptions["lookupFor"] {
   const grouped = new Map<string | undefined, CssDocEntry[]>();
   for (const entry of entries) {

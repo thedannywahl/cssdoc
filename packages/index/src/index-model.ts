@@ -71,6 +71,16 @@ export class CssDocIndex {
   private readonly allByName = new Map<string, RecordInfo[]>();
   private readonly byClass = new Map<string, RecordInfo>();
 
+  /**
+   * Index already parsed records and retain their original order and source evidence.
+   *
+   * @param records - Authoring records with spans and CSS facts; no source is reparsed here.
+   * @param file - Optional filename used by returned navigation locations.
+   * @param matcher - Recognition convention; defaults to a matcher for BEM.
+   * @param customPropertyValues - Effective values used for property hover/value-chain resolution.
+   * @param globalPrecedence - Conflict preference for local versus global modifiers; defaults to base.
+   * @param releaseStages - Active case-sensitive maturity vocabulary; copied into a set.
+   */
   constructor(
     records: RecordInfo[],
     file?: string,
@@ -303,15 +313,18 @@ export class CssDocIndex {
 }
 
 /**
- * Build an index from a model snapshot (no source spans). `matcher` defaults to BEM when omitted —
- * pass the governing scope's own `index.matcher` when merging in provider/sibling entries, so a
- * non-BEM project's modifier convention (rscss, attribute, …) still applies to the merged index.
+ * Build a query index from existing model entries without recovering original CSS evidence.
  *
- * @param entries - Records to index in the given order.
- * @param file - Optional filename stored in the index and its manifest.
- * @param globalPrecedence - Whether a base or global modifier wins on conflict; defaults to `base`.
- * @param matcher - Modifier matcher for the governing scope; defaults to BEM.
- * @returns An index without source spans or collected custom-property values.
+ * This is appropriate for published models and custom integrations that already own parsing.
+ * Entry-only indexes cannot reconstruct every source occurrence, selector, conditional prelude,
+ * or original source span. Supply source-backed occurrence context when a resolver requires it;
+ * absence is unavailable evidence rather than proof of a missing target.
+ *
+ * @param entries - Authoring or projected entries to index in the supplied order.
+ * @param file - Optional source filename for returned locations.
+ * @param globalPrecedence - Choose local or global modifiers when identities conflict; defaults to base.
+ * @param matcher - Optional modifier matcher; omission uses the default convention.
+ * @returns A query index over the supplied entries; this call performs no file/config discovery.
  */
 export function indexFromEntries(
   entries: CssDocEntry[],

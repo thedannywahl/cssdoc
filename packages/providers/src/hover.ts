@@ -66,7 +66,14 @@ export function hoverForCustomProperty(
   return customProperty.hover(name, index, valueIndex, references);
 }
 
-/** Hover for a custom function. */
+/**
+ * Build hover documentation for a known custom CSS function.
+ *
+ * @param name - Canonical function name, including -- where present in CSS.
+ * @param index - Index supplying its signature and description.
+ * @param references - Optional original lookup/visibility and documentation destination context.
+ * @returns Host-neutral hover Markdown, or undefined when no function documentation is available.
+ */
 export function hoverForFunction(
   name: string,
   index: CssDocIndex,

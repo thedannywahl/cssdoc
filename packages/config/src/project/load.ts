@@ -104,14 +104,25 @@ function copySource(source: ReferenceSource, records: RecordInfo[]): ReferenceSo
 }
 
 /**
- * Load and resolve a project's authoring model.
+ * Load the project's authoring records and resolve cross-source prose and relationships.
  *
- * The returned records include private content. Apply public projection before emitting them.
+ * Source discovery uses the effective config directory and sources list. Provider availability is
+ * retained; inheritance, membership, and inline links use their original source scopes. Records
+ * include private content. Pass the project to an emitter for visibility-aware publication instead
+ * of extracting arrays and losing lookupFor. Check messages/completeness before using partial results.
  *
- * @param config - Governing configuration.
- * @param options - Optional precedence override for this project load.
- * @returns Resolved source indexes, statuses, and source-aware lookup.
- * @throws If project discovery fails or provider provenance can't be mapped safely.
+ * @param config - Governing configuration loaded through CssDocConfigFile.
+ * @param options - Optional global/local modifier precedence override for this load.
+ * @returns Source/provider indexes, effective configuration, loading/link diagnostics, and lookupFor.
+ * @throws If discovery or safe provenance mapping fails. Other loading errors may be returned in
+ * messages; output adapters reject such incomplete projects.
+ *
+ * @example
+ * ```ts
+ * import { CssDocConfigFile, loadProject } from "@cssdoc/config";
+ * const project = loadProject(CssDocConfigFile.loadFile("cssdoc.json"));
+ * console.log(project.messages);
+ * ```
  */
 export function loadProject(
   config: CssDocConfigFile,

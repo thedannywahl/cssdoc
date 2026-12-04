@@ -174,7 +174,13 @@ function tokenizeLine(
   return constraint;
 }
 
-/** Tokenize grammarkdown text into ordered, non-overlapping highlighted spans. */
+/**
+ * Tokenize Grammarkdown into ordered, nonoverlapping highlight spans without creating an editor.
+ *
+ * @param text - Complete source text; positions are offsets in its JavaScript UTF-16 string.
+ * @returns Token kind and half-open from/to ranges in source order. This tokenizer provides
+ * presentation hints, not formal grammar validation, and does not mutate its input.
+ */
 export function tokenizeGrammarkdown(text: string): GrammarkdownToken[] {
   const tokens: GrammarkdownToken[] = [];
   let offset = 0;
@@ -204,7 +210,22 @@ const highlights = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field),
 });
 
-/** Highlight grammarkdown in a CodeMirror editor and install a light/dark base theme. */
+/**
+ * Install Grammarkdown highlighting and its light/dark CodeMirror base theme.
+ *
+ * The returned extension retokenizes when the document changes and stores decorations in the editor
+ * state. It doesn't need a separate language parser and doesn't validate grammar productions.
+ * Override cm-grammarkdown-* classes in the consuming editor to customize presentation.
+ *
+ * @returns A CodeMirror 6 extension containing the decoration state field and base theme.
+ *
+ * @example
+ * ```ts
+ * import { EditorView } from "@codemirror/view";
+ * import { grammarkdownHighlight } from "@cssdoc/grammarkdown-codemirror";
+ * new EditorView({ doc: "Name : Identifier", extensions: [grammarkdownHighlight()] });
+ * ```
+ */
 export function grammarkdownHighlight(): Extension {
   return [
     highlights,

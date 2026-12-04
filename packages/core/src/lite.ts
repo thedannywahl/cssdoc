@@ -4,7 +4,7 @@
  * NOT `parseCssDocs`, the one export that needs a stylesheet parser (postcss). A selector-only
  * CSS parser resolves selector subjects in documentation comments.
  *
- * Import from here to use cssdoc in a browser bundle without linking postcss. (The main `@cssdoc/core`
+ * Import from here to use cssdoc in a browser bundle without linking PostCSS or a Markdown engine. Prose always uses plain mode. (The main `@cssdoc/core`
  * entry statically imports postcss for `parseCssDocs`, so importing from it can still bundle postcss
  * even when only parse-free names are used.) When you do need to parse CSS, use `@cssdoc/core`'s
  * `parseCssDocs`, or inject your own parser via `ParseOptions.parse` (e.g. `@cssdoc/dialects`'s

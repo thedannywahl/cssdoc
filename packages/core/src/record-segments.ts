@@ -23,6 +23,8 @@ export function segmentCssDocRecords(
 ): CssDocRecordSegment[] {
   const names = new WeakMap<Comment, string>();
   const splitRules = new WeakSet<AtRule>();
+  // Discover every boundary once before splitting. Only enclosing at-rules with boundaries are
+  // traversed during segmentation; ordinary style-rule nesting remains owned by its current record.
   function discover(nodes: readonly ChildNode[]): boolean {
     let found = false;
     for (const node of nodes) {

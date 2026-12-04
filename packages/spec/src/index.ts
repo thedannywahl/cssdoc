@@ -1,6 +1,6 @@
 /**
  * `@cssdoc/spec` — the canonical cssdoc tag vocabulary. This is the single source of truth for the
- * doc-comment tags: their names, syntactic kinds, aliases, and (for the three argument-bearing tags)
+ * doc-comment tags: their names, syntactic kinds, aliases, and (for argument-bearing tags)
  * the shape of the argument they take. Everything that needs to know "what are the cssdoc tags"
  * derives it from here:
  *
@@ -34,7 +34,7 @@ export interface CssdocTag {
   name: string;
   /** The tag's syntactic kind. */
   kind: CssdocTagKind;
-  /** The canonical tag (without `@`) this tag is an alias of, e.g. `csspart` aliases `part`. */
+  /** The canonical tag (without `@`) this tag is an alias of, e.g. `name` aliases `component`. */
   aliasFor?: string;
   /** Whether the tag may appear more than once in a comment. */
   allowMultiple?: boolean;

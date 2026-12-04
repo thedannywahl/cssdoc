@@ -4,6 +4,7 @@ import { CssDocConfigFile, findConfigFile } from "../CssDocConfigFile.ts";
 
 /** An invalid cssdoc configuration and its validation diagnostics. */
 export class CssDocConfigError extends Error {
+  /** Create an error carrying the loader's human-readable configuration diagnostics. */
   constructor(message: string) {
     super(message);
     this.name = "CssDocConfigError";
@@ -11,9 +12,16 @@ export class CssDocConfigError extends Error {
 }
 
 /**
- * Create a config loader that refreshes cached results when the file or an inherited layer changes.
+ * Create a caller-owned nearest-config loader with inherited-layer invalidation.
  *
- * @returns A loader for the nearest config to a source folder.
+ * Every lookup searches again for the governing config, so adding/removing a nearer file is visible.
+ * Cached valid configs are reused only while metadata for every inherited layer still matches,
+ * including atomic file replacements. Missing configs aren't cached as valid project configurations.
+ * The cache lives as long as the returned function; use a scoped loader for short-lived hosts.
+ *
+ * @returns A function accepting a source folder and returning its loaded nearest configuration.
+ * @throws The returned function throws CssDocConfigError for invalid config or inherited layers;
+ * filesystem metadata errors can also propagate. A missing config returns a fileNotFound instance.
  */
 export function createConfigLoader(): (folder: string) => CssDocConfigFile {
   const cache = new Map<string, { config: CssDocConfigFile; versions: Map<string, string> }>();

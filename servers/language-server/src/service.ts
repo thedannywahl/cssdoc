@@ -115,7 +115,7 @@ function safeCreateIndex(text: string, options: Parameters<typeof createIndex>[1
   }
 }
 
-/** The language service. Construct with the component index (rebuild it when the CSS changes). */
+/** Editor service over shared providers. Pair openDocument/closeDocument to release live caches. */
 export class CssDocLanguageService {
   private scopes: ConfigScope[];
   private readonly embeddedIndexes = new EmbeddedIndexCache(safeCreateIndex);
@@ -143,7 +143,7 @@ export class CssDocLanguageService {
   /** Section render order for the component hover card (`cssdoc.hover.sectionOrder`). */
   private hoverSectionOrder: HoverSectionOrder | undefined;
   private hoverPresentation: HoverPresentation = "vscode";
-
+  /** Initialize the current index and severity policy; project scope discovery belongs to the host. */
   constructor(index: CssDocIndex, severities: RuleSeverities = DEFAULT_RULE_SEVERITIES) {
     this.scopes = [{ dir: "", index, severities, naming: {}, ruleOptions: undefined }];
   }

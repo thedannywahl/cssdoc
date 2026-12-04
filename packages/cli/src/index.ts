@@ -119,7 +119,18 @@ function isIgnored(file: string, ignoreRoot: string, patterns: readonly IgnorePa
   return ignored;
 }
 
-/** Resolve globs to a de-duplicated, sorted list of absolute `.css`-like file paths. */
+/**
+ * Expand lint input paths/globs into a stable list of absolute filenames.
+ *
+ * Patterns resolve from cwd and duplicate matches are removed. The nearest Git root's .gitignore
+ * is applied; nested ignore files are not loaded, and dependency directories are always excluded.
+ * Selection does not validate CSS syntax or load project configuration.
+ *
+ * @param globs - Paths or Node glob patterns, preferably passed without shell expansion.
+ * @param cwd - Directory used to resolve input patterns and locate the enclosing Git root.
+ * @returns Deduplicated absolute paths in sorted order; an unmatched pattern contributes no paths.
+ * @throws If directory traversal or reading the root ignore file fails.
+ */
 export function resolveFiles(globs: string[], cwd: string): string[] {
   const found = new Set<string>();
   const ignoreRoot = findIgnoreRoot(cwd);
@@ -171,7 +182,20 @@ function applyFixes(source: string, violations: readonly Violation[]): string {
   return fixed;
 }
 
-/** Lint every file the globs resolve to, using each file's own nearest `cssdoc.jsonc`. */
+/**
+ * Lint selected files against their governing projects, optionally applying deterministic fixes.
+ *
+ * Each source uses its nearest config, declared providers, and project siblings. Missing config
+ * keeps reference scope incomplete. Supported embedded hosts are projected with original positions.
+ * With fix enabled, accepted nonoverlapping edits are written and the changed file is linted again;
+ * this operation is not a dry run. Configuration/project caches are scoped to this invocation.
+ *
+ * @param globs - Paths/globs interpreted by resolveFiles.
+ * @param cwd - Directory for resolving inputs and reporting relative filenames.
+ * @param options - Enable fix to write deterministic scaffold repairs before collecting final results.
+ * @returns One result per selected file, sorted by filename, including files with no violations.
+ * @throws If reading/parsing a source, loading config/providers, or writing a repair fails.
+ */
 export function lintFiles(
   globs: string[],
   cwd: string,
@@ -265,15 +289,39 @@ function formatGithub(results: FileResult[]): string {
   return lines.join("\n");
 }
 
-/** Format lint results for the given output format. Empty string when there's nothing to print. */
+/**
+ * Format an existing lint result without rerunning checks or changing source files.
+ *
+ * @param results - Per-file violations in the desired report order.
+ * @param format - pretty for terminal text, json for the per-file array, or github for workflow messages.
+ * @returns A report without an added final newline. Clean pretty/github output is empty; JSON still
+ * serializes the supplied array, including clean files.
+ */
 export function formatResults(results: FileResult[], format: OutputFormat): string {
   if (format === "json") return JSON.stringify(results);
   if (format === "github") return formatGithub(results);
   return formatPretty(results);
 }
 
-/** Run `cssdoc lint`. Returns the process exit code (`0` clean, `1` on error-severity violations or a
- * `--max-warnings` overage). */
+/**
+ * Run a programmatic lint invocation and return the report, counts, and suggested process status.
+ *
+ * This function does not terminate the process or print the report. Quiet filtering happens before
+ * counts and warning-limit evaluation. Errors or more than maxWarnings produce exitCode 1; -1
+ * allows unlimited warnings. Use the executable when command-error formatting is also needed.
+ *
+ * @param options - Required input globs plus working directory, output, warning-limit, and fix options.
+ * @returns Final per-file results, formatted output, error/warning counts, and exitCode 0 or 1.
+ * @throws If lintFiles fails to read, parse, configure, resolve providers, or write fixes.
+ *
+ * @example
+ * ```ts
+ * import { runLint } from "@cssdoc/cli";
+ * const result = runLint({ globs: ["src/*.css"], format: "json", maxWarnings: 0 });
+ * console.log(result.output);
+ * process.exitCode = result.exitCode;
+ * ```
+ */
 export function runLint(options: LintCliOptions): LintCliResult {
   const cwd = options.cwd ?? process.cwd();
   const format = options.format ?? "pretty";

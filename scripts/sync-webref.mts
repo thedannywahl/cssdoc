@@ -165,7 +165,7 @@ export function generateWebref(input: WebrefInput): Record<string, string> {
   return {
     "packages/providers/src/generated/css-syntax.ts": `${header}export const CSS_SYNTAX: { types: Record<string, string> } = ${JSON.stringify({ types: ordered(syntax) }, null, 2)};\n\n/** Functions whose spec grammar still uses placeholder keywords, so mismatches can't be trusted. */\nexport const UNVERIFIED_FUNCTIONS: readonly string[] = ${JSON.stringify([...unverified].sort(), null, 2)};\n`,
     "packages/providers/src/generated/css-spec-links.ts": `${header}export const CSS_SPEC_LINKS: Record<string, string> = ${JSON.stringify(ordered(links), null, 2)};\n`,
-    "packages/spec/src/generated/html-elements.ts": `${header}export const KNOWN_ELEMENTS: readonly string[] = ${JSON.stringify([...known].sort(), null, 2)};\nexport const OBSOLETE_ELEMENTS: readonly string[] = ${JSON.stringify([...obsolete].sort(), null, 2)};\n`,
+    "packages/spec/src/generated/html-elements.ts": `${header}/** Standard HTML element names from the pinned Webref snapshot, for element constraints and completions. */\nexport const KNOWN_ELEMENTS: readonly string[] = ${JSON.stringify([...known].sort(), null, 2)};\n/** Obsolete HTML element names from the same snapshot; accepted for recognition but diagnosed separately. */\nexport const OBSOLETE_ELEMENTS: readonly string[] = ${JSON.stringify([...obsolete].sort(), null, 2)};\n`,
   };
 }
 

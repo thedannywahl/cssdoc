@@ -37,7 +37,7 @@ function dtcgType(syntax: string | undefined): string | undefined {
 
 /** A single DTCG token. */
 export interface DtcgToken {
-  /** The custom property's initial value or authored default, or an empty string when absent. */
+  /** The custom property's registration initial value, or an empty string when absent. */
   $value: string;
   /** DTCG type mapped from a recognized CSS syntax, when available. */
   $type?: string;
@@ -96,7 +96,7 @@ function recordTokens(
 
 /**
  * Build a DTCG token document from declared custom properties, grouped by record name. Leading `--`
- * is removed from token names. Missing defaults become empty strings; recognized syntax descriptors
+ * is removed from token names. Missing initial values become empty strings; recognized syntax descriptors
  * supply a `$type`, while unrecognized descriptors leave it out.
  *
  * @param index - Index or project containing records and their declared custom properties.

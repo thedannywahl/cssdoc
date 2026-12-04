@@ -624,8 +624,7 @@ export interface BuildHtmlResult {
  *
  * @param options - Input, output directory, and rendering options.
  * @returns The selected entries and written paths.
- * @throws If parsing plain CSS or a filesystem operation fails. Embedded-source parsing returns no
- * records on failure.
+ * @throws If parsing plain CSS or a filesystem operation fails. Embedded-source parsing failures propagate to the caller.
  */
 export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
   const originalEntries = entriesFromBuildInput(options);

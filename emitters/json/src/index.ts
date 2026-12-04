@@ -74,7 +74,7 @@ function projectEntries(
  * @param entries - Records or a resolved project to serialize.
  * @param options - Whether to include internal records or private content.
  * @returns A versioned model snapshot followed by a newline.
- * @throws If a structured reference's visibility can't be established.
+ * @throws If the project is incomplete or prose cannot be projected consistently.
  */
 export function renderJson(
   entries: readonly CssDocEntry[] | ResolvedProject,
@@ -137,8 +137,8 @@ export interface WriteJsonResult {
  *
  * @param options - Input, output directory, and optional output files.
  * @returns The selected records and paths written.
- * @throws If a structured reference's visibility can't be established, parsing plain CSS fails,
- * or a filesystem operation fails. Embedded-source parsing returns no records on failure.
+ * @throws If input/project validation, public projection, destination preflight, or CSS parsing fails,
+ * or a filesystem operation fails. Embedded-source parsing failures propagate to the caller.
  */
 export function writeJson(options: WriteJsonOptions): WriteJsonResult {
   const entries = projectEntries(resolveProjectModelInput(options), options).toSorted((a, b) =>

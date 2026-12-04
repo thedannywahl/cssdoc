@@ -5,11 +5,11 @@
  *
  * The core makes no assumptions about any project, class prefix, or framework. It:
  * - reads `/** … *\/` doc comments in the {@link parseDocComment | grammar} (`@component`, `@remarks`,
- *   `@modifier`, `@part`, `@property`/`@csspart`/`@cssstate`, `@example`, `@remarks`, and a
+ *   `@modifier`, `@part`, `@property`/`@csspart`/`@cssstate`, `@example`, and a
  *   `deprecated` tag), adopting the Custom Elements Manifest tag names where they exist;
  * - AST-extracts the machine facts (base class, `-modifier` families, sub-element parts, consumed and
  *   declared custom properties, deprecated-alias links) from the actual selectors — so they can't drift;
- * - returns a {@link CssDocEntry}[] model (one record per `@component`), plus a {@link toJson} helper.
+ * - returns a {@link CssDocEntry}[] model (one record per configured record-opening tag), plus a {@link toJson} helper.
  *
  * Build a project-specific emitter on top  — the way `typedoc-plugin-markdown` builds on TypeDoc's reflections.
  *

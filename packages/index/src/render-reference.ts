@@ -27,7 +27,9 @@ export interface ReferenceRenderContext {
 
 /** A display label and, when available, a safe output destination. */
 export interface RenderedReference {
+  /** Plain display text. Renderers must escape it for their output format. */
   label: string;
+  /** Safe resolved destination; absent when the reference must remain unlinked. */
   href?: string;
 }
 

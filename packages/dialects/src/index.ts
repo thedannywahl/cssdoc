@@ -32,7 +32,17 @@ export type CssDialect = "css" | "scss" | "sass" | "less";
 /** A PostCSS parse function — turns a source string into a PostCSS `Root`. */
 export type CssParse = (css: string) => Root;
 
-/** The parser for a dialect. Sass-labeled sources must use SCSS syntax. */
+/**
+ * Select a PostCSS-compatible stylesheet parser for the requested dialect.
+ *
+ * The returned parser reads syntax without compiling mixins, variables, or preprocessor features.
+ * Sass-labeled inputs use the SCSS parser; indented Sass errors receive an explanatory message.
+ * The default CSS parser is used for css. This function performs no I/O.
+ *
+ * @param dialect - css, scss, sass, or less.
+ * @returns A parse callback suitable for core, index, and lint parse options.
+ * @throws When the returned callback encounters invalid syntax; selecting a parser itself does not parse.
+ */
 export function resolveParser(dialect: CssDialect): CssParse {
   if (dialect === "scss") return (css) => parseScss(css);
   if (dialect === "sass") {
@@ -52,7 +62,13 @@ export function resolveParser(dialect: CssDialect): CssParse {
   return (css) => parseCss(css);
 }
 
-/** The dialect implied by a filename's extension. */
+/**
+ * Infer a supported stylesheet dialect from a case-insensitive filename extension.
+ *
+ * @param filename - Source filename, or undefined when the caller has no filename.
+ * @returns scss, sass, or less for those extensions; css for missing/unrecognized extensions.
+ * Embedded host detection is separate and belongs to `@cssdoc/embedded`.
+ */
 export function dialectForFilename(filename?: string): CssDialect {
   const ext = filename?.toLowerCase().match(FILE_EXTENSION)?.[1];
   if (ext === "scss" || ext === "sass") return ext;

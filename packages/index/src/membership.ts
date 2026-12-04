@@ -201,6 +201,9 @@ function parentClaimTargets(claim: MembershipClaim): Set<RecordInfo> {
   return new Set();
 }
 
+/** Index claims once while retaining every candidate of ambiguous/unavailable parent references.
+ * Restricting this map to resolved targets would incorrectly permit dotted-name implication for
+ * a child that already has an explicit but inconclusive parent-side claim. */
 function indexClaims(claims: readonly MembershipClaim[]): ClaimsByRecord {
   const result: ClaimsByRecord = { own: new Map(), inbound: new Map() };
   for (const claim of claims) {

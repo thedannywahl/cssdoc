@@ -26,7 +26,12 @@ export type {
 /** Base URL for the release's lint reference. Updated by the release process. */
 export const RULE_DOCS_BASE_URL = "https://cssdoc.dev/next/reference/project/lint";
 
-/** Returns the reference URL for a rule. */
+/**
+ * Build the version-managed reference URL for one diagnostic rule.
+ *
+ * @param id - Canonical catalog ID; aliases should be resolved before calling.
+ * @returns The release's lint-reference URL with the rule ID as its fragment. No request is made.
+ */
 export function ruleDocsUrl(id: RuleId): string {
   return `${RULE_DOCS_BASE_URL}#${id}`;
 }

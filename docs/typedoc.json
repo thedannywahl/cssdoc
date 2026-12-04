@@ -25,12 +25,14 @@
   "githubPages": false,
   "basePath": "..",
   "disableGit": true,
-  "sourceLinkTemplate": "https://github.com/thedannywahl/cssdoc/blob/main/{path}#L{line}",
+  "sourceLinkTemplate": "https://github.com/thedannywahl/cssdoc/blob/1.0.0-beta.1/{path}#L{line}",
   "entryFileName": "index",
   "hidePageHeader": true,
   "hideBreadcrumbs": true,
   "useCodeBlocks": true,
-  "validation": { "notDocumented": false },
+  "validation": {
+    "notDocumented": true
+  },
   "packagesRequiringDocumentation": [
     "@cssdoc/core",
     "@cssdoc/index",
@@ -60,5 +62,19 @@
     "@cssdoc/language-server",
     "@cssdoc/cssdoc"
   ],
-  "treatWarningsAsErrors": true
+  "treatWarningsAsErrors": true,
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "requiredToBeDocumented": [
+    "Enum",
+    "EnumMember",
+    "Variable",
+    "Function",
+    "Class",
+    "Interface",
+    "Method",
+    "Accessor",
+    "TypeAlias",
+    "Constructor"
+  ]
 }
