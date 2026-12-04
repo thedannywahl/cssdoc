@@ -59,6 +59,29 @@ test("the model schema CLI checks the committed generated file", () => {
   expect(result.stderr).toBe("");
 });
 
+test("the model schema CLI doesn't require a built core package", () => {
+  const hook = `
+    import { registerHooks } from "node:module";
+    registerHooks({ resolve(specifier, context, next) {
+      if (specifier === "@cssdoc/core/lite") throw new Error("core build required");
+      return next(specifier, context);
+    } });
+  `;
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      `data:text/javascript,${encodeURIComponent(hook)}`,
+      join(root, "scripts/sync-model-schema.mts"),
+      "--check",
+    ],
+    { encoding: "utf8" },
+  );
+
+  expect(result.stderr).toBe("");
+  expect(result.status).toBe(0);
+});
+
 test("the model schema CLI reports drift and rejects an invalid root version", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-model-schema-cli-"));
   const previousExitCode = process.exitCode;

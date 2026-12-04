@@ -35,8 +35,10 @@ import { fileURLToPath } from "node:url";
 import { RULE_DOCS_BASE_URL } from "@cssdoc/rules/docs";
 
 import { cssDocSchema } from "../packages/config/src/schema.ts";
-import { releaseChannel } from "./release-version.mts";
+import { rootPackageVersion, schemaId } from "./schema-release.mts";
 import { ruleDocsBaseUrl } from "./sync-rule-docs-url.mts";
+
+export { schemaId } from "./schema-release.mts";
 
 /** Committed, repo-root-relative paths that must mirror {@link cssDocSchema}, byte-for-byte. */
 const SCHEMA_TARGETS = [
@@ -57,13 +59,6 @@ const SCHEMA_SOURCE = "packages/config/src/schema.ts";
 const SCHEMA_ID =
   /(?<=\n {2}\$id: ")https:\/\/cssdoc\.dev\/schemas\/[^"/]+\/cssdoc\.schema\.json(?=",\n)/gu;
 
-/** The published config schema ID for a release: its stable line, or `next` for a prerelease. */
-export function schemaId(version: string): string {
-  const channel = releaseChannel(version);
-  const path = channel.prerelease ? "next" : channel.line;
-  return `https://cssdoc.dev/schemas/${path}/cssdoc.schema.json`;
-}
-
 /** Pins the schema source and every mirror to the release's schema ID. */
 export function syncSchemaId(root: string, version: string): void {
   const id = schemaId(version);
@@ -78,15 +73,6 @@ export function syncSchemaId(root: string, version: string): void {
   )}\n`;
   writeFileSync(sourcePath, source.replaceAll(SCHEMA_ID, id));
   for (const rel of SCHEMA_TARGETS) writeFileSync(join(root, rel), json);
-}
-
-/** Reads the version shared by the root package and generated schemas. */
-export function rootPackageVersion(directory: string): string {
-  const pkg: unknown = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
-  const version =
-    pkg !== null && typeof pkg === "object" && "version" in pkg ? pkg.version : undefined;
-  if (typeof version !== "string") throw new TypeError("Missing root package version");
-  return version;
 }
 
 /** Returns the expected schema ID when the source doesn't match the root package version. */

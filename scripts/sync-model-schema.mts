@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createModelJsonSchemas } from "../packages/core/src/schema.ts";
-import { rootPackageVersion, schemaId } from "./sync-schema.mts";
+import { rootPackageVersion, schemaId } from "./schema-release.mts";
 
 /** Generated JSON Schema module, relative to the repository root. */
 const TARGET = "packages/core/src/generated/model-schema.ts";

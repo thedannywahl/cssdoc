@@ -60,6 +60,11 @@
       "file": "scripts/oxlint-tsdoc-internal.mjs",
       "exports": ["default"],
     },
+    // Loaded by commitlint's CI command for the frozen historical range.
+    {
+      "file": "commitlint.legacy.config.mjs",
+      "exports": ["default"],
+    },
     {
       "file": "syntaxes/cssdoc/tmlanguage/src/index.ts",
       "exports": ["cssdoc"],
@@ -99,6 +104,7 @@
     "@cssdoc/vscode-custom-data",
   ],
   "entry": [
+    "commitlint.legacy.config.mjs",
     "servers/vscode/src/server-main.ts",
     "docs/.vitepress/data/*.data.ts",
     "docs/scripts/prepare-build.mts",
