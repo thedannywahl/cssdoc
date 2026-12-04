@@ -15,7 +15,8 @@ async function checkVersion(browser: Browser, origin: string, base: string, vers
     const page = await context.newPage();
     const indexes = new Set<string>();
     page.on("request", (request) => {
-      const name = new URL(request.url()).pathname.split("/").at(-1) ?? "";
+      const { pathname } = new URL(request.url());
+      const name = pathname.slice(pathname.lastIndexOf("/") + 1);
       if (name.startsWith("@localSearchIndex") && !name.startsWith("@localSearchIndex.")) {
         indexes.add(name);
       }
@@ -44,7 +45,7 @@ async function checkVersion(browser: Browser, origin: string, base: string, vers
 }
 
 /** Verify the published version indexes against real search results and browser requests. */
-async function checkSearch(): Promise<void> {
+export async function checkSearch(): Promise<void> {
   const docs = fileURLToPath(new URL("../", import.meta.url));
   const app = await serve({ root: docs, port: 0 });
   try {
@@ -69,4 +70,4 @@ async function checkSearch(): Promise<void> {
   }
 }
 
-await checkSearch();
+if (import.meta.main) await checkSearch();
