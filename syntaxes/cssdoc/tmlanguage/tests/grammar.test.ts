@@ -89,6 +89,42 @@ test.each([
   }
 });
 
+test("indented code hides tags without hiding unindented comments", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const lines = highlighter.codeToTokensBase(
+      [
+        "/**",
+        " * @example",
+        " *     @component hidden",
+        " *     {@link hidden}",
+        " * \t@part hidden",
+        " * @remarks - visible",
+        " *     code */",
+        "/** @component visible */",
+      ].join("\n"),
+      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+    );
+    const tagged = (line: number) =>
+      lines[line]?.filter((token) =>
+        token.explanation?.some((part) =>
+          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
+        ),
+      );
+    expect(tagged(1)?.map((token) => token.content)).toEqual(["@example"]);
+    expect(tagged(2)).toEqual([]);
+    expect(tagged(3)).toEqual([]);
+    expect(tagged(4)).toEqual([]);
+    expect(tagged(5)?.map((token) => token.content)).toEqual(["@remarks"]);
+    expect(tagged(7)?.map((token) => token.content)).toEqual(["@component"]);
+  } finally {
+    highlighter.dispose();
+  }
+});
+
 test.each([" * ```", " * ``` */"])(
   "an unclosed fence stops at the comment boundary: %s",
   async (fence) => {

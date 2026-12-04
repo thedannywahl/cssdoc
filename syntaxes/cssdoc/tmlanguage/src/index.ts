@@ -145,6 +145,7 @@ export function buildInjectionGrammar(): InjectionGrammar {
         patterns: [
           { include: "#backtick-fence" },
           { include: "#tilde-fence" },
+          { include: "#indented-code" },
           { include: "#inline-code" },
           { include: "#inline-tag" },
           { include: "#record-tag" },
@@ -179,6 +180,10 @@ function inlineRules(): InjectionGrammar["repository"] {
   return {
     "backtick-fence": fenceRule(BACKTICK_CHAR),
     "tilde-fence": fenceRule(TILDE_CHAR),
+    "indented-code": {
+      name: "markup.raw.block.cssdoc",
+      match: String.raw`^(?:[ \t]*\* ?)?(?: {4}|\t)(?:(?!\*/)[^\r\n])*`,
+    },
     "inline-code": {
       name: "markup.inline.raw.cssdoc",
       begin: `${String.raw`(?<!\\)(?:\\\\)*\K`}(?<!${BACKTICK_CHAR})(${BACKTICK_CHAR}+)(?!${BACKTICK_CHAR})`,

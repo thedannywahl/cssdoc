@@ -34,6 +34,9 @@
           "include": "#tilde-fence"
         },
         {
+          "include": "#indented-code"
+        },
+        {
           "include": "#inline-code"
         },
         {
@@ -83,6 +86,10 @@
       "name": "markup.fenced_code.block.cssdoc",
       "begin": "^(?!.*\\*\\/)(?:[ \\t]*\\*[ \\t]?)?[ \\t]{0,3}(~{3,}).*$",
       "end": "^(?:[ \\t]*\\*[ \\t]?)?[ \\t]{0,3}\\1~*[ \\t]*$|(?=\\*\\/)"
+    },
+    "indented-code": {
+      "name": "markup.raw.block.cssdoc",
+      "match": "^(?:[ \\t]*\\* ?)?(?: {4}|\\t)(?:(?!\\*/)[^\\r\\n])*"
     },
     "inline-code": {
       "name": "markup.inline.raw.cssdoc",
