@@ -250,13 +250,14 @@
       "name": "storage.type.class.cssdoc"
     },
     "structure-tag": {
+      "name": "meta.structure.cssdoc",
       "begin": "(@structure)\\b",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "(?=@)|(?=\\*/)",
+      "end": "(?=\\*/)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|affects|csspart|property|cssstate|pseudo|wrapper|slot|token|function|structure|element|related|extends|memberOf)\\b)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|modifier|part|member|scope|media|container|supports|layer|keyframes)\\b(?=[^\\r\\n]*[ \\t](?:-|—)(?=[ \\t]|$)|(?![^\\r\\n]*\\{)))",
       "patterns": [
         {
           "match": "((?:@component|@variant|@modifier|@state|@part|@member))\\b[ \\t]*((?<ref>(?<identifier>[a-zA-Z_\\u0080-\\uFFFF][\\w\\-\\u0080-\\uFFFF]*)(?::(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\\d+)|max-(?<max>\\d+)|(?<kw>optional|opt|many|one-or-more|more)))?))?",
@@ -286,8 +287,89 @@
           "name": "entity.other.attribute-name.part.cssdoc"
         },
         {
-          "match": "[{}]",
+          "begin": "\"",
+          "end": "\"|(?=\\*/)",
+          "patterns": [
+            {
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "begin": "'",
+          "end": "'|(?=\\*/)",
+          "patterns": [
+            {
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "include": "#structure-block"
+        }
+      ]
+    },
+    "structure-block": {
+      "begin": "\\{",
+      "beginCaptures": {
+        "0": {
           "name": "punctuation.section.structure.cssdoc"
+        }
+      },
+      "end": "\\}|(?=\\*/)",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.structure.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "match": "((?:@component|@variant|@modifier|@state|@part|@member))\\b[ \\t]*((?<ref>(?<identifier>[a-zA-Z_\\u0080-\\uFFFF][\\w\\-\\u0080-\\uFFFF]*)(?::(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\\d+)|max-(?<max>\\d+)|(?<kw>optional|opt|many|one-or-more|more)))?))?",
+          "captures": {
+            "1": {
+              "name": "storage.type.class.cssdoc"
+            },
+            "2": {
+              "name": "storage.type.class.cssdoc"
+            }
+          }
+        },
+        {
+          "match": "@scope(?![\\w\\-])",
+          "name": "storage.type.class.cssdoc"
+        },
+        {
+          "match": "\\bslot\\b",
+          "name": "entity.other.attribute-name.part.cssdoc"
+        },
+        {
+          "match": ":[a-z]+|:max-\\d+",
+          "name": "variable.other.modifier.cssdoc"
+        },
+        {
+          "match": "\\.?[A-Za-z][\\w\\-]*",
+          "name": "entity.other.attribute-name.part.cssdoc"
+        },
+        {
+          "begin": "\"",
+          "end": "\"|(?=\\*/)",
+          "patterns": [
+            {
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "begin": "'",
+          "end": "'|(?=\\*/)",
+          "patterns": [
+            {
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "include": "#structure-block"
         }
       ]
     },

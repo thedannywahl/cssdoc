@@ -29,7 +29,6 @@ import {
   ASTERISK,
   BACKTICK_CHAR,
   BRACE_OPEN,
-  BRACE_OPEN_CHAR,
   BRACE_CLOSE,
   BRACE_CLOSE_CHAR,
   COLON,
@@ -329,46 +328,72 @@ function valueRules(): InjectionGrammar["repository"] {
   };
 }
 
+/** Finds a following documentation tag without ending inside a nested CSS block. */
+function structureEnd(): string {
+  const cssAtRules = new Set(["scope", "media", "container", "supports", "layer", "keyframes"]);
+  const structureTags = new Set(["component", "modifier", "part", "member"]);
+  const blockTags = alt(
+    CSSDOC_TAGS.filter(
+      (tag) => tag.kind !== "inline" && !cssAtRules.has(tag.name) && !structureTags.has(tag.name),
+    ).map((tag) => tag.name),
+  );
+  const cssTags = alt([...cssAtRules]);
+  const nodeTags = alt([...structureTags]);
+  return (
+    `(?=\\*/)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:${blockTags})\\b)` +
+    `|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:${nodeTags}|${cssTags})\\b` +
+    `(?=[^\\r\\n]*[ \\t](?:-|—)(?=[ \\t]|$)|(?![^\\r\\n]*\\{)))`
+  );
+}
+
 /** Builds TextMate rules for nested structure syntax and custom properties. */
 function structureRules(): InjectionGrammar["repository"] {
+  const content: TmRule[] = [
+    {
+      match: `(${CSSDOC_STRUCTURE_TAG.source})${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${CSSDOC_COMPONENT_REF.source})?`,
+      captures: {
+        "1": { name: TAG_SCOPE },
+        "2": { name: TAG_SCOPE },
+      },
+    },
+    {
+      match: `${AT.source}scope(?!${ALPHANUMERIC_EXTENDED.source})`,
+      name: TAG_SCOPE,
+    },
+    {
+      match: `\\bslot\\b`,
+      name: "entity.other.attribute-name.part.cssdoc",
+    },
+    {
+      match: `:[a-z]+|:max-\\d+`,
+      name: "variable.other.modifier.cssdoc",
+    },
+    {
+      match: TOKEN_CLASS_SELECTOR.source,
+      name: "entity.other.attribute-name.part.cssdoc",
+    },
+    { begin: '"', end: String.raw`"|(?=\*/)`, patterns: [{ match: String.raw`\\.` }] },
+    { begin: "'", end: String.raw`'|(?=\*/)`, patterns: [{ match: String.raw`\\.` }] },
+    { include: "#structure-block" },
+  ];
   return {
     // The `@structure` body is nested CSS. We light up structure tags, nested @scope at-rules,
     // parts (class selectors), slot declarations, cardinality modifiers, and braces that show nesting.
     // The region runs to the next tag or the comment's end. Listed before `#block-tag` so it claims
     // `@structure` first.
     "structure-tag": {
+      name: "meta.structure.cssdoc",
       begin: `(${AT.source}structure)${WORD_BOUNDARY.source}`,
       beginCaptures: { "1": { name: TAG_SCOPE } },
-      end: String.raw`(?=@)|(?=\*/)`,
-      patterns: [
-        {
-          match: `(${CSSDOC_STRUCTURE_TAG.source})${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${CSSDOC_COMPONENT_REF.source})?`,
-          captures: {
-            "1": { name: TAG_SCOPE },
-            "2": { name: TAG_SCOPE },
-          },
-        },
-        {
-          match: `${AT.source}scope(?!${ALPHANUMERIC_EXTENDED.source})`,
-          name: TAG_SCOPE,
-        },
-        {
-          match: `\\bslot\\b`,
-          name: "entity.other.attribute-name.part.cssdoc",
-        },
-        {
-          match: `:[a-z]+|:max-\\d+`,
-          name: "variable.other.modifier.cssdoc",
-        },
-        {
-          match: TOKEN_CLASS_SELECTOR.source,
-          name: "entity.other.attribute-name.part.cssdoc",
-        },
-        {
-          match: `[${BRACE_OPEN_CHAR}${BRACE_CLOSE_CHAR}]`,
-          name: "punctuation.section.structure.cssdoc",
-        },
-      ],
+      end: structureEnd(),
+      patterns: content,
+    },
+    "structure-block": {
+      begin: BRACE_OPEN.source,
+      beginCaptures: { "0": { name: "punctuation.section.structure.cssdoc" } },
+      end: `${BRACE_CLOSE.source}|(?=\\*/)`,
+      endCaptures: { "0": { name: "punctuation.section.structure.cssdoc" } },
+      patterns: content,
     },
     "custom-property": {
       match: `(?<![\\w-])${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`,

@@ -125,6 +125,50 @@ test("indented code hides tags without hiding unindented comments", async () => 
   }
 });
 
+test.each([
+  ["@scope (.card) - Scope documentation.", "@scope"],
+  ["@remarks - Documentation with {braces}.", "@remarks"],
+])("structure highlighting ends before %s", async (following, tag) => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const lines = highlighter.codeToTokensBase(
+      [
+        "/**",
+        " * @structure",
+        " * .card {",
+        " * @scope (.card)",
+        " * {",
+        " *   @variant compact {",
+        " *     @component button {}",
+        ' *     .label[data-icon="{"] {}',
+        " *   }",
+        " * }",
+        " * }",
+        ` * ${following}`,
+        " */",
+      ].join("\n"),
+      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+    );
+    const scopes = (line: number, content: string) =>
+      lines[line]
+        ?.filter((token) => token.content === content)
+        .flatMap((token) =>
+          (token.explanation ?? []).flatMap((part) => part.scopes.map((scope) => scope.scopeName)),
+        ) ?? [];
+    expect(scopes(3, "@scope")).toContain("storage.type.class.cssdoc");
+    expect(scopes(5, "@variant")).toContain("storage.type.class.cssdoc");
+    expect(scopes(6, "@component")).toContain("storage.type.class.cssdoc");
+    expect(scopes(7, ".label")).toContain("entity.other.attribute-name.part.cssdoc");
+    expect(scopes(11, tag)).toContain("storage.type.class.cssdoc");
+    expect(scopes(11, tag)).not.toContain("meta.structure.cssdoc");
+  } finally {
+    highlighter.dispose();
+  }
+});
+
 test.each([" * ```", " * ``` */"])(
   "an unclosed fence stops at the comment boundary: %s",
   async (fence) => {
