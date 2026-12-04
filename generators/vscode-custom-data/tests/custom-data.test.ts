@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -81,6 +81,32 @@ test("custom data renders structured links in class and property descriptions", 
     name: "--card-size",
     description: "syntax: `<length>` — See [Button](./button.md).",
   });
+});
+
+test("uses configured destinations in both custom-data outputs and writer", () => {
+  const indexed = createIndex(`/** @component card - See {@link component:button | Button}.
+ * @property --card-size - See {@link component:button | Button}.
+ */
+.card { --card-size: 1px; }
+/** @component button */ .button {}`);
+  const options = { baseHref: "/api", destinations: { "component:button": "forms/button" } };
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-custom-links-"));
+  try {
+    const expected = "See [Button](/api/forms/button.md).";
+    expect(htmlCustomData(indexed, options).globalAttributes[0].values[0].description).toBe(
+      expected,
+    );
+    expect(cssCustomData(indexed, options).properties[0].description).toBe(expected);
+    const { cssPath, htmlPath } = writeVscodeCustomData({
+      index: indexed,
+      outDir: directory,
+      ...options,
+    });
+    expect(JSON.parse(readFileSync(cssPath, "utf8"))).toEqual(cssCustomData(indexed, options));
+    expect(JSON.parse(readFileSync(htmlPath, "utf8"))).toEqual(htmlCustomData(indexed, options));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("writeVscodeCustomData writes both files", () => {

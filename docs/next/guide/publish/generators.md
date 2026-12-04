@@ -36,7 +36,10 @@ with `label` under `cssParts`.
 The generators accept either an index or a resolved project. Pass a project for source-aware
 privacy projection across files and providers. Manifest and VS Code custom-data descriptions render
 structured links to workspace records as relative Markdown page links (`./name.md`); provider links
-use their configured base URL.
+use their configured base URL. Set `baseHref` and `destinations` on `toCem`, `writeCem`,
+`cssCustomData`, `htmlCustomData`, or `writeVscodeCustomData` when the Markdown pages live elsewhere
+or use custom paths. For example, `{ baseHref: "/api", destinations: { "component:button":
+"forms/button" } }` links to `/api/forms/button.md`.
 
 ## Export tokens and editor data
 

@@ -58,22 +58,33 @@ export interface CustomElementsManifest {
   modules: CemModule[];
 }
 
+/** Options for manifest paths and documentation links. */
+export interface CemOptions {
+  /** Module path; defaults to the index filename, then `styles.css`. */
+  path?: string;
+  /** Prefix for workspace documentation pages; defaults to `./`. */
+  baseHref?: string;
+  /** Portable output slugs keyed by record reference. */
+  destinations?: Readonly<Record<string, string>>;
+}
+
 /**
  * Build a Custom Elements Manifest with one declaration per indexed record. Only shadow parts and
  * custom states map to CEM parts and states; class-based parts and native pseudo-classes do not.
  *
  * @param index - Index or project containing records and their documented CSS members.
- * @param options - Optional module path; defaults to the index filename, then `styles.css`.
+ * @param options - Module path and workspace documentation destinations.
  * @returns A manifest with one JavaScript module containing the record declarations.
  */
 export function toCem(
   index: CssDocIndex | ResolvedProject,
-  options: { path?: string } = {},
+  options: CemOptions = {},
 ): CustomElementsManifest {
   const path = options.path ?? ("workspace" in index ? undefined : index.file) ?? "styles.css";
   const references = {
-    baseHref: "./",
+    baseHref: options.baseHref ?? "./",
     extension: ".md",
+    destinations: options.destinations,
     providers: "workspace" in index ? index.providers : undefined,
   };
   const declarations: CemDeclaration[] = projectPublicInput(index).map((entry) => ({
@@ -113,16 +124,17 @@ export function toCem(
  * @returns The output path.
  * @throws If a filesystem operation fails.
  */
-export function writeCem(options: {
-  index: CssDocIndex | ResolvedProject;
-  outFile?: string;
-  path?: string;
-}): {
+export function writeCem(
+  options: CemOptions & {
+    index: CssDocIndex | ResolvedProject;
+    outFile?: string;
+  },
+): {
   /** Path where the manifest was written. */
   outFile: string;
 } {
   const outFile = options.outFile ?? "custom-elements.json";
-  const manifest = toCem(options.index, { path: options.path });
+  const manifest = toCem(options.index, options);
   mkdirSync(dirname(outFile), { recursive: true });
   writeFileSync(outFile, `${JSON.stringify(manifest, null, 2)}\n`);
   return { outFile };

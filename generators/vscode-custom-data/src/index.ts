@@ -58,11 +58,23 @@ export interface HtmlCustomData {
   }>;
 }
 
+/** Workspace documentation destinations for custom-data descriptions. */
+export interface CustomDataOptions {
+  /** Prefix for workspace documentation pages; defaults to `./`. */
+  baseHref?: string;
+  /** Portable output slugs keyed by record reference. */
+  destinations?: Readonly<Record<string, string>>;
+}
+
 /** Build the `css.customData` document: the declared custom properties. */
-export function cssCustomData(index: CssDocIndex | ResolvedProject): CssCustomData {
+export function cssCustomData(
+  index: CssDocIndex | ResolvedProject,
+  options: CustomDataOptions = {},
+): CssCustomData {
   const references = {
-    baseHref: "./",
+    baseHref: options.baseHref ?? "./",
     extension: ".md",
+    destinations: options.destinations,
     providers: "workspace" in index ? index.providers : undefined,
   };
   const properties = projectPublicInput(index).flatMap((entry) =>
@@ -81,10 +93,14 @@ export function cssCustomData(index: CssDocIndex | ResolvedProject): CssCustomDa
 }
 
 /** Build the `html.customData` document: component classes and modifiers as `class` values. */
-export function htmlCustomData(index: CssDocIndex | ResolvedProject): HtmlCustomData {
+export function htmlCustomData(
+  index: CssDocIndex | ResolvedProject,
+  options: CustomDataOptions = {},
+): HtmlCustomData {
   const references = {
-    baseHref: "./",
+    baseHref: options.baseHref ?? "./",
     extension: ".md",
+    destinations: options.destinations,
     providers: "workspace" in index ? index.providers : undefined,
   };
   const values: HtmlAttributeValue[] = [];
@@ -117,17 +133,19 @@ export function htmlCustomData(index: CssDocIndex | ResolvedProject): HtmlCustom
 }
 
 /** Write `css-custom-data.json` and `html-custom-data.json` into `outDir`. */
-export function writeVscodeCustomData(options: {
-  index: CssDocIndex | ResolvedProject;
-  outDir: string;
-}): {
+export function writeVscodeCustomData(
+  options: CustomDataOptions & {
+    index: CssDocIndex | ResolvedProject;
+    outDir: string;
+  },
+): {
   /** Path of the CSS custom-data file. */
   cssPath: string;
   /** Path of the HTML custom-data file. */
   htmlPath: string;
 } {
-  const css = cssCustomData(options.index);
-  const html = htmlCustomData(options.index);
+  const css = cssCustomData(options.index, options);
+  const html = htmlCustomData(options.index, options);
   mkdirSync(options.outDir, { recursive: true });
   const cssPath = join(options.outDir, "css-custom-data.json");
   const htmlPath = join(options.outDir, "html-custom-data.json");

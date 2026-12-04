@@ -73,6 +73,23 @@ test("renders structured links in manifest descriptions", () => {
   expect(card?.cssParts[0].description).toBe("See [Button](./button.md).");
 });
 
+test("uses configured record destinations in generated and written manifests", () => {
+  const index = createIndex(`/** @component card - See {@link component:button | Button}.
+ */
+.card {}
+/** @component button */ .button {}`);
+  const options = { baseHref: "/api", destinations: { "component:button": "forms/button" } };
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-cem-links-"));
+  try {
+    const expected = "See [Button](/api/forms/button.md).";
+    expect(toCem(index, options).modules[0].declarations[0].description).toBe(expected);
+    const { outFile } = writeCem({ index, outFile: join(directory, "manifest.json"), ...options });
+    expect(JSON.parse(readFileSync(outFile, "utf8"))).toEqual(toCem(index, options));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("writes a manifest with the requested module path and creates its parent directory", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-cem-"));
   try {
