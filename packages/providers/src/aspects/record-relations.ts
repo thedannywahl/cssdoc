@@ -36,8 +36,8 @@ function memberOfParent(
   relation: NonNullable<RecordInfo["entry"]["memberOf"]>,
   context: RecordModelContext,
 ): { parent: RecordInfo } | { diagnostics: Diagnostic[] } {
-  const parentCount = context.siblingNameCounts.get(relation.component) ?? 0;
-  if (parentCount === 0) {
+  const resolution = resolveMembershipReference(relation.component, context);
+  if (resolution?.status === "missing") {
     return {
       diagnostics: [
         structureWarning(
@@ -50,23 +50,35 @@ function memberOfParent(
       ],
     };
   }
-  if (parentCount > 1) {
+  if (resolution?.status === "ambiguous") {
     return {
       diagnostics: [
         ambiguousRecordReference(
           info,
           relation.component,
-          parentCount,
+          resolution.candidates.length,
           "memberOf",
           `${AT_CHAR}memberOf`,
         ),
       ],
     };
   }
-  const parent = context.siblingIndex.records.find(
-    (record) => record.entry.name === relation.component,
-  );
-  return parent ? { parent } : { diagnostics: [] };
+  return resolution?.status === "resolved"
+    ? { parent: resolution.candidate.record }
+    : { diagnostics: [] };
+}
+
+/** Resolves a membership target within the active workspace and provider scopes. */
+function resolveMembershipReference(name: string, context: RecordModelContext) {
+  const parsed = parseReference(name);
+  if (!parsed.ok || parsed.reference.member) return undefined;
+  return resolveRecordReference(parsed.reference, context.referenceLookup);
+}
+
+/** Whether a membership reference resolves to a specific record. */
+function refersToRecord(name: string, record: RecordInfo, context: RecordModelContext): boolean {
+  const resolution = resolveMembershipReference(name, context);
+  return resolution?.status === "resolved" && resolution.candidate.record === record;
 }
 
 /** Reports missing, ambiguous, self, or cyclic documentation inheritance targets. */
@@ -126,8 +138,8 @@ function memberOfReciprocityDiagnostic(
   context: RecordModelContext,
 ): Diagnostic | undefined {
   if (context.membership.reciprocity === "infer") return undefined;
-  const declarations = parent.entry.memberDeclarations?.filter(
-    (declaration) => declaration.name === info.entry.name,
+  const declarations = parent.entry.memberDeclarations?.filter((declaration) =>
+    refersToRecord(declaration.name, info, context),
   );
   if (declarations?.length) return undefined;
   return structureWarning(
@@ -142,12 +154,10 @@ function memberOfReciprocityDiagnostic(
 /** Detects an explicit parent-side claim that conflicts with the child's `@memberOf` target. */
 function hasConflictingParentClaim(
   info: RecordInfo,
-  relation: NonNullable<RecordInfo["entry"]["memberOf"]>,
+  parent: RecordInfo,
   context: RecordModelContext,
 ): boolean {
-  return (context.siblingMemberClaims.get(info.entry.name) ?? []).some(
-    (claim) => claim.entry.name !== relation.component,
-  );
+  return (context.siblingMemberClaims.get(info.entry.name) ?? []).some((claim) => claim !== parent);
 }
 
 /** Checks child-side membership resolution, reciprocity, and restrictions. */
@@ -160,12 +170,12 @@ export function memberOfRelationDiagnostics(
   const resolution = memberOfParent(info, relation, context);
   if ("diagnostics" in resolution) return resolution.diagnostics;
   const { parent } = resolution;
-  if (hasConflictingParentClaim(info, relation, context)) return [];
+  if (hasConflictingParentClaim(info, parent, context)) return [];
   const diagnostics: Diagnostic[] = [];
   const reciprocity = memberOfReciprocityDiagnostic(info, parent, context);
   if (reciprocity) diagnostics.push(reciprocity);
-  const declarations = parent.entry.memberDeclarations?.filter(
-    (declaration) => declaration.name === info.entry.name,
+  const declarations = parent.entry.memberDeclarations?.filter((declaration) =>
+    refersToRecord(declaration.name, info, context),
   );
   const restricted = relation.private || declarations?.some((declaration) => declaration.private);
   if (restricted && !parentStructureReferences(parent, info)) {
@@ -183,8 +193,8 @@ export function unknownMembersDiagnostics(
 ): Diagnostic[] {
   const result: Diagnostic[] = [];
   for (const memberName of info.entry.members ?? []) {
-    const candidateCount = context.siblingNameCounts.get(memberName) ?? 0;
-    if (candidateCount === 0) {
+    const resolution = resolveMembershipReference(memberName, context);
+    if (resolution?.status === "missing") {
       result.push(
         structureWarning(
           info,
@@ -194,9 +204,15 @@ export function unknownMembersDiagnostics(
           "member",
         ),
       );
-    } else if (candidateCount > 1) {
+    } else if (resolution?.status === "ambiguous") {
       result.push(
-        ambiguousRecordReference(info, memberName, candidateCount, "member", `${AT_CHAR}member`),
+        ambiguousRecordReference(
+          info,
+          memberName,
+          resolution.candidates.length,
+          "member",
+          `${AT_CHAR}member`,
+        ),
       );
     }
   }
@@ -220,19 +236,6 @@ function ambiguousRecordReference(
   );
 }
 
-/** Finds a named component record, preferring component-kind matches. */
-function findMemberRecord(
-  info: RecordInfo,
-  name: string,
-  index: CssDocIndex,
-): RecordInfo | undefined {
-  return (
-    index.records.find(
-      (record) => record.entry.name === name && record.entry.kind === "component",
-    ) ?? index.records.find((record) => record.entry.name === name)
-  );
-}
-
 /** Checks parent-side member declarations against their target records. */
 export function parentMemberDeclarationDiagnostics(
   info: RecordInfo,
@@ -240,10 +243,11 @@ export function parentMemberDeclarationDiagnostics(
 ): Diagnostic[] {
   const result: Diagnostic[] = [];
   for (const declaration of info.entry.memberDeclarations ?? []) {
-    if ((context.siblingNameCounts.get(declaration.name) ?? 0) !== 1) continue;
-    const member = findMemberRecord(info, declaration.name, context.siblingIndex);
-    if (!member) continue;
-    result.push(...parentMemberClaimDiagnostics(info, declaration, member, context));
+    const resolved = resolveMembershipReference(declaration.name, context);
+    if (resolved?.status !== "resolved") continue;
+    result.push(
+      ...parentMemberClaimDiagnostics(info, declaration, resolved.candidate.record, context),
+    );
   }
   return result;
 }
@@ -258,11 +262,16 @@ function parentMemberClaimDiagnostics(
   const { memberOf } = member.entry;
   const claimedParents = [
     ...new Set(
-      (context.siblingMemberClaims.get(declaration.name) ?? []).map((claim) => claim.entry.name),
+      (context.siblingMemberClaims.get(member.entry.name) ?? []).map((claim) => claim.entry.name),
     ),
   ].toSorted();
   const parents = new Set(claimedParents);
-  if (memberOf) parents.add(memberOf.component);
+  if (memberOf) {
+    const resolvedParent = resolveMembershipReference(memberOf.component, context);
+    if (resolvedParent?.status === "resolved") {
+      parents.add(resolvedParent.candidate.record.entry.name);
+    }
+  }
   if (parents.size > 1) {
     if (claimedParents[0] !== info.entry.name) return [];
     return [

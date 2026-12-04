@@ -65,6 +65,18 @@ test("removes relationships to internal targets and their source-preserved heade
   ).toContain("secret");
 });
 
+test("does not expose private qualified membership targets in prose headers", () => {
+  const entries = parseCssDocs(`/** @component parent
+ * @member component:secret - Internal member.
+ */ .parent {}
+/** @component secret {@private} */ .secret {}
+/** @component child
+ * @memberOf component:secret - Internal parent.
+ */ .child {}`);
+  const output = JSON.stringify(projectPublicSnapshot(entries));
+  expect(output).not.toContain("secret");
+});
+
 test("doesn't expose ambiguous or unavailable relationship targets", () => {
   const [parent, publicTarget, privateTarget] = parseCssDocs(`/** @component parent
  * @related duplicate - Related.

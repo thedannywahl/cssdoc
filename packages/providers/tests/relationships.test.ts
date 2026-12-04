@@ -3,6 +3,46 @@ import { expect, test } from "vite-plus/test";
 
 import { lintModel, resolveRuleSeverities } from "../src/index.ts";
 
+test("resolves qualified membership references with descriptions", () => {
+  const index = createIndex(`/** @component parent
+ * @member component:parent.child - The child.
+ */ .parent {}
+/** @component parent.child
+ * @memberOf component:parent - The parent.
+ */ .child {}`);
+  const diagnostics = lintModel(index);
+  expect(diagnostics.filter(({ tag }) => tag === "member" || tag === "memberOf")).toEqual([]);
+});
+
+test("defers unresolved membership diagnostics for incomplete scopes", () => {
+  const index = createIndex(`/** @component child
+ * @memberOf component:parent - Parent.
+ */ .child {}`);
+  const diagnostics = lintModel(
+    index,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      workspace: { complete: false, sources: [{ index }] },
+    },
+  );
+  expect(diagnostics.filter(({ tag }) => tag === "memberOf")).toEqual([]);
+});
+
+test.each(["@member one,", "@member component:one#part(.x)", "@memberOf one, two"])(
+  "reports malformed membership header %s",
+  (header) => {
+    const index = createIndex(`/** @component parent\n * ${header}\n */ .parent {}`);
+    expect(lintModel(index)).toContainEqual(
+      expect.objectContaining({ rule: "malformed-tag-header" }),
+    );
+  },
+);
+
 test("structure-unknown-selector accepts a sibling component as a child, still flags unknowns", () => {
   const css = [
     "/**",

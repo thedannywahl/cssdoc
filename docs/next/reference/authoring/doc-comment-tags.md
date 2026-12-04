@@ -208,7 +208,8 @@ Use repeatable `@member` tags on a parent to declare members. A comma-separated 
 same restriction. `{@restricted}` marks the relationship as usable only inside that
 parent; it doesn't hide the member or its documentation. The source migrator converts valid legacy
 `@members` lists to a comma-separated `@member` tag. A child can declare the same relationship with
-`@memberOf <parent> {@restricted}`.
+`@memberOf <parent> {@restricted}`. Both tags accept record references, including dotted names and
+kind or source qualifiers, followed by optional prose after a divider.
 See [family membership](/reference/authoring/selectors-and-structure#declaring-family-membership-with-memberof)
 for the relationship rules and [MemberTag](/reference/specification/grammar#production-membertag) for the syntax.
 

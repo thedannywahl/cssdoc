@@ -8,7 +8,11 @@ import { sourcePositionAt, validateSelectorMemberSubject, type CssDocIndex } fro
 
 import { matchesPropertyNamespace } from "../property-namespace.ts";
 import type { Diagnostic, RuleOptions } from "../types.ts";
+import { grammarDiagnostic } from "./diagnostic.ts";
+import { membershipHeaderDiagnostic } from "./membership.ts";
 import { privateMetadataBeforeRecordName } from "./record-header.ts";
+
+export { grammarDiagnostic } from "./diagnostic.ts";
 
 /** The source-preserved representation of one authored block tag. */
 export type AuthoredTag = NonNullable<CssDocIndex["records"][number]["authoredDocTags"]>[number];
@@ -81,17 +85,6 @@ const HEADER_METADATA_BY_TAG: Readonly<Record<string, ReadonlySet<string>>> = {
 };
 /** Markdown formatting shells that contain no visible prose. */
 const EMPTY_FORMATTING_SHELL: RegExp = /^(?:\*\*\s*\*\*|__\s*__|\*\s*\*|_\s*_)$/u;
-
-/** Constructs one grammar diagnostic with the index's authored source location. */
-export function grammarDiagnostic(
-  rule: string,
-  message: string,
-  recordName: string,
-  span: Diagnostic["span"],
-  tag?: string,
-): Diagnostic {
-  return { aspect: "grammar", rule, message, record: recordName, tag, span, severity: "warning" };
-}
 
 /** Maps an authored tag-text range to its original source positions. */
 export function authoredTagRange(
@@ -249,12 +242,6 @@ export function headerArgumentWithoutMetadata(
   return argument.trim();
 }
 
-/** Detects the removed positional membership restriction marker. */
-function hasPositionalMembershipRestriction(argument: string): boolean {
-  const markerStart = argument.lastIndexOf(" private");
-  return markerStart > 0 && !argument.slice(0, markerStart).trimEnd().endsWith(",");
-}
-
 /** Reports a required structured subject omitted from a recognized tag header. */
 export function malformedTagHeaderDiagnostic(
   tag: AuthoredTag,
@@ -288,18 +275,12 @@ export function malformedTagHeaderDiagnostic(
       tag.canonicalName,
     );
   }
-  if (
-    (tag.canonicalName === "member" || tag.canonicalName === "memberOf") &&
-    hasPositionalMembershipRestriction(headerArgumentWithoutMetadata(tag))
-  ) {
-    return grammarDiagnostic(
-      "malformed-tag-header",
-      `Block tag "@${tag.name}" uses "{@restricted}" instead of the positional "private" marker.`,
-      recordName,
-      tag.span,
-      tag.canonicalName,
-    );
-  }
+  const membershipError = membershipHeaderDiagnostic(
+    tag,
+    recordName,
+    headerArgumentWithoutMetadata(tag),
+  );
+  if (membershipError) return membershipError;
   if (!tag.canonicalName || !REQUIRED_SUBJECT_TAGS.has(tag.canonicalName)) return undefined;
   if (headerArgumentWithoutMetadata(tag)) return undefined;
   return grammarDiagnostic(

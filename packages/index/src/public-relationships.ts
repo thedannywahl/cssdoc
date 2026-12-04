@@ -23,16 +23,8 @@ export function projectPublicRelationships(
     if (!visible) hiddenRelated.add(item.name);
     return visible;
   });
-  const members = entry.members?.filter((name) =>
-    relationshipIsVisible(name, original, "members", options),
-  );
-  const memberDeclarations = entry.memberDeclarations?.filter(({ name }) =>
-    relationshipIsVisible(name, original, "memberDeclarations", options),
-  );
-  const memberOf =
-    entry.memberOf && relationshipIsVisible(entry.memberOf.component, original, "memberOf", options)
-      ? entry.memberOf
-      : undefined;
+  const result = { ...entry, ...projectEffectTargets(entry, original, options), related };
+  const hiddenMembership = projectMembership(result, entry, original, options);
   const extendsVisible =
     entry.extends === undefined || referenceIsPublic(entry.extends, original, "extends", options);
   const replacementVisible = replacementIsVisible(entry, original, options);
@@ -43,16 +35,44 @@ export function projectPublicRelationships(
     extendsVisible,
     replacementVisible,
     hiddenRelated,
+    hiddenMembership,
   );
-  const result = { ...entry, ...projectEffectTargets(entry, original, options), related };
   redactInheritance(result, original, options, extendsVisible);
   redactReplacement(result, replacementVisible);
-  if (members) result.members = members;
-  if (memberDeclarations) result.memberDeclarations = memberDeclarations;
-  if (memberOf) result.memberOf = memberOf;
-  else delete result.memberOf;
   if (prose) result.prose = prose;
   return result;
+}
+
+/** Filters membership targets and reports whether authored headers need redaction. */
+function projectMembership(
+  result: CssDocEntry,
+  entry: CssDocEntry,
+  original: CssDocEntry,
+  options: PublicModelOptions,
+): { member: boolean; memberOf: boolean } {
+  const members = entry.members?.filter((name) =>
+    relationshipIsVisible(name, original, "members", options),
+  );
+  const declarations = entry.memberDeclarations?.filter(({ name }) =>
+    relationshipIsVisible(name, original, "memberDeclarations", options),
+  );
+  const parentVisible =
+    !entry.memberOf ||
+    relationshipIsVisible(entry.memberOf.component, original, "memberOf", options);
+  if (members) result.members = members;
+  if (declarations) result.memberDeclarations = declarations;
+  if (!parentVisible) delete result.memberOf;
+  return {
+    member:
+      hasFilteredItems(entry.members, members) ||
+      hasFilteredItems(entry.memberDeclarations, declarations),
+    memberOf: !parentVisible,
+  };
+}
+
+/** Whether a projection dropped one or more items. */
+function hasFilteredItems(before?: readonly unknown[], after?: readonly unknown[]): boolean {
+  return (before?.length ?? 0) !== (after?.length ?? 0);
 }
 
 /** Keeps a replacement only when its referenced record is public and available. */
@@ -95,19 +115,34 @@ function filterRelationshipProse(
   extendsVisible: boolean,
   replacementVisible: boolean,
   hiddenRelated: ReadonlySet<string>,
+  hiddenMembership: { member: boolean; memberOf: boolean },
 ): CssDocEntry["prose"] {
   return entry.prose?.flatMap((body) => {
     if (body.tag === "deprecated" && !replacementVisible) {
       return [{ ...body, header: "@deprecated" }];
     }
     if (body.tag === "extends" && !extendsVisible) return [];
+    if (isHiddenMembershipBody(body.tag, hiddenMembership)) return [];
     if (body.tag === "affects") {
       return effectHeaderIsPublic(body.header, original, options) ? [body] : [];
     }
     if (body.tag !== "related") return [body];
-    const name = body.header.slice("@related".length).trim();
-    return hiddenRelated.has(name.startsWith(".") ? name.slice(1) : name) ? [] : [body];
+    return relatedHeaderIsHidden(body.header, hiddenRelated) ? [] : [body];
   });
+}
+
+/** Checks whether a related-record header names a hidden target. */
+function relatedHeaderIsHidden(header: string, hidden: ReadonlySet<string>): boolean {
+  const name = header.slice("@related".length).trim();
+  return hidden.has(name.startsWith(".") ? name.slice(1) : name);
+}
+
+/** Selects membership prose that would reveal an inaccessible target. */
+function isHiddenMembershipBody(
+  tag: string,
+  hidden: { member: boolean; memberOf: boolean },
+): boolean {
+  return (tag === "member" && hidden.member) || (tag === "memberOf" && hidden.memberOf);
 }
 
 /** Keeps an effect header only when all referenced targets are public. */
@@ -201,7 +236,9 @@ function relationshipIsVisible(
     inheritedFromFile: origin?.file,
     ...(origin?.providerId ? { inheritedFromProvider: origin.providerId } : {}),
   });
-  const result = resolveRecordReference({ name, scope: { kind: "workspace" } }, lookup);
+  const parsed = parseReference(name);
+  if (!parsed.ok || parsed.reference.member) return false;
+  const result = resolveRecordReference(parsed.reference, lookup);
   if (result.status === "missing") return true;
   if (result.status === "unavailable") return false;
   const candidates = result.status === "resolved" ? [result.candidate] : result.candidates;

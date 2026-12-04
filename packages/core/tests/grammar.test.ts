@@ -184,6 +184,21 @@ test("keeps dividers inside quoted reference qualifiers out of headers", () => {
   });
 });
 
+test("parses membership references and restriction metadata before prose", () => {
+  const parent = parsePlainDocComment(`/** @component parent
+ * @member component:parent.child, source("parts,old.css")::component:other {@restricted} - Children.
+ */`);
+  expect(parent.memberEntries).toEqual([
+    { name: "component:parent.child", private: true },
+    { name: 'source("parts,old.css")::component:other', private: true },
+  ]);
+  expect(parent.prose.find(({ tag }) => tag === "member")?.text).toBe("Children.");
+  const child = parsePlainDocComment(`/** @component child
+ * @memberOf component:parent.root {@restricted} - Parent.
+ */`);
+  expect(child.memberOf).toEqual({ component: "component:parent.root", private: true });
+});
+
 test("parses annotation references, state descriptions, examples, and membership", () => {
   const doc = parsePlainDocComment(`/**
  * @component card {@private}

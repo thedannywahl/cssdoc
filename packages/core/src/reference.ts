@@ -423,6 +423,23 @@ function splitReferenceTargets(text: string): string[] | undefined {
 }
 
 /**
+ * Parse a comma-separated list of record references without resolving it.
+ *
+ * @param input - Authored record reference list.
+ * @returns Authored references, or undefined when framing or an identity is invalid.
+ */
+export function parseRecordReferenceList(input: string): string[] | undefined {
+  const targets = splitReferenceTargets(input);
+  if (!targets) return undefined;
+  return targets.every((target) => {
+    const parsed = parseReference(target);
+    return parsed.ok && parsed.reference.member === undefined;
+  })
+    ? targets
+    : undefined;
+}
+
+/**
  * Parse an effects header without resolving its source or targets.
  *
  * @param input - Text after `@affects`, excluding the prose divider.

@@ -61,6 +61,7 @@ export {
   isPortableSourceKey,
   isValidOutputDestination,
   parseAffectsHeader,
+  parseRecordReferenceList,
   parseReference,
   resolveEntryDestination,
 } from "./reference.ts";

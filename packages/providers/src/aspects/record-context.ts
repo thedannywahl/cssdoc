@@ -1,3 +1,4 @@
+import { parseReference } from "@cssdoc/core";
 import {
   resolveInheritanceGraph,
   type CssDocIndex,
@@ -40,6 +41,18 @@ function addKind(map: Map<string, Set<string>>, name: string, kind: string): voi
   map.set(name, kinds);
 }
 
+/** Groups parent claims by their parsed target name. */
+function addMemberClaims(map: Map<string, RecordInfo[]>, info: RecordInfo): void {
+  for (const declaration of info.entry.memberDeclarations ?? []) {
+    const parsed = parseReference(declaration.name);
+    if (!parsed.ok) continue;
+    const { name } = parsed.reference;
+    const claims = map.get(name) ?? [];
+    claims.push(info);
+    map.set(name, claims);
+  }
+}
+
 /** Resolves membership policy values for record model diagnostics. */
 function resolvedMembership(options: RuleOptions | undefined): RecordModelContext["membership"] {
   return resolveRuleOptions(options).membership;
@@ -69,11 +82,7 @@ export function recordModelContext(
     siblingNameCounts.set(info.entry.name, (siblingNameCounts.get(info.entry.name) ?? 0) + 1);
     addKind(siblingNameKinds, info.entry.name, info.entry.kind);
     addKind(siblingByClassName, info.entry.className, info.entry.kind);
-    for (const declaration of info.entry.memberDeclarations ?? []) {
-      const claims = siblingMemberClaims.get(declaration.name) ?? [];
-      claims.push(info);
-      siblingMemberClaims.set(declaration.name, claims);
-    }
+    addMemberClaims(siblingMemberClaims, info);
   }
   const ruleOptions = resolveRuleOptions(options);
   const lookup = referenceLookup ?? {

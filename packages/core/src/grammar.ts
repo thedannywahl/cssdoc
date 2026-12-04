@@ -69,7 +69,7 @@ import { isCssIdentifier } from "./identifier.ts";
 import { privateHeaderMarkers, scanInlineMetadata } from "./inline.ts";
 import type { CssParse, CssRecordKind } from "./model.ts";
 import { collectProse, type DocCommentProse } from "./prose/shared.ts";
-import { parseAffectsHeader } from "./reference.ts";
+import { parseAffectsHeader, parseRecordReferenceList } from "./reference.ts";
 import { docProseStart } from "./structure-boundaries.ts";
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Reuses the shared leading-dot pattern. */
@@ -82,11 +82,6 @@ const SELECTOR_PREFIX: RegExp = /^[.#[:/]/u;
 const LEADING_PSEUDO: RegExp = /^:{2}/u;
 /** Reuses the custom-function prefix grammar. */
 const FUNCTION_NAME: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
-/** Parses one or more member names and their restriction marker. */
-const MEMBER =
-  /^(?<name>[\w-]+(?:\s*,\s*[\w-]+)*)(?:\s+(?<restricted>\{@restricted\}))?\s*$/u as NamedRegExp<
-    LocalCaptureNames["grammar.MEMBER"]
-  >;
 /** Parses a named annotation row and its description. */
 const ANNOTATION_ROW =
   /^(?<name>[\w.-]+)(?![\w.-])(?:\s*[-—])?(?<description>[\s\S]*)$/u as NamedRegExp<
@@ -370,13 +365,21 @@ type BlockTagHandler = (
 ) => void;
 
 /** Handles member and memberOf block tags. */
-const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical) => {
-  const m = MEMBER.exec(rest);
-  if (!m) return;
-  const names = requiredCapture(m.groups.name)
-    .split(",")
-    .map((name) => name.trim());
-  const privateMarker = Boolean(m.groups.restricted);
+const MEMBERSHIP_TAG: BlockTagHandler = (doc, rest, _parse, canonical, configuration) => {
+  const { query } = splitQuery(rest, false);
+  const markers = scanInlineMetadata(query, configuration).filter(
+    (tag) =>
+      tag.tag === "restricted" &&
+      tag.closed &&
+      query.slice(tag.nameEnd, tag.end - 1).trim() === "" &&
+      tag.start > 0 &&
+      query[tag.start - 1].trim() === "" &&
+      query.slice(tag.end).trim() === "",
+  );
+  const marker = markers.at(0);
+  const names = parseRecordReferenceList(marker ? query.slice(0, marker.start).trim() : query);
+  if (!names) return;
+  const privateMarker = Boolean(marker);
   if (canonical === "memberOf") {
     applyMemberOf(doc, names, privateMarker);
   } else {
