@@ -7,6 +7,21 @@ import { expect, test } from "vite-plus/test";
 
 import { parseCssDocs } from "../packages/core/src/index.ts";
 
+function expectCliFailure(preload, dir, calls) {
+  const failure = spawnSync(
+    process.execPath,
+    ["--import", preload, resolve("scripts/fallow-runtime.mts"), "--workload", dir],
+    { encoding: "utf8", env: { ...process.env, CSSDOC_TEST_CLI_FAIL: "1" } },
+  );
+
+  expect(failure.status).not.toBe(0);
+  expect(failure.stderr).toContain("Built CLI failed with exit 2");
+
+  const failureCalls = JSON.parse(readFileSync(calls, "utf8"));
+
+  expect(failureCalls.some((call) => Array.isArray(call) && call[0] === "vp")).toBe(false);
+}
+
 test("the runtime workload exercises built-package entry points and the bundled-server smoke test", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-runtime-workload-"));
   try {
@@ -22,7 +37,7 @@ const modules = {
   "/emitters/markdown/dist/index.mjs": 'export const renderEntry = () => { globalThis.calls.push("renderEntry"); return "Runtime card."; };',
   "/packages/index/dist/index.mjs": 'export const createIndex = () => { globalThis.calls.push("createIndex"); return {}; };',
   "/packages/providers/dist/index.mjs": 'export const completeClasses = () => { globalThis.calls.push("completeClasses"); return [1]; }; export const hoverForClass = () => { globalThis.calls.push("hoverForClass"); return {}; }; export const definitionForClass = () => { globalThis.calls.push("definitionForClass"); return {}; }; export const lintModel = () => { globalThis.calls.push("lintModel"); };',
-  "/packages/cli/dist/cli.mjs": 'export const runCli = async (args) => { globalThis.calls.push(["runCli", ...args]); };',
+  "/packages/cli/dist/cli.mjs": 'export const runCli = async (args) => { globalThis.calls.push(["runCli", ...args]); if (process.env.CSSDOC_TEST_CLI_FAIL) process.exitCode = 2; };',
 };
 export async function resolve(specifier, context, next) {
   const key = Object.keys(modules).find((path) => specifier.endsWith(path.slice(1)));
@@ -81,6 +96,8 @@ register(${JSON.stringify(loader)}, import.meta.url);
     const css = readFileSync(join(dir, "card.css"), "utf8");
 
     expect(parseCssDocs(css)[0]?.summary).toBe("Runtime card.");
+
+    expectCliFailure(preload, dir, calls);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
