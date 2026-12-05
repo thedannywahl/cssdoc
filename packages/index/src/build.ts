@@ -8,6 +8,7 @@ import {
   recordNameOf,
   readCssPropertyDescriptors,
   rootCompound,
+  ampStaysAtScope,
   scopeMatchesBase,
   scopePreludeBase,
   segmentCssDocRecords,
@@ -327,13 +328,13 @@ function scanRule(
   if (!inStyleRule && !inScope) scanStandaloneModifiers(node, build, matcher);
   scanDeclarations(node, build);
   if (node.nodes === undefined) return;
-  const nextBase =
-    build.ownScopeEligible &&
-    node.selectors.every(
-      (selector) => selectedCompound(selector, build, base, matcher, ampBase) !== undefined,
-    )
-      ? stripDot(base)
-      : undefined;
+  const nextBase = node.selectors.every(
+    (selector) =>
+      (ampBase === stripDot(base) && ampStaysAtScope(selector)) ||
+      selectedCompound(selector, build, base, matcher, ampBase) !== undefined,
+  )
+    ? stripDot(base)
+    : undefined;
   scanNodes(node.nodes, build, base, matcher, true, nextBase, inScope);
 }
 
@@ -351,7 +352,7 @@ function scanNestedAtRule(
   if (!node.nodes) return;
   const scope = node.name === "scope";
   const nextBase = scope
-    ? build.ownScopeEligible && scopeMatchesBase(scopePreludeBase(node.params), stripDot(base))
+    ? scopeMatchesBase(scopePreludeBase(node.params), stripDot(base))
       ? stripDot(base)
       : undefined
     : ampBase;

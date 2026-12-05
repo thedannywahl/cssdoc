@@ -32,3 +32,22 @@ test("standalone global modifiers retain source locations", () => {
   expect(index.isModifier("spacing", "--mb-sm")).toBe(true);
   expect(index.location("spacing", memberKey("modifier", "--mb-sm"))?.span.start.line).toBe(6);
 });
+
+test("explicit member roots retain spans through scoped ancestor modifiers", () => {
+  const index = createIndex(
+    `/** @component item
+ * @selector .list > li
+ * @pseudo ::marker - List marker.
+ */
+@scope (.list) {
+  :scope { &.-ordered > li::marker {} }
+}`,
+    { modifierConvention: "rscss" },
+  );
+
+  expect(index.entries[0].pseudoElements).toEqual([
+    { name: "marker", description: "List marker." },
+  ]);
+  expect(index.entries[0].modifiers).toEqual([]);
+  expect(index.location("item", memberKey("pseudo-element", "marker"))?.span.start.line).toBe(6);
+});

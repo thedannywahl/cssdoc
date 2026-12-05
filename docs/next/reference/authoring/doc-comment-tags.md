@@ -190,6 +190,9 @@ condition identities still leave prose unattached; named containers remain disti
 States and pseudo-elements belong to the selected root compound, including type-selector roots and
 root-preserving nesting. A descendant's `:disabled` or `::before` doesn't become a root surface.
 Relational arguments such as `:has(button:checked)` don't declare root states either.
+An explicit root such as `.list > li` retains its surfaces when the ancestor gains a modifier,
+including through a matching `@scope`; it doesn't inherit that ancestor's modifiers.
+Universal roots also own implicit universal selectors such as `::selection`.
 Distinct attribute part selectors can use `{@as name}` to avoid a shared derived attribute name;
 their prose attaches by selector, not by that shared name.
 

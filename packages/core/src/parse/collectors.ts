@@ -180,6 +180,8 @@ interface CollectionContext {
   inlineMode: InlineCommentMode;
   // Always the record's own base or undefined, never a different scope's base.
   ampBase?: string;
+  // Surface matching validates full authored ancestry without lending it to modifier matching.
+  surfaceAmpBase?: string;
   // Descendant @selector compounds must not borrow their parent's truncated base.
   ownScopeEligible: boolean;
   globalUtility: boolean;
@@ -364,7 +366,10 @@ function atRuleContext(
     context.ownScopeEligible && scopeMatchesBase(scopePreludeBase(node.params), context.baseNoDot)
       ? context.baseNoDot
       : undefined;
-  return { ...context, inScope: true, ampBase };
+  const surfaceAmpBase = scopeMatchesBase(scopePreludeBase(node.params), context.baseNoDot)
+    ? context.baseNoDot
+    : undefined;
+  return { ...context, inScope: true, ampBase, surfaceAmpBase };
 }
 
 /** Collect custom-state names matched by the shared CSS selector pattern. */
@@ -574,7 +579,7 @@ function selectedRootCompound(selector: string, context: CollectionContext): str
   return rootCompound(
     selector,
     context.baseNoDot,
-    context.ampBase,
+    context.surfaceAmpBase ?? context.ampBase,
     context.matcher.convention.structure === "suffix"
       ? context.matcher.modifiersIn(selector, context.baseNoDot).map(({ name }) => name)
       : [],
@@ -629,16 +634,15 @@ function collectRule(
   }
   if (node.nodes !== undefined) {
     // Every branch must keep the same root; a descendant compound changes what nested & means.
-    const ampBase =
-      context.ownScopeEligible &&
-      selectors.every(
-        (branch) =>
-          (context.ampBase === context.baseNoDot && ampStaysAtScope(branch)) ||
-          selectedRootCompound(branch, context) !== undefined,
-      )
-        ? context.baseNoDot
-        : undefined;
-    collect(node.nodes, acc, { ...context, ampBase, inStyleRule: true });
+    const surfaceAmpBase = selectors.every(
+      (branch) =>
+        (context.surfaceAmpBase === context.baseNoDot && ampStaysAtScope(branch)) ||
+        selectedRootCompound(branch, context) !== undefined,
+    )
+      ? context.baseNoDot
+      : undefined;
+    const ampBase = context.ownScopeEligible ? surfaceAmpBase : undefined;
+    collect(node.nodes, acc, { ...context, ampBase, surfaceAmpBase, inStyleRule: true });
   }
 }
 

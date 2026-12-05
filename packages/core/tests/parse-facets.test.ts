@@ -721,6 +721,28 @@ test("merges functional custom-state descriptions with their AST-derived identit
   expect(entry.states).toContainEqual({ name: "is-busy", kind: "class", description: "Busy." });
 });
 
+test("explicit descendant roots accept ancestor qualifiers without owning unrelated paths", () => {
+  const [entry] = parseCssDocs(`/** @component item
+ * @selector .list > li
+ * @pseudo ::marker - List marker.
+ */
+.list.-ordered > li::marker {}
+.other > li::before {}
+.list > li button::after {}`);
+
+  expect(entry.pseudoElements).toEqual([{ name: "marker", description: "List marker." }]);
+});
+
+test("universal roots own implicit universal pseudo-element selectors", () => {
+  const [entry] = parseCssDocs(`/** @component reset
+ * @selector *
+ * @pseudo ::selection - Highlighted text.
+ */
+::selection { color: red; }`);
+
+  expect(entry.pseudoElements).toEqual([{ name: "selection", description: "Highlighted text." }]);
+});
+
 test("keeps authored-only members and resolves missing descriptor defaults", () => {
   const [entry] = parseCssDocs(
     `/**

@@ -107,14 +107,12 @@ export function rootCompound(
     const expectedCombinator = expectedNodes.findLastIndex((node) => node.type === "Combinator");
     if (
       expectedCombinator !== -1 &&
-      expectedNodes
-        .slice(0, expectedCombinator + 1)
-        .map((node) => generate(node))
-        .join("") !==
-        nodes
-          .slice(0, lastCombinator + 1)
-          .map((node) => generate(node))
-          .join("")
+      !ownsAncestors(
+        nodes.slice(0, lastCombinator + 1),
+        expectedNodes.slice(0, expectedCombinator + 1),
+        base,
+        ampBase,
+      )
     ) {
       return undefined;
     }
@@ -137,6 +135,49 @@ export function rootCompound(
   }
 }
 
+/** Keeps authored ancestor paths while allowing extra qualifiers on those ancestors. */
+function ownsAncestors(
+  nodes: readonly CssNode[],
+  expected: readonly CssNode[],
+  base: string,
+  ampBase: string | undefined,
+): boolean {
+  const actualGroups = selectorGroups(nodes);
+  const expectedGroups = selectorGroups(expected);
+  return (
+    actualGroups.length === expectedGroups.length &&
+    expectedGroups.every((required, i) => {
+      const actual = actualGroups[i].map((node): CssNode => {
+        if (
+          ampBase === base &&
+          (node.type === "NestingSelector" ||
+            (node.type === "PseudoClassSelector" && node.name === "scope" && !node.children))
+        ) {
+          return { type: "ClassSelector", name: base };
+        }
+        return node;
+      });
+      return ownsCompound(actual, required, base, undefined, []);
+    })
+  );
+}
+
+/** Separates compounds and combinators without flattening selector arguments. */
+function selectorGroups(nodes: readonly CssNode[]): CssNode[][] {
+  const groups: CssNode[][] = [];
+  let compound: CssNode[] = [];
+  for (const node of nodes) {
+    if (node.type === "Combinator") {
+      groups.push(compound, [node]);
+      compound = [];
+    } else {
+      compound.push(node);
+    }
+  }
+  groups.push(compound);
+  return groups;
+}
+
 /** Requires every authored root selector unless nesting or a rooted alternative supplies it. */
 function ownsCompound(
   nodes: readonly CssNode[],
@@ -147,21 +188,23 @@ function ownsCompound(
 ): boolean {
   return (
     nodes.some((node) => ownsRoot(node, expected, base, ampBase, modifiers)) ||
-    expected.every((required) =>
-      nodes.some((node) => {
-        if (required.type === "ClassSelector" && node.type === "ClassSelector") {
-          const name = ident.decode(node.name);
-          return (
-            name === ident.decode(required.name) ||
-            (expected.length === 1 && modifiers.includes(name))
-          );
-        }
-        if (required.type === "TypeSelector" && node.type === "TypeSelector") {
-          return ident.decode(node.name) === ident.decode(required.name);
-        }
-        return generate(required) === generate(node);
-      }),
-    )
+    expected
+      .filter((required) => required.type !== "TypeSelector" || required.name !== "*")
+      .every((required) =>
+        nodes.some((node) => {
+          if (required.type === "ClassSelector" && node.type === "ClassSelector") {
+            const name = ident.decode(node.name);
+            return (
+              name === ident.decode(required.name) ||
+              (expected.length === 1 && modifiers.includes(name))
+            );
+          }
+          if (required.type === "TypeSelector" && node.type === "TypeSelector") {
+            return ident.decode(node.name) === ident.decode(required.name);
+          }
+          return generate(required) === generate(node);
+        }),
+      )
   );
 }
 
