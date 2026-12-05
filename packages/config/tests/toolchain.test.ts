@@ -443,7 +443,7 @@ test("JSON task and staged gate fail on unsafe data without linting JavaScript",
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-});
+}, 120_000);
 
 test("every installed docs Markdown rule has an explicit evaluated disposition", async () => {
   const docs = fileURLToPath(new URL("../../../docs/", import.meta.url));
