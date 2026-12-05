@@ -17,9 +17,10 @@ const CSS = `
  */
 .button { color: red; }
 `;
+const tsconfig = fileURLToPath(new URL("../../../docs/tsconfig.typedoc.json", import.meta.url));
 
 test("TypeDoc validates the registered modifier precedence option", async () => {
-  const app = await Application.bootstrap({ plugin: [] });
+  const app = await Application.bootstrap({ plugin: [], tsconfig });
   load(app);
 
   expect(app.options.getValue("cssdocGlobalPrecedence")).toBe("base");
