@@ -38,7 +38,15 @@ remain separate work.
 vp run release
 ```
 
-That runs the gate, including the docs build, then `bumpp` (recursive) which:
+The gate includes the docs build and a fresh coverage run with measured Fallow health reports.
+The structural Fallow gate intentionally runs without coverage. Its CRAP findings are static
+estimates, not measured coverage failures. The later coverage run writes full and production
+reports to `.coverage-reports/fallow-measured.json` and
+`.coverage-reports/fallow-measured-production.json`, and displays the production findings. Some
+functions may still use estimated coverage where the report can't match them. CRAP remains
+advisory; coverage thresholds and the structural health gate remain enforced.
+
+After the gate, `bumpp` (recursive):
 
 1. prompts for the new version and applies it to **every** `package.json`;
 2. synchronizes the Zed extension manifest, Cargo crate and lockfile, and pinned language-server

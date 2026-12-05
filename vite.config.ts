@@ -293,7 +293,7 @@ const config: UserConfig = mergeConfig(
         "fallow:health:measured": {
           cache: false,
           command:
-            "vp run test:coverage && vp run coverage:ratchet && node scripts/check-fallow-health-inputs.mts && vp exec fallow health --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured-production.json",
+            "vp run test:coverage && vp run coverage:ratchet && node scripts/check-fallow-health-inputs.mts && vp exec fallow health --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured-production.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --complexity --no-cache",
         },
         bench: {
           cache: false,
@@ -313,7 +313,7 @@ const config: UserConfig = mergeConfig(
         ready: {
           cache: false,
           command:
-            "vp run build && vp run check && vp run test && vp run check:publish && vp run docs:build",
+            "vp run build && vp run check && vp run test && vp run fallow:health:measured && vp run check:publish && vp run docs:build",
         },
         "docs:dev": { cache: false, command: "vp run @cssdoc/docs#docs:dev" },
         "docs:lint": { cache: false, command: "vp run @cssdoc/docs#lint:markdown" },
