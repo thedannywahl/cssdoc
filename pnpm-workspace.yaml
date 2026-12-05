@@ -71,7 +71,7 @@ catalog:
   postcss-scss: ^4.0.9
   vitest: 5.1.2
   mdast-util-from-markdown: ^2.1.0
-  mdast-util-to-hast: 13.2.1
+  mdast-util-to-hast: 13.2.2
   hast-util-to-html: 9.0.5
   hast-util-sanitize: ^5.0.2
   shiki: ^4.6.0
