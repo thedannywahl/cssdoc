@@ -388,11 +388,10 @@ function conditionResolutionDiagnostic(
     case "unavailable":
       return undefined;
     case "ambiguous":
+      if (resolution.stage === "member") return undefined;
       return grammarDiagnostic(
-        resolution.stage === "member" ? "ambiguous-surface" : "ambiguous-reference",
-        resolution.stage === "member"
-          ? `Documented @${tag.canonicalName} condition matches multiple CSS occurrences.`
-          : `Record "${recordName}" is ambiguous in the CSS index.`,
+        "ambiguous-reference",
+        `Record "${recordName}" is ambiguous in the CSS index.`,
         recordName,
         tag.span,
       );

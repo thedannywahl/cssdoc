@@ -383,8 +383,17 @@ function reviewFrozenExample(source: string, scenario: string): string {
       "@property --tabs-gap — Space between the tabs.\n * @property --tabs-active-color - Foreground colour for the selected tab.",
     ],
     [
-      '@remarks a11y - The list is `role="tablist"`; each `.tab` is `role="tab"` and each `.panel` `role="tabpanel"`.',
-      "@cssstate disabled - Prevents interaction with a tab.",
+      ' * @remarks a11y - The list is `role="tablist"`; each `.tab` is `role="tab"` and each `.panel` `role="tabpanel"`.\n',
+      "",
+    ],
+    [" * @cssstate selected — The active tab (its panel is shown).\n", ""],
+    [
+      "@part .tab — A single tab control.",
+      "@part .tab — A single tab control. `:state(selected)` shows its panel; `:state(disabled)` prevents interaction.",
+    ],
+    [
+      "/* No @cssstate tag: cssdoc picks up `:state(disabled)` as a state straight from the selector. */",
+      "/* Disabled tabs cannot receive interaction. */",
     ],
     [
       "/* No @cssproperty tag: cssdoc still registers this from the @property at-rule, syntax and all. */",

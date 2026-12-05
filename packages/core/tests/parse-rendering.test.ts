@@ -732,7 +732,7 @@ test("condition prose matches equivalent CSS preludes, including named container
   ]);
 });
 
-test("condition prose is withheld for duplicate and indeterminate occurrences", () => {
+test("condition prose survives duplicate occurrences but is withheld for indeterminate identities", () => {
   const [entry] = parseCssDocs(
     `/**\n * @component card\n * @media (width: 40rem) - Wide.\n` +
       ` * @supports (display: grid) - Grid.\n */\n` +
@@ -740,7 +740,37 @@ test("condition prose is withheld for duplicate and indeterminate occurrences", 
       `@supports (display: GRID) { .card {} }`,
   );
 
-  expect(entry.conditions.every((condition) => condition.description === undefined)).toBe(true);
+  expect(entry.conditions.find((condition) => condition.type === "media")?.description).toBe(
+    "Wide.",
+  );
+  expect(
+    entry.conditions.find((condition) => condition.type === "supports")?.description,
+  ).toBeUndefined();
+});
+
+test("shared prose reaches every equivalent media and named-container occurrence", () => {
+  const [entry] = parseCssDocs(`/**
+ * @component card
+ * @media (min-width: 30em) - Wide.
+ * @container panel (width > 20px) - Panel.
+ */
+@media (min-width:30em) { .card {} }
+@media ( min-width : 30em ) { .card--wide {} }
+@container panel (width > 20px) { .card {} }
+@container panel (width > 20px) { .card--wide {} }
+@container other (width > 20px) { .card {} }`);
+
+  expect(
+    entry.conditions
+      .filter((condition) => condition.type === "media")
+      .map((condition) => condition.description),
+  ).toEqual(["Wide.", "Wide."]);
+  expect(
+    entry.conditions.find((condition) => condition.containerName === "panel")?.description,
+  ).toBe("Panel.");
+  expect(
+    entry.conditions.find((condition) => condition.containerName === "other")?.description,
+  ).toBeUndefined();
 });
 
 test("@scope tags add prose to one matching AST occurrence", () => {

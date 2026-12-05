@@ -19,7 +19,7 @@ import Playground020 from "../../.vitepress/theme/Playground020.vue";
 const presets020 = historicalPresets;
 
 test.each([
-  ["next", next, "f8f51c71d7befd54c80513abd89ecbb72984f42802b9e417119424b71a465f1d"],
+  ["next", next, "402ac9418cdc6e8ecb2fdc40ad75096fe16393ff9aa7fd8229a824661fe425be"],
   ["0.20", presets020, "8fa7ee78e856f49a323245a7aae6d9e9b0d183c0f85205bbf0737a831b7582b8"],
 ])("%s presets preserve their complete example bytes", (_version, presets, hash) => {
   expect(createHash("sha256").update(JSON.stringify(presets)).digest("hex")).toBe(hash);

@@ -300,6 +300,18 @@ function partNameForMerge(part: string, selector: string | undefined, acc: Colle
   return acc.parts.has(part) ? part : selectorPartName(selector);
 }
 
+/** A shared derived name doesn't identify distinct attribute selector surfaces. */
+function matchingPart(
+  candidate: CssPart | undefined,
+  selector: string | undefined,
+): CssPart | undefined {
+  if (!candidate || !selector) return candidate;
+  return matchSelectorSubject(candidate.selector ?? `.${candidate.name}`, [selector], "part") ===
+    "found"
+    ? candidate
+    : undefined;
+}
+
 /** Merge one authored part's prose and selector with any AST-derived part record. */
 function mergePartDescription(
   part: string,
@@ -310,7 +322,7 @@ function mergePartDescription(
   matchSurface: SelectorSubjectMatcher,
 ): void {
   const derivedName = partNameForMerge(part, selector, acc);
-  const existing = acc.parts.get(derivedName);
+  const existing = matchingPart(acc.parts.get(derivedName), selector);
   if (derivedName !== part && acc.parts.has(part)) return;
   const subject = selector ?? `.${part}`;
   const existingSelector = existing ? (existing.selector ?? `.${existing.name}`) : undefined;
@@ -397,18 +409,29 @@ function authoredStateIdentity(rawState: string): Pick<CssState, "name" | "kind"
   };
 }
 
+/** CSS evidence on a descendant must not become a root state through authored prose. */
+function authoredStateIsDescendant(rawState: string, acc: Collected): boolean {
+  const subject =
+    rawState.startsWith(":") || rawState.startsWith(".") || rawState.startsWith("[")
+      ? rawState
+      : `:state(${rawState})`;
+  return (
+    matchSelectorSubject(subject, acc.selectors, "state") === "found" &&
+    matchSelectorSubject(subject, acc.rootSelectors, "state") !== "found"
+  );
+}
+
 /** Merges authored state descriptions with selector-derived states. */
 export function mergeStateDescriptions(doc: ParsedDoc, acc: Collected): void {
   for (const [rawState, description] of doc.cssStates) {
     const identity = authoredStateIdentity(rawState);
+    if (authoredStateIsDescendant(rawState, acc)) continue;
     const existing = acc.states.get(identity.name);
     if (existing) existing.description = description || existing.description;
     else {
       acc.states.set(identity.name, {
-        name: identity.name,
-        kind: identity.kind,
+        ...identity,
         description: description || undefined,
-        ...(identity.selector ? { selector: identity.selector } : {}),
       });
     }
   }
@@ -455,8 +478,9 @@ export function mergePropertyDescriptions(doc: ParsedDoc, acc: Collected): void 
 /** Merges authored prose into matching condition entries. */
 export function mergeConditionDescriptions(doc: ParsedDoc, acc: Collected): void {
   for (const cond of doc.conditions) {
-    const existing = matchingCondition(cond, acc.conditionOccurrences);
-    if (existing) existing.description = cond.description || existing.description;
+    for (const existing of matchingConditions(cond, acc.conditionOccurrences)) {
+      existing.description = cond.description || existing.description;
+    }
   }
 }
 
@@ -469,21 +493,21 @@ function conditionKey(condition: CssCondition) {
 }
 
 /** Resolves a condition only when all relevant occurrences have an unambiguous identity. */
-function matchingCondition(
+function matchingConditions(
   authored: CssCondition,
   occurrences: readonly CssCondition[],
-): CssCondition | undefined {
+): CssCondition[] {
   const key = conditionKey(authored);
-  if (key.status !== "valid") return undefined;
+  if (key.status !== "valid") return [];
   const matches: CssCondition[] = [];
   for (const condition of occurrences) {
     if (condition.type !== authored.type) continue;
     const candidate = conditionKey(condition);
-    if (candidate.status !== "valid") return undefined;
+    if (candidate.status !== "valid") return [];
     if (candidate.key === key.key) matches.push(condition);
-    else if (indeterminatePreludeKeys(candidate, key, authored.type)) return undefined;
+    else if (indeterminatePreludeKeys(candidate, key, authored.type)) return [];
   }
-  return matches.length === 1 ? matches[0] : undefined;
+  return matches;
 }
 
 /** Merges scope-tag prose only when its subject identifies one AST-derived occurrence. */

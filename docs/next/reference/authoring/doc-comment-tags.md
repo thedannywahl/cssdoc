@@ -184,6 +184,21 @@ subjects with no match are reported separately. `@container`, `@supports`, and
 CSS surface reports `surface-not-found`, while an AST-derived surface without authored prose reports
 `undocumented-surface`.
 
+Repeated CSS-equivalent condition occurrences share their authored description. Indeterminate
+condition identities still leave prose unattached; named containers remain distinct.
+
+States and pseudo-elements belong to the selected root compound, including type-selector roots and
+root-preserving nesting. A descendant's `:disabled` or `::before` doesn't become a root surface.
+Relational arguments such as `:has(button:checked)` don't declare root states either.
+Distinct attribute part selectors can use `{@as name}` to avoid a shared derived attribute name;
+their prose attaches by selector, not by that shared name.
+
+An explicitly `@global` utility using a chained modifier convention with a nonempty prefix
+(such as `rscss`) also owns standalone prefixed class compounds within its record. Repeated
+classes used to increase specificity count once. Descendant selectors, nested rules, and
+foreign scopes don't acquire this standalone ownership, and bare or attribute conventions
+don't infer it.
+
 Property metadata uses `{@syntax "<length>"}`, `{@inherits false}`, and `{@initial 0px}` before
 the divider. CSS `@property` descriptors anywhere in the stylesheet take precedence when they
 disagree with authored metadata. A bare `{@inherits}` means `true`.

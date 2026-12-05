@@ -3,13 +3,11 @@
  * @remarks a11y - Only the selected tab is in the tab order. The list is `role="tablist"`; each `.tab` is `role="tab"` and each `.panel` `role="tabpanel"`.
  * @since 1.2.0
  * @part .list — The tablist row.
- * @part .tab — A single tab control.
+ * @part .tab — A single tab control. `:state(selected)` shows its panel; `:state(disabled)` prevents interaction.
  * @part .panel — The content panel for the selected tab.
  * @slot label — A tab's visible label.
  * @property --tabs-gap — Space between the tabs.
  * @property --tabs-active-color - Foreground colour for the selected tab.
- * @cssstate selected — The active tab (its panel is shown).
- * @cssstate disabled - Prevents interaction with a tab.
  * @example -
  * ```html
  * <div class="tabs">
@@ -64,7 +62,7 @@
     font-weight: 700;
     color: var(--tabs-active-color);
   }
-  /* No @cssstate tag: cssdoc picks up `:state(disabled)` as a state straight from the selector. */
+  /* Disabled tabs cannot receive interaction. */
   :scope .tab:state(disabled) {
     opacity: 0.4;
   }
