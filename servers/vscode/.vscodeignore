@@ -5,7 +5,7 @@ icon-dark.png
 src/**
 scripts/**
 tests/**
-tsconfig.json
+tsconfig*.json
 vite.config.ts
 **/*.ts
 **/*.map

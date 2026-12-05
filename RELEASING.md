@@ -199,8 +199,8 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
   PATs. Verify both exchanges on an authorized stable release, then remove the obsolete `VSCE_PAT`
   and `OVSX_PAT` repository secrets.
 - **VS Code types** — `servers/vscode/package.json` pins `@types/vscode` explicitly because `vsce`
-  can't parse `catalog:`. `vscode-types-minimum` must match `engines.vscode`; the extension
-  type-checks against both the latest pinned types and this minimum supported version.
+  can't parse `catalog:` or accept types newer than `engines.vscode`. Keep that pin aligned with the
+  engine. `vscode-types-latest` is an additional type-check against newer API declarations.
 - **Zed registry updates** — merge the initial submission in `zed-industries/extensions` first. Add
   a `ZED_REGISTRY_TOKEN` repo secret for a GitHub account that can push to `thedannywahl/extensions`
   and open and edit pull requests against `zed-industries/extensions` (a classic PAT with

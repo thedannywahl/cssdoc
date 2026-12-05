@@ -874,8 +874,8 @@
         "ignoreDependencies": ["postcss-html", "postcss-styled-syntax"],
       },
       "servers/vscode": {
-        // The build uses createRequire; the minimum API types are resolved via tsconfig paths.
-        "ignoreDependencies": ["css-tree", "vscode-types-minimum"],
+        // The build uses createRequire; newer API types are resolved via tsconfig paths.
+        "ignoreDependencies": ["css-tree", "vscode-types-latest"],
       },
     },
   },
