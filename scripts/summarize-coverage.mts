@@ -3,6 +3,8 @@ import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { arch, platform, release } from "node:os";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
+import { readPackageVersion } from "./package-version.mts";
+
 /** Supported coverage dimensions. */
 type MetricName = "statements" | "branches" | "functions" | "lines";
 /** Covered and total counts for one coverage dimension. */
@@ -101,20 +103,6 @@ function parseCoverageSummary(value: unknown, file: string): CoverageSummary {
     throw new Error(`Coverage report has no source files: ${file}`);
   }
   return parsedSummary;
-}
-
-/**
- * Read a package version from its JSON manifest.
- *
- * @param file - Package manifest path.
- * @returns The manifest's version string.
- */
-function readPackageVersion(file: string): string {
-  const manifest: unknown = JSON.parse(readFileSync(file, "utf8"));
-  if (!isRecord(manifest) || typeof manifest.version !== "string") {
-    throw new Error(`Package manifest is missing a version: ${file}`);
-  }
-  return manifest.version;
 }
 
 /**

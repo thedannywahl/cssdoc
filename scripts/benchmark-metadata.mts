@@ -12,20 +12,7 @@ import {
   BENCHMARK_WORKLOADS,
 } from "../benchmarks/workloads.mts";
 import { readBenchmarkResults, toBencherMetrics } from "./benchmark-results.mts";
-
-/** Narrows JSON objects without trusting `JSON.parse`'s return type. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Reads and validates the package version from a package manifest. */
-function readPackageVersion(path: string): string {
-  const manifest: unknown = JSON.parse(readFileSync(path, "utf8"));
-  if (!isRecord(manifest) || typeof manifest.version !== "string") {
-    throw new TypeError(`Invalid package manifest: ${path}.`);
-  }
-  return manifest.version;
-}
+import { readPackageVersion } from "./package-version.mts";
 
 /* oxlint-disable node/no-process-env -- The benchmark task supplies the isolated run directory. */
 if (!process.env.CSSDOC_BENCH_REPORT_DIR) throw new Error("Missing CSSDOC_BENCH_REPORT_DIR.");
