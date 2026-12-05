@@ -263,7 +263,7 @@ const config: UserConfig = mergeConfig(
         "check:fallow:health": {
           cache: false,
           command:
-            "node scripts/check-fallow-health-inputs.mts && vp exec fallow health --complexity --min-score 85 --min-severity moderate --no-cache",
+            'node scripts/check-fallow-health-inputs.mts && echo "Graph-only CRAP scores are estimates; run vp run fallow:health:report for details." && vp exec fallow health --complexity --min-score 85 --min-severity moderate --summary --no-cache',
         },
         "check:fallow": {
           cache: false,

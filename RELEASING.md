@@ -39,8 +39,9 @@ vp run release
 ```
 
 The gate includes the docs build and a fresh coverage run with measured Fallow health reports.
-The structural Fallow gate intentionally runs without coverage. Its CRAP findings are static
-estimates, not measured coverage failures. The later coverage run writes full and production
+The structural Fallow gate intentionally runs without coverage. Its summary includes static CRAP
+estimates, not measured coverage failures; `vp run fallow:health:report` shows their details. The
+later coverage run writes full and production
 reports to `.coverage-reports/fallow-measured.json` and
 `.coverage-reports/fallow-measured-production.json`, and displays the production findings. Some
 functions may still use estimated coverage where the report can't match them. CRAP remains

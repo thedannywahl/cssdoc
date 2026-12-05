@@ -100,7 +100,7 @@ function health(dir, gated) {
       "--quiet",
       "--no-cache",
       ...(gated
-        ? ["--complexity", "--min-score", "85", "--min-severity", "moderate"]
+        ? ["--complexity", "--min-score", "85", "--min-severity", "moderate", "--summary"]
         : ["--report-only"]),
     ],
     { cwd: dir, env, encoding: "utf8" },
