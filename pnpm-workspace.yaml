@@ -99,7 +99,7 @@ catalogs:
     eslint-plugin-tsdoc-require-2: ^1.2.7
     fallow: 3.50.0
     fallow-similar-code: 3.50.0
-    fallow-type-aware: 3.50.0
+    fallow-type-aware: 3.52.0
     happy-dom: ^21.0.4
     oxc-parser: ^0.160.0
     picomatch: 4.0.7
