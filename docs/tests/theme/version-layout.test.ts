@@ -21,12 +21,16 @@ test("uses the registry's preview identity rather than version labels", () => {
   expect(versionBannerKind("index.md", versioning, "preview")).toBe("current");
 });
 
-test("points every current page at the preview while one is active", () => {
+test("announces the preview only on current home pages", () => {
   expect(versionBannerKind("stable/index.md", versioning, "preview", true)).toBe("current-preview");
   expect(versionBannerKind("index.md", versioning, "preview", true)).toBe("current-preview");
-  expect(versionBannerKind("stable/guide/introduction.md", versioning, "preview", true)).toBe(
+  expect(versionBannerKind("de/stable/index.md", versioning, "preview", true)).toBe(
     "current-preview",
   );
+  expect(versionBannerKind("stable/guide/introduction.md", versioning, "preview", true)).toBe(
+    "current",
+  );
+  expect(versionBannerKind("guide/index.md", versioning, "preview", true)).toBe("current");
   expect(versionBannerKind("stable/guide/introduction.md", versioning, undefined, true)).toBe(
     "current",
   );

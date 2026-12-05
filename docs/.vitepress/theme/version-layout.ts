@@ -8,10 +8,10 @@ export function versionBannerKind(
   nextVersion: string | undefined,
   previewBannerEnabled = false,
 ): "next" | "archive" | "current-preview" | "current" {
-  const { version } = splitRoute(relativePath, versioning);
+  const { version, page } = splitRoute(relativePath, versioning);
   if (version && version !== versioning.latestVersion) {
     return version === nextVersion ? "next" : "archive";
   }
-  if (previewBannerEnabled && nextVersion !== undefined) return "current-preview";
+  if (page === "" && previewBannerEnabled && nextVersion !== undefined) return "current-preview";
   return "current";
 }
