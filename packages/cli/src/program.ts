@@ -20,7 +20,12 @@ import {
 import { Command as CommanderCommand } from "commander";
 
 import packageMetadata from "../package.json" with { type: "json" };
-import { runLint, type LintCliOptions, type LintCliResult } from "./index.ts";
+import {
+  CssDocProjectLoadError,
+  runLint,
+  type LintCliOptions,
+  type LintCliResult,
+} from "./index.ts";
 
 const { version } = packageMetadata;
 /** Matches signed integer input for the warning-count option. */
@@ -169,6 +174,16 @@ function presentInteractive(result: LintCliResult, prompts: PromptAdapter): void
   );
 }
 
+/** Formats expected configuration and project failures without printing their stacks. */
+function lintFailureMessage(
+  error: CssDocConfigError | CssDocProjectLoadError,
+  format: LintCliOptions["format"],
+): string {
+  if (format !== "json") return error.message;
+  const code = error instanceof CssDocConfigError ? "invalid-config" : "project-load-failed";
+  return JSON.stringify({ code, message: error.message });
+}
+
 /** Runs lint and selects terminal or machine-readable output. */
 function runLintAction(
   runtime: CliRuntime,
@@ -179,12 +194,10 @@ function runLintAction(
   try {
     result = runtime.lint({ globs, ...options });
   } catch (error) {
-    if (!(error instanceof CssDocConfigError)) throw error;
-    const message =
-      options.format === "json"
-        ? JSON.stringify({ code: "invalid-config", message: error.message })
-        : error.message;
-    writeLine((line) => runtime.writeErr(line), message);
+    if (!(error instanceof CssDocConfigError) && !(error instanceof CssDocProjectLoadError)) {
+      throw error;
+    }
+    writeLine((line) => runtime.writeErr(line), lintFailureMessage(error, options.format));
     runtime.setExitCode(1);
     return false;
   }

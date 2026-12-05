@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import * as cssdocConfig from "@cssdoc/config";
 import { Application, ProjectReflection, RendererEvent, ValidatingFileRegistry } from "typedoc";
@@ -8,10 +9,12 @@ import { expect, test, vi } from "vite-plus/test";
 
 import { load } from "../src/index.ts";
 
+const tsconfig = fileURLToPath(new URL("../../../docs/tsconfig.typedoc.json", import.meta.url));
+
 test("the render event emits configured CSS pages and sidebar entries", async () => {
   const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-plugin-"));
   try {
-    const app = await Application.bootstrap({ plugin: [] });
+    const app = await Application.bootstrap({ plugin: [], tsconfig });
     load(app);
     const event = new RendererEvent(
       out,
@@ -55,7 +58,7 @@ test("the render event emits configured CSS pages and sidebar entries", async ()
 test("the render event reports incomplete project sources without writing pages", async () => {
   const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-source-"));
   try {
-    const app = await Application.bootstrap({ plugin: [] });
+    const app = await Application.bootstrap({ plugin: [], tsconfig });
     load(app);
     const error = vi.spyOn(app.logger, "error").mockReturnValue(undefined);
     const config = join(out, "cssdoc.json");
@@ -78,7 +81,7 @@ test("the render event forwards an explicitly set global precedence to the proje
   const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-precedence-"));
   const loadProject = vi.spyOn(cssdocConfig, "loadProject");
   try {
-    const app = await Application.bootstrap({ plugin: [] });
+    const app = await Application.bootstrap({ plugin: [], tsconfig });
     load(app);
     const configPath = join(out, "cssdoc.json");
     writeFileSync(configPath, '{"configVersion": 1}');
@@ -108,7 +111,7 @@ test("the render event forwards an explicitly set global precedence to the proje
 test("the render event reports an invalid config instead of emitting pages", async () => {
   const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-config-"));
   try {
-    const app = await Application.bootstrap({ plugin: [] });
+    const app = await Application.bootstrap({ plugin: [], tsconfig });
     load(app);
     const error = vi.spyOn(app.logger, "error").mockReturnValue(undefined);
     const css = join(out, "input.css");
@@ -139,7 +142,7 @@ test("the render event reports an invalid config instead of emitting pages", asy
 test("the render event accepts configured custom remark sections", async () => {
   const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-remarks-"));
   try {
-    const app = await Application.bootstrap({ plugin: [] });
+    const app = await Application.bootstrap({ plugin: [], tsconfig });
     load(app);
     const css = join(out, "input.css");
     const config = join(out, "cssdoc.json");

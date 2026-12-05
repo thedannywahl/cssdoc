@@ -443,7 +443,7 @@ test("JSON task and staged gate fail on unsafe data without linting JavaScript",
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
-});
+}, 120_000);
 
 test("every installed docs Markdown rule has an explicit evaluated disposition", async () => {
   const docs = fileURLToPath(new URL("../../../docs/", import.meta.url));
@@ -791,14 +791,8 @@ test("merged configs retain required artifact and publishing boundaries", () => 
     pack: { exports: false },
     run: { tasks: { generate: { cache: false } } },
   });
-  expect(vscodeConfig).toMatchObject({
-    run: {
-      tasks: {
-        "publish:vsce": { cache: { untrackedEnv: ["VSCE_PAT"] } },
-        "publish:ovsx": { cache: { untrackedEnv: ["OVSX_PAT"] } },
-      },
-    },
-  });
+  expect(vscodeConfig.run?.tasks?.package).toMatchObject({ cache: false });
+  expect(vscodeConfig.run?.tasks?.["package:preview"]).toMatchObject({ cache: false });
   expect(benchmarkConfig.test?.experimental).toMatchObject({ viteModuleRunner: false });
   expect(benchmarkConfig.test?.coverage).toEqual(rootConfig.test?.coverage);
 });

@@ -1,3 +1,6 @@
+import { splitAstPartArg } from "@cssdoc/core";
+import type { CssDocConfiguration } from "@cssdoc/core/lite";
+import { matchSelectorSubject } from "@cssdoc/core/selectors";
 import { createIndex, type AuthoredDocTag } from "@cssdoc/index";
 import { applyDirectives, lintModel } from "@cssdoc/providers";
 
@@ -37,10 +40,11 @@ import {
   authoredDocTags,
   collectAuthoredTagMigrations,
   sourceRangeForSpan,
+  inspectUnindexedLegacyTags,
   sourceLineBounds,
   singleLineTagRemovalEdit,
   LEGACY_REMARK_TAGS,
-  RECORD_TAG_NAME_SET,
+  isRecordTag,
   type SourceMigrationEdit,
   type SourceMigrationIssue,
   type SourceSyntaxInspection,
@@ -51,6 +55,7 @@ export const projectSourceMigration: typeof migrateCssDocDirectivesText = (sourc
   const result = migrateCssDocDirectivesText(source, options);
   const previous = options.previousFile;
   return previous &&
+    options.configurationError === undefined &&
     sha256(source) === previous.beforeSha256 &&
     sha256(result.content) === previous.afterSha256
     ? migrationResult(result.content, options.sourceVersion, previous)
@@ -266,6 +271,7 @@ function migrateLegacySummary(
   record: ReturnType<typeof createIndex>["records"][number],
   tag: AuthoredDocTag,
   range: CssDocConfigMigrationRange,
+  configuration?: CssDocConfiguration,
 ) {
   const summary = legacySummaryText(source, tag, range);
   if (!isSingleLineSummary(summary)) {
@@ -281,7 +287,7 @@ function migrateLegacySummary(
     );
   }
   const recordTag = (record.authoredDocTags ?? []).find((candidate) =>
-    RECORD_TAG_NAME_SET.has(candidate.name.toLowerCase()),
+    isRecordTag(candidate.name, configuration),
   );
   const insertion =
     recordTag === undefined
@@ -305,6 +311,7 @@ function migrateLegacySummary(
 function inspectLegacySummary(
   source: string,
   record: ReturnType<typeof createIndex>["records"][number],
+  configuration?: CssDocConfiguration,
 ): {
   edits: SourceMigrationEdit[];
   issue?: SourceMigrationIssue;
@@ -316,18 +323,23 @@ function inspectLegacySummary(
   if (tag === undefined || range === undefined) return { edits: [] };
   const duplicateReason = duplicateSummaryReason(tags);
   return duplicateReason === undefined
-    ? migrateLegacySummary(source, record, tag, range)
+    ? migrateLegacySummary(source, record, tag, range, configuration)
     : summaryMigrationFailure(range, duplicateReason);
 }
 
 /** Collects record-level edits, issues, and source ranges in document order. */
 function collectRecordMigrations(
   index: ReturnType<typeof createIndex>,
-  inspect: (record: ReturnType<typeof createIndex>["records"][number]) => {
+  inspect: (
+    source: string,
+    record: ReturnType<typeof createIndex>["records"][number],
+    configuration?: CssDocConfiguration,
+  ) => {
     edits: SourceMigrationEdit[];
     issue?: SourceMigrationIssue;
     range?: CssDocConfigMigrationRange;
   },
+  context: { source: string; configuration: CssDocConfiguration | undefined },
 ): {
   edits: SourceMigrationEdit[];
   issues: SourceMigrationIssue[];
@@ -337,7 +349,7 @@ function collectRecordMigrations(
   const issues: SourceMigrationIssue[] = [];
   const ranges: CssDocConfigMigrationRange[] = [];
   for (const record of index.records) {
-    const result = inspect(record);
+    const result = inspect(context.source, record, context.configuration);
     edits.push(...result.edits);
     if (result.issue !== undefined) issues.push(result.issue);
     if (result.range !== undefined) ranges.push(result.range);
@@ -440,9 +452,10 @@ function recordVisibilityMarkerEdit(
   source: string,
   record: ReturnType<typeof createIndex>["records"][number],
   visibility: "public" | "internal",
+  configuration?: CssDocConfiguration,
 ): { edit?: SourceMigrationEdit; issue?: { code: SourceMigrationIssue["code"]; reason: string } } {
   const recordTag = (record.authoredDocTags ?? []).find((candidate) =>
-    RECORD_TAG_NAME_SET.has(candidate.name.toLowerCase()),
+    isRecordTag(candidate.name, configuration),
   );
   if (recordTag === undefined) {
     return {
@@ -474,6 +487,7 @@ function recordVisibilityMarkerEdit(
 function inspectVisibilityRecord(
   source: string,
   record: ReturnType<typeof createIndex>["records"][number],
+  configuration?: CssDocConfiguration,
 ): {
   edits: SourceMigrationEdit[];
   issue?: SourceMigrationIssue;
@@ -494,7 +508,7 @@ function inspectVisibilityRecord(
   });
   const validation = validateVisibilityTags(tags);
   if ("code" in validation) return fail(validation.code, validation.reason);
-  const marker = recordVisibilityMarkerEdit(source, record, validation.visibility);
+  const marker = recordVisibilityMarkerEdit(source, record, validation.visibility, configuration);
   const removal = visibilityLineEdit(source, tag, range);
   const reason = marker.issue?.reason ?? removal.reason;
   if (reason !== undefined) {
@@ -535,7 +549,7 @@ function inspectMissingProseDividers(
 }
 
 /** Reports legacy modifier annotations that no longer contribute to the resolved CSS surface. */
-function inspectUnbackedLegacyModifiers(
+function inspectUnbackedLegacySurfaces(
   source: string,
   index: ReturnType<typeof createIndex>,
 ): SourceMigrationIssue[] {
@@ -562,16 +576,16 @@ function inspectUnbackedLegacyModifiers(
 }
 
 /** Inspects parseable source grammar for safe edits and author-review issues. */
-function inspectParsedLegacyTagSyntax(source: string): SourceSyntaxInspection {
-  const index = createIndex(source);
+function inspectParsedLegacyTagSyntax(
+  source: string,
+  configuration?: CssDocConfiguration,
+): SourceSyntaxInspection {
+  const index = createIndex(source, { configuration });
   const ambiguous = inspectAmbiguousRemarks(source, index);
   const safeTags = inspectSafeLegacyProseTags(source, index);
-  const summaries = collectRecordMigrations(index, (record) =>
-    inspectLegacySummary(source, record),
-  );
-  const visibility = collectRecordMigrations(index, (record) =>
-    inspectVisibilityRecord(source, record),
-  );
+  const context = { source, configuration };
+  const summaries = collectRecordMigrations(index, inspectLegacySummary, context);
+  const visibility = collectRecordMigrations(index, inspectVisibilityRecord, context);
   const members = inspectLegacyMembers(source, index);
   const names = inspectLegacyNames(source, index);
   const structureRestrictions = inspectLegacyStructureRestrictions(source, index);
@@ -599,7 +613,8 @@ function inspectParsedLegacyTagSyntax(source: string): SourceSyntaxInspection {
       ...ambiguous.issues,
       ...inspectLegacyUnsupportedTags(source, index),
       ...inspectLegacyModifierMetadata(source, index),
-      ...inspectUnbackedLegacyModifiers(source, index),
+      ...inspectUnbackedLegacySurfaces(source, index),
+      ...inspectUnindexedLegacyTags(source, index, configuration),
       ...summaries.issues,
       ...visibility.issues,
       ...members.issues,
@@ -622,9 +637,12 @@ function inspectParsedLegacyTagSyntax(source: string): SourceSyntaxInspection {
 }
 
 /** Reports source grammar that the 1.0 parser cannot safely migrate automatically. */
-function inspectLegacyTagSyntax(source: string): SourceSyntaxInspection {
+function inspectLegacyTagSyntax(
+  source: string,
+  configuration?: CssDocConfiguration,
+): SourceSyntaxInspection {
   try {
-    return inspectParsedLegacyTagSyntax(source);
+    return inspectParsedLegacyTagSyntax(source, configuration);
   } catch (error) {
     if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
     return unparseableLegacyTagSyntax(source);
@@ -648,8 +666,12 @@ function unparseableLegacyTagSyntax(source: string): SourceSyntaxInspection {
 }
 
 /** Reports source-local diagnostics without assuming project reference completeness. */
-function migratedGrammarIssues(source: string, path: string): CssDocConfigMigrationIssue[] {
-  const index = createIndex(source);
+function migratedGrammarIssues(
+  source: string,
+  path: string,
+  configuration?: CssDocConfiguration,
+): CssDocConfigMigrationIssue[] {
+  const index = createIndex(source, { configuration });
   const grammarErrors = new Set([
     "malformed-tag-header",
     "missing-prose-divider",
@@ -657,21 +679,57 @@ function migratedGrammarIssues(source: string, path: string): CssDocConfigMigrat
     "duplicate-singleton-metadata",
     "invalid-surface-subject",
   ]);
-  return applyDirectives(lintModel(index), source).flatMap((diagnostic) => {
-    if (!grammarErrors.has(diagnostic.rule)) return [];
-    const range = diagnostic.span && sourceRangeForSpan(source, diagnostic.span);
-    if (range === undefined) {
-      throw new Error(`Cannot map migrated diagnostic ${diagnostic.rule} in ${path}.`);
-    }
-    return [
-      migrationIssue(
-        path,
-        "unsupported-legacy-syntax",
-        `The migrated source fails the 1.0 ${diagnostic.rule} rule: ${diagnostic.message}`,
-        range,
-      ),
-    ];
-  });
+  return [
+    ...migratedPartIssues(source, path, index, configuration),
+    ...applyDirectives(lintModel(index), source).flatMap((diagnostic) => {
+      if (!grammarErrors.has(diagnostic.rule)) return [];
+      const range = diagnostic.span && sourceRangeForSpan(source, diagnostic.span);
+      if (range === undefined) {
+        throw new Error(`Cannot map migrated diagnostic ${diagnostic.rule} in ${path}.`);
+      }
+      return [
+        migrationIssue(
+          path,
+          "unsupported-legacy-syntax",
+          `The migrated source fails the 1.0 ${diagnostic.rule} rule: ${diagnostic.message}`,
+          range,
+        ),
+      ];
+    }),
+  ];
+}
+
+/** Verifies part annotations against the final model after safe legacy alias rewrites. */
+function migratedPartIssues(
+  source: string,
+  path: string,
+  index: ReturnType<typeof createIndex>,
+  configuration?: CssDocConfiguration,
+): CssDocConfigMigrationIssue[] {
+  return index.records.flatMap((record) =>
+    (record.authoredDocTags ?? []).flatMap((tag) => {
+      if (tag.canonicalName !== "part" || !tag.enabled || !tag.hasDivider || !tag.span) return [];
+      const { selector } = splitAstPartArg(tag.argument, configuration);
+      if (
+        record.entry.parts.some(
+          (part) =>
+            matchSelectorSubject(selector, [part.selector ?? `.${part.name}`], "part") === "found",
+        )
+      ) {
+        return [];
+      }
+      const range = sourceRangeForSpan(source, tag.span);
+      if (!range) throw new Error(`Cannot map migrated part annotation in ${path}.`);
+      return [
+        migrationIssue(
+          path,
+          "unsupported-legacy-syntax",
+          `This part annotation has no unique matching CSS surface in 1.0 and its prose is unattached. Review ${JSON.stringify(selector)} and the published output.`,
+          range,
+        ),
+      ];
+    }),
+  );
 }
 
 /** Migrates safe source edits and reports legacy grammar requiring author review. */
@@ -680,7 +738,8 @@ export function migrateCssDocDirectivesText(
   options: CssDocDirectiveMigrationOptions,
 ): CssDocConfigMigrationResult {
   assertCssDocConfigSourceVersion(options.sourceVersion);
-  const previous = priorMigrationResult(source, options);
+  const previous =
+    options.configurationError === undefined ? priorMigrationResult(source, options) : undefined;
   if (previous !== undefined) return previous;
   try {
     return migrateSourceText(source, options);
@@ -700,14 +759,26 @@ function migrateSourceText(
 ): CssDocConfigMigrationResult {
   const { path, sourceVersion } = options;
   const beforeSha256 = sha256(source);
-  const pre020 = sourceVersion === "0.20.x" ? { edits: [], issues: [] } : inspectPre020Tags(source);
+  if (options.configurationError !== undefined) {
+    return migrationOutcome(source, source, path, sourceVersion, beforeSha256, [
+      migrationIssue(
+        path,
+        "unsupported-config-setting",
+        `Cannot load source migration configuration: ${options.configurationError}`,
+      ),
+    ]);
+  }
+  const pre020 =
+    sourceVersion === "0.20.x"
+      ? { edits: [], issues: [] }
+      : inspectPre020Tags(source, options.configuration);
   const initial = applySourceMigration(source, pre020.edits, pre020.issues, path);
   const initialIssues = initial.issues.map((issue) => {
     if (!issue.range) throw new Error(`Missing legacy migration issue range in ${path}.`);
     return { code: issue.code, reason: issue.reason, ...issue.range };
   });
   const { edits: directiveEdits, issues: directiveIssues } = inspectDirectiveRules(initial.content);
-  const syntax = inspectLegacyTagSyntax(initial.content);
+  const syntax = inspectLegacyTagSyntax(initial.content, options.configuration);
   const migrated = applySourceMigration(
     initial.content,
     [...directiveEdits, ...syntax.edits],
@@ -720,7 +791,7 @@ function migrateSourceText(
     path,
   );
   const issues = syntax.parseable
-    ? [...migrated.issues, ...migratedGrammarIssues(migrated.content, path)]
+    ? [...migrated.issues, ...migratedGrammarIssues(migrated.content, path, options.configuration)]
     : migrated.issues;
   return migrationOutcome(source, migrated.content, path, sourceVersion, beforeSha256, issues);
 }

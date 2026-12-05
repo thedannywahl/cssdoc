@@ -64,6 +64,15 @@ function writeReport(directory, workloads, changes = {}) {
   );
 }
 
+test("rejects a package manifest without a version", () => {
+  const { dir } = fixture();
+  writeFileSync(join(dir, "node_modules/vite-plus/package.json"), "{}");
+  const result = runMetadata(dir);
+
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain("Invalid package manifest:");
+});
+
 test("rejects missing and unexpected benchmark workloads", () => {
   const { dir, reports } = fixture();
   writeReport(reports, ["unexpected"]);

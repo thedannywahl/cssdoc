@@ -25,8 +25,8 @@ providers.
 
 ### Public entry points
 
-All npm packages in these docs target Node.js 26 or later and 1.0.0-beta.1. Install matching
-versions. @beta and @next are moving prerelease channels, not immutable version pins.
+These docs describe cssdoc 1.0, which requires Node.js 26 or later. Install packages from `@next`
+and keep their installed versions aligned. `@next` is a moving channel, not an immutable version pin.
 
 | Entry                          | Use                                                                         |
 | ------------------------------ | --------------------------------------------------------------------------- |

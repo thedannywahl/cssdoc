@@ -4,9 +4,8 @@
  * @remarks - Roving-tabindex keyboard nav; one panel visible at a time.
  * @modifier tabs--quiet — Lower-emphasis controls.
  * @part .list — Holds the tab buttons.
- * @part .tab — A single tab.
+ * @part .tab — A single tab. `[data-state="selected"]` marks the active tab.
  * @part .panel — Displays the active tab's content.
- * @cssstate [data-state="selected"] — The active tab.
  * @structure
  * .tabs {
  *   .list {

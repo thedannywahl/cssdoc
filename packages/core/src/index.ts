@@ -55,6 +55,7 @@
 export * from "./lite.ts";
 export { parseDocComment } from "./full-grammar.ts";
 export { isStandalonePartUnion, selectorPartClassNames, splitAstPartArg } from "./part-identity.ts";
+export { rootCompound } from "./parse/scope.ts";
 export {
   containsStyleRule,
   isCssDocComment,

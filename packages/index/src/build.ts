@@ -7,6 +7,10 @@ import {
   parseDocComment,
   recordNameOf,
   readCssPropertyDescriptors,
+  rootCompound,
+  ampStaysAtScope,
+  scopeMatchesBase,
+  scopePreludeBase,
   segmentCssDocRecords,
   type CssDocEntry,
 } from "@cssdoc/core";
@@ -52,6 +56,8 @@ const RESET_VALUE = /\b(?:unset|initial|inherit|revert|revert-layer)\b/u;
 
 /** Holds mutable source facts collected for one record. */
 interface Build extends RecordInfo {
+  rootSelector?: string;
+  ownScopeEligible: boolean;
   selectorSources: string[];
   cssPropertyRegistrations: NonNullable<RecordInfo["cssPropertyRegistrations"]>;
   scopeOccurrences: ScopeOccurrence[];
@@ -61,7 +67,13 @@ interface Build extends RecordInfo {
 }
 
 /** Collects selector-derived member spans and record selector text. */
-function scanSelector(node: Rule, build: Build, base: string, matcher: ModifierMatcher): void {
+function scanSelector(
+  node: Rule,
+  build: Build,
+  base: string,
+  matcher: ModifierMatcher,
+  ampBase?: string,
+): void {
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const customState = new RegExp(
     CSSDOC_CUSTOM_STATE_SELECTOR,
@@ -86,13 +98,43 @@ function scanSelector(node: Rule, build: Build, base: string, matcher: ModifierM
   build.selectorSources.push(node.selector);
   if (`.${stripDot(node.selector.trim())}` === base) build.ruleSpan ??= spanOf(node);
   for (const selector of node.selectors) {
-    scanSelectorMembers(selector, baseNoDot, matcher, set, {
-      customState,
-      attributeState,
-      pseudo,
-      shadowPart,
-    });
+    scanSelectorMembers(
+      selector,
+      baseNoDot,
+      matcher,
+      set,
+      {
+        customState,
+        attributeState,
+        pseudo,
+        shadowPart,
+      },
+      selectedCompound(selector, build, base, matcher, ampBase),
+    );
   }
+}
+
+/** Uses the parser's subject ownership for root surface source spans. */
+function selectedCompound(
+  selector: string,
+  build: Build,
+  base: string,
+  matcher: ModifierMatcher,
+  ampBase?: string,
+): string | undefined {
+  const rootName = stripDot(base);
+  const modifiers =
+    matcher.convention.structure === "suffix"
+      ? matcher.modifiersIn(selector, rootName).map(({ name }) => name)
+      : [];
+  return rootCompound(
+    selector,
+    rootName,
+    ampBase,
+    modifiers,
+    !base.startsWith("."),
+    build.rootSelector,
+  );
 }
 
 /** Collects each selector member span from one selector branch. */
@@ -107,18 +149,25 @@ function scanSelectorMembers(
     pseudo: typeof CSSDOC_SCANNED_PSEUDO_SELECTOR;
     shadowPart: typeof CSSDOC_SHADOW_PART_SELECTOR;
   },
+  subject = "",
 ): void {
-  for (const state of selector.matchAll(patterns.customState)) {
+  for (const state of subject.matchAll(patterns.customState)) {
     set(memberKey("state", state[1]));
   }
-  for (const state of selector.matchAll(patterns.attributeState)) {
+  for (const state of subject.matchAll(patterns.attributeState)) {
     set(memberKey("state", attributeStateName(state)));
   }
-  for (const state of matcher.pseudoStatesIn(selector)) set(memberKey("state", state.name));
-  for (const part of selector.matchAll(patterns.shadowPart)) {
+  for (const state of matcher.pseudoStatesIn(subject)) set(memberKey("state", state.name));
+  for (const state of matcher.statesIn(
+    subject.replaceAll(patterns.pseudo, "").replaceAll(ATTRIBUTE_SELECTOR, ""),
+    base,
+  )) {
+    set(memberKey("state", state.name));
+  }
+  for (const part of subject.matchAll(patterns.shadowPart)) {
     set(memberKey("shadow-part", part[1]));
   }
-  for (const pseudo of matcher.pseudoElementsIn(selector)) {
+  for (const pseudo of matcher.pseudoElementsIn(subject)) {
     set(memberKey("pseudo-element", pseudo.name));
   }
   scanBareSelector(selector.replaceAll(patterns.pseudo, ""), base, matcher, set);
@@ -149,9 +198,6 @@ function scanBareSelector(
   for (const el of matcher.elementsIn(bare, base)) {
     set(memberKey("part", el.name));
     for (const m of el.modifiers) set(memberKey("modifier", m.name));
-  }
-  for (const st of matcher.statesIn(bare.replaceAll(ATTRIBUTE_SELECTOR, ""), base)) {
-    set(memberKey("state", st.name));
   }
   for (const p of bare.matchAll(CLASS_REF)) {
     if (!modNames.has(p[1])) set(memberKey("part", p[1]));
@@ -246,17 +292,71 @@ function scanNodes(
   base: string,
   matcher: ModifierMatcher,
   inStyleRule = false,
+  ampBase?: string,
+  inScope = false,
 ): void {
   for (const node of nodes) {
     if (node.type === "rule") {
-      scanSelector(node, build, base, matcher);
-      scanDeclarations(node, build);
-      if (node.nodes !== undefined) scanNodes(node.nodes, build, base, matcher, true);
+      scanRule(node, build, base, matcher, inStyleRule, ampBase, inScope);
     } else if (node.type === "atrule") {
-      scanAtRule(node, build, inStyleRule);
-      if (node.nodes) scanNodes(node.nodes, build, base, matcher, inStyleRule);
+      scanNestedAtRule(node, build, base, matcher, inStyleRule, ampBase, inScope);
     }
   }
+}
+
+/** Collects standalone utility modifier locations only in their owning record rules. */
+function scanStandaloneModifiers(node: Rule, build: Build, matcher: ModifierMatcher): void {
+  if (build.entry.kind !== "utility" || !build.entry.global) return;
+  for (const selector of node.selectors) {
+    for (const modifier of matcher.standaloneModifiersIn(selector)) {
+      setMemberSpan(build, memberKey("modifier", modifier.name), node);
+    }
+  }
+}
+
+/** Scans one rule and carries root ownership into its nested rules. */
+function scanRule(
+  node: Rule,
+  build: Build,
+  base: string,
+  matcher: ModifierMatcher,
+  inStyleRule: boolean,
+  ampBase: string | undefined,
+  inScope: boolean,
+): void {
+  scanSelector(node, build, base, matcher, ampBase);
+  if (!inStyleRule && !inScope) scanStandaloneModifiers(node, build, matcher);
+  scanDeclarations(node, build);
+  if (node.nodes === undefined) return;
+  const nextBase = node.selectors.every(
+    (selector) =>
+      (ampBase === stripDot(base) && ampStaysAtScope(selector)) ||
+      selectedCompound(selector, build, base, matcher, ampBase) !== undefined,
+  )
+    ? stripDot(base)
+    : undefined;
+  scanNodes(node.nodes, build, base, matcher, true, nextBase, inScope);
+}
+
+/** A foreign scope doesn't lend its nesting root to the current record. */
+function scanNestedAtRule(
+  node: AtRule,
+  build: Build,
+  base: string,
+  matcher: ModifierMatcher,
+  inStyleRule: boolean,
+  ampBase: string | undefined,
+  inScope: boolean,
+): void {
+  scanAtRule(node, build, inStyleRule);
+  if (!node.nodes) return;
+  const scope = node.name === "scope";
+  const nextBase = scope
+    ? scopeMatchesBase(scopePreludeBase(node.params), stripDot(base))
+      ? stripDot(base)
+      : undefined
+    : ampBase;
+  scanNodes(node.nodes, build, base, matcher, inStyleRule, nextBase, inScope || scope);
 }
 
 /** Creates a source-aware record build from its parsed entry and doc comment. */
@@ -277,6 +377,8 @@ function createBuild(
   const prelude = docCommentPreludeRange(raw, doc.blocks);
   return {
     entry,
+    rootSelector: doc.fullSelector,
+    ownScopeEligible: !doc.selectorHasCombinator,
     span: docSpan,
     docCommentSpan: docSpan,
     ...(prelude && sourceBase

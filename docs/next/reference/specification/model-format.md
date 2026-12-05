@@ -5,9 +5,9 @@ revision or put an index manifest into a provider model slot.
 
 | Version              | Current value      | Meaning                                        |
 | -------------------- | ------------------ | ---------------------------------------------- |
-| npm packages         | `1.0.0-beta.1`     | Installed implementation release               |
+| npm packages         | 1.0                | Installed implementation release line          |
 | `configVersion`      | `1`                | Authored project configuration format          |
-| `modelSchemaVersion` | `1.0.0-preview.16` | This beta's serialized documentation model     |
+| `modelSchemaVersion` | `1.0.0-preview.16` | Current serialized documentation model         |
 | `reportVersion`      | `1`                | Persisted migration report format              |
 | JSON Schema draft    | draft-07           | Schema notation, independent of cssdoc formats |
 

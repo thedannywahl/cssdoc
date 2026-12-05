@@ -14,6 +14,7 @@
   },
   "oxc.disableNestedConfig": true,
   "oxc.fmt.disableNestedConfig": true,
+  "cssdoc.editor.providerScanDepth": 2,
   "vitest.configSearchPatternExclude": "{**/node_modules/**,**/vendor/**,**/.*/**,**/*.d.ts,**/vite.shared.ts}",
   "editor.formatOnSave": true,
   "editor.formatOnSaveMode": "file",

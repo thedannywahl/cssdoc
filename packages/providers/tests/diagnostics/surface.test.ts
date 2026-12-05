@@ -287,7 +287,7 @@ test("property inheritance metadata accepts only true, false, or an empty marker
   ).toEqual(['Inline metadata "{@inherits}" must be true or false.']);
 });
 
-test("condition descriptions distinguish missing and ambiguous AST surfaces", () => {
+test("condition descriptions share equivalent occurrences and still diagnose missing or invalid surfaces", () => {
   const source = `/** @component card - Card.
  * @media (min-width: 40rem) - Wide layout.
  */
@@ -297,7 +297,12 @@ test("condition descriptions distinguish missing and ambiguous AST surfaces", ()
     ({ rule }) => rule === "ambiguous-surface" || rule === "surface-not-found",
   );
 
-  expect(diagnostics.map(({ rule }) => rule)).toEqual(["ambiguous-surface"]);
+  expect(diagnostics).toEqual([]);
+  expect(
+    createIndex(source).records[0].entry.conditions.every(
+      ({ description }) => description === "Wide layout.",
+    ),
+  ).toBe(true);
 
   const missing = createIndex(`/** @component card - Card.
  * @media (max-width: 20rem) - Narrow layout.
@@ -319,7 +324,12 @@ test("condition descriptions distinguish missing and ambiguous AST surfaces", ()
 @container card (min-width:20rem) { .card {} }
 @container card (min-width: 20rem) { .card { color: red; } }`);
 
-  expect(lintModel(repeatedContainer).map(({ rule }) => rule)).toContain("ambiguous-surface");
+  expect(lintModel(repeatedContainer).map(({ rule }) => rule)).not.toContain("ambiguous-surface");
+  expect(
+    repeatedContainer.records[0].entry.conditions.every(
+      ({ description }) => description === "Wide container.",
+    ),
+  ).toBe(true);
 
   const repeatedSupports = createIndex(`/** @component card - Card.
  * @supports (display: grid) - Grid support.
@@ -327,7 +337,12 @@ test("condition descriptions distinguish missing and ambiguous AST surfaces", ()
 @supports (display:grid) { .card {} }
 @supports (display: grid) { .card { display: grid; } }`);
 
-  expect(lintModel(repeatedSupports).map(({ rule }) => rule)).toContain("ambiguous-surface");
+  expect(lintModel(repeatedSupports).map(({ rule }) => rule)).not.toContain("ambiguous-surface");
+  expect(
+    repeatedSupports.records[0].entry.conditions.every(
+      ({ description }) => description === "Grid support.",
+    ),
+  ).toBe(true);
   expect(
     lintModel(createIndex(source), resolveRuleSeverities({ "ambiguous-surface": "off" })).map(
       ({ rule }) => rule,

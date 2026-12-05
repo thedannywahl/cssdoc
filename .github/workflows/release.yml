@@ -85,6 +85,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -93,7 +94,7 @@ jobs:
         with:
           cache: true
       # Package once, then publish to each marketplace independently. The Marketplace (vsce) is
-      # best-effort — a failing PAT there must not skip the Open VSX publish — and the .vsix is
+      # best-effort — a failed publish there must not skip Open VSX — and the .vsix is
       # attached to the Release so it can be uploaded to the Marketplace by hand / sideloaded.
       - name: Package extension
         if: ${{ needs.publish.outputs.prerelease != 'true' }}
@@ -120,16 +121,12 @@ jobs:
         id: vsce
         if: ${{ needs.publish.outputs.prerelease != 'true' }}
         continue-on-error: true
-        run: vp run ext:publish:vsce
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: vp exec -F cssdoc-vscode vsce publish --no-dependencies --packagePath cssdoc.vsix --oidc
       - name: Publish preview to VS Code Marketplace (best-effort)
         id: vsce-preview
         if: ${{ needs.publish.outputs.prerelease == 'true' }}
         continue-on-error: true
-        run: vp run ext:publish:vsce:preview
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: vp exec -F cssdoc-vscode vsce publish --no-dependencies --pre-release --packagePath cssdoc.vsix --oidc
       - name: Report Marketplace failure
         if: ${{ always() && (steps.vsce.outcome == 'failure' || steps.vsce-preview.outcome == 'failure') }}
         run: |
@@ -138,9 +135,7 @@ jobs:
           echo "Check the Marketplace publish step; the attached VSIX can be published manually." >> "$GITHUB_STEP_SUMMARY"
       - name: Publish to Open VSX
         if: ${{ needs.publish.outputs.prerelease != 'true' }}
-        run: vp run ext:publish:ovsx
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: vp exec -F cssdoc-vscode ovsx publish cssdoc.vsix --trusted-publishing
 
   package-zed:
     needs: publish

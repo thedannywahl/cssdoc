@@ -1,7 +1,8 @@
 # Use another project's CSS docs
 
 Connect an upstream stylesheet or model so cssdoc can resolve references to its records.
-Install @cssdoc/config and your emitter at 1.0.0-beta.1; use Node.js 26 or later.
+Install @cssdoc/config and your emitter from `@next`, keeping their versions aligned; use Node.js
+26 or later.
 
 ## Add a provider
 

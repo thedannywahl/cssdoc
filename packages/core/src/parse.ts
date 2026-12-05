@@ -203,11 +203,14 @@ function buildEntry(
   collect(nodes, acc, {
     matcher,
     baseNoDot,
+    typeRoot: !className.startsWith("."),
+    rootSelector: doc.fullSelector,
     prefixNoDot,
     inScope: false,
     inStyleRule: false,
     inlineMode,
     ownScopeEligible,
+    globalUtility: doc.kind === "utility" && doc.global === true,
   });
   const partNames = [...acc.parts.keys()];
   const matchSurface = createSelectorSubjectMatcher(acc.selectors);
@@ -611,6 +614,7 @@ function createCollected(className: string): Collected {
   return {
     className,
     selectors: [],
+    rootSelectors: [],
     modifiers: new Map(),
     parts: new Map(),
     shadowParts: new Map(),

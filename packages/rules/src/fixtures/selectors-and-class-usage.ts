@@ -213,11 +213,11 @@ export const SELECTOR_AND_CLASS_USAGE_FIXTURES: Partial<
     fails: [
       {
         css: `/** @component card - Card.
- * @media (min-width: 40rem) - Wide layout.
+ * @scope (.card) - Card scope.
  */
-@media (min-width:40rem) { .card {} }
-@media (min-width: 40rem) { .card { color: red; } }`,
-        reason: "Two `@media` blocks match the same condition, so the tag can't pick one.",
+@scope (.card) { .card {} }
+@scope ( .card ) { .card { color: red; } }`,
+        reason: "Two scope blocks match the same subject, so the tag can't pick one.",
       },
     ],
   },

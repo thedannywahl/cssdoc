@@ -5,14 +5,14 @@ beside your `package.json` so it applies to the stylesheets under that directory
 
 ## Start with a project config
 
-Use Node.js 26 or later and the 1.0.0-beta.1 packages. Save this as cssdoc.json:
+Use Node.js 26 or later and the cssdoc 1.0 packages. Save this as cssdoc.json:
 
 <<< ../../../../examples/documentation/guide-setup-config/start-with-a-project-config.json{json}
 
-Put your CSS under src, then run `npx cssdoc lint "src/**/*.css"` with the beta CLI installed.
+Put your CSS under src, then run `npx cssdoc lint "src/**/*.css"` with the CLI installed.
 The same sources are used by the editor and TypeDoc integration. Omit sources for default CSS
 file discovery; include embedded host extensions explicitly. Keep configVersion in every extended
-config, and use the preview schema for this beta.
+config, and use the 1.0 schema shown above.
 
 ## Match your project's selectors
 

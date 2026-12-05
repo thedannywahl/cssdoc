@@ -35,7 +35,16 @@ import type {
 } from "../model.ts";
 import type { ModifierMatcher } from "../modifier.ts";
 import { parseCssDocPropertyName } from "../property-name.ts";
-import { ampStaysAtScope, neutralizeAmp, scopeMatchesBase, scopePreludeBase } from "./scope.ts";
+import {
+  ampStaysAtScope,
+  neutralizeAmp,
+  rootCompound,
+  scopeMatchesBase,
+  scopePreludeBase,
+  containsStyleRule,
+} from "./scope.ts";
+
+export { containsStyleRule } from "./scope.ts";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Matches the shared prefix for CSS custom-function names. */
@@ -82,6 +91,7 @@ export const unquote = (value: string): string => {
 export interface Collected {
   className: string;
   selectors: string[];
+  rootSelectors: string[];
   modifiers: Map<string, CssModifier>;
   parts: Map<string, CssPart>;
   shadowParts: Map<string, CssPart>;
@@ -122,7 +132,10 @@ function parseInlineRefs(text: string): { refs: number[]; annotations: Map<numbe
 function addCondition(acc: Collected, condition: CssCondition): void {
   acc.conditionOccurrences.push(condition);
   const exists = acc.conditions.some(
-    (c) => c.type === condition.type && c.query === condition.query,
+    (c) =>
+      c.type === condition.type &&
+      c.query === condition.query &&
+      c.containerName === condition.containerName,
   );
   if (!exists) acc.conditions.push(condition);
 }
@@ -159,14 +172,19 @@ function collectFunction(node: Extract<ChildNode, { type: "atrule" }>, acc: Coll
 interface CollectionContext {
   matcher: ModifierMatcher;
   baseNoDot: string;
+  typeRoot: boolean;
+  rootSelector?: string;
   prefixNoDot: string;
   inScope: boolean;
   inStyleRule: boolean;
   inlineMode: InlineCommentMode;
   // Always the record's own base or undefined, never a different scope's base.
   ampBase?: string;
+  // Surface matching validates full authored ancestry without lending it to modifier matching.
+  surfaceAmpBase?: string;
   // Descendant @selector compounds must not borrow their parent's truncated base.
   ownScopeEligible: boolean;
+  globalUtility: boolean;
 }
 
 /** Holds prose and deprecation data until the next CSS rule consumes it. */
@@ -295,27 +313,6 @@ function collectContainer(params: string, acc: Collected): void {
   addCondition(acc, { type: "container", query, containerName });
 }
 
-/**
- * Check for a style rule or an in-rule declaration, excluding keyframe steps.
- *
- * @param nodes - Parsed nodes to inspect.
- * @param inStyleRule - Whether declarations already belong to a style rule.
- * @returns Whether the nodes contain a style surface.
- */
-export function containsStyleRule(nodes: readonly ChildNode[], inStyleRule: boolean): boolean {
-  return nodes.some((node) => {
-    if (node.type === "rule") return true;
-    if (node.type === "decl") return inStyleRule;
-    if (node.type !== "atrule" || !node.nodes) return false;
-    const name = node.name.toLowerCase();
-    return (
-      name !== "keyframes" &&
-      !name.endsWith("-keyframes") &&
-      containsStyleRule(node.nodes, inStyleRule)
-    );
-  });
-}
-
 /** Collects model facts represented by supported CSS at-rules. */
 function collectAtRule(
   node: Extract<ChildNode, { type: "atrule" }>,
@@ -369,7 +366,10 @@ function atRuleContext(
     context.ownScopeEligible && scopeMatchesBase(scopePreludeBase(node.params), context.baseNoDot)
       ? context.baseNoDot
       : undefined;
-  return { ...context, inScope: true, ampBase };
+  const surfaceAmpBase = scopeMatchesBase(scopePreludeBase(node.params), context.baseNoDot)
+    ? context.baseNoDot
+    : undefined;
+  return { ...context, inScope: true, ampBase, surfaceAmpBase };
 }
 
 /** Collect custom-state names matched by the shared CSS selector pattern. */
@@ -474,11 +474,17 @@ function collectSelectorPseudos(
 /** Collects modifiers found in a selector and returns their names. */
 function collectSelectorModifiers(
   selector: string,
+  originalSelector: string,
   acc: Collected,
   context: CollectionContext,
   pending: PendingMemberDocumentation,
 ): Set<string> {
-  const mods = context.matcher.modifiersIn(selector, context.baseNoDot);
+  const mods = [
+    ...context.matcher.modifiersIn(selector, context.baseNoDot),
+    ...(context.globalUtility && !context.inStyleRule && !context.inScope
+      ? context.matcher.standaloneModifiersIn(originalSelector)
+      : []),
+  ];
   for (const mod of mods) {
     const entry: CssModifier = acc.modifiers.get(mod.name) ?? {
       name: mod.name,
@@ -568,6 +574,20 @@ function collectScopedParts(
   }
 }
 
+/** Finds the record root or one of its suffix-modifier variants. */
+function selectedRootCompound(selector: string, context: CollectionContext): string | undefined {
+  return rootCompound(
+    selector,
+    context.baseNoDot,
+    context.surfaceAmpBase ?? context.ampBase,
+    context.matcher.convention.structure === "suffix"
+      ? context.matcher.modifiersIn(selector, context.baseNoDot).map(({ name }) => name)
+      : [],
+    context.typeRoot,
+    context.rootSelector,
+  );
+}
+
 /** Collects selector-derived states, modifiers, parts, and scoped classes. */
 function collectSelector(
   selector: string,
@@ -576,13 +596,20 @@ function collectSelector(
   pending: PendingMemberDocumentation,
 ): void {
   // Read states and shadow parts before stripping pseudo selectors.
-  collectSelectorStates(selector, acc, context.matcher);
-  const bare = collectSelectorPseudos(selector, acc, context.matcher, pending.description);
+  const root = selectedRootCompound(selector, context);
+  if (root) {
+    acc.rootSelectors.push(root);
+    collectSelectorStates(root, acc, context.matcher);
+    collectSelectorPseudos(root, acc, context.matcher, pending.description);
+  }
+  const bare = selector.replaceAll(new RegExp(CSSDOC_SCANNED_PSEUDO_SELECTOR, "gu"), "");
   const matchable = context.ampBase === context.baseNoDot ? bare : neutralizeAmp(bare);
-  const modNames = collectSelectorModifiers(matchable, acc, context, pending);
+  const modNames = collectSelectorModifiers(matchable, selector, acc, context, pending);
   collectSelectorElements(bare, acc, context, pending.description);
   for (const state of context.matcher.statesIn(
-    matchable.replaceAll(ATTRIBUTE_SELECTOR, ""),
+    (root ?? "")
+      .replaceAll(new RegExp(CSSDOC_SCANNED_PSEUDO_SELECTOR, "gu"), "")
+      .replaceAll(ATTRIBUTE_SELECTOR, ""),
     context.baseNoDot,
   )) {
     if (!acc.states.has(state.name)) {
@@ -607,11 +634,15 @@ function collectRule(
   }
   if (node.nodes !== undefined) {
     // Every branch must keep the same root; a descendant compound changes what nested & means.
-    const ampBase =
-      context.ampBase === context.baseNoDot && selectors.every((branch) => ampStaysAtScope(branch))
-        ? context.ampBase
-        : undefined;
-    collect(node.nodes, acc, { ...context, ampBase, inStyleRule: true });
+    const surfaceAmpBase = selectors.every(
+      (branch) =>
+        (context.surfaceAmpBase === context.baseNoDot && ampStaysAtScope(branch)) ||
+        selectedRootCompound(branch, context) !== undefined,
+    )
+      ? context.baseNoDot
+      : undefined;
+    const ampBase = context.ownScopeEligible ? surfaceAmpBase : undefined;
+    collect(node.nodes, acc, { ...context, ampBase, surfaceAmpBase, inStyleRule: true });
   }
 }
 

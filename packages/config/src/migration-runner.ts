@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, realpathSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -20,6 +19,11 @@ import {
   type CssDocConfigSourceVersion,
 } from "./migration/report.ts";
 import { prepareMovedResolution } from "./migration/resolution.ts";
+import {
+  withSourceConfiguration,
+  DEFAULT_SOURCE_REPORT_PATH,
+  DEFAULT_SOURCE_JOURNAL_PATH,
+} from "./migration/source.ts";
 import {
   MigrationFileChangedError,
   assertExpectedCurrentHash,
@@ -44,12 +48,8 @@ import { readUtf8File as readMigrationInput } from "./read-utf8.ts";
 const DEFAULT_REPORT_PATH = ".cssdoc-migration-report.json";
 /** Default path for the pending migration journal. */
 const DEFAULT_JOURNAL_PATH = ".cssdoc-migration-journal.json";
-/** Default path for the source-directive migration report. */
-const DEFAULT_SOURCE_REPORT_PATH = ".cssdoc-source-migration-report.json";
-/** Default path for the pending source-directive migration journal. */
-const DEFAULT_SOURCE_JOURNAL_PATH = ".cssdoc-source-migration-journal.json";
 /** Hash used to represent missing file content. */
-const EMPTY_SHA256 = createHash("sha256").update("").digest("hex");
+const EMPTY_SHA256 = hash("");
 /** Pure text transformation used for one migration run. */
 type MigrationTextTransform = typeof migrateConfigText & {
   reviewReport?: typeof reviewLegacyParents;
@@ -726,7 +726,7 @@ export function migrateCssDocDirectiveFiles(
 ): MigrateConfigFilesResult {
   return migrateFiles(
     options,
-    projectSourceMigration,
+    withSourceConfiguration(realpathSync(options.root), projectSourceMigration),
     DEFAULT_SOURCE_REPORT_PATH,
     DEFAULT_SOURCE_JOURNAL_PATH,
   );

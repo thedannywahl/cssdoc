@@ -263,7 +263,7 @@ const config: UserConfig = mergeConfig(
         "check:fallow:health": {
           cache: false,
           command:
-            "node scripts/check-fallow-health-inputs.mts && vp exec fallow health --complexity --min-score 85 --min-severity moderate --no-cache",
+            'node scripts/check-fallow-health-inputs.mts && echo "Graph-only CRAP scores are estimates; run vp run fallow:health:report for details." && vp exec fallow health --complexity --min-score 85 --min-severity moderate --summary --no-cache',
         },
         "check:fallow": {
           cache: false,
@@ -293,7 +293,7 @@ const config: UserConfig = mergeConfig(
         "fallow:health:measured": {
           cache: false,
           command:
-            "vp run test:coverage && vp run coverage:ratchet && node scripts/check-fallow-health-inputs.mts && vp exec fallow health --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured-production.json",
+            "vp run test:coverage && vp run coverage:ratchet && node scripts/check-fallow-health-inputs.mts && vp exec fallow health --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured-production.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --complexity --no-cache",
         },
         bench: {
           cache: false,
@@ -313,7 +313,7 @@ const config: UserConfig = mergeConfig(
         ready: {
           cache: false,
           command:
-            "vp run build && vp run check && vp run test && vp run check:publish && vp run docs:build",
+            "vp run build && vp run check && vp run test && vp run fallow:health:measured && vp run check:publish && vp run docs:build",
         },
         "docs:dev": { cache: false, command: "vp run @cssdoc/docs#docs:dev" },
         "docs:lint": { cache: false, command: "vp run @cssdoc/docs#lint:markdown" },
@@ -339,12 +339,6 @@ const config: UserConfig = mergeConfig(
           cache: false,
           command: "vp run --filter cssdoc-vscode package:preview",
         },
-        "ext:publish:vsce": { cache: false, command: "vp run --filter cssdoc-vscode publish:vsce" },
-        "ext:publish:vsce:preview": {
-          cache: false,
-          command: "vp run --filter cssdoc-vscode publish:vsce:preview",
-        },
-        "ext:publish:ovsx": { cache: false, command: "vp run --filter cssdoc-vscode publish:ovsx" },
         "zed:package": { cache: false, command: "bash scripts/package-zed.sh" },
       },
     },

@@ -34,14 +34,7 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | --- | --- |
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
-| \`.tab\` | A single tab control. |
-
-## States
-
-| State | Description |
-| --- | --- |
-| \`:state(disabled)\` | Prevents interaction with a tab. |
-| \`:state(selected)\` | The active tab (its panel is shown). |
+| \`.tab\` | A single tab control. \`:state(selected)\` shows its panel; \`:state(disabled)\` prevents interaction. |
 
 ## Slots
 
@@ -217,14 +210,7 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | --- | --- |
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
-| \`.tab\` | A single tab control. |
-
-## States
-
-| State | Description |
-| --- | --- |
-| \`:state(disabled)\` | Prevents interaction with a tab. |
-| \`:state(selected)\` | The active tab (its panel is shown). |
+| \`.tab\` | A single tab control. \`:state(selected)\` shows its panel; \`:state(disabled)\` prevents interaction. |
 
 ## Slots
 
@@ -400,14 +386,7 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | --- | --- |
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
-| \`.tab\` | A single tab control. |
-
-## States
-
-| State | Description |
-| --- | --- |
-| \`:state(disabled)\` | Prevents interaction with a tab. |
-| \`:state(selected)\` | The active tab (its panel is shown). |
+| \`.tab\` | A single tab control. \`:state(selected)\` shows its panel; \`:state(disabled)\` prevents interaction. |
 
 ## Slots
 
@@ -583,14 +562,7 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | --- | --- |
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
-| \`.tab\` | A single tab control. |
-
-## States
-
-| State | Description |
-| --- | --- |
-| \`:state(disabled)\` | Prevents interaction with a tab. |
-| \`:state(selected)\` | The active tab (its panel is shown). |
+| \`.tab\` | A single tab control. \`:state(selected)\` shows its panel; \`:state(disabled)\` prevents interaction. |
 
 ## Slots
 
@@ -766,14 +738,7 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | --- | --- |
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
-| \`.tab\` | A single tab control. |
-
-## States
-
-| State | Description |
-| --- | --- |
-| \`:state(disabled)\` | Prevents interaction with a tab. |
-| \`:state(selected)\` | The active tab (its panel is shown). |
+| \`.tab\` | A single tab control. \`:state(selected)\` shows its panel; \`:state(disabled)\` prevents interaction. |
 
 ## Slots
 
@@ -949,14 +914,7 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | --- | --- |
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
-| \`.tab\` | A single tab control. |
-
-## States
-
-| State | Description |
-| --- | --- |
-| \`:state(disabled)\` | Prevents interaction with a tab. |
-| \`:state(selected)\` | The active tab (its panel is shown). |
+| \`.tab\` | A single tab control. \`:state(selected)\` shows its panel; \`:state(disabled)\` prevents interaction. |
 
 ## Slots
 

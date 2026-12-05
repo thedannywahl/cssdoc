@@ -1,3 +1,4 @@
+/// <reference path="./css-tree-tokenizer.d.ts" />
 /**
  * The modifier convention — how a component's modifier variations are spelled in CSS, and the one
  * place that spelling is turned into (and back out of) selectors. cssdoc is framework-agnostic, so it
@@ -34,8 +35,33 @@ import {
   TILDE_CHAR,
   UNDERSCORE_CHAR,
 } from "@cssdoc/regex";
+import type { CssNode } from "css-tree";
+import parse from "css-tree/selector-parser";
+import { ident } from "css-tree/utils";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+
+/** A neutral universal alternative doesn't constrain standalone utility ownership. */
+function isUniversalWhere(node: CssNode): boolean {
+  if (node.type !== "PseudoClassSelector" || ident.decode(node.name) !== "where") return false;
+  const list = node.children?.first;
+  if (list?.type !== "SelectorList" || list.children.size !== 1) return false;
+  const alternative = list.children.first;
+  if (alternative?.type !== "Selector" || alternative.children.size !== 1) return false;
+  const universal = alternative.children.first;
+  return universal?.type === "TypeSelector" && universal.name === "*";
+}
+
+/** Parses standalone utility selectors without loading the full CSS parser. */
+function standaloneCompound(selector: string): readonly CssNode[] | undefined {
+  try {
+    const ast = parse(selector, { context: "selector" });
+    return ast.type === "Selector" ? ast.children.toArray() : undefined;
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+}
 
 /** Collects allowed pseudo-state names once each from a selector. */
 function selectedPseudoNames(
@@ -364,6 +390,32 @@ export class ModifierMatcher {
       this.chainedModifiers(selector, baseEsc, push);
     }
     return hits;
+  }
+
+  /** Standalone class compounds owned by an explicitly global utility with a prefixed convention. */
+  standaloneModifiersIn(selector: string): ModifierHit[] {
+    if (this.convention.structure !== "chained" || this.separators.includes("")) return [];
+    const nodes = standaloneCompound(selector);
+    if (!nodes) return [];
+    const names = new Set<string>();
+    for (const node of nodes) {
+      if (isUniversalWhere(node)) continue;
+      const name = this.standaloneModifierName(node);
+      if (!name) return [];
+      names.add(name);
+    }
+    return [...names].map((name) => ({ name, ...this.analyze(name) }));
+  }
+
+  private standaloneModifierName(node: CssNode): string | undefined {
+    if (node.type !== "ClassSelector") return undefined;
+    const name = ident.decode(node.name);
+    return !this.isStateClass(name) &&
+      this.separators.some(
+        (separator) => name.startsWith(separator) && name.length > separator.length,
+      )
+      ? name
+      : undefined;
   }
 
   private attributeModifiers(

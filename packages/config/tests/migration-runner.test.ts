@@ -78,6 +78,63 @@ function resolvedProjectSnapshot(root: string, configFiles: readonly string[]) {
   });
 }
 
+test("source migration loads inherited custom record definitions and resumes cleanly", () => {
+  withProject((root) => {
+    writeFileSync(
+      join(root, "shared.json"),
+      JSON.stringify({
+        configVersion: 1,
+        tagDefinitions: [{ tagName: "boilerplate", syntaxKind: "record", recordKind: "component" }],
+      }),
+    );
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"extends":["./shared.json"]}');
+    writeFileSync(
+      join(root, "base.css"),
+      "/** @boilerplate base\n * @summary Reset styles.\n */\n.base {}",
+    );
+
+    const first = migrateCssDocDirectiveFiles({
+      root,
+      files: ["base.css"],
+      sourceVersion: "0.18.x",
+    });
+
+    expect(first.report.files[0].issues).toEqual([]);
+
+    const configuration = CssDocConfigFile.loadFile(join(root, "cssdoc.json")).toConfiguration();
+
+    expect(
+      parseCssDocs(readFileSync(join(root, "base.css"), "utf8"), { configuration })[0].summary,
+    ).toBe("Reset styles.");
+    expect(
+      migrateCssDocDirectiveFiles({ root, sourceVersion: "0.18.x", resume: true }).report,
+    ).toEqual(first.report);
+  });
+});
+
+test("source migration reports invalid governing configuration without changing source", () => {
+  withProject((root) => {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"extends":["./missing.json"]}');
+    const source = "/** @boilerplate base\n * @summary Reset styles.\n */\n.base {}";
+    writeFileSync(join(root, "base.css"), source);
+    const result = migrateCssDocDirectiveFiles({
+      root,
+      files: ["base.css"],
+      sourceVersion: "0.18.x",
+    });
+
+    expect(result.changedFiles).toEqual([]);
+    expect(readFileSync(join(root, "base.css"), "utf8")).toBe(source);
+    expect(result.report.files[0]).toMatchObject({
+      status: "needs-review",
+      issues: [{ code: "unsupported-config-setting" }],
+    });
+    expect(result.report.files[0].issues[0].reason).toContain(
+      "Cannot load source migration configuration",
+    );
+  });
+});
+
 test("persists and resumes a 0.18 source migration without losing review issues", () => {
   withProject((root) => {
     writeFileSync(join(root, "legacy.css"), "/** @layout shell\n * @alpha\n */ .shell {}");
@@ -383,8 +440,17 @@ function reviewFrozenExample(source: string, scenario: string): string {
       "@property --tabs-gap — Space between the tabs.\n * @property --tabs-active-color - Foreground colour for the selected tab.",
     ],
     [
-      '@remarks a11y - The list is `role="tablist"`; each `.tab` is `role="tab"` and each `.panel` `role="tabpanel"`.',
-      "@cssstate disabled - Prevents interaction with a tab.",
+      ' * @remarks a11y - The list is `role="tablist"`; each `.tab` is `role="tab"` and each `.panel` `role="tabpanel"`.\n',
+      "",
+    ],
+    [" * @cssstate selected — The active tab (its panel is shown).\n", ""],
+    [
+      "@part .tab — A single tab control.",
+      "@part .tab — A single tab control. `:state(selected)` shows its panel; `:state(disabled)` prevents interaction.",
+    ],
+    [
+      "/* No @cssstate tag: cssdoc picks up `:state(disabled)` as a state straight from the selector. */",
+      "/* Disabled tabs cannot receive interaction. */",
     ],
     [
       "/* No @cssproperty tag: cssdoc still registers this from the @property at-rule, syntax and all. */",

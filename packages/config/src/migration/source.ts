@@ -1,7 +1,22 @@
-import { RECORD_TAGS } from "@cssdoc/core/lite";
-import type { createIndex, AuthoredDocTag } from "@cssdoc/index";
+import { dirname, resolve } from "node:path";
 
-import type { CssDocConfigMigrationIssueCode, CssDocConfigMigrationRange } from "./report.ts";
+import {
+  RECORD_TAGS,
+  collectDocCommentBlocks,
+  maskLeadingBom,
+  type CssDocConfiguration,
+} from "@cssdoc/core/lite";
+import type { createIndex, AuthoredDocTag } from "@cssdoc/index";
+import { parse as parsePostcss, type Comment } from "postcss";
+
+import { createConfigLoader, CssDocConfigError } from "../config/loader.ts";
+import type {
+  CssDocConfigMigrationIssueCode,
+  CssDocConfigMigrationRange,
+  CssDocConfigMigrationOptions,
+  CssDocConfigMigrationResult,
+  CssDocDirectiveMigrationOptions,
+} from "./report.ts";
 
 /** Legacy prose tags with direct 1.0 remark-kind replacements. */
 export const LEGACY_REMARK_TAGS: Readonly<Record<string, string>> = {
@@ -14,6 +29,102 @@ export const LEGACY_REMARK_TAGS: Readonly<Record<string, string>> = {
 };
 /** Built-in tags that open a documented record. */
 export const RECORD_TAG_NAME_SET: ReadonlySet<string> = new Set(Object.keys(RECORD_TAGS));
+
+/** Default path for the source migration report. */
+export const DEFAULT_SOURCE_REPORT_PATH = ".cssdoc-source-migration-report.json";
+/** Default path for the pending source migration journal. */
+export const DEFAULT_SOURCE_JOURNAL_PATH = ".cssdoc-source-migration-journal.json";
+
+/** Recognizes custom record openers without treating ordinary custom tags as records. */
+export function isRecordTag(name: string, configuration?: CssDocConfiguration): boolean {
+  return (
+    RECORD_TAG_NAME_SET.has(name.toLowerCase()) ||
+    configuration?.tryGetTagDefinition(name)?.syntaxKind === "record"
+  );
+}
+
+/** Supplies each file migration with a caller-owned governing configuration lookup. */
+export function withSourceConfiguration(
+  root: string,
+  migrate: (
+    source: string,
+    options: CssDocDirectiveMigrationOptions,
+  ) => CssDocConfigMigrationResult,
+): (source: string, options: CssDocConfigMigrationOptions) => CssDocConfigMigrationResult {
+  const loadConfig = createConfigLoader();
+  return (source, options) => {
+    let config: ReturnType<typeof loadConfig>;
+    try {
+      config = loadConfig(dirname(resolve(root, options.path)));
+    } catch (error) {
+      if (!(error instanceof CssDocConfigError)) throw error;
+      return migrate(source, { ...options, configurationError: error.message });
+    }
+    return migrate(source, {
+      ...options,
+      ...(config.fileNotFound ? {} : { configuration: config.toConfiguration() }),
+    });
+  };
+}
+
+/** Reads a doc comment with validated original source offsets. */
+export function sourceComment(
+  source: string,
+  comment: Comment,
+): { start: number; end: number; raw: string } {
+  const start = comment.source?.start?.offset;
+  const end = comment.source?.end?.offset;
+  if (start === undefined || end === undefined) throw new Error("Missing CSS comment offsets.");
+  const raw = source.slice(start, end);
+  return { start, end, raw };
+}
+
+/** Visits only documentation comments while retaining original source offsets. */
+export function forEachSourceDocComment(
+  source: string,
+  visit: (doc: { start: number; raw: string }) => void,
+): void {
+  parsePostcss(maskLeadingBom(source)).walkComments((comment) => {
+    const doc = sourceComment(source, comment);
+    if (doc.raw.startsWith("/**")) visit(doc);
+  });
+}
+
+/** Reports legacy blocks outside recognized records rather than silently skipping their syntax. */
+export function inspectUnindexedLegacyTags(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+  configuration?: CssDocConfiguration,
+): SourceMigrationIssue[] {
+  const indexedStarts = new Set(
+    authoredDocTags(index).flatMap((tag) => {
+      const range = tag.span && sourceRangeForSpan(source, tag.span);
+      return range ? [range.start] : [];
+    }),
+  );
+  const issues: SourceMigrationIssue[] = [];
+  forEachSourceDocComment(source, ({ start, raw }) => {
+    for (const block of collectDocCommentBlocks(raw, configuration)) {
+      const token = firstHeaderToken(block.text.split("\n", 1)[0]);
+      const name = token.slice(1).toLowerCase();
+      if (
+        !["summary", "example", "part", "modifier", ...Object.keys(LEGACY_REMARK_TAGS)].includes(
+          name,
+        ) ||
+        indexedStarts.has(start + block.start)
+      ) {
+        continue;
+      }
+      issues.push({
+        code: "unsupported-legacy-syntax",
+        reason: `The legacy ${token} block is outside a recognized record. Supply the governing custom record configuration or review the annotation manually.`,
+        start: start + block.start,
+        end: start + block.end,
+      });
+    }
+  });
+  return issues;
+}
 
 /** Unresolved issue from a source migration. */
 export interface SourceMigrationIssue {

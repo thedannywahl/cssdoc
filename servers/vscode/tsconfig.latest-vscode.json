@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "vscode": ["./node_modules/vscode-types-latest/index.d.ts"]
+    }
+  }
+}

@@ -38,7 +38,16 @@ remain separate work.
 vp run release
 ```
 
-That runs the gate, including the docs build, then `bumpp` (recursive) which:
+The gate includes the docs build and a fresh coverage run with measured Fallow health reports.
+The structural Fallow gate intentionally runs without coverage. Its summary includes static CRAP
+estimates, not measured coverage failures; `vp run fallow:health:report` shows their details. The
+later coverage run writes full and production
+reports to `.coverage-reports/fallow-measured.json` and
+`.coverage-reports/fallow-measured-production.json`, and displays the production findings. Some
+functions may still use estimated coverage where the report can't match them. CRAP remains
+advisory; coverage thresholds and the structural health gate remain enforced.
+
+After the gate, `bumpp` (recursive):
 
 1. prompts for the new version and applies it to **every** `package.json`;
 2. synchronizes the Zed extension manifest, Cargo crate and lockfile, and pinned language-server
@@ -190,13 +199,17 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
   that token and secret were removed once the trusted publishers were in place.
 - **First `@cssdoc/regex` release** — bootstrap the package on npm and configure its trusted publisher
   before a tag-driven release that depends on it. The publish dry run doesn't perform this setup.
-- **VS Code extension tokens** — this workflow currently uses PATs: add repo secrets `VSCE_PAT`
-  (an Azure DevOps token for the `cssdoc` publisher) and `OVSX_PAT` (an Open VSX token). The
-  `cssdoc` publisher must exist on both marketplaces. The Marketplace also supports
-  [trusted publishing with GitHub OIDC](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#trusted-publishing),
-  which requires a publisher policy and a workflow configured to use it.
+- **VS Code extension trusted publishing** — configure GitHub Actions trusted publishers for
+  `thedannywahl/cssdoc`, workflow `release.yml`, with no environment on both
+  [VS Code Marketplace](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#secure-automated-publishing-to-visual-studio-marketplace)
+  and [Open VSX](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing). Open VSX
+  requires the extension to have an active version before registration, and the extension's
+  `publisher` must match the namespace's exact case. CI requires OIDC and doesn't use marketplace
+  PATs. Verify both exchanges on an authorized stable release, then remove the obsolete `VSCE_PAT`
+  and `OVSX_PAT` repository secrets.
 - **VS Code types** — `servers/vscode/package.json` pins `@types/vscode` explicitly because `vsce`
-  can't parse `catalog:`. Keep that pin aligned with `engines.vscode`.
+  can't parse `catalog:` or accept types newer than `engines.vscode`. Keep that pin aligned with the
+  engine. `vscode-types-latest` is an additional type-check against newer API declarations.
 - **Zed registry updates** — merge the initial submission in `zed-industries/extensions` first. Add
   a `ZED_REGISTRY_TOKEN` repo secret for a GitHub account that can push to `thedannywahl/extensions`
   and open and edit pull requests against `zed-industries/extensions` (a classic PAT with
@@ -205,8 +218,8 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
   PRs. Review and follow up on the registry PR; opening it doesn't publish the extension.
 - **Branch protection** — require the CI `verify` and `commitlint` checks on `main`.
 - **GitHub Pages** — Settings → Pages → Source: GitHub Actions (for the docs deploy).
-- **Local commit hook (optional)** — to catch bad commit messages before pushing, add a `commit-msg`
-  hook that runs `vp exec commitlint --edit "$1"` (e.g. via `simple-git-hooks` or `lefthook`).
+- **Local commit hook** — `vp install` configures the commit-msg hook to enforce commitlint locally.
+  Run `vp config --hooks --no-agent` to reinstall the dispatcher if needed.
 
 ## Notes
 
@@ -214,8 +227,8 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
   the VS Code Marketplace + Open VSX via the `publish-extension` job. The job packages the `.vsix` once,
   attaches it to the GitHub Release, then publishes to each marketplace independently — the Marketplace
   (`vsce`) is best-effort, so a failure doesn't skip Open VSX; the job emits a warning and summary.
-  Build/publish by hand with
-  `vp run ext:package`, then `vp run ext:publish:vsce` and/or `vp run ext:publish:ovsx`.
+  The attached VSIX can also be downloaded and uploaded by hand or sideloaded. Build it locally
+  with `vp run ext:package`, or use `vp run ext:package:preview` for a preview VSIX.
 - `vp run publish:dry` does a full dry-run publish without touching the registry.
 - `vp run zed:package` builds the Zed archive locally with Rust and the `wasm32-wasip2` target.
   Extract it to a permanent directory and use **zed: install dev extension** to select that directory.

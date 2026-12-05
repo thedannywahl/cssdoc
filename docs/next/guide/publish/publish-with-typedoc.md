@@ -7,7 +7,7 @@ adds them to the generated sidebar.
 ## Add the plugin to your build
 
 ```sh
-npm install -D @cssdoc/typedoc@1.0.0-beta.1
+npm install -D @cssdoc/typedoc@next
 ```
 
 Add `@cssdoc/typedoc` to the end of your plugin list. In `typedoc.json`, point `cssdocConfig` at

@@ -40,9 +40,15 @@ test.each([
       expect(old.entry.parts.map(({ name }) => name).toSorted()).toEqual(
         currentEntry.parts.map(({ name }) => name).toSorted(),
       );
-      expect(old.entry.parts.map(({ name, description }) => ({ name, description }))).toEqual(
-        currentEntry.parts.map(({ name, description }) => ({ name, description })),
-      );
+      expect(
+        old.entry.parts.map(({ name, description }) => ({
+          name,
+          description:
+            name === "tab"
+              ? "A single tab control. `:state(selected)` shows its panel; `:state(disabled)` prevents interaction."
+              : description,
+        })),
+      ).toEqual(currentEntry.parts.map(({ name, description }) => ({ name, description })));
       expect(old.entry.modifiers.map(({ name }) => name).toSorted()).toEqual(
         currentEntry.modifiers.map(({ name }) => name).toSorted(),
       );

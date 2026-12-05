@@ -6,7 +6,7 @@ or later and a project with a `package.json`. In an empty directory, run `npm in
 ## Install
 
 ```sh
-npm install -D @cssdoc/core@1.0.0-beta.1
+npm install -D @cssdoc/core@next
 ```
 
 ## Document a component

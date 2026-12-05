@@ -3,13 +3,13 @@
 Upgrade a version-controlled project using 0.18.x, 0.19.x, or 0.20.x syntax. The migrator rewrites
 safe cases and reports decisions that need your review. Use Node.js 26 or later.
 
-## Install the beta CLI
+## Install the CLI
 
 ```sh
-npm install -D @cssdoc/cli@1.0.0-beta.1
+npm install -D @cssdoc/cli@next
 ```
 
-Keep all installed @cssdoc packages on this version. This beta uses record-header descriptions,
+Keep all installed @cssdoc packages on matching versions. cssdoc 1.0 uses record-header descriptions,
 kinded remarks, scoped metadata, explicit config versions, and versioned model snapshots.
 `@summary`, `@usage`, `@demo`, `@category`, `@animation`, and `@tokens` are no longer current tags.
 

@@ -32,16 +32,15 @@ test("the site theme registers Mermaid and lazily loads the client-only playgrou
 });
 
 test("installs the version fallback only when router and site data are available", () => {
-  const app = createApp({});
   const router = {};
   const siteData = {};
   vi.mocked(installVersionFallback).mockClear();
-  theme.enhanceApp?.({ app, router, siteData: undefined });
-  theme.enhanceApp?.({ app, router: undefined, siteData });
+  theme.enhanceApp?.({ app: createApp({}), router, siteData: undefined });
+  theme.enhanceApp?.({ app: createApp({}), router: undefined, siteData });
 
   expect(installVersionFallback).not.toHaveBeenCalled();
 
-  theme.enhanceApp?.({ app, router, siteData });
+  theme.enhanceApp?.({ app: createApp({}), router, siteData });
 
   expect(installVersionFallback).toHaveBeenCalledWith(router, siteData);
 });

@@ -35,7 +35,8 @@
     "ovsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "vscode-types-latest": "npm:@types/vscode@1.146.0"
   },
   "contributes": {
     "grammars": [

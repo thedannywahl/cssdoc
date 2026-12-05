@@ -10,6 +10,119 @@ test("functional selectors remain valid in scope and supports queries", () => {
   expect(supportsKey("selector(:is(.card, .panel))").status).toBe("valid");
 });
 
+test("root states and pseudo-elements exclude descendant subjects and relational arguments", () => {
+  const [entry] = parseCssDocs(`/** @component alert
+ * @cssstate :disabled - Child state must not become a root state.
+ */
+.alert {}
+.alert button:disabled::before {}
+.alert:has(button:checked) {}
+.alert:required::after {}
+.alert { &:enabled {} button { &:invalid {} } }
+:is(.alert, .alert):read-only {}
+@scope (.alert) { &:valid {} & > button:indeterminate {} }`);
+
+  expect(entry.states.map(({ name }) => name)).toEqual([
+    "enabled",
+    "read-only",
+    "required",
+    "valid",
+  ]);
+  expect(entry.pseudoElements.map(({ name }) => name)).toEqual(["after"]);
+});
+
+test("global prefixed utilities own standalone modifier classes, not descendant or unrelated classes", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.setModifierConvention("rscss");
+  const [entry, local] = parseCssDocs(
+    `/**
+ * @utility spacing
+ * @global
+ * @selector .--p-md
+ * @modifier .--mb-sm - Small bottom margin.
+ */
+:where(*).--p-md.--p-md.--p-md {}
+@media (min-width: 30em) { :where( * ).--mb-sm.--mb-sm.--mb-sm {} }
+.unrelated {}
+.parent .--nested {}
+:where(.parent).--foreign {}
+:where(*, .parent).--mixed {}
+/** @utility local */
+.local {}
+.--local {}`,
+    { configuration },
+  );
+
+  expect(entry.modifiers.map(({ name }) => name)).toEqual(["--mb-sm", "--p-md"]);
+  expect(entry.modifiers.find(({ name }) => name === "--mb-sm")?.description).toBe(
+    "Small bottom margin.",
+  );
+  expect(local.modifiers).toEqual([]);
+});
+
+test("type roots retain states and shadow parts without adopting descendants or same-named classes", () => {
+  const [entry] = parseCssDocs(`/** @component x-toggle
+ * @selector x-toggle
+ * @csspart label - Switch label.
+ */
+x-toggle {}
+x-toggle:checked::part(label) {}
+x-toggle button:disabled::before {}
+.x-toggle:required {}
+:where(x-toggle, x-toggle):enabled {}
+x-toggle { &:valid {} button { &:invalid {} } }`);
+
+  expect(entry.states.map(({ name }) => name)).toEqual(["checked", "enabled", "valid"]);
+  expect(entry.shadowParts).toEqual([{ name: "label", description: "Switch label." }]);
+  expect(entry.pseudoElements).toEqual([]);
+});
+
+test.each([false, true])(
+  "distinct attribute parts retain selectors and aliases (reversed: %s)",
+  (reverse) => {
+    const declarations = [
+      '@part [class$="-description"] - Description.',
+      '@part [class$="-poll-question"] {@as poll-label} - Label.',
+    ];
+    const rules = ['.x [class$="-description"] {}', '.x [class$="-poll-question"] {}'];
+    if (reverse) declarations.reverse();
+    const [entry] = parseCssDocs(`/** @component x
+ * ${declarations.join("\n * ")}
+ */
+${rules.join("\n")}`);
+
+    expect(entry.parts).toEqual([
+      { name: "class", selector: '[class$="-description"]', description: "Description." },
+      { name: "poll-label", selector: '[class$="-poll-question"]', description: "Label." },
+    ]);
+  },
+);
+
+test("compound and descendant record selectors retain their own selected subject", () => {
+  const [compound, descendant, suffix] = parseCssDocs(`/** @component selected
+ * @selector .alert.selected
+ */
+.alert:disabled {}
+.alert.selected:enabled {}
+:is(.alert.selected, .alert.selected):valid {}
+.alert.selected { &:required {} }
+/** @component child
+ * @selector .alert > button
+ */
+.alert:disabled {}
+.alert > button:enabled::after {}
+.elsewhere > button:invalid {}
+/** @component button */
+.button {}
+.button--busy:read-only {}
+.button--busy > span:checked {}`);
+
+  expect(compound.states.map(({ name }) => name)).toEqual(["enabled", "required", "valid"]);
+  expect(descendant.states.map(({ name }) => name)).toEqual(["enabled"]);
+  expect(descendant.pseudoElements.map(({ name }) => name)).toEqual(["after"]);
+  expect(suffix.states.map(({ name }) => name)).toEqual(["read-only"]);
+});
+
 test("collects nested record boundaries without mixing their CSS", () => {
   const entries = parseCssDocs(`/** @component before */ .before {}
 @layer components {
@@ -606,6 +719,28 @@ test("merges functional custom-state descriptions with their AST-derived identit
 
   expect(entry.states).toContainEqual({ name: "open", kind: "custom", description: "Open." });
   expect(entry.states).toContainEqual({ name: "is-busy", kind: "class", description: "Busy." });
+});
+
+test("explicit descendant roots accept ancestor qualifiers without owning unrelated paths", () => {
+  const [entry] = parseCssDocs(`/** @component item
+ * @selector .list > li
+ * @pseudo ::marker - List marker.
+ */
+.list.-ordered > li::marker {}
+.other > li::before {}
+.list > li button::after {}`);
+
+  expect(entry.pseudoElements).toEqual([{ name: "marker", description: "List marker." }]);
+});
+
+test("universal roots own implicit universal pseudo-element selectors", () => {
+  const [entry] = parseCssDocs(`/** @component reset
+ * @selector *
+ * @pseudo ::selection - Highlighted text.
+ */
+::selection { color: red; }`);
+
+  expect(entry.pseudoElements).toEqual([{ name: "selection", description: "Highlighted text." }]);
 });
 
 test("keeps authored-only members and resolves missing descriptor defaults", () => {
