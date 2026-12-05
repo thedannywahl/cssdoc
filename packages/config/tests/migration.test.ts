@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { parseCssDocs } from "@cssdoc/core";
+import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/core";
 import { applyDirectives } from "@cssdoc/providers";
 import { parse } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
@@ -8,6 +8,98 @@ import { expect, test } from "vite-plus/test";
 import { migrateCssDocDirectivesText, migrateConfigText } from "../src/migrate.ts";
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
+
+test("migrates configured custom records without mutating their grammar context", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "boilerplate",
+      syntaxKind: "record",
+      recordKind: "component",
+    }),
+  );
+  const source = `/**
+ * @boilerplate base
+ * @summary Reset styles.
+ * @a11y Preserve focus.
+ * @internal
+ * @example labels=[docs]
+ * \`\`\`html
+ * <div class="base"></div>
+ * \`\`\`
+ */
+.base {}
+/** @component card
+ * @summary Card styles.
+ */
+.card {}`;
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.18.x",
+    path: "base.css",
+    configuration,
+  });
+
+  expect(result.report.files[0].issues).toEqual([]);
+
+  const [base, card] = parseCssDocs(result.content, { configuration });
+
+  expect(base).toMatchObject({
+    name: "base",
+    kind: "component",
+    summary: "Reset styles.",
+    visibility: "internal",
+  });
+  expect(result.content).toContain("@remarks a11y - Preserve focus.");
+  expect(base.examples[0]).toMatchObject({ labels: ["docs"] });
+  expect(card.summary).toBe("Card styles.");
+  expect(configuration.tryGetTagDefinition("internal")).toBeUndefined();
+  expect(
+    migrateCssDocDirectivesText(result.content, {
+      sourceVersion: "0.18.x",
+      path: "base.css",
+      configuration,
+    }).report.files[0].status,
+  ).toBe("unchanged");
+});
+
+test("reports legacy syntax under unconfigured record-looking tags instead of claiming a clean no-op", () => {
+  const source = "/** @boilerplate base\n * @summary Reset styles.\n */\n.base {}";
+  const result = migrateCssDocDirectivesText(source, { sourceVersion: "0.18.x", path: "base.css" });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0].status).toBe("needs-review");
+  expect(result.report.files[0].issues).toContainEqual(
+    expect.objectContaining({
+      range: {
+        start: source.indexOf("@summary"),
+        end: source.indexOf("@summary") + "@summary Reset styles.".length,
+      },
+    }),
+  );
+  expect(result.report.files[0].issues.map(({ reason }) => reason)).toContainEqual(
+    expect.stringContaining("outside a recognized record"),
+  );
+});
+
+test.each(["icon", ".missing"])("reports unattached legacy part prose for %s", (subject) => {
+  const source = `/** @component button
+ * @part ${subject} - Icon description.
+ */
+.button {}
+.button .icon {}`;
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.18.x",
+    path: "button.css",
+  });
+
+  expect(result.report.files[0].status).toBe("needs-review");
+  expect(result.report.files[0].issues).toContainEqual(
+    expect.objectContaining({ code: "unsupported-legacy-syntax" }),
+  );
+  expect(result.report.files[0].issues.map(({ reason }) => reason)).toContainEqual(
+    expect.stringContaining("part annotation has no unique matching CSS surface"),
+  );
+});
 
 const legacyScopedRules = {
   "name-not-in-css": { rule: "surface-not-found", tags: ["modifier", "part"] },

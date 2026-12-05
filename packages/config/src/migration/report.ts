@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import type { CssDocConfiguration } from "@cssdoc/core/lite";
+
 /** Legacy source versions accepted by the config and source migrators. */
 export type CssDocConfigSourceVersion = "0.18.x" | "0.19.x" | "0.20.x";
 
@@ -122,7 +124,12 @@ export interface CssDocConfigMigrationOptions {
 }
 
 /** Options for migrating CSS suppression directives. */
-export type CssDocDirectiveMigrationOptions = CssDocConfigMigrationOptions;
+export interface CssDocDirectiveMigrationOptions extends CssDocConfigMigrationOptions {
+  /** Effective grammar for this source, including custom record definitions. */
+  configuration?: CssDocConfiguration;
+  /** A failed governing configuration lookup; prevents an issue-free fallback migration. */
+  configurationError?: string;
+}
 
 /** Host whose static JSON configuration contains cssdoc rule options. */
 export interface CssDocHostConfigMigrationOptions extends CssDocConfigMigrationOptions {

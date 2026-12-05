@@ -8,6 +8,7 @@ import {
   collectAuthoredTagMigrations,
   firstHeaderToken,
   sourceRangeForSpan,
+  sourceComment,
   type SourceMigrationEdit,
   type SourceMigrationIssue,
 } from "./source.ts";
@@ -139,10 +140,7 @@ export function inspectLegacyAnnotationLegends(source: string): SourceMigrationI
   const issues: SourceMigrationIssue[] = [];
   try {
     parsePostcss(maskLeadingBom(source)).walkComments((comment) => {
-      const start = comment.source?.start?.offset;
-      const end = comment.source?.end?.offset;
-      if (start === undefined || end === undefined) throw new Error("Missing CSS comment offsets.");
-      const raw = source.slice(start, end);
+      const { start, end, raw } = sourceComment(source, comment);
       if (!raw.startsWith("/**")) {
         const firstLine = comment.text.trimStart().split("\n", 1)[0].trimEnd();
         if (firstHeaderToken(firstLine).toLowerCase() === "@annotations") {

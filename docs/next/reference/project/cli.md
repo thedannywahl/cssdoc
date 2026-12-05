@@ -34,7 +34,9 @@ incomplete scope when no governing project exists. Invalid configs/provider fail
 
 Exit 0 means no errors and no warning-limit overage; exit 1 means a lint failure or command error.
 `--format json` lint results are per-file objects with `file` and `violations`, not a published model.
-Config/input failures use the command's error channel; don't assume every JSON result is an array.
+Invalid configurations and project/provider load failures emit one JSON object on stderr with
+`code` (`invalid-config` or `project-load-failed`) and `message`, leave stdout empty, and exit 1.
+These expected failures don't print a stack trace. Ordinary lint JSON on stdout stays unchanged.
 A fix writes source files. Review changes in version control before accepting them.
 
 ## Migration options
@@ -43,6 +45,12 @@ All migrators require `--source-version 0.18.x|0.19.x|0.20.x`. Host migration al
 `--host eslint|stylelint`. `--report` and `--journal` override command-specific project-relative state
 paths; `--resume` recovers saved work. Run from the same project root and retain the same source
 version/host. See [migration reference](/reference/project/migration) for reports and recovery.
+
+Source migration uses each file's nearest configuration, including inherited custom record tags.
+Migrate legacy configuration first. An invalid governing configuration produces a review issue
+without changing the source. The text API accepts an explicit `configuration`; without it, legacy
+blocks outside recognized records are reported for review instead of silently skipped. Unattached
+part annotations also require review, even when their syntax needs no rewrite.
 
 The programmatic API returns data rather than terminating the process; start at
 [`runLint`](/api/packages/@cssdoc/cli/functions/runLint) or

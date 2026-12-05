@@ -3,15 +3,14 @@ import {
   collectDocCommentBlocks,
   CssDocConfiguration,
   CssDocTagDefinition,
-  maskLeadingBom,
   type DocCommentBlock,
 } from "@cssdoc/core/lite";
-import { parse as parsePostcss } from "postcss";
 
 import {
   firstHeaderToken,
   LEGACY_REMARK_TAGS,
   RECORD_TAG_NAME_SET,
+  forEachSourceDocComment,
   type SourceMigrationEdit,
   type SourceMigrationIssue,
 } from "./source.ts";
@@ -30,8 +29,9 @@ const PRE_020_TAG_REPLACEMENTS: Readonly<Record<string, string>> = {
 };
 
 /** Makes removed tag names visible to the shared structure-boundary scanner. */
-function pre020Configuration(): CssDocConfiguration {
+function pre020Configuration(context?: CssDocConfiguration): CssDocConfiguration {
   const configuration = new CssDocConfiguration();
+  if (context) configuration.addTagDefinitions(context.tagDefinitions);
   for (const name of [
     ...Object.keys(PRE_020_TAG_REPLACEMENTS),
     ...Object.keys(LEGACY_REMARK_TAGS),
@@ -129,13 +129,19 @@ function inspectPre020Block(
   block: DocCommentBlock,
   inRecord: boolean,
   conflictingFlags: ReadonlySet<string>,
+  configuration: CssDocConfiguration,
   edits: SourceMigrationEdit[],
   issues: SourceMigrationIssue[],
 ): boolean {
   const header = block.text.split("\n", 1)[0].trimEnd();
   const token = firstHeaderToken(header);
   const name = token.slice(1).toLowerCase();
-  const record = inRecord || RECORD_TAG_NAME_SET.has(name) || name === "rule" || name === "layout";
+  const record =
+    inRecord ||
+    RECORD_TAG_NAME_SET.has(name) ||
+    configuration.tryGetTagDefinition(name)?.syntaxKind === "record" ||
+    name === "rule" ||
+    name === "layout";
   if (!record || !Object.hasOwn(PRE_020_TAG_REPLACEMENTS, name)) return record;
   const { start, end } = pre020TagRange(source, commentStart, block, token);
   if (conflictingFlags.has(name)) {
@@ -169,20 +175,18 @@ function inspectPre020Block(
 }
 
 /** Migrates aliases from older doc comments without scanning prose or fenced examples. */
-export function inspectPre020Tags(source: string): {
+export function inspectPre020Tags(
+  source: string,
+  context?: CssDocConfiguration,
+): {
   edits: SourceMigrationEdit[];
   issues: SourceMigrationIssue[];
 } {
   const edits: SourceMigrationEdit[] = [];
   const issues: SourceMigrationIssue[] = [];
-  const configuration = pre020Configuration();
+  const configuration = pre020Configuration(context);
   try {
-    parsePostcss(maskLeadingBom(source)).walkComments((comment) => {
-      const start = comment.source?.start?.offset;
-      const end = comment.source?.end?.offset;
-      if (start === undefined || end === undefined) throw new Error("Missing CSS comment offsets.");
-      const raw = source.slice(start, end);
-      if (!raw.startsWith("/**")) return;
+    forEachSourceDocComment(source, ({ start, raw }) => {
       const blocks = collectDocCommentBlocks(raw, configuration);
       const names = blocks.map((block) =>
         firstHeaderToken(block.text.split("\n", 1)[0].trimEnd()).slice(1).toLowerCase(),
@@ -207,6 +211,7 @@ export function inspectPre020Tags(source: string): {
           block,
           inRecord,
           conflictingFlags,
+          configuration,
           edits,
           issues,
         );
