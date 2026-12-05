@@ -190,11 +190,14 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
   that token and secret were removed once the trusted publishers were in place.
 - **First `@cssdoc/regex` release** — bootstrap the package on npm and configure its trusted publisher
   before a tag-driven release that depends on it. The publish dry run doesn't perform this setup.
-- **VS Code extension tokens** — this workflow currently uses PATs: add repo secrets `VSCE_PAT`
-  (an Azure DevOps token for the `cssdoc` publisher) and `OVSX_PAT` (an Open VSX token). The
-  `cssdoc` publisher must exist on both marketplaces. The Marketplace also supports
-  [trusted publishing with GitHub OIDC](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#trusted-publishing),
-  which requires a publisher policy and a workflow configured to use it.
+- **VS Code extension trusted publishing** — configure GitHub Actions trusted publishers for
+  `thedannywahl/cssdoc`, workflow `release.yml`, with no environment on both
+  [VS Code Marketplace](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#secure-automated-publishing-to-visual-studio-marketplace)
+  and [Open VSX](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing). Open VSX
+  requires the extension to have an active version before registration, and the extension's
+  `publisher` must match the namespace's exact case. CI requires OIDC and doesn't use marketplace
+  PATs. Verify both exchanges on an authorized stable release, then remove the obsolete `VSCE_PAT`
+  and `OVSX_PAT` repository secrets.
 - **VS Code types** — `servers/vscode/package.json` pins `@types/vscode` explicitly because `vsce`
   can't parse `catalog:`. Keep that pin aligned with `engines.vscode`.
 - **Zed registry updates** — merge the initial submission in `zed-industries/extensions` first. Add
@@ -214,8 +217,8 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
   the VS Code Marketplace + Open VSX via the `publish-extension` job. The job packages the `.vsix` once,
   attaches it to the GitHub Release, then publishes to each marketplace independently — the Marketplace
   (`vsce`) is best-effort, so a failure doesn't skip Open VSX; the job emits a warning and summary.
-  Build/publish by hand with
-  `vp run ext:package`, then `vp run ext:publish:vsce` and/or `vp run ext:publish:ovsx`.
+  The attached VSIX can also be downloaded and uploaded by hand or sideloaded. Build it locally
+  with `vp run ext:package`, or use `vp run ext:package:preview` for a preview VSIX.
 - `vp run publish:dry` does a full dry-run publish without touching the registry.
 - `vp run zed:package` builds the Zed archive locally with Rust and the `wasm32-wasip2` target.
   Extract it to a permanent directory and use **zed: install dev extension** to select that directory.

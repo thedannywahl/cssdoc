@@ -9,10 +9,6 @@ import { baseConfig } from "../../vite.shared.ts";
 const config: UserConfig = mergeConfig(
   baseConfig,
   defineConfig({
-    // `vp run` sandboxes env vars by default (see viteplus.dev/guide/cache#environment-variables), so
-    // these publish tasks must opt in to receive their PAT via `untrackedEnv` — the token isn't part
-    // of the cache fingerprint. Without this, `vsce`/`ovsx` silently get no token in CI: `vsce` falls
-    // back to an anonymous credential and fails auth, `ovsx` prompts interactively and the job aborts.
     run: {
       tasks: {
         build: "node scripts/build.mts",
@@ -27,24 +23,6 @@ const config: UserConfig = mergeConfig(
         "package:preview": {
           command: "vp run -t build && vsce package --no-dependencies --pre-release -o cssdoc.vsix",
           cache: false,
-        },
-        "publish:vsce": {
-          command: "vsce publish --no-dependencies --packagePath cssdoc.vsix",
-          cache: {
-            untrackedEnv: ["VSCE_PAT"],
-          },
-        },
-        "publish:vsce:preview": {
-          command: "vsce publish --no-dependencies --pre-release --packagePath cssdoc.vsix",
-          cache: {
-            untrackedEnv: ["VSCE_PAT"],
-          },
-        },
-        "publish:ovsx": {
-          command: "ovsx publish cssdoc.vsix",
-          cache: {
-            untrackedEnv: ["OVSX_PAT"],
-          },
         },
       },
     },

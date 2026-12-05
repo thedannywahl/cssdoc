@@ -339,12 +339,6 @@ const config: UserConfig = mergeConfig(
           cache: false,
           command: "vp run --filter cssdoc-vscode package:preview",
         },
-        "ext:publish:vsce": { cache: false, command: "vp run --filter cssdoc-vscode publish:vsce" },
-        "ext:publish:vsce:preview": {
-          cache: false,
-          command: "vp run --filter cssdoc-vscode publish:vsce:preview",
-        },
-        "ext:publish:ovsx": { cache: false, command: "vp run --filter cssdoc-vscode publish:ovsx" },
         "zed:package": { cache: false, command: "bash scripts/package-zed.sh" },
       },
     },

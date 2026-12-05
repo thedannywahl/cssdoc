@@ -35,7 +35,11 @@ test("publishes stable and preview VSIX files with trusted identities", () => {
 
   expect(openVsx).toContain("if: ${{ needs.publish.outputs.prerelease != 'true' }}");
   expect(openVsx).toContain("ovsx publish cssdoc.vsix --trusted-publishing");
+  expect(step("Report Marketplace failure")).toContain(
+    "always() && (steps.vsce.outcome == 'failure' || steps.vsce-preview.outcome == 'failure')",
+  );
   expect(step("Attach .vsix to the release")).toContain("files: servers/vscode/cssdoc.vsix");
+  expect(workflow).toContain("files: dist/cssdoc-zed-*.tar.gz");
 });
 
 test.each([
