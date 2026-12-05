@@ -57,9 +57,40 @@ test("release hook syncs Zed and generates notes for the package version", async
     version,
     process.argv[2],
   );
+  expect(execFileSync).toHaveBeenCalledWith("vp", ["run", "build"], {
+    cwd: root,
+    stdio: "inherit",
+  });
+  expect(execFileSync).toHaveBeenCalledWith("vp", ["run", "test"], {
+    cwd: root,
+    stdio: "inherit",
+  });
   expect(execFileSync).toHaveBeenCalledWith("changelogen", ["--output", "-r", version], {
     stdio: "inherit",
   });
+});
+
+test("release hook stops before changelog generation when post-bump tests fail", async () => {
+  vi.resetModules();
+  vi.mocked(execFileSync).mockClear();
+  vi.mocked(execFileSync).mockImplementation((command, args) => {
+    if (command === "vp" && Array.isArray(args) && args[1] === "test") {
+      throw new Error("post-bump tests failed");
+    }
+    return "";
+  });
+  const error = vi.spyOn(console, "error").mockReturnValue(undefined);
+  try {
+    await expect(import("./release-changelog.mts")).rejects.toThrow("post-bump tests failed");
+    expect(execFileSync).not.toHaveBeenCalledWith(
+      "changelogen",
+      expect.anything(),
+      expect.anything(),
+    );
+  } finally {
+    error.mockRestore();
+    vi.mocked(execFileSync).mockReset();
+  }
 });
 
 test("release hook fails explicitly when the package version is missing", async () => {

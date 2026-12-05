@@ -55,6 +55,9 @@ async function prepareRelease(root: string, release: string, npmTag?: string): P
   syncReadmeLinks(root, release);
   syncVsCodeVersion(root);
 
+  execFileSync("vp", ["run", "build"], { cwd: root, stdio: "inherit" });
+  execFileSync("vp", ["run", "test"], { cwd: root, stdio: "inherit" });
+
   // `--output` (no filename) writes CHANGELOG.md; `-r` sets the release version for the heading.
   execFileSync("changelogen", ["--output", "-r", release], { stdio: "inherit" });
 }

@@ -57,9 +57,10 @@ After the gate, `bumpp` (recursive):
    navigation, and bundled playground runtime;
 4. updates marked package README documentation links and rule-reference URLs for the preview or
    stable release line;
-5. runs `changelogen` to prepend the release section to `CHANGELOG.md` from the Conventional Commits
+5. rebuilds and reruns the tests against the bumped package versions before creating a tag;
+6. runs `changelogen` to prepend the release section to `CHANGELOG.md` from the Conventional Commits
    since the last tag;
-6. commits `chore(release): vX.Y.Z` and creates the `vX.Y.Z` tag.
+7. commits `chore(release): vX.Y.Z` and creates the `vX.Y.Z` tag.
 
 The command then runs `git push --follow-tags` to ship the release.
 
