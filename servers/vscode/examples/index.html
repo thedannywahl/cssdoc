@@ -11,14 +11,13 @@
       cssdoc also reads documented CSS inside a <style> block (the HTML embedded host), the same as a
       .css file or a css`` template. The `note` component below is defined here AND cross-referenced in
       this file's markup — a single-file component. TRY:
-        - Inside the <style>, delete the `@summary` line → "missing-summary" on .note
+        - Inside the <style>, delete the `@component` summary → "missing-summary" on .note
         - On the <p> below, change `note--info` to `note--xyz` → "unknown-modifier"
         - Hover `note--info` on the <p> → its docs, defined right here in the <style>
     -->
     <style>
       /**
-       * @component note
-       * @summary An inline callout, defined in this page.
+       * @component note - An inline callout, defined in this page.
        * @modifier note--info — An informational callout.
        */
       .note {

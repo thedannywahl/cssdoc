@@ -1,0 +1,24 @@
+/**
+ * CSS selector and query identity normalization.
+ *
+ * @module \@cssdoc/core/selectors
+ */
+export {
+  asciiLower,
+  explicitModifierTarget,
+  identifierKey,
+  matchSelectorSubject,
+  modifiersMatchingSelector,
+  scopeKey,
+  selectorKey,
+  type SelectorKey,
+  type SelectorMemberKind,
+  type SelectorSubjectMatch,
+} from "./selector-normalization.ts";
+export {
+  indeterminatePreludeKeys,
+  queryKey,
+  supportsKey,
+  type QueryKey,
+  type SupportsKey,
+} from "./query-normalization.ts";

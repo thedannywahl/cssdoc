@@ -1,8 +1,15 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
+    "lib": ["es2026", "dom", "dom.iterable"],
     "module": "esnext",
     "moduleResolution": "bundler"
   },
-  "include": ["./**/*.ts", "./**/*.d.ts", "./**/*.vue"]
+  "include": [
+    "../env.d.ts",
+    "../tests/theme/version-layout.test.ts",
+    "./**/*.ts",
+    "./**/*.d.ts",
+    "./**/*.vue"
+  ]
 }

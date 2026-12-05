@@ -1,5 +1,6 @@
 {
-  "rules": { "name-not-in-css": "off" },
-  "providers": [{ "path": "./_records.css" }],
-  "structureIgnore": ["legacy-*"],
+  "configVersion": 1,
+  "rules": { "surface-not-found": "off" },
+  "providers": [{ "id": "records", "path": "./_records.css" }],
+  "ruleOptions": { "structureIgnore": ["legacy-*"] },
 }

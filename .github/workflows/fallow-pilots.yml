@@ -1,0 +1,72 @@
+name: Fallow advisory pilots
+
+on:
+  workflow_dispatch:
+    inputs:
+      analysis:
+        description: Local analysis to report (no pilot is a required PR gate)
+        required: true
+        type: choice
+        options: [type-aware, css, security, file-lines, mutation-core, mutation-regex]
+      base:
+        description: Base commit/ref for the changed core grammar pilot
+        default: HEAD~1
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  FALLOW_UPDATE_CHECK: "off"
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          cache: true
+      - run: mkdir -p .fallow-reports
+      - run: vp run build
+      - name: Type-aware report (partial evidence stays advisory)
+        if: inputs.analysis == 'type-aware'
+        run: vp run fallow:type-aware --output-file .fallow-reports/type-aware.json
+      - name: Styling report
+        if: inputs.analysis == 'css'
+        run: |
+          vp run docs:build
+          vp run fallow:css --output-file .fallow-reports/css.json
+      - name: Security candidates, not verified vulnerabilities
+        if: inputs.analysis == 'security'
+        run: vp run fallow:security --output-file .fallow-reports/security.json
+      - name: Advisory file lengths above 600 lines
+        if: inputs.analysis == 'file-lines'
+        run: vp exec fallow health --complexity --max-file-lines 600 --report-only --format json --quiet --output-file .fallow-reports/file-lines.json
+      - name: Changed core grammar mutation pilot
+        if: inputs.analysis == 'mutation-core'
+        env:
+          FALLOW_BASE: ${{ inputs.base }}
+        run: |
+          base=$(git rev-parse --verify --end-of-options "$FALLOW_BASE^{commit}")
+          vp run fallow:mutation:plan --base "$base" --function-scope --output-file ../../.fallow-reports/mutation-plan.json
+          vp run fallow:mutation --base "$base" --function-scope --output-file ../../.fallow-reports/mutation.json 2>&1 | tee .fallow-reports/mutation-run.log
+      - name: Regex fixture mutation pilot
+        if: inputs.analysis == 'mutation-regex'
+        run: |
+          vp run @cssdoc/regex#fallow:mutation:plan --output-file ../../.fallow-reports/mutation-plan.json
+          vp run @cssdoc/regex#fallow:mutation --output-file ../../.fallow-reports/mutation.json 2>&1 | tee .fallow-reports/mutation-run.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: fallow-${{ inputs.analysis }}
+          path: .fallow-reports/
+          include-hidden-files: true
+          if-no-files-found: error

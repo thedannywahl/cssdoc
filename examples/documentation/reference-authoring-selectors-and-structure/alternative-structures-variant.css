@@ -1,0 +1,15 @@
+/**
+ * @component progress-display
+ * @selector progress
+ * @structure
+ * @variant wrapped {
+ *   label { progress {} }
+ * }
+ * @variant labelled {
+ *   label {}
+ *   progress {}
+ * }
+ */
+progress {
+  width: 100%;
+}

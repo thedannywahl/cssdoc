@@ -1,30 +1,30 @@
 // A CSS-in-JS *authoring* example. cssdoc reads doc comments inside a `css` (or
 // `styled`, Lit, …) tagged template exactly like a .css file — the same diagnostics
 // run here. Clean by default. Things to TRY inside the template below:
-//   - Delete the `@summary` line ............... "missing-summary" on .badge
-//   - Remove an @example line .............. "incomplete-example" diagnostic
+//   - Delete the summary from `@component` ..... "missing-summary" on .badge
+//   - Add a bare `@example -` tag .......... "empty-prose" diagnostic
 //   - Hover .badge { padding } to see the ..... ref annotation prose in the tooltip
 //   - Hover .chip to see labeled examples .... multi-example feature in action
 
+/** CSS template tag recognized by the embedded-CSS scanner. */
 const css = String.raw; // any tag named `css`/`styled`/… is treated as a CSS template
 
 /** Badge stylesheet demonstrating CSS-in-JS documentation and labeled examples. */
 export const badge: string = css`
   /**
-   * @component badge
-   * @summary A small inline status label.
+   * @component badge - A small inline status label.
    * @modifier badge--success — A positive status.
    * @modifier badge--warning — A cautionary status.
    * @ref 1. Matching browser default so badges align with surrounding text.
-   * @example Default: Neutral status badge
+   * @example default - Neutral status badge
    * <span class="badge">New</span>
-   * @example Success: Positive status indicator
+   * @example success - Positive status indicator
    * <span class="badge badge--success">✓ Active</span>
-   * @example Warning: Cautionary status indicator
+   * @example warning - Cautionary status indicator
    * <span class="badge badge--warning">⚠ Pending</span>
-   * @example With Count: Numerical status (like unread count)
+   * @example with-count - Numerical status (like unread count)
    * <span class="badge badge--success">42</span>
-   * @example Inline: Badge next to content
+   * @example inline - Badge next to content
    * <p>
    *   Topic: Machine Learning
    *   <span class="badge badge--success">Featured</span>
@@ -52,28 +52,27 @@ export const badge: string = css`
  * @param scale - Padding multiplier for the chip.
  * @returns The chip's CSS as a string.
  *
- * @component chip
- * @summary A compact, inline label or tag.
+ * @component chip - A compact, inline label or tag.
  * @modifier chip--removable — Leaves room for a dismiss button.
- * @example Default: Compact label chip
+ * @example default - Compact label chip
  * <span class="chip">CSS</span>
- * @example With Icon: Chip with leading icon
+ * @example with-icon - Chip with leading icon
  * <span class="chip">
  *   <span class="chip__icon">📌</span>
  *   Featured Topic
  * </span>
- * @example Removable: Chip with dismiss button
+ * @example removable - Chip with dismiss button
  * <div class="chip chip--removable">
  *   <span>Selected option</span>
  *   <button class="chip__remove" aria-label="Remove">×</button>
  * </div>
- * @example List of Tags: Multiple chips for categorization
+ * @example list-of-tags - Multiple chips for categorization
  * <div class="chip-list">
  *   <span class="chip">React</span>
  *   <span class="chip">Vue</span>
  *   <span class="chip">Angular</span>
  * </div>
- * @example Clickable: Chip as button for filtering
+ * @example clickable - Chip as button for filtering
  * <button class="chip" onclick="filter('docs')">Documentation</button>
  */
 export function chipStyles(scale = 1): string {

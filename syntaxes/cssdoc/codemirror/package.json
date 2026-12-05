@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/codemirror",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "A CodeMirror 6 extension that highlights cssdoc doc-comment tags inside CSS comments, the way TSDoc highlights JSDoc tags.",
   "keywords": [
     "codemirror",
@@ -19,9 +19,11 @@
     "directory": "syntaxes/cssdoc/codemirror"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
@@ -33,14 +35,14 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
+    "@cssdoc/core": "workspace:*",
+    "@cssdoc/providers": "workspace:*",
+    "@cssdoc/spec": "workspace:*"
+  },
+  "devDependencies": {
     "@codemirror/language": "catalog:",
     "@codemirror/state": "catalog:",
     "@codemirror/view": "catalog:",
-    "@cssdoc/regex": "workspace:*",
-    "@cssdoc/spec": "workspace:*",
-    "arkregex": "catalog:"
-  },
-  "devDependencies": {
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "publint": "catalog:",
@@ -48,5 +50,13 @@
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@codemirror/language": "^6.0.0",
+    "@codemirror/state": "^6.0.0",
+    "@codemirror/view": "^6.0.0"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

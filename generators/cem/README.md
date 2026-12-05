@@ -1,23 +1,8 @@
 # @cssdoc/cem
 
-Generate a [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest) from
-the cssdoc model. cssdoc's vocabulary is CEM-shaped (`@cssproperty`, `@csspart`, `@cssstate`), so each
-record becomes a declaration carrying `cssProperties`, `cssParts`, and `cssStates` — interoperable with
-the CEM tooling ecosystem.
+Generates a Custom Elements Manifest from the cssdoc model. It uses `@cssdoc/index` and shared
+project resolution to publish documented CSS surfaces.
 
-## Usage
+<!-- cssdoc-docs-link -->
 
-```ts
-import { createIndex } from "@cssdoc/index";
-import { writeCem } from "@cssdoc/cem";
-import { readFileSync } from "node:fs";
-
-const index = createIndex(readFileSync("dist/components.css", "utf8"), { file: "components.css" });
-writeCem({ index, outFile: "custom-elements.json" });
-```
-
-`toCem(index)` returns the manifest object if you'd rather serialize it yourself.
-
-## License
-
-MIT
+[Documentation](https://cssdoc.dev/next/)

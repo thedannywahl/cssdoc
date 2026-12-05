@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/eslint-plugin",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "ESLint (@eslint/css) rules that check CSS doc-comment hygiene (undocumented modifiers/parts, deprecations, drift).",
   "keywords": [
     "css",
@@ -18,9 +18,11 @@
     "directory": "plugins/eslint"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
@@ -39,10 +41,9 @@
     "@cssdoc/lint-core": "workspace:*",
     "@cssdoc/providers": "workspace:*",
     "@cssdoc/regex": "workspace:*",
-    "arkregex": "catalog:"
+    "@cssdoc/rules": "workspace:*"
   },
   "devDependencies": {
-    "@cssdoc/stylelint-plugin": "workspace:*",
     "@eslint/css": "catalog:",
     "@html-eslint/parser": "catalog:",
     "@types/node": "catalog:",
@@ -54,9 +55,9 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
-    "@eslint/css": ">=1",
-    "@html-eslint/parser": ">=0.65",
-    "eslint": ">=10"
+    "@eslint/css": "^2.0.1",
+    "@html-eslint/parser": "^0.69.0",
+    "eslint": "^10.16.0"
   },
   "peerDependenciesMeta": {
     "@eslint/css": {
@@ -65,5 +66,8 @@
     "@html-eslint/parser": {
       "optional": true
     }
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

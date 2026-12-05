@@ -1,218 +1,62 @@
 # @cssdoc/regex
 
-Type-safe, ArkRegex-based pattern library for cssdoc. Centralizes CSS, grammar-driven, and cssdoc-specific regex patterns with modern named capture groups.
+Native regular expressions and literal syntax primitives for CSS and cssdoc, with grammar metadata
+and test fixtures. The parser, providers, and syntax tooling share these patterns.
 
-## Features
+<!-- cssdoc-docs-link -->
 
-- **ArkRegex**: Compiled patterns are available alongside their source strings
-- **Single Source of Truth**: Each pattern defined once with metadata and test fixtures in `definitions.ts`
-- **Maintainability**: Patterns traceable to W3C specs and CssDoc grammar
-- **Testing**: Pattern definitions include pass/fail fixtures
+[Documentation](https://cssdoc.dev/next/)
 
 ## Usage
 
-All patterns are exported from `definitions.ts` as a single `PATTERN_DEFINITIONS` object:
+Patterns are native `RegExp` literals. Import them directly and use their `.source` and `.flags`
+when composing patterns. Clone a pattern before adding a global or sticky flag so its `lastIndex`
+remains independent.
 
-```typescript
-import { PATTERN_DEFINITIONS } from "@cssdoc/regex";
+For example, ``new RegExp(CSS_IDENTIFIER.source, `${CSS_IDENTIFIER.flags}g`)`` creates a global
+copy of `CSS_IDENTIFIER`.
 
-// Access any pattern
-const pattern = PATTERN_DEFINITIONS.CSS_IDENTIFIER;
-console.log(pattern.name); // "CSS_IDENTIFIER"
-console.log(pattern.tier); // 1
-console.log(pattern.description); // "CSS identifier"
-console.log(pattern.source); // resolved regex source
-console.log(pattern.fixtures); // { passes: [...], fails: [...] }
-```
+Patterns with named captures expose a `NamedRegExp` contract: `.exec()` returns typed groups or
+`null`, and each group can be `undefined`. `match[0]` is always a string. Use `.test()` when you
+only need a boolean. `String.match()`, `matchAll()`, and registry lookups keep their native types,
+and global and sticky flags and `lastIndex` behave as they do on any `RegExp`.
 
-## Pattern Tiers
+Escape literal runtime input with `RegExp.escape`; don't escape input authored as regex syntax.
+`RegExp.escape` requires Node 24 or a current browser, and the package ships no polyfill.
 
-Patterns are organized by tier level:
+Shared source fragments spell out case branches instead of relying on the `i` flag, because code
+that reads `.source` doesn't inherit flags. Keep that in mind when you compose a pattern from
+another pattern's `.source`.
 
-- **Tier 0**: Character classes (single characters, digits, word boundaries)
-- **Tier 1**: CSS, HTML, JavaScript, JSX, and Markdown patterns and their primitives
-- **Tier 2**: CssDoc grammar patterns (tags, modifiers, cardinality, record names)
-- **Tier 3**: cssdoc-specific patterns (parts, properties, states, variants, slots)
-- **Tier 4**: Complex composite patterns
+## Pattern registry
 
-Definitions live in `tier-<number>-<domain>.ts` files. Tier 1 separates CSS and common patterns into
-`tier-1-css.ts` and `tier-1-common.ts`, alongside HTML, JavaScript, JSX, and Markdown files.
+`PATTERN_DEFINITIONS` maps each export name to its metadata: `name`, `tier` (0 for characters
+through 4 for composite patterns), `source`, `flags`, `description`, named `captures` with their
+descriptions, and `fixtures` with the inputs each pattern must and mustn't match. A pattern linked to
+a grammar production also sets `grammarRule`, `grammarSource` (`cssdoc` or `css`), and
+`grammarRelation`:
 
-`UNDERSCORE_CHAR` is the literal underscore for composing separators and patterns.
-`ASTERISK_CHAR`, `PLUS_CHAR`, `CARET_CHAR`, `DOLLAR_CHAR`, and `TILDE_CHAR` provide literal operator characters.
-`EQUALS_CHAR` provides the literal equals sign.
-`AMPERSAND_CHAR` provides the literal ampersand.
-`FILE_EXTENSION` captures a lowercase ASCII filename extension at the end of a string.
-`DOC_COMMENT_START_SOURCE` matches a doc-comment opener; `DOC_COMMENT_START_TEXT` is its literal form.
-`COMMENT_END_SOURCE` matches a block-comment closer; `COMMENT_END_TEXT` is its literal form.
-`LESS_THAN_CHAR` and `GREATER_THAN_CHAR` provide literal angle brackets.
-`BACKTICK_CHAR` and `BACKSLASH_CHAR` provide literal backtick and backslash characters.
-`HTML_STANDARD_ELEMENT_NAME` matches a lowercase ASCII built-in-style name, not a list of known elements.
-`HTML_CUSTOM_ELEMENT_NAME` follows the HTML and DOM rules for valid custom-element names.
-`HTML_ELEMENT_NAME` matches either. `HTML_CUSTOM_ELEMENT_LIKE_NAME` preserves the narrower ASCII
-heuristic used by existing diagnostics. Anchor these sources when validating a complete name.
-`HTML_LOWERCASE_TAG_NAME_LIKE` preserves the lowercase ASCII and hyphen shape used by cssdoc tags;
-it doesn't validate HTML names or reserved custom-element names.
-`HTML_LIKE_TAG_NAME` and `HTML_LIKE_DOTTED_TAG_NAME` are ASCII host-scanning heuristics, not
-HTML element-name validators; the latter also accepts JSX-style dotted names.
-`HTML_QUOTED_ATTRIBUTE_VALUE` captures the contents of either quote style, and
-`HTML_QUOTED_ATTRIBUTE` captures an ASCII-like name and its quoted value.
-`HTML_LIKE_CLASS_ATTRIBUTE_NAME` matches `class` and JSX `className`.
-The JSX-related host-scanning patterns live in `tier-1-jsx.ts`; their existing `HTML_LIKE_` names
-reflect their use across HTML-like hosts.
-`HTML_COMMENT` matches between comment delimiters without validating HTML comment contents.
-`HTML_LIKE_STYLE_OPEN_TAG` captures text after the `style` prefix through the first `>`; it also
-accepts longer names such as `<styles>` and doesn't handle quoted `>` characters.
-`HTML_LIKE_STYLE_CLOSE_PREFIX` matches `</style` without requiring a complete closing tag. Callers
-choose whether to match these style patterns case-insensitively.
-`JAVASCRIPT_TAGGED_TEMPLATE_BOUNDARY` and `JAVASCRIPT_TAGGED_TEMPLATE_CHAIN_SEGMENT` compose the
-embedded scanner's permissive tag-expression heuristic, not a full JavaScript parser.
-`JAVASCRIPT_QUOTED_OR_TEMPLATE_LITERAL_LIKE` captures simple quoted and backtick-delimited text
-without handling escaped delimiters.
-`MARKDOWN_BACKTICK_FENCE` matches three backticks, not a complete Markdown fenced block;
-`MARKDOWN_BACKTICK_FENCE_TEXT` is the literal marker. `MARKDOWN_BACKTICK_FENCE_LINE_PREFIX`
-detects that marker after a line start and optional whitespace, not a complete fenced block.
-`MARKDOWN_SINGLE_BACKTICK_CODE_SPAN` captures a simple single-backtick span, including empty and
-multiline spans; it isn't a complete CommonMark inline parser.
-`MARKDOWN_UNORDERED_LIST_MARKER` and `MARKDOWN_ORDERED_LIST_MARKER` match the marker only; callers
-choose anchoring and required whitespace.
-`MARKDOWN_ATX_HEADING_PREFIX` matches one to six hash marks followed by whitespace.
-`REGEX_METACHARACTER_SOURCE` matches characters that need escaping in regular expressions.
-Use `escapeRegex(text)` to escape those characters throughout a string for use in a regex pattern.
-`CSSDOC_DESCRIPTION_SEPARATOR_SOURCE` matches `—`, `-`, and the parser's legacy `--` separator.
-Callers supply any whitespace required around it.
-`CSSDOC_MODIFIER_REFERENCE_SOURCE` matches canonical modifier references, and
-`CSSDOC_MODIFIER_ANNOTATION_PREFIX_SOURCE` matches optional punctuation before modifier annotations.
-`CSSDOC_BLOCK_TAG_NAME_SOURCE` matches the broader block-tag names accepted by the comment parser.
-`CSSDOC_EXAMPLE_LABEL_SOURCE` matches one label in an example's `labels=[...]` header.
-`CSSDOC_ATTRIBUTE_SELECTOR_SOURCE` and `CSSDOC_SELECTOR_TOKEN_SOURCE` match the parser's
-bracket-aware selector tokens. `CSSDOC_CUSTOM_PROPERTY_TAG_NAME_SOURCE` matches the broader
-custom-property names accepted in doc tags. `CSSDOC_QUALIFIED_REFERENCE_SOURCE` matches the
-dot-separated reference segments accepted in structure tags.
-`CSSDOC_TYPED_STRUCTURE_REFERENCE_SOURCE` and `CSSDOC_SHORTHAND_STRUCTURE_REFERENCE_SOURCE`
-match structure reference bodies and capture their optional profiles and privacy flags.
-`CSS_CLASS_ATTRIBUTE_SELECTOR_SOURCE` matches a class attribute selector and captures its operator and value.
-`CSSDOC_STRUCTURE_SLOT_SOURCE` matches default and named slot selectors in structure nodes.
-`CSSDOC_ELEMENT_TAG_SOURCE` matches a lowercase ASCII element name with letters, digits, and hyphens,
-with independently optional angle brackets, and captures the name.
-`CSSDOC_BASE_CLASS_NAME_SOURCE` matches the class names used for base and scoped-part inference.
-`CSS_CLASS_REFERENCE_SOURCE` captures permissive class references, including modifier names.
-`CSSDOC_CUSTOM_STATE_SELECTOR_SOURCE`, `CSSDOC_SHADOW_PART_SELECTOR_SOURCE`, and
-`CSSDOC_SCANNED_PSEUDO_SELECTOR_SOURCE` support parser and index selector scanning.
-`CSSDOC_CARDINALITY_SOURCE` matches the cardinality suffixes supported by `@structure`;
-`CSSDOC_CARDINALITY_KEYWORDS` maps their shorthand and full keywords to canonical values.
+- `exact`: the pattern matches the whole production.
+- `fragment`: the pattern matches part of the production.
+- `related`: the pattern is a heuristic near the production, not a match for it.
 
-## Example: CSS Identifier
+To validate a complete string, anchor a pattern's source, for example
+``new RegExp(`^(?:${CSS_IDENTIFIER.source})$`, CSS_IDENTIFIER.flags)``. Many patterns are
+host-scanning heuristics rather than validators; each export's description says which. The
+[Patterns reference](https://cssdoc.dev/guide/patterns) lists every pattern
+with its fixtures.
 
-```typescript
-import { PATTERN_DEFINITIONS } from "@cssdoc/regex";
+## Scanner behavior
 
-const def = PATTERN_DEFINITIONS.CSS_IDENTIFIER;
-const regex = new RegExp(def.source);
-console.log(regex.test("my-class")); // true
-console.log(regex.test("-my-class")); // false (cannot start with dash)
-```
+- Modifier attributes require a non-whitespace value. Empty unquoted class values still match.
+- Function and custom-element scanners start at token boundaries instead of matching the end of an
+  invalid name.
+- Bracketed selector scanners reject unquoted nested openers and keep quoted and escaped brackets.
+- Fence detection starts on the fence's own line instead of consuming blank lines before it, and it
+  accepts carriage-return whitespace.
 
-## Pattern Structure
-
-Each pattern definition includes:
-
-```typescript
-interface UnifiedPatternDef {
-  // Export name (e.g., ALPHA, CSS_IDENTIFIER)
-  name: string;
-
-  // Related grammar production and its relationship to the pattern
-  grammarRule?: string;
-  grammarSource?: "cssdoc" | "css";
-  grammarRelation?: "exact" | "fragment" | "related";
-
-  // Tier level (0-4)
-  tier: 0 | 1 | 2 | 3 | 4;
-
-  // Resolved pattern source and, for tiers above 0, compiled regex
-  source: string;
-  regex?: Regex;
-
-  // Unicode flag: 'u' or 'v'
-  flags?: "u" | "v";
-
-  // Named capture groups and their descriptions
-  captures?: Record<string, string>;
-
-  // Human-readable description
-  description: string;
-
-  // Test fixtures with passes and fails
-  fixtures: {
-    passes: Array<{ input: string; note?: string }>;
-    fails: Array<{ input: string; reason: string }>;
-  };
-
-  // Names of patterns this composes
-  composedFrom?: string[];
-
-  // Related pattern names
-  relatedPatterns?: string[];
-}
-```
-
-`exact` means the pattern matches the whole production when anchored; `fragment` covers part of a
-production, and `related` marks a heuristic that isn't equivalent. CSS production names refer to CSS
-specifications, not `CssDoc.grammarkdown`. An absent association doesn't imply a pattern is unused.
-
-## Contributing
-
-When adding or modifying patterns in `definitions.ts`:
-
-1. **Choose the right tier**:
-   - **Tier 0**: Character classes and basic building blocks
-   - **Tier 1**: CSS, HTML, JavaScript, JSX, and Markdown patterns
-   - **Tier 2**: CssDoc grammar patterns from CssDoc.grammarkdown
-   - **Tier 3**: cssdoc implementation-specific patterns
-   - **Tier 4**: Complex composite patterns
-
-2. **Use named capture groups**: Always use `(?<groupName>...)` instead of `(...)`
-
-3. **Document clearly**:
-   - Provide a descriptive `description` field
-   - Add `note` to complex pass fixtures
-   - Add `reason` to all fail fixtures
-
-4. **Add comprehensive fixtures**:
-   - Include at least 3-4 passing examples
-   - Include edge cases and boundary conditions in failures
-   - Use composition functions for complex patterns
-
-5. **Test locally**:
-   ```bash
-   vp test packages/regex/
-   ```
-
-## Testing
-
-All patterns are tested in `tests/definitions.test.ts`. Each pattern includes:
-
-- Compilation check (can be converted to RegExp)
-- Description validation
-- Positive fixture tests (should match)
-- Negative fixture tests (should not match full string)
-
-Run tests with:
-
-```bash
-vp test packages/regex/tests/definitions.test.ts
-```
-
-## References
-
-- [ArkRegex Documentation](https://arktype.io/docs/regex)
-- [W3C CSS Specification](https://www.w3.org/TR/CSS2/)
-- [HTML custom element names](https://html.spec.whatwg.org/multipage/custom-elements.html#valid-custom-element-name)
-- [DOM element local names](https://dom.spec.whatwg.org/#valid-element-local-name)
-- [CssDoc Specification](../spec/grammar/CssDoc.grammarkdown)
-- [MDN CSS Data](https://github.com/mdn/data)
-- [OWASP ReDoS Prevention](https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS)
+See the [contributor workflow](https://github.com/thedannywahl/cssdoc/blob/main/.agents/regex-patterns.md)
+for pattern definitions and tests.
 
 ## License
 

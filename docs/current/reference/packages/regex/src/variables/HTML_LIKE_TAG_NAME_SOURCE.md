@@ -1,0 +1,9 @@
+# Variable: HTML\_LIKE\_TAG\_NAME\_SOURCE
+
+```ts
+const HTML_LIKE_TAG_NAME_SOURCE: string = PATTERN_DEFINITIONS.HTML_LIKE_TAG_NAME.source;
+```
+
+Defined in: [packages/regex/src/index.ts:274](https://github.com/thedannywahl/cssdoc/blob/v0.20.1/packages/regex/src/index.ts#L274)
+
+Regex source for [HTML\_LIKE\_TAG\_NAME](HTML_LIKE_TAG_NAME.md).

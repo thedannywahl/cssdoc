@@ -1,18 +1,38 @@
 node_modules
 dist
+!docs/releases/*/playground/dist/
+!docs/releases/*/playground/dist/**
 *.tsbuildinfo
 *.vsix
 # Anchored patterns match only the repo root, so match the nested docs/.vitepress too.
 **/.vitepress/cache
 **/.vitepress/dist
-docs/reference
+**/.vitepress/.temp
+docs/next/api/packages/
 # Published to the docs site at build time from packages/config/cssdoc.schema.json.
 docs/public/cssdoc.schema.json
+docs/public/model.schema.json
+docs/public/schemas/
+# Release-hook staging; a killed run must not leave these for `bumpp --all` to commit.
+docs/.snapshot-*/
+docs/.promotion-*/
+docs/releases/.staging-*/
+docs/releases/*/.snapshot-*/
 # Vendored into the extension at build time from @cssdoc/tmlanguage.
 servers/vscode/syntaxes
 .DS_Store
-# Local-only agent notes and personal migration seed — never committed.
-docs/internal/
+# Local-only agent notes — never committed.
+.agents/local/
 coverage/
+.coverage-reports/
+.bench-reports/
+.consumer-smoke-reports/
+.test-tmp/
 .vitest/
-.claude/plans/
+.fallow/
+.fallow-reports/
+.claude/
+.pnpm-store/
+**/.probe/
+*-probe*
+*-lint-check-*

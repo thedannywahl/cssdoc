@@ -1,0 +1,41 @@
+/**
+ * @component x-banner - A dismissible announcement banner (shadow DOM web component).
+ * @selector :host
+ * @part .content {@as body} — The message text area.
+ * @part [data-slot="action"] {@as action} — Optional call-to-action area; presence indicated by the data attribute.
+ * @part #dismiss {@as close} — The dismiss button.
+ * @token --banner-bg — Background colour (`<color>`).
+ * @token --banner-fg — Foreground (text) colour (`<color>`).
+ * @token --banner-radius — Corner radius (`<length>`).
+ * @structure
+ * @scope (:host) {
+ *   .content {}
+ *   [data-slot="action"]:optional {}
+ *   #dismiss:optional {}
+ * }
+ */
+
+:host {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--banner-radius, 0.25rem);
+  background: var(--banner-bg, #e0f2fe);
+  color: var(--banner-fg, #0c4a6e);
+}
+
+.content {
+  flex: 1;
+}
+
+[data-slot="action"] {
+  flex-shrink: 0;
+}
+
+#dismiss {
+  cursor: pointer;
+  background: none;
+  border: none;
+  color: inherit;
+}

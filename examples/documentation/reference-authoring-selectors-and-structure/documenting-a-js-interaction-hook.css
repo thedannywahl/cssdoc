@@ -1,0 +1,11 @@
+/**
+ * @component progress-circle
+ * @modifier .progress-circle--animate {@interaction} - Toggled by JS while the ring's
+ *   growth animation runs.
+ */
+.progress-circle {
+  display: inline-block;
+}
+.progress-circle--animate {
+  animation: grow 1s;
+}

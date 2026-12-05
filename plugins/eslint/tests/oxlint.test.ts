@@ -13,8 +13,10 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, symlinkSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
+
 import { Linter } from "eslint";
 import { expect, test } from "vite-plus/test";
+
 import plugin from "../src/index.ts";
 
 const PLUGIN_ROOT = resolve(import.meta.dirname, "..");
@@ -56,14 +58,42 @@ function runOxlint(): OxlintDiagnostic[] {
       { cwd: FIXTURE_DIR, encoding: "utf8" },
     );
   } catch (error) {
-    output = (error as { stdout: string }).stdout;
+    if (
+      typeof error !== "object" ||
+      error === null ||
+      !("stdout" in error) ||
+      typeof error.stdout !== "string" ||
+      !("status" in error) ||
+      error.status !== 1
+    ) {
+      throw error;
+    }
+    output = error.stdout;
   }
-  return (JSON.parse(output) as { diagnostics: OxlintDiagnostic[] }).diagnostics;
+  const result: unknown = JSON.parse(output);
+  if (
+    typeof result !== "object" ||
+    result === null ||
+    !("diagnostics" in result) ||
+    !Array.isArray(result.diagnostics) ||
+    !result.diagnostics.every(
+      (item: unknown): item is OxlintDiagnostic =>
+        typeof item === "object" &&
+        item !== null &&
+        "message" in item &&
+        typeof item.message === "string" &&
+        "code" in item &&
+        typeof item.code === "string",
+    )
+  ) {
+    throw new TypeError("Expected Oxlint diagnostics with messages and codes");
+  }
+  return result.diagnostics;
 }
 
 function runEslint(): string[] {
   const code = `export const Button = () => <button className="button -bogus" />;\n`;
-  const linter = new Linter();
+  const linter = new Linter({ cwd: FIXTURE_DIR });
   return linter
     .verify(
       code,
@@ -77,20 +107,18 @@ function runEslint(): string[] {
           },
           plugins: { cssdoc: plugin },
           rules: {
-            "cssdoc/valid-class-usage": [
-              "error",
-              { css: [resolve(FIXTURE_DIR, "components.css")], modifierConvention: "rscss" },
-            ],
+            "cssdoc/valid-class-usage": "error",
           },
         },
-      ] as Parameters<Linter["verify"]>[1],
-      "test.jsx",
+      ],
+      resolve(FIXTURE_DIR, "test.jsx"),
     )
     .map((m) => m.message);
 }
 
 test("cssdoc/valid-class-usage loads and runs under oxlint's jsPlugins bridge", () => {
   const diagnostics = runOxlint();
+
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0]?.code).toBe("cssdoc(valid-class-usage)");
 });
@@ -98,5 +126,6 @@ test("cssdoc/valid-class-usage loads and runs under oxlint's jsPlugins bridge", 
 test("oxlint and eslint report the identical diagnostic for the same JSX usage", () => {
   const oxlintMessages = runOxlint().map((d) => d.message);
   const eslintMessages = runEslint();
+
   expect(oxlintMessages).toEqual(eslintMessages);
 });

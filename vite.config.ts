@@ -1,46 +1,138 @@
+import vue from "@vitejs/plugin-vue";
 import { configDefaults, defineConfig, mergeConfig } from "vite-plus";
 import type { UserConfig } from "vite-plus";
 
-import { baseConfig } from "./vite.config.base.ts";
+import { fileLineLint, readFileLinePolicy } from "./scripts/file-line-policy.mts";
+import { baseConfig, docsLint } from "./vite.shared.ts";
 
 // Coding agents create git worktrees here; each holds a full copy of the repo whose stale source would
 // otherwise be linted, formatted, and (via Vitest's file discovery) test-run. Ignore both the bare and
 // `.claude/`-nested locations across every tool.
 const WORKTREE_IGNORE = ["**/.worktrees/**", "**/.claude/worktrees/**"];
+const fileLines = fileLineLint(readFileLinePolicy());
 
 const config: UserConfig = mergeConfig(
   baseConfig,
   defineConfig({
+    plugins: [vue()],
     staged: {
-      "*": "vp check --fix",
+      "*": [
+        "vp exec eslint --config docs/eslint.config.mjs --max-warnings 0 --no-warn-ignored",
+        "vp check --fix",
+      ],
     },
     // Vitest replaces (not merges) `exclude`, so keep its defaults and add the worktree copies.
-    test: { exclude: [...configDefaults.exclude, ...WORKTREE_IGNORE] },
+    test: {
+      css: true,
+      server: { deps: { inline: ["vitepress-plugin-banner"] } },
+      // Match the root runner to `vp run test`, including docs tests outside package test directories.
+      include: [
+        "**/tests/**/*.test.?(c|m)[jt]s?(x)",
+        "docs/tests/**/*.test.?(c|m)[jt]s?(x)",
+        "scripts/**/*.test.mjs",
+      ],
+      exclude: [...configDefaults.exclude, ...WORKTREE_IGNORE],
+      coverage: {
+        provider: "v8",
+        autoAttachSubprocess: true,
+        include: [
+          "packages/*/{src,bin}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+          "{emitters,generators,plugins}/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+          "servers/*/{src,scripts}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+          "syntaxes/*/*/{src,scripts}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+          "docs/{.vitepress,scripts}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue}",
+          "{scripts,benchmarks}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+          "{packages,emitters,generators,plugins,servers}/*/vite.config.ts",
+          "syntaxes/*/*/vite.config.ts",
+          "docs/vite.config.ts",
+          "*.{ts,mts,cts,js,mjs,cjs}",
+        ],
+        exclude: [
+          "**/*.d.ts",
+          "**/*.{test,bench}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+          "**/tests/**",
+          "**/node_modules/**",
+          "**/dist/**",
+          "docs/.vitepress/cache/**",
+          "**/generated/**",
+          "**/fixtures/**",
+          "**/examples/**",
+          "**/vendor/**",
+          ...WORKTREE_IGNORE,
+        ],
+        reporter: ["text", "html", "json", "json-summary", "lcovonly"],
+        reportsDirectory: ".coverage-reports",
+        clean: true,
+        thresholds: {
+          statements: 90,
+          branches: 85,
+          functions: 90,
+          lines: 90,
+          perFile: { statements: 85, branches: 85, functions: 85, lines: 85 },
+        },
+      },
+    },
     // Generated files whose exact bytes are owned elsewhere, so oxfmt must not touch them:
-    //   - CHANGELOG.md — changelogen at release time (see scripts/release-changelog.mjs); its markdown
+    //   - CHANGELOG.md — changelogen at release time (see scripts/release-changelog.mts); its markdown
     //     (e.g. `⚠️  ` after a breaking-change entry) doesn't match oxfmt and would fail the release Gate.
-    //   - **/cssdoc.schema.json — the JSON Schema mirrors written by scripts/sync-schema.ts from the
+    //   - **/cssdoc.schema.json — the JSON Schema mirrors written by scripts/sync-schema.mts from the
     //     `cssDocSchema` source of truth; oxfmt would collapse arrays and break the byte-exact drift check.
     //   - scripts/sync-schema.d.ts — unused, but tsgo's experimental type-aware lint pass re-emits it as a
     //     side effect of type-checking the config package test's relative import, ignoring `noEmit`.
     fmt: {
       ignorePatterns: [
         "CHANGELOG.md",
+        "docs/releases/**",
+        "docs/current/**",
+        "docs/archive/**",
+        "docs/next/api/packages/**",
+        "fixtures/migration/0.19/runtime.js",
         "**/cssdoc.schema.json",
+        "packages/core/src/generated/model-schema.ts",
+        "packages/providers/src/generated/css-syntax.ts",
+        "packages/providers/src/generated/css-spec-links.ts",
+        "packages/spec/src/generated/html-elements.ts",
         "plugins/stylelint/src/index.d.ts",
         "scripts/sync-schema.d.ts",
         ...WORKTREE_IGNORE,
       ],
+      // VS Code's JSONC validation flags trailing commas in this tool configuration.
+      overrides: [
+        {
+          files: ["docs/.markdownlint-cli2.jsonc"],
+          options: { trailingComma: "none" },
+        },
+      ],
     },
     lint: {
-      ignorePatterns: [...WORKTREE_IGNORE],
+      // These declarations are generated and formatter-ignored; lint their source instead.
+      ignorePatterns: [
+        "plugins/stylelint/src/index.d.ts",
+        "packages/core/src/generated/model-schema.ts",
+        "packages/providers/src/generated/css-syntax.ts",
+        "packages/providers/src/generated/css-spec-links.ts",
+        "packages/spec/src/generated/html-elements.ts",
+        "fixtures/consumers/**",
+        "fixtures/migration/0.19/runtime.js",
+        "docs/releases/**",
+        "docs/current/**",
+        "docs/archive/**",
+        "docs/next/api/packages/**",
+        ...WORKTREE_IGNORE,
+      ],
       jsPlugins: [
         { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
         { name: "tsdoc", specifier: "eslint-plugin-tsdoc" },
-        { name: "tsdoc-require-2", specifier: "eslint-plugin-tsdoc-require-2" },
+        // Per-tag mandates aren't applicability-aware; tsdoc.json owns the allowed tag vocabulary.
+        { name: "tsdoc-public", specifier: "eslint-plugin-tsdoc-require-2" },
+        { name: "tsdoc-internal", specifier: "./scripts/oxlint-tsdoc-internal.mjs" },
       ],
-      rules: { "vite-plus/prefer-vite-plus-imports": "error" },
+      rules: { "vite-plus/prefer-vite-plus-imports": "error", "max-lines": fileLines.rule },
       overrides: [
+        {
+          files: ["docs/**"],
+          ...docsLint,
+        },
         {
           // TSDoc enforcement on source TypeScript: every exported declaration needs a doc comment and
           // comments must be valid TSDoc (honouring tsdoc.json). Both rules are comment/syntax-only.
@@ -63,7 +155,8 @@ const config: UserConfig = mergeConfig(
           ],
           rules: {
             "tsdoc/syntax": "error",
-            "tsdoc-require-2/require": "error",
+            "tsdoc-public/require": "error",
+            "tsdoc-internal/require": ["warn", { exportMode: "non-exported" }],
             "jsdoc/check-access": "error",
             "jsdoc/check-property-names": "error",
             "jsdoc/empty-tags": "error",
@@ -75,11 +168,13 @@ const config: UserConfig = mergeConfig(
             "jsdoc/require-property": "error",
             "jsdoc/require-property-description": "error",
             "jsdoc/require-property-name": "error",
+            // TypeScript supplies property types just as it supplies parameter and return types.
             "jsdoc/require-property-type": "off",
             "jsdoc/require-returns-description": "error",
             "jsdoc/require-yields": "error",
           },
         },
+        ...fileLines.overrides,
       ],
     },
     // Repo orchestration lives here as `vp run <task>` tasks (invoked by CI and locally) rather than in
@@ -90,39 +185,165 @@ const config: UserConfig = mergeConfig(
       tasks: {
         setup: { cache: false, command: "vp config" },
         build: { cache: false, command: "vp run -r build" },
-        // `check` also verifies the compiler projects and schema mirrors.
+        "lint:json": {
+          cache: false,
+          command: 'vp exec eslint --config eslint.config.mjs --max-warnings 0 "**/*.{json,jsonc}"',
+        },
+        // Verify generated capture types before lint/type-checking their consumers.
         check: {
           cache: false,
           command:
-            "vp check && vp run type-check && node scripts/sync-schema.ts --check && node scripts/sync-zed-version.mjs --check",
+            "node scripts/check-docs-snapshots.mts && vp run sync:regex:check && vp run sync:webref:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && node scripts/sync-model-schema.mts --check && vp run type-check && node scripts/sync-schema.mts --check && node scripts/sync-zed-version.mts --check && node scripts/sync-docs-version.mts --check && node scripts/sync-vscode-version.mts --check",
         },
         "type-check": { cache: false, command: "tsc --noEmit && vp run --no-cache -r type-check" },
-        "sync:schema": { cache: false, command: "node scripts/sync-schema.ts" },
-        test: { cache: false, command: "vp run -r test" },
+        "sync:schema": { cache: false, command: "node scripts/sync-schema.mts" },
+        "sync:regex": { cache: false, command: "node scripts/sync-regex.mts" },
+        "sync:regex:check": { cache: false, command: "node scripts/sync-regex.mts --check" },
+        "sync:webref": { cache: false, command: "node scripts/sync-webref.mts" },
+        "sync:webref:check": { cache: false, command: "node scripts/sync-webref.mts --check" },
+        "fallow:report": {
+          cache: false,
+          command:
+            "node scripts/check-fallow-health-inputs.mts && mkdir -p .fallow-reports && vp exec fallow --format json --quiet --no-cache > .fallow-reports/full.json",
+        },
+        "fallow:health:report": {
+          cache: false,
+          command:
+            "node scripts/check-fallow-health-inputs.mts && vp exec fallow health --report-only --no-cache",
+        },
+        "fallow:audit": {
+          cache: false,
+          command: "node scripts/check-fallow-health-inputs.mts && node scripts/fallow-audit.mts",
+        },
+        "fallow:staged": {
+          cache: false,
+          command:
+            "node scripts/check-fallow-health-inputs.mts && node scripts/fallow-audit.mts --staged",
+        },
+        "fallow:type-aware": {
+          cache: false,
+          command:
+            "vp exec fallow dead-code --type-aware --workspace @cssdoc/core,@cssdoc/regex,@cssdoc/index,@cssdoc/providers,@cssdoc/language-server,@cssdoc/typedoc,@cssdoc/eslint-plugin,@cssdoc/stylelint-plugin,@cssdoc/docs --type-aware-project packages/core/tsconfig.json --type-aware-project packages/regex/tsconfig.json --type-aware-project packages/index/tsconfig.json --type-aware-project packages/providers/tsconfig.json --type-aware-project servers/language-server/tsconfig.json --type-aware-project plugins/typedoc/tsconfig.json --type-aware-project plugins/eslint/tsconfig.json --type-aware-project plugins/stylelint/tsconfig.json --type-aware-project docs/.vitepress/tsconfig.json --type-aware-project docs/tsconfig.typedoc.json --format json --quiet --no-cache",
+        },
+        "fallow:similar": {
+          cache: false,
+          command:
+            "vp exec fallow similar-code --file packages/core/src/grammar.ts --file packages/core/src/reference.ts --file packages/providers/src/index.ts --top 6 --format json --quiet --no-cache",
+        },
+        "fallow:css": {
+          cache: false,
+          command:
+            "vp exec fallow health --css --workspace @cssdoc/docs --report-only --format json --quiet --no-cache",
+        },
+        "fallow:security": {
+          cache: false,
+          command: "vp exec fallow security --format json --quiet --no-cache",
+        },
+        "fallow:flags": {
+          cache: false,
+          command: "vp exec fallow flags --format json --quiet --no-cache",
+        },
+        "fallow:runtime": {
+          cache: false,
+          command: "node scripts/check-fallow-health-inputs.mts && node scripts/fallow-runtime.mts",
+        },
+        "fallow:runtime:classify": {
+          cache: false,
+          command:
+            "vp exec fallow health --report-only --format json --quiet --no-cache --runtime-coverage",
+        },
+        "fallow:mutation:plan": {
+          cache: false,
+          command: "vp run @cssdoc/core#fallow:mutation:plan",
+        },
+        "fallow:mutation": {
+          cache: false,
+          command: "vp run @cssdoc/core#fallow:mutation",
+        },
+        "check:fallow:health": {
+          cache: false,
+          command:
+            "node scripts/check-fallow-health-inputs.mts && vp exec fallow health --complexity --min-score 85 --min-severity moderate --no-cache",
+        },
+        "check:fallow": {
+          cache: false,
+          command:
+            "vp exec fallow dead-code --fail-on-issues --no-cache && vp exec fallow dead-code --production --fail-on-issues --no-cache && vp exec fallow architecture --fail-on-issues --no-cache && vp exec fallow dupes --fail-on-issues --no-cache && node scripts/check-file-lines.mts && vp run check:fallow:health",
+        },
+        test: {
+          cache: false,
+          command: "vp test docs/tests scripts && vp run -r test",
+        },
+        "test:coverage": {
+          cache: false,
+          command: "node scripts/collect-coverage.mts && node scripts/summarize-coverage.mts",
+        },
+        "coverage:staged": {
+          cache: false,
+          command: "node scripts/check-diff-coverage.mts",
+        },
+        "coverage:pr": {
+          cache: false,
+          command: "node scripts/check-diff-coverage.mts --base",
+        },
+        "coverage:ratchet": {
+          cache: false,
+          command: "node scripts/check-coverage-ratchet.mts",
+        },
+        "fallow:health:measured": {
+          cache: false,
+          command:
+            "vp run test:coverage && vp run coverage:ratchet && node scripts/check-fallow-health-inputs.mts && vp exec fallow health --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured-production.json",
+        },
+        bench: {
+          cache: false,
+          command:
+            'vp run build && CSSDOC_BENCH_REPORT_DIR="$(node scripts/prepare-benchmark-results.mts)" && export CSSDOC_BENCH_REPORT_DIR && vp test bench --run --no-file-parallelism --config vite.bench.config.ts --reporter=json --outputFile="$CSSDOC_BENCH_REPORT_DIR/vitest.json" && node scripts/benchmark-metadata.mts',
+        },
+        "bench:docker": { cache: false, command: "sh benchmarks/docker/run.sh" },
+        "bench:docker:dirty": {
+          cache: false,
+          command: "sh benchmarks/docker/run.sh --allow-dirty",
+        },
         "check:publish": {
           cache: false,
           command: "vp run -r publint && vp run --no-cache -r attw",
         },
+        "smoke:consumer": { cache: false, command: "node scripts/smoke-consumer.mts" },
         ready: {
           cache: false,
           command:
             "vp run build && vp run check && vp run test && vp run check:publish && vp run docs:build",
         },
         "docs:dev": { cache: false, command: "vp run @cssdoc/docs#docs:dev" },
+        "docs:lint": { cache: false, command: "vp run @cssdoc/docs#lint:markdown" },
         "docs:build": { cache: false, command: "vp run @cssdoc/docs#docs:build" },
+        "docs:snapshot": { cache: false, command: "node scripts/sync-docs-version.mts --snapshot" },
+        "docs:snapshot:accept": {
+          cache: false,
+          command: "node scripts/docs-snapshot-hash.mts --accept",
+        },
         "docs:preview": { cache: false, command: "vp run @cssdoc/docs#docs:preview" },
         release: {
           cache: false,
           command:
-            'vp run ready && bumpp -r --all --print-commits --execute "node scripts/release-changelog.mjs" --commit "chore(release): v%s" --tag "v%s" --no-push && git push --follow-tags',
+            'vp run ready && bumpp -r --all --print-commits --execute "node scripts/release-changelog.mts" --commit "chore(release): v%s" --tag "v%s" --no-push && git push --follow-tags',
         },
         publish: {
           cache: false,
-          command: "vp pm publish -r --provenance --access public --no-git-checks",
+          command: "node scripts/publish-release.mts",
         },
-        "publish:dry": { cache: false, command: "vp pm publish -r --dry-run --no-git-checks" },
+        "publish:dry": { cache: false, command: "node scripts/publish-release.mts --dry-run" },
         "ext:package": { cache: false, command: "vp run --filter cssdoc-vscode package" },
+        "ext:package:preview": {
+          cache: false,
+          command: "vp run --filter cssdoc-vscode package:preview",
+        },
         "ext:publish:vsce": { cache: false, command: "vp run --filter cssdoc-vscode publish:vsce" },
+        "ext:publish:vsce:preview": {
+          cache: false,
+          command: "vp run --filter cssdoc-vscode publish:vsce:preview",
+        },
         "ext:publish:ovsx": { cache: false, command: "vp run --filter cssdoc-vscode publish:ovsx" },
         "zed:package": { cache: false, command: "bash scripts/package-zed.sh" },
       },

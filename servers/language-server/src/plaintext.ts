@@ -1,10 +1,12 @@
 import { MarkdownExit, type Token } from "markdown-exit";
 
+/** Markdown renderer used to convert hover content into plain text. */
 const markdown = new MarkdownExit();
 
+/** Flattens inline Markdown tokens and retains link destinations in parentheses. */
 const inlineText = (tokens: readonly Token[]): string => {
   let text = "";
-  const links: (string | null)[] = [];
+  const links: Array<string | null> = [];
   for (const token of tokens) {
     switch (token.type) {
       case "text":
@@ -27,6 +29,8 @@ const inlineText = (tokens: readonly Token[]): string => {
         if (href) text += ` (${href})`;
         break;
       }
+      default:
+        break;
     }
   }
   return text;
@@ -61,6 +65,8 @@ export function hoverPlaintext(source: string): string {
         break;
       case "hr":
         result += "\n";
+        break;
+      default:
         break;
     }
   }

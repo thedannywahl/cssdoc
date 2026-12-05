@@ -1,0 +1,8 @@
+/**
+ * @slot — The alert message.
+ * @structure
+ * .alert {
+ *   slot {}
+ *   @component close-button:optional {}
+ * }
+ */

@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/grammarkdown-codemirror",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "A CodeMirror 6 highlighter for grammarkdown grammar notation.",
   "keywords": [
     "codemirror",
@@ -19,9 +19,11 @@
     "directory": "syntaxes/grammarkdown/codemirror"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
@@ -33,13 +35,12 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
-    "@codemirror/state": "catalog:",
-    "@codemirror/view": "catalog:",
     "@cssdoc/grammarkdown-tmlanguage": "workspace:*",
-    "@cssdoc/regex": "workspace:*",
-    "arkregex": "catalog:"
+    "@cssdoc/regex": "workspace:*"
   },
   "devDependencies": {
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "publint": "catalog:",
@@ -47,5 +48,12 @@
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@codemirror/state": "^6.0.0",
+    "@codemirror/view": "^6.0.0"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

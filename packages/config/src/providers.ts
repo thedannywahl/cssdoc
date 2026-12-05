@@ -4,19 +4,29 @@
  * provider's documented components — so the consumer's lint, hover, and docs recognize (and link to)
  * vendor classes it composes, without a `structureIgnore` escape hatch.
  *
- * A provider is consumed via its published model (`model.json`, the JSON emitter's `CssDocEntry[]`
- * output) or a source stylesheet parsed on the spot with the provider's own convention. `extends`
+ * A provider is consumed via its published, versioned model (`model.json`) or a source stylesheet
+ * parsed on the spot with the provider's own convention. `extends`
  * carries configuration; `providers` carries components — the two are orthogonal.
  *
  * @module
  */
+
+import { globSync } from "node:fs";
 import { createRequire } from "node:module";
-import { globSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { type CssDocEntry, parseCssDocs } from "@cssdoc/core";
-import { regex as arkRegex } from "arkregex";
-import { DOT_CHAR, FORWARD_SLASH_SOURCE, escapeRegex } from "@cssdoc/regex";
+import { dirname, relative, resolve, sep } from "node:path";
+
+import {
+  CSSDOC_MODEL_SCHEMA_VERSION,
+  type CssDocEntry,
+  isPortableSourceKey,
+  parseCssDocs,
+} from "@cssdoc/core";
+import { ArkErrors, validateCssDocModelSnapshot } from "@cssdoc/core/schema";
+import { DOT_CHAR } from "@cssdoc/regex";
+
+import { configFileVersion, createConfigLoader } from "./config/loader.ts";
 import { CssDocConfigFile, type ProviderRef } from "./CssDocConfigFile.ts";
+import { readUtf8File } from "./read-utf8.ts";
 
 /** Options for provider resolution. */
 export interface ResolveProvidersOptions {
@@ -33,9 +43,12 @@ export interface ResolveProvidersOptions {
   circularReferenceMode?: "first" | "last" | "ignore" | "warn" | "error";
 }
 
+/** Removes a leading selector dot before using a class as a lookup key. */
 const stripDot = (name: string): string => (name.startsWith(DOT_CHAR) ? name.slice(1) : name);
-const GLOB_SPECIAL = arkRegex.as(String.raw`[*?[\]{}()!]`);
-const HREF_TRAILING_SLASH = arkRegex.as(`${FORWARD_SLASH_SOURCE}?$`, "u");
+/** Detects characters that make a provider path a glob pattern. */
+const GLOB_SPECIAL = /[*?[\]{}()!]/;
+/** Matches an optional final slash when normalizing provider page URLs. */
+const HREF_TRAILING_SLASH = /\/?$/u;
 
 /** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
 const isErrorInstance = (error: unknown): error is Error => error instanceof Error;
@@ -44,26 +57,100 @@ const isErrorInstance = (error: unknown): error is Error => error instanceof Err
 export interface ResolvedProviders {
   /** Every component/record the declared providers document. */
   entries: CssDocEntry[];
+  /** Absolute paths resolved for provider inputs, including files that failed to load. */
+  sourcePaths: readonly string[];
+  /** Whether every declared provider path was resolved and loaded successfully. */
+  complete: boolean;
   /** The doc-page URL for a class, from the owning provider's `baseHref` (`undefined` if none). */
   href: (className: string) => string | undefined;
   /** Resolution problems (missing file, parse/JSON error), one per provider that failed. */
   messages: string[];
+  /** Resolved entries and availability for each explicitly named provider. */
+  byId: ReadonlyMap<string, ResolvedProvider>;
 }
 
-/** Read a provider's `model.json` — a `CssDocEntry[]` or a `{ entries }` manifest wrapper. */
+/** One provider's resolved records and availability. */
+export interface ResolvedProvider {
+  /** Records loaded from this provider. */
+  entries: readonly CssDocEntry[];
+  /** Whether all configured inputs were loaded. */
+  complete: boolean;
+  /** Resolution failures specific to this provider. */
+  messages: readonly string[];
+}
+
+/** Read and validate a versioned provider `model.json` snapshot. */
 function loadModel(file: string): CssDocEntry[] {
-  const data: unknown = JSON.parse(readFileSync(file, "utf8"));
-  if (Array.isArray(data)) return data as CssDocEntry[];
-  if (data && typeof data === "object" && Array.isArray((data as { entries?: unknown }).entries)) {
-    return (data as { entries: CssDocEntry[] }).entries;
+  const data: unknown = JSON.parse(readUtf8File(file));
+  if (Array.isArray(data)) {
+    throw new TypeError(
+      `legacy unversioned model array; regenerate with a producer supporting model schema ${CSSDOC_MODEL_SCHEMA_VERSION}`,
+    );
   }
-  throw new Error("expected a CssDocEntry[] or a { entries } manifest");
+  if (data === null || typeof data !== "object") {
+    throw new TypeError("expected a versioned model snapshot object");
+  }
+  if (!("modelSchemaVersion" in data)) {
+    throw new TypeError(
+      `missing modelSchemaVersion; regenerate with a producer supporting model schema ${CSSDOC_MODEL_SCHEMA_VERSION}`,
+    );
+  }
+  const version: unknown = data.modelSchemaVersion;
+  if (version !== CSSDOC_MODEL_SCHEMA_VERSION) {
+    throw new TypeError(
+      `unsupported modelSchemaVersion ${JSON.stringify(version)}; expected ${CSSDOC_MODEL_SCHEMA_VERSION}. Regenerate the provider model with a compatible cssdoc release`,
+    );
+  }
+  const result = validateCssDocModelSnapshot(data);
+  if (result instanceof ArkErrors) {
+    const errors = result.map((error) => {
+      const path = error.path
+        .map((key) => String(key).replaceAll("~", "~0").replaceAll("/", "~1"))
+        .join("/");
+      return `${path ? `/${path}` : "/"}: ${error.problem}`;
+    });
+    throw new TypeError(`Invalid provider model: ${errors.join("; ")}`);
+  }
+  validateSourceKeys(result.entries);
+  return result.entries;
+}
+
+/** Reject absolute or escaping paths in every model provenance source. */
+function validateSourceKeys(entries: readonly CssDocEntry[]): void {
+  for (const entry of entries) {
+    const files = [
+      entry.source?.file,
+      entry.inheritedFrom?.file,
+      ...Object.values(entry.inheritedFields ?? {}).map((origin) => origin.file),
+      ...(entry.prose ?? []).map((body) => body.inheritedFrom?.file),
+      ...entry.examples.flatMap((example) => [
+        example.inheritedFrom?.file,
+        example.prose?.inheritedFrom?.file,
+      ]),
+      ...[...entry.tokenProse, ...entry.related].map((item) => item.inheritedFrom?.file),
+      ...[...(entry.prose ?? []), ...entry.examples.flatMap((example) => example.prose ?? [])]
+        .flatMap((body) => body.links ?? [])
+        .flatMap((link) =>
+          "scope" in link.target && link.target.scope.kind !== "workspace"
+            ? [link.target.scope.sourceKey]
+            : [],
+        ),
+    ];
+    if (files.some((key) => key !== undefined && !isPortableSourceKey(key))) {
+      throw new TypeError("Invalid provider model: source keys must be portable project paths");
+    }
+  }
 }
 
 /** Parse a provider source stylesheet with its own governing `cssdoc.json` convention. */
-function loadStylesheet(file: string): CssDocEntry[] {
-  const configuration = CssDocConfigFile.loadForFolder(dirname(file)).toConfiguration();
-  return parseCssDocs(readFileSync(file, "utf8"), { configuration, fileName: file });
+function loadStylesheet(
+  file: string,
+  config: CssDocConfigFile = CssDocConfigFile.loadForFolder(dirname(file)),
+): CssDocEntry[] {
+  if (config.hasErrors) throw new Error(config.getErrorSummary());
+  const configuration = config.toConfiguration();
+  const sourceKey = relative(dirname(config.filePath), file).split(sep).join("/");
+  return parseCssDocs(readUtf8File(file), { configuration, fileName: sourceKey });
 }
 
 /** Check if a path contains glob patterns. */
@@ -83,10 +170,135 @@ function rewriteEntryPrefix(
 ): CssDocEntry {
   if (!entry.className?.startsWith(DOT_CHAR)) return entry;
   const bare = entry.className.slice(1);
-  const pattern = prefix.isRegExp ? prefix.from : escapeRegex(prefix.from);
-  const re = arkRegex.as(`^(?:${pattern})`, "u");
+  const pattern = prefix.isRegExp ? prefix.from : RegExp.escape(prefix.from);
+  const re = new RegExp(`^(?:${pattern})`, "u");
   if (!re.test(bare)) return entry;
   return { ...entry, className: `${DOT_CHAR}${bare.replace(re, prefix.to ?? "")}` };
+}
+
+/** Mutable output accumulated while loading configured provider files. */
+interface ProviderCollection {
+  entries: CssDocEntry[];
+  messages: string[];
+  complete: boolean;
+  hrefByClass: Map<string, string>;
+}
+
+/** Resolves a provider path or expands its glob, recording resolution failures. */
+function resolveProviderPaths(
+  provider: ProviderRef,
+  from: string,
+  requireFrom: ReturnType<typeof createRequire>,
+  expandGlobs: boolean,
+  collection: ProviderCollection,
+): string[] {
+  try {
+    const pattern = provider.path.startsWith(".")
+      ? resolve(from, provider.path)
+      : requireFrom.resolve(provider.path);
+    const paths =
+      expandGlobs && hasGlobPattern(pattern)
+        ? globSync(pattern, { cwd: from }).toSorted()
+        : [pattern];
+    if (paths.length === 0) {
+      collection.messages.push(`Provider "${provider.path}": glob pattern matched no files`);
+      collection.complete = false;
+    }
+    return paths;
+  } catch (error) {
+    const message = isErrorInstance(error) ? error.message : String(error);
+    collection.messages.push(`Cannot resolve provider "${provider.path}": ${message}`);
+    collection.complete = false;
+    return [];
+  }
+}
+
+/** Applies the configured policy when a provider path has already been visited. */
+function skipRepeatedProvider(
+  path: string,
+  seen: Set<string>,
+  mode: NonNullable<ResolveProvidersOptions["circularReferenceMode"]>,
+  messages: string[],
+): boolean {
+  if (!seen.has(path)) return false;
+  const message = `Circular provider reference detected: ${path}`;
+  if (mode === "error") throw new Error(message);
+  if (mode === "warn") messages.push(message);
+  return mode === "first" || mode === "last" || mode === "ignore";
+}
+
+/** Loads one provider model or stylesheet and accumulates entries and page links. */
+function collectProviderFile(
+  path: string,
+  provider: ProviderRef,
+  collection: ProviderCollection,
+  load: (path: string) => CssDocEntry[],
+): void {
+  let loaded: CssDocEntry[];
+  try {
+    loaded = load(path);
+  } catch (error) {
+    const message = isErrorInstance(error) ? error.message : String(error);
+    collection.messages.push(
+      `Cannot load provider "${provider.path}" (resolved to "${path}"): ${message}`,
+    );
+    collection.complete = false;
+    return;
+  }
+  const base = provider.baseHref?.replace(HREF_TRAILING_SLASH, "/");
+  for (const raw of loaded) {
+    const entry = provider.prefix ? rewriteEntryPrefix(raw, provider.prefix) : raw;
+    collection.entries.push(entry);
+    if (base && entry.className) {
+      collection.hrefByClass.set(stripDot(entry.className), `${base}${entry.name}.md`);
+    }
+  }
+}
+
+/** Inputs shared while resolving each provider declaration. */
+interface ProviderResolutionContext {
+  from: string;
+  requireFrom: ReturnType<typeof createRequire>;
+  expandGlobs: boolean;
+  circularReferenceMode: NonNullable<ResolveProvidersOptions["circularReferenceMode"]>;
+  seen: Map<string, Set<string>>;
+  hrefByClass: Map<string, string>;
+  sourcePaths: Set<string>;
+  load: (path: string) => CssDocEntry[];
+}
+
+/** Resolves one provider's files while retaining its independent availability. */
+function collectProvider(
+  provider: ProviderRef,
+  context: ProviderResolutionContext,
+): { collection: ProviderCollection; skipped: boolean } {
+  const collection: ProviderCollection = {
+    entries: [],
+    messages: [],
+    complete: true,
+    hrefByClass: context.hrefByClass,
+  };
+  const seenKey = provider.id ?? "";
+  const seenPaths = context.seen.get(seenKey) ?? new Set<string>();
+  context.seen.set(seenKey, seenPaths);
+  let skipped = false;
+  const paths = resolveProviderPaths(
+    provider,
+    context.from,
+    context.requireFrom,
+    context.expandGlobs,
+    collection,
+  );
+  for (const path of paths) {
+    context.sourcePaths.add(path);
+    if (skipRepeatedProvider(path, seenPaths, context.circularReferenceMode, collection.messages)) {
+      skipped = true;
+      continue;
+    }
+    seenPaths.add(path);
+    collectProviderFile(path, provider, collection, context.load);
+  }
+  return { collection, skipped };
 }
 
 /**
@@ -100,82 +312,116 @@ export function resolveProviders(
   configFile: CssDocConfigFile,
   options?: ResolveProvidersOptions,
 ): ResolvedProviders {
-  const expandGlobs = options?.expandGlobs !== false;
-  const circularReferenceMode = options?.circularReferenceMode ?? "warn";
+  return resolveProvidersWithLoader(configFile, options, (path) =>
+    path.endsWith(".json") ? loadModel(path) : loadStylesheet(path),
+  );
+}
+
+/** Resolves providers using the supplied source loader. */
+function resolveProvidersWithLoader(
+  configFile: CssDocConfigFile,
+  options: ResolveProvidersOptions | undefined,
+  load: (path: string) => CssDocEntry[],
+): ResolvedProviders {
   const entries: CssDocEntry[] = [];
   const messages: string[] = [];
   const hrefByClass = new Map<string, string>();
-  const requireFrom = createRequire(configFile.filePath);
-  const from = dirname(configFile.filePath);
-  const seen = new Set<string>();
+  const sourcePaths = new Set<string>();
+  const context: ProviderResolutionContext = {
+    expandGlobs: options?.expandGlobs !== false,
+    circularReferenceMode: options?.circularReferenceMode ?? "warn",
+    requireFrom: createRequire(configFile.filePath),
+    from: dirname(configFile.filePath),
+    seen: new Map(),
+    hrefByClass,
+    sourcePaths,
+    load,
+  };
+  const byId = new Map<string, ResolvedProvider>();
+  let complete = true;
 
   for (const provider of configFile.providers) {
-    // Resolve the provider path (might be a glob pattern if expandGlobs is true)
-    let resolvedPaths: string[];
-    try {
-      const pathPattern = provider.path.startsWith(".")
-        ? resolve(from, provider.path)
-        : requireFrom.resolve(provider.path);
-
-      // If it's a glob pattern and expandGlobs is enabled, expand it
-      if (expandGlobs && hasGlobPattern(pathPattern)) {
-        resolvedPaths = globSync(pathPattern, { cwd: from }).toSorted();
-      } else {
-        resolvedPaths = [pathPattern];
-      }
-
-      if (resolvedPaths.length === 0) {
-        messages.push(`Provider "${provider.path}": glob pattern matched no files`);
-        continue;
-      }
-    } catch (error) {
-      const message = isErrorInstance(error) ? error.message : String(error);
-      messages.push(`Cannot resolve provider "${provider.path}": ${message}`);
-      continue;
+    if (provider.id && byId.has(provider.id)) {
+      throw new TypeError(`Duplicate provider ID "${provider.id}".`);
     }
-
-    // Process each resolved file
-    for (const resolvedPath of resolvedPaths) {
-      // Check for circular references
-      if (seen.has(resolvedPath)) {
-        const msg = `Circular provider reference detected: ${resolvedPath}`;
-        if (circularReferenceMode === "error") {
-          throw new Error(msg);
-        } else if (circularReferenceMode === "warn") {
-          messages.push(msg);
-        }
-        // "first" and "last" modes: skip (for "first" we already have it; "last" will pick it up in next iteration if needed)
-        if (circularReferenceMode === "first" || circularReferenceMode === "last") {
-          continue;
-        }
-        // "ignore" mode: continue silently
-        if (circularReferenceMode === "ignore") {
-          continue;
-        }
-      }
-      seen.add(resolvedPath);
-
-      let loaded: CssDocEntry[];
-      try {
-        loaded = resolvedPath.endsWith(".json")
-          ? loadModel(resolvedPath)
-          : loadStylesheet(resolvedPath);
-      } catch (error) {
-        const message = isErrorInstance(error) ? error.message : String(error);
-        messages.push(`Cannot load provider "${resolvedPath}": ${message}`);
-        continue;
-      }
-
-      // A trailing slash keeps `baseHref` join-safe; the page slug matches the markdown emitter (`<name>.md`).
-      const base = provider.baseHref?.replace(HREF_TRAILING_SLASH, "/");
-      for (const raw of loaded) {
-        const entry = provider.prefix ? rewriteEntryPrefix(raw, provider.prefix) : raw;
-        entries.push(entry);
-        if (base && entry.className)
-          hrefByClass.set(stripDot(entry.className), `${base}${entry.name}.md`);
-      }
+    const { collection, skipped } = collectProvider(provider, context);
+    entries.push(...collection.entries);
+    messages.push(...collection.messages);
+    if (provider.id) {
+      byId.set(provider.id, {
+        entries: collection.entries,
+        complete: collection.complete && !skipped,
+        messages: collection.messages,
+      });
     }
+    if (!collection.complete) complete = false;
   }
 
-  return { entries, messages, href: (className) => hrefByClass.get(stripDot(className)) };
+  return {
+    entries,
+    sourcePaths: [...sourcePaths],
+    messages,
+    complete,
+    byId,
+    href: (className) => hrefByClass.get(stripDot(className)),
+  };
+}
+
+/**
+ * Create a provider loader that reuses unchanged parsed files.
+ *
+ * Globs and resolution failures are checked on every call. Cached stylesheets are invalidated when
+ * their content metadata, nearest config, or an inherited config layer changes.
+ *
+ * @returns A loader that reports provider resolution failures.
+ */
+export function createProviderResultLoader(): (config: CssDocConfigFile) => ResolvedProviders {
+  const loadConfig = createConfigLoader();
+  const cache = new Map<
+    string,
+    { version: string; config?: CssDocConfigFile; entries: CssDocEntry[] }
+  >();
+  const load = (path: string): CssDocEntry[] => {
+    const version = configFileVersion(path);
+    const config = path.endsWith(".json") ? undefined : loadConfig(dirname(path));
+    const cacheConfig = config?.fileNotFound ? undefined : config;
+    const cached = cache.get(path);
+    if (cached?.version === version && cached.config === cacheConfig) {
+      return structuredClone(cached.entries);
+    }
+    const entries = config ? loadStylesheet(path, config) : loadModel(path);
+    if (cache.size >= 256 && !cache.has(path)) {
+      const oldest = cache.keys().next().value;
+      if (oldest !== undefined) cache.delete(oldest);
+    }
+    cache.set(path, { version, config: cacheConfig, entries });
+    return structuredClone(entries);
+  };
+  return (config) => resolveProvidersWithLoader(config, undefined, load);
+}
+
+/**
+ * Create a cached provider loader that rejects incomplete provider sets.
+ *
+ * @returns A loader for lint hosts.
+ */
+export function createProviderLoader(): (config: CssDocConfigFile) => ResolvedProviders {
+  const load = createProviderResultLoader();
+  return (config) => {
+    const providers = load(config);
+    if (providers.messages.length > 0) throw new Error(providers.messages.join("\n"));
+    return providers;
+  };
+}
+
+/**
+ * Resolve providers for a lint host, rejecting incomplete provider sets.
+ *
+ * @param config - The config declaring the providers.
+ * @returns Resolved provider entries and links.
+ */
+export function resolveProvidersOrThrow(config: CssDocConfigFile): ResolvedProviders {
+  const providers = resolveProviders(config);
+  if (providers.messages.length > 0) throw new Error(providers.messages.join("\n"));
+  return providers;
 }

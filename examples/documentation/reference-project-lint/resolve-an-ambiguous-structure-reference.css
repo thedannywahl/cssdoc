@@ -1,0 +1,25 @@
+/**
+ * @component shell
+ * @structure
+ * .shell {
+ *   @badge {}
+ * }
+ */
+
+.shell {
+  display: flex;
+}
+
+/** @component badge */
+/* Warning: duplicate-record-id-cross-kind - Record id "badge" is shared */
+/* across kinds (component, utility); use typed structure refs like @component badge. */
+.badge {
+  display: inline-block;
+}
+
+/** @utility badge */
+/* Warning: duplicate-record-id-cross-kind - Record id "badge" is shared */
+/* across kinds (component, utility); use typed structure refs like @component badge. */
+.badge-utility {
+  font-weight: bold;
+}

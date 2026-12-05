@@ -31,7 +31,10 @@ CommentClose ::
     `*/`
 
 LinePrefix ::
-    WhiteSpace? `*` WhiteSpace?
+    WhiteSpace? `*` FramingSpace?
+
+FramingSpace ::
+    > exactly one ASCII space
 
 BlockSigil ::
     `@`
@@ -42,9 +45,9 @@ InlineOpen ::
 InlineClose ::
     `}`
 
-// The head/description separator on a tag line; `--` is also accepted for compatibility.
+// The head/description separator on a tag line.
 Separator :: one of
-    `—` `-` `--`
+    `—` `-`
 
 Digit :: one of
     `0` `1` `2` `3` `4` `5` `6` `7` `8` `9`
@@ -75,7 +78,7 @@ Prop ::
 
 // A `*` wildcard marks a modifier/part *family*, standing in for the varying segment — e.g. `-icon-*`.
 // Reached through `Value` (suffix/chained names) and `PartName`; the `class`-attribute operator forms
-// (`[class*="-icon-"]`, `[class$=…]`, `[class~=…]`) denote the same families. `name-not-in-css` treats a
+// (`[class*="-icon-"]`, `[class$=…]`, `[class~=…]`) denote the same families. `surface-not-found` treats a
 // family as satisfied by a literal instance (`.-icon-foo`) or such a `class` selector.
 WildcardSegment ::
     `*`
@@ -138,7 +141,7 @@ AttributeModifier ::
 //   attribute — an attribute selector on the base:          `.base[name="value"]`
 
 // A modifier name, in whichever of the three structural spellings the convention uses. This is
-// what `@modifier` names and what `{@link}`/`{@inheritDoc}` reference; the modifier set itself is derived
+// what `@modifier` names and what references may target; the modifier set itself is derived
 // from the CSS, so this only supplies the reference key.
 ModifierName ::
     SuffixModifierName
@@ -160,10 +163,10 @@ PartName ::
     `.` Identifier
     `.` Identifier WildcardSegment
 
-// Part and wrapper arguments accept selector chains and an optional trailing alias. A bare final
-// word is treated as an alias unless the preceding selector ends in a combinator.
+// Part and wrapper subjects are CSS selectors. Commas and whitespace inside CSS functions,
+// attributes, strings, and comments are part of the subject, not tag-list separators.
 PartSelector ::
-    > a selector or selector chain, optionally followed by a whitespace-separated alias
+    > a CSS selector subject
 
 // A non-class part selector: an attribute selector, an ID, or a shadow-DOM pseudo (:host).
 // `:host-context(…)` (host in a specific ancestor context) is also accepted — the bracket-aware
@@ -172,10 +175,6 @@ NonClassPartSelector ::
     AttributeModifier
     `#` Identifier
     `:host`
-
-// A user-supplied alias that overrides the derived part name, e.g. `@part [data-layout] container`.
-PartAlias ::
-    Identifier
 
 // A base-class selector, e.g. `.base`.
 ClassSelector ::
@@ -192,16 +191,21 @@ CssSelectorArgument ::
 CustomPropertyName ::
     > two hyphens followed by one or more ASCII letters, digits, underscores, or hyphens
 
+// A documented property name accepts the CSS custom-property spelling with an optional prefix;
+// escaped identifiers are decoded to the same canonical custom-property name.
+CssPropertySubject ::
+    > a CSS identifier, optionally prefixed by two hyphens
+
 // The doc-comment parser captures any nonempty descriptor body; CSS registration validation is separate.
 SyntaxBody ::
     > one or more characters other than >
 
-// The `<…>` CSS syntax descriptor on a `@cssproperty`/`@property` line, e.g. `<number>`.
+// The `<…>` CSS syntax descriptor on a `@property` line, e.g. `<number>`.
 SyntaxDescriptor ::
     `<` SyntaxBody `>`
 
 TextRun ::
-    > a run of prose containing no inline tag
+    > a run of prose containing no unescaped inline tag outside a code span or code fence
 
 LayerName ::
     > a cascade-layer name, optionally dotted, e.g. theme.dark
@@ -220,9 +224,6 @@ CustomTagContent ::
 ModifierSelector ::
     > a nonempty selector token with bracketed attributes, or a bare modifier name
 
-ModifierAlias ::
-    > one or more ASCII letters, digits, underscores, or hyphens
-
 MemberName ::
     > one or more ASCII letters, digits, underscores, or hyphens
 
@@ -232,14 +233,20 @@ StateArgument ::
 AnnotationBody ::
     > numbered lines, each beginning with digits and a period, with optional continuation lines
 
+AnnotationId ::
+    > one or more letters, digits, underscores, hyphens, or dots
+
 ReferenceBody ::
     > digits followed by an optional period and optional prose
 
 ElementBody ::
-    > an element expression, optionally preceded by a profile and a colon
+    > a comma-separated element expression
 
 MembersBody ::
     > comma-separated member names
+
+ExtendsBody ::
+    > one record reference naming the documentation base
 
 StructureParameters ::
     > an at-rule prelude up to its opening brace
@@ -251,23 +258,84 @@ StructureReference ::
 // Syntactic grammar
 // ============================================================================================
 
-// Inline references are preserved in description text. Downstream consumers interpret their targets.
+// Record references may qualify the source, provider, record kind, and typed CSS member.
+RecordReference ::
+    > a record reference with optional source, provider, kind, and typed member qualifiers
+
+// Inline links may also address an explicitly JSON-quoted external URL.
 CssReference :
-    > an inline reference target, such as a modifier, part, record, or URL
+    RecordReference
+    > a JSON-quoted external URL in url(...)
 
 LinkTag :
     InlineOpen `link` WhiteSpace CssReference InlineClose
+    InlineOpen `link` WhiteSpace CssReference WhiteSpace? `|` WhiteSpace? LinkLabel InlineClose
 
-InheritDocTag :
-    InlineOpen `inheritDoc` WhiteSpace CssReference InlineClose
+LinkLabel ::
+    > nonempty plain text; backslash escapes backslashes, pipes, and closing braces
 
-LabelTag :
-    InlineOpen `label` WhiteSpace Identifier InlineClose
+PrivateTag :
+    InlineOpen `private` InlineClose
+
+AsMetadata :
+    InlineOpen `as` WhiteSpace Identifier InlineClose
+
+InteractionMetadata :
+    InlineOpen `interaction` InlineClose
+
+GlobalMetadata :
+    InlineOpen `global` InlineClose
+
+DeprecatedMetadata :
+    InlineOpen `deprecated` InlineClose
+
+AliasMetadata :
+    InlineOpen `alias` WhiteSpace ModifierSelector InlineClose
+
+ReplacementMetadata :
+    InlineOpen `replacement` WhiteSpace ModifierSelector InlineClose
+
+RestrictedMetadata :
+    InlineOpen `restricted` InlineClose
+
+SyntaxMetadata :
+    InlineOpen `syntax` WhiteSpace SyntaxDescriptor InlineClose
+
+InitialMetadata :
+    InlineOpen `initial` WhiteSpace MetadataArgument InlineClose
+
+InheritsMetadata :
+    InlineOpen `inherits` InlineClose
+    InlineOpen `inherits` WhiteSpace Identifier InlineClose
+
+ProfileMetadata :
+    InlineOpen `profile` WhiteSpace Identifier InlineClose
+
+ForMetadata :
+    InlineOpen `for` WhiteSpace CssSelectorArgument InlineClose
+
+MetadataArgument ::
+    > one or more characters up to the matching inline close brace
+
+// These values are recognized in block headers only; their allowed parent tags are defined by the
+// CSSDoc vocabulary. They aren't part of Description or the prose InlineTag production.
+HeaderMetadata :
+    AsMetadata
+    InteractionMetadata
+    GlobalMetadata
+    DeprecatedMetadata
+    AliasMetadata
+    ReplacementMetadata
+    RestrictedMetadata
+    SyntaxMetadata
+    InitialMetadata
+    InheritsMetadata
+    ProfileMetadata
+    ForMetadata
 
 InlineTag :
     LinkTag
-    InheritDocTag
-    LabelTag
+    PrivateTag
 
 DescriptionAtom :
     TextRun
@@ -286,6 +354,9 @@ RecordKeyword :
 
 RecordTag :
     RecordKeyword WhiteSpace RecordName
+    RecordKeyword WhiteSpace RecordName WhiteSpace PrivateTag
+    RecordKeyword WhiteSpace RecordName WhiteSpace Separator WhiteSpace Description
+    RecordKeyword WhiteSpace RecordName WhiteSpace PrivateTag WhiteSpace Separator WhiteSpace Description
 
 // `@selector` explicitly declares the component's base CSS selector when it isn't a plain class —
 // accepts any simple selector: class (`.button`), attribute (`[data-layout="x"]`), ID (`#foo`),
@@ -293,85 +364,129 @@ RecordTag :
 SelectorTag :
     `@selector` WhiteSpace CssSelectorArgument
 
-SummaryTag :
-    `@summary` WhiteSpace Description
+ReleaseStage ::
+    ReleaseStageStart
+    ReleaseStage ReleaseStageCharacter
+    ReleaseStage `-` ReleaseStageCharacter
 
-ReleaseStage :: one of
-    `alpha` `beta` `experimental` `stable`
+ReleaseStageStart ::
+    > an ASCII lowercase letter
 
-Visibility :: one of
-    `public` `internal`
+ReleaseStageCharacter ::
+    ReleaseStageStart
+    Digit
 
 StageTag :
     `@stage` WhiteSpace ReleaseStage
+    `@stage` WhiteSpace ReleaseStage WhiteSpace Separator WhiteSpace Description
 
-VisibilityTag :
-    `@visibility` WhiteSpace Visibility
+RemarkMetadata :
+    PrivateTag
+    ForMetadata
+
+RemarkMetadataList :
+    RemarkMetadata
+    RemarkMetadataList WhiteSpace RemarkMetadata
 
 RemarksTag :
-    `@remarks` WhiteSpace Description
-
-PrivateRemarksTag :
-    `@privateRemarks` WhiteSpace Description
-
-TodoTag :
-    `@todo` WhiteSpace Description
-
-SeeTag :
-    `@see` WhiteSpace Description
+    `@remarks` WhiteSpace Separator WhiteSpace? Description
+    `@remarks` WhiteSpace Identifier WhiteSpace Separator WhiteSpace? Description
+    `@remarks` WhiteSpace RemarkMetadataList WhiteSpace Separator WhiteSpace? Description
+    `@remarks` WhiteSpace Identifier WhiteSpace RemarkMetadataList WhiteSpace Separator WhiteSpace? Description
 
 SinceTag :
-    `@since` WhiteSpace Description
+    `@since` WhiteSpace RecordName
+    `@since` WhiteSpace RecordName WhiteSpace Separator WhiteSpace Description
 
 GroupKeyword :
     `@group`
-    `@category`
+
+GroupName ::
+    > a group name, which may contain spaces, up to an optional description separator
 
 GroupTag :
-    GroupKeyword WhiteSpace Description
-
-DefaultValueTag :
-    `@defaultValue` WhiteSpace Description
+    GroupKeyword WhiteSpace GroupName
+    GroupKeyword WhiteSpace GroupName WhiteSpace Separator WhiteSpace Description
 
 DeprecatedTag :
     `@deprecated`
-    `@deprecated` WhiteSpace Description
+    `@deprecated` WhiteSpace Separator WhiteSpace? Description
+    `@deprecated` WhiteSpace RecordReference
+    `@deprecated` WhiteSpace RecordReference WhiteSpace Separator WhiteSpace? Description
 
 ExampleBody :
     > verbatim example text, which may span multiple lines
 
+ExampleLabelCharacter ::
+    LowercaseLetter
+    Digit
+
+LowercaseLetter ::
+    > an ASCII lowercase letter
+
+ExampleLabel ::
+    ExampleLabelCharacter
+    ExampleLabel ExampleLabelCharacter
+    ExampleLabel `-` ExampleLabelCharacter
+
 ExampleLabels :
-    > labels=[docs, demo] on the tag line; one or more comma-separated lowercase alphanumeric labels, with hyphens allowed between segments
+    ExampleLabel
+    ExampleLabels WhiteSpace? `,` WhiteSpace? ExampleLabel
+
+ExampleHeader :
+    ExampleLabels
+    ExampleLabels WhiteSpace PrivateTag
+    PrivateTag
 
 ExampleTag :
-    `@example` ExampleLabels ExampleBody
-    `@example` ExampleBody
+    `@example` WhiteSpace Separator WhiteSpace? ExampleBody
+    `@example` WhiteSpace ExampleHeader WhiteSpace Separator WhiteSpace? ExampleBody
 
-// `@deprecated` on a modifier line: free-text guidance and/or a `{@link -canonical}` replacement.
-InlineDeprecation :
-    `@deprecated`
-    `@deprecated` WhiteSpace Description
+// The source migrator recognizes 0.20.x `labels=[…]` headers; the 1.0 parser does not.
 
-ModifierBody :
-    Description
-    InlineDeprecation
+ModifierMetadata :
+    AsMetadata
+    InteractionMetadata
+    GlobalMetadata
+    DeprecatedMetadata
+    ReplacementMetadata
+    AliasMetadata
 
-// A modifier; CSS supplies the modifier set. An inline @deprecated, @alias, @interaction,
-// @global, or @affects marker at the start of the description contributes structured metadata.
+ModifierMetadataList :
+    ModifierMetadata
+    ModifierMetadataList WhiteSpace ModifierMetadata
+
+// CSS supplies the modifier set. Header metadata annotates it; tag-shaped description text is prose.
 ModifierTag :
     `@modifier` WhiteSpace ModifierSelector
-    `@modifier` WhiteSpace ModifierSelector WhiteSpace Separator WhiteSpace ModifierBody
-    `@modifier` WhiteSpace ModifierSelector WhiteSpace ModifierAlias WhiteSpace Separator WhiteSpace ModifierBody
+    `@modifier` WhiteSpace ModifierSelector WhiteSpace ModifierMetadataList
+    `@modifier` WhiteSpace ModifierSelector WhiteSpace Separator WhiteSpace Description
+    `@modifier` WhiteSpace ModifierSelector WhiteSpace ModifierMetadataList WhiteSpace Separator WhiteSpace Description
 
-// A part can name a selector chain. An optional alias overrides the name derived from its final
-// compound; wrappers use the same argument parser.
+// Effect targets use the shared record/member reference syntax. Split only at top-level commas.
+EffectTargets :
+    RecordReference
+    EffectTargets WhiteSpace? `,` WhiteSpace? RecordReference
+
+EffectSource :
+    `modifier` `(` ModifierSelector `)`
+
+AffectsTag :
+    `@affects` WhiteSpace EffectSource WhiteSpace? `->` WhiteSpace? EffectTargets
+    `@affects` WhiteSpace EffectSource WhiteSpace? `->` WhiteSpace? EffectTargets WhiteSpace Separator WhiteSpace Description
+
+// A name override identifies the same selector; it doesn't introduce another CSS surface.
 PartTag :
     `@part` WhiteSpace PartSelector
+    `@part` WhiteSpace PartSelector WhiteSpace AsMetadata
     `@part` WhiteSpace PartSelector WhiteSpace Separator WhiteSpace Description
+    `@part` WhiteSpace PartSelector WhiteSpace AsMetadata WhiteSpace Separator WhiteSpace Description
 
 WrapperTag :
     `@wrapper` WhiteSpace PartSelector
+    `@wrapper` WhiteSpace PartSelector WhiteSpace AsMetadata
     `@wrapper` WhiteSpace PartSelector WhiteSpace Separator WhiteSpace Description
+    `@wrapper` WhiteSpace PartSelector WhiteSpace AsMetadata WhiteSpace Separator WhiteSpace Description
 
 // A shadow-DOM exposed part (`::part(name)`), named by a bare identifier, e.g. `@csspart header`.
 ShadowPartName :
@@ -381,24 +496,42 @@ CssPartTag :
     `@csspart` WhiteSpace ShadowPartName
     `@csspart` WhiteSpace ShadowPartName WhiteSpace Separator WhiteSpace Description
 
+PseudoElementSubject :
+    Identifier
+    `::` Identifier
+
 PseudoTag :
-    `@pseudo` WhiteSpace Description
+    `@pseudo` WhiteSpace PseudoElementSubject
+    `@pseudo` WhiteSpace PseudoElementSubject WhiteSpace Separator WhiteSpace Description
 
 CssPropertyKeyword :
-    `@cssproperty`
     `@property`
 
 // A registered custom property; the registration is derived from the `@property` at-rule, this adds prose.
 CssPropertyTag :
-    CssPropertyKeyword WhiteSpace CustomPropertyName
-    CssPropertyKeyword WhiteSpace CustomPropertyName WhiteSpace? SyntaxDescriptor
-    CssPropertyKeyword WhiteSpace CustomPropertyName WhiteSpace? Separator WhiteSpace? Description
-    CssPropertyKeyword WhiteSpace CustomPropertyName WhiteSpace? SyntaxDescriptor WhiteSpace? Separator WhiteSpace? Description
+    CssPropertyKeyword WhiteSpace CssPropertySubject
+    CssPropertyKeyword WhiteSpace CssPropertySubject WhiteSpace? Separator WhiteSpace? Description
+    CssPropertyKeyword WhiteSpace CssPropertySubject WhiteSpace PropertyMetadataList
+    CssPropertyKeyword WhiteSpace CssPropertySubject WhiteSpace PropertyMetadataList WhiteSpace Separator WhiteSpace Description
+
+PropertyMetadata :
+    SyntaxMetadata
+    InitialMetadata
+    InheritsMetadata
+
+PropertyMetadataList :
+    PropertyMetadata
+    PropertyMetadataList WhiteSpace PropertyMetadata
 
 // A design token the component consumes (`var(--name)`); the set is derived from the CSS, this adds prose.
-TokensTag :
-    `@tokens` WhiteSpace CustomPropertyName
-    `@tokens` WhiteSpace CustomPropertyName WhiteSpace Separator WhiteSpace Description
+TokenTag :
+    `@token` WhiteSpace? Separator WhiteSpace Description
+    `@token` WhiteSpace CustomPropertyNameList
+    `@token` WhiteSpace CustomPropertyNameList WhiteSpace Separator WhiteSpace Description
+
+CustomPropertyNameList :
+    CustomPropertyName
+    CustomPropertyNameList WhiteSpace? `,` WhiteSpace? CustomPropertyName
 
 // A state name: a bare identifier, a custom `:state(name)`, a native pseudo-class (e.g.
 // `:disabled`), or a bracketed attribute-reflected state (e.g. `[aria-sort="ascending"]`).
@@ -418,6 +551,7 @@ SlotName :
 SlotTag :
     `@slot` WhiteSpace SlotName
     `@slot` WhiteSpace SlotName WhiteSpace Separator WhiteSpace Description
+    `@slot` WhiteSpace Separator WhiteSpace Description
 
 // A CSS custom function (`@function --name`), derived from the `@function` at-rule.
 CssFunctionTag :
@@ -429,41 +563,50 @@ AnimationName :
 
 KeyframesKeyword :
     `@keyframes`
-    `@animation`
 
-// An animation the component exposes (`@keyframes`/`@animation`), derived from the `@keyframes` at-rule.
+// An animation the component exposes (`@keyframes`), derived from the `@keyframes` at-rule.
 KeyframesTag :
     KeyframesKeyword WhiteSpace AnimationName
     KeyframesKeyword WhiteSpace AnimationName WhiteSpace Separator WhiteSpace Description
 
 // A cascade layer (`@layer`), derived from `@layer` names.
+LayerNameList :
+    LayerName
+    LayerNameList WhiteSpace? `,` WhiteSpace? LayerName
+
 LayerTag :
-    `@layer` WhiteSpace LayerName
-    `@layer` WhiteSpace LayerName WhiteSpace Separator WhiteSpace Description
+    `@layer` WhiteSpace LayerNameList
+    `@layer` WhiteSpace LayerNameList WhiteSpace Separator WhiteSpace Description
+
+ScopePrelude ::
+    > a CSS scope root selector list, optionally followed by a limit selector list
+
+// A scope tag annotates an AST-derived CSS scope; it may omit the prelude when exactly one matches.
+CssScopeTag :
+    `@scope` WhiteSpace? Separator WhiteSpace Description
+    `@scope` WhiteSpace ScopePrelude
+    `@scope` WhiteSpace ScopePrelude WhiteSpace Separator WhiteSpace Description
+
+ConditionPrelude ::
+    > a CSS condition prelude, excluding a top-level description divider
 
 // A container-query surface (`@container`), derived from `@container` / `container-name`.
 ContainerTag :
-    `@container` WhiteSpace Description
+    `@container` WhiteSpace ConditionPrelude
+    `@container` WhiteSpace ConditionPrelude WhiteSpace Separator WhiteSpace Description
 
 // A feature-query dependency (`@supports`), derived from `@supports` conditions.
 SupportsTag :
-    `@supports` WhiteSpace Description
+    `@supports` WhiteSpace ConditionPrelude
+    `@supports` WhiteSpace ConditionPrelude WhiteSpace Separator WhiteSpace Description
 
 MediaKeyword :
     `@media`
-    `@responsive`
 
-// Responsive behavior (`@media`/`@responsive`), derived from `@media` conditions.
+// Media conditions the component responds to, derived from `@media` rules.
 MediaTag :
-    MediaKeyword WhiteSpace Description
-
-AccessibilityKeyword :
-    `@a11y`
-    `@accessibility`
-
-// Accessibility guidance.
-AccessibilityTag :
-    AccessibilityKeyword WhiteSpace Description
+    MediaKeyword WhiteSpace ConditionPrelude
+    MediaKeyword WhiteSpace ConditionPrelude WhiteSpace Separator WhiteSpace Description
 
 // The list and node refer to each other, so one reference necessarily points to a later definition.
 StructureNodeList :
@@ -487,31 +630,9 @@ StructureTag :
 
 ElementTag :
     `@element` WhiteSpace ElementBody
-
-Provider ::
-    Identifier
-
-Ref ::
-    > a provider-specific reference token
-
-Url ::
-    > an absolute URL
-
-DemoSpec :
-    Url
-    Provider `:` Ref
-    `self` `:` RecordName
-
-DemoTag :
-    `@demo` WhiteSpace DemoSpec
-
-// How to include the stylesheet / use the component.
-UsageTag :
-    `@usage` WhiteSpace Description
-
-// A browser-support or feature-compatibility note.
-CompatTag :
-    `@compat` WhiteSpace Description
+    `@element` WhiteSpace ElementBody WhiteSpace ProfileMetadata
+    `@element` WhiteSpace ElementBody WhiteSpace Separator WhiteSpace Description
+    `@element` WhiteSpace ElementBody WhiteSpace ProfileMetadata WhiteSpace Separator WhiteSpace Description
 
 // A related component cross-reference, named by its record name.
 RelatedTag :
@@ -520,23 +641,28 @@ RelatedTag :
 
 // Declared family membership: distinct from `@structure` containment (fixed position) and from
 // `@related` (loose "see also") — feeds the parent's Subcomponents section even when this record
-// isn't nested in the parent's own `@structure`. A trailing `private` keyword (named after
-// TypeScript's own scoping keyword) means this record must only ever appear inside that parent.
-MemberOfTag :
-    `@memberOf` WhiteSpace MemberName
-    `@memberOf` WhiteSpace MemberName WhiteSpace `private`
+// isn't nested in the parent's own `@structure`. `{@restricted}` means this record must only ever
+// appear inside that parent.
+ExtendsTag :
+    `@extends` WhiteSpace RecordReference
 
-// Parent-side member declaration (repeatable): `@member child` (or `@member child private`).
+MemberOfTag :
+    `@memberOf` WhiteSpace RecordReference
+    `@memberOf` WhiteSpace RecordReference WhiteSpace RestrictedMetadata
+    `@memberOf` WhiteSpace RecordReference WhiteSpace Separator WhiteSpace Description
+    `@memberOf` WhiteSpace RecordReference WhiteSpace RestrictedMetadata WhiteSpace Separator WhiteSpace Description
+
+// Parent-side member declaration (repeatable); a list shares one restriction.
 // Inside `@structure`, `@member child` is treated as local structure content (not a new block tag).
 MemberTag :
-    `@member` WhiteSpace MemberName
-    `@member` WhiteSpace MemberName WhiteSpace `private`
+    `@member` WhiteSpace MembersBody
+    `@member` WhiteSpace MembersBody WhiteSpace RestrictedMetadata
+    `@member` WhiteSpace MembersBody WhiteSpace Separator WhiteSpace Description
+    `@member` WhiteSpace MembersBody WhiteSpace RestrictedMetadata WhiteSpace Separator WhiteSpace Description
 
-MembersTag :
-    `@members` WhiteSpace MembersBody
-
-AnnotationsTag :
-    `@annotations` WhiteSpace AnnotationBody
+AnnotationTag :
+    `@annotation` WhiteSpace AnnotationId WhiteSpace Separator WhiteSpace? Description
+    `@annotation` WhiteSpace AnnotationId WhiteSpace PrivateTag WhiteSpace Separator WhiteSpace? Description
 
 RefTag :
     `@ref` WhiteSpace ReferenceBody
@@ -545,15 +671,8 @@ DecoratorTag :
     `@readonly`
     `@global`
     `@preventExtensions`
-    `@noextend`
     `@sealed`
     `@frozen`
-
-// These standard block tags can also appear independently. Modifier-body annotations are parsed
-// separately when they occur at the start of a modifier description.
-ModifierAnnotationTag :
-    `@interaction` WhiteSpace? Description?
-    `@alias` WhiteSpace? Description?
 
 CustomTag :
     BlockSigil Identifier
@@ -562,47 +681,38 @@ CustomTag :
 BlockTag :
     RecordTag
     SelectorTag
-    SummaryTag
     StageTag
-    VisibilityTag
     RemarksTag
-    PrivateRemarksTag
-    TodoTag
     ModifierTag
+    AffectsTag
     PartTag
     WrapperTag
     CssPartTag
     PseudoTag
     CssPropertyTag
-    TokensTag
+    TokenTag
     CssStateTag
     CssFunctionTag
     KeyframesTag
     LayerTag
+    CssScopeTag
     ContainerTag
     SupportsTag
     MediaTag
     SlotTag
-    AccessibilityTag
     StructureTag
     ElementTag
     ExampleTag
-    DemoTag
-    UsageTag
-    CompatTag
     RelatedTag
+    ExtendsTag
     MemberOfTag
     MemberTag
-    MembersTag
-    AnnotationsTag
+    AnnotationTag
     RefTag
     DecoratorTag
-    ModifierAnnotationTag
     DeprecatedTag
-    SeeTag
     SinceTag
     GroupTag
-    DefaultValueTag
     CustomTag
 
 TagList :
@@ -615,18 +725,18 @@ TagList :
 // a known unindented tag opens a new block.
 //
 // Multi-line tag descriptions: Many tags accept a description after the `—` or `-` separator
-// (e.g., `@modifier`, `@part`, `@cssproperty`). Long descriptions may span multiple lines by
+// (e.g., `@modifier`, `@part`, `@property`). Long descriptions may span multiple lines by
 // indenting continuation lines. The parser normalizes whitespace, joining continuation lines into
 // a single line except where Markdown structure (like lists or paragraph breaks) is detected and
 // preserved. Example:
 //
-//   @modifier -should-animate — @interaction Toggled by JS
+//   @modifier -should-animate {@interaction} — Toggled by JS
 //     while the ring's growth animation runs.
 //
-// This results in a single-line description: "@interaction Toggled by JS while the ring's growth
+// This results in a single-line description: "Toggled by JS while the ring's growth
 // animation runs." But structured content is preserved:
 //
-//   @remarks
+//   @remarks -
 //   Some notes:
 //   - Point A
 //   - Point B
@@ -634,3 +744,38 @@ TagList :
 // Results in a multi-line description with the list structure intact.
 DocComment :
     CommentOpen TagList CommentClose
+
+// Ordinary CSS comments can suppress authoring diagnostics by rule and optional tag scope.
+DirectiveKind :: one of
+    `cssdoc-disable` `cssdoc-enable` `cssdoc-disable-line` `cssdoc-disable-next-line` `cssdoc-expect-error`
+
+DirectiveWhiteSpace ::
+    HorizontalWhiteSpace
+    LineTerminator
+    DirectiveWhiteSpace HorizontalWhiteSpace
+    DirectiveWhiteSpace LineTerminator
+
+DirectiveTag :
+    BlockSigil? Identifier
+
+DirectiveTags :
+    DirectiveTag
+    DirectiveTags DirectiveWhiteSpace? `,` DirectiveWhiteSpace? DirectiveTag
+
+DirectiveRule :
+    Identifier
+    Identifier `(` DirectiveWhiteSpace? DirectiveTags DirectiveWhiteSpace? `)`
+
+DirectiveRules :
+    DirectiveRule
+    DirectiveRules DirectiveWhiteSpace DirectiveRule
+    DirectiveRules DirectiveWhiteSpace? `,` DirectiveWhiteSpace? DirectiveRule
+
+DirectiveReason ::
+    > nonempty comment text
+
+DirectiveComment :
+    `/*` DirectiveWhiteSpace? DirectiveKind DirectiveWhiteSpace? `*/`
+    `/*` DirectiveWhiteSpace? DirectiveKind DirectiveWhiteSpace DirectiveRules DirectiveWhiteSpace? `*/`
+    `/*` DirectiveWhiteSpace? DirectiveKind DirectiveWhiteSpace `-` DirectiveWhiteSpace DirectiveReason DirectiveWhiteSpace? `*/`
+    `/*` DirectiveWhiteSpace? DirectiveKind DirectiveWhiteSpace DirectiveRules DirectiveWhiteSpace `-` DirectiveWhiteSpace DirectiveReason DirectiveWhiteSpace? `*/`

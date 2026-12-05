@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/language-server",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "An editor-agnostic language server (LSP) for cssdoc: completion, hover, definition, and deprecation quick-fixes over the documented CSS surface.",
   "keywords": [
     "css",
@@ -21,10 +21,14 @@
     "cssdoc-language-server": "./bin/cssdoc-language-server.mjs"
   },
   "files": [
+    "src",
     "dist",
     "bin"
   ],
   "type": "module",
+  "sideEffects": [
+    "./bin/cssdoc-language-server.mjs"
+  ],
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
@@ -41,9 +45,10 @@
     "@cssdoc/dialects": "workspace:*",
     "@cssdoc/embedded": "workspace:*",
     "@cssdoc/index": "workspace:*",
+    "@cssdoc/lint-core": "workspace:*",
     "@cssdoc/providers": "workspace:*",
     "@cssdoc/regex": "workspace:*",
-    "arkregex": "catalog:",
+    "@cssdoc/rules": "workspace:*",
     "markdown-exit": "catalog:",
     "vscode-languageserver": "catalog:",
     "vscode-languageserver-textdocument": "catalog:"
@@ -54,5 +59,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

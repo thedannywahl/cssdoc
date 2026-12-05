@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/lint-core",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "Shared doc-comment-hygiene rules for CSS, consumed by @cssdoc/stylelint-plugin and @cssdoc/eslint-plugin.",
   "keywords": [
     "css",
@@ -17,9 +17,11 @@
     "directory": "packages/lint-core"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
@@ -41,5 +43,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

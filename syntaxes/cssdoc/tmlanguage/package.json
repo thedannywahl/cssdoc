@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/tmlanguage",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "A TextMate injection grammar that highlights cssdoc doc-comment tags inside CSS comments, the way TSDoc highlights JSDoc tags. Ships as a Shiki language.",
   "keywords": [
     "css",
@@ -20,11 +20,13 @@
     "directory": "syntaxes/cssdoc/tmlanguage"
   },
   "files": [
+    "src",
     "dist",
     "cssdoc.injection.tmLanguage.json",
     "cssdoc.atrules.injection.tmLanguage.json"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./cssdoc.injection.tmLanguage.json": "./cssdoc.injection.tmLanguage.json",
@@ -45,9 +47,13 @@
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "publint": "catalog:",
+    "shiki": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

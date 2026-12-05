@@ -1,0 +1,17 @@
+/**
+ * @component side-nav-bar
+ * @structure
+ * .side-nav-bar {
+ *   .side-nav-bar-item {}
+ * }
+ */
+.side-nav-bar {
+  display: grid;
+}
+
+/**
+ * @component side-nav-bar-item - One navigation entry in a side nav rail.
+ * @memberOf side-nav-bar {@restricted}
+ */
+.side-nav-bar-item {
+}

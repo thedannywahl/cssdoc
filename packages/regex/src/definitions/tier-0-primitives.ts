@@ -4,17 +4,110 @@
  * @module
  */
 
-import type { RawPatternDef, PatternResolver } from "../types.ts";
+import type { PatternDefinition } from "../types.ts";
 
-/** Regex source matching a character with special meaning in a regular expression. */
-export const REGEX_METACHARACTER_SOURCE: string = String.raw`[\\^$.|?*+()[\]{}]`;
-
+/** Carriage return character (literal) */
+export const CARRIAGE_RETURN_CHAR = "\r";
+/** Line feed character (literal) */
+export const LINE_FEED_CHAR = "\n";
+/** Carriage return character (regex pattern) */
+export const CARRIAGE_RETURN: RegExp = /\r/;
+/** Line feed character (regex pattern) */
+export const LINE_FEED: RegExp = /\n/;
+/** A character with special meaning in a regular expression */
+export const REGEX_METACHARACTER: RegExp = /[\\^$.|?*+()[\]{}]/;
+/** Alphabetic character (ASCII letters) */
+export const ALPHA: RegExp = /[A-Za-z]/;
+/** Lowercase alphabetic character */
+export const ALPHA_LOWER: RegExp = /[a-z]/;
+/** Uppercase alphabetic character */
+export const ALPHA_UPPER: RegExp = /[A-Z]/;
+/** Alphanumeric character (letter or digit) */
+export const ALPHANUMERIC: RegExp = /[0-9A-Za-z]/;
+/** Alphanumeric with underscore and hyphen */
+export const ALPHANUMERIC_EXTENDED: RegExp = /[\w\-]/;
+/** Single digit */
+export const DIGIT: RegExp = /\d/;
+/** Hyphen-minus character */
+export const DASH: RegExp = /-/;
+/** Double hyphen */
+export const DOUBLE_DASH: RegExp = /--/;
+/** Underscore character (literal) */
+export const UNDERSCORE_CHAR = "_";
+/** Hexadecimal digit */
+export const HEX_DIGIT: RegExp = /[0-9a-fA-F]/;
+/** Hexadecimal digit or wildcard */
+export const HEX_DIGIT_OR_WILDCARD: RegExp = /[0-9a-fA-F?]/;
+/** Space or tab whitespace */
+export const SPACE_TAB: RegExp = /[ \t]/;
+/** Zero-width word boundary */
+export const WORD_BOUNDARY: RegExp = /\b/;
+/** CSS identifier start */
+export const CSS_IDENTIFIER_START: RegExp = /[a-zA-Z_\u0080-\uFFFF]/;
+/** CSS identifier continuation */
+export const CSS_IDENTIFIER_CONT: RegExp = /[\w\-\u0080-\uFFFF]/;
+/** CSS identifier continuation (no dash) */
+export const CSS_IDENTIFIER_CONT_NO_DASH: RegExp = /[\w\u0080-\uFFFF]/;
+/** CSS identifier start (with dash) */
+export const CSS_IDENTIFIER_START_WITH_DASH: RegExp = /[a-zA-Z_\-\u0080-\uFFFF]/;
 /** Primitive character and punctuation pattern definitions. */
-export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
+export const TIER_0_PRIMITIVES_PATTERNS: Record<string, PatternDefinition> = {
+  CARRIAGE_RETURN_CHAR: {
+    name: "CARRIAGE_RETURN_CHAR",
+    tier: 0,
+    source: CARRIAGE_RETURN_CHAR,
+    description: "Carriage return character (literal)",
+    fixtures: {
+      passes: [{ input: "\r" }],
+      fails: [
+        { input: "\n", reason: "line feed" },
+        { input: " ", reason: "space" },
+      ],
+    },
+  },
+  LINE_FEED_CHAR: {
+    name: "LINE_FEED_CHAR",
+    tier: 0,
+    source: LINE_FEED_CHAR,
+    description: "Line feed character (literal)",
+    fixtures: {
+      passes: [{ input: "\n" }],
+      fails: [
+        { input: "\r", reason: "carriage return" },
+        { input: " ", reason: "space" },
+      ],
+    },
+  },
+  CARRIAGE_RETURN: {
+    name: "CARRIAGE_RETURN",
+    tier: 0,
+    regex: CARRIAGE_RETURN,
+    description: "Carriage return character (regex pattern)",
+    fixtures: {
+      passes: [{ input: "\r" }],
+      fails: [
+        { input: "\n", reason: "line feed" },
+        { input: " ", reason: "space" },
+      ],
+    },
+  },
+  LINE_FEED: {
+    name: "LINE_FEED",
+    tier: 0,
+    regex: LINE_FEED,
+    description: "Line feed character (regex pattern)",
+    fixtures: {
+      passes: [{ input: "\n" }],
+      fails: [
+        { input: "\r", reason: "carriage return" },
+        { input: " ", reason: "space" },
+      ],
+    },
+  },
   REGEX_METACHARACTER: {
     name: "REGEX_METACHARACTER",
     tier: 0,
-    source: REGEX_METACHARACTER_SOURCE,
+    regex: REGEX_METACHARACTER,
     description: "A character with special meaning in a regular expression",
     fixtures: {
       passes: [{ input: "." }, { input: "[" }, { input: "]" }, { input: "\\" }],
@@ -30,7 +123,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
     grammarSource: "cssdoc",
     grammarRelation: "exact",
     tier: 0,
-    source: String.raw`[A-Za-z]`,
+    regex: ALPHA,
     description: "Alphabetic character (ASCII letters)",
     fixtures: {
       passes: [{ input: "a" }, { input: "Z" }, { input: "m" }, { input: "A" }],
@@ -45,7 +138,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   ALPHA_LOWER: {
     name: "ALPHA_LOWER",
     tier: 0,
-    source: String.raw`[a-z]`,
+    regex: ALPHA_LOWER,
     description: "Lowercase alphabetic character",
     fixtures: {
       passes: [{ input: "a" }, { input: "z" }, { input: "m" }],
@@ -60,7 +153,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   ALPHA_UPPER: {
     name: "ALPHA_UPPER",
     tier: 0,
-    source: String.raw`[A-Z]`,
+    regex: ALPHA_UPPER,
     description: "Uppercase alphabetic character",
     fixtures: {
       passes: [{ input: "A" }, { input: "Z" }, { input: "M" }],
@@ -75,11 +168,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   ALPHANUMERIC: {
     name: "ALPHANUMERIC",
     tier: 0,
-    pattern: (resolve: PatternResolver) => {
-      const digit = resolve("DIGIT", true);
-      const alpha = resolve("ALPHA", true);
-      return `[${digit}${alpha}]`;
-    },
+    regex: ALPHANUMERIC,
     description: "Alphanumeric character (letter or digit)",
     composedFrom: ["DIGIT", "ALPHA"],
     fixtures: {
@@ -94,12 +183,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   ALPHANUMERIC_EXTENDED: {
     name: "ALPHANUMERIC_EXTENDED",
     tier: 0,
-    pattern: (resolve: PatternResolver) => {
-      const alpha = resolve("ALPHA", true);
-      const digit = resolve("DIGIT", true);
-      const underscore = resolve("UNDERSCORE_CHAR");
-      return `[${alpha}${digit}\\-${underscore}]`;
-    },
+    regex: ALPHANUMERIC_EXTENDED,
     description: "Alphanumeric with underscore and hyphen",
     composedFrom: ["ALPHA", "DIGIT", "UNDERSCORE_CHAR"],
     fixtures: {
@@ -117,7 +201,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
     grammarSource: "cssdoc",
     grammarRelation: "exact",
     tier: 0,
-    source: String.raw`[0-9]`,
+    regex: DIGIT,
     description: "Single digit",
     fixtures: {
       passes: [{ input: "0" }, { input: "5" }, { input: "9" }],
@@ -132,7 +216,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   DASH: {
     name: "DASH",
     tier: 0,
-    source: String.raw`-`,
+    regex: DASH,
     description: "Hyphen-minus character",
     fixtures: {
       passes: [{ input: "-" }],
@@ -146,7 +230,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   DOUBLE_DASH: {
     name: "DOUBLE_DASH",
     tier: 0,
-    source: String.raw`--`,
+    regex: DOUBLE_DASH,
     description: "Double hyphen",
     fixtures: {
       passes: [{ input: "--" }],
@@ -160,7 +244,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   UNDERSCORE_CHAR: {
     name: "UNDERSCORE_CHAR",
     tier: 0,
-    source: "_",
+    source: UNDERSCORE_CHAR,
     description: "Underscore character (literal)",
     fixtures: {
       passes: [{ input: "_" }],
@@ -173,7 +257,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   HEX_DIGIT: {
     name: "HEX_DIGIT",
     tier: 0,
-    source: String.raw`[0-9a-fA-F]`,
+    regex: HEX_DIGIT,
     description: "Hexadecimal digit",
     fixtures: {
       passes: [{ input: "0" }, { input: "f" }, { input: "F" }],
@@ -187,7 +271,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   HEX_DIGIT_OR_WILDCARD: {
     name: "HEX_DIGIT_OR_WILDCARD",
     tier: 0,
-    source: String.raw`[0-9a-fA-F?]`,
+    regex: HEX_DIGIT_OR_WILDCARD,
     description: "Hexadecimal digit or wildcard",
     fixtures: {
       passes: [{ input: "0" }, { input: "f" }, { input: "?" }],
@@ -201,7 +285,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   SPACE_TAB: {
     name: "SPACE_TAB",
     tier: 0,
-    source: String.raw`[ \t]`,
+    regex: SPACE_TAB,
     description: "Space or tab whitespace",
     fixtures: {
       passes: [{ input: " " }, { input: "\t" }],
@@ -215,7 +299,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   WORD_BOUNDARY: {
     name: "WORD_BOUNDARY",
     tier: 0,
-    source: String.raw`\b`,
+    regex: WORD_BOUNDARY,
     description: "Zero-width word boundary",
     fixtures: {
       passes: [{ input: "a ", note: "boundary after word char" }, { input: "a" }, { input: "_!" }],
@@ -228,7 +312,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   CSS_IDENTIFIER_START: {
     name: "CSS_IDENTIFIER_START",
     tier: 0,
-    source: String.raw`[a-zA-Z_\u0080-\uFFFF]`,
+    regex: CSS_IDENTIFIER_START,
     description: "CSS identifier start",
     fixtures: {
       passes: [{ input: "a" }, { input: "_" }, { input: "é" }],
@@ -242,7 +326,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   CSS_IDENTIFIER_CONT: {
     name: "CSS_IDENTIFIER_CONT",
     tier: 0,
-    source: String.raw`[\w\-\u0080-\uFFFF]`,
+    regex: CSS_IDENTIFIER_CONT,
     description: "CSS identifier continuation",
     fixtures: {
       passes: [{ input: "a" }, { input: "0" }, { input: "_" }, { input: "-" }, { input: "é" }],
@@ -256,7 +340,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   CSS_IDENTIFIER_CONT_NO_DASH: {
     name: "CSS_IDENTIFIER_CONT_NO_DASH",
     tier: 0,
-    source: String.raw`[\w\u0080-\uFFFF]`,
+    regex: CSS_IDENTIFIER_CONT_NO_DASH,
     description: "CSS identifier continuation (no dash)",
     fixtures: {
       passes: [{ input: "a" }, { input: "0" }, { input: "_" }, { input: "é" }],
@@ -270,7 +354,7 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
   CSS_IDENTIFIER_START_WITH_DASH: {
     name: "CSS_IDENTIFIER_START_WITH_DASH",
     tier: 0,
-    source: String.raw`[a-zA-Z_\-\u0080-\uFFFF]`,
+    regex: CSS_IDENTIFIER_START_WITH_DASH,
     description: "CSS identifier start (with dash)",
     fixtures: {
       passes: [{ input: "a" }, { input: "_" }, { input: "-" }, { input: "é" }],
@@ -278,390 +362,6 @@ export const TIER_0_PRIMITIVES_PATTERNS: Record<string, RawPatternDef> = {
         { input: "0", reason: "digit" },
         { input: " ", reason: "space" },
         { input: "", reason: "empty" },
-      ],
-    },
-  },
-  FORWARD_SLASH_CHAR: {
-    name: "FORWARD_SLASH_CHAR",
-    tier: 0,
-    source: "/",
-    description: "Forward slash character (literal)",
-    fixtures: {
-      passes: [{ input: "/" }],
-      fails: [
-        { input: "\\", reason: "backslash" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  BACKSLASH_CHAR: {
-    name: "BACKSLASH_CHAR",
-    tier: 0,
-    source: "\\",
-    description: "Backslash character (literal)",
-    fixtures: {
-      passes: [{ input: "\\" }],
-      fails: [
-        { input: "/", reason: "forward slash" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  DOC_COMMENT_START_TEXT: {
-    name: "DOC_COMMENT_START_TEXT",
-    tier: 0,
-    pattern: (resolve: PatternResolver) =>
-      `${resolve("FORWARD_SLASH_CHAR")}${resolve("ASTERISK_CHAR")}${resolve("ASTERISK_CHAR")}`,
-    description: "CSS doc-comment opener as literal text",
-    composedFrom: ["FORWARD_SLASH_CHAR", "ASTERISK_CHAR"],
-    fixtures: {
-      passes: [{ input: "/**" }],
-      fails: [
-        { input: "/*", reason: "ordinary comment" },
-        { input: "/***", reason: "extra asterisk" },
-      ],
-    },
-  },
-  COMMENT_END_TEXT: {
-    name: "COMMENT_END_TEXT",
-    tier: 0,
-    pattern: (resolve: PatternResolver) =>
-      `${resolve("ASTERISK_CHAR")}${resolve("FORWARD_SLASH_CHAR")}`,
-    description: "CSS block comment closer as literal text",
-    composedFrom: ["ASTERISK_CHAR", "FORWARD_SLASH_CHAR"],
-    fixtures: {
-      passes: [{ input: "*/" }],
-      fails: [
-        { input: "/*", reason: "comment opener" },
-        { input: "**/", reason: "extra asterisk" },
-      ],
-    },
-  },
-  FORWARD_SLASH: {
-    name: "FORWARD_SLASH",
-    tier: 0,
-    source: String.raw`\/`,
-    description: "Forward slash punctuation",
-    fixtures: {
-      passes: [{ input: "/" }],
-      fails: [
-        { input: "\\", reason: "backslash" },
-        { input: "|", reason: "pipe" },
-        { input: "", reason: "empty" },
-      ],
-    },
-  },
-  ASTERISK: {
-    name: "ASTERISK",
-    tier: 0,
-    pattern: (resolve: PatternResolver) => `\\${resolve("ASTERISK_CHAR")}`,
-    description: "Asterisk punctuation",
-    composedFrom: ["ASTERISK_CHAR"],
-    fixtures: {
-      passes: [{ input: "*" }],
-      fails: [
-        { input: "+", reason: "plus" },
-        { input: "×", reason: "multiplication sign" },
-        { input: "", reason: "empty" },
-      ],
-    },
-  },
-  ASTERISK_CHAR: {
-    name: "ASTERISK_CHAR",
-    tier: 0,
-    source: "*",
-    description: "Asterisk character (literal)",
-    fixtures: {
-      passes: [{ input: "*" }],
-      fails: [
-        { input: "+", reason: "plus" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  PLUS_CHAR: {
-    name: "PLUS_CHAR",
-    tier: 0,
-    source: "+",
-    description: "Plus character (literal)",
-    fixtures: {
-      passes: [{ input: "+" }],
-      fails: [
-        { input: "*", reason: "asterisk" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  CARET_CHAR: {
-    name: "CARET_CHAR",
-    tier: 0,
-    source: "^",
-    description: "Caret character (literal)",
-    fixtures: {
-      passes: [{ input: "^" }],
-      fails: [
-        { input: "$", reason: "dollar sign" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  DOLLAR_CHAR: {
-    name: "DOLLAR_CHAR",
-    tier: 0,
-    source: "$",
-    description: "Dollar sign character (literal)",
-    fixtures: {
-      passes: [{ input: "$" }],
-      fails: [
-        { input: "^", reason: "caret" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  TILDE_CHAR: {
-    name: "TILDE_CHAR",
-    tier: 0,
-    source: "~",
-    description: "Tilde character (literal)",
-    fixtures: {
-      passes: [{ input: "~" }],
-      fails: [
-        { input: "-", reason: "hyphen" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  AMPERSAND_CHAR: {
-    name: "AMPERSAND_CHAR",
-    tier: 0,
-    source: "&",
-    description: "Ampersand character (literal)",
-    fixtures: {
-      passes: [{ input: "&" }],
-      fails: [
-        { input: "+", reason: "plus" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  EQUALS_CHAR: {
-    name: "EQUALS_CHAR",
-    tier: 0,
-    source: "=",
-    description: "Equals sign character (literal)",
-    fixtures: {
-      passes: [{ input: "=" }],
-      fails: [
-        { input: "-", reason: "hyphen" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  LESS_THAN_CHAR: {
-    name: "LESS_THAN_CHAR",
-    tier: 0,
-    source: "<",
-    description: "Less-than character (literal)",
-    fixtures: {
-      passes: [{ input: "<" }],
-      fails: [
-        { input: ">", reason: "greater-than" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  GREATER_THAN_CHAR: {
-    name: "GREATER_THAN_CHAR",
-    tier: 0,
-    source: ">",
-    description: "Greater-than character (literal)",
-    fixtures: {
-      passes: [{ input: ">" }],
-      fails: [
-        { input: "<", reason: "less-than" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  COLON_CHAR: {
-    name: "COLON_CHAR",
-    tier: 0,
-    source: ":",
-    description: "Colon character (literal)",
-    fixtures: {
-      passes: [{ input: ":" }],
-      fails: [
-        { input: ";", reason: "semicolon" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  DOT_CHAR: {
-    name: "DOT_CHAR",
-    tier: 0,
-    source: ".",
-    description: "Period or dot character (literal)",
-    fixtures: {
-      passes: [{ input: "." }],
-      fails: [
-        { input: "…", reason: "ellipsis" },
-        { input: ",", reason: "comma" },
-      ],
-    },
-  },
-  POUND_CHAR: {
-    name: "POUND_CHAR",
-    tier: 0,
-    source: "#",
-    description: "Hash or pound character (literal)",
-    fixtures: {
-      passes: [{ input: "#" }],
-      fails: [
-        { input: "@", reason: "at sign" },
-        { input: "№", reason: "numero sign" },
-      ],
-    },
-  },
-  AT_CHAR: {
-    name: "AT_CHAR",
-    tier: 0,
-    source: "@",
-    description: "At sign character (literal)",
-    fixtures: {
-      passes: [{ input: "@" }],
-      fails: [
-        { input: "#", reason: "hash" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  PIPE_CHAR: {
-    name: "PIPE_CHAR",
-    tier: 0,
-    source: "|",
-    description: "Pipe character (literal)",
-    fixtures: {
-      passes: [{ input: "|" }],
-      fails: [
-        { input: "-", reason: "dash" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  PAREN_OPEN_CHAR: {
-    name: "PAREN_OPEN_CHAR",
-    tier: 0,
-    source: "(",
-    description: "Opening parenthesis character (literal)",
-    fixtures: {
-      passes: [{ input: "(" }],
-      fails: [
-        { input: ")", reason: "closing" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  PAREN_CLOSE_CHAR: {
-    name: "PAREN_CLOSE_CHAR",
-    tier: 0,
-    source: ")",
-    description: "Closing parenthesis character (literal)",
-    fixtures: {
-      passes: [{ input: ")" }],
-      fails: [
-        { input: "(", reason: "opening" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  BRACKET_OPEN_CHAR: {
-    name: "BRACKET_OPEN_CHAR",
-    tier: 0,
-    source: "[",
-    description: "Opening square bracket character (literal)",
-    fixtures: {
-      passes: [{ input: "[" }],
-      fails: [
-        { input: "]", reason: "closing" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  BRACKET_CLOSE_CHAR: {
-    name: "BRACKET_CLOSE_CHAR",
-    tier: 0,
-    source: "]",
-    description: "Closing square bracket character (literal)",
-    fixtures: {
-      passes: [{ input: "]" }],
-      fails: [
-        { input: "[", reason: "opening" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  QUOTE_SINGLE_CHAR: {
-    name: "QUOTE_SINGLE_CHAR",
-    tier: 0,
-    source: "'",
-    description: "Single quote character (literal)",
-    fixtures: {
-      passes: [{ input: "'" }],
-      fails: [
-        { input: '"', reason: "double quote" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  QUOTE_DOUBLE_CHAR: {
-    name: "QUOTE_DOUBLE_CHAR",
-    tier: 0,
-    source: '"',
-    description: "Double quote character (literal)",
-    fixtures: {
-      passes: [{ input: '"' }],
-      fails: [
-        { input: "'", reason: "single quote" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  BACKTICK_CHAR: {
-    name: "BACKTICK_CHAR",
-    tier: 0,
-    source: "`",
-    description: "Backtick character (literal)",
-    fixtures: {
-      passes: [{ input: "`" }],
-      fails: [
-        { input: "'", reason: "single quote" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  BRACE_OPEN_CHAR: {
-    name: "BRACE_OPEN_CHAR",
-    tier: 0,
-    source: "{",
-    description: "Opening brace character (literal)",
-    fixtures: {
-      passes: [{ input: "{" }],
-      fails: [
-        { input: "}", reason: "closing" },
-        { input: "a", reason: "letter, not the punctuation" },
-      ],
-    },
-  },
-  BRACE_CLOSE_CHAR: {
-    name: "BRACE_CLOSE_CHAR",
-    tier: 0,
-    source: "}",
-    description: "Closing brace character (literal)",
-    fixtures: {
-      passes: [{ input: "}" }],
-      fails: [
-        { input: "{", reason: "opening" },
-        { input: "a", reason: "letter, not the punctuation" },
       ],
     },
   },

@@ -14,25 +14,29 @@
  *
  * @module \@cssdoc/stylelint-plugin
  */
-import { dirname } from "node:path";
-import { CssDocConfigFile, resolveProviders } from "@cssdoc/config";
-import type { ModifierConventionInput } from "@cssdoc/core";
-import { type NamingRules, type RuleName, type RuleSeverity, lintCssDocs } from "@cssdoc/lint-core";
+import { dirname, extname, resolve } from "node:path";
+
+import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
+import {
+  type NamingRules,
+  type RuleName,
+  type RuleSeverity,
+  type RuleSeveritiesByTag,
+  lintCssDocs,
+  lintOptionsForFile,
+} from "@cssdoc/lint-core";
+import { RULE_DOCS_BASE_URL } from "@cssdoc/rules/docs";
 import stylelint, { type Rule } from "stylelint";
 
+/** Retains Stylelint's typed plugin factory for the default export. */
 const createPlugin: typeof stylelint.createPlugin = stylelint.createPlugin;
+/** Retains Stylelint's typed utility surface for validation and reporting. */
 const utils: typeof stylelint.utils = stylelint.utils;
 
-/** Cache loaded `cssdoc.json` per start folder — the same file is reused across every linted stylesheet. */
-const configCache = new Map<string, CssDocConfigFile>();
-const loadConfig = (folder: string): CssDocConfigFile => {
-  let cached = configCache.get(folder);
-  if (!cached) {
-    cached = CssDocConfigFile.loadForFolder(folder);
-    configCache.set(folder, cached);
-  }
-  return cached;
-};
+/** Loads and caches valid configs per source folder. */
+const loadConfig = createConfigLoader();
+/** Reuses parsed project sources and providers across files. */
+const loadProject = createProjectLoader();
 
 /** The rule name; enable it as `"cssdoc/valid-doc-comments": true` (optionally with rule toggles). */
 export const ruleName = "cssdoc/valid-doc-comments";
@@ -43,24 +47,35 @@ export const messages: Record<string, (message: string) => string> = utils.ruleM
 });
 
 /** Documentation metadata attached to the Stylelint rule. */
-export const meta = {
+export const meta: { url: string } = {
   /** URL for the rule's documentation. */
-  url: "https://cssdoc.dev",
+  url: RULE_DOCS_BASE_URL,
 };
 
 /**
- * Secondary options: per-rule severity (`off`/`warn`/`error`, or a boolean) and the modifier
- * convention, e.g. `{ rules: { "missing-summary": "off" }, modifierConvention: "rscss" }`.
+ * Secondary options: per-rule and tag-scoped severities, e.g.
+ * `{ ruleSeveritiesByTag: { modifier: { "undocumented-surface": "error" } } }`.
  */
 interface SecondaryOptions {
-  rules?: Partial<Record<RuleName, RuleSeverity | boolean>>;
-  modifierConvention?: ModifierConventionInput;
+  rules?: Partial<Record<RuleName, RuleSeverity>>;
+  ruleSeveritiesByTag?: RuleSeveritiesByTag;
   naming?: NamingRules;
-  structureIgnore?: string[];
 }
 
-const rule: Rule<boolean, SecondaryOptions> = (primary, secondaryOptions) => (root, result) => {
-  const valid = utils.validateOptions(
+/** The callback returned by Stylelint's rule factory. */
+type RuleVisitor = ReturnType<Rule<boolean, SecondaryOptions>>;
+/** The PostCSS root passed to a Stylelint rule callback. */
+type RuleRoot = Parameters<RuleVisitor>[0];
+/** The Stylelint result passed to a rule callback. */
+type RuleResult = Parameters<RuleVisitor>[1];
+
+/** Validates primary and secondary rule options through Stylelint's API. */
+function validateRuleOptions(
+  primary: boolean,
+  secondaryOptions: SecondaryOptions | undefined,
+  result: RuleResult,
+): boolean {
+  return utils.validateOptions(
     result,
     ruleName,
     { actual: primary, possible: [true, false] },
@@ -68,37 +83,45 @@ const rule: Rule<boolean, SecondaryOptions> = (primary, secondaryOptions) => (ro
       actual: secondaryOptions,
       possible: {
         rules: [(value) => typeof value === "object"],
-        modifierConvention: [(value) => typeof value === "string" || typeof value === "object"],
+        ruleSeveritiesByTag: [
+          (value) => value !== null && typeof value === "object" && !Array.isArray(value),
+        ],
         naming: [(value) => typeof value === "object"],
-        // stylelint validates array options per element, so this must test the item type, not array-ness.
-        structureIgnore: [(value) => typeof value === "string"],
       },
       optional: true,
     },
   );
-  if (!valid || !primary) return;
+}
 
-  // Load the nearest `cssdoc.json` (from the linted file's folder) as the config base; inline secondary
-  // options override it. `toConfiguration()` carries custom tags to the parser too.
+/** Runs the shared cssdoc diagnostics for the stylesheet root. */
+function violationsFor(root: RuleRoot, secondaryOptions: SecondaryOptions | undefined) {
   const file = root.source?.input?.file;
   const configFile = loadConfig(file ? dirname(file) : process.cwd());
-
-  // A custom syntax (postcss-html, postcss-styled-syntax, postcss-lit) hands the rule one clean-CSS
-  // Root per embedded block, so `root.toString()` is the extracted stylesheet — doc comments inside a
-  // `<style>` block or a template are preserved and linted. (A comment authored *above* a
-  // `const X = styled…` lives in code the custom syntax discards; use @cssdoc/embedded for that.)
   const css = root.toString();
-  const violations = lintCssDocs(css, {
-    configuration: configFile.toConfiguration(),
-    rules: {
-      ...(file ? configFile.ruleSeveritiesForFile(file) : configFile.ruleSeverities),
-      ...secondaryOptions?.rules,
-    } as SecondaryOptions["rules"],
-    modifierConvention: secondaryOptions?.modifierConvention ?? configFile.modifierConvention,
-    naming: { ...configFile.naming, ...secondaryOptions?.naming } as NamingRules,
-    structureIgnore: secondaryOptions?.structureIgnore ?? configFile.structureIgnore,
-    providerEntries: resolveProviders(configFile).entries,
-  });
+  const completeSource = file !== undefined && extname(file).toLowerCase() === ".css";
+  const project = configFile.fileNotFound
+    ? undefined
+    : loadProject(configFile, completeSource ? new Map([[resolve(file), css]]) : undefined);
+  if (project && project.messages.length > 0) throw new Error(project.messages.join("\n"));
+  // Embedded syntaxes pass one extracted CSS root per block, so comments inside the block remain
+  // available to the shared parser.
+  return lintCssDocs(
+    css,
+    lintOptionsForFile(configFile, file, {
+      ...secondaryOptions,
+      ...(project
+        ? projectLintContext(project, configFile, file, completeSource)
+        : { referenceScopeComplete: false }),
+    }),
+  );
+}
+
+/** Reports shared cssdoc diagnostics with their source spans. */
+function reportViolations(
+  root: RuleRoot,
+  result: RuleResult,
+  violations: ReturnType<typeof lintCssDocs>,
+): void {
   for (const violation of violations) {
     // A full span narrows the reported range to the offending rule/tag; without one, stylelint falls
     // back to the whole `root` node's range (the entire file).
@@ -116,6 +139,12 @@ const rule: Rule<boolean, SecondaryOptions> = (primary, secondaryOptions) => (ro
       ...range,
     });
   }
+}
+
+/** Runs the shared cssdoc lint rules and reports violations through Stylelint. */
+const rule: Rule<boolean, SecondaryOptions> = (primary, secondaryOptions) => (root, result) => {
+  if (!validateRuleOptions(primary, secondaryOptions, result) || !primary) return;
+  reportViolations(root, result, violationsFor(root, secondaryOptions));
 };
 
 rule.ruleName = ruleName;
@@ -139,4 +168,6 @@ export const configs: {
 };
 
 /** Stylelint plugin registration for the cssdoc rule. */
-export default createPlugin(ruleName, rule) as ReturnType<typeof createPlugin>;
+const plugin: ReturnType<typeof createPlugin> = createPlugin(ruleName, rule);
+
+export default plugin;

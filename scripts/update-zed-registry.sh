@@ -11,7 +11,7 @@ if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
   echo "Release tag $GITHUB_REF_NAME does not match language server version $version" >&2
   exit 1
 fi
-node scripts/sync-zed-version.mjs --check
+node scripts/sync-zed-version.mts --check
 git fetch origin main
 if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
   echo "Release commit must be reachable from the main branch before submitting to Zed" >&2
@@ -31,7 +31,7 @@ if [[ -z "$upstream_sha" ]]; then
   echo "Zed registry entry is missing; the initial submission must be merged first" >&2
   exit 1
 fi
-node "$root/scripts/update-zed-registry.mjs" extensions.toml "$version"
+node "$root/scripts/update-zed-registry.mts" extensions.toml "$version"
 
 check_not_newer() {
   local existing="$1"

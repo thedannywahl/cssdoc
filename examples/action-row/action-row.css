@@ -1,0 +1,31 @@
+/* #region components */
+/** @component button */
+.button {
+  padding: 0.5rem;
+}
+
+/**
+ * @component action-row
+ * @slot — The row's content.
+ * @part .button-group — Groups related actions.
+ * @structure
+ * .action-row {
+ *   slot {}
+ *   @variant single {
+ *     @component button:optional {}
+ *   }
+ *   @variant group {
+ *     .button-group:optional {
+ *       @component button:one-or-more:max-2 {}
+ *     }
+ *   }
+ * }
+ */
+.action-row {
+  display: flex;
+}
+.action-row .button-group {
+  display: flex;
+  gap: 0.25rem;
+}
+/* #endregion components */

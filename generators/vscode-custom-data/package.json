@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/vscode-custom-data",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "Generate VS Code custom data (css.customData + html.customData) from the cssdoc model, for built-in editor completions and hover.",
   "keywords": [
     "css",
@@ -18,9 +18,11 @@
     "directory": "generators/vscode-custom-data"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
@@ -32,7 +34,6 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
-    "@cssdoc/core": "workspace:*",
     "@cssdoc/index": "workspace:*"
   },
   "devDependencies": {
@@ -41,5 +42,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

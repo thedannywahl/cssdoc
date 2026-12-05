@@ -2,7 +2,24 @@
 
 Custom agent personas for the cssdoc workspace. Start from `CLAUDE.md` for orientation and `README.md`
 for the full package map. cssdoc is tiered like the TypeScript and CSS/HTML language services — a
-model, host-agnostic providers over it, and thin adapters.
+model, host-agnostic providers over it, and thin adapters. See `.agents/engineering-log.md` for
+previous fixes and gotchas.
+
+## Module structure
+
+- Keep one domain concept per module. Treat section dividers in files over 400 lines as a request to
+  split them during review.
+- When a domain splits into three or more modules, use a `src/<domain>/` folder with kebab-case
+  filenames. Class-named files mirroring TSDoc counterparts may use PascalCase.
+- Only package entry points declared in `package.json` re-export; internal imports name the owning
+  module. Name shared modules for their role rather than using `utils.ts` or `helpers.ts`.
+- Tests mirror the source module or domain folder and split with the source.
+- Preserve the public API when moving code. Build before and after, compare emitted declarations,
+  and run the package type checks.
+- Keep split files in their Fallow boundary zones and update public files where needed. Core shared
+  modules must not add Markdown engines to the lite bundle.
+- Recheck Fallow clone fingerprints after moves; re-review changed exceptions or remove them when
+  duplication disappears. Don't replace fingerprint exceptions with path-based ignores.
 
 ## Parser / core
 
@@ -11,13 +28,14 @@ Owner of the model and the doc-comment grammar.
 ### Expertise
 
 - `@cssdoc/core` — the parser + model. A formal grammar (grammarkdown) plus the tag vocabulary
-  (`@component`/`@name`, `@summary`, `@modifier`, `@part`/`@csspart`, `@cssproperty`, `@cssstate`,
-  `@example`, `@deprecated`, `@demo`, `@see`), CEM-aligned. `parseCssDocs(css)` → `CssDocEntry[]`.
+  (`@component`/`@name`, `@remarks`, `@modifier`, `@part`/`@csspart`, `@property`, `@cssstate`,
+  `@example`, `@deprecated`), CEM-aligned. `parseCssDocs(css)` → `CssDocEntry[]`.
 - `@cssdoc/config` — loads `cssdoc.json` (custom tags, `extends`).
 - `@cssdoc/index` — the queryable semantic index, the `Usage` abstraction, and source spans.
 - `@cssdoc/spec`, `@cssdoc/dialects`, `@cssdoc/embedded` — the spec surface, dialects, and the
   embedded-CSS recognizer for CSS-in-TS.
 - `toMermaid` — renders `@structure` as a classified flowchart.
+- Regex maintenance workflow: `.agents/regex-patterns.md`.
 
 ### Instructions
 
@@ -37,7 +55,7 @@ Owner of the output adapters over the model.
 ### Expertise
 
 - `@cssdoc/markdown` — Markdown pages + a typedoc-vitepress-compatible sidebar; the page/index/sidebar
-  renderer, with `resolveToken`/`resolveDemo`/`headingPrefix` and a `classNames` hook for status
+  renderer, with `resolveToken`/`headingPrefix` and a `classNames` hook for status
   markers.
 - `@cssdoc/html` — standalone self-contained HTML pages.
 - `@cssdoc/json` — structured JSON + the model's JSON Schema.
@@ -59,8 +77,9 @@ Owner of author-side doc hygiene.
 
 - `@cssdoc/providers` — host-agnostic aspect providers: diagnostics, completions, hover, definitions.
 - `@cssdoc/lint-core` — doc-hygiene rules as a façade over the providers.
-- `@cssdoc/stylelint-plugin` and `@cssdoc/eslint-plugin` — the two linter adapters exposing
-  `cssdoc/valid-doc-comments` over `.css` (eslint via `@eslint/css`).
+- `@cssdoc/stylelint-plugin` and `@cssdoc/eslint-plugin` — linter adapters over `.css` (ESLint via
+  `@eslint/css`). Stylelint exposes `cssdoc/valid-doc-comments`; ESLint exposes `cssdoc/doc-errors`
+  and `cssdoc/doc-warnings`.
 
 ### Instructions
 

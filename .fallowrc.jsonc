@@ -1,0 +1,882 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  // Keep the config pin aligned with the Fallow version used in CI.
+  "minimumVersion": "3.50.0",
+  "failOnParseError": true,
+  "includeEntryExports": true,
+  // Tools use native integrations; historical Markdown packages are used only by the migration test.
+  "ignoreDependencies": [
+    "fallow-similar-code",
+    "@fallow-cli/fallow-cov",
+    "@cssdoc/markdown-018",
+    "@cssdoc/markdown-020",
+  ],
+  "ignoreExports": [
+    // Used internally in production and imported by tests or the release snapshot script.
+    {
+      "file": "emitters/markdown/src/prose.ts",
+      "exports": ["plainProse"],
+    },
+    {
+      "file": "packages/index/src/index-model.ts",
+      "exports": ["descriptionTargets"],
+    },
+    {
+      "file": "docs/.vitepress/data/button-example.data.ts",
+      "exports": ["renderButtonExample", "data", "default"],
+    },
+    // VitePress provides these virtual data exports to Markdown pages.
+    {
+      "file": "docs/.vitepress/data/lint-rule-reference.data.ts",
+      "exports": ["data", "default"],
+    },
+    {
+      "file": "docs/.vitepress/data/pattern-reference.data.ts",
+      "exports": ["data", "default"],
+    },
+    // The redirect map is consumed by its writer and checked by tests.
+    {
+      "file": "docs/.vitepress/config/redirects.ts",
+      "exports": ["guideRedirects"],
+    },
+    // Build and release scripts are also imported by their tests and orchestration.
+    {
+      "file": "docs/scripts/prepare-build.mts",
+      "exports": ["prepareBuild"],
+    },
+    {
+      "file": "docs/scripts/snapshot-release.mts",
+      "exports": ["snapshotDocs", "snapshotRelease"],
+    },
+    {
+      "file": "packages/regex/vite.mutation.config.ts",
+      "exports": ["default"],
+    },
+    {
+      "file": "vite.bench.config.ts",
+      "exports": ["default"],
+    },
+    {
+      "file": "scripts/oxlint-tsdoc-internal.mjs",
+      "exports": ["default"],
+    },
+    // Loaded by commitlint's CI command for the frozen historical range.
+    {
+      "file": "commitlint.legacy.config.mjs",
+      "exports": ["default"],
+    },
+    // Loaded by Vitest's root-configuration coverage pass.
+    {
+      "file": "scripts/vitest.root-coverage.config.ts",
+      "exports": ["default"],
+    },
+    {
+      "file": "syntaxes/cssdoc/tmlanguage/src/index.ts",
+      "exports": ["cssdoc"],
+    },
+    {
+      "file": "syntaxes/grammarkdown/tmlanguage/src/index.ts",
+      "exports": ["grammarkdown"],
+    },
+  ],
+  "publicPackages": [
+    "@cssdoc/cem",
+    "@cssdoc/cli",
+    "@cssdoc/codemirror",
+    "@cssdoc/config",
+    "@cssdoc/core",
+    "@cssdoc/cssdoc",
+    "@cssdoc/dialects",
+    "@cssdoc/dtcg",
+    "@cssdoc/embedded",
+    "@cssdoc/eslint-plugin",
+    "@cssdoc/grammarkdown-codemirror",
+    "@cssdoc/grammarkdown-tmlanguage",
+    "@cssdoc/html",
+    "@cssdoc/index",
+    "@cssdoc/json",
+    "@cssdoc/language-server",
+    "@cssdoc/lint-core",
+    "@cssdoc/llms",
+    "@cssdoc/markdown",
+    "@cssdoc/providers",
+    "@cssdoc/regex",
+    "@cssdoc/rules",
+    "@cssdoc/spec",
+    "@cssdoc/stylelint-plugin",
+    "@cssdoc/tmlanguage",
+    "@cssdoc/typedoc",
+    "@cssdoc/vscode-custom-data",
+  ],
+  "entry": [
+    "commitlint.legacy.config.mjs",
+    "servers/vscode/src/server-main.ts",
+    "docs/.vitepress/data/*.data.ts",
+    "docs/scripts/prepare-build.mts",
+    "docs/scripts/snapshot-release.mts",
+    "examples/**/*.css",
+    "fixtures/migration/*/*.css",
+    "plugins/eslint/tests/fixtures/rscss/input.css",
+  ],
+  "supportEntry": [
+    "packages/regex/vite.mutation.config.ts",
+    "scripts/fallow-runtime.mts",
+    "scripts/fallow-audit.mts",
+    "scripts/check-fallow-health-inputs.mts",
+    "scripts/file-line-policy.mts",
+    "scripts/check-file-lines.mts",
+    "scripts/check-coverage-ratchet.mts",
+    "scripts/check-diff-coverage.mts",
+    "scripts/collect-coverage.mts",
+    "scripts/summarize-coverage.mts",
+    "scripts/vitest.root-coverage.config.ts",
+    "scripts/benchmark-metadata.mts",
+    "scripts/prepare-benchmark-results.mts",
+    "scripts/sync-model-schema.mts",
+    "scripts/sync-regex.mts",
+    "scripts/sync-schema.mts",
+    "scripts/oxlint-tsdoc-internal.mjs",
+    "scripts/sync-zed-version.mts",
+    "scripts/sync-docs-version.mts",
+    "scripts/publish-release.mts",
+    "scripts/release-changelog.mts",
+    "scripts/update-zed-registry.mts",
+    "scripts/check-package-types.mts",
+    "scripts/smoke-consumer.mts",
+    "vite.bench.config.ts",
+    "docs/scripts/copy-schema.mts",
+    "docs/scripts/check-search.mts",
+    "docs/scripts/gen-og.mts",
+    "servers/vscode/scripts/build.mts",
+    "servers/vscode/scripts/gen-icon.mts",
+    "syntaxes/cssdoc/tmlanguage/scripts/generate.mts",
+    "syntaxes/grammarkdown/tmlanguage/scripts/generate.mts",
+  ],
+  "ignorePatterns": [
+    "servers/zed",
+    "**/.worktrees/**",
+    "**/.claude/worktrees/**",
+    "scripts/sync-schema.d.ts",
+    "plugins/stylelint/src/index.d.ts",
+    "fixtures/consumers/**",
+    "fixtures/migration/0.19/runtime.js",
+    // Generated, immutable release artifacts; analyze their authored sources instead.
+    "docs/releases/**",
+    "docs/current/snapshot/**",
+    "docs/current/reference/**",
+    "docs/archive/*/snapshot/**",
+    "docs/archive/*/reference/**",
+  ],
+  "duplicates": {
+    "mode": "mild",
+    "minTokens": 40,
+    "minLines": 4,
+    "minOccurrences": 2,
+    "skipLocal": false,
+    "near": true,
+    "threshold": 1,
+    // Fingerprint-specific exceptions are reviewed against current clone evidence.
+    // Remove stale entries and never replace them with broad path-based ignores.
+    // See .agents/fallow-adoption.md for the full review of each finding.
+    "ignoredClones": [
+      // Current and migration examples retain independently authored, release-specific inputs.
+      "dup:ab597dd4:4",
+      "dup:51c13c6d:4",
+      "dup:df25a929:4",
+      "dup:bbcc9401:4",
+      // packages/index/src/reference.ts: media and container wrappers use different lookup policies.
+      "dup:260b3561:2",
+      // Migration passes inspect different legacy comment forms and preserve their own error context.
+      "dup:bfa9fe22:2",
+      // HTML and Markdown project with format-specific escaping and render contexts.
+      "dup:bb4d7863:2",
+      // Separate Markdown section builders bind the same surface-prose renderer.
+      "dup:8886d3e8:2",
+      // Separate HTML section builders bind the same surface-prose renderer.
+      "dup:0f691e12:2",
+      // Independent schema generators validate the root version before different operations.
+      "dup:49a5d361:2",
+      // A manifest writer and a section helper have different parameters and side effects.
+      "dup:759ad8aa:2",
+      // emitters/html/src/index.ts and emitters/markdown/src/build.ts: format-owned assembly.
+      "dup:a6e47571:2",
+      // Format-specific build orchestration projects, sorts, and preflights its own pages.
+      "dup:cb23876a:2",
+      // packages/embedded/src/index.ts: parsing and linting project the same source into different results.
+      "dup:7781ab1d:2",
+      // Separate Markdown tree walks avoid an extra parse and serve different sanitization policies.
+      "dup:7f05e679:2",
+      // packages/index/src/index.ts: property and function getters return different public shapes.
+      "dup:1d2cb5b7:2",
+      // plugins/eslint/src/index.ts and plugins/stylelint/src/index.ts: independent config-cache lifetimes.
+      "dup:1a63f9b0:2",
+      "dup:9f2c8631:2",
+      // packages/providers/src/aspects.ts: diagnostic aspects share guards but apply different rules.
+      "dup:cbf306bc:2",
+      // packages/core/src/modifier.ts: pseudo-class and pseudo-element scanners use distinct typed patterns.
+      "dup:446b8ba8:2",
+      // emitters/markdown/src/build.ts: component and member lookups have different sources and value types.
+      "dup:2407f8e1:2",
+      // emitters/llms/src/index.ts and emitters/markdown/src/render.ts: shared public projection options.
+      "dup:8d53edf7:2",
+      // scripts/benchmark-metadata.mts and scripts/summarize-coverage.mts: short local tool-version reads.
+      "dup:529310ca:2",
+      // emitters/markdown/src/render.ts: section coordinators preserve different output ordering.
+      "dup:c1f330d2:2",
+      // Public loader/provider option shapes remain independent of provider runtime dependencies.
+      "dup:92ad088d:2",
+      // Frozen migration mappings and runtime legacy directives have different compatibility lifetimes.
+      "dup:dcdf9f14:2",
+      // Selector metadata and reference lists scan CSS lexical state with different delimiter rules.
+      "dup:e7e45b66:2",
+      // Typed named/selector adapters share lookup machinery but retain distinct completeness contracts.
+      "dup:d1a14019:2",
+      "dup:790d7fa7:2",
+      // Membership diagnostics share the warning builder, not their rules or messages.
+      "dup:24ebc3b3:2",
+      // Complete fence ranges and an unclosed opener maintain different scanning state.
+      "dup:a741ac50:2",
+      // Alias and deprecation guidance use separate remark kinds and status text.
+      "dup:2e30a6e8:2",
+      // Nested benchmark collections require distinct object checks and diagnostic labels.
+      "dup:6ba416a6:2",
+      // packages/index/src/index.ts: deprecation and alias methods expose different public meanings.
+      "dup:a82e6145:2",
+      // packages/providers/src/highlighting.ts: matching parameters feed different highlighting logic.
+      "dup:22fe5590:2",
+      // packages/index/src/index.ts: overlapping subset of the deprecation and alias signatures.
+      "dup:44be2490:2",
+      // servers/language-server/src/service.ts: hover and definition use different embedded-CSS resolution paths.
+      "dup:02fc4f24:2",
+      // servers/language-server/src/server.ts: change and close handlers perform different lifecycle work.
+      "dup:de51eb4c:2",
+      // HTML and Markdown accept different build inputs and retain distinct errors.
+      "dup:4baad364:4",
+      // Migration scans different source stages and handles syntax errors separately.
+      "dup:60b1bd39:2",
+      // Property and function completions expose different member types and details.
+      "dup:7084f16f:2",
+      // Nested rule families have independently typed fields and reset policies.
+      "dup:ad9f8aec:2",
+      // HTML and Markdown supply format-specific literal rendering to the shared projection.
+      "dup:ef328c25:2",
+      // HTML and Markdown validate their distinct input contracts before selecting shared entries.
+      "dup:fcee6629:2",
+      // ESLint and Stylelint obtain source text and cache results through different host lifetimes.
+      "dup:d3005ee2:2",
+      // HTML and hover filter and render record remarks under different visibility policies.
+      "dup:b5e52147:2",
+      // Config migration rewrites tag keys; host migration only reports removed scopes.
+      "dup:7cfbbaea:2",
+    ],
+  },
+  "rules": {
+    "complexity-cyclomatic": "error",
+    "complexity-cognitive": "error",
+    "complexity-crap": "warn",
+    "complexity-file-lines": "error",
+  },
+  "health": {
+    "maxCyclomatic": 15,
+    "maxCognitive": 10,
+    "maxFileLines": 800,
+    "thresholdOverrides": [
+      {
+        "files": ["**/tests/**", "**/*.test.*"],
+        "maxFileLines": 1500,
+        "reason": "Test files grow by adding behavior cases.",
+      },
+      {
+        "files": ["**/generated/**"],
+        "maxFileLines": 0,
+        "reason": "Generated files are owned by their generators.",
+      },
+    ],
+    "cyclomaticPolicy": "literal-membership",
+  },
+  "boundaries": {
+    "zones": [
+      {
+        "name": "core-lite",
+        "patterns": ["packages/core/src/lite.ts"],
+      },
+      {
+        "name": "core-full",
+        "patterns": [
+          "packages/core/src/index.ts",
+          "packages/core/src/parse.ts",
+          "packages/core/src/parse/scope.ts",
+          "packages/core/src/parse/collectors.ts",
+          "packages/core/src/parse/surfaces.ts",
+          "packages/core/src/inheritance.ts",
+          "packages/core/src/surface-inheritance.ts",
+          "packages/core/src/compile.ts",
+          "packages/core/src/full-grammar.ts",
+          "packages/core/src/prose.ts",
+          "packages/core/src/prose/links.ts",
+          "packages/core/src/query-normalization.ts",
+          "packages/core/src/schema.ts",
+          "packages/core/src/selector-normalization.ts",
+          "packages/core/src/selectors.ts",
+        ],
+        "publicFiles": [
+          "packages/core/src/index.ts",
+          "packages/core/src/prose.ts",
+          "packages/core/src/schema.ts",
+          "packages/core/src/selectors.ts",
+        ],
+      },
+      {
+        "name": "core-shared",
+        "patterns": [
+          "packages/core/src/grammar.ts",
+          "packages/core/src/grammar/captures.ts",
+          "packages/core/src/grammar/model.ts",
+          "packages/core/src/grammar/examples.ts",
+          "packages/core/src/grammar/headers.ts",
+          "packages/core/src/grammar/property.ts",
+          "packages/core/src/grammar/structure.ts",
+          "packages/core/src/blocks.ts",
+          "packages/core/src/structure-boundaries.ts",
+          "packages/core/src/prose/shared.ts",
+          "packages/core/src/rules.ts",
+          "packages/core/src/generated/model-schema.ts",
+          "packages/core/src/inline.ts",
+          "packages/core/src/css-string.ts",
+          "packages/core/src/identifier.ts",
+          "packages/core/src/element.ts",
+          "packages/core/src/reference.ts",
+          "packages/core/src/prose/text.ts",
+          "packages/core/src/code-boundaries.ts",
+          "packages/core/src/prose/url.ts",
+          "packages/core/src/configuration.ts",
+          "packages/core/src/modifier.ts",
+          "packages/core/src/mermaid.ts",
+          "packages/core/src/cardinality.ts",
+          "packages/core/src/custom-media.ts",
+          "packages/core/src/examples.ts",
+          "packages/core/src/model.ts",
+          "packages/core/src/property-name.ts",
+          "packages/core/src/source.ts",
+        ],
+      },
+      {
+        "name": "core-internal",
+        "patterns": ["packages/core/src/**"],
+      },
+      {
+        "name": "vscode-client",
+        "patterns": [
+          "servers/vscode/src/index.ts",
+          "servers/vscode/src/config.ts",
+          "servers/vscode/src/comment-format.ts",
+        ],
+        "publicFiles": ["servers/vscode/src/index.ts"],
+      },
+      {
+        "name": "vscode-server",
+        "patterns": ["servers/vscode/src/**"],
+        "publicFiles": ["servers/vscode/src/server-main.ts"],
+      },
+      {
+        "name": "regex",
+        "patterns": ["packages/regex/src/**"],
+        "publicFiles": [
+          "packages/regex/src/index.ts",
+          "packages/regex/src/generated/capture-names.ts",
+        ],
+      },
+      {
+        "name": "rules",
+        "patterns": ["packages/rules/src/**"],
+        "publicFiles": ["packages/rules/src/index.ts", "packages/rules/src/docs.ts"],
+      },
+      {
+        "name": "spec",
+        "patterns": ["packages/spec/src/**"],
+        "publicFiles": ["packages/spec/src/index.ts"],
+      },
+      {
+        "name": "config-migration",
+        "patterns": [
+          "packages/config/src/migration.ts",
+          "packages/config/src/migration-runner.ts",
+          "packages/config/src/migration/**",
+        ],
+        "publicFiles": [
+          "packages/config/src/migration.ts",
+          "packages/config/src/migration-runner.ts",
+          "packages/config/src/migration/report.ts",
+          "packages/config/src/migration/config.ts",
+          "packages/config/src/migration/host.ts",
+        ],
+      },
+      {
+        "name": "config-project",
+        "patterns": [
+          "packages/config/src/project/inputs.ts",
+          "packages/config/src/project/load.ts",
+        ],
+        "publicFiles": [
+          "packages/config/src/project/inputs.ts",
+          "packages/config/src/project/load.ts",
+        ],
+      },
+      {
+        "name": "config",
+        "patterns": ["packages/config/src/**"],
+        "publicFiles": [
+          "packages/config/src/index.ts",
+          "packages/config/src/migrate.ts",
+          "packages/config/src/schema.ts",
+          "packages/config/src/CssDocConfigFile.ts",
+          "packages/config/src/project/sources.ts",
+          "packages/config/src/providers.ts",
+          "packages/config/src/read-utf8.ts",
+          "packages/config/src/config/loader.ts",
+        ],
+      },
+      {
+        "name": "index",
+        "patterns": ["packages/index/src/**"],
+        "publicFiles": ["packages/index/src/index.ts", "packages/index/src/output.ts"],
+      },
+      {
+        "name": "providers",
+        "patterns": ["packages/providers/src/**"],
+        "publicFiles": [
+          "packages/providers/src/index.ts",
+          "packages/providers/src/highlighting.ts",
+        ],
+      },
+      {
+        "name": "dialects",
+        "patterns": ["packages/dialects/src/**"],
+        "publicFiles": ["packages/dialects/src/index.ts"],
+      },
+      {
+        "name": "embedded",
+        "patterns": ["packages/embedded/src/**"],
+        "publicFiles": ["packages/embedded/src/index.ts"],
+      },
+      {
+        "name": "lint-core",
+        "patterns": ["packages/lint-core/src/**"],
+        "publicFiles": ["packages/lint-core/src/index.ts"],
+      },
+      {
+        "name": "facade",
+        "patterns": ["packages/cssdoc/src/**"],
+        "publicFiles": ["packages/cssdoc/src/index.ts"],
+      },
+      {
+        "name": "cli",
+        "patterns": ["packages/cli/src/**"],
+        "publicFiles": ["packages/cli/src/index.ts", "packages/cli/src/cli.ts"],
+      },
+      {
+        "name": "markdown",
+        "patterns": ["emitters/markdown/src/**"],
+        "publicFiles": ["emitters/markdown/src/index.ts"],
+      },
+      {
+        "name": "html",
+        "patterns": ["emitters/html/src/**"],
+        "publicFiles": ["emitters/html/src/index.ts"],
+      },
+      {
+        "name": "json",
+        "patterns": ["emitters/json/src/**"],
+        "publicFiles": ["emitters/json/src/index.ts"],
+      },
+      {
+        "name": "llms",
+        "patterns": ["emitters/llms/src/**"],
+        "publicFiles": ["emitters/llms/src/index.ts"],
+      },
+      {
+        "name": "cem",
+        "patterns": ["generators/cem/src/**"],
+        "publicFiles": ["generators/cem/src/index.ts"],
+      },
+      {
+        "name": "dtcg",
+        "patterns": ["generators/dtcg/src/**"],
+        "publicFiles": ["generators/dtcg/src/index.ts"],
+      },
+      {
+        "name": "vscode-data",
+        "patterns": ["generators/vscode-custom-data/src/**"],
+        "publicFiles": ["generators/vscode-custom-data/src/index.ts"],
+      },
+      {
+        "name": "typedoc",
+        "patterns": ["plugins/typedoc/src/**"],
+        "publicFiles": ["plugins/typedoc/src/index.ts"],
+      },
+      {
+        "name": "stylelint",
+        "patterns": ["plugins/stylelint/src/**"],
+        "publicFiles": ["plugins/stylelint/src/index.ts"],
+      },
+      {
+        "name": "eslint",
+        "patterns": ["plugins/eslint/src/**"],
+        "publicFiles": ["plugins/eslint/src/index.ts"],
+      },
+      {
+        "name": "language-server",
+        "patterns": ["servers/language-server/src/**"],
+        "publicFiles": ["servers/language-server/src/index.ts"],
+      },
+      {
+        "name": "cssdoc-codemirror",
+        "patterns": ["syntaxes/cssdoc/codemirror/src/**"],
+        "publicFiles": ["syntaxes/cssdoc/codemirror/src/index.ts"],
+      },
+      {
+        "name": "cssdoc-tmlanguage",
+        "patterns": ["syntaxes/cssdoc/tmlanguage/src/**"],
+        "publicFiles": ["syntaxes/cssdoc/tmlanguage/src/index.ts"],
+      },
+      {
+        "name": "grammarkdown-codemirror",
+        "patterns": ["syntaxes/grammarkdown/codemirror/src/**"],
+        "publicFiles": ["syntaxes/grammarkdown/codemirror/src/index.ts"],
+      },
+      {
+        "name": "grammarkdown-tmlanguage",
+        "patterns": ["syntaxes/grammarkdown/tmlanguage/src/**"],
+        "publicFiles": ["syntaxes/grammarkdown/tmlanguage/src/index.ts"],
+      },
+      {
+        "name": "docs",
+        "patterns": ["docs/.vitepress/**", "examples/**", "fixtures/migration/**", "docs/env.d.ts"],
+      },
+      {
+        "name": "editor-examples",
+        "patterns": ["servers/vscode/examples/**"],
+      },
+      {
+        "name": "tools",
+        "patterns": [
+          "scripts/**",
+          "benchmarks/**",
+          "docs/scripts/**",
+          "**/scripts/**",
+          "**/*.config.{ts,mjs}",
+          "vite.shared.ts",
+          "eslint.shared.mjs",
+        ],
+      },
+    ],
+    "rules": [
+      { "from": "regex", "allow": [] },
+      { "from": "rules", "allow": [] },
+      { "from": "spec", "allow": [] },
+      { "from": "core-shared", "allow": ["core-internal", "regex", "rules", "spec"] },
+      { "from": "core-internal", "allow": ["core-shared", "regex", "rules", "spec"] },
+      { "from": "core-lite", "allow": ["core-shared", "core-internal", "regex", "rules", "spec"] },
+      {
+        "from": "core-full",
+        "allow": ["core-lite", "core-shared", "core-internal", "regex", "spec"],
+      },
+      {
+        "from": "config",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "config-migration",
+          "config-project",
+          "regex",
+          "rules",
+          "spec",
+        ],
+      },
+      {
+        "from": "config-project",
+        "allow": ["config", "core-full", "index", "dialects", "embedded"],
+      },
+      {
+        "from": "config-migration",
+        "allow": [
+          "config",
+          "config-project",
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "index",
+          "lint-core",
+          "providers",
+          "regex",
+          "rules",
+          "spec",
+        ],
+      },
+      { "from": "index", "allow": ["core-lite", "core-shared", "core-full", "regex", "spec"] },
+      {
+        "from": "providers",
+        "allow": ["core-lite", "core-shared", "core-full", "index", "regex", "rules", "spec"],
+      },
+      { "from": "dialects", "allow": ["core-lite", "core-shared", "core-full", "regex"] },
+      {
+        "from": "embedded",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "index",
+          "providers",
+          "dialects",
+          "lint-core",
+          "regex",
+        ],
+      },
+      {
+        "from": "lint-core",
+        "allow": ["core-lite", "core-shared", "core-full", "index", "providers", "rules"],
+      },
+      {
+        "from": "facade",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "config",
+          "index",
+          "providers",
+          "dialects",
+          "embedded",
+          "lint-core",
+          "markdown",
+          "html",
+          "json",
+          "llms",
+          "cem",
+          "dtcg",
+          "vscode-data",
+          "regex",
+          "rules",
+          "spec",
+        ],
+      },
+      { "from": "cli", "allow": ["config", "index", "dialects", "embedded", "lint-core"] },
+      {
+        "from": "markdown",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "index",
+          "dialects",
+          "embedded",
+          "regex",
+        ],
+      },
+      {
+        "from": "html",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "index",
+          "dialects",
+          "embedded",
+          "regex",
+        ],
+      },
+      {
+        "from": "json",
+        "allow": ["core-lite", "core-shared", "core-full", "index", "dialects", "embedded"],
+      },
+      {
+        "from": "llms",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "index",
+          "dialects",
+          "embedded",
+          "regex",
+        ],
+      },
+      { "from": "cem", "allow": ["index"] },
+      { "from": "dtcg", "allow": ["index"] },
+      { "from": "vscode-data", "allow": ["index"] },
+      {
+        "from": "typedoc",
+        "allow": ["core-lite", "core-shared", "core-full", "config", "index", "markdown"],
+      },
+      {
+        "from": "stylelint",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "config",
+          "index",
+          "lint-core",
+          "providers",
+          "rules",
+        ],
+      },
+      {
+        "from": "eslint",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "config",
+          "index",
+          "embedded",
+          "lint-core",
+          "providers",
+          "regex",
+          "rules",
+        ],
+      },
+      {
+        "from": "language-server",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "config",
+          "index",
+          "lint-core",
+          "providers",
+          "dialects",
+          "embedded",
+          "regex",
+          "rules",
+        ],
+      },
+      { "from": "vscode-client", "allow": ["regex"] },
+      { "from": "vscode-server", "allow": ["language-server"] },
+      {
+        "from": "cssdoc-codemirror",
+        "allow": ["core-lite", "core-shared", "core-full", "index", "providers", "regex", "spec"],
+      },
+      { "from": "cssdoc-tmlanguage", "allow": ["regex", "spec"] },
+      { "from": "grammarkdown-codemirror", "allow": ["regex", "grammarkdown-tmlanguage"] },
+      { "from": "grammarkdown-tmlanguage", "allow": ["regex"] },
+      {
+        "from": "docs",
+        "allow": [
+          "core-lite",
+          "core-shared",
+          "core-full",
+          "index",
+          "providers",
+          "embedded",
+          "lint-core",
+          "markdown",
+          "html",
+          "json",
+          "llms",
+          "cem",
+          "dtcg",
+          "vscode-data",
+          "regex",
+          "rules",
+          "spec",
+          "typedoc",
+          "cssdoc-codemirror",
+          "cssdoc-tmlanguage",
+          "grammarkdown-codemirror",
+          "grammarkdown-tmlanguage",
+        ],
+      },
+      { "from": "editor-examples", "allow": [] },
+      {
+        "from": "tools",
+        "allow": [
+          "core-lite",
+          "core-full",
+          "core-shared",
+          "core-internal",
+          "config",
+          "index",
+          "providers",
+          "dialects",
+          "embedded",
+          "lint-core",
+          "facade",
+          "cli",
+          "markdown",
+          "html",
+          "json",
+          "llms",
+          "cem",
+          "dtcg",
+          "vscode-data",
+          "typedoc",
+          "stylelint",
+          "eslint",
+          "language-server",
+          "vscode-client",
+          "vscode-server",
+          "cssdoc-codemirror",
+          "cssdoc-tmlanguage",
+          "grammarkdown-codemirror",
+          "grammarkdown-tmlanguage",
+          "regex",
+          "rules",
+          "spec",
+          "docs",
+        ],
+      },
+    ],
+    "coverage": {
+      "requireAllFiles": true,
+      "allowUnmatched": ["**/tests/**", "**/*.test.{ts,mjs}", "**/bin/*.mjs"],
+    },
+  },
+  "production": {
+    "ignore": [
+      "scripts/**",
+      // Release tooling imported only by scripts/sync-docs-version.mts.
+      "docs/scripts/retire-archived-playground.mts",
+      "benchmarks/**",
+      "docs/.vitepress/plugins/bundle-budget/index.ts",
+      "docs/.vitepress/plugins/local-search/index.ts",
+      "docs/.vitepress/plugins/pantoken-theme/index.ts",
+    ],
+  },
+  "workspaces": {
+    "settings": {
+      "docs": {
+        // Fallow canonicalizes npm aliases to @cssdoc/* and loses their release-pinned import names.
+        "ignoreDependencies": [
+          "typedoc-plugin-markdown",
+          "typedoc-vitepress-theme",
+          "@cssdoc/codemirror-020",
+          "@cssdoc/core-020",
+          "@cssdoc/embedded-020",
+          "@cssdoc/index-020",
+          "@cssdoc/providers-020",
+        ],
+      },
+      "packages/config": {
+        // Historical migration tests import npm aliases, which Fallow canonicalizes.
+        "ignoreDependencies": [
+          "@cssdoc/core-018",
+          "@cssdoc/core-020",
+          "@cssdoc/index-018",
+          "@cssdoc/index-020",
+          "@cssdoc/providers-018",
+          "@cssdoc/providers-020",
+        ],
+      },
+      "plugins/stylelint": {
+        "ignoreDependencies": ["postcss-html", "postcss-styled-syntax"],
+      },
+      "servers/vscode": {
+        // The build resolves this dependency via createRequire rather than an import.
+        "ignoreDependencies": ["css-tree"],
+      },
+    },
+  },
+}

@@ -1,16 +1,17 @@
 /**
- * `@cssdoc/cli` — a host-agnostic `cssdoc lint` command: the same `@cssdoc/lint-core` rules the
- * Stylelint and ESLint adapters run, with no host linter required. Auto-loads the nearest
- * `cssdoc.jsonc`/`cssdoc.json` per file (honoring `extends`, `providers`, and `structureIgnore`) exactly
- * as the plugins do, via `@cssdoc/config`.
+ * `@cssdoc/cli` — host-agnostic CSS documentation linting and versioned config migration. The lint
+ * command runs the same `@cssdoc/lint-core` rules as the Stylelint and ESLint adapters, loading the
+ * nearest `cssdoc.jsonc`/`cssdoc.json` per file via `@cssdoc/config`.
  *
  * @module \@cssdoc/cli
  */
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from "node:path";
-import { CssDocConfigFile, resolveProviders } from "@cssdoc/config";
-import type { SourceSpan } from "@cssdoc/index";
-import { lintCssDocs, type LintOptions, type Violation } from "@cssdoc/lint-core";
+
+import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
+import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
+import { detectEmbeddedHost, projectCss, projectionParser } from "@cssdoc/embedded";
+import { lintCssDocs, lintOptionsForFile, type Violation } from "@cssdoc/lint-core";
 
 /** One file's lint results. */
 export interface FileResult {
@@ -53,29 +54,24 @@ export interface LintCliResult {
   warningCount: number;
 }
 
-/** Cache loaded `cssdoc.json` per start folder — reused across every linted stylesheet. */
-const configCache = new Map<string, CssDocConfigFile>();
-function loadConfig(folder: string): CssDocConfigFile {
-  let cached = configCache.get(folder);
-  if (!cached) {
-    cached = CssDocConfigFile.loadForFolder(folder);
-    configCache.set(folder, cached);
-  }
-  return cached;
-}
+/** Loads and caches valid configs per source folder. */
+const loadConfig = createConfigLoader();
 
+/** Stores one Git ignore glob and whether it negates an earlier match. */
 interface IgnorePattern {
   pattern: string;
   negated: boolean;
 }
 
+/** Converts a relative path to slash-separated form for glob matching. */
 function posixRelative(from: string, to: string): string {
   return relative(from, to).split(sep).join("/");
 }
 
+/** Finds the enclosing Git root, falling back to the requested working directory. */
 function findIgnoreRoot(cwd: string): string {
   let current = resolve(cwd);
-  const root = parsePath(current).root;
+  const { root } = parsePath(current);
   for (;;) {
     if (existsSync(resolve(current, ".git"))) return current;
     if (current === root) return resolve(cwd);
@@ -83,13 +79,14 @@ function findIgnoreRoot(cwd: string): string {
   }
 }
 
+/** Reads non-empty Git ignore patterns from the root's `.gitignore`, if present. */
 function readIgnorePatterns(root: string): IgnorePattern[] {
   const file = resolve(root, ".gitignore");
   if (!existsSync(file)) return [];
   return readFileSync(file, "utf8")
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#"))
+    .filter((line) => line.length > 0 && !line.startsWith("#"))
     .map((line) => {
       const negated = line.startsWith("!");
       return { pattern: negated ? line.slice(1) : line, negated };
@@ -97,6 +94,7 @@ function readIgnorePatterns(root: string): IgnorePattern[] {
     .filter((entry) => entry.pattern.length > 0);
 }
 
+/** Checks a repository-relative path against one Git ignore pattern. */
 function ignorePatternMatches(file: string, pattern: string): boolean {
   const directoryOnly = pattern.endsWith("/");
   let glob = pattern.startsWith("/") ? pattern.slice(1) : pattern;
@@ -109,6 +107,7 @@ function ignorePatternMatches(file: string, pattern: string): boolean {
   );
 }
 
+/** Applies Git ignore rules and always excludes dependency directories. */
 function isIgnored(file: string, ignoreRoot: string, patterns: readonly IgnorePattern[]): boolean {
   const relativeFile = posixRelative(ignoreRoot, file);
   if (relativeFile === "node_modules" || relativeFile.startsWith("node_modules/")) return true;
@@ -120,7 +119,18 @@ function isIgnored(file: string, ignoreRoot: string, patterns: readonly IgnorePa
   return ignored;
 }
 
-/** Resolve globs to a de-duplicated, sorted list of absolute `.css`-like file paths. */
+/**
+ * Expand lint input paths/globs into a stable list of absolute filenames.
+ *
+ * Patterns resolve from cwd and duplicate matches are removed. The nearest Git root's .gitignore
+ * is applied; nested ignore files are not loaded, and dependency directories are always excluded.
+ * Selection does not validate CSS syntax or load project configuration.
+ *
+ * @param globs - Paths or Node glob patterns, preferably passed without shell expansion.
+ * @param cwd - Directory used to resolve input patterns and locate the enclosing Git root.
+ * @returns Deduplicated absolute paths in sorted order; an unmatched pattern contributes no paths.
+ * @throws If directory traversal or reading the root ignore file fails.
+ */
 export function resolveFiles(globs: string[], cwd: string): string[] {
   const found = new Set<string>();
   const ignoreRoot = findIgnoreRoot(cwd);
@@ -134,7 +144,8 @@ export function resolveFiles(globs: string[], cwd: string): string[] {
   return [...found].toSorted();
 }
 
-function offsetAt(source: string, position: SourceSpan["start"]): number {
+/** Converts a 1-based source position into a bounded UTF-16 offset. */
+function offsetAt(source: string, position: NonNullable<Violation["span"]>["start"]): number {
   const lineStarts = [0];
   for (let i = 0; i < source.length; i++) {
     if (source[i] === "\n") lineStarts.push(i + 1);
@@ -144,9 +155,10 @@ function offsetAt(source: string, position: SourceSpan["start"]): number {
   return Math.min(lineStart + position.column - 1, nextLineStart - 1);
 }
 
+/** Applies non-overlapping autofix edits in reverse source order. */
 function applyFixes(source: string, violations: readonly Violation[]): string {
   const edits = violations.flatMap((violation) => violation.fix?.edits ?? []);
-  if (!edits.length) return source;
+  if (edits.length === 0) return source;
   const ordered = edits
     .map((edit, index) => ({
       edit,
@@ -155,7 +167,7 @@ function applyFixes(source: string, violations: readonly Violation[]): string {
       end: offsetAt(source, edit.span.end),
     }))
     .toSorted((a, b) => a.start - b.start || a.end - b.end || a.index - b.index);
-  const accepted: { edit: (typeof edits)[number]; start: number; end: number }[] = [];
+  const accepted: Array<{ edit: (typeof edits)[number]; start: number; end: number }> = [];
   let lastEnd = -1;
   for (const candidate of ordered) {
     if (candidate.start < lastEnd) continue;
@@ -170,48 +182,74 @@ function applyFixes(source: string, violations: readonly Violation[]): string {
   return fixed;
 }
 
-/** Lint every file the globs resolve to, using each file's own nearest `cssdoc.jsonc`. */
+/**
+ * Lint selected files against their governing projects, optionally applying deterministic fixes.
+ *
+ * Each source uses its nearest config, declared providers, and project siblings. Missing config
+ * keeps reference scope incomplete. Supported embedded hosts are projected with original positions.
+ * With fix enabled, accepted nonoverlapping edits are written and the changed file is linted again;
+ * this operation is not a dry run. Configuration/project caches are scoped to this invocation.
+ *
+ * @param globs - Paths/globs interpreted by resolveFiles.
+ * @param cwd - Directory for resolving inputs and reporting relative filenames.
+ * @param options - Enable fix to write deterministic scaffold repairs before collecting final results.
+ * @returns One result per selected file, sorted by filename, including files with no violations.
+ * @throws If reading/parsing a source, loading config/providers, or writing a repair fails.
+ */
 export function lintFiles(
   globs: string[],
   cwd: string,
   options: Pick<LintCliOptions, "fix"> = {},
 ): FileResult[] {
+  const loadProject = createProjectLoader();
+  const projects = new Map<string, ReturnType<typeof loadProject>>();
   return resolveFiles(globs, cwd).map((file) => {
     const configFile = loadConfig(dirname(file));
-    const lintOptions: LintOptions = {
-      configuration: configFile.toConfiguration(),
-      rules: configFile.ruleSeveritiesForFile(file) as LintOptions["rules"],
-      modifierConvention: configFile.modifierConvention,
-      naming: configFile.naming,
-      structureIgnore: configFile.structureIgnore,
-      providerEntries: resolveProviders(configFile).entries,
+    const optionsForSource = () => {
+      if (configFile.fileNotFound) {
+        return lintOptionsForFile(configFile, file, { referenceScopeComplete: false });
+      }
+      let project = projects.get(configFile.filePath);
+      if (!project) {
+        project = loadProject(configFile);
+        projects.set(configFile.filePath, project);
+      }
+      if (project.messages.length > 0) throw new Error(project.messages.join("\n"));
+      return lintOptionsForFile(configFile, file, projectLintContext(project, configFile, file));
     };
     let source = readFileSync(file, "utf8");
-    let violations = lintCssDocs(source, lintOptions);
+    const lint = (text: string): Violation[] => {
+      const host = detectEmbeddedHost(file);
+      const embeddedOptions = { filename: file, host };
+      const css = host ? projectCss(text, embeddedOptions) : text;
+      const parse = host
+        ? projectionParser(text, embeddedOptions)
+        : resolveParser(dialectForFilename(file));
+      return lintCssDocs(css, { ...optionsForSource(), parse });
+    };
+    let violations = lint(source);
     if (options.fix) {
       const fixed = applyFixes(source, violations);
       if (fixed !== source) {
         writeFileSync(file, fixed);
+        projects.clear();
         source = fixed;
-        violations = lintCssDocs(source, lintOptions);
+        violations = lint(source);
       }
     }
     return { file: relative(cwd, file), violations };
   });
 }
 
+/** Formats per-file violations and aggregate counts for terminal output. */
 function formatPretty(results: FileResult[]): string {
   const lines: string[] = [];
   let errors = 0;
   let warnings = 0;
   for (const { file, violations } of results) {
-    if (!violations.length) continue;
-    lines.push(file);
-    for (const v of violations) {
-      if (v.severity === "error") errors++;
-      else warnings++;
-      lines.push(`  ${v.line}:0  ${v.severity}  [${v.rule}] ${v.message}`);
-    }
+    const counts = appendPrettyFile(file, violations, lines);
+    errors += counts.errors;
+    warnings += counts.warnings;
   }
   if (errors || warnings) {
     lines.push("", `${errors + warnings} problems (${errors} errors, ${warnings} warnings)`);
@@ -219,6 +257,27 @@ function formatPretty(results: FileResult[]): string {
   return lines.join("\n");
 }
 
+/** Appends one file's pretty violations and returns its severity counts. */
+function appendPrettyFile(
+  file: string,
+  violations: FileResult["violations"],
+  lines: string[],
+): { errors: number; warnings: number } {
+  if (violations.length === 0) return { errors: 0, warnings: 0 };
+  lines.push(file);
+  let errors = 0;
+  let warnings = 0;
+  for (const violation of violations) {
+    if (violation.severity === "error") errors++;
+    else warnings++;
+    lines.push(
+      `  ${violation.line}:0  ${violation.severity}  [${violation.rule}] ${violation.message}`,
+    );
+  }
+  return { errors, warnings };
+}
+
+/** Formats violations as GitHub Actions workflow commands. */
 function formatGithub(results: FileResult[]): string {
   const lines: string[] = [];
   for (const { file, violations } of results) {
@@ -230,15 +289,39 @@ function formatGithub(results: FileResult[]): string {
   return lines.join("\n");
 }
 
-/** Format lint results for the given output format. Empty string when there's nothing to print. */
+/**
+ * Format an existing lint result without rerunning checks or changing source files.
+ *
+ * @param results - Per-file violations in the desired report order.
+ * @param format - pretty for terminal text, json for the per-file array, or github for workflow messages.
+ * @returns A report without an added final newline. Clean pretty/github output is empty; JSON still
+ * serializes the supplied array, including clean files.
+ */
 export function formatResults(results: FileResult[], format: OutputFormat): string {
   if (format === "json") return JSON.stringify(results);
   if (format === "github") return formatGithub(results);
   return formatPretty(results);
 }
 
-/** Run `cssdoc lint`. Returns the process exit code (`0` clean, `1` on error-severity violations or a
- * `--max-warnings` overage). */
+/**
+ * Run a programmatic lint invocation and return the report, counts, and suggested process status.
+ *
+ * This function does not terminate the process or print the report. Quiet filtering happens before
+ * counts and warning-limit evaluation. Errors or more than maxWarnings produce exitCode 1; -1
+ * allows unlimited warnings. Use the executable when command-error formatting is also needed.
+ *
+ * @param options - Required input globs plus working directory, output, warning-limit, and fix options.
+ * @returns Final per-file results, formatted output, error/warning counts, and exitCode 0 or 1.
+ * @throws If lintFiles fails to read, parse, configure, resolve providers, or write fixes.
+ *
+ * @example
+ * ```ts
+ * import { runLint } from "@cssdoc/cli";
+ * const result = runLint({ globs: ["src/*.css"], format: "json", maxWarnings: 0 });
+ * console.log(result.output);
+ * process.exitCode = result.exitCode;
+ * ```
+ */
 export function runLint(options: LintCliOptions): LintCliResult {
   const cwd = options.cwd ?? process.cwd();
   const format = options.format ?? "pretty";

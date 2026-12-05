@@ -12,12 +12,71 @@
  * @module
  */
 import type { CSSDOC_CARDINALITY_KEYWORDS } from "@cssdoc/regex";
+import type { Root } from "postcss";
+
+import type { CssDocConfiguration } from "./configuration.ts";
+import type { ModifierConventionInput } from "./modifier.ts";
+import type { DocCommentProse } from "./prose/shared.ts";
+
+/** Provenance and effective privacy of an inherited surface description. */
+export interface CssInheritedDescription {
+  /** Original record that authored the description. */
+  name: string;
+  /** Original source file, when known. */
+  file?: string;
+  /** Provider containing the original record, when applicable. */
+  providerId?: string;
+  /** Whether the inherited description is private. */
+  private?: boolean;
+}
+
+/** Resolved or inconclusive family membership for a record. */
+export type CssMembership =
+  | {
+      /** One parent was selected. */
+      status: "resolved";
+      /** Selected parent identity and source provenance. */
+      parent: {
+        /** Parent record name. */
+        name: string;
+        /** Parent record kind. */
+        kind: CssRecordKind;
+        /** Portable source key, when available. */
+        sourceKey?: string;
+        /** Provider containing the parent, when applicable. */
+        providerId?: string;
+      };
+      /** The selected pair is restricted. */
+      restricted: boolean;
+      /** The relationship was inferred from a dotted name. */
+      implied: boolean;
+      /** Both sides explicitly declare the pair. */
+      reciprocal: boolean;
+      /** The selected policy requires a missing reciprocal claim. */
+      missingReciprocity: boolean;
+      /** Explicit claims conflict. */
+      conflict: boolean;
+      /** Explicit sides disagree about restriction. */
+      restrictionMismatch: boolean;
+    }
+  | {
+      /** A parent could not be selected. */
+      status: "unresolved";
+      /** Why the relationship is inconclusive. */
+      reason: "conflict" | "incomplete" | "invalid";
+    };
+
+/** Description provenance shared by CSS-derived surfaces. */
+interface CssDescribedSurface {
+  /** Origin and visibility of inherited description text. */
+  inheritedDescription?: CssInheritedDescription;
+}
 
 /**
  * A modifier variation on a component's base class. How modifiers are spelled is configurable (see
  * {@link ParseOptions.modifierConvention}); the default is BEM (`.button--primary`).
  */
-export interface CssModifier {
+export interface CssModifier extends CssDescribedSurface {
   /**
    * The modifier as written, minus its outer punctuation — its exact spelling depends on the
    * convention: `button--primary` (BEM, the default), `-color-secondary` (rscss), `primary`
@@ -44,57 +103,58 @@ export interface CssModifier {
   selector?: string;
   /**
    * Set when the modifier is deprecated. `canonical` (from an AST alias marker) is the modifier class
-   * to use instead; `note` (from an authored inline deprecation tag on the `@modifier` line) is
-   * free-text replacement guidance for cases where the replacement isn't itself a modifier.
+   * to use instead; `note` is optional free-text replacement guidance.
    */
   deprecated?: {
     /** Modifier to use instead, when known. */
     canonical?: string;
+    /** Original selector for the effective replacement target. */
+    target?: string;
+    /** Source span of the CSS comment that supplied the effective target. */
+    targetSpan?: CssSourceSpan;
+    /** Origin of the effective canonical target. */
+    canonicalSource?: "css" | "authored";
+    /** Original authored replacement selector when CSS supplies the effective target. */
+    authoredTarget?: string;
     /** Authored replacement guidance, when supplied. */
     note?: string;
   };
   /**
    * Set when the modifier is an alias of another modifier. `canonical` names the canonical modifier;
-   * `note` carries optional authored guidance from an inline `@alias` tag.
+   * `note` carries optional authored guidance.
    */
   alias?: {
     /** Modifier this alias maps to, when known. */
     canonical?: string;
+    /** Original selector for the authored alias target. */
+    target?: string;
+    /** Origin of the canonical alias relationship. */
+    canonicalSource?: "css" | "authored";
     /** Authored alias guidance, when supplied. */
     note?: string;
   };
   /**
-   * Set via an authored inline `@modifier -x — @interaction …` marker: a class toggled by script (a
-   * JS interaction hook, e.g. `-should-animate`) that carries no CSS declarations of its own. Exempts
-   * the modifier from the "documented modifier isn't defined by any selector" check, since it's
-   * expected to have no CSS backing.
+   * Set via an authored `@modifier -x {@interaction} — …` marker: a class toggled by script (a
+   * JS interaction hook, e.g. `-should-animate`). The modifier still requires a matching CSS selector.
    */
   interaction?: boolean;
   /**
-   * Set via an authored inline `@modifier -x — @global …` marker: this modifier applies to any
+   * Set via an authored `@modifier -x {@global} — …` marker: this modifier applies to any
    * any record (not just its parent). When set, the modifier is matched
    * globally during validation and consumption checks.
    */
   global?: boolean;
-  /**
-   * Set via an authored inline `@modifier -x — @affects <component>.<target> …` marker: this modifier
-   * changes how a *descendant record* (typically a sub-component reached via `@structure`/`@memberOf`)
-   * renders — e.g. `.table.-layout-stacked .table-cell::before {…}`. `target` is a part, pseudo-element,
-   * or state name on `component`; the CSS rule causing the effect lives in that other record's own
-   * stylesheet, not this one, so there'd otherwise be nothing on this modifier pointing a reader there.
-   */
-  affects?: {
-    /** Name of the affected record. */
-    component: string;
-    /** Name of the affected part, pseudo-element, or state. */
+  /** Effects authored in repeatable `@affects` blocks. */
+  affects?: Array<{
+    /** Authored shared record or typed-member reference. */
     target: string;
     /** Optional authored explanation of the effect. */
     description?: string;
-  }[];
+  }>;
 }
 
 /** A sub-element ("part") of a component — a scoped child class like `.item` or `.tip`. */
-export interface CssPart {
+export interface CssPart extends CssDescribedSurface {
   /** The part's derived name without leading punctuation, e.g. `item` or `data-layout`. */
   name: string;
   /**
@@ -114,10 +174,10 @@ export interface CssPart {
  * attribute-reflected state (`[aria-sort="ascending"]`). Only `custom` maps to a Custom Elements
  * Manifest `cssStates` entry.
  */
-export type CssStateKind = "custom" | "pseudo-class" | "class" | "attribute";
+type CssStateKind = "custom" | "pseudo-class" | "class" | "attribute";
 
 /** A component state — from `:state()`, a native pseudo-class, a state class, or an attribute (`@cssstate`). */
-export interface CssState {
+export interface CssState extends CssDescribedSurface {
   /**
    * The state's derived name without its punctuation, e.g. `open`, `selected`, `disabled`, or
    * `aria-sort="ascending"` for an attribute state.
@@ -136,7 +196,7 @@ export interface CssState {
  * `@pseudo` doc tag or derived from a `::name` selector. Shadow `::part()` parts are modeled separately
  * as {@link CssPart} (`shadowParts`), since only they map to a Custom Elements Manifest entry.
  */
-export interface CssPseudoElement {
+export interface CssPseudoElement extends CssDescribedSurface {
   /** The pseudo-element name without the leading `::`, e.g. `before`. */
   name: string;
   /** Prose from a `@pseudo` doc tag, when authored. */
@@ -144,29 +204,35 @@ export interface CssPseudoElement {
 }
 
 /** A named slot a component shell exposes (`@slot`, Custom Elements Manifest). */
-export interface CssSlot {
+export interface CssSlot extends CssDescribedSurface {
   /** The slot name (empty string for the default slot). */
   name: string;
   /** Prose from a `@slot` doc tag, when authored. */
   description?: string;
 }
 
-/** A custom property the component declares (`@property`) or documents (`@cssproperty`). */
-export interface CssPropertyDeclared {
+/** A custom property the component declares with an at-rule or documents with `@property`. */
+export interface CssPropertyDeclared extends CssDescribedSurface {
   /** The custom-property name, e.g. `--value`. */
   name: string;
   /** The `@property` `syntax` descriptor, e.g. `<number>`, when known. */
   syntax?: string;
+  /** Whether `syntax` came from the CSS registration or authored documentation. */
+  syntaxSource?: "css" | "authored";
   /** The `@property` `inherits` flag, when declared. */
   inherits?: boolean;
-  /** The default value (`@property` `initial-value`, or an authored `@defaultValue`), when known. */
-  defaultValue?: string;
-  /** Prose from a `@cssproperty` doc tag, when authored. */
+  /** Whether `inherits` came from the CSS registration or authored documentation. */
+  inheritsSource?: "css" | "authored";
+  /** The registered CSS `initial-value` or authored `{@initial}` value, when known. */
+  initialValue?: string;
+  /** Whether `initialValue` came from the CSS registration or authored metadata. */
+  initialValueSource?: "css" | "authored";
+  /** Prose from a `@property` doc tag, when authored. */
   description?: string;
 }
 
 /** A CSS custom function (`@function --name`) the stylesheet defines. */
-export interface CssFunction {
+export interface CssFunction extends CssDescribedSurface {
   /** The function name, e.g. `--negate`. */
   name: string;
   /** The declared parameters, e.g. `["--value"]`, when derivable from the `@function` at-rule. */
@@ -177,16 +243,16 @@ export interface CssFunction {
   description?: string;
 }
 
-/** An animation the component exposes (`@keyframes` at-rule / `@animation` doc tag). */
-export interface CssAnimation {
+/** An animation the component exposes (`@keyframes` at-rule / doc tag). */
+export interface CssAnimation extends CssDescribedSurface {
   /** The animation (keyframes) name. */
   name: string;
-  /** Prose from an `@animation`/`@keyframes` doc tag, when authored. */
+  /** Prose from a `@keyframes` doc tag, when authored. */
   description?: string;
 }
 
 /** A cascade layer the stylesheet participates in (`@layer`). */
-export interface CssLayer {
+export interface CssLayer extends CssDescribedSurface {
   /** The layer name, possibly dotted (e.g. `theme.dark`). */
   name: string;
   /** Prose from a `@layer` doc tag, when authored. */
@@ -194,14 +260,22 @@ export interface CssLayer {
 }
 
 /** A conditional-support block the component's rules sit under. */
-export interface CssCondition {
+export interface CssCondition extends CssDescribedSurface {
   /** Which at-rule expressed the condition. */
   type: "container" | "supports" | "media";
   /** The condition text, e.g. `(min-width: 40rem)` or `(display: grid)`. */
   query: string;
   /** A container name, for `@container` blocks that target a named container. */
   containerName?: string;
-  /** Prose from a `@container`/`@supports`/`@media`/`@responsive` doc tag, when authored. */
+  /** Prose from a `@container`/`@supports`/`@media` doc tag, when authored. */
+  description?: string;
+}
+
+/** A CSS `@scope` occurrence that encloses rules belonging to the component. */
+export interface CssScope extends CssDescribedSurface {
+  /** The authored root/limit prelude, or an empty string when omitted. */
+  prelude: string;
+  /** Prose from an `@scope` doc tag, when authored. */
   description?: string;
 }
 
@@ -234,18 +308,28 @@ export interface CssElementProfile {
   excludedGroups: string[];
 }
 
+/** One authored element selection and its rationale. */
+export interface CssElementDeclaration {
+  /** Element names, groups, and exclusions as authored. */
+  selection: string;
+  /** Named profile, or absent for the default profile. */
+  profile?: string;
+  /** Authored rationale, when supplied. */
+  description?: string;
+}
+
 /** Resolved `@element` constraints: the default profile plus optional named profiles. */
 export interface CssElementConstraints {
   /** The unnamed/default `@element` profile for this record. */
   default: CssElementProfile;
-  /** Named `@element <profile>: ...` profiles. */
+  /** Named `@element ... {@profile name}` profiles. */
   profiles: Record<string, CssElementProfile>;
+  /** Authored declarations in source order. */
+  declarations?: CssElementDeclaration[];
 }
 
-/**
- * A release maturity from `@stage`.
- */
-export type CssReleaseStage = "alpha" | "beta" | "experimental" | "stable";
+/** An authored release-stage name from `@stage`, validated by the active configuration. */
+export type CssReleaseStage = string;
 
 /** Whether a record is intended for public API output or internal author documentation. */
 export type CssVisibility = "public" | "internal";
@@ -258,6 +342,8 @@ export type CssVisibility = "public" | "internal";
 export interface StructureNode {
   /** The node's compound selector, e.g. `.tabs`, `.tab.-selected`, or `.list:has(.tab)`. Empty string for `@scope`/`@variant`-group boundary nodes. */
   selector: string;
+  /** Documentation name supplied by `{@as ...}`, when different from the selector's derived name. */
+  name?: string;
   /**
    * How often the child may appear, from a trailing pseudo on the selector: `:optional`/`:opt` (0..1),
    * `:many` (0..n), `:one-or-more`/`:more` (1..n), a bare `:max-<n>` (0..n, capped), or a chained
@@ -304,14 +390,13 @@ export interface StructureVariant {
 
 /**
  * A design token the component consumes via `var(--*)`. The set is derived from the CSS; an authored
- * `@tokens` tag annotates one with prose (and may add a token not literally found via `var()`). Type and
- * resolved value are not modeled here — an emitter resolves them via its own token source (e.g. a
- * `resolveToken` hook).
+ * `@token` tag can annotate a consumed token with prose but can't add one. Type and resolved value are
+ * not modeled here — an emitter resolves them via its own token source (e.g. a `resolveToken` hook).
  */
-export interface CssTokenConsumed {
+export interface CssTokenConsumed extends CssDescribedSurface {
   /** The custom-property name, e.g. `--color-primary`. */
   name: string;
-  /** Prose from an `@tokens` doc tag, when authored. */
+  /** Prose from an `@token` doc tag, when authored for a consumed token. */
   description?: string;
 }
 
@@ -321,6 +406,10 @@ export interface CssRelated {
   name: string;
   /** Prose from the `@related` tag, when authored. */
   description?: string;
+  /** Whether this relation is private authoring content. */
+  private?: boolean;
+  /** Original source record when this relation was inherited. */
+  inheritedFrom?: NonNullable<CssDocEntry["inheritedFrom"]>;
 }
 
 /**
@@ -328,36 +417,45 @@ export interface CssRelated {
  * inside one parent's tree) and from `@related` (a loose, undirected "see also"). Feeds the parent's
  * Subcomponents section even when this record isn't nested in the parent's own `@structure`.
  */
-export interface CssMemberOf {
+interface CssMemberOf {
   /** The parent record's name, e.g. `table`. */
   component: string;
-  /**
-   * Set by a trailing `private` keyword (`@memberOf side-nav-bar private`): this record must only ever
-   * appear inside `component`, never standalone or under a different parent. Named after TypeScript's
-   * own scoping keyword ("only usable within the declaring scope"), and independent of `@sealed`/
-   * `@noextend` — those constrain a record's own extensibility, this constrains where it may appear.
-   */
+  /** Whether `{@restricted}` limits this record to appearing inside `component`. */
   private: boolean;
 }
 
-/** One parent-side member declaration (`@member <name> [private]`). */
-export interface CssMemberDeclaration {
+/** One parent-side member declaration, possibly a name list marked `{@restricted}`. */
+interface CssMemberDeclaration {
   /** The member record's name, e.g. `table-cell`. */
   name: string;
-  /** Whether this declaration marks the member private to the parent. */
+  /** Whether this declaration restricts the member to the parent. */
   private: boolean;
 }
 
-/** One annotation legend row from `@annotations`. */
-export interface CssAnnotation {
-  /** Numeric reference index, consumed by `@ref`. */
-  ref: number;
-  /** Free-form legend text for that index. */
+/** One named or numbered annotation definition. */
+interface CssAnnotation {
+  /** Reference ID, numeric or named, consumed by `@ref`. */
+  ref: number | string;
+  /** Free-form explanation for the reference. */
   text: string;
+  /** Whether this definition is private authoring content. */
+  private?: boolean;
+}
+
+/** One citation of an annotation, including optional attachment metadata. */
+interface CssAnnotationReference {
+  /** Authored reference ID. */
+  ref: number | string;
+  /** Optional prose from a prose-bearing `@ref`. */
+  text?: string;
+  /** Whether this reference is private authoring content. */
+  private?: boolean;
+  /** Where the reference attaches: the record or an ordinary-comment CSS location. */
+  attachment?: "record" | "css";
 }
 
 /** Record-level object-model decorators. */
-export type CssDecorator = "readonly" | "preventExtensions" | "sealed" | "frozen";
+type CssDecorator = "readonly" | "preventExtensions" | "sealed" | "frozen";
 
 /** Where a record was authored, for source links. Positions are 1-based, matching PostCSS. */
 export interface CssSource {
@@ -369,32 +467,87 @@ export interface CssSource {
   column?: number;
 }
 
+/** A 1-based source range for a CSS-authored modifier relationship. */
+export interface CssSourceSpan {
+  /** Inclusive start position. */
+  start: { line: number; column: number };
+  /** End position reported by the CSS parser. */
+  end: { line: number; column: number };
+}
+
+/** An authored example and the metadata that travels with it during inheritance. */
+export interface CssDocExample {
+  /** Verbatim example body. */
+  text: string;
+  /** Labels used to select this example for an output. */
+  labels?: readonly string[];
+  /** Whether the example is private authoring content. */
+  private?: boolean;
+  /** Original source record when this example was inherited. */
+  inheritedFrom?: NonNullable<CssDocEntry["inheritedFrom"]>;
+  /** Source-preserving prose and its original author. */
+  prose?: Omit<DocCommentProse, "exampleIndex">;
+}
+
+/** A repeatable prose item with privacy and original-source metadata. */
+export interface CssDocText {
+  /** Authored prose. */
+  text: string;
+  /** Whether the text is private authoring content. */
+  private?: boolean;
+  /** Original source record when this text was inherited. */
+  inheritedFrom?: NonNullable<CssDocEntry["inheritedFrom"]>;
+}
+
 /** One documented CSS record: its base class plus everything derived from the CSS + doc comments. */
 export interface CssDocEntry {
   /** The canonical record name from a record-opening tag, e.g. `button`. */
   name: string;
+  /** Record name whose documentation this record extends. */
+  extends?: string;
+  /** Outcome of project-wide documentation inheritance resolution. */
+  inheritance?: {
+    /** Resolution outcome, including incomplete and cyclic chains. */
+    status: "resolved" | "missing" | "ambiguous" | "cycle" | "unavailable";
+  };
+  /** Original record when this entry's documentation was inherited. */
+  inheritedFrom?: {
+    /** Canonical name of the source record. */
+    name: string;
+    /** Optional source file of the source record. */
+    file?: string;
+    /** Provider containing the source record, when it isn't in the workspace. */
+    providerId?: string;
+  };
+  /** Original source of each inherited single-value prose field. */
+  inheritedFields?: Partial<
+    Record<
+      "summary" | "remarks" | "deprecated" | "structureDescription",
+      NonNullable<CssDocEntry["inheritedFrom"]>
+    >
+  >;
+  /** Single-value prose fields that contain private authoring content. */
+  privateFields?: Array<"summary" | "remarks" | "deprecated" | "structureDescription">;
+  /** Source-preserving prose and its effective full-core interpretation. */
+  prose?: ReadonlyArray<Omit<DocCommentProse, "exampleIndex">>;
   /** Which kind of CSS surface this documents (defaults to `component`). */
   kind: CssRecordKind;
   /** The base CSS selector — a class (`.button`), attribute (`[data-layout="x"]`), ID (`#foo`),
    *  or shadow-DOM pseudo (`:host`) — inferred from the first bare-class rule or set explicitly via
    *  `@selector`. Always non-empty (falls back to `.${name}` when inference fails). */
   className: string;
-  /** One-line summary from `@summary`. */
+  /** Summary from record-header prose. */
   summary?: string;
   /** Extended prose from `@remarks`. */
   remarks?: string;
-  /** Internal-only prose from `@privateRemarks` (emitters may choose to omit it from public output). */
-  privateRemarks?: string;
   /** Release maturity from `@stage` or a legacy maturity flag tag. */
   releaseStage?: CssReleaseStage;
   /** Audience visibility; absent means public. */
   visibility?: CssVisibility;
   /** Version introduced, from `@since`. */
   since?: string;
-  /** A documentation group/category, from `@group`/`@category`. */
+  /** A documentation group from `@group`. */
   group?: string;
-  /** Accessibility guidance, from `@a11y`/`@accessibility`. */
-  accessibility?: string;
   /**
    * Set when this record carries a `@global` tag — its modifiers (and per-modifier `@global` flags)
    * apply to any record, not just this record's base class. Used during
@@ -416,17 +569,19 @@ export interface CssDocEntry {
   /** Allowed HTML elements from `@element` (default + optional named profiles). */
   elements?: CssElementConstraints;
   /**
-   * Internal to-do notes, from `@todo` tags and `/* @todo … *\/` inline comments. Development notes,
-   * not public API — emitters may omit them (like {@link CssDocEntry.privateRemarks}).
+   * Internal to-do notes from `/* @todo … *\/` inline comments. Development notes,
+   * not public API — emitters may omit them.
    */
   todos: string[];
+  /** General prose from unqualified `@token` tags, separate from named consumed tokens. */
+  tokenProse: CssDocText[];
   /**
    * Design tokens this component consumes: every `--*` custom property referenced via `var(...)` inside
-   * its rules, each annotated with `@tokens` prose where authored (and including any `@tokens`-declared
-   * token not literally found via `var()`).
+   * its rules, each annotated with `@token` prose where authored. Authored tags don't add consumed
+   * tokens that aren't present in the CSS.
    */
   cssPropertiesConsumed: CssTokenConsumed[];
-  /** Custom properties this component declares (`@property`) or documents (`@cssproperty`). */
+  /** Custom properties declared by an at-rule or documented with `@property`. */
   cssPropertiesDeclared: CssPropertyDeclared[];
   /** CSS custom functions (`@function`) this component defines. */
   functions: CssFunction[];
@@ -436,10 +591,10 @@ export interface CssDocEntry {
   layers: CssLayer[];
   /** Conditional-support blocks (`@container`/`@supports`/`@media`) the rules sit under. */
   conditions: CssCondition[];
-  /** `@example` blocks, verbatim. */
-  examples: string[];
-  /** Private `@example` labels, keyed by zero-based index into {@link examples}. */
-  exampleLabels?: Record<number, readonly string[]>;
+  /** CSS `@scope` occurrences that enclose this record's rules. */
+  scopes: CssScope[];
+  /** `@example` blocks and their own labels and privacy. */
+  examples: CssDocExample[];
   /**
    * The authored `@structure` element tree (top-level nodes), when present. When the `@structure` body
    * uses `@variant` blocks (see {@link structureVariants}), this holds the first variant's nodes only,
@@ -453,22 +608,16 @@ export interface CssDocEntry {
   structureVariants?: StructureVariant[];
   /** An optional prose description leading the `@structure` body, when authored. */
   structureDescription?: string;
-  /** `@demo <spec>` (e.g. `self:button`), when authored. */
-  demo?: string;
-  /** Component-level deprecation replacement text, when authored (the argument to a `@deprecated` tag). */
+  /** Component-level deprecation guidance, or the replacement when no guidance is authored. */
   deprecated?: string;
-  /** `@see <ref>` cross-references. */
-  see: string[];
-  /** Usage prose from `@usage` — how to include the stylesheet / use the component. */
-  usage?: string;
-  /** Local annotation legend rows from `@annotations`, in author order. */
+  /** Replacement reference authored before a `@deprecated` prose divider. */
+  deprecatedReplacement?: string;
+  /** Local annotation definitions, in author order. */
   annotations: CssAnnotation[];
   /** Local annotation references from `@ref`, in author order. */
-  refs: number[];
+  refs: Array<number | string | CssAnnotationReference>;
   /** Record-level object-model decorators. */
   decorators: CssDecorator[];
-  /** Browser-support / feature-compatibility notes from `@compat`. */
-  compat: string[];
   /** Related components from `@related`. */
   related: CssRelated[];
   /**
@@ -476,9 +625,15 @@ export interface CssDocEntry {
    * optionally `private` (must only ever appear inside that parent). Absent when not authored.
    */
   memberOf?: CssMemberOf;
-  /** Member record names from `@members` — the inverse direction, declared on the parent. */
+  /** Valid child-side membership declarations in source order, including conflicting claims. */
+  memberOfDeclarations?: CssMemberOf[];
+  /** At least one authored child-side membership header was malformed. */
+  memberOfInvalid?: boolean;
+  /** Resolved membership, when a project or snapshot has been reconciled. */
+  membership?: CssMembership;
+  /** Names from the parent's `@member` declarations. */
   members?: string[];
-  /** Structured parent-side member declarations from repeated `@member` tags. */
+  /** Structured parent-side member declarations from `@member` tags. */
   memberDeclarations?: CssMemberDeclaration[];
   /** Where the record was authored, when position info is available (for source links). */
   source?: CssSource;
@@ -490,13 +645,13 @@ export interface CssDocEntry {
 }
 
 /** A PostCSS parse function — turns a source string into a Root. Inject one to read a non-CSS dialect. */
-export type CssParse = (css: string) => import("postcss").Root;
+export type CssParse = (css: string) => Root;
 
 /** Options for {@link parseCssDocs}. */
 export interface ParseOptions {
   /**
    * How records are delimited. By default a new record begins at any doc comment (`/** … *\/`) that
-   * carries an `@component` or `@name` tag, which is the recommended, framework-agnostic convention.
+   * carries a configured record tag (`@component`/`@name`, `@utility`, or `@declaration`).
    * Supply a custom test to split on something else (e.g. a per-component header comment).
    */
   isRecordBoundary?: (commentText: string) => string | undefined;
@@ -505,21 +660,23 @@ export interface ParseOptions {
    * {@link CssDocConfiguration} with every standard tag enabled — i.e. the full built-in vocabulary.
    * Supply one (e.g. from `@cssdoc/config`) to register custom tags or disable standard ones.
    */
-  configuration?: import("./configuration.ts").CssDocConfiguration;
+  configuration?: CssDocConfiguration;
   /**
    * The modifier convention — how modifier classes are spelled (BEM `.button--primary` by default;
    * `rscss`, `bare`, or a custom `ModifierConvention` for SUIT/CUBE/etc.). Overrides the
    * `configuration`'s convention when both are given.
    */
-  modifierConvention?: import("./modifier.ts").ModifierConventionInput;
+  modifierConvention?: ModifierConventionInput;
   /**
    * The PostCSS parser to read `css` with. Defaults to `postcss.parse` (plain CSS). Inject a dialect
    * parser (e.g. `postcss-scss`/`postcss-less` via `@cssdoc/dialects`) to document `.scss`/`.less`.
    */
   parse?: CssParse;
   /**
-   * The source file name to record on each entry's {@link CssSource}, enabling source links. The parser
+   * The source filename or portable identity recorded on each entry's {@link CssSource}. The parser
    * always records line/column; supply this to also record the file.
    */
   fileName?: string;
+  /** Leave inherited documentation unresolved for a later project-wide resolution pass. */
+  deferInheritance?: boolean;
 }

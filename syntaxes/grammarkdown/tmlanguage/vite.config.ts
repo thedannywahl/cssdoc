@@ -1,8 +1,7 @@
 import { defineConfig, mergeConfig } from "vite-plus";
-
 import type { UserConfig } from "vite-plus";
 
-import { libraryConfig } from "../../../vite.config.base.ts";
+import { libraryConfig } from "../../../vite.shared.ts";
 
 const config: UserConfig = mergeConfig(
   libraryConfig,
@@ -15,9 +14,9 @@ const config: UserConfig = mergeConfig(
         check: "vp check",
         "type-check": "tsc --noEmit",
         publint: "publint",
-        attw: "node ../../../scripts/check-package-types.mjs",
+        attw: "node ../../../scripts/check-package-types.mts",
         generate: {
-          command: "node scripts/generate.mjs && vp fmt grammarkdown.tmLanguage.json",
+          command: "node scripts/generate.mts && vp fmt grammarkdown.tmLanguage.json",
           cache: false,
         },
       },

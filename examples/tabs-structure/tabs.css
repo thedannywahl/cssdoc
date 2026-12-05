@@ -1,0 +1,38 @@
+/* #region component */
+/**
+ * @component tabs - A tabbed panel.
+ * @remarks - Roving-tabindex keyboard nav; one panel visible at a time.
+ * @modifier tabs--quiet — Lower-emphasis controls.
+ * @part .list — Holds the tab buttons.
+ * @part .tab — A single tab.
+ * @part .panel — Displays the active tab's content.
+ * @cssstate [data-state="selected"] — The active tab.
+ * @structure
+ * .tabs {
+ *   .list {
+ *     .tab {}
+ *   }
+ *   .panel {}
+ * }
+ * @remarks a11y - Tabs use roving tabindex; panels are labelled by their tab.
+ * @stage beta
+ */
+.tabs {
+  display: grid;
+}
+.tabs--quiet {
+  gap: 0.25rem;
+}
+.tabs .list {
+  display: flex;
+}
+.tabs .tab {
+  padding: 0.5rem;
+}
+.tabs .tab[data-state="selected"] {
+  font-weight: bold;
+}
+.tabs .panel {
+  padding: 1rem;
+}
+/* #endregion component */

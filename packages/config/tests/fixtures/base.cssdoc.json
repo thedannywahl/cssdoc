@@ -1,4 +1,5 @@
 {
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
-  "tagDefinitions": [{ "tagName": "@token", "syntaxKind": "block", "allowMultiple": true }]
+  "configVersion": 1,
+  "tagDefinitions": [{ "tagName": "@fixture-token", "syntaxKind": "block", "allowMultiple": true }]
 }

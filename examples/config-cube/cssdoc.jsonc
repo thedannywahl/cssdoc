@@ -1,0 +1,9 @@
+{
+  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
+  "configVersion": 1,
+  "sources": ["button.css"],
+  "modifierConvention": {
+    "structure": "attribute",
+    "separator": "data-",
+  },
+}

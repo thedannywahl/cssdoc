@@ -1,0 +1,23 @@
+# Document composition
+
+Use `@component` and `@structure` to show which elements and components belong in a page shell. Start
+with one reusable component and one layout that contains it.
+
+## Describe the layout in CSS
+
+Save this as `shell.css`:
+
+<<< ../../../../examples/layout/shell.css#components{css}
+
+Inside `@structure`, nested rules represent parent and child elements. `@component site-header` refers to the
+documented component by kind and name. `main` names the element that holds the page content.
+
+## Write markup that follows the structure
+
+<<< ../../../../examples/documentation/guide-write-layouts/write-markup-that-follows-the-structure.html{html}
+
+[Generate documentation](/guide/publish/emitters) with `shell.css` as the input. In `app-shell.md`, look for
+the Structure section and the link to the site header.
+
+For layouts with multiple valid shapes, see [alternative structures](/reference/authoring/selectors-and-structure#alternative-structures-variant).
+For profile names and explicit component references, see the [composition reference](/reference/authoring/selectors-and-structure#composition).

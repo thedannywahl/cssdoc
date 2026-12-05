@@ -7,12 +7,23 @@
  * @module \@cssdoc/lint-core
  */
 import type {
+  AuthorRuleId,
   CssDocConfiguration,
   CssDocEntry,
   CssParse,
   ModifierConventionInput,
 } from "@cssdoc/core";
-import { createIndex, cssValueSites, indexFromEntries, type SourceSpan } from "@cssdoc/index";
+import { AUTHOR_RULE_NAMES, RULE_CATALOG } from "@cssdoc/core/lite";
+import {
+  createIndex,
+  cssValueSites,
+  indexFromEntries,
+  replaceReferenceSource,
+  type CssDocIndex,
+  type CssValueSites,
+  type ReferenceLookup,
+  type SourceSpan,
+} from "@cssdoc/index";
 import {
   applyDirectives,
   checkPropertyAssignments,
@@ -20,78 +31,32 @@ import {
   lintModel,
   resolveNaming,
   resolveRuleSeverities,
+  validateRuleNames,
   type Diagnostic,
   type NamingRules,
+  type RuleOptions,
+  type ResolvedNaming,
+  type RuleSeverities,
   type RuleSeverity,
+  type RuleSeveritiesByTag,
   type Severity,
 } from "@cssdoc/providers";
 
 export type {
   NamingRules,
   RuleId,
+  RuleOptions,
   RuleSeverities,
+  RuleSeveritiesByTag,
   RuleSeverity,
   Severity,
 } from "@cssdoc/providers";
 
 /** The rules this package surfaces (doc-comment hygiene plus registered-property value checks). */
-export type RuleName =
-  | "missing-summary"
-  | "undocumented-modifier"
-  | "undocumented-part"
-  | "undocumented-css-part"
-  | "component-name-case"
-  | "part-name-case"
-  | "deprecated-requires-canonical"
-  | "alias-requires-canonical"
-  | "name-not-in-css"
-  | "duplicate-record-id"
-  | "duplicate-record-id-cross-kind"
-  | "structure-unknown-selector"
-  | "structure-unknown-record"
-  | "structure-ambiguous-record"
-  | "unknown-annotation-ref"
-  | "readonly-redefinition"
-  | "sealed-reset-value"
-  | "member-of-unknown-component"
-  | "private-member-orphaned"
-  | "members-unknown-component"
-  | "affects-unknown-component"
-  | "conflicting-global-modifier"
-  | "invalid-default-value"
-  | "invalid-property-value"
-  | "invalid-fallback-value"
-  | "cssdoc-directive";
+export type RuleName = AuthorRuleId;
 
 /** Every rule name, in a stable order. */
-export const RULE_NAMES: readonly RuleName[] = [
-  "missing-summary",
-  "undocumented-modifier",
-  "undocumented-part",
-  "undocumented-css-part",
-  "component-name-case",
-  "part-name-case",
-  "deprecated-requires-canonical",
-  "alias-requires-canonical",
-  "name-not-in-css",
-  "duplicate-record-id",
-  "duplicate-record-id-cross-kind",
-  "structure-unknown-selector",
-  "structure-unknown-record",
-  "structure-ambiguous-record",
-  "unknown-annotation-ref",
-  "readonly-redefinition",
-  "sealed-reset-value",
-  "member-of-unknown-component",
-  "private-member-orphaned",
-  "members-unknown-component",
-  "affects-unknown-component",
-  "conflicting-global-modifier",
-  "invalid-default-value",
-  "invalid-property-value",
-  "invalid-fallback-value",
-  "cssdoc-directive",
-];
+export const RULE_NAMES: readonly RuleName[] = AUTHOR_RULE_NAMES;
 
 /** One rule violation. */
 export interface Violation {
@@ -101,6 +66,8 @@ export interface Violation {
   message: string;
   /** The record (component/utility/…) the violation is about. */
   record: string;
+  /** Canonical authored tag scope for generic tag-aware rules. */
+  tag?: string;
   /** The 1-based source line of the violation. */
   line: number;
   /** The full source range, when known — lets a host highlight just the offending span. */
@@ -118,11 +85,16 @@ export interface LintOptions {
   /** The modifier convention (BEM by default; `rscss`, `bare`, or a custom object). */
   modifierConvention?: ModifierConventionInput;
   /**
-   * Per-rule severity (`off`/`warn`/`error`). A `boolean` is accepted for back-compat (`false` → off,
-   * `true` → the rule's default). Rules default to `warn`, except `missing-summary`, which defaults to
-   * `off`.
+   * Per-rule severity (`off`/`warn`/`error`). Rules default to `warn`, except `missing-summary`,
+   * which defaults to `off`.
    */
-  rules?: Partial<Record<RuleName, RuleSeverity | boolean>>;
+  rules?: Partial<Record<RuleName, RuleSeverity>>;
+  /** Tag-scoped rule severities from the resolved cssdoc configuration. */
+  ruleSeveritiesByTag?: RuleSeveritiesByTag;
+  /** Rule-specific behavior options. */
+  ruleOptions?: RuleOptions;
+  /** Membership claim conflict and reciprocity policies. */
+  membership?: NonNullable<RuleOptions["membership"]>;
   /** Name-case conventions to enforce (`component`/`part`); drives the `*-name-case` rules. */
   naming?: NamingRules;
   /** Class names exempt from the `structure-unknown-selector` rule (literal names or `*` globs). */
@@ -133,8 +105,234 @@ export interface LintOptions {
    * `resolveProviders` in `@cssdoc/config`.
    */
   providerEntries?: readonly CssDocEntry[];
+  /** Other project records visible to relationship checks. */
+  siblingEntries?: readonly CssDocEntry[];
+  /** Explicit project and provider scopes for documentation inheritance diagnostics. */
+  referenceLookup?: ReferenceLookup;
+  /** Portable project key of this source, when the lookup includes it. */
+  currentSourceKey?: string;
+  /** Whether the implicit source-local reference scope is complete; defaults to true. */
+  referenceScopeComplete?: boolean;
   /** The PostCSS parser (inject a dialect parser for `.scss`/`.less`; default `postcss.parse`). */
   parse?: CssParse;
+}
+
+/** Inputs for linting an already indexed source with resolved host policy. */
+export interface IndexedLintOptions {
+  /** Source-local index used for authoring diagnostics. */
+  index: CssDocIndex;
+  /** Effective tag definitions used to validate directive scopes. */
+  configuration?: CssDocConfiguration;
+  /** Project and provider records visible to relationship checks. */
+  siblingIndex: CssDocIndex;
+  /** Effective rule severities, including explicit-rule metadata. */
+  severities: RuleSeverities;
+  /** Effective naming policy. */
+  naming: ResolvedNaming;
+  /** Optional ignored structure selectors. */
+  structureIgnore?: readonly string[];
+  /** Effective rule behavior. */
+  ruleOptions?: RuleOptions;
+  /** Tag-specific severity settings. */
+  ruleSeveritiesByTag?: RuleSeveritiesByTag;
+  /** Explicit project and provider lookup scopes. */
+  referenceLookup?: ReferenceLookup;
+  /** Whether all configured providers loaded successfully. */
+  providerScopeComplete?: boolean;
+  /** Parser used for the indexed CSS. */
+  parse?: CssParse;
+  /** Precomputed value sites for the same source and parser as the index. */
+  valueSites?: CssValueSites;
+}
+
+/** Rules that cannot conclude a missing reference when a provider failed to load. */
+const INCOMPLETE_PROVIDER_SCOPE_RULES: ReadonlySet<string> = new Set([
+  "structure-unknown-selector",
+  "missing-membership-reciprocity",
+  "reference-not-found",
+]);
+
+/**
+ * Run the shared authoring diagnostics and directives against an existing source index.
+ *
+ * @param css - Source corresponding to the index.
+ * @param options - Indexes, parser, and resolved lint policy.
+ * @returns Provider diagnostics, retaining their original spans and structured payloads.
+ */
+export function lintIndexedCssDocs(css: string, options: IndexedLintOptions): Diagnostic[] {
+  const { index, siblingIndex, severities, naming, parse } = options;
+  const { assignments, usages } = options.valueSites ?? cssValueSites(css, { parse });
+  const model = lintModel(
+    index,
+    severities,
+    naming,
+    options.structureIgnore,
+    siblingIndex,
+    options.ruleOptions,
+    options.ruleSeveritiesByTag,
+    options.referenceLookup,
+  );
+  const scopedModel =
+    options.providerScopeComplete === false
+      ? model.filter(({ rule }) => !INCOMPLETE_PROVIDER_SCOPE_RULES.has(rule))
+      : model;
+  return applyDirectives(
+    [
+      ...scopedModel,
+      ...checkPropertyAssignments(assignments, index, severities),
+      ...checkPropertyUsage(
+        usages,
+        index,
+        { propertyNamespaces: options.ruleOptions?.propertyNamespaces },
+        severities,
+      ),
+    ],
+    css,
+    severities["cssdoc-directive"],
+    options.configuration,
+  );
+}
+
+/** Configuration-file operations needed to resolve lint policy without depending on its loader. */
+export interface LintPolicySource {
+  /** Parser and tag configuration. */
+  toConfiguration: () => CssDocConfiguration;
+  /** Global explicit rule severities. */
+  readonly ruleSeverities: Readonly<Record<string, RuleSeverity>>;
+  /** Global rule behavior options. */
+  readonly ruleOptions: Readonly<RuleOptions>;
+  /** Global naming policies. */
+  readonly naming: Readonly<NamingRules>;
+  /** Project membership policy. */
+  readonly membership: NonNullable<RuleOptions["membership"]>;
+  /** Effective rule severities for a source file. */
+  ruleSeveritiesForFile: (filePath: string) => Record<string, RuleSeverity>;
+  /** Effective rule and naming policy for a source file. */
+  lintPolicyForFile: (filePath: string) => { naming: NamingRules; ruleOptions: RuleOptions };
+  /** Effective tag severities, with host rule severities taking precedence. */
+  ruleSeveritiesByTagForFile: (
+    filePath?: string,
+    hostRules?: Readonly<Record<string, RuleSeverity | undefined>>,
+  ) => Record<string, Record<string, RuleSeverity>>;
+}
+
+/** Rejects parser policy in host-level overrides. */
+function validateHostParserPolicy(host: {
+  ruleOptions?: Omit<RuleOptions, "structureIgnore">;
+}): void {
+  if (
+    "modifierConvention" in host ||
+    "structureIgnore" in host ||
+    (host.ruleOptions && "structureIgnore" in host.ruleOptions)
+  ) {
+    throw new TypeError("Configure modifierConvention and structureIgnore in cssdoc.json.");
+  }
+}
+
+/**
+ * Resolve one file's configuration and host overrides into lint options.
+ *
+ * @param config - Effective configuration and file-override resolver.
+ * @param filePath - Source path, or undefined when the host has no filename.
+ * @param host - Host options applied after file configuration.
+ * @returns Options for the shared authoring lint pipeline.
+ */
+export function lintOptionsForFile(
+  config: LintPolicySource,
+  filePath?: string,
+  host: Omit<
+    LintOptions,
+    "configuration" | "modifierConvention" | "structureIgnore" | "ruleOptions"
+  > & { ruleOptions?: Omit<RuleOptions, "structureIgnore"> } = {},
+): LintOptions {
+  validateHostParserPolicy(host);
+  const configuration = config.toConfiguration();
+  const policy = filePath
+    ? config.lintPolicyForFile(filePath)
+    : { naming: config.naming, ruleOptions: config.ruleOptions };
+  const ruleOptions = {
+    ...policy.ruleOptions,
+    ...host.ruleOptions,
+    ...(host.ruleOptions?.values
+      ? { values: { ...policy.ruleOptions.values, ...host.ruleOptions.values } }
+      : {}),
+    ...(host.ruleOptions?.sealed
+      ? { sealed: { ...policy.ruleOptions.sealed, ...host.ruleOptions.sealed } }
+      : {}),
+  };
+  return {
+    ...host,
+    configuration,
+    rules: {
+      ...(filePath ? config.ruleSeveritiesForFile(filePath) : config.ruleSeverities),
+      ...host.rules,
+    },
+    ruleSeveritiesByTag: mergeTagSeverities(
+      configuration,
+      config.ruleSeveritiesByTagForFile(filePath, host.rules),
+      host.ruleSeveritiesByTag,
+    ),
+    ruleOptions,
+    membership: { ...config.membership, ...host.ruleOptions?.membership, ...host.membership },
+    modifierConvention: configuration.modifierConvention,
+    naming: { ...policy.naming, ...host.naming },
+    structureIgnore: ruleOptions.structureIgnore,
+  };
+}
+
+/**
+ * Merge host tag severities over configuration after resolving tag aliases.
+ *
+ * @param configuration - The effective tag vocabulary.
+ * @param base - Canonical severities from the configuration.
+ * @param override - Host-provided severities.
+ * @returns Merged severities keyed by canonical tag name.
+ * @throws If a host tag or rule is unknown, or a canonical tag is named twice.
+ */
+export function mergeTagSeverities(
+  configuration: CssDocConfiguration,
+  base: RuleSeveritiesByTag,
+  override?: RuleSeveritiesByTag,
+): RuleSeveritiesByTag {
+  const merged: Record<string, Record<string, RuleSeverity | undefined>> = {};
+  for (const [tag, rules] of Object.entries(base)) merged[tag] = { ...rules };
+  const seen = new Set<string>();
+  for (const [tag, rules] of Object.entries(override ?? {})) {
+    const definition = configuration.tryGetTagDefinition(tag);
+    if (!definition || definition.syntaxKind === "inline") {
+      throw new TypeError(`Unknown block tag ${JSON.stringify(tag)} in ruleSeveritiesByTag.`);
+    }
+    const canonical = definition.canonicalName;
+    if (seen.has(canonical)) {
+      throw new TypeError(
+        `Duplicate tag ${JSON.stringify(canonical)} in ruleSeveritiesByTag after alias resolution.`,
+      );
+    }
+    seen.add(canonical);
+    validateRuleNames(rules, `ruleSeveritiesByTag.${tag}`);
+    validateHostTagRules(canonical, rules);
+    merged[canonical] = { ...merged[canonical], ...rules };
+  }
+  return merged;
+}
+
+/** Rejects host severity settings that cannot apply to the selected block tag. */
+function validateHostTagRules(
+  tag: string,
+  rules: Readonly<Record<string, RuleSeverity | undefined>>,
+): void {
+  const catalog: Readonly<
+    Record<string, { severity: RuleSeverity; tags?: "*" | readonly string[] }>
+  > = RULE_CATALOG;
+  for (const rule of Object.keys(rules)) {
+    const applicable = catalog[rule]?.tags;
+    if (applicable === undefined) {
+      throw new TypeError(`Rule ${JSON.stringify(rule)} doesn't support tag-scoped severities.`);
+    }
+    if (applicable !== "*" && !applicable.includes(tag)) {
+      throw new TypeError(`Rule ${JSON.stringify(rule)} doesn't report for "@${tag}".`);
+    }
+  }
 }
 
 /**
@@ -147,43 +345,64 @@ export interface LintOptions {
  */
 export function lintCssDocs(css: string, options: LintOptions = {}): Violation[] {
   const index = createIndex(css, {
+    file: options.currentSourceKey,
     configuration: options.configuration,
     modifierConvention: options.modifierConvention,
     parse: options.parse,
   });
   const severities = resolveRuleSeverities(options.rules);
   const naming = resolveNaming(options.naming);
-  const { assignments, usages } = cssValueSites(css, { parse: options.parse });
-  // The providers drop `off` rules and stamp the resolved severity — no separate filter here.
-  const diagnostics = applyDirectives(
-    [
-      // Providers' components join the sibling set so a consumer can compose them without a false flag.
-      ...lintModel(
-        index,
-        severities,
-        naming,
-        options.structureIgnore,
-        options.providerEntries?.length
-          ? indexFromEntries(
-              [...index.entries, ...options.providerEntries],
-              undefined,
-              undefined,
-              index.matcher,
-            )
-          : index,
-      ),
-      ...checkPropertyAssignments(assignments, index, severities), // invalid-property-value
-      ...checkPropertyUsage(usages, index, {}, severities), // invalid-fallback-value (unknown-property opt-in, off here)
-    ],
-    css, // honor `/* cssdoc-disable … */` and friends
-  );
-  return diagnostics.map((d) => ({
-    rule: d.rule as RuleName,
-    message: d.message,
-    record: d.record ?? "",
-    line: d.span?.start.line ?? 1,
-    span: d.span,
-    severity: d.severity,
-    fix: d.fix,
-  }));
+  const extraEntries = [...(options.siblingEntries ?? []), ...(options.providerEntries ?? [])];
+  const siblingIndex =
+    extraEntries.length > 0
+      ? indexFromEntries([...index.entries, ...extraEntries], undefined, undefined, index.matcher)
+      : index;
+  const diagnostics = lintIndexedCssDocs(css, {
+    index,
+    configuration: options.configuration,
+    siblingIndex,
+    severities,
+    naming,
+    structureIgnore: options.structureIgnore,
+    ruleOptions: {
+      ...options.ruleOptions,
+      ...(options.membership ? { membership: options.membership } : {}),
+    },
+    ruleSeveritiesByTag: options.ruleSeveritiesByTag,
+    referenceLookup: currentReferenceLookup(index, options),
+    parse: options.parse,
+  });
+  return diagnostics.map((d) => {
+    const rule = RULE_NAMES.find((name) => name === d.rule);
+    if (rule === undefined) throw new Error(`Unexpected author-side rule: ${d.rule}`);
+    return {
+      rule,
+      message: d.message,
+      record: d.record ?? "",
+      ...(d.tag === undefined ? {} : { tag: d.tag }),
+      line: d.span?.start.line ?? 1,
+      span: d.span,
+      severity: d.severity,
+      fix: d.fix,
+    };
+  });
+}
+
+/** Replaces the current source or marks the lookup incomplete during partial analysis. */
+function currentReferenceLookup(
+  index: CssDocIndex,
+  options: LintOptions,
+): ReferenceLookup | undefined {
+  const lookup = options.referenceLookup;
+  if (options.referenceScopeComplete === false) {
+    return {
+      ...lookup,
+      workspace: {
+        complete: false,
+        sources: [...(lookup?.workspace.sources ?? []), { index }],
+      },
+    };
+  }
+  if (!lookup || options.currentSourceKey === undefined) return lookup;
+  return replaceReferenceSource(lookup, options.currentSourceKey, index);
 }

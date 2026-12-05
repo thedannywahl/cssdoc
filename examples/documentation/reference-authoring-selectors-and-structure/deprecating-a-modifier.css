@@ -1,0 +1,14 @@
+/**
+ * @component alert
+ * @modifier .alert--error {@deprecated} {@replacement .alert--danger} - Use the new variant.
+ * @modifier alert--danger — Destructive or irreversible actions.
+ */
+.alert {
+  padding: 1rem;
+}
+.alert--danger {
+  color: red;
+}
+.alert--error {
+  color: red;
+}

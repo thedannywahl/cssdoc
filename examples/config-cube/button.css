@@ -1,0 +1,14 @@
+/* #region component */
+/**
+ * @component button - A button for user actions.
+ */
+.button {
+  padding: 0.5rem 1rem;
+}
+.button[data-variant="primary"] {
+  background: royalblue;
+}
+.button[data-size="compact"] {
+  padding: 0.25rem 0.5rem;
+}
+/* #endregion component */

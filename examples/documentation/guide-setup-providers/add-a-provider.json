@@ -1,0 +1,5 @@
+{
+  "configVersion": 1,
+  "sources": ["src/**/*.css"],
+  "providers": [{ "id": "ui", "path": "./vendor/ui.css", "baseHref": "https://example.com/ui/" }]
+}

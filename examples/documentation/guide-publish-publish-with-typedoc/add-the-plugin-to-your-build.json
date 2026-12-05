@@ -1,0 +1,5 @@
+{
+  "plugin": ["typedoc-plugin-markdown", "typedoc-vitepress-theme", "@cssdoc/typedoc"],
+  "cssdocConfig": "./cssdoc.json",
+  "cssdocBaseHref": "/api/css/"
+}

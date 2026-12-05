@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/index",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "A queryable semantic index over the @cssdoc/core model, plus a host-agnostic Usage abstraction and source spans — the shared data layer for cssdoc's linters and language server.",
   "keywords": [
     "css",
@@ -17,11 +17,14 @@
     "directory": "packages/index"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
+    "./output": "./dist/output.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -33,7 +36,6 @@
   "dependencies": {
     "@cssdoc/core": "workspace:*",
     "@cssdoc/regex": "workspace:*",
-    "arkregex": "catalog:",
     "postcss": "catalog:",
     "postcss-value-parser": "catalog:"
   },
@@ -43,5 +45,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

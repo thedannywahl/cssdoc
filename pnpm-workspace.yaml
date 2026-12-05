@@ -13,20 +13,23 @@ catalog:
   # Toolchain
   # Match the upstream TypeScript version used by Vite+'s bundled tsrs.
   typescript: 7.1.0-beta
-  "@types/node": ^26.6.6
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vite-plus: 1.8.0
-  # Regex patterns (ArkRegex - type-safe regex)
-  arkregex: ^0.0.15
+  "@types/node": ^26.6.11
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
+  # Build-time regex capture and fragment checks
   # Schema validation (ArkType - TypeScript-first schema validation)
   arktype: ^2.2.10
   # Core
-  postcss: ^8.5.33
+  postcss: ^8.5.34
   postcss-value-parser: ^4.2.0
   grammarkdown: ^3.3.2
   # CSS value / @property syntax matching
+  # The VS Code server bundles css-tree's dist entry; rerun its smoke tests on major upgrades.
   css-tree: ^3.2.1
   "@types/css-tree": ^3.2.0
+  # Spec snapshots are updated deliberately; generated data ships without these packages.
+  "@webref/css": 8.8.2
+  "@webref/elements": 2.9.2
   # Config
   ajv: ^8.20.0
   jsonc-parser: ^3.3.1
@@ -37,10 +40,8 @@ catalog:
   "@bomb.sh/tab": ^0.0.23
   # TypeDoc integration
   typedoc: ^0.28.20
-  typedoc-plugin-markdown: ^4.14.1
-  typedoc-vitepress-theme: ^1.1.4
   stylelint: ^18.0.0
-  eslint: ^10.15.0
+  eslint: ^10.16.0
   "@eslint/css": ^2.0.1
   "@html-eslint/parser": ^0.69.0
   # Language server + editor
@@ -48,61 +49,94 @@ catalog:
   vscode-languageserver-textdocument: ^1.0.16
   vscode-languageclient: ^11.0.1
   esbuild: ^0.28.2
-  # Pinned to the version that vsce 3.9.2 uses
-  "@types/vscode": 1.146.0
   "@vscode/vsce": ^4.1.1
+  clsx: ^2.1.1
+  lit: ^3.3.3
   ovsx: ^1.4.0
   "@resvg/resvg-js": ^2.6.2
   # Docs site
-  "@pantoken/tokens": ^0.8.4
-  "@pantoken/css": ^0.4.9
-  "@pantoken/plugin-custom-icons": ^0.3.21
-  "@pantoken/plugin-prune-custom-props": ^0.1.6
-  "@pantoken/plugin-simple-icons": ^0.3.18
-  "@pantoken/vitepress": ^0.3.0
-  simple-icons: ^16.38.0
-  vitepress: 2.0.0-alpha.21
+  "@vue/compiler-dom": ^3.5.47
   # Quality gates
-  "@vitest/coverage-v8": 5.1.1
+  "@vitest/coverage-v8": 5.1.2
   publint: ^0.3.25
   # Release
-  changelogen: ^0.6.2
-  bumpp: ^12.3.0
-  "@commitlint/cli": ^21.2.4
-  "@commitlint/config-conventional": ^21.2.4
   postcss-styled-syntax: ^0.7.4
   postcss-html: ^2.0.1
-  vitepress-plugin-llms: ^1.15.0
   "@codemirror/language": ^6.13.1
   "@codemirror/state": ^6.7.6
   "@codemirror/view": ^6.43.15
-  "@codemirror/lang-css": ^6.3.1
-  "@codemirror/lang-html": ^6.4.12
-  "@codemirror/lang-json": ^6.0.2
-  "@codemirror/theme-one-dark": ^6.1.3
-  codemirror: ^6.0.2
-  markdown-it: 15.0.3
   markdown-exit: ^2.1.3
   vue: ^3.5.45
-  mermaid: ^12.3.0
   postcss-less: ^7.1.1
   postcss-scss: ^4.0.9
-  vitest: 5.1.1
-  vitepress-plugin-mermaid: ^2.0.17
-  "@arethetypeswrong/cli": ^0.18.5
-  eslint-plugin-tsdoc: ^0.5.4
-  eslint-plugin-tsdoc-require-2: ^1.2.7
+  vitest: 5.1.2
+  mdast-util-from-markdown: ^2.1.0
+  mdast-util-to-hast: 13.2.1
+  hast-util-to-html: 9.0.5
+  hast-util-sanitize: ^5.0.2
+  shiki: ^4.6.0
+  mdast-util-gfm: ^3.1.0
+  micromark-extension-gfm: ^3.0.0
+  yaml: ^2.9.1
+
+catalogs:
+  root:
+    "@arethetypeswrong/cli": ^0.18.5
+    "@commitlint/cli": ^21.3.0
+    "@commitlint/config-conventional": ^21.3.0
+    "@e18e/eslint-plugin": ^0.8.1
+    "@eslint-community/regexpp": ^4.12.4
+    "@eslint/json": ^2.1.1
+    "@fallow-cli/fallow-cov": 0.5.2
+    "@types/picomatch": ^4.0.3
+    "@vitejs/plugin-vue": 6.0.9
+    "@vue/test-utils": ^2.6.0
+    bumpp: ^12.3.0
+    changelogen: ^0.6.2
+    diff-cover-js: 0.3.1
+    eslint-plugin-regexp: ^3.3.3
+    eslint-plugin-tsdoc: ^0.5.4
+    eslint-plugin-tsdoc-require-2: ^1.2.7
+    fallow: 3.50.0
+    fallow-similar-code: 3.50.0
+    fallow-type-aware: 3.50.0
+    happy-dom: ^21.0.4
+    oxc-parser: ^0.160.0
+    picomatch: 4.0.7
+  docs:
+    "@viteplus/versions": ^3.1.1
+    typescript: ^6.0.3
+    "@codemirror/lang-css": ^6.3.1
+    "@codemirror/lang-html": ^6.4.12
+    "@codemirror/lang-json": ^6.0.2
+    "@codemirror/theme-one-dark": ^6.1.3
+    "@eslint/markdown": ^9.0.0
+    "@pantoken/css": ^0.4.9
+    "@pantoken/plugin-custom-icons": ^0.3.21
+    "@pantoken/plugin-prune-custom-props": ^0.1.6
+    "@pantoken/plugin-simple-icons": ^0.3.18
+    "@pantoken/tokens": ^0.8.4
+    "@pantoken/vitepress": ^0.3.0
+    codemirror: ^6.0.2
+    markdownlint-cli2: ^0.24.2
+    mermaid: ^12.3.0
+    simple-icons: ^16.38.0
+    typedoc-plugin-markdown: ^4.14.1
+    typedoc-vitepress-theme: ^1.1.4
+    vitepress: 2.0.0-alpha.21
+    vitepress-plugin-banner: ^1.0.1
+    vitepress-plugin-llms: ^1.15.0
+    playwright: ^1.65.2
 
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
-  # Lezer trees use instanceof checks; mixed copies break CodeMirror's HTML parser.
-  "@lezer/common": ^1.5.6
 
 allowBuilds:
   esbuild: true
   "@vscode/vsce-sign": false
   keytar: false
+  "@fallow-cli/fallow-cov": false
 
 minimumReleaseAgeExclude:
   - "@voidzero-dev/*"
@@ -110,11 +144,26 @@ minimumReleaseAgeExclude:
   - "@pantoken/*"
   - "@typescript/*"
   - typescript
-  - "@html-eslint/parser@0.69.0"
-  - "@html-eslint/template-syntax-parser@0.69.0"
-  - "@html-eslint/types@0.69.0"
+  - "@html-eslint/*"
+  - "@eslint-community/regexpp"
+  - fallow
+  - "@fallow-cli/*"
+  - fallow-similar-code
+  - fallow-type-aware
+  - vitepress
+  - vitepress-plugin-banner@1.0.1
+  - "@webref/css"
+  - "@webref/elements"
 peerDependencyRules:
   allowAny:
     - vitest
   allowedVersions:
     vitest: "*"
+permissions:
+  arktype:
+    skills: true
+  fallow:
+    skills: [fallow]
+skills:
+  dirs:
+    - .claude/skills

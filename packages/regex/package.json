@@ -1,15 +1,14 @@
 {
   "name": "@cssdoc/regex",
-  "version": "0.20.1",
-  "description": "Type-safe, ArkRegex-based pattern library for cssdoc. Centralizes CSS, grammar-driven, and cssdoc-specific regex patterns with modern named capture groups.",
+  "version": "1.0.0-beta.1",
+  "description": "Native regular expressions and literal syntax primitives for CSS and cssdoc, with grammar metadata and test fixtures.",
   "keywords": [
-    "arkregex",
     "css",
     "cssdoc",
     "named-capture-groups",
     "patterns",
     "regex",
-    "type-safe"
+    "regular-expressions"
   ],
   "homepage": "https://cssdoc.dev",
   "bugs": "https://github.com/thedannywahl/cssdoc/issues",
@@ -20,10 +19,12 @@
     "directory": "packages/regex"
   },
   "files": [
+    "src",
     "dist",
     "README.md"
   ],
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
   "exports": {
@@ -36,12 +37,16 @@
   "scripts": {
     "prepublishOnly": "vp run build"
   },
-  "dependencies": {
-    "arkregex": "catalog:",
-    "arktype": "catalog:"
-  },
   "devDependencies": {
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "publint": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

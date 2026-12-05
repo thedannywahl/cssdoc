@@ -1,0 +1,175 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+import { expect, test } from "vite-plus/test";
+
+import { CSSDOC_MODEL_SCHEMA_VERSION } from "../src/model-version.ts";
+import { parseCssDocs } from "../src/parse.ts";
+import { ArkErrors, validateCssDocModel, validateCssDocModelSnapshot } from "../src/schema.ts";
+
+test("keeps the published model schema immutable for each format version", () => {
+  const hashes: Readonly<Record<string, string>> = {
+    "1.0.0-preview.5": "94a6740889f07b75d43c1185ca471eeddddc6596f48ba14eaaf3802f8518fb61",
+    "1.0.0-preview.6": "ab28c7269a643e48ed5169f5d090754e42e00b0451807610b376a10d9f2308d7",
+    "1.0.0-preview.7": "ab27bb042ec0fcbc6cc11749587f6add8029721f6ca85f5fc433f03436298717",
+    "1.0.0-preview.8": "5559ecec2cfec134dd47eb533c1eb6bc11302360b2e17d6a57a810d49f9ca773",
+    "1.0.0-preview.9": "a3be6ac9072e6af89b35e7df0e763a1a4c8e50ba7da9c557cf83709e298c9458",
+    "1.0.0-preview.10": "871e2a5b3b5001d83851d11c47bc899232cbf032d0725747ac7cbd80d7aee399",
+    "1.0.0-preview.11": "1d248d1d03173c121484ce96b978900aa4a72ca73795942275a8f870a0ce7588",
+    "1.0.0-preview.12": "f61710a3f4e0eb46fc3b5cafab548ffe9ac17feecd36b6e4c3f34e8ad0d4a503",
+    "1.0.0-preview.13": "f8bf2b7cf927d25f626da513de5570aa97666de820330328520e5cbe915095c8",
+    "1.0.0-preview.14": "d211f01d70fd796f6e37ee622d1fe316d6b5a9d9d1627753ca46baa8558fdb43",
+    "1.0.0-preview.15": "ec2d3b92890508e92f1a556fa6ce3a153c9cc714d62fc45aea5ce130352ea506",
+    "1.0.0-preview.16": "8ca43a397beb61a4f473abe6ba1d94cf295ad5895e5eccdb40b048883e9cd58a",
+  };
+  const schema = readFileSync(
+    new URL("../src/generated/model-schema.ts", import.meta.url),
+    "utf8",
+  ).replaceAll("\r\n", "\n");
+  const hash = createHash("sha256").update(schema).digest("hex");
+
+  expect(hashes[CSSDOC_MODEL_SCHEMA_VERSION], "Add a fingerprint for each new model version").toBe(
+    hash,
+  );
+});
+
+test("validates parsed models without changing them", () => {
+  const entries = parseCssDocs(
+    "/**\n * @component button\n * @element button {@profile compact} - Rationale.\n */\n.button {}",
+  );
+
+  expect(entries).toHaveLength(1);
+  expect(validateCssDocModel(entries)).toBe(entries);
+});
+
+test("rejects removed legacy record fields while preserving named remark prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @remarks usage - Usage.
+ * @remarks a11y - Accessibility.
+ * @remarks compat - Compatibility.
+ * @remarks see - References.
+ * @remarks {@private} - Internal.
+ */ .card {}`);
+
+  expect(
+    entry.prose?.filter((body) => body.tag === "remarks").map((body) => body.remarkKind),
+  ).toEqual(["usage", "a11y", "compat", "see", undefined]);
+  expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
+
+  for (const [field, value] of Object.entries({
+    usage: "legacy",
+    accessibility: "legacy",
+    privateRemarks: "legacy",
+    see: [],
+    compat: [],
+  })) {
+    expect(validateCssDocModel([{ ...entry, [field]: value }])).toBeInstanceOf(ArkErrors);
+  }
+});
+
+test("validates structured prose links with portable targets", () => {
+  const [entry] = parseCssDocs(
+    '/** @component button - {@link card} {@link url("https://example.com") | Guide}. */ .button {}',
+  );
+  const prose = entry.prose?.[0];
+  if (!prose) throw new Error("Missing prose");
+  prose.links = [
+    {
+      start: 0,
+      end: 12,
+      label: "card",
+      target: { scope: { kind: "source", sourceKey: "card.css" }, name: "card" },
+      status: "resolved",
+    },
+    {
+      start: 13,
+      end: prose.text.length - 1,
+      label: "Guide",
+      target: { url: "https://example.com" },
+      status: "resolved",
+    },
+  ];
+
+  expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
+
+  prose.links[0].status = "missing";
+
+  expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
+});
+
+test("validates inherited field provenance in model snapshots", () => {
+  const entries = parseCssDocs(
+    "/** @component base - Base. */ .base {} /** @component child\n * @extends base\n */ .child {}",
+    { fileName: "styles.css" },
+  );
+
+  expect(entries[1].inheritedFields?.summary).toEqual({ name: "base", file: "styles.css" });
+
+  entries[1].inheritedFields!.summary!.providerId = "ui";
+  entries[1].inheritance = { status: "resolved" };
+  const snapshot = { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
+
+  expect(validateCssDocModelSnapshot(snapshot)).toBe(snapshot);
+});
+
+test("validates versioned model snapshots, including empty models", () => {
+  const entries = parseCssDocs("/**\n * @component button\n */\n.button {}");
+  const snapshot = { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
+
+  expect(validateCssDocModelSnapshot(snapshot)).toBe(snapshot);
+  expect(
+    validateCssDocModelSnapshot({
+      modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION,
+      entries: [],
+    }),
+  ).not.toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModelSnapshot({ modelSchemaVersion: "1.0.0-preview.1", entries }),
+  ).toBeInstanceOf(ArkErrors);
+});
+
+test("rejects malformed entries and reports their paths", () => {
+  const entries = parseCssDocs("/**\n * @component button\n */\n.button {}");
+  const result = validateCssDocModel([{ ...entries[0], kind: "invalid" }]);
+
+  expect(result).toBeInstanceOf(ArkErrors);
+
+  if (!(result instanceof ArkErrors)) throw new TypeError("Expected model validation errors");
+
+  expect(result.summary).toContain("[0].kind");
+});
+
+test("rejects removed legacy property defaults", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+
+  expect(
+    validateCssDocModel([
+      { ...entry, cssPropertiesDeclared: [{ name: "--color", defaultValue: "red" }] },
+    ]),
+  ).toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModel([
+      { ...entry, cssPropertiesDeclared: [{ name: "--color", initialValue: "red" }] },
+    ]),
+  ).not.toBeInstanceOf(ArkErrors);
+});
+
+test("validates label uniqueness and stored structure cardinality", () => {
+  const [entry] = parseCssDocs("/**\n * @component button\n */\n.button {}");
+  const valid = {
+    ...entry,
+    examples: [{ text: "Example", labels: ["demo", "docs"], private: true }],
+    structure: [{ selector: ".button", children: [], cardinality: "one-or-more-max-3" }],
+  };
+
+  expect(validateCssDocModel([valid])).not.toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModel([{ ...valid, examples: [{ text: "Example", labels: ["demo", "demo"] }] }]),
+  ).toBeInstanceOf(ArkErrors);
+  expect(validateCssDocModel([{ ...valid, examples: ["legacy"] }])).toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModel([
+      { ...valid, structure: [{ selector: ".button", children: [], cardinality: "never" }] },
+    ]),
+  ).toBeInstanceOf(ArkErrors);
+});

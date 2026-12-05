@@ -43,6 +43,8 @@ needs beyond it; open the linked docs only when a task calls for them.
 
 ## How to work here.
 
+- **Module structure:** follow the workspace conventions in `AGENTS.md` when adding or splitting
+  modules and tests.
 - **AST-first is the core design principle.** Modifiers, parts, consumed and declared custom
   properties, and deprecated-alias links are extracted from the CSS selectors themselves — they can't
   drift. Authored doc-comments supply **only prose**. Never re-derive from a selector something the
@@ -52,7 +54,7 @@ needs beyond it; open the linked docs only when a task calls for them.
 - **Keep TypeDoc render options in sync.** When you add a render option to `@cssdoc/markdown`, forward
   it through the `@cssdoc/typedoc` emit path too — the emit
   wrapper cherry-picks options, so a new option silently no-ops otherwise. Add a forwarding test. See
-  `docs/engineering-log.md`.
+  `.agents/engineering-log.md`.
 - **Markdown output must be VitePress/Vue-safe.** Consumers render emitted pages through Vue, so the
   emitter escapes raw `<tag>`/`{{` in prose (backticked code spans exempt).
 - **Writing:** active voice, contractions, plain language, Oxford comma. Don't use empowering,
@@ -61,8 +63,8 @@ needs beyond it; open the linked docs only when a task calls for them.
 
 ## Knowledge map.
 
-| When you need to…                                                             | Read…                     |
-| ----------------------------------------------------------------------------- | ------------------------- |
-| Understand the packages, tiers, and architecture                              | `README.md`               |
-| Match an agent to a domain (parser, emitters, lint/providers, editor tooling) | `AGENTS.md`               |
-| Avoid re-solving a known bug or gotcha                                        | `docs/engineering-log.md` |
+| When you need to…                                                             | Read…                        |
+| ----------------------------------------------------------------------------- | ---------------------------- |
+| Understand the packages, tiers, and architecture                              | `README.md`                  |
+| Match an agent to a domain (parser, emitters, lint/providers, editor tooling) | `AGENTS.md`                  |
+| Avoid re-solving a known bug or gotcha                                        | `.agents/engineering-log.md` |

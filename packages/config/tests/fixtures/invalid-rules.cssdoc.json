@@ -1,5 +1,6 @@
 {
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "configVersion": 1,
   "rules": {
     "unknown-rule": "warn"
   }

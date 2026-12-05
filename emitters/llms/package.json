@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/llms",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "Emit an llms.txt-style, token-efficient digest of the cssdoc model for LLM context windows.",
   "keywords": [
     "css",
@@ -18,9 +18,11 @@
     "directory": "emitters/llms"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
@@ -33,10 +35,9 @@
   },
   "dependencies": {
     "@cssdoc/core": "workspace:*",
-    "@cssdoc/dialects": "workspace:*",
     "@cssdoc/embedded": "workspace:*",
-    "@cssdoc/regex": "workspace:*",
-    "arkregex": "catalog:"
+    "@cssdoc/index": "workspace:*",
+    "@cssdoc/regex": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",
@@ -44,5 +45,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

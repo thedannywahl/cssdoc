@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/core",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "A generic CSS documentation extractor: parse doc-comments + the CSS AST into a serializable model (TSDoc, for CSS).",
   "keywords": [
     "css",
@@ -19,6 +19,7 @@
     "directory": "packages/core"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",
@@ -26,6 +27,9 @@
   "exports": {
     ".": "./dist/index.mjs",
     "./lite": "./dist/lite.mjs",
+    "./prose": "./dist/prose.mjs",
+    "./schema": "./dist/schema.mjs",
+    "./selectors": "./dist/selectors.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -36,17 +40,25 @@
   },
   "dependencies": {
     "@cssdoc/regex": "workspace:*",
+    "@cssdoc/rules": "workspace:*",
     "@cssdoc/spec": "workspace:*",
-    "arkregex": "catalog:",
+    "arktype": "catalog:",
+    "css-tree": "catalog:",
+    "mdast-util-from-markdown": "catalog:",
     "postcss": "catalog:"
   },
   "devDependencies": {
+    "@types/css-tree": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "esbuild": "catalog:",
     "publint": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

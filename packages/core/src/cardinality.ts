@@ -4,53 +4,71 @@
  *
  * @module
  */
-import type { Regex } from "arkregex";
-import { regex as arkRegex } from "arkregex";
-import {
-  COLON_SOURCE,
-  CSSDOC_CARDINALITY_KEYWORDS,
-  CSSDOC_CARDINALITY_SOURCE,
-  DIGIT_SOURCE,
-} from "@cssdoc/regex";
+import { type NamedRegExp, CSSDOC_CARDINALITY_KEYWORDS } from "@cssdoc/regex";
+
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import type { StructureNode } from "./model.ts";
 
+/** Narrows the optional structure field to a supported cardinality value. */
 type Cardinality = NonNullable<StructureNode["cardinality"]>;
-
+/** Names the optional capture groups consumed by cardinality conversion helpers. */
+type CardinalityGroups = Record<
+  Extract<
+    LocalCaptureNames["cardinality.STRUCTURE_CARDINALITY"],
+    LocalCaptureNames["cardinality.TRAILING_CARDINALITY"]
+  >,
+  string | undefined
+>;
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Match a structure cardinality suffix at the end of a string. */
-export const STRUCTURE_CARDINALITY: Regex = arkRegex.as(
-  String.raw`${COLON_SOURCE}${CSSDOC_CARDINALITY_SOURCE}\s*$`,
-  "u",
-);
-const TRAILING_CARDINALITY: Regex = arkRegex.as(
-  String.raw`^(?<base>[\s\S]*?)${COLON_SOURCE}${CSSDOC_CARDINALITY_SOURCE}(?:\s+(?<private>private))?\s*$`,
-  "u",
-);
-const BOUNDED_MAX: Regex = arkRegex.as(`^max-(${DIGIT_SOURCE}+)$`, "u");
-const BOUNDED_ONE_OR_MORE_MAX: Regex = arkRegex.as(`^one-or-more-max-(${DIGIT_SOURCE}+)$`, "u");
+export const STRUCTURE_CARDINALITY =
+  /:(?<card>(?<oomKw>one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))\s*$/u as NamedRegExp<
+    LocalCaptureNames["cardinality.STRUCTURE_CARDINALITY"]
+  >;
+/** Matches a trailing cardinality and optional restriction marker in structure parameters. */
+const TRAILING_CARDINALITY =
+  /^(?<base>[\s\S]*?):(?:(?:one-or-more|more):max-(?<oomMax>\d+)|max-(?<max>\d+)|(?<kw>optional|opt|many|one-or-more|more))(?:\s+(?<restricted>restricted))?\s*$/u as NamedRegExp<
+    LocalCaptureNames["cardinality.TRAILING_CARDINALITY"]
+  >;
+/** Captures the maximum from a bounded zero-or-more cardinality. */
+const BOUNDED_MAX = /^max-(?<max>\d+)$/u as NamedRegExp<
+  LocalCaptureNames["cardinality.BOUNDED_MAX"]
+>;
+/** Captures the maximum from a bounded one-or-more cardinality. */
+const BOUNDED_ONE_OR_MORE_MAX = /^one-or-more-max-(?<max>\d+)$/u as NamedRegExp<
+  LocalCaptureNames["cardinality.BOUNDED_ONE_OR_MORE_MAX"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Checks a bounded cardinality string against the accepted canonical forms. */
+function isBoundedCardinality(value: string): value is Cardinality {
+  return BOUNDED_MAX.test(value) || BOUNDED_ONE_OR_MORE_MAX.test(value);
+}
 
 /** Convert captured cardinality groups to a canonical value, if one is recognized. */
-export function cardinalityFromMatch(
-  groups: Record<string, string | undefined>,
-): Cardinality | undefined {
-  if (groups.oomMax) return `one-or-more-max-${groups.oomMax}` as `one-or-more-max-${number}`;
-  if (groups.max) return `max-${groups.max}` as `max-${number}`;
+export function cardinalityFromMatch(groups: CardinalityGroups): Cardinality | undefined {
+  const bounded = groups.oomMax
+    ? `one-or-more-max-${groups.oomMax}`
+    : groups.max
+      ? `max-${groups.max}`
+      : undefined;
+  if (bounded !== undefined) return isBoundedCardinality(bounded) ? bounded : undefined;
   if (groups.kw && Object.hasOwn(CSSDOC_CARDINALITY_KEYWORDS, groups.kw)) {
     return CSSDOC_CARDINALITY_KEYWORDS[groups.kw];
   }
   return undefined;
 }
 
-/** Separate a trailing cardinality from structure parameters, retaining any private marker. */
+/** Separate a trailing cardinality from structure parameters, retaining any restriction marker. */
 export function splitTrailingCardinality(raw: string): {
   params: string;
   cardinality?: Cardinality;
 } {
   const trimmed = raw.trim();
-  const match = trimmed.match(TRAILING_CARDINALITY);
+  const match = TRAILING_CARDINALITY.exec(trimmed);
   if (!match?.groups || !match.groups.base) return { params: trimmed };
   const card = cardinalityFromMatch(match.groups);
   if (!card) return { params: trimmed };
-  const suffix = match.groups.private ? " private" : "";
+  const suffix = match.groups.restricted ? " restricted" : "";
   return { params: `${match.groups.base.trim()}${suffix}`.trim(), cardinality: card };
 }
 
@@ -64,10 +82,12 @@ export function cardinalityToken(cardinality: Cardinality): string {
     case "one-or-more":
       return "1..n";
     default: {
-      const boundedMax = cardinality.match(BOUNDED_MAX);
-      if (boundedMax) return `0..${boundedMax[1]}`;
-      const boundedOneOrMoreMax = cardinality.match(BOUNDED_ONE_OR_MORE_MAX);
-      if (boundedOneOrMoreMax) return `1..${boundedOneOrMoreMax[1]}`;
+      const boundedMax = BOUNDED_MAX.exec(cardinality);
+      if (boundedMax?.groups.max !== undefined) return `0..${boundedMax.groups.max}`;
+      const boundedOneOrMoreMax = BOUNDED_ONE_OR_MORE_MAX.exec(cardinality);
+      if (boundedOneOrMoreMax?.groups.max !== undefined) {
+        return `1..${boundedOneOrMoreMax.groups.max}`;
+      }
       return cardinality;
     }
   }

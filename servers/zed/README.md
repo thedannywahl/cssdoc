@@ -7,7 +7,7 @@ Zed to the [cssdoc language server](../language-server).
 
 Install Rust with rustup, run **zed: install dev extension** in Zed, and select this directory.
 Zed builds the extension for `wasm32-wasip2`. Open a trusted project containing documented CSS.
-The [language server reference](../../docs/guide/language-server-reference.md) describes the available
+The [language server reference](../../docs/next/guide/language-server-reference.md) describes the available
 features and settings.
 
 The extension starts a configured binary first, then `cssdoc-language-server` on the worktree's
@@ -27,11 +27,6 @@ absolute path to a built server executable:
       "binary": {
         "path": "/absolute/path/to/cssdoc-language-server",
         "arguments": ["--stdio"]
-      },
-      "settings": {
-        "cssdoc": {
-          "include": ["**/*.{css,vue}"]
-        }
       }
     }
   }
@@ -39,7 +34,7 @@ absolute path to a built server executable:
 ```
 
 Zed reads `initialization_options` and `settings` from the same language-server entry. Settings use
-the nested `cssdoc` object shown above; initialization options use the flat names from the reference.
+a nested `cssdoc` object; initialization options use the flat names from the reference.
 If the server doesn't start, check **zed: open log**, the project trust prompt, Node.js, and the
 configured executable and arguments.
 

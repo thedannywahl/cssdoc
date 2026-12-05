@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/providers",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "Host-agnostic aspect providers over the @cssdoc/index — diagnostics, completions, hover, and definitions for modifiers, custom properties, structure, functions, states, and conditions.",
   "keywords": [
     "css",
@@ -17,11 +17,14 @@
     "directory": "packages/providers"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
+    "./highlighting": "./dist/highlighting.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -34,7 +37,7 @@
     "@cssdoc/core": "workspace:*",
     "@cssdoc/index": "workspace:*",
     "@cssdoc/regex": "workspace:*",
-    "arkregex": "catalog:",
+    "@cssdoc/spec": "workspace:*",
     "css-tree": "catalog:"
   },
   "devDependencies": {
@@ -44,5 +47,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

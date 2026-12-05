@@ -1,0 +1,14 @@
+[
+  {
+    "text": "Guides",
+    "link": "/guide/introduction"
+  },
+  {
+    "text": "Packages",
+    "link": "/guide/packages"
+  },
+  {
+    "text": "API reference",
+    "link": "/reference/"
+  }
+]

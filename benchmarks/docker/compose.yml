@@ -1,0 +1,19 @@
+name: cssdoc-bencher
+services:
+  api:
+    image: ghcr.io/bencherdev/bencher-api:v0.6.18@sha256:ecb20e31067c463eb36edbe45de54458d5219c19adc4f9a6d8716e9d7b946232
+    ports:
+      - "127.0.0.1:6610:6610"
+    volumes:
+      - data:/var/lib/bencher/data
+  console:
+    image: ghcr.io/bencherdev/bencher-console:v0.6.18@sha256:6abcc7cfc218a80d8e10e9a994add538ac2cf5a740a0f73c196fc07f0d2734ac
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      BENCHER_API_URL: http://127.0.0.1:6610
+      INTERNAL_API_URL: http://api:6610
+    depends_on:
+      - api
+volumes:
+  data:

@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/embedded",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "Extract cssdoc-annotated CSS embedded in JS/TS tagged templates, HTML-like <style> blocks, and Markdown code fences.",
   "keywords": [
     "css",
@@ -18,9 +18,11 @@
     "directory": "packages/embedded"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
@@ -35,8 +37,7 @@
     "@cssdoc/core": "workspace:*",
     "@cssdoc/dialects": "workspace:*",
     "@cssdoc/lint-core": "workspace:*",
-    "@cssdoc/regex": "workspace:*",
-    "arkregex": "catalog:"
+    "@cssdoc/regex": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",
@@ -44,5 +45,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

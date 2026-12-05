@@ -1,25 +1,25 @@
+import type { NamedRegExp } from "@cssdoc/regex";
+import { parse as parsePostcss } from "postcss";
+
+import { buildCustomMediaDeclarations, type BuildCustomMediaOptions } from "./custom-media.ts";
+import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import type { ParseOptions } from "./model.ts";
 import { parseCssDocs } from "./parse.ts";
-import { buildCustomMediaDeclarations } from "./customMedia.ts";
-import type { BuildCustomMediaOptions } from "./customMedia.ts";
-import postcss from "postcss";
-import type { Regex } from "arkregex";
-import { regex as arkRegex } from "arkregex";
-import { TOKEN_CUSTOM_PROPERTY_SOURCE, SPACE_TAB_SOURCE } from "@cssdoc/regex";
-
-const INLINE_CUSTOM_MEDIA_PARAMS: Regex = arkRegex.as(
-  String.raw`^(${TOKEN_CUSTOM_PROPERTY_SOURCE})${SPACE_TAB_SOURCE}+(.+)$`,
-  "u",
-);
-
+/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+/** Captures a custom-media profile and its authored query from an at-rule parameter. */
+const INLINE_CUSTOM_MEDIA_PARAMS = /^(?<name>--[A-Za-z][\w-]*)[ \t](?<query>.+)$/u as NamedRegExp<
+  LocalCaptureNames["compile.INLINE_CUSTOM_MEDIA_PARAMS"]
+>;
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+/** Reads literal values from inline `@custom-media` declarations in the stylesheet. */
 function inlineCustomMediaMap(
   css: string,
   parse?: ParseOptions["parse"],
 ): Map<string, string | boolean> {
-  const root = (parse ?? postcss.parse)(css);
+  const root = (parse ?? parsePostcss)(css);
   const out = new Map<string, string | boolean>();
   root.walkAtRules("custom-media", (rule) => {
-    const match = rule.params.trim().match(INLINE_CUSTOM_MEDIA_PARAMS);
+    const match = INLINE_CUSTOM_MEDIA_PARAMS.exec(rule.params.trim());
     if (!match) return;
     const profile = match[1];
     const rawValue = match[2].trim();
@@ -50,7 +50,7 @@ export function compileCustomMediaDeclarations(
   options: CompileCustomMediaOptions = {},
 ): string {
   const { resolveValue, sort, ...parseOptions } = options;
-  const entries = parseCssDocs(css, parseOptions as ParseOptions);
+  const entries = parseCssDocs(css, parseOptions);
   const inlineValues = inlineCustomMediaMap(css, parseOptions.parse);
   return buildCustomMediaDeclarations(entries, {
     sort,

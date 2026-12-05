@@ -1,0 +1,336 @@
+import { CssDocConfiguration } from "@cssdoc/core";
+import { createIndex } from "@cssdoc/index";
+import { expect, test } from "vite-plus/test";
+
+import {
+  customProperty,
+  elementUsage,
+  func,
+  hoverForClass,
+  lintModel,
+  record,
+  releaseStageCompletions,
+  resolveRuleSeverities,
+  stateUsage,
+} from "../src/index.ts";
+
+test("hovers escape authored HTML while preserving trusted markup and Markdown code", () => {
+  const image = '<img src="https://example.test/p.png">';
+  const index = createIndex(`/** @component card - Summary ${image} \`<inline>\`.
+ * @remarks - Remarks ${image}.
+ * @remarks a11y - Accessibility ${image}.
+ * @remarks todo - Todo ${image}.
+ * @modifier card--busy - Modifier ${image}.
+ * @property --size - Property ${image}.
+ * @function --scale - Function ${image}.
+ * @example - \`\`\`html
+ * <button>Example</button>
+ * \`\`\`
+ */
+.card { --size: 4px; }
+.card--busy {}
+@property --size { syntax: "<length>"; inherits: false; initial-value: 2px; }
+@function --scale(--value) returns <length> { result: var(--value); }
+`);
+  const full = hoverForClass("card", "card", index, "full")?.contents;
+  const compact = hoverForClass("card", "card", index, "compact")?.contents;
+  for (const hover of [
+    full,
+    compact,
+    hoverForClass("card", "card--busy", index)?.contents,
+    customProperty.hover("--size", index)?.contents,
+    func.hover("--scale", index)?.contents,
+  ]) {
+    expect(hover).toContain("&lt;img");
+    expect(hover).not.toContain("<img");
+  }
+
+  expect(full).toContain('<code style="color:var(--vscode-symbolIcon-classForeground);">');
+  expect(full).toContain("`<inline>`");
+  expect(full).toContain("<button>Example</button>");
+  expect(record.completions(index)[0].documentation).toContain("&lt;img");
+  expect(customProperty.completions(index)[0].documentation).toContain("&lt;img");
+  expect(func.completions(index)[0].documentation).toContain("&lt;img");
+});
+
+test("reports unknown and removed release stages while accepting configured stages", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addReleaseStages(["preview"]);
+  configuration.removeReleaseStages(["experimental"]);
+  const configuredIndex = createIndex(
+    "/** @component preview-card - Preview.\n * @stage preview\n */\n.preview-card {}",
+    { configuration },
+  );
+  const unknownIndex = createIndex(
+    "/** @component future-card - Future.\n * @stage future\n */\n.future-card {}",
+    { configuration },
+  );
+  const removedIndex = createIndex(
+    "/** @component old-card - Old.\n * @stage experimental\n */\n.old-card {}",
+    { configuration },
+  );
+
+  expect(
+    lintModel(configuredIndex).filter((item) => item.rule === "unknown-release-stage"),
+  ).toEqual([]);
+  expect(
+    lintModel(unknownIndex).filter((item) => item.rule === "unknown-release-stage"),
+  ).toMatchObject([
+    {
+      rule: "unknown-release-stage",
+      message: 'Release stage "future" isn\'t configured.',
+    },
+  ]);
+  expect(
+    lintModel(removedIndex).filter((item) => item.rule === "unknown-release-stage"),
+  ).toMatchObject([{ rule: "unknown-release-stage" }]);
+});
+
+test("suggests the configured release-stage vocabulary", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addReleaseStages(["preview"]);
+  configuration.removeReleaseStages(["experimental"]);
+
+  expect(releaseStageCompletions(configuration).map((item) => item.label)).toEqual([
+    "alpha",
+    "beta",
+    "stable",
+    "preview",
+  ]);
+});
+
+test("generic surface severities apply only to their authored tag scope", () => {
+  const index = createIndex(
+    "/** @component card */\n.card {}\n.card--busy {}\n.card__title {}\n.card::part(label) {}",
+  );
+  const diagnostics = lintModel(
+    index,
+    resolveRuleSeverities({ "undocumented-surface": "warn" }),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      modifier: { "undocumented-surface": "off" },
+      part: { "undocumented-surface": "error" },
+      csspart: { "undocumented-surface": "off" },
+    },
+  );
+
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({
+      rule: "undocumented-surface",
+      tag: "part",
+      severity: "error",
+    }),
+  );
+  expect(
+    diagnostics.filter((diagnostic) => diagnostic.rule === "undocumented-surface"),
+  ).toHaveLength(1);
+});
+
+test("surface-not-found severities preserve modifier and part scopes", () => {
+  const index = createIndex(
+    "/** @component card\n * @modifier -missing\n * @part .missing\n */\n.card {}",
+    { modifierConvention: "rscss" },
+  );
+  const diagnostics = lintModel(
+    index,
+    resolveRuleSeverities({ "surface-not-found": "warn" }),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      modifier: { "surface-not-found": "off" },
+      part: { "surface-not-found": "error" },
+    },
+  );
+
+  expect(diagnostics).toContainEqual(
+    expect.objectContaining({ rule: "surface-not-found", tag: "part", severity: "error" }),
+  );
+  expect(diagnostics.filter((diagnostic) => diagnostic.rule === "surface-not-found")).toHaveLength(
+    1,
+  );
+});
+
+test("validates property values and resolves custom function documentation", () => {
+  const index = createIndex(
+    `/** @component card
+ * @property --size - Size.
+ * @function --scale - Scale a value.
+ */
+.card { --size: 4px; }
+@property --size { syntax: "<length>"; inherits: false; initial-value: 2px; }
+@function --scale(--value) returns <length> { result: var(--value); }
+`,
+    { file: "card.css" },
+  );
+
+  expect(customProperty.assignment({ name: "--size", value: "red" }, index)).toMatchObject([
+    { rule: "invalid-property-value" },
+  ]);
+  expect(customProperty.assignment({ name: "--size", value: "1px" }, index)).toEqual([]);
+  expect(customProperty.assignment({ name: "--missing", value: "red" }, index)).toEqual([]);
+  expect(
+    customProperty.propertyUsage({ name: "--size", fallback: "red" }, index, {}),
+  ).toMatchObject([{ rule: "invalid-fallback-value" }]);
+  expect(
+    customProperty.propertyUsage({ name: "--acme-missing" }, index, {
+      propertyNamespaces: ["acme"],
+    }),
+  ).toMatchObject([{ rule: "unknown-custom-property" }]);
+  expect(
+    customProperty.propertyUsage({ name: "--vendor-missing" }, index, {
+      propertyNamespaces: ["acme"],
+    }),
+  ).toEqual([]);
+  expect(customProperty.hover("--size", index)?.contents).toContain("4px");
+  expect(customProperty.hover("--missing", index)).toBeUndefined();
+  expect(func.hover("--scale", index)?.contents).toContain("Scale a value.");
+  expect(func.hover("--missing", index)).toBeUndefined();
+  expect(func.definition("--scale", index)?.file).toBe("card.css");
+  expect(func.definition("--missing", index)).toBeUndefined();
+});
+
+test("restricted members resolve through the parent's structure variants", () => {
+  const index = createIndex(`/** @component tabs
+ * @member tab {@restricted}
+ * @structure
+ * @variant inline {
+ *   .tabs { @member tab restricted {} }
+ * }
+ * @variant stacked {
+ *   .tabs {}
+ * }
+ */
+.tabs {}
+/** @component tab
+ * @memberOf tabs {@restricted}
+ */
+.tab {}
+`);
+
+  expect(index.entries[0].structureVariants).toHaveLength(2);
+  expect(index.entries[0].memberDeclarations).toContainEqual({ name: "tab", private: true });
+  expect(index.entries[1].memberOf).toEqual({ component: "tabs", private: true });
+  expect(lintModel(index).filter((d) => d.rule === "restricted-member-outside-structure")).toEqual(
+    [],
+  );
+});
+
+test("record hygiene checks naming, duplicate identifiers, and missing annotation references", () => {
+  const index = createIndex(`/** @component Card
+ * @ref 3
+ */
+.Card {}
+/** @component Card */
+.Card {}
+`);
+  const diagnostics = lintModel(
+    index,
+    resolveRuleSeverities({ "component-name-case": "warn", "unknown-annotation-ref": "warn" }),
+    { component: /^[a-z][a-z-]*$/u },
+  );
+
+  expect(diagnostics.map((item) => item.rule)).toEqual(
+    expect.arrayContaining([
+      "component-name-case",
+      "duplicate-record-id",
+      "unknown-annotation-ref",
+    ]),
+  );
+});
+
+test("stage and since descriptions do not alter the published identifiers", () => {
+  const index = createIndex(`/** @component card - Component.
+ * @stage beta - The API may change.
+ * @since 1.0.0-beta.1 - Added in the preview.
+ */
+.card {}`);
+
+  expect(index.records[0]?.entry).toMatchObject({
+    releaseStage: "beta",
+    since: "1.0.0-beta.1",
+  });
+  expect(lintModel(index).map(({ rule }) => rule)).not.toContain("unknown-release-stage");
+});
+
+test("for metadata requires a selector and is limited to guidance remarks", () => {
+  const index = createIndex(`/** @component card - Component.
+ * @remarks deprecation {@for} - Missing a target.
+ * @remarks usage {@for .card--old} - Not targeted guidance.
+ */
+.card {}
+`);
+  const diagnostics = lintModel(index);
+
+  expect(diagnostics.filter(({ rule }) => rule === "invalid-inline-tag")).toHaveLength(2);
+  expect(diagnostics.some(({ rule }) => rule === "invalid-surface-subject")).toBe(false);
+});
+
+test("frozen records reject multiple property values and reset keywords", () => {
+  const index = createIndex(`/** @component card
+ * @frozen
+ */
+.card { color: red; display: revert-layer; margin: inherit; }
+.card { color: blue; }
+`);
+  const diagnostics = lintModel(index);
+
+  expect(diagnostics.find((d) => d.rule === "readonly-redefinition")?.message).toContain("@frozen");
+  expect(diagnostics.find((d) => d.rule === "sealed-reset-value")?.message).toContain("revert");
+
+  const compat = lintModel(index, undefined, undefined, undefined, undefined, {
+    values: { allowInherit: true },
+    sealed: { mode: "compat" },
+  });
+
+  expect(compat.filter((d) => d.rule === "sealed-reset-value")).toEqual([]);
+});
+
+test("consumer checks ignore unrelated values and allow explicitly unrestricted elements", () => {
+  const index = createIndex(`/** @component card
+ * @element any, !<script>
+ */
+.card {}
+@property --free { inherits: true; }
+`);
+  const usage = { base: "card", token: "card", tokens: ["card"] };
+
+  expect(elementUsage({ ...usage, elementName: "div" }, index)).toEqual([]);
+  expect(elementUsage({ ...usage, elementName: "script" }, index)).toMatchObject([
+    { rule: "disallowed-element" },
+  ]);
+  expect(elementUsage(usage, index)).toEqual([]);
+  expect(
+    elementUsage({ ...usage, base: "missing", token: "missing", elementName: "div" }, index),
+  ).toEqual([]);
+  expect(stateUsage({ ...usage, base: "missing", token: "pending" }, index)).toEqual([]);
+  expect(customProperty.assignment({ name: "--free", value: "anything" }, index)).toEqual([]);
+  expect(customProperty.propertyUsage({ name: "--free", fallback: "anything" }, index, {})).toEqual(
+    [],
+  );
+  expect(customProperty.propertyUsage({ name: "--missing", fallback: "red" }, index, {})).toEqual(
+    [],
+  );
+});
+
+test("property and function hovers handle value-only properties and undocumented functions", () => {
+  const index = createIndex(`/** @component card */
+.card { --base: red; --tone: var(--base); }
+@function --plain(--value) { color: red; }
+`);
+  const property = customProperty.hover("--tone", index)?.contents;
+
+  expect(property).toContain("Value: `var(--base)`");
+  expect(property).toContain("Resolves to: `red`");
+  expect(func.hover("--plain", index)?.contents).toBe("`--plain(--value)`");
+  expect(func.completions(index)).toContainEqual({
+    label: "--plain",
+    kind: "function",
+    detail: "(--value)",
+    documentation: undefined,
+  });
+});

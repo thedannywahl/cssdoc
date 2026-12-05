@@ -1,61 +1,55 @@
 /**
  * Pure markdown rendering of the `@cssdoc/core` model — no filesystem. {@link renderEntry} renders one
  * record, {@link renderIndex} the overview. The output targets `typedoc-plugin-markdown` /
- * `typedoc-vitepress-theme` conventions (GFM tables, Mermaid and demo code fences, VitePress-safe
+ * `typedoc-vitepress-theme` conventions (GFM tables, Mermaid and authored example code fences, VitePress-safe
  * prose escaping), so CSS pages theme identically to a TypeDoc site.
  *
  * @module
  */
-import type { CssDocEntry, CssReleaseStage, CssRecordKind, StructureNode } from "@cssdoc/core";
-import type { Regex } from "arkregex";
-import { regex as arkRegex } from "arkregex";
 import {
-  AT_SOURCE,
-  BRACE_OPEN_CHAR,
-  BRACE_OPEN_SOURCE,
-  BRACE_CLOSE_SOURCE,
-  CSS_CLASS_REFERENCE,
-  CSSDOC_CARDINALITY_KEYWORDS,
-  CSSDOC_SHORTHAND_STRUCTURE_REFERENCE_SOURCE,
-  CSSDOC_STRUCTURE_SLOT_SOURCE,
-  CSSDOC_TYPED_STRUCTURE_REFERENCE_SOURCE,
-  DOT_CHAR,
-  GREATER_THAN_CHAR,
-  LESS_THAN_CHAR,
-  MARKDOWN_BACKTICK_FENCE_LINE_PREFIX,
-  MARKDOWN_BACKTICK_FENCE_TEXT,
-  MARKDOWN_ORDERED_LIST_MARKER_SOURCE,
-  MARKDOWN_SINGLE_BACKTICK_CODE_SPAN,
-  MARKDOWN_UNORDERED_LIST_MARKER_SOURCE,
-  PIPE_CHAR,
-  STRUCTURE_RECORD_KIND_SOURCE,
-  WHITESPACE_RUN,
-  WORD_BOUNDARY_SOURCE,
-  toRegExp,
-} from "@cssdoc/regex";
-import {
+  type CssDocEntry,
+  type CssReleaseStage,
   type ExampleFilter,
-  cardinalityToken,
-  selectExamples,
-  toMermaid,
-  toMermaidVariants,
+  literalMarkdownText,
+  resolveEntryDestination,
+  selectExampleIndices,
+  stateSelector,
 } from "@cssdoc/core";
+import {
+  canonicalSectionKey,
+  defaultSectionOrder,
+  projectRenderSnapshot,
+  resolveTargetedModifierRemarks,
+  type PublicProseContext,
+  type ReferenceLookup,
+  type ReferenceRenderContext,
+  type SectionKey,
+} from "@cssdoc/index";
+import { LESS_THAN_CHAR, MARKDOWN_BACKTICK_FENCE_LINE_PREFIX, PIPE_CHAR } from "@cssdoc/regex";
 
-const WHITESPACE = toRegExp(WHITESPACE_RUN);
+import { fencedBlock } from "./fence.ts";
+import { code, surfaceLabel, table, tag } from "./format.ts";
+import { groupEntries } from "./group.ts";
+import { modifierSections } from "./modifiers.ts";
+import {
+  cell,
+  escProse,
+  linkedDescription,
+  linkedProse,
+  proseCell,
+  safeMarkdownBlock,
+  sanitizeMarkdownLinks,
+} from "./prose.ts";
+import { remarkSections } from "./remarks.ts";
+import { structureSections } from "./structure.ts";
+import { tokenSection, type ResolveToken } from "./tokens.ts";
 
-/**
- * Resolve a consumed custom property to its type/value for the "Tokens consumed" table. Supplied by the
- * caller; when absent, tokens are listed
- * without type/value columns.
- */
-export type ResolveToken = (name: string) =>
-  | {
-      /** Token syntax, when known. */
-      syntax?: string;
-      /** Token value, when known. */
-      value?: string;
-    }
-  | undefined;
+export { groupEntries, KIND_GROUPS } from "./group.ts";
+export type { EntryGroup } from "./group.ts";
+export type { ResolveToken } from "./tokens.ts";
+export { DEFAULT_SECTION_ORDER } from "@cssdoc/index";
+export type { SectionKey } from "@cssdoc/index";
+export { cell, escProse, normalizeProseMarkdown } from "./prose.ts";
 
 /** Resolve a record to a source link (file/line), for the "Source" line. Supplied by the caller. */
 export type ResolveSource = (entry: CssDocEntry) =>
@@ -67,77 +61,24 @@ export type ResolveSource = (entry: CssDocEntry) =>
     }
   | undefined;
 
-/**
- * The reorderable `##` sections of a record page, in default render order. The page header (title,
- * base-class line, deprecation warning, remarks, and the Since/Group/Source meta line) is fixed above
- * these. Pass {@link RenderEntryOptions.sectionOrder} to reorder or drop sections.
- */
-export type SectionKey =
-  | "demo"
-  | "examples"
-  | "usage"
-  | "annotations"
-  | "modifiers"
-  | "parts"
-  | "shadowParts"
-  | "pseudoElements"
-  | "states"
-  | "slots"
-  | "structure"
-  | "subcomponents"
-  | "cssProperties"
-  | "functions"
-  | "animations"
-  | "layers"
-  | "conditions"
-  | "tokensConsumed"
-  | "compat"
-  | "accessibility"
-  | "related"
-  | "see";
-
-/** The default order of the reorderable `##` sections. */
-export const DEFAULT_SECTION_ORDER: readonly SectionKey[] = [
-  "demo",
-  "examples",
-  "usage",
-  "annotations",
-  "modifiers",
-  "parts",
-  "shadowParts",
-  "pseudoElements",
-  "states",
-  "slots",
-  "structure",
-  "subcomponents",
-  "cssProperties",
-  "functions",
-  "animations",
-  "layers",
-  "conditions",
-  "tokensConsumed",
-  "compat",
-  "accessibility",
-  "related",
-  "see",
-];
-
 /** Options controlling how one entry renders. */
 export interface RenderEntryOptions {
+  /** Include private authoring content without public projection. */
+  includePrivate?: boolean;
+  /** Resolve private-link and annotation visibility in the original prose source. */
+  lookupFor?: (context: PublicProseContext) => ReferenceLookup;
   /** Select rendered examples. Omit or pass null to show all examples. */
   exampleFilter?: ExampleFilter | null;
   /** Resolve a consumed token's type/value (adds Type + Value columns to "Tokens consumed"). */
   resolveToken?: ResolveToken;
-  /** Choose the demo spec for an entry (defaults to `entry.demo`). */
-  resolveDemo?: (entry: CssDocEntry) => string | undefined;
   /** Resolve a record to a source link, rendered on the meta line as `**Source:** [label](href)`. */
   resolveSource?: ResolveSource;
   /**
    * Produce an include/usage snippet for a record, rendered as a fenced block in the "Usage" section
-   * alongside any authored `@usage` prose (e.g. the `@import` line and class-prefix convention).
+   * alongside any authored `@remarks usage` prose (e.g. the `@import` line and class-prefix convention).
    */
   importSnippet?: (entry: CssDocEntry) => string | undefined;
-  /** Base href for `@related` cross-links (defaults to `./`). Set to `""` to render names without links. */
+  /** Base href for resolved cross-links (defaults to `./`). Set to `""` to render related names without links. */
   baseHref?: string;
   /**
    * Resolve a bare class name to the component whose base class it is (for `@structure` sibling
@@ -155,19 +96,19 @@ export interface RenderEntryOptions {
   /**
    * Sibling records that declared `@memberOf` naming this record as their parent — the inverse
    * direction of `@structure` containment. Supplied by `buildCssApi` from the full set of records;
-   * merged into the "Subcomponents" section alongside structurally-nested children.
+   * merged into the "Subcomponents" section alongside structurally-nested children. Supplying this
+   * option to `buildCssApi` overrides its inferred members for each record.
    */
-  members?: readonly {
+  members?: ReadonlyArray<{
     /** Member record name. */
     name: string;
-    /** URL of the member's page. */
-    href: string;
-  }[];
-  /** Reorder (or drop) the `##` sections; defaults to {@link DEFAULT_SECTION_ORDER}. */
+    /** URL of the member's page, when known. */
+    href?: string;
+  }>;
+  /** Reorder (or drop) the `##` sections; defaults to the standard section order. */
   sectionOrder?: readonly SectionKey[];
   /**
-   * Emit the `## Annotations` section. Annotations are internal guidance (like `@privateRemarks`);
-   * defaults to `false` so public emitters omit them by default.
+   * Emit the `## Annotations` section. Defaults to `true`; private content is filtered separately.
    */
   includeAnnotations?: boolean;
   /**
@@ -216,6 +157,10 @@ export interface RenderEntryOptions {
 
 /** Options controlling how the index renders. */
 export interface RenderIndexOptions {
+  /** Include private authoring content without public projection. */
+  includePrivate?: boolean;
+  /** Resolve private-link visibility in the original prose source. */
+  lookupFor?: (context: PublicProseContext) => ReferenceLookup;
   /** The index H1 (defaults to `"CSS API reference"`). */
   title?: string;
   /** An intro paragraph under the H1. */
@@ -228,807 +173,452 @@ export interface RenderIndexOptions {
    * in first-appearance order). Omitted → the default order. See {@link groupEntries}.
    */
   groups?: readonly string[];
-  /** Include records marked `@visibility internal`; defaults to false. */
+  /** Include records marked `{@private}`; defaults to false. */
   includeInternal?: boolean;
 }
 
-/** Sidebar/index groups, in display order. Only kinds with records appear. */
-export const KIND_GROUPS: readonly {
-  /** Record kind assigned to this group. */
-  kind: CssRecordKind;
-  /** Group label shown in the index and sidebar. */
-  label: string;
-}[] = [
-  { kind: "component", label: "Components" },
-  { kind: "utility", label: "Utilities" },
-  { kind: "declaration", label: "Declarations" },
-];
+/** Stores the rendered lines for each reorderable page section. */
+type Fragments = Record<string, string[]>;
 
-/** One sidebar/index group: a display label and the records under it (name-sorted, from `entries`). */
-export interface EntryGroup {
-  /** Group label shown in the index and sidebar. */
-  label: string;
-  /** Records in this group, sorted by name. */
-  entries: CssDocEntry[];
-}
-
-/**
- * Bucket records into display groups for the sidebar and index. A record with `@group Foo` joins a group
- * labelled `Foo`; a record without one falls back to its {@link KIND_GROUPS} kind label. Order: any
- * `groups` labels first (in that order), then the kind groups in {@link KIND_GROUPS} order, then any
- * remaining custom groups in first-appearance order. Empty groups are dropped. A custom `@group` value
- * equal to a kind label merges into that kind group.
- *
- * Records are name-sorted internally, so the result is deterministic regardless of input order — both
- * within each group and across the first-appearance custom groups. (`buildCssApi` already name-sorts;
- * this keeps direct callers of {@link buildSidebar}/{@link renderIndex} consistent with it.)
- *
- * @param entries - The records to group.
- * @param groups - Optional explicit label order; see {@link RenderIndexOptions.groups}.
- * @returns The non-empty groups, in display order.
- */
-export function groupEntries(
-  entries: readonly CssDocEntry[],
-  groups?: readonly string[],
-): EntryGroup[] {
-  const kindLabel = new Map(KIND_GROUPS.map((g) => [g.kind, g.label]));
-  const byLabel = new Map<string, CssDocEntry[]>();
-  for (const e of [...entries].toSorted((a, b) => a.name.localeCompare(b.name))) {
-    // An empty `@group` (a bare tag) is treated as absent, matching the per-page meta line's truthy check.
-    const label = e.group || kindLabel.get(e.kind) || e.kind;
-    const bucket = byLabel.get(label);
-    if (bucket) bucket.push(e);
-    else byLabel.set(label, [e]);
-  }
-  const order: string[] = [];
-  for (const label of groups ?? []) if (!order.includes(label)) order.push(label);
-  for (const g of KIND_GROUPS) if (!order.includes(g.label)) order.push(g.label);
-  for (const label of byLabel.keys()) if (!order.includes(label)) order.push(label);
-  return order
-    .filter((label) => byLabel.has(label))
-    .map((label) => ({ label, entries: byLabel.get(label)! }));
-}
-
-const CODE_SPAN = toRegExp(MARKDOWN_SINGLE_BACKTICK_CODE_SPAN);
-const LIST_ITEM_PREFIX: Regex = arkRegex.as(
-  `^(?:${MARKDOWN_UNORDERED_LIST_MARKER_SOURCE}|${MARKDOWN_ORDERED_LIST_MARKER_SOURCE}) `,
-  "u",
-);
-
-/**
- * Escape prose for VitePress markdown (which compiles through Vue's SFC parser): a raw `<tag>` reads as
- * an HTML element and `{{ }}` as interpolation. Backticked code spans are exempt (Vue skips them), so
- * only free prose is escaped.
- */
-export function escProse(text: string): string {
-  return text
-    .split(CODE_SPAN)
-    .map((seg, i) =>
-      i % 2 === 1
-        ? seg
-        : seg
-            .replaceAll(LESS_THAN_CHAR, "&lt;")
-            .replaceAll(GREATER_THAN_CHAR, "&gt;")
-            .replaceAll(BRACE_OPEN_CHAR.repeat(2), "&#123;&#123;"),
-    )
-    .join("");
-}
-
-/** A GFM table-cell-safe rendering of prose (escape pipes + Vue-unsafe chars; empty → em dash). */
-export function cell(text: string | undefined): string {
-  return text ? escProse(text).replaceAll(PIPE_CHAR, "\\|") : "—";
-}
-
-/**
- * Normalize block-level prose for CommonMark: insert a blank line before any list marker (`- `, `* `,
- * `+ `, or `\d+. `) when the preceding non-empty line is not already a list item. Without this,
- * CommonMark treats the list items as paragraph continuation text.
- */
-export function normalizeProseMarkdown(text: string): string {
-  const lines = text.split("\n");
-  const out: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    if (LIST_ITEM_PREFIX.exec(line) !== null && out.length > 0) {
-      const prev = out.at(-1)!;
-      // Only insert a blank line when the previous non-empty line is not itself a list item.
-      if (prev !== "" && LIST_ITEM_PREFIX.exec(prev) === null) out.push("");
-    }
-    out.push(line);
-  }
-  return out.join("\n");
-}
-
-/**
- * Render a status marker as a styleable tag. When `cls` is a non-empty class (a
- * {@link RenderEntryOptions.classNames} hook), wrap just the `label` word in `<span class="cls">…</span>`
- * — a compact pill/tag — and leave any surrounding prose (the deprecation reason, etc.) outside it. When
- * no class is given, fall back to `fallback` (defaults to `label`) so the pure-markdown output is
- * unchanged. The span is built outside {@link escProse}, so it passes through while prose stays escaped.
- */
-function tag(cls: string | undefined, label: string, fallback: string = label): string {
-  return cls ? `<span class="${cls}">${label}</span>` : fallback;
-}
-
-/** A code-span cell: collapse whitespace and escape pipes so it survives a GFM table row. */
-function code(text: string | undefined): string {
-  if (!text) return "—";
-  return `\`${text.replace(WHITESPACE, " ").trim().replaceAll(PIPE_CHAR, "\\|")}\``;
-}
-
-/** Render a GFM table from a header row and body rows (already-formatted cells). */
-function table(headers: string[], rows: string[][]): string[] {
-  return [
-    `| ${headers.join(" | ")} |`,
-    `| ${headers.map(() => "---").join(" | ")} |`,
-    ...rows.map((r) => `| ${r.join(" | ")} |`),
-    "",
-  ];
-}
-
-/** Match a `slot` / `slot[name="x"]` structure node (a light-DOM content region → the default/named slot). */
-const SLOT_NODE: Regex = arkRegex.as(`^${CSSDOC_STRUCTURE_SLOT_SOURCE}$`, "u");
-const CLASS_REFERENCE = toRegExp(CSS_CLASS_REFERENCE);
-const ALIAS_PREFIX: Regex = arkRegex.as(
-  String.raw`^${AT_SOURCE}alias${WORD_BOUNDARY_SOURCE}\s*`,
-  "u",
-);
-const INLINE_LINK: Regex = arkRegex.as(
-  String.raw`${BRACE_OPEN_SOURCE}${AT_SOURCE}link\s+([^${BRACE_CLOSE_SOURCE}]+)${BRACE_CLOSE_SOURCE}`,
-  "u",
-);
-
-/** Every bare class in a selector, e.g. a comma-separated alternation list `.a, .b` → `["a", "b"]`. */
-const allClasses = (selector: string): string[] =>
-  [...selector.matchAll(CLASS_REFERENCE)].map((m) => m[1]);
-
-const STRUCTURE_REF_KIND: Regex = arkRegex.as(`^${STRUCTURE_RECORD_KIND_SOURCE}$`, "u");
-const parseStructureRecordRef = (
-  selector: string,
-): { kind?: string; name: string; profile?: string; private?: boolean } | undefined => {
-  if (!selector.startsWith("@")) return undefined;
-  const raw = selector.slice(1).trim();
-  if (!raw) return undefined;
-
-  const TYPED: Regex = arkRegex.as(`^${CSSDOC_TYPED_STRUCTURE_REFERENCE_SOURCE}$`, "u");
-  const typed = raw.match(TYPED);
-  if (typed) {
-    return {
-      kind: typed[1] === "name" ? "component" : typed[1],
-      name: typed[2],
-      profile: typed[3],
-      private: Boolean(typed[4]),
-    };
-  }
-
-  const SHORTHAND: Regex = arkRegex.as(`^${CSSDOC_SHORTHAND_STRUCTURE_REFERENCE_SOURCE}$`, "u");
-  const shorthand = raw.match(SHORTHAND);
-  if (!shorthand) return undefined;
-  if (STRUCTURE_REF_KIND.test(shorthand[1])) return undefined;
-  return { name: shorthand[1], profile: shorthand[2], private: Boolean(shorthand[3]) };
+/** Markdown reference context with optional build-specific related links. */
+type MarkdownReferenceContext = ReferenceRenderContext & {
+  resolveRelated?: (
+    entry: CssDocEntry,
+    related: CssDocEntry["related"][number],
+    index: number,
+  ) => string;
 };
 
-const normalizedStructureRefSelector = (ref: {
-  kind?: string;
-  name: string;
-  private?: boolean;
-}): string => {
-  if (ref.kind) return `@${ref.kind} ${ref.name}${ref.private ? " private" : ""}`;
-  return `@${ref.name}${ref.private ? " private" : ""}`;
-};
-
-function normalizeStructureRefCardinality(nodes: readonly StructureNode[]): StructureNode[] {
-  return nodes.map((node) => {
-    const children = normalizeStructureRefCardinality(node.children);
-    const variants = node.variants?.map((variant) => ({
-      ...variant,
-      nodes: normalizeStructureRefCardinality(variant.nodes),
-    }));
-    const ref = parseStructureRecordRef(node.selector);
-    if (ref && (!ref.kind || ref.kind === "component") && !node.cardinality) {
-      const card = ref.profile ? CSSDOC_CARDINALITY_KEYWORDS[ref.profile] : undefined;
-      if (card) {
-        return {
-          ...node,
-          selector: normalizedStructureRefSelector(ref),
-          cardinality: card,
-          children,
-          ...(variants ? { variants } : {}),
-        };
-      }
-    }
-    return { ...node, children, ...(variants ? { variants } : {}) };
-  });
-}
-
-/** Strip a leading `.` or `#` so a co-located selector can be passed to a component resolver. */
-const colocNormalize = (sel: string): string =>
-  sel.startsWith(".") || sel.startsWith("#") ? sel.slice(1) : sel;
-
-/**
- * The display label for one structure node, mirroring the flowchart's classification in plain text: a
- * `slot` → ‹content› / ‹content: name›; a sibling component (resolved via `resolveComponent`, and not
- * the record's own class `self`) → its component name; anything else → its selector. A trailing `(…)`
- * carries the kind tag (`component`) and/or the cardinality (`0..1` / `0..n` / `1..n`; absent =
- * required).
- *
- * A comma-separated selector list (`.col-header, .row-header`) reads as alternation — "one of these" —
- * so every resolved sibling component is joined with ` | `, not just the first.
- */
-function structureLabel(
-  node: StructureNode,
-  self?: string,
-  resolveComponent?: RenderEntryOptions["resolveComponent"],
+/** Renders the effective summary with its source-preserved links. */
+function renderedSummary(
+  summary: NonNullable<CssDocEntry["prose"]>[number],
+  references: ReferenceRenderContext,
 ): string {
-  const slot = node.selector.match(SLOT_NODE);
-  let base = node.selector;
-  let kind: string | undefined;
-  if (slot) {
-    base = slot[1] ? `‹content: ${slot[1]}›` : "‹content›";
-  } else {
-    const ref = parseStructureRecordRef(node.selector);
-    if (ref && (!ref.kind || ref.kind === "component")) {
-      const resolvedRef = resolveComponent?.(ref.name);
-      const target = resolvedRef?.name ?? ref.name;
-      base = ref.profile ? `${target}:${ref.profile}` : target;
-      kind = "component";
-    } else {
-      const resolved = allClasses(node.selector)
-        .filter((c) => c !== self)
-        .map((c) => resolveComponent?.(c))
-        .filter((c): c is NonNullable<typeof c> => Boolean(c));
-      if (resolved.length) {
-        base = resolved.map((c) => c.name).join(" | ");
-        kind = "component";
-      }
-    }
-  }
-  if (node.colocated) {
-    const colocComponent = resolveComponent?.(colocNormalize(node.colocated));
-    const colocName = colocComponent?.name ?? node.colocated;
-    base = `${base} + ${colocName}`;
-    kind = "component";
-  }
-  const tags = [kind, node.cardinality ? cardinalityToken(node.cardinality) : undefined].filter(
-    Boolean,
-  );
-  const label = tags.length ? `${base} (${tags.join(", ")})` : base;
-  return node.description ? `${label} — ${node.description}` : label;
+  return linkedProse(summary, references);
 }
 
-/** Flatten a `@structure` tree into indented text lines (two spaces per depth level). */
-function renderTree(
-  nodes: StructureNode[],
-  self?: string,
-  resolveComponent?: RenderEntryOptions["resolveComponent"],
-  depth = 0,
+/** Leaves plain prose labels unescaped until the plain-prose renderer handles them. */
+function projectionLiteral(text: string, mode: "plain" | "markdown", path: string): string {
+  return mode === "plain" && (path.startsWith("prose[") || path.includes(".prose.text"))
+    ? text
+    : literalMarkdownText(text);
+}
+
+/** Builds the page title, class line, notices, and metadata. */
+function entryHeader(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  references: ReferenceRenderContext,
 ): string[] {
-  const out: string[] = [];
-  for (const node of nodes) {
-    if (node.scope !== undefined) {
-      // @scope boundary: emit a labelled header at the current depth, then recurse into its children.
-      out.push(`${"  ".repeat(depth)}@scope ${node.scope}`);
-      out.push(...renderTree(node.children, self, resolveComponent, depth + 1));
-      continue;
-    }
-    if (node.variants !== undefined) {
-      // A nested `@variant` group: this position is exactly one of these alternatives.
-      out.push(`${"  ".repeat(depth)}(choose one)`);
-      node.variants.forEach((variant, i) => {
-        out.push(`${"  ".repeat(depth + 1)}${variant.name ?? `Variant ${i + 1}`}`);
-        out.push(...renderTree(variant.nodes, self, resolveComponent, depth + 2));
-      });
-      continue;
-    }
-    out.push(`${"  ".repeat(depth)}${structureLabel(node, self, resolveComponent)}`);
-    out.push(...renderTree(node.children, self, resolveComponent, depth + 1));
-  }
-  return out;
-}
-
-/** The sibling components referenced anywhere across one or more structure trees, resolved + de-duped by name. */
-function subcomponentsOf(
-  groups: readonly StructureNode[][],
-  self: string,
-  resolve: (className: string) => { name: string; href: string } | undefined,
-): { name: string; href: string }[] {
-  const byName = new Map<string, { name: string; href: string }>();
-  const walk = (ns: StructureNode[]): void => {
-    for (const node of ns) {
-      const ref = parseStructureRecordRef(node.selector);
-      if (ref && (!ref.kind || ref.kind === "component")) {
-        const c = resolve(ref.name);
-        if (c) byName.set(c.name, c);
-      }
-      for (const m of node.selector.matchAll(CLASS_REFERENCE)) {
-        if (m[1] === self) continue;
-        const c = resolve(m[1]);
-        if (c) byName.set(c.name, c);
-      }
-      if (node.colocated) {
-        const c = resolve(colocNormalize(node.colocated));
-        if (c) byName.set(c.name, c);
-      }
-      walk(node.children);
-      for (const variant of node.variants ?? []) walk(variant.nodes);
-    }
-  };
-  for (const nodes of groups) walk(nodes);
-  return [...byName.values()];
-}
-
-/** Render one record to a markdown page. */
-export function renderEntry(entry: CssDocEntry, options: RenderEntryOptions = {}): string {
-  const annotations = entry.annotations ?? [];
-  const refs = entry.refs ?? [];
   const prefix = options.headingPrefix ? `${options.headingPrefix} ` : "";
   const lines: string[] = [`# ${prefix}${entry.name}`, ""];
 
   const stage = entry.releaseStage
-    ? ` · ${tag(options.classNames?.stage?.[entry.releaseStage], entry.releaseStage, `\`${entry.releaseStage}\``)}`
+    ? ` · ${tag(options.classNames?.stage?.[entry.releaseStage], entry.releaseStage, code(entry.releaseStage))}`
     : "";
   const visibility = entry.visibility === "internal" ? " · `internal`" : "";
+  const summary = entry.prose?.find((body) => body.field === "summary");
   lines.push(
-    `\`${entry.className}\`${stage}${visibility}${entry.summary ? ` — ${escProse(entry.summary)}` : ""}`,
+    `${code(entry.className)}${stage}${visibility}${entry.summary && !summary ? ` — ${escProse(entry.summary)}` : ""}`,
     "",
   );
+  if (entry.summary && summary) {
+    lines.push(renderedSummary(summary, references), "");
+  }
+  entryNotices(entry, options, lines, references);
+  entryMetadata(entry, options, lines);
+  return lines;
+}
 
-  if (entry.deprecated) {
+/** Adds deprecation and private-membership notices. */
+function entryNotices(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  lines: string[],
+  references: ReferenceRenderContext,
+): void {
+  if (entry.deprecated !== undefined) {
+    const reason = entry.deprecated
+      ? ` — ${linkedDescription(entry, entry.deprecated, references)}`
+      : "";
     lines.push(
       "> [!WARNING]",
-      `> ${tag(options.classNames?.deprecated, "Deprecated")} — ${escProse(entry.deprecated)}`,
+      `> ${tag(options.classNames?.deprecated, "Deprecated")}${reason}`,
       "",
     );
   }
-  if (entry.memberOf?.private) {
-    const parent = options.resolveComponent?.(entry.memberOf.component);
+  const restrictedParent = restrictedMembershipParent(entry);
+  if (restrictedParent) {
+    const parent = options.resolveComponent?.(restrictedParent);
     const parentLabel = parent
       ? `[${escProse(parent.name)}](${parent.href})`
-      : `\`${entry.memberOf.component}\``;
+      : code(restrictedParent);
     lines.push("> [!NOTE]", `> Only used within ${parentLabel}.`, "");
   }
-  if (entry.remarks) lines.push(escProse(normalizeProseMarkdown(entry.remarks)), "");
+}
 
+/** Returns the parent whose resolved or legacy membership restricts this entry. */
+function restrictedMembershipParent(entry: CssDocEntry): string | undefined {
+  if (entry.membership?.status === "resolved") {
+    return entry.membership.restricted ? entry.membership.parent.name : undefined;
+  }
+  return entry.membership === undefined && entry.memberOf?.private
+    ? entry.memberOf.component
+    : undefined;
+}
+
+/** Adds release metadata, decorators, and an optional source link. */
+function entryMetadata(entry: CssDocEntry, options: RenderEntryOptions, lines: string[]): void {
   const meta: string[] = [];
   if (entry.since) meta.push(`**Since:** ${escProse(entry.since)}`);
   if (entry.group) meta.push(`**Group:** ${escProse(entry.group)}`);
-  if (options.includeDecorators && entry.decorators?.length)
-    meta.push(`**Decorators:** ${entry.decorators.map((d) => `\`@${d}\``).join(" ")}`);
+  if (options.includeDecorators && entry.decorators?.length) {
+    meta.push(`**Decorators:** ${entry.decorators.map((d) => code(`@${d}`)).join(" ")}`);
+  }
   const src = options.resolveSource?.(entry);
   if (src) meta.push(`**Source:** [${escProse(src.label ?? "source")}](${src.href})`);
-  if (meta.length) lines.push(meta.join(" · "), "");
+  if (meta.length > 0) lines.push(meta.join(" · "), "");
+}
 
-  // Each reorderable section builds its own fragment; they're emitted in `sectionOrder` below.
-  const fragments = {} as Record<SectionKey, string[]>;
-  for (const key of DEFAULT_SECTION_ORDER) fragments[key] = [];
+/** Renders example, usage, and annotation sections. */
+function introductorySections(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+  references: ReferenceRenderContext,
+): void {
+  exampleSection(entry, options, fragments, references);
+  annotationSection(entry, options, fragments);
+}
 
-  const spec = options.resolveDemo ? options.resolveDemo(entry) : entry.demo;
-  if (spec)
-    fragments.demo.push(
-      "## Demo",
-      "",
-      `${MARKDOWN_BACKTICK_FENCE_TEXT}demo`,
-      spec,
-      MARKDOWN_BACKTICK_FENCE_TEXT,
+/** Adds the examples section when filtered examples are available. */
+function exampleSection(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+  references: ReferenceRenderContext,
+): void {
+  const examples = selectExampleIndices(entry, options.exampleFilter, options.includePrivate);
+  if (examples.length > 0) {
+    fragments.examples.push("## Examples", "");
+    for (const index of examples) renderExample(entry, index, fragments.examples, references);
+  }
+}
+
+/** Renders an example as prose or a language-fenced code block. */
+function renderExample(
+  entry: CssDocEntry,
+  index: number,
+  lines: string[],
+  references: ReferenceRenderContext,
+): void {
+  const { text: raw, prose } = entry.examples[index];
+  if (prose) {
+    lines.push(
+      linkedProse({ ...prose, text: prose.links?.length ? prose.text : raw }, references),
       "",
     );
-
-  const examples = selectExamples(entry, options.exampleFilter);
-  if (examples.length) {
-    fragments.examples.push("## Examples", "");
-    for (const raw of examples) {
-      const ex = raw.trim();
-      // An example that already carries a fenced block is Markdown (prose + code) — emit it verbatim.
-      // Only bare, fence-less code gets auto-fenced (sniffing markup vs CSS).
-      if (MARKDOWN_BACKTICK_FENCE_LINE_PREFIX.exec(ex) !== null) fragments.examples.push(ex, "");
-      else
-        fragments.examples.push(
-          `${MARKDOWN_BACKTICK_FENCE_TEXT}${ex.includes(LESS_THAN_CHAR) ? "html" : "css"}`,
-          ex,
-          MARKDOWN_BACKTICK_FENCE_TEXT,
-          "",
-        );
-    }
+    return;
   }
-
-  const importSnippet = options.importSnippet?.(entry);
-  if (entry.usage || importSnippet) {
-    fragments.usage.push("## Usage", "");
-    if (entry.usage) fragments.usage.push(escProse(normalizeProseMarkdown(entry.usage)), "");
-    if (importSnippet)
-      fragments.usage.push(
-        `${MARKDOWN_BACKTICK_FENCE_TEXT}css`,
-        importSnippet,
-        MARKDOWN_BACKTICK_FENCE_TEXT,
-        "",
-      );
+  const ex = raw.trim();
+  // Fenced examples are Markdown; only bare code gets an inferred language fence.
+  if (MARKDOWN_BACKTICK_FENCE_LINE_PREFIX.exec(ex) === null) {
+    lines.push(...fencedBlock(ex.includes(LESS_THAN_CHAR) ? "html" : "css", ex), "");
+  } else {
+    lines.push(safeMarkdownBlock(ex), "");
   }
+}
 
-  if ((annotations.length || refs.length) && options.includeAnnotations) {
+/** Renders annotation legends and refs when explicitly enabled. */
+function annotationSection(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+): void {
+  const annotations = entry.annotations ?? [];
+  const refs = entry.refs ?? [];
+  if ((annotations.length > 0 || refs.length > 0) && options.includeAnnotations !== false) {
     fragments.annotations.push("## Annotations", "");
-    if (annotations.length) {
+    if (annotations.length > 0) {
       fragments.annotations.push(
         ...table(
           ["Ref", "Annotation"],
-          annotations.map((a) => [`\`${a.ref}\``, cell(a.text.replaceAll("\n", "<br>"))]),
+          annotations.map((a) => [code(String(a.ref)), cell(a.text).replaceAll("\n", "<br>")]),
         ),
       );
     }
-    if (refs.length) {
-      fragments.annotations.push(`**Refs:** ${refs.map((r) => `\`${r}\``).join(", ")}`, "");
-    }
-  }
-
-  if (entry.modifiers.length) {
-    const rows = entry.modifiers.map((m) => {
-      const aliasFromDescription: { canonical?: string; note?: string } | undefined =
-        !m.alias && m.description?.match(ALIAS_PREFIX)
-          ? { note: m.description.replace(ALIAS_PREFIX, "").trim() }
-          : undefined;
-      const alias = m.alias ?? aliasFromDescription;
-      if (m.deprecated || alias) {
-        const notes: string[] = [];
-        if (m.deprecated) {
-          const via = m.deprecated.canonical
-            ? `use \`.${m.deprecated.canonical}\`.`
-            : (m.deprecated.note ?? "");
-          const marker = tag(options.classNames?.deprecated, "Deprecated", "_Deprecated_");
-          notes.push(`${marker} — ${escProse(via)}`);
-        }
-        if (alias) {
-          const link = alias.note?.match(INLINE_LINK)?.[1];
-          const canonicalLink = alias.canonical
-            ? alias.canonical
-            : link?.startsWith(DOT_CHAR)
-              ? link.slice(1)
-              : link;
-          const via = canonicalLink
-            ? `maps to \`.${canonicalLink}\`.`
-            : (alias.note?.replace(INLINE_LINK, "").trim() ?? "");
-          const marker = tag(options.classNames?.alias, "Alias", "_Alias_");
-          notes.push(`${marker} — ${escProse(via)}`);
-        }
-        if (m.description && !aliasFromDescription) notes.push(escProse(m.description));
-        return [`\`.${m.name}\``, notes.join(" ").replaceAll(PIPE_CHAR, "\\|")];
-      }
-      if (m.interaction) {
-        const marker = tag(options.classNames?.interaction, "Interaction", "_Interaction_");
-        const cellText = m.description ? `${marker} — ${escProse(m.description)}` : marker;
-        return [`\`.${m.name}\``, cellText.replaceAll(PIPE_CHAR, "\\|")];
-      }
-      if (m.affects?.length) {
-        const marker = tag(options.classNames?.affects, "Affects", "_Affects_");
-        const notes = m.affects.map((a) => {
-          const resolved = options.resolveComponent?.(a.component);
-          const target = resolved
-            ? `[${escProse(resolved.name)}](${resolved.href}).${a.target}`
-            : `\`${a.component}.${a.target}\``;
-          return a.description ? `${target} — ${escProse(a.description)}` : target;
-        });
-        const cellText = `${marker}: ${notes.join("; ")}`;
-        return [`\`.${m.name}\``, cellText.replaceAll(PIPE_CHAR, "\\|")];
-      }
-      return [`\`.${m.name}\``, cell(m.description)];
-    });
-    fragments.modifiers.push("## Modifiers", "", ...table(["Modifier", "Description"], rows));
-  }
-
-  if (entry.parts.length) {
-    fragments.parts.push(
-      "## Parts",
-      "",
-      ...table(
-        ["Part", "Description"],
-        entry.parts.map((p) => [`\`.${p.name}\``, cell(p.description)]),
-      ),
-    );
-  }
-
-  if (entry.shadowParts.length) {
-    fragments.shadowParts.push(
-      "## Shadow parts",
-      "",
-      ...table(
-        ["Part", "Description"],
-        entry.shadowParts.map((p) => [`\`::part(${p.name})\``, cell(p.description)]),
-      ),
-    );
-  }
-
-  if (entry.pseudoElements.length) {
-    fragments.pseudoElements.push(
-      "## Pseudo-elements",
-      "",
-      ...table(
-        ["Pseudo-element", "Description"],
-        entry.pseudoElements.map((p) => [`\`::${p.name}\``, cell(p.description)]),
-      ),
-    );
-  }
-
-  if (entry.states.length) {
-    fragments.states.push(
-      "## States",
-      "",
-      ...table(
-        ["State", "Description"],
-        entry.states.map((s) => [
-          `\`${
-            s.kind === "custom"
-              ? `:state(${s.name})`
-              : s.kind === "pseudo-class"
-                ? `:${s.name}`
-                : s.kind === "attribute"
-                  ? (s.selector ?? `[${s.name}]`)
-                  : `.${s.name}`
-          }\``,
-          cell(s.description),
-        ]),
-      ),
-    );
-  }
-
-  if (entry.slots.length) {
-    fragments.slots.push(
-      "## Slots",
-      "",
-      ...table(
-        ["Slot", "Description"],
-        entry.slots.map((s) => [s.name ? `\`${s.name}\`` : "_(default)_", cell(s.description)]),
-      ),
-    );
-  }
-
-  const structuralSubs: { name: string; href: string }[] = [];
-  if (entry.structure?.length || entry.structureVariants?.length) {
-    fragments.structure.push("## Structure", "");
-    if (entry.structureDescription) fragments.structure.push(entry.structureDescription, "");
-    // Both views classify each node (root / part / slot / sibling component): `self` keeps the record's
-    // own class from reading as a sibling, and `resolveComponent` resolves siblings to component names.
-    const self = entry.className.startsWith(DOT_CHAR) ? entry.className.slice(1) : entry.className;
-    const view = options.structureView ?? "both";
-    const variants = entry.structureVariants?.map((variant) => ({
-      ...variant,
-      nodes: normalizeStructureRefCardinality(variant.nodes),
-    }));
-    const normalizedStructure = normalizeStructureRefCardinality(entry.structure ?? []);
-
-    if (variants?.length && (options.structureVariantView ?? "diagram") === "sections") {
-      // One `### Variant: <name>` subsection per variant, each rendered like a standalone structure.
-      variants.forEach((variant, i) => {
-        fragments.structure.push(`### Variant: ${variant.name ?? `Variant ${i + 1}`}`, "");
-        if (view !== "diagram") {
-          fragments.structure.push(
-            `${MARKDOWN_BACKTICK_FENCE_TEXT}text`,
-            ...renderTree(variant.nodes, self, options.resolveComponent),
-            MARKDOWN_BACKTICK_FENCE_TEXT,
-            "",
-          );
-        }
-        if (view !== "text") {
-          const mermaid = toMermaid(variant.nodes, {
-            self,
-            resolveComponent: options.resolveComponent,
-          });
-          if (mermaid)
-            fragments.structure.push(
-              `${MARKDOWN_BACKTICK_FENCE_TEXT}mermaid`,
-              mermaid,
-              MARKDOWN_BACKTICK_FENCE_TEXT,
-              "",
-            );
-        }
-      });
-    } else if (variants?.length) {
-      // Default: one combined diagram, a labelled subgraph per variant ("pick one of these").
-      if (view !== "diagram") {
-        variants.forEach((variant, i) => {
-          fragments.structure.push(`\`// Variant: ${variant.name ?? `Variant ${i + 1}`}\``, "");
-          fragments.structure.push(
-            `${MARKDOWN_BACKTICK_FENCE_TEXT}text`,
-            ...renderTree(variant.nodes, self, options.resolveComponent),
-            MARKDOWN_BACKTICK_FENCE_TEXT,
-            "",
-          );
-        });
-      }
-      if (view !== "text") {
-        const mermaid = toMermaidVariants(variants, {
-          self,
-          resolveComponent: options.resolveComponent,
-        });
-        if (mermaid)
-          fragments.structure.push(
-            `${MARKDOWN_BACKTICK_FENCE_TEXT}mermaid`,
-            mermaid,
-            MARKDOWN_BACKTICK_FENCE_TEXT,
-            "",
-          );
-      }
-    } else {
-      if (view !== "diagram") {
-        fragments.structure.push(
-          `${MARKDOWN_BACKTICK_FENCE_TEXT}text`,
-          ...renderTree(normalizedStructure, self, options.resolveComponent),
-          MARKDOWN_BACKTICK_FENCE_TEXT,
-          "",
-        );
-      }
-      if (view !== "text") {
-        const mermaid = toMermaid(normalizedStructure, {
-          self,
-          resolveComponent: options.resolveComponent,
-        });
-        if (mermaid)
-          fragments.structure.push(
-            `${MARKDOWN_BACKTICK_FENCE_TEXT}mermaid`,
-            mermaid,
-            MARKDOWN_BACKTICK_FENCE_TEXT,
-            "",
-          );
-      }
-    }
-
-    // Composition is derived from the structure tree(s): sibling components referenced as children.
-    if (options.resolveComponent) {
-      const groups = variants?.length ? variants.map((v) => v.nodes) : [normalizedStructure];
-      structuralSubs.push(...subcomponentsOf(groups, self, options.resolveComponent));
-    }
-  }
-
-  // Subcomponents come from two directions: structurally nested/co-located children (above, when this
-  // record has a `@structure`), and sibling records that declared `@memberOf` naming this one as their
-  // parent (below) — a member doesn't need to be nested in this record's own `@structure` tree.
-  const membersByName = new Map(structuralSubs.map((s) => [s.name, s]));
-  for (const m of options.members ?? []) membersByName.set(m.name, m);
-  if (membersByName.size) {
-    fragments.subcomponents.push("## Subcomponents", "");
-    for (const s of [...membersByName.values()].toSorted((a, b) => a.name.localeCompare(b.name))) {
-      fragments.subcomponents.push(`- [${escProse(s.name)}](${s.href})`);
-    }
-    fragments.subcomponents.push("");
-  }
-
-  if (entry.cssPropertiesDeclared.length) {
-    fragments.cssProperties.push(
-      "## Custom properties",
-      "",
-      ...table(
-        ["Property", "Type", "Default", "Description"],
-        entry.cssPropertiesDeclared.map((p) => [
-          `\`${p.name}\``,
-          code(p.syntax),
-          code(p.defaultValue),
-          cell(p.description),
-        ]),
-      ),
-    );
-  }
-
-  if (entry.functions.length) {
-    fragments.functions.push(
-      "## Functions",
-      "",
-      ...table(
-        ["Function", "Parameters", "Returns", "Description"],
-        entry.functions.map((f) => [
-          `\`${f.name}\``,
-          f.parameters.length ? f.parameters.map((p) => `\`${p}\``).join(", ") : "—",
-          code(f.result),
-          cell(f.description),
-        ]),
-      ),
-    );
-  }
-
-  if (entry.animations.length) {
-    fragments.animations.push(
-      "## Animations",
-      "",
-      ...table(
-        ["Animation", "Description"],
-        entry.animations.map((a) => [`\`${a.name}\``, cell(a.description)]),
-      ),
-    );
-  }
-
-  if (entry.layers.length) {
-    fragments.layers.push(
-      "## Cascade layers",
-      "",
-      ...table(
-        ["Layer", "Description"],
-        entry.layers.map((l) => [`\`${l.name}\``, cell(l.description)]),
-      ),
-    );
-  }
-
-  if (entry.conditions.length) {
-    fragments.conditions.push(
-      "## Conditions",
-      "",
-      ...table(
-        ["Type", "Query", "Description"],
-        entry.conditions.map((c) => [
-          c.type,
-          code(c.containerName ? `${c.containerName} ${c.query}` : c.query),
-          cell(c.description),
-        ]),
-      ),
-    );
-  }
-
-  // A `@cssproperty`-declared property is the component's own knob — keep it out of "Tokens consumed".
-  const declaredNames = new Set(entry.cssPropertiesDeclared.map((p) => p.name));
-  const consumed = entry.cssPropertiesConsumed.filter((t) => !declaredNames.has(t.name));
-  if (consumed.length) {
-    fragments.tokensConsumed.push("## Tokens consumed", "");
-    const hasDescriptions = consumed.some((t) => t.description);
-    if (options.resolveToken) {
-      const resolve = options.resolveToken;
-      const headers = hasDescriptions
-        ? ["Token", "Type", "Value", "Description"]
-        : ["Token", "Type", "Value"];
-      fragments.tokensConsumed.push(
-        ...table(
-          headers,
-          consumed.map((t) => {
-            const info = resolve(t.name);
-            const row = [`\`${t.name}\``, code(info?.syntax), code(info?.value)];
-            if (hasDescriptions) row.push(cell(t.description));
-            return row;
-          }),
-        ),
-      );
-    } else {
-      for (const t of consumed) {
-        fragments.tokensConsumed.push(
-          `- \`${t.name}\`${t.description ? ` — ${escProse(t.description)}` : ""}`,
-        );
-      }
-      fragments.tokensConsumed.push("");
-    }
-  }
-
-  if (entry.compat.length) {
-    fragments.compat.push("## Browser support", "");
-    for (const note of entry.compat) fragments.compat.push(`- ${escProse(note)}`);
-    fragments.compat.push("");
-  }
-
-  if (entry.accessibility) {
-    fragments.accessibility.push(
-      "## Accessibility",
-      "",
-      escProse(normalizeProseMarkdown(entry.accessibility)),
-      "",
-    );
-  }
-
-  if (entry.related.length) {
-    const baseHref = options.baseHref ?? "./";
-    fragments.related.push("## Related", "");
-    for (const rel of entry.related) {
-      const link = baseHref
-        ? `[${escProse(rel.name)}](${baseHref}${rel.name}.md)`
-        : `\`${rel.name}\``;
-      fragments.related.push(
-        `- ${link}${rel.description ? ` — ${escProse(rel.description)}` : ""}`,
+    if (refs.length > 0) {
+      fragments.annotations.push(
+        `**Refs:** ${refs.map((r) => code(String(typeof r === "object" ? r.ref : r))).join(", ")}`,
+        "",
       );
     }
-    fragments.related.push("");
+  }
+}
+
+/** Renders tables for parts, shadow parts, pseudo-elements, states, and slots. */
+function memberSections(
+  entry: CssDocEntry,
+  fragments: Fragments,
+  references: ReferenceRenderContext,
+): void {
+  const description = (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) =>
+    proseCell(entry, text, references, origin ?? null);
+  appendTableSection(
+    fragments.parts,
+    "Parts",
+    ["Part", "Description"],
+    entry.parts.map((part) => [
+      surfaceLabel(part),
+      description(part.description, part.inheritedDescription),
+    ]),
+  );
+  appendTableSection(
+    fragments.shadowParts,
+    "Shadow parts",
+    ["Part", "Description"],
+    entry.shadowParts.map((part) => [
+      code(`::part(${part.name})`),
+      description(part.description, part.inheritedDescription),
+    ]),
+  );
+  appendTableSection(
+    fragments.pseudoElements,
+    "Pseudo-elements",
+    ["Pseudo-element", "Description"],
+    entry.pseudoElements.map((element) => [
+      code(`::${element.name}`),
+      description(element.description, element.inheritedDescription),
+    ]),
+  );
+  appendTableSection(
+    fragments.states,
+    "States",
+    ["State", "Description"],
+    entry.states.map((state) => [
+      code(stateSelector(state)),
+      description(state.description, state.inheritedDescription),
+    ]),
+  );
+  appendTableSection(
+    fragments.slots,
+    "Slots",
+    ["Slot", "Description"],
+    entry.slots.map((slot) => [
+      slot.name ? code(slot.name) : "_(default)_",
+      description(slot.description, slot.inheritedDescription),
+    ]),
+  );
+}
+
+/** Appends a Markdown table section only when it has rows. */
+function appendTableSection(
+  target: string[],
+  title: string,
+  headers: string[],
+  rows: string[][],
+): void {
+  if (rows.length === 0) return;
+  target.push(`## ${title}`, "", ...table(headers, rows));
+}
+
+/** Renders tables for declared properties, functions, animations, layers, and conditions. */
+function declarationSections(
+  entry: CssDocEntry,
+  fragments: Fragments,
+  references: ReferenceRenderContext,
+): void {
+  const description = (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) =>
+    proseCell(entry, text, references, origin ?? null);
+  appendTableSection(
+    fragments.cssProperties,
+    "Custom properties",
+    ["Property", "Type", "Initial value", "Description"],
+    entry.cssPropertiesDeclared.map((property) => [
+      code(property.name),
+      code(property.syntax),
+      code(property.initialValue),
+      description(property.description, property.inheritedDescription),
+    ]),
+  );
+  appendTableSection(
+    fragments.functions,
+    "Functions",
+    ["Function", "Parameters", "Returns", "Description"],
+    entry.functions.map((fn) => [
+      code(fn.name),
+      fn.parameters.length > 0 ? fn.parameters.map((parameter) => code(parameter)).join(", ") : "—",
+      code(fn.result),
+      description(fn.description, fn.inheritedDescription),
+    ]),
+  );
+  appendTableSection(
+    fragments.animations,
+    "Animations",
+    ["Animation", "Description"],
+    entry.animations.map((animation) => [
+      code(animation.name),
+      description(animation.description, animation.inheritedDescription),
+    ]),
+  );
+  appendTableSection(
+    fragments.layers,
+    "Cascade layers",
+    ["Layer", "Description"],
+    entry.layers.map((layer) => [
+      code(layer.name),
+      description(layer.description, layer.inheritedDescription),
+    ]),
+  );
+  conditionSections(entry, fragments, description);
+}
+
+/** Renders condition and scope tables. */
+function conditionSections(
+  entry: CssDocEntry,
+  fragments: Fragments,
+  description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
+): void {
+  appendTableSection(
+    fragments.conditions,
+    "Conditions",
+    ["Type", "Query", "Description"],
+    entry.conditions.map((condition) => [
+      condition.type,
+      code(
+        condition.containerName ? `${condition.containerName} ${condition.query}` : condition.query,
+      ),
+      description(condition.description, condition.inheritedDescription),
+    ]),
+  );
+  appendTableSection(
+    fragments.scopes,
+    "CSS scopes",
+    ["Prelude", "Description"],
+    entry.scopes.map((scope) => [
+      code(scope.prelude || "—"),
+      description(scope.description, scope.inheritedDescription),
+    ]),
+  );
+}
+
+/** Renders links or plain names for related records. */
+function relatedSection(
+  entry: CssDocEntry,
+  options: RenderEntryOptions,
+  fragments: Fragments,
+  references: MarkdownReferenceContext,
+): void {
+  if (entry.related.length === 0) return;
+  const baseHref = options.baseHref ?? references.baseHref;
+  fragments.related.push("## Related", "");
+  for (const [index, rel] of entry.related.entries()) {
+    const link = relatedLink(entry, rel, index, baseHref, references);
+    const description = rel.description
+      ? ` — ${linkedDescription(entry, rel.description, references)}`
+      : "";
+    fragments.related.push(`- ${link}${description}`);
+  }
+  fragments.related.push("");
+}
+
+/** Renders a related name with an available destination, or without a link. */
+function relatedLink(
+  entry: CssDocEntry,
+  related: CssDocEntry["related"][number],
+  index: number,
+  baseHref: string,
+  references: MarkdownReferenceContext,
+): string {
+  if (!baseHref) return code(related.name);
+  return references.resolveRelated?.(entry, related, index) ?? code(related.name);
+}
+
+/** Creates the initially empty built-in sections. */
+function emptyFragments(): Fragments {
+  return {
+    examples: [],
+    usage: [],
+    annotations: [],
+    modifiers: [],
+    parts: [],
+    shadowParts: [],
+    pseudoElements: [],
+    states: [],
+    slots: [],
+    structure: [],
+    subcomponents: [],
+    cssProperties: [],
+    functions: [],
+    animations: [],
+    layers: [],
+    conditions: [],
+    scopes: [],
+    tokensConsumed: [],
+    compat: [],
+    accessibility: [],
+    related: [],
+    see: [],
+  };
+}
+
+/**
+ * Render one record as a Markdown reference page without writing files.
+ *
+ * The passed record may itself be internal; collection-level record selection is the builder's
+ * responsibility. Private prose is projected unless includePrivate is enabled. Supply lookupFor
+ * for references in their original source scope; otherwise unverified links become literal labels
+ * instead of exposing target identities. Output escapes Vue-sensitive prose and unsafe links.
+ *
+ * @param sourceEntry - Authoring record whose CSS facts and prose should be presented.
+ * @param options - Section/example selection, visibility, links, source/token hooks, and display options.
+ * @param context - Optional record-page destinations and provider link context.
+ * @returns Markdown for the selected sections. This operation does not create or clean output files.
+ */
+export function renderEntry(
+  sourceEntry: CssDocEntry,
+  options: RenderEntryOptions = {},
+  context?: MarkdownReferenceContext,
+): string {
+  const references = context ?? { baseHref: options.baseHref ?? "./", extension: ".md" };
+  const [entry] = projectRenderSnapshot([sourceEntry], {
+    includePrivate: options.includePrivate,
+    lookupFor: options.lookupFor,
+    proseLookupFor: options.lookupFor
+      ? undefined
+      : () => ({ workspace: { complete: false, sources: [] } }),
+    includeInternal: sourceEntry.visibility === "internal",
+    literalText: projectionLiteral,
+  });
+  const targeted = resolveTargetedModifierRemarks(entry, {
+    includePrivate: options.includePrivate,
+  });
+  const lines = entryHeader(entry, options, references);
+  const fragments = emptyFragments();
+  const dynamicRemarkSections = remarkSections(
+    entry,
+    options.importSnippet?.(entry),
+    fragments,
+    targeted.byModifier,
+    references,
+  );
+  introductorySections(entry, options, fragments, references);
+  modifierSections(entry, options, fragments, targeted.byModifier, references);
+  memberSections(entry, fragments, references);
+  structureSections(entry, options, fragments);
+  declarationSections(entry, fragments, references);
+  tokenSection(entry, options.resolveToken, fragments.tokensConsumed, references);
+  relatedSection(entry, options, fragments, references);
+  const order = options.sectionOrder ?? defaultSectionOrder(dynamicRemarkSections);
+  const rendered = new Set<SectionKey>();
+  for (const requestedKey of order) {
+    const key = canonicalSectionKey(requestedKey);
+    if (rendered.has(key)) continue;
+    rendered.add(key);
+    lines.push(...(fragments[key] ?? []));
   }
 
-  if (entry.see.length) {
-    fragments.see.push("## See also", "");
-    for (const ref of entry.see) fragments.see.push(`- ${escProse(ref)}`);
-    fragments.see.push("");
-  }
-
-  const order = options.sectionOrder ?? DEFAULT_SECTION_ORDER;
-  for (const key of order) lines.push(...(fragments[key] ?? []));
-
-  return `${lines.join("\n")}\n`;
+  return sanitizeMarkdownLinks(`${lines.join("\n")}\n`);
 }
 
 /**
@@ -1038,26 +628,45 @@ export function renderEntry(entry: CssDocEntry, options: RenderEntryOptions = {}
 export function renderIndex(
   entries: readonly CssDocEntry[],
   options: RenderIndexOptions = {},
+  context?: ReferenceRenderContext,
 ): string {
+  const projected = projectRenderSnapshot(entries, {
+    includePrivate: options.includePrivate,
+    includeInternal: options.includeInternal,
+    lookupFor: options.lookupFor,
+    literalText: projectionLiteral,
+  });
   const baseHref = options.baseHref ?? "/";
+  const references = context ?? { baseHref, extension: ".md" };
   const visibleEntries = options.includeInternal
-    ? entries
-    : entries.filter((entry) => entry.visibility !== "internal");
+    ? projected
+    : projected.filter((entry) => entry.visibility !== "internal");
   const lines = [`# ${options.title ?? "CSS API reference"}`, ""];
-  if (options.intro) lines.push(escProse(options.intro), "");
+  if (options.intro) lines.push(safeMarkdownBlock(options.intro), "");
   for (const group of groupEntries(visibleEntries, options.groups)) {
     lines.push(
-      `## ${group.label}`,
+      `## ${escProse(group.label)}`,
       "",
       ...table(
         ["Name", "Class", "Summary"],
         group.entries.map((e) => [
-          `[${e.name}](${baseHref}${e.name}.md)`,
-          `\`${e.className}\``,
-          cell(e.summary),
+          `[${e.name}](${baseHref}${resolveEntryDestination(e, references.destinations)}.md)`,
+          code(e.className),
+          summaryCell(e, references),
         ]),
       ),
     );
   }
-  return `${lines.join("\n")}\n`;
+
+  return sanitizeMarkdownLinks(`${lines.join("\n")}\n`);
+}
+
+/** Renders linked summaries without allowing them to break their table cell. */
+function summaryCell(entry: CssDocEntry, references: ReferenceRenderContext): string {
+  const summary = entry.prose?.find((body) => body.field === "summary");
+  if (!summary || !entry.summary) return cell(entry.summary);
+  return renderedSummary(summary, references)
+    .replaceAll(PIPE_CHAR, String.raw`\|`)
+    .replaceAll("<br>\n", "<br>")
+    .replaceAll("\n", "<br>");
 }

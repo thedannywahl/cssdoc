@@ -1,3 +1,13 @@
 {
-  "extends": "./tsconfig.base.json"
+  "extends": "./tsconfig.base.json",
+  "include": ["**/*", "docs/.vitepress/versions/env.d.ts"],
+  "exclude": [
+    "**/node_modules",
+    "servers/vscode/examples",
+    "fixtures/consumers",
+    "docs/releases",
+    "docs/current",
+    "docs/archive",
+    "docs/tests/theme/version-layout.test.ts"
+  ]
 }

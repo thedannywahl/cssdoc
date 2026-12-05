@@ -1,25 +1,38 @@
 import { defineConfig, mergeConfig } from "vite-plus";
 import type { UserConfig } from "vite-plus";
 
-import { libraryConfig } from "../../vite.config.base.ts";
+import { libraryConfig } from "../../vite.shared.ts";
+
 const config: UserConfig = mergeConfig(
   libraryConfig,
   defineConfig({
+    root: import.meta.dirname,
+    fmt: { ignorePatterns: ["src/generated/model-schema.ts"] },
     run: {
       tasks: {
-        build: "vp pack",
+        build: "vpx ../../scripts/sync-model-schema.mts && vp pack",
         dev: { command: "vp pack --watch", cache: false },
         test: "vp test",
-        check: "vp check",
+        "fallow:mutation:plan": {
+          cache: false,
+          command:
+            "vp exec fallow mutation --config fallow.mutation.json --plan --max-mutants 5 --concurrency 1 --runner-config vite.config.ts --format json --quiet --no-cache",
+        },
+        "fallow:mutation": {
+          cache: false,
+          command:
+            "vp exec fallow mutation --config fallow.mutation.json --max-mutants 5 --time-budget 90s --concurrency 1 --setup-timeout 60s --runner-config vite.config.ts --format json --quiet --no-cache",
+        },
+        check: "vpx ../../scripts/sync-model-schema.mts --check && vp check",
+        "sync:model-schema": "vpx ../../scripts/sync-model-schema.mts",
         "type-check": "tsc --noEmit",
         publint: "publint",
-        attw: "node ../../scripts/check-package-types.mjs",
+        attw: "node ../../scripts/check-package-types.mts",
       },
     },
     pack: {
-      // Two entries: the full barrel and the parse-free `./lite` subpath (no postcss). `exports: true`
-      // writes both into package.json `exports`.
-      entry: ["src/index.ts", "src/lite.ts"],
+      // The prose subpath adds Markdown interpretation without loading postcss.
+      entry: ["src/index.ts", "src/lite.ts", "src/prose.ts", "src/schema.ts", "src/selectors.ts"],
     },
   }),
 );

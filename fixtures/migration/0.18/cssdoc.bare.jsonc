@@ -1,0 +1,12 @@
+{
+  "$schema": "https://cssdoc.dev/schemas/0.18.1/cssdoc.schema.json",
+  "modifierConvention": "bare",
+  "rules": {
+    // Off: avoid lint warnings for every chained class.
+    "unknown-modifier": "off",
+  },
+  "naming": {
+    "component": "lowercase",
+    "part": "lowercase",
+  },
+}

@@ -1,0 +1,4 @@
+/* Opt out of the default elevation. */
+.alert.-without-shadow {
+  box-shadow: none;
+}

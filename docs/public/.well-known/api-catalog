@@ -4,12 +4,12 @@
       "anchor": "https://cssdoc.dev/",
       "service-doc": [
         {
-          "href": "https://cssdoc.dev/guide/introduction",
+          "href": "https://cssdoc.dev/guide/",
           "type": "text/html",
           "title": "cssdoc documentation"
         },
         {
-          "href": "https://cssdoc.dev/guide/introduction.md",
+          "href": "https://cssdoc.dev/guide.md",
           "type": "text/markdown",
           "title": "cssdoc documentation (Markdown)"
         }

@@ -1,0 +1,6 @@
+{
+  "configVersion": 1,
+  "rules": {
+    "invalid-fallback-value": "error",
+  },
+}

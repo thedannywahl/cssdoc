@@ -1,0 +1,10 @@
+{
+  "lsp": {
+    "cssdoc-language-server": {
+      "binary": {
+        "path": "/absolute/path/to/cssdoc-language-server",
+        "arguments": ["--stdio"]
+      }
+    }
+  }
+}

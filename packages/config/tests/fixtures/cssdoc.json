@@ -1,6 +1,7 @@
 {
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "configVersion": 1,
   "extends": ["./base.cssdoc.json"],
   "tagDefinitions": [{ "tagName": "@pattern", "syntaxKind": "record", "recordKind": "component" }],
-  "supportForTags": { "@privateRemarks": false }
+  "supportForTags": { "@since": false }
 }

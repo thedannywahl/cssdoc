@@ -4,11 +4,9 @@
  *
  * @module
  */
+import { RULE_DEFAULT_SEVERITIES } from "@cssdoc/core/lite";
+import type { RuleId, RuleSeverity } from "@cssdoc/core/lite";
 import type { SourceSpan } from "@cssdoc/index";
-import { ALPHA_LOWER_SOURCE, ALPHA_UPPER_SOURCE, ALPHANUMERIC_SOURCE } from "@cssdoc/regex";
-import { regex as arkRegex } from "arkregex";
-
-export type { Location, SourceSpan } from "@cssdoc/index";
 
 /** Diagnostic severity. */
 export type Severity = "error" | "warning";
@@ -27,95 +25,38 @@ export interface DiagnosticFix {
   edits: readonly TextEdit[];
 }
 
-/** A configurable per-rule severity — `off` suppresses the rule entirely. */
-export type RuleSeverity = "off" | "warn" | "error";
-
-/**
- * Every rule id an aspect can emit, author-side and consumer-side. A superset of `@cssdoc/lint-core`'s
- * author-side `RuleName` (which omits the consumer-side `unknown-modifier`/`deprecated-modifier` and
- * the opt-in `unknown-custom-property`).
- */
-export type RuleId =
-  | "missing-summary"
-  | "undocumented-modifier"
-  | "deprecated-requires-canonical"
-  | "alias-requires-canonical"
-  | "name-not-in-css"
-  | "unknown-modifier"
-  | "deprecated-modifier"
-  | "disallowed-element"
-  | "unknown-state"
-  | "unknown-part"
-  | "undocumented-part"
-  | "undocumented-css-part"
-  | "component-name-case"
-  | "part-name-case"
-  | "duplicate-record-id"
-  | "duplicate-record-id-cross-kind"
-  | "structure-unknown-selector"
-  | "structure-unknown-record"
-  | "structure-ambiguous-record"
-  | "invalid-default-value"
-  | "invalid-property-value"
-  | "invalid-fallback-value"
-  | "unknown-custom-property"
-  | "unknown-annotation-ref"
-  | "readonly-redefinition"
-  | "sealed-reset-value"
-  | "member-of-unknown-component"
-  | "private-member-orphaned"
-  | "members-unknown-component"
-  | "affects-unknown-component"
-  | "conflicting-global-modifier"
-  | "cssdoc-directive";
+export type { RuleId, RuleSeverity } from "@cssdoc/core/lite";
 
 /** A resolved severity for every rule. */
 export type RuleSeverities = Record<RuleId, RuleSeverity>;
 
+/** Explicit rule severity overrides by canonical authored tag name. */
+export type RuleSeveritiesByTag = Readonly<
+  Record<string, Readonly<Record<string, RuleSeverity | undefined>>>
+>;
+
+/** Explicit overrides stay associated with resolved maps for options with conditional defaults. */
+const explicitRuleSeverities = new WeakMap<RuleSeverities, ReadonlySet<string>>();
+
+/** Whether a resolved severity map contains an explicit override for one rule. */
+export function hasExplicitRuleSeverity(severities: RuleSeverities, rule: RuleId): boolean {
+  return explicitRuleSeverities.get(severities)?.has(rule) ?? false;
+}
+
 /**
  * The default rule severities. `unknown-modifier` defaults to `warn` — safe under the BEM default's
  * strong `--` signal; lower it to `off` for weak-signal conventions (bare/OOCSS) where every chained
- * class is a candidate. `unknown-custom-property` stays `off` (it needs an opt-in `propertyPrefix`).
+ * class is a candidate. `unknown-custom-property` stays `off`, and only checks names in `propertyNamespaces`.
  */
-export const DEFAULT_RULE_SEVERITIES: RuleSeverities = {
-  "missing-summary": "off",
-  "undocumented-modifier": "warn",
-  "deprecated-requires-canonical": "warn",
-  "alias-requires-canonical": "warn",
-  "name-not-in-css": "warn",
-  "unknown-modifier": "warn",
-  "deprecated-modifier": "warn",
-  "disallowed-element": "warn",
-  "unknown-state": "warn",
-  "unknown-part": "warn",
-  "undocumented-part": "warn",
-  "undocumented-css-part": "warn",
-  // The name-case rules only fire when a `naming` convention is configured, so `warn` is safe.
-  "component-name-case": "warn",
-  "part-name-case": "warn",
-  "duplicate-record-id": "error",
-  "duplicate-record-id-cross-kind": "warn",
-  "structure-unknown-selector": "warn",
-  "structure-unknown-record": "warn",
-  "structure-ambiguous-record": "warn",
-  "invalid-default-value": "warn",
-  "invalid-property-value": "warn",
-  "invalid-fallback-value": "warn",
-  "unknown-custom-property": "off",
-  "unknown-annotation-ref": "warn",
-  "readonly-redefinition": "warn",
-  "sealed-reset-value": "warn",
-  "member-of-unknown-component": "warn",
-  "private-member-orphaned": "warn",
-  "members-unknown-component": "warn",
-  "affects-unknown-component": "warn",
-  "conflicting-global-modifier": "warn",
-  // Fires when a `cssdoc-expect-error` directive matched no problem (like an unused ts-expect-error).
-  "cssdoc-directive": "warn",
-};
+export const DEFAULT_RULE_SEVERITIES: RuleSeverities = RULE_DEFAULT_SEVERITIES;
 
 /** Optional lint behavior knobs for rule families with policy choices. */
 export interface RuleOptions {
+  /** Membership relationship resolution policies. */
+  membership?: {
+    conflicts?: "unresolved" | "prefer-child" | "prefer-unique-parent";
+    reciprocity?: "infer" | "require";
+  };
   /** Value-keyword policy used by decorator checks. */
   values?: {
     /** Whether `inherit` is allowed where reset-like keywords are otherwise disallowed. */
@@ -126,7 +67,26 @@ export interface RuleOptions {
     /** strict: flag all reset-like keywords; compat: keep legacy behavior hooks. */
     mode?: "strict" | "compat";
   };
+  /** Ordered tag occurrences checked by `tag-order`. */
+  tagOrder?: readonly string[];
+  /** Accepted authored spelling for CSS custom-property subjects. */
+  propertyNameForm?: "either" | "prefixed" | "bare";
+  /** Required namespaces for documented custom-property names. */
+  propertyNamespaces?: readonly string[];
+  /** External class names exempt from structure selector checks. */
+  structureIgnore?: readonly string[];
+  /** Accepted format for `@since` values. */
+  sinceFormat?: SinceFormat;
 }
+
+/** Custom regular-expression policy for `@since` values. */
+export interface SinceFormatPattern {
+  /** JavaScript regular-expression source, compiled in Unicode mode. */
+  pattern: string;
+}
+
+/** Accepted version policy for `@since` values. */
+export type SinceFormat = "any" | "semver" | SinceFormatPattern;
 
 /** Resolved rule options with defaults applied. */
 export interface ResolvedRuleOptions {
@@ -140,13 +100,41 @@ export interface ResolvedRuleOptions {
     /** The selected sealed-rule mode. */
     mode: "strict" | "compat";
   };
+  /** Ordered tag occurrences; an empty list selects no entries. */
+  tagOrder: readonly string[];
+  /** Accepted custom-property subject spelling. */
+  propertyNameForm: "either" | "prefixed" | "bare";
+  /** Required documented-property namespaces. */
+  propertyNamespaces: readonly string[];
+  /** Accepted `@since` format. */
+  sinceFormat: SinceFormat;
+  /** Resolved membership relationship policies. */
+  membership: {
+    conflicts: "unresolved" | "prefer-child" | "prefer-unique-parent";
+    reciprocity: "infer" | "require";
+  };
 }
 
 /** Default rule options used when config omits `ruleOptions`. */
 export const DEFAULT_RULE_OPTIONS: ResolvedRuleOptions = {
   values: { allowInherit: false },
   sealed: { mode: "strict" },
+  tagOrder: [],
+  propertyNameForm: "either",
+  propertyNamespaces: [],
+  sinceFormat: "any",
+  membership: { conflicts: "unresolved", reciprocity: "infer" },
 };
+
+/** Resolves membership policy options without widening rule-family merging. */
+function resolveMembershipOptions(
+  options: RuleOptions | undefined,
+): ResolvedRuleOptions["membership"] {
+  return {
+    conflicts: options?.membership?.conflicts ?? DEFAULT_RULE_OPTIONS.membership.conflicts,
+    reciprocity: options?.membership?.reciprocity ?? DEFAULT_RULE_OPTIONS.membership.reciprocity,
+  };
+}
 
 /** Merge user rule options over defaults. */
 export function resolveRuleOptions(options?: RuleOptions): ResolvedRuleOptions {
@@ -155,23 +143,69 @@ export function resolveRuleOptions(options?: RuleOptions): ResolvedRuleOptions {
       allowInherit: options?.values?.allowInherit ?? DEFAULT_RULE_OPTIONS.values.allowInherit,
     },
     sealed: { mode: options?.sealed?.mode ?? DEFAULT_RULE_OPTIONS.sealed.mode },
+    membership: resolveMembershipOptions(options),
+    ...resolveAdditionalRuleOptions(options),
+  };
+}
+
+/** Resolves the additive 1.0 policy options. */
+function resolveAdditionalRuleOptions(
+  options?: RuleOptions,
+): Pick<
+  ResolvedRuleOptions,
+  "tagOrder" | "propertyNameForm" | "propertyNamespaces" | "sinceFormat"
+> {
+  return {
+    tagOrder: options?.tagOrder ?? DEFAULT_RULE_OPTIONS.tagOrder,
+    propertyNameForm: options?.propertyNameForm ?? DEFAULT_RULE_OPTIONS.propertyNameForm,
+    propertyNamespaces: options?.propertyNamespaces ?? DEFAULT_RULE_OPTIONS.propertyNamespaces,
+    sinceFormat: options?.sinceFormat ?? DEFAULT_RULE_OPTIONS.sinceFormat,
   };
 }
 
 /**
- * Merge per-rule overrides over {@link DEFAULT_RULE_SEVERITIES}. A `boolean` override is accepted for
- * back-compat: `false` → `off`, `true` → the rule's default.
+ * Validate rule names in a host-provided option map.
+ *
+ * @param rules - Rule names to validate.
+ * @param path - Option path to include in errors.
+ * @throws If a rule isn't in the catalog.
+ */
+export function validateRuleNames(rules: Readonly<Record<string, unknown>>, path: string): void {
+  for (const rule of Object.keys(rules)) {
+    if (!Object.hasOwn(DEFAULT_RULE_SEVERITIES, rule)) {
+      throw new TypeError(`Unknown rule ${JSON.stringify(rule)} in ${path}.`);
+    }
+  }
+}
+
+/**
+ * Merge per-rule overrides over {@link DEFAULT_RULE_SEVERITIES}.
+ *
+ * @throws If an override names an unknown rule.
  */
 export function resolveRuleSeverities(
-  overrides?: Partial<Record<RuleId, RuleSeverity | boolean>>,
+  overrides?: Partial<Record<RuleId, RuleSeverity>>,
 ): RuleSeverities {
-  const resolved = { ...DEFAULT_RULE_SEVERITIES };
-  if (!overrides) return resolved;
-  for (const [rule, value] of Object.entries(overrides) as [RuleId, RuleSeverity | boolean][]) {
-    if (value === undefined) continue;
-    if (typeof value === "boolean") resolved[rule] = value ? DEFAULT_RULE_SEVERITIES[rule] : "off";
-    else resolved[rule] = value;
+  const resolved: RuleSeverities & Record<string, RuleSeverity | undefined> = {
+    ...DEFAULT_RULE_SEVERITIES,
+  };
+  const explicitRules = new Set<string>();
+  if (!overrides) {
+    explicitRuleSeverities.set(resolved, explicitRules);
+    return resolved;
   }
+  validateRuleNames(overrides, "rules");
+  for (const [rule, value] of Object.entries(overrides)) {
+    if (value === undefined) continue;
+    if (value !== "off" && value !== "warn" && value !== "error") {
+      throw new TypeError(
+        `Invalid severity for rule ${JSON.stringify(rule)}: ${JSON.stringify(value)}.`,
+      );
+    }
+    explicitRules.add(rule);
+    resolved[rule] = value;
+  }
+  explicitRuleSeverities.set(resolved, explicitRules);
   return resolved;
 }
 
@@ -185,6 +219,8 @@ export interface Diagnostic {
   message: string;
   /** The record it concerns, when applicable. */
   record?: string;
+  /** Canonical authored tag scope for generic tag-aware rules. */
+  tag?: string;
   /** The source span, when known (author-side comes from the index; usage-side from the usage). */
   span?: SourceSpan;
   /** Severity (defaults to `warning`). */
@@ -203,7 +239,14 @@ export interface Diagnostic {
 }
 
 /** What kind of thing a completion inserts. */
-export type CompletionKind = "component" | "modifier" | "part" | "property" | "function" | "state";
+export type CompletionKind =
+  | "component"
+  | "modifier"
+  | "part"
+  | "property"
+  | "function"
+  | "state"
+  | "stage";
 
 /** One completion item. */
 export interface Completion {
@@ -283,10 +326,11 @@ export type HoverSectionOrder = readonly HoverSectionKey[];
 /** Options that tune usage checks. */
 export interface UsageOptions {
   /**
-   * When set, a `var(--name)` whose name starts with this prefix but isn't a declared custom property
-   * is flagged as unknown. Off by default, since consumed properties are often external tokens.
+   * The project's own custom-property namespaces, from `ruleOptions.propertyNamespaces`. A
+   * `var(--name)` in one of them that isn't a declared custom property is flagged as unknown.
+   * Properties outside them, such as external tokens, are never flagged.
    */
-  propertyPrefix?: string;
+  propertyNamespaces?: readonly string[];
 }
 
 /**
@@ -305,10 +349,10 @@ export interface NamingRules {
 
 /** The built-in name-case patterns, tested against a class name without its leading dot. */
 export const NAME_CASE_PRESETS: Record<string, RegExp> = {
-  pascalCase: arkRegex.as(`^${ALPHA_UPPER_SOURCE}${ALPHANUMERIC_SOURCE}*$`, "u"),
-  camelCase: arkRegex.as(`^${ALPHA_LOWER_SOURCE}${ALPHANUMERIC_SOURCE}*$`, "u"),
+  pascalCase: /^[A-Z][0-9A-Za-z]*$/u,
+  camelCase: /^[a-z][0-9A-Za-z]*$/u,
   // Lowercase letters, digits, and hyphens — the common CSS/kebab class shape.
-  lowercase: arkRegex.as(`^${ALPHA_LOWER_SOURCE}(?:${ALPHA_LOWER_SOURCE}|[0-9-])*$`, "u"),
+  lowercase: /^[a-z][a-z0-9-]*$/u,
 };
 
 /** A {@link NamingRules} compiled to regexes (custom patterns compiled from their source). */
@@ -321,14 +365,9 @@ export interface ResolvedNaming {
 
 /** Compile one {@link NameCase} to a regex: a preset, else the string as a custom pattern. */
 function compileNameCase(spec: NameCase | undefined): RegExp | undefined {
-  if (!spec) return undefined;
-  if (spec in NAME_CASE_PRESETS) return NAME_CASE_PRESETS[spec];
-  try {
-    // Custom user pattern. Tested only against short class names; still the user's own config.
-    return arkRegex.as(spec, "u");
-  } catch {
-    return undefined; // an invalid pattern disables the check rather than throwing
-  }
+  if (spec === undefined || spec === "") return undefined;
+  if (Object.hasOwn(NAME_CASE_PRESETS, spec)) return NAME_CASE_PRESETS[spec];
+  return new RegExp(spec, "u");
 }
 
 /** Compile {@link NamingRules} to regexes once, for the record/part name-case checks. */

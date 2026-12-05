@@ -26,27 +26,31 @@
  *
  * @module
  */
-import type { Regex } from "arkregex";
-import { regex as arkRegex } from "arkregex";
 import {
-  ALPHANUMERIC_EXTENDED_SOURCE,
+  CSS_CLASS_REFERENCE,
+  CSSDOC_SHORTHAND_REFERENCE,
+  CSSDOC_STRUCTURE_RECORD_KIND,
+  CSSDOC_STRUCTURE_SLOT_FULL,
+  CSSDOC_TYPED_REFERENCE,
   AT_CHAR,
-  CSSDOC_SHORTHAND_STRUCTURE_REFERENCE_SOURCE,
-  CSSDOC_STRUCTURE_SLOT_SOURCE,
-  CSSDOC_TYPED_STRUCTURE_REFERENCE_SOURCE,
   DOT_CHAR,
-  DOT_SOURCE,
   POUND_CHAR,
-  QUOTE_DOUBLE_CHAR,
-  STRUCTURE_RECORD_KIND_SOURCE,
 } from "@cssdoc/regex";
+
 import { cardinalityIsDashed, cardinalityToken } from "./cardinality.ts";
 import type { StructureNode } from "./model.ts";
 
+/** Reuses the shared typed record-reference pattern. */
+const TYPED: typeof CSSDOC_TYPED_REFERENCE = CSSDOC_TYPED_REFERENCE;
+/** Reuses the shared shorthand record-reference pattern. */
+const SHORTHAND: typeof CSSDOC_SHORTHAND_REFERENCE = CSSDOC_SHORTHAND_REFERENCE;
+/** Reuses the shared structure-reference kind pattern. */
+const STRUCTURE_REF_KIND: RegExp = CSSDOC_STRUCTURE_RECORD_KIND;
+/** Reuses the shared full slot-selector pattern. */
+const SLOT_NODE: typeof CSSDOC_STRUCTURE_SLOT_FULL = CSSDOC_STRUCTURE_SLOT_FULL;
+
 /** Resolve a bare class name (no leading dot) to the sibling component it is the base class of. */
-export type ResolveStructureComponent = (
-  className: string,
-) => { name: string; href?: string } | undefined;
+type ResolveStructureComponent = (className: string) => { name: string; href?: string } | undefined;
 
 /** Options for {@link toMermaid}. */
 export interface MermaidOptions {
@@ -65,6 +69,7 @@ export interface MermaidOptions {
   resolveComponent?: ResolveStructureComponent;
 }
 
+/** Lists the Mermaid classes used for roots, parts, slots, and components. */
 type NodeClass = "cssdoc-root" | "cssdoc-part" | "cssdoc-slot" | "cssdoc-component";
 
 /** The child edge for a cardinality (dashed for `:optional`; a solid, count-labelled arrow otherwise). */
@@ -92,34 +97,54 @@ const CLASS_DEFS = [
 
 /** Every bare class in a selector, e.g. a comma-separated alternation list `.a, .b` → `["a", "b"]`. */
 const allClasses = (selector: string): string[] => {
-  const CLASS: Regex = arkRegex.as(`${DOT_SOURCE}(${ALPHANUMERIC_EXTENDED_SOURCE}+)`, "gu");
+  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
+  const CLASS = new RegExp(CSS_CLASS_REFERENCE, "gu") as typeof CSS_CLASS_REFERENCE;
+  /* oxlint-enable typescript/no-unsafe-type-assertion */
   return [...selector.matchAll(CLASS)].map((m) => m[1]);
 };
 
-const parseStructureRecordRef = (
+/**
+ * Parse the typed or shorthand record reference stored in a structure selector.
+ *
+ * @param selector - Structure node selector.
+ * @returns Its record identity and optional profile, or undefined for a non-record selector.
+ */
+export const parseStructureRecordRef = (
   selector: string,
-): { kind?: string; name: string; profile?: string; private?: boolean } | undefined => {
+):
+  | {
+      /** Explicit record kind, with `name` normalized to `component`. */
+      kind?: string;
+      /** Referenced record name, including any dotted member path. */
+      name: string;
+      /** Authored profile or cardinality suffix. */
+      profile?: string;
+      /** Whether the reference is restricted to its parent. */
+      private?: boolean;
+    }
+  | undefined => {
   if (!selector.startsWith(AT_CHAR)) return undefined;
   const raw = selector.slice(1).trim();
   if (!raw) return undefined;
 
-  const TYPED: Regex = arkRegex.as(`^${CSSDOC_TYPED_STRUCTURE_REFERENCE_SOURCE}$`, "u");
-  const typed = raw.match(TYPED);
-  if (typed) {
+  const typed = TYPED.exec(raw);
+  if (typed?.groups.kind && typed.groups.identifier) {
     return {
-      kind: typed[1] === "name" ? "component" : typed[1],
-      name: typed[2],
-      profile: typed[3],
-      private: Boolean(typed[4]),
+      kind: typed.groups.kind === "name" ? "component" : typed.groups.kind,
+      name: typed.groups.identifier,
+      profile: typed.groups.profile,
+      private: Boolean(typed.groups.restricted),
     };
   }
 
-  const SHORTHAND: Regex = arkRegex.as(`^${CSSDOC_SHORTHAND_STRUCTURE_REFERENCE_SOURCE}$`, "u");
-  const STRUCTURE_REF_KIND: Regex = arkRegex.as(`^${STRUCTURE_RECORD_KIND_SOURCE}$`, "u");
-  const shorthand = raw.match(SHORTHAND);
-  if (!shorthand) return undefined;
-  if (STRUCTURE_REF_KIND.exec(shorthand[1]) !== null) return undefined;
-  return { name: shorthand[1], profile: shorthand[2], private: Boolean(shorthand[3]) };
+  const shorthand = SHORTHAND.exec(raw);
+  if (!shorthand?.groups.identifier) return undefined;
+  if (STRUCTURE_REF_KIND.test(shorthand.groups.identifier)) return undefined;
+  return {
+    name: shorthand.groups.identifier,
+    profile: shorthand.groups.profile,
+    private: Boolean(shorthand.groups.restricted),
+  };
 };
 
 /** Strip a leading `.` or `#` so a co-located selector can be passed to a component resolver. */
@@ -128,10 +153,11 @@ const colocNormalize = (sel: string): string =>
 
 /** Escape a label for a quoted Mermaid node body. */
 const esc = (text: string): string => {
-  const QUOTE: Regex = arkRegex.as(QUOTE_DOUBLE_CHAR, "gu");
-  return text.replace(QUOTE, "&quot;");
+  const QUOTE: RegExp = /"/gu;
+  return text.replaceAll(QUOTE, "&quot;");
 };
 
+/** Stores a structure node's Mermaid class, label, and optional link. */
 interface Classified {
   klass: NodeClass;
   label: string;
@@ -139,48 +165,76 @@ interface Classified {
   href?: string;
 }
 
-/** Classify one node: slot → root → sibling component → plain part. */
-function classify(node: StructureNode, isRoot: boolean, options: MermaidOptions): Classified {
-  const SLOT_NODE: Regex = arkRegex.as(`^${CSSDOC_STRUCTURE_SLOT_SOURCE}$`, "u");
-  const slot = node.selector.match(SLOT_NODE);
-  if (slot) return { klass: "cssdoc-slot", label: slot[1] ? `‹content: ${slot[1]}›` : "‹content›" };
-  if (isRoot) {
-    // A root has no incoming edge to carry its cardinality (an optional-ancestor wrapper), so it rides
-    // the label instead — matching the text tree.
-    const card = node.cardinality ? ` (${cardinalityToken(node.cardinality)})` : "";
-    const colocSuffix = node.colocated
-      ? ` + ${options.resolveComponent?.(colocNormalize(node.colocated))?.name ?? node.colocated}`
-      : "";
-    return { klass: "cssdoc-root", label: `${node.selector}${colocSuffix}${card}` };
-  }
+/** Classifies resolved sibling classes as linked component nodes. */
+function resolvedClasses(node: StructureNode, options: MermaidOptions): Classified | undefined {
+  const primary = allClasses(node.selector).filter((c) => c !== options.self);
+  const resolved = primary
+    .map((c) => options.resolveComponent?.(c))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+  if (resolved.length === 0) return undefined;
+  return {
+    klass: "cssdoc-component",
+    label: resolved.map((c) => c.name).join(" | "),
+    href: resolved.length === 1 ? resolved[0].href : undefined,
+  };
+}
+
+/** Builds the label for a structure tree's root node. */
+function classifyRoot(node: StructureNode, options: MermaidOptions): Classified {
+  const card = node.cardinality ? ` (${cardinalityToken(node.cardinality)})` : "";
+  const colocSuffix = node.colocated
+    ? ` + ${options.resolveComponent?.(colocNormalize(node.colocated))?.name ?? node.colocated}`
+    : "";
+  return { klass: "cssdoc-root", label: `${node.selector}${colocSuffix}${card}` };
+}
+
+/** Recognizes and labels a slot selector as a slot node. */
+function classifySlot(node: StructureNode): Classified | undefined {
+  const slot = SLOT_NODE.exec(node.selector);
+  if (!slot) return undefined;
+  const { name } = slot.groups;
+  return { klass: "cssdoc-slot", label: name ? `‹content: ${name}›` : "‹content›" };
+}
+
+/** Resolves a component record reference for Mermaid display. */
+function classifyComponentReference(
+  node: StructureNode,
+  options: MermaidOptions,
+): Classified | undefined {
   const ref = parseStructureRecordRef(node.selector);
-  if (ref && (!ref.kind || ref.kind === "component")) {
-    const component = options.resolveComponent?.(ref.name);
-    const base = component?.name ?? ref.name;
-    const label = ref.profile ? `${base}:${ref.profile}` : base;
-    return { klass: "cssdoc-component", label, href: component?.href };
-  }
+  if (!ref || (ref.kind && ref.kind !== "component")) return undefined;
+  const component = options.resolveComponent?.(ref.name);
+  const base = component?.name ?? ref.name;
+  const label = ref.profile ? `${base}:${ref.profile}` : base;
+  return { klass: "cssdoc-component", label, href: component?.href };
+}
+
+/** Classifies a co-located component selector and its optional link. */
+function classifyColocated(node: StructureNode, options: MermaidOptions): Classified | undefined {
   if (node.colocated) {
     const component = options.resolveComponent?.(colocNormalize(node.colocated));
     const label = `${node.selector} + ${component?.name ?? node.colocated}`;
     return { klass: "cssdoc-component", label, href: component?.href };
   }
-  const primary = allClasses(node.selector).filter((c) => c !== options.self);
-  if (primary.length) {
-    const resolved = primary
-      .map((c) => options.resolveComponent?.(c))
-      .filter((c): c is NonNullable<typeof c> => Boolean(c));
-    // A comma-separated alternation list (`.a, .b`) joins every resolved sibling with ` | `; the click
-    // link only makes sense when exactly one component resolved (an ambiguous target links to none).
-    if (resolved.length) {
-      return {
-        klass: "cssdoc-component",
-        label: resolved.map((c) => c.name).join(" | "),
-        href: resolved.length === 1 ? resolved[0].href : undefined,
-      };
-    }
-  }
-  return { klass: "cssdoc-part", label: node.selector };
+  return undefined;
+}
+
+/** Selects component or part classification for a non-root node. */
+function classifyNonRoot(node: StructureNode, options: MermaidOptions): Classified {
+  return (
+    classifyComponentReference(node, options) ??
+    classifyColocated(node, options) ??
+    resolvedClasses(node, options) ?? { klass: "cssdoc-part", label: node.selector }
+  );
+}
+
+/** Classify one node: slot → root → sibling component → plain part. */
+function classify(node: StructureNode, isRoot: boolean, options: MermaidOptions): Classified {
+  const slot = classifySlot(node);
+  if (slot) return slot;
+  // A root has no incoming edge to carry its cardinality, so it rides the label instead.
+  const classified = isRoot ? classifyRoot(node, options) : classifyNonRoot(node, options);
+  return node.name ? { ...classified, label: `${node.name} (${classified.label})` } : classified;
 }
 
 /**
@@ -206,15 +260,8 @@ function classify(node: StructureNode, isRoot: boolean, options: MermaidOptions)
  * ```
  */
 export function toMermaid(roots: StructureNode[], options: MermaidOptions = {}): string {
-  if (!roots.length) return "";
-  const { nodes, edges, links } = renderTrees([{ roots }], options);
-  return [
-    `flowchart ${options.direction ?? "TD"}`,
-    ...nodes,
-    ...edges,
-    ...links,
-    ...CLASS_DEFS.map((d) => `  ${d}`),
-  ].join("\n");
+  if (roots.length === 0) return "";
+  return renderFlowchart(renderTrees([{ roots }], options), options);
 }
 
 /**
@@ -228,14 +275,21 @@ export function toMermaid(roots: StructureNode[], options: MermaidOptions = {}):
  * @returns Mermaid source, or an empty string when there are no variants with nodes.
  */
 export function toMermaidVariants(
-  variants: readonly { name?: string; nodes: StructureNode[] }[],
+  variants: ReadonlyArray<{ name?: string; nodes: StructureNode[] }>,
   options: MermaidOptions = {},
 ): string {
   const groups = variants
     .filter((v) => v.nodes.length)
     .map((v, i) => ({ roots: v.nodes, label: v.name ?? `Variant ${i + 1}` }));
-  if (!groups.length) return "";
-  const { nodes, edges, links } = renderTrees(groups, options);
+  if (groups.length === 0) return "";
+  return renderFlowchart(renderTrees(groups, options), options);
+}
+
+/** Assembles a flowchart from the shared node rendering. */
+function renderFlowchart(
+  { nodes, edges, links }: Pick<MermaidRenderState, "nodes" | "edges" | "links">,
+  options: MermaidOptions,
+): string {
   return [
     `flowchart ${options.direction ?? "TD"}`,
     ...nodes,
@@ -246,61 +300,103 @@ export function toMermaidVariants(
 }
 
 /** Shared node/edge/link rendering for {@link toMermaid} and {@link toMermaidVariants}. */
+interface MermaidRenderState {
+  nodes: string[];
+  edges: string[];
+  links: string[];
+  counter: number;
+}
+
+/** Allocates a stable identifier for a node or subgraph. */
+function nextMermaidId(state: MermaidRenderState, kind: "node" | "subgraph"): string {
+  return `${kind === "node" ? "n" : "sg"}${state.counter++}`;
+}
+
+/** Renders a scope boundary as a labeled subgraph containing its children. */
+function renderScopeNode(
+  node: StructureNode,
+  scope: string,
+  state: MermaidRenderState,
+  options: MermaidOptions,
+): string {
+  const id = nextMermaidId(state, "subgraph");
+  state.nodes.push(`  subgraph ${id} ["@scope ${esc(scope)}"]`);
+  for (const child of node.children) renderStructureNode(child, false, state, options);
+  state.nodes.push("  end");
+  return id;
+}
+
+/** Renders nested structure variants inside a choose-one subgraph. */
+function renderVariantNode(
+  variants: NonNullable<StructureNode["variants"]>,
+  state: MermaidRenderState,
+  options: MermaidOptions,
+): string {
+  const id = nextMermaidId(state, "subgraph");
+  state.nodes.push(`  subgraph ${id}`);
+  for (const [index, variant] of variants.entries()) {
+    const variantId = nextMermaidId(state, "subgraph");
+    state.nodes.push(`  subgraph ${variantId} ["${esc(variant.name ?? `Variant ${index + 1}`)}"]`);
+    for (const root of variant.nodes) renderStructureNode(root, true, state, options);
+    state.nodes.push("  end");
+  }
+  state.nodes.push("  end");
+  return id;
+}
+
+/** Renders a classified structure node and its child edges. */
+function renderStructureLeaf(
+  node: StructureNode,
+  isRoot: boolean,
+  state: MermaidRenderState,
+  options: MermaidOptions,
+): string {
+  const id = nextMermaidId(state, "node");
+  const { klass, label, href } = classify(node, isRoot, options);
+  const shown = node.description ? `${label} — ${node.description}` : label;
+  state.nodes.push(`  ${SHAPE[klass](id, esc(shown))}:::${klass}`);
+  if (href) state.links.push(`  click ${id} "${href}"`);
+  for (const child of node.children) {
+    const childId = renderStructureNode(child, false, state, options);
+    state.edges.push(`  ${id} ${edgeFor(child.cardinality)} ${childId}`);
+  }
+  return id;
+}
+
+/** Dispatches structure nodes to scope, variant, or leaf rendering. */
+function renderStructureNode(
+  node: StructureNode,
+  isRoot: boolean,
+  state: MermaidRenderState,
+  options: MermaidOptions,
+): string {
+  if (node.scope !== undefined) return renderScopeNode(node, node.scope, state, options);
+  if (node.variants !== undefined) return renderVariantNode(node.variants, state, options);
+  return renderStructureLeaf(node, isRoot, state, options);
+}
+
+/** Renders an unlabeled root group or a labeled variant subgraph. */
+function renderTreeGroup(
+  group: { roots: StructureNode[]; label?: string },
+  state: MermaidRenderState,
+  options: MermaidOptions,
+): void {
+  if (group.label === undefined) {
+    for (const root of group.roots) renderStructureNode(root, true, state, options);
+    return;
+  }
+  const id = nextMermaidId(state, "subgraph");
+  state.nodes.push(`  subgraph ${id} ["${esc(group.label)}"]`);
+  for (const root of group.roots) renderStructureNode(root, true, state, options);
+  state.nodes.push("  end");
+}
+
+/** Renders multiple structure groups into shared node, edge, and link arrays. */
 function renderTrees(
-  groups: readonly { roots: StructureNode[]; label?: string }[],
+  groups: ReadonlyArray<{ roots: StructureNode[]; label?: string }>,
   options: MermaidOptions,
 ): { nodes: string[]; edges: string[]; links: string[] } {
-  const nodes: string[] = [];
-  const edges: string[] = [];
-  const links: string[] = [];
-  let counter = 0;
-
-  const walk = (node: StructureNode, isRoot: boolean): string => {
-    // @scope boundary nodes render as a labelled subgraph around their children.
-    if (node.scope !== undefined) {
-      const id = `sg${counter++}`;
-      nodes.push(`  subgraph ${id} ["@scope ${esc(node.scope)}"]`);
-      for (const child of node.children) walk(child, false);
-      nodes.push("  end");
-      return id;
-    }
-    // A nested `@variant` group: this position is filled by exactly one alternative — render an
-    // unlabelled subgraph boundary containing one labelled subgraph per alternative.
-    if (node.variants !== undefined) {
-      const id = `sg${counter++}`;
-      nodes.push(`  subgraph ${id}`);
-      for (const [i, variant] of node.variants.entries()) {
-        const variantId = `sg${counter++}`;
-        nodes.push(`  subgraph ${variantId} ["${esc(variant.name ?? `Variant ${i + 1}`)}"]`);
-        for (const root of variant.nodes) walk(root, true);
-        nodes.push("  end");
-      }
-      nodes.push("  end");
-      return id;
-    }
-    const id = `n${counter++}`;
-    const { klass, label, href } = classify(node, isRoot, options);
-    // A node's authored prose (`@wrapper`) rides its label, matching the text tree.
-    const shown = node.description ? `${label} — ${node.description}` : label;
-    nodes.push(`  ${SHAPE[klass](id, esc(shown))}:::${klass}`);
-    if (href) links.push(`  click ${id} "${href}"`);
-    for (const child of node.children) {
-      const childId = walk(child, false);
-      edges.push(`  ${id} ${edgeFor(child.cardinality)} ${childId}`);
-    }
-    return id;
-  };
-
-  for (const group of groups) {
-    if (group.label !== undefined) {
-      const id = `sg${counter++}`;
-      nodes.push(`  subgraph ${id} ["${esc(group.label)}"]`);
-      for (const root of group.roots) walk(root, true);
-      nodes.push("  end");
-    } else {
-      for (const root of group.roots) walk(root, true);
-    }
-  }
-
-  return { nodes, edges, links };
+  const state: MermaidRenderState = { nodes: [], edges: [], links: [], counter: 0 };
+  for (const group of groups) renderTreeGroup(group, state, options);
+  return { nodes: state.nodes, edges: state.edges, links: state.links };
 }

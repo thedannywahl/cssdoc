@@ -1,4 +1,5 @@
 import { expect, test } from "vite-plus/test";
+
 import {
   CSSDOC_TAG_NAMES,
   CSSDOC_TAGS,
@@ -15,7 +16,7 @@ test("every tag has a name and a kind", () => {
 
 test("every tag has a one-line description for editor completions", () => {
   for (const tag of CSSDOC_TAGS) {
-    expect(tag.description, `${tag.name} has no description`).toBeTruthy();
+    expect(tag.description?.length ?? 0, `${tag.name} has no description`).toBeGreaterThan(0);
   }
 });
 
@@ -33,47 +34,87 @@ test("the removed record tag is absent from the standard vocabulary", () => {
   expect(CSSDOC_TAG_NAMES).not.toContain("layout");
 });
 
+test("the removed inline example-label tag is absent from the standard vocabulary", () => {
+  expect(CSSDOC_TAG_NAMES).not.toContain("label");
+  expect(CSSDOC_TAG_NAMES).not.toContain("inheritDoc");
+});
+
 test("every alias points at a real canonical tag of the same kind", () => {
   for (const tag of CSSDOC_TAGS) {
     if (!tag.aliasFor) continue;
     const target = CSSDOC_TAGS.find((t) => t.name === tag.aliasFor);
+
     expect(target, `${tag.name} aliases missing ${tag.aliasFor}`).toBeDefined();
     expect(target?.kind).toBe(tag.kind);
   }
 });
 
 test("exposes the groups grammars need", () => {
-  expect(cssdocTagNamesByKind("inline")).toEqual(["link", "inheritDoc", "label"]);
+  expect(cssdocTagNamesByKind("inline")).toEqual([
+    "link",
+    "private",
+    "as",
+    "interaction",
+    "alias",
+    "replacement",
+    "restricted",
+    "syntax",
+    "initial",
+    "inherits",
+    "profile",
+    "for",
+  ]);
   expect(cssdocTagNamesByArgument("modifier-name")).toEqual(["modifier"]);
   expect(cssdocTagNamesByArgument("part-name")).toEqual(["part", "csspart", "wrapper", "slot"]);
-  expect(cssdocTagNamesByArgument("custom-property")).toEqual([
-    "cssproperty",
-    "property",
-    "tokens",
-  ]);
+  expect(cssdocTagNamesByArgument("custom-property")).toEqual(["property"]);
+  expect(cssdocTagNamesByArgument("custom-property-list")).toEqual(["token"]);
 });
 
 test("the new hoisted tags are registered with the expected kinds", () => {
   const byName = (name: string) => CSSDOC_TAGS.find((t) => t.name === name);
-  expect(byName("annotations")).toMatchObject({ kind: "block" });
+
+  expect(byName("annotations")).toBeUndefined();
+  expect(byName("annotation")).toMatchObject({ kind: "block", allowMultiple: true });
   expect(byName("ref")).toMatchObject({ kind: "block", allowMultiple: true });
   expect(byName("readonly")).toMatchObject({ kind: "block" });
   expect(byName("preventExtensions")).toMatchObject({ kind: "block" });
-  expect(byName("noextend")).toMatchObject({ kind: "block", aliasFor: "preventExtensions" });
+  expect(byName("noextend")).toBeUndefined();
   expect(byName("sealed")).toMatchObject({ kind: "block" });
   expect(byName("frozen")).toMatchObject({ kind: "block" });
-  expect(byName("tokens")).toMatchObject({
+  expect(byName("token")).toMatchObject({
     kind: "block",
     allowMultiple: true,
-    argument: "custom-property",
+    argument: "custom-property-list",
   });
-  expect(byName("usage")).toMatchObject({ kind: "block" });
-  expect(byName("compat")).toMatchObject({ kind: "block", allowMultiple: true });
+  expect(byName("tokens")).toBeUndefined();
+  expect(byName("usage")).toBeUndefined();
+  expect(byName("compat")).toBeUndefined();
   expect(byName("related")).toMatchObject({ kind: "block", allowMultiple: true });
   expect(byName("stage")).toMatchObject({ kind: "block" });
-  expect(byName("visibility")).toMatchObject({ kind: "block" });
+  expect(byName("visibility")).toBeUndefined();
+  expect(byName("defaultValue")).toBeUndefined();
+  expect(byName("privateRemarks")).toBeUndefined();
   expect(byName("rule")).toBeUndefined();
+
   for (const name of ["alpha", "beta", "experimental", "internal", "public", "stable"]) {
     expect(byName(name)).toBeUndefined();
   }
+});
+
+test("metadata-only inline tags are marked as header-scoped", () => {
+  const headerOnly = CSSDOC_TAGS.filter(({ headerOnly: isHeaderOnly }) => isHeaderOnly);
+
+  expect(headerOnly.map(({ name }) => name)).toEqual([
+    "as",
+    "interaction",
+    "alias",
+    "replacement",
+    "restricted",
+    "syntax",
+    "initial",
+    "inherits",
+    "profile",
+    "for",
+  ]);
+  expect(headerOnly.every(({ kind }) => kind === "inline")).toBe(true);
 });

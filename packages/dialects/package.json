@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/dialects",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "Resolve a PostCSS parser for a stylesheet dialect (SCSS, Sass, Less) to document non-CSS sources with cssdoc.",
   "keywords": [
     "css",
@@ -18,9 +18,11 @@
     "directory": "packages/dialects"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
@@ -44,5 +46,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

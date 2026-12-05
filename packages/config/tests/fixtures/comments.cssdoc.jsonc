@@ -1,6 +1,7 @@
 {
   // A JSON-with-comments config. Comments and the trailing comma below must parse cleanly.
   "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "configVersion": 1,
   "modifierConvention": "rscss", // rscss uses .base.-prop-value
   "rules": {
     "unknown-modifier": "off",

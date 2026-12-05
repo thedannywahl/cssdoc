@@ -1,1 +1,4 @@
-vp staged
+vp staged || exit $?
+if [ "${CSSDOC_FALLOW_STAGED:-0}" = "1" ]; then
+  vp run fallow:staged
+fi

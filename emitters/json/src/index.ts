@@ -6,55 +6,89 @@
  * @module \@cssdoc/json
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { type CssDocConfiguration, type CssDocEntry, parseCssDocs } from "@cssdoc/core";
-import { type CssDialect, resolveParser } from "@cssdoc/dialects";
-import { parseCssDocsFromSource } from "@cssdoc/embedded";
+import { dirname, join } from "node:path";
+
+import {
+  CSSDOC_MODEL_SCHEMA_VERSION,
+  type CssDocConfiguration,
+  type CssDocEntry,
+  resolveEntryDestination,
+} from "@cssdoc/core";
+import { type ModelInput, resolveProjectModelInput } from "@cssdoc/embedded";
+import {
+  entriesForProject,
+  projectPublicSnapshot,
+  type PublicProseContext,
+  type ReferenceLookup,
+  type ResolvedProject,
+} from "@cssdoc/index";
+import {
+  preflightOutputDestinations,
+  readGeneratedPages,
+  writeGeneratedPages,
+} from "@cssdoc/index/output";
+
 import { cssDocSchema } from "./schema.ts";
 
 export { cssDocEntrySchema, cssDocSchema } from "./schema.ts";
 
-/** Either a CSS source or an already-parsed model. */
-export interface ModelInput {
-  /** CSS source (one string or several concatenated) to parse. */
-  css?: string | string[];
-  /** An already-parsed model (takes precedence over `css`). */
-  entries?: CssDocEntry[];
-  /** The tag configuration to parse `css` with. */
+export type { ModelInput } from "@cssdoc/embedded";
+
+/** Tracks generated JSON pages for safe output cleanup. */
+const PAGE_MANIFEST = ".cssdoc-json-pages.json";
+
+/** Privacy options for JSON output. */
+export interface JsonProjectionOptions {
+  /** Include internal records. */
+  includeInternal?: boolean;
+  /** Include private authoring content without projecting links. */
+  includePrivate?: boolean;
+  /**
+   * Provide a lookup for each prose field's original source. Without one, the supplied entries
+   * form the complete workspace snapshot.
+   */
+  lookupFor?: (context: PublicProseContext) => ReferenceLookup;
+  /** Active inline-tag vocabulary. */
   configuration?: CssDocConfiguration;
-  /** The host language `css` is written in. Non-`css` values extract embedded CSS first. Default `css`. */
-  lang?: "css" | "js" | "html" | "markdown";
-  /** The stylesheet dialect of `css` (`scss`/`less` pick a dialect parser). Default `css`. */
-  dialect?: CssDialect;
 }
 
-function resolveEntries(input: ModelInput): CssDocEntry[] {
-  if (input.entries) return input.entries;
-  const css = Array.isArray(input.css) ? input.css.join("\n") : (input.css ?? "");
-  const parse = input.dialect && input.dialect !== "css" ? resolveParser(input.dialect) : undefined;
-  return input.lang && input.lang !== "css"
-    ? parseCssDocsFromSource(css, { host: input.lang, configuration: input.configuration, parse })
-    : parseCssDocs(css, { configuration: input.configuration, parse });
+/** Filters or projects records according to the requested public/private output policy. */
+function projectEntries(
+  input: readonly CssDocEntry[] | ResolvedProject,
+  options: JsonProjectionOptions,
+): CssDocEntry[] {
+  const project = "workspace" in input ? input : undefined;
+  if (project && (options.lookupFor !== undefined || options.configuration !== undefined)) {
+    throw new TypeError("Pass either a project or a separate lookup and configuration, not both.");
+  }
+  const entries = "workspace" in input ? entriesForProject(input) : input;
+  return projectPublicSnapshot(entries, {
+    ...options,
+    lookupFor: project?.lookupFor ?? options.lookupFor,
+    configuration: project?.configuration ?? options.configuration,
+  }).filter((entry) => options.includeInternal || entry.visibility !== "internal");
 }
 
 /**
- * Serialize the model to pretty JSON, preserving input order and omitting internal records by default.
+ * Serialize the model to pretty JSON, omitting internal records and private content by default.
  *
- * @param entries - Records to serialize.
- * @param options - Whether to include internal records.
- * @returns A JSON array followed by a newline.
+ * @param entries - Records or a resolved project to serialize.
+ * @param options - Whether to include internal records or private content.
+ * @returns A versioned model snapshot followed by a newline.
+ * @throws If the project is incomplete or prose cannot be projected consistently.
  */
 export function renderJson(
-  entries: readonly CssDocEntry[],
-  options: { includeInternal?: boolean } = {},
+  entries: readonly CssDocEntry[] | ResolvedProject,
+  options: JsonProjectionOptions = {},
 ): string {
-  const visibleEntries = options.includeInternal
-    ? entries
-    : entries.filter((entry) => entry.visibility !== "internal");
-  return `${JSON.stringify(visibleEntries, null, 2)}\n`;
+  return `${JSON.stringify(
+    { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries: projectEntries(entries, options) },
+    null,
+    2,
+  )}\n`;
 }
 
-/** A lightweight index row (name, kind, class, summary) for `index.json`. */
+/** A lightweight index row for `index.json`. */
 export interface JsonIndexRow {
   /** Record name. */
   name: string;
@@ -62,20 +96,26 @@ export interface JsonIndexRow {
   kind: string;
   /** Base class selector. */
   className: string;
+  /** POSIX path to the record file relative to `index.json`. */
+  path: string;
   /** Authored summary, when present. */
   summary?: string;
 }
 
 /** Options for {@link writeJson}. */
-export interface WriteJsonOptions extends ModelInput {
+export interface WriteJsonOptions extends Omit<ModelInput, "css">, JsonProjectionOptions {
+  /** One CSS source; omit when passing a project or entries. */
+  css?: string;
+  /** Resolved authoring project from `@cssdoc/config`. */
+  project?: ResolvedProject;
   /** The output directory (created if missing). */
   outDir: string;
-  /** Also write one file per record under `records/`, plus an `index.json` (default `false`). */
+  /** Also write versioned files per record under `records/`, plus an `index.json` (default `false`). */
   perRecord?: boolean;
+  /** Explicit portable output slugs keyed by record reference. */
+  destinations?: Readonly<Record<string, string>>;
   /** Also write the model JSON Schema as `model.schema.json` (default `false`). */
   schema?: boolean;
-  /** Include records marked `@visibility internal`; defaults to false. */
-  includeInternal?: boolean;
 }
 
 /** What {@link writeJson} produced. */
@@ -98,42 +138,88 @@ export interface WriteJsonResult {
  *
  * @param options - Input, output directory, and optional output files.
  * @returns The selected records and paths written.
- * @throws If parsing plain CSS or a filesystem operation fails. Embedded-source parsing returns no
- * records on failure.
+ * @throws If input/project validation, public projection, destination preflight, or CSS parsing fails,
+ * or a filesystem operation fails. Embedded-source parsing failures propagate to the caller.
  */
 export function writeJson(options: WriteJsonOptions): WriteJsonResult {
-  const entries = resolveEntries(options)
-    .filter((entry) => options.includeInternal || entry.visibility !== "internal")
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+  const entries = projectEntries(resolveProjectModelInput(options), options).toSorted((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+  preflightOutputDestinations(
+    options.perRecord ? entries : [],
+    options.outDir,
+    "json",
+    options.destinations,
+    [
+      "model.json",
+      PAGE_MANIFEST,
+      ...(options.perRecord ? ["index.json"] : []),
+      ...(options.schema ? ["model.schema.json"] : []),
+    ],
+    options.perRecord ? "records" : "",
+  );
+  const previous = readGeneratedPages(
+    options.outDir,
+    PAGE_MANIFEST,
+    "json",
+    (path) =>
+      path === "index.json" ||
+      path === "model.schema.json" ||
+      (path.startsWith("records/") && path.endsWith(".json")),
+  );
   mkdirSync(options.outDir, { recursive: true });
 
   const modelPath = join(options.outDir, "model.json");
-  writeFileSync(modelPath, renderJson(entries, { includeInternal: true }));
+  writeFileSync(modelPath, renderJson(entries, { includeInternal: true, includePrivate: true }));
 
   const result: WriteJsonResult = { entries, modelPath, recordPaths: [] };
 
-  if (options.perRecord) {
-    const recordsDir = join(options.outDir, "records");
-    mkdirSync(recordsDir, { recursive: true });
-    for (const entry of entries) {
-      const path = join(recordsDir, `${entry.name}.json`);
-      writeFileSync(path, `${JSON.stringify(entry, null, 2)}\n`);
-      result.recordPaths.push(path);
-    }
-    const index: JsonIndexRow[] = entries.map((e) => ({
-      name: e.name,
-      kind: e.kind,
-      className: e.className,
-      summary: e.summary,
-    }));
-    result.indexPath = join(options.outDir, "index.json");
-    writeFileSync(result.indexPath, `${JSON.stringify(index, null, 2)}\n`);
-  }
+  if (options.perRecord) writeRecordFiles(entries, options, result);
 
   if (options.schema) {
     result.schemaPath = join(options.outDir, "model.schema.json");
     writeFileSync(result.schemaPath, `${JSON.stringify(cssDocSchema, null, 2)}\n`);
   }
 
+  writeGeneratedPages(
+    options.outDir,
+    PAGE_MANIFEST,
+    previous,
+    [
+      ...(options.perRecord
+        ? entries.map(
+            (entry) => `records/${resolveEntryDestination(entry, options.destinations)}.json`,
+          )
+        : []),
+      ...(options.perRecord ? ["index.json"] : []),
+      ...(options.schema ? ["model.schema.json"] : []),
+    ],
+    ["model.json", PAGE_MANIFEST],
+  );
   return result;
+}
+
+/** Writes per-record files and their lightweight index. */
+function writeRecordFiles(
+  entries: readonly CssDocEntry[],
+  options: WriteJsonOptions,
+  result: WriteJsonResult,
+): void {
+  const recordsDir = join(options.outDir, "records");
+  mkdirSync(recordsDir, { recursive: true });
+  for (const entry of entries) {
+    const path = join(recordsDir, `${resolveEntryDestination(entry, options.destinations)}.json`);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, renderJson([entry], { includeInternal: true, includePrivate: true }));
+    result.recordPaths.push(path);
+  }
+  const index: JsonIndexRow[] = entries.map((e) => ({
+    name: e.name,
+    kind: e.kind,
+    className: e.className,
+    path: `records/${resolveEntryDestination(e, options.destinations)}.json`,
+    summary: e.summary,
+  }));
+  result.indexPath = join(options.outDir, "index.json");
+  writeFileSync(result.indexPath, `${JSON.stringify(index, null, 2)}\n`);
 }

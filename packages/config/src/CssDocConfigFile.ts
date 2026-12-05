@@ -7,180 +7,396 @@
  *
  * @module
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from "node:path";
-import { Ajv } from "ajv";
-import { type ParseError, parse as parseJsonc, printParseErrorCode } from "jsonc-parser";
-import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core";
+import { dirname, resolve } from "node:path";
+
+import {
+  CSSDOC_HEADER_METADATA_PARENTS,
+  CssDocConfiguration,
+  CssDocTagDefinition,
+} from "@cssdoc/core";
 import type {
-  CssDocSyntaxKind,
-  CssRecordKind,
-  ExampleFilter,
   InlineCommentMode,
   ModifierConventionInput,
+  ProseSettings,
+  RemarksSettings,
 } from "@cssdoc/core";
-import { cssDocSchema } from "./schema.ts";
 
-/** A per-rule severity override, as spelled in `cssdoc.json`. */
-export type RuleSeverityOverride = "off" | "warn" | "error";
+import {
+  DEFAULT_MEMBERSHIP,
+  NAMING_MERGERS,
+  RENDER_MERGERS,
+  RULE_OPTION_MERGERS,
+  mergeNullableFields,
+  mergeMembership,
+  mergeInheritance,
+  validateRenderDestinations,
+  mergeOverridePolicies,
+} from "./config/merge.ts";
+import {
+  matchesOverride,
+  applyRuleSeverities,
+  applyTagRuleSeverities,
+  supersedeTagSeverities,
+  resolveSources,
+} from "./config/overrides.ts";
+import { readConfig } from "./config/reader.ts";
+import type {
+  RuleSeverityOverride,
+  MembershipConfig,
+  InheritancePolicy,
+  InheritanceConfig,
+  AuthoredRuleSeverities,
+  AuthoredRuleSeveritiesByTag,
+  ResolvedRuleOverrideBlock,
+  NamingOverride,
+  AuthoredNamingOverride,
+  RenderConfig,
+  AuthoredRenderConfig,
+  RuleOptionsConfig,
+  AuthoredRuleOptionsConfig,
+  ProviderRef,
+  AuthoredStages,
+  AuthoredParserSettings,
+  RawConfig,
+} from "./config/types.ts";
+import {
+  isErrorInstance,
+  readStages,
+  validatedRuleOptions,
+  validatedTagRuleSeverities,
+  validateNamingSettings,
+  validateTagSupport,
+} from "./config/validation.ts";
+import { CSSDOC_CONFIG_FILENAME, findConfigFile } from "./discovery.ts";
 
-/** A per-glob rule override block, as spelled in `cssdoc.json`. */
-export interface RuleOverrideBlock {
-  /** File globs matched relative to the config file. */
-  files: string | readonly string[];
-  /** Per-rule severities applied to matching files. */
-  rules: Record<string, RuleSeverityOverride>;
+export { validateRawConfigSchema } from "./config/validator.ts";
+export type {
+  MembershipConfig,
+  InheritancePolicy,
+  InheritanceConfig,
+  RuleOverrideBlock,
+  ResolvedRuleOverrideBlock,
+  RuleOptionsConfig,
+  SinceFormatPattern,
+  SinceFormat,
+  ProviderRef,
+} from "./config/types.ts";
+
+export { CSSDOC_CONFIG_FILENAME, CSSDOC_CONFIG_FILENAMES, findConfigFile } from "./discovery.ts";
+
+/** Builds the effective tag vocabulary used to validate tag-keyed configuration. */
+function effectiveTagConfiguration(
+  extendsFiles: readonly CssDocConfigFile[],
+  definitions: readonly CssDocTagDefinition[],
+): CssDocConfiguration {
+  const configuration = new CssDocConfiguration();
+  applyParserLayers(configuration, configLayers(extendsFiles));
+  configuration.addTagDefinitions(definitions, true);
+  return configuration;
 }
 
-/** A loaded per-glob rule override block, with globs normalized to this file's directory. */
-export interface ResolvedRuleOverrideBlock {
-  /** File globs normalized to an array. */
-  files: readonly string[];
-  /** Per-rule severities applied to matching files. */
-  rules: Readonly<Record<string, RuleSeverityOverride>>;
-  /** Directory against which the globs are resolved. */
-  basePath: string;
-}
-
-/** The `naming` block: a name case (preset or custom regex) per class kind, as spelled in `cssdoc.json`. */
-export interface NamingOverride {
-  component?: string;
-  part?: string;
-}
-
-/**
- * The `render` block: markdown render options for the CSS API pages, as spelled in `cssdoc.json`.
- * `sectionOrder` items are the emitter's section keys (typed loosely here to keep `@cssdoc/config`
- * independent of `@cssdoc/markdown`; the emitter validates/uses them).
- */
-export interface RenderConfig {
-  exampleFilters?: Partial<Record<"markdown" | "html" | "hover", ExampleFilter | null>>;
-  /** Include records marked `@visibility internal` in public-facing Markdown output. */
-  includeInternal?: boolean;
-  sectionOrder?: readonly string[];
-  headingPrefix?: string;
-  baseHref?: string;
-  /** Which Structure representation(s) to emit: `"text"`, `"diagram"`, or `"both"` (default). */
-  structureView?: "text" | "diagram" | "both";
-  /**
-   * How alternative DOM shapes (from top-level `@variant` blocks in `@structure`) render, when present:
-   * `"diagram"` (default) emits one combined flowchart with a labelled subgraph per variant;
-   * `"sections"` emits a `### Variant: <name>` subsection per variant.
-   */
-  structureVariantView?: "diagram" | "sections";
-  /**
-   * Explicit sidebar/index group order for the CSS API pages. Listed group labels come first, in this
-   * order; unlisted groups follow the default order (record kinds, then custom `@group` groups). The
-   * emitter validates/uses these.
-   */
-  groups?: readonly string[];
-}
-
-/** Policy options for rule behavior families (`ruleOptions` in cssdoc.json). */
-export interface RuleOptionsConfig {
-  /** Policy for reset-like values in decorator checks. */
-  values?: {
-    /** Allow `inherit` where reset-like values are otherwise disallowed; defaults to `false`. */
-    allowInherit?: boolean;
-  };
-  /** Sealed-rule behavior. */
-  sealed?: {
-    /** Sealed-rule policy; defaults to `strict`. */
-    mode?: "strict" | "compat";
-  };
-}
-
-/**
- * An upstream cssdoc provider this config consumes. `path` points at the provider's published model
- * (`model.json`, the JSON emitter's output) or a source stylesheet (`.css`/`.scss`/…) — resolved
- * relative to this file for `.`-paths, else via Node resolution (so a package specifier works).
- * `baseHref` prefixes links to the provider's rendered doc pages (`<baseHref><name>.md`).
- */
-export interface ProviderRef {
-  /** Model or stylesheet path, resolved relative to this config or as a package specifier. */
-  path: string;
-  /** Prefix for links to the provider's rendered pages. */
-  baseHref?: string;
-  /**
-   * Rewrite the provider's base-class prefix before merging its records — for a provider published
-   * under one prefix spelling (e.g. a published `vendor-`) but consumed under a different one. `from`
-   * matches the START of each class name (no leading `.`/`^` needed): a literal string by default, or
-   * — when `isRegExp` is true — a regex source (anchored, so it always matches from the start; keep
-   * it to valid CSS identifier characters). `to` is the literal replacement text, used **verbatim** —
-   * no separator like `-` is added or assumed — so `{ from: "vendor-", to: "i" }` turns
-   * `.vendor-alert` into `.ialert`, and `{ from: "vendor-", to: "" }` (or omitting `to`) strips it to
-   * a bare `.alert`. Omit `prefix` entirely to use the provider's classes exactly as published.
-   */
-  prefix?: {
-    /** Prefix to match, or regex source when `isRegExp` is enabled. */
-    from: string;
-    /** Literal replacement; defaults to an empty string. */
-    to?: string;
-    /** Treat `from` as a regex source anchored at the start; defaults to `false`. */
-    isRegExp?: boolean;
-  };
-}
-
-interface RawTagDefinition {
-  tagName: string;
-  syntaxKind: CssDocSyntaxKind;
-  allowMultiple?: boolean;
-  recordKind?: CssRecordKind;
-  aliasFor?: string;
-}
-
-interface RawConfig {
-  $schema?: string;
-  extends?: string[];
-  noStandardTags?: boolean;
-  tagDefinitions?: RawTagDefinition[];
-  supportForTags?: Record<string, boolean>;
-  modifierConvention?: ModifierConventionInput;
-  inlineComments?: InlineCommentMode;
-  providers?: ProviderRef[];
-  rules?: Record<string, RuleSeverityOverride>;
-  overrides?: RuleOverrideBlock[];
-  ruleOptions?: RuleOptionsConfig;
-  naming?: NamingOverride;
-  structureIgnore?: string[];
-  globalPrecedence?: "base" | "global";
-  render?: RenderConfig;
-}
-
-const ajv = new Ajv({ allErrors: true });
-const validateSchema = ajv.compile<RawConfig>(cssDocSchema);
-
-/** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
-const isErrorInstance = (error: unknown): error is Error => error instanceof Error;
-
-/**
- * The conventional file names loaders look for, in preference order. Both are parsed the same way
- * (JSON with comments); `.jsonc` just makes the comments explicit.
- */
-export const CSSDOC_CONFIG_FILENAMES = ["cssdoc.json", "cssdoc.jsonc"] as const;
-
-/** The primary config file name (`cssdoc.json`). See {@link CSSDOC_CONFIG_FILENAMES} for all names. */
-export const CSSDOC_CONFIG_FILENAME: string = CSSDOC_CONFIG_FILENAMES[0];
-
-interface ConfigFileInit {
+/** Constructor state after parsing, validation, and parent-config resolution. */
+interface ConfigFileInit extends AuthoredParserSettings {
   filePath: string;
   fileNotFound: boolean;
   messages: string[];
-  noStandardTags: boolean;
+  circular?: boolean;
+  noStandardTags?: boolean | null;
   tagDefinitions: CssDocTagDefinition[];
-  supportForTags: Map<string, boolean>;
+  supportForTags: Map<string, boolean | null> | null;
+  stages?: AuthoredStages;
   extendsFiles: CssDocConfigFile[];
-  modifierConvention?: ModifierConventionInput;
-  inlineComments?: InlineCommentMode;
+  ruleOptions: AuthoredRuleOptionsConfig | null;
+  naming: AuthoredNamingOverride | null;
+  render: AuthoredRenderConfig | null;
   providers: ProviderRef[];
-  rules: Record<string, RuleSeverityOverride>;
-  overrides: ResolvedRuleOverrideBlock[];
-  ruleOptions: RuleOptionsConfig;
-  naming: NamingOverride;
-  structureIgnore: string[];
-  globalPrecedence: "base" | "global";
-  render: RenderConfig;
+  rules: AuthoredRuleSeverities;
+  ruleSeveritiesByTag: AuthoredRuleSeveritiesByTag;
+  overrides: ResolvedRuleOverrideBlock[] | null;
+}
+
+/** Keeps the record-resolution policy maps grouped at the config-file load boundary. */
+function authoredResolutionPolicies(
+  raw: RawConfig,
+): Pick<ConfigFileInit, "inheritance" | "membership"> {
+  return { inheritance: raw.inheritance, membership: raw.membership };
+}
+
+/** Constructs custom tag definitions and records invalid definition errors. */
+function readTagDefinitions(raw: RawConfig, messages: string[]): CssDocTagDefinition[] {
+  const definitions: CssDocTagDefinition[] = [];
+  for (const definition of raw.tagDefinitions ?? []) {
+    try {
+      definitions.push(new CssDocTagDefinition(definition));
+    } catch (error) {
+      messages.push(isErrorInstance(error) ? error.message : String(error));
+    }
+  }
+  return definitions;
+}
+
+/** Reads and validates the custom tags against the inherited vocabulary. */
+function resolvedTagDefinitions(
+  raw: RawConfig,
+  extendsFiles: CssDocConfigFile[],
+  messages: string[],
+): CssDocTagDefinition[] {
+  const definitions = validatedTagDefinitions(
+    readTagDefinitions(raw, messages),
+    extendsFiles,
+    messages,
+  );
+  validateTagSupport(
+    raw.supportForTags,
+    effectiveTagConfiguration(extendsFiles, definitions),
+    messages,
+  );
+  return definitions;
+}
+
+/** Resolves custom metadata parents after all inherited and local definitions are registered. */
+function validatedTagDefinitions(
+  definitions: CssDocTagDefinition[],
+  extendsFiles: CssDocConfigFile[],
+  messages: string[],
+): CssDocTagDefinition[] {
+  const configuration = effectiveTagConfiguration(extendsFiles, definitions);
+  return definitions.flatMap((definition) => {
+    if (!definition.metadata) return [definition];
+    const parents: string[] = [];
+    const seen = new Set<string>();
+    let valid = true;
+    for (const authoredParent of definition.metadata.parents) {
+      const parent = configuration.tryGetTagDefinition(authoredParent);
+      if (!parent) {
+        messages.push(
+          `Unknown metadata parent ${JSON.stringify(authoredParent)} for ${JSON.stringify(definition.tagName)}.`,
+        );
+        valid = false;
+        continue;
+      }
+      const canonical = parent.canonicalName;
+      if (seen.has(canonical)) {
+        messages.push(
+          `Duplicate metadata parent ${JSON.stringify(canonical)} for ${JSON.stringify(definition.tagName)} after alias resolution.`,
+        );
+        valid = false;
+        continue;
+      }
+      seen.add(canonical);
+      if (!CSSDOC_HEADER_METADATA_PARENTS.has(canonical)) {
+        messages.push(
+          `Metadata parent ${JSON.stringify(canonical)} for ${JSON.stringify(definition.tagName)} doesn't support header metadata.`,
+        );
+        valid = false;
+        continue;
+      }
+      parents.push(canonical);
+    }
+    if (!valid) return [];
+    return [
+      new CssDocTagDefinition({
+        tagName: definition.tagName,
+        syntaxKind: definition.syntaxKind,
+        allowMultiple: definition.allowMultiple,
+        recordKind: definition.recordKind,
+        aliasFor: definition.aliasFor,
+        description: definition.description,
+        metadata: { ...definition.metadata, parents },
+      }),
+    ];
+  });
+}
+
+/** Validates parser settings with the effective inherited tag vocabulary. */
+function validateAuthoredParserSetting<T>(
+  settings: T | null | undefined,
+  extendsFiles: CssDocConfigFile[],
+  tagDefinitions: CssDocTagDefinition[],
+  messages: string[],
+  validate: (configuration: CssDocConfiguration, settings: T) => void,
+  shouldSkip: (settings: T | null | undefined) => boolean = (value) =>
+    value === undefined || value === null,
+): T | null | undefined {
+  if (settings === undefined || settings === null || shouldSkip(settings)) return settings;
+  const configuration = effectiveTagConfiguration(extendsFiles, tagDefinitions);
+  try {
+    validate(configuration, settings);
+    return settings;
+  } catch (error) {
+    messages.push(isErrorInstance(error) ? error.message : String(error));
+    return undefined;
+  }
+}
+
+/** Validates prose and remark settings against the effective inherited vocabulary. */
+function validatedParserSettings(
+  raw: RawConfig,
+  extendsFiles: CssDocConfigFile[],
+  tagDefinitions: CssDocTagDefinition[],
+  messages: string[],
+): Pick<RawConfig, "prose" | "remarks"> {
+  const validate = <T>(
+    setting: T | null | undefined,
+    setter: (configuration: CssDocConfiguration, value: T) => void,
+    shouldSkip?: (value: T | null | undefined) => boolean,
+  ): T | null | undefined =>
+    validateAuthoredParserSetting(
+      setting,
+      extendsFiles,
+      tagDefinitions,
+      messages,
+      setter,
+      shouldSkip,
+    );
+  return {
+    prose: validate(
+      raw.prose,
+      (configuration, value) => {
+        configuration.setProseSettings(value);
+      },
+      (value) => !value,
+    ),
+    remarks: validate(raw.remarks, (configuration, value) => {
+      configuration.setRemarksSettings(value);
+    }),
+  };
+}
+
+/** Orders ancestors before descendants and applies each file only once. */
+function configLayers(roots: readonly CssDocConfigFile[]): CssDocConfigFile[] {
+  const seen = new Set<string>();
+  const layers: CssDocConfigFile[] = [];
+  const visit = (file: CssDocConfigFile): void => {
+    if (seen.has(file.filePath)) return;
+    seen.add(file.filePath);
+    for (const parent of file.extendsFiles) visit(parent);
+    layers.push(file);
+  };
+  for (const root of roots) visit(root);
+  return layers;
+}
+
+/** Applies only settings authored in each ordered config layer. */
+function applyParserLayers(configuration: CssDocConfiguration, layers: CssDocConfigFile[]): void {
+  for (const layer of layers) applyParserLayer(configuration, layer);
+}
+
+/** Applies tag support overrides or restores support defaults for a config layer. */
+function applyTagSupportLayer(
+  configuration: CssDocConfiguration,
+  supportForTags: ReadonlyMap<string, boolean | null> | null,
+): void {
+  if (supportForTags === null) {
+    configuration.resetSupportForTags();
+    return;
+  }
+  for (const [tagName, supported] of supportForTags) {
+    const definition = configuration.tryGetTagDefinition(tagName);
+    if (!definition) continue;
+    if (supported === null) configuration.resetSupportForTag(definition);
+    else configuration.setSupportForTag(definition, supported);
+  }
+}
+
+/** Applies one file's parser settings without replaying its ancestors. */
+function applyParserLayer(configuration: CssDocConfiguration, layer: CssDocConfigFile): void {
+  if (layer.noStandardTags !== undefined) {
+    configuration.setNoStandardTags(layer.noStandardTags ?? false);
+  }
+  configuration.addTagDefinitions(layer.tagDefinitions, true);
+  applyTagSupportLayer(configuration, layer.supportForTags);
+  if (layer.stages !== undefined) {
+    configuration.addReleaseStages(layer.stages.add ?? []);
+    configuration.removeReleaseStages(layer.stages.remove ?? []);
+  }
+  if (layer.modifierConvention !== undefined) {
+    configuration.setModifierConvention(layer.modifierConvention ?? "bem");
+  }
+  if (layer.inlineComments !== undefined) {
+    configuration.setInlineComments(layer.inlineComments ?? "append");
+  }
+  applyProseLayer(configuration, layer.prose);
+  applyRemarksLayer(configuration, layer.remarks);
+}
+
+/** Applies prose-mode settings or resets them for one config layer. */
+function applyProseLayer(
+  configuration: CssDocConfiguration,
+  prose: ProseSettings | null | undefined,
+): void {
+  if (prose === null) configuration.setProseSettings({ mode: null, tags: null, remarkKinds: null });
+  else if (prose !== undefined) configuration.setProseSettings(prose);
+}
+
+/** Applies remark-kind policies or resets them for one config layer. */
+function applyRemarksLayer(
+  configuration: CssDocConfiguration,
+  remarks: RemarksSettings | null | undefined,
+): void {
+  if (remarks === null) configuration.setRemarksSettings({ kinds: null });
+  else if (remarks !== undefined) configuration.setRemarksSettings(remarks);
+}
+
+/** Reports repeated explicitly assigned provider identities. */
+function validateProviderIds(providers: readonly ProviderRef[], messages: string[]): void {
+  const seen = new Set<string>();
+  for (const { id } of providers) {
+    if (id === undefined) continue;
+    if (seen.has(id)) messages.push(`Duplicate provider ID "${id}".`);
+    seen.add(id);
+  }
+}
+
+/** Resolves overrides, validates explicit destinations, and supplies provider/render defaults. */
+function providerAndRenderSettings(
+  raw: RawConfig,
+  filePath: string,
+  messages: string[],
+  extendsFiles: CssDocConfigFile[],
+  tagDefinitions: CssDocTagDefinition[],
+) {
+  validateRenderDestinations(raw.render, messages);
+  validateProviderIds(raw.providers ?? [], messages);
+  validateNamingSettings(raw, messages);
+  const tagConfiguration = effectiveTagConfiguration(extendsFiles, tagDefinitions);
+  const tagSeverities = validatedTagRuleSeverities(
+    raw.ruleSeveritiesByTag,
+    tagConfiguration,
+    messages,
+  );
+  return {
+    providers: raw.providers ?? [],
+    rules: raw.rules === undefined ? {} : raw.rules,
+    ruleSeveritiesByTag: tagSeverities === undefined ? {} : tagSeverities,
+    overrides:
+      raw.overrides === null
+        ? null
+        : (raw.overrides ?? []).map((override) => ({
+            files: Array.isArray(override.files) ? override.files : [override.files],
+            rules: override.rules === undefined ? {} : override.rules,
+            ...(override.ruleSeveritiesByTag === undefined
+              ? {}
+              : {
+                  ruleSeveritiesByTag: validatedTagRuleSeverities(
+                    override.ruleSeveritiesByTag,
+                    tagConfiguration,
+                    messages,
+                  ),
+                }),
+            ...(override.ruleOptions === undefined
+              ? {}
+              : { ruleOptions: validatedRuleOptions(override.ruleOptions, messages) }),
+            ...(override.naming === undefined ? {} : { naming: override.naming }),
+            basePath: dirname(filePath),
+          })),
+    ruleOptions: raw.ruleOptions === undefined ? {} : raw.ruleOptions,
+    naming: raw.naming === undefined ? {} : raw.naming,
+    globalPrecedence: raw.globalPrecedence,
+    render: raw.render === undefined ? {} : raw.render,
+  };
 }
 
 /** A loaded `cssdoc.json` (plus the files it `extends`), ready to configure a parser. */
@@ -192,17 +408,29 @@ export class CssDocConfigFile {
   /** Parse/validation/resolution messages collected while loading (this file only). */
   readonly messages: readonly string[];
   /** Whether the file disables the standard tags. */
-  readonly noStandardTags: boolean;
+  readonly noStandardTags?: boolean | null;
   /** The custom tag definitions declared by this file. */
   readonly tagDefinitions: readonly CssDocTagDefinition[];
   /** Per-tag support overrides declared by this file. */
-  readonly supportForTags: ReadonlyMap<string, boolean>;
+  readonly supportForTags: ReadonlyMap<string, boolean | null> | null;
+  /** Release-stage vocabulary operations declared by this file. */
+  readonly stages?: AuthoredStages;
   /** The resolved files this one `extends`, in declaration order. */
   readonly extendsFiles: readonly CssDocConfigFile[];
+  /** Source globs relative to this config's directory, or undefined for default discovery. */
+  readonly sources: readonly string[] | undefined;
   /** The modifier convention declared by this file, if any. */
-  readonly modifierConvention?: ModifierConventionInput;
+  readonly modifierConvention?: ModifierConventionInput | null;
   /** How inline `/* … *\/` comments combine with tag prose, if declared by this file. */
-  readonly inlineComments?: InlineCommentMode;
+  readonly inlineComments?: InlineCommentMode | null;
+  /** Prose overrides declared by this file. */
+  readonly prose?: ProseSettings | null;
+  /** Remark-kind policies declared by this file. */
+  readonly remarks?: RemarksSettings | null;
+  /** Explicit prose inheritance policies, merged across `extends`. */
+  readonly inheritance: InheritanceConfig;
+  /** Membership conflict and reciprocity policies, merged across `extends`. */
+  readonly membership: Readonly<MembershipConfig>;
   /**
    * Upstream cssdoc providers this file consumes (this file's own — NOT inherited via `extends`, which
    * carries configuration, not components). Resolve with {@link resolveProviders}.
@@ -223,16 +451,14 @@ export class CssDocConfigFile {
    */
   readonly naming: Readonly<NamingOverride>;
   /**
-   * Class names exempt from the `structure-unknown-selector` rule, merged (union) across the `extends`
-   * chain. Pass to `lintModel` in `@cssdoc/providers`.
-   */
-  readonly structureIgnore: readonly string[];
-  /**
    * The precedence model when multiple records define the same modifier (with at least one marked
    * `@global`): `"base"` (explicit modifiers override global; default) or `"global"` (global overrides).
    * Merged across the `extends` chain (this file wins). Passed to `@cssdoc/index` for validation.
    */
   readonly globalPrecedence: "base" | "global";
+  private readonly authoredSettings: ConfigFileInit;
+  private readonly hasCircularExtends: boolean;
+  private readonly orderedLayers: CssDocConfigFile[];
   /**
    * Presentation options merged across the `extends` chain (this file wins). Hosts read these as
    * defaults; explicit options still override. Not part of the parser `CssDocConfiguration`.
@@ -240,51 +466,61 @@ export class CssDocConfigFile {
   readonly render: Readonly<RenderConfig>;
 
   private constructor(init: ConfigFileInit) {
+    this.authoredSettings = init;
     this.filePath = init.filePath;
     this.fileNotFound = init.fileNotFound;
     this.messages = init.messages;
+    this.hasCircularExtends =
+      init.circular === true || init.extendsFiles.some((file) => file.hasCircularExtends);
     this.noStandardTags = init.noStandardTags;
     this.tagDefinitions = init.tagDefinitions;
     this.supportForTags = init.supportForTags;
+    this.stages = init.stages;
     this.extendsFiles = init.extendsFiles;
+    this.orderedLayers = configLayers([this]);
     this.modifierConvention = init.modifierConvention;
     this.inlineComments = init.inlineComments;
+    this.prose = init.prose;
+    this.remarks = init.remarks;
     this.providers = init.providers;
+    const inheritance: {
+      fields: Record<string, InheritancePolicy>;
+      remarkKinds: Record<string, Exclude<InheritancePolicy, "fill">>;
+    } = { fields: {}, remarkKinds: {} };
+    const membership = { ...DEFAULT_MEMBERSHIP };
     const severities: Record<string, RuleSeverityOverride> = {};
     const naming: NamingOverride = {};
     const ruleOptions: RuleOptionsConfig = {};
     const render: RenderConfig = {};
-    const mergeRender = (next: RenderConfig): void => {
-      const { exampleFilters, ...rest } = next;
-      Object.assign(render, rest);
-      if (exampleFilters) render.exampleFilters = { ...render.exampleFilters, ...exampleFilters };
-    };
     const overrides: ResolvedRuleOverrideBlock[] = [];
-    let globalPrecedence: "base" | "global" = "base";
-    const structureIgnore = new Set<string>();
-    for (const extended of init.extendsFiles) {
-      Object.assign(severities, extended.ruleSeverities);
-      overrides.push(...extended.ruleOverrides);
-      Object.assign(naming, extended.naming);
-      Object.assign(ruleOptions, extended.ruleOptions);
-      mergeRender(extended.render);
-      globalPrecedence = extended.globalPrecedence;
-      for (const g of extended.structureIgnore) structureIgnore.add(g);
+    let globalPrecedence: "base" | "global" | undefined;
+    const layers = [...configLayers(init.extendsFiles).map((file) => file.authoredSettings), init];
+    for (const layer of layers) {
+      applyRuleSeverities(severities, layer.rules);
+      if (layer.overrides === null) overrides.length = 0;
+      else overrides.push(...layer.overrides);
+      mergeNullableFields(naming, layer.naming, NAMING_MERGERS);
+      mergeInheritance(inheritance, layer.inheritance);
+      mergeMembership(membership, layer.membership);
+      mergeNullableFields(ruleOptions, layer.ruleOptions, RULE_OPTION_MERGERS);
+      mergeNullableFields(render, layer.render, RENDER_MERGERS);
+      if (layer.globalPrecedence !== undefined) {
+        globalPrecedence = layer.globalPrecedence ?? undefined;
+      }
     }
-    Object.assign(severities, init.rules);
-    overrides.push(...init.overrides);
-    Object.assign(naming, init.naming);
-    Object.assign(ruleOptions, init.ruleOptions);
-    mergeRender(init.render);
-    globalPrecedence = init.globalPrecedence;
-    for (const g of init.structureIgnore) structureIgnore.add(g);
+
     this.ruleSeverities = severities;
+    this.sources = resolveSources(layers);
+    this.inheritance = {
+      fields: { ...inheritance.fields },
+      remarkKinds: { ...inheritance.remarkKinds },
+    };
+    this.membership = membership;
     this.ruleOverrides = overrides;
     this.naming = naming;
     this.ruleOptions = ruleOptions;
     this.render = render;
-    this.globalPrecedence = globalPrecedence;
-    this.structureIgnore = [...structureIgnore];
+    this.globalPrecedence = globalPrecedence ?? "base";
   }
 
   /** Whether this file — or any file it extends — reported an error. */
@@ -294,12 +530,16 @@ export class CssDocConfigFile {
 
   /** A newline-joined summary of every message from this file and its `extends` chain. */
   getErrorSummary(): string {
-    return [
-      ...this.messages.map((m) => `${this.filePath}: ${m}`),
-      ...this.extendsFiles.map((f) => f.getErrorSummary()),
-    ]
-      .filter(Boolean)
-      .join("\n");
+    const messages = new Set<string>();
+    const seen = new Set<CssDocConfigFile>();
+    const visit = (file: CssDocConfigFile): void => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      for (const message of file.messages) messages.add(`${file.filePath}: ${message}`);
+      for (const parent of file.extendsFiles) visit(parent);
+    };
+    visit(this);
+    return [...messages].join("\n");
   }
 
   /**
@@ -309,20 +549,8 @@ export class CssDocConfigFile {
    * @param configuration - The configuration to mutate.
    */
   configureParser(configuration: CssDocConfiguration): void {
-    for (const extended of this.extendsFiles) extended.configureParser(configuration);
-    if (this.noStandardTags) configuration.setNoStandardTags();
-    configuration.addTagDefinitions(this.tagDefinitions, true);
-    for (const [tagName, supported] of this.supportForTags) {
-      const definition = configuration.tryGetTagDefinition(tagName);
-      if (definition) configuration.setSupportForTag(definition, supported);
-    }
-    // Extended files applied their convention first; this file's (if any) wins.
-    if (this.modifierConvention !== undefined) {
-      configuration.setModifierConvention(this.modifierConvention);
-    }
-    if (this.inlineComments !== undefined) {
-      configuration.setInlineComments(this.inlineComments);
-    }
+    applyParserLayers(configuration, this.orderedLayers);
+    configuration.setInheritanceSettings(this.inheritance);
     configuration.setGlobalPrecedence(this.globalPrecedence);
   }
 
@@ -338,19 +566,76 @@ export class CssDocConfigFile {
   }
 
   /**
-   * Return this config's rule severities with every matching `overrides` block applied for a file.
-   * Override globs are relative to the config file where the block was authored; later matches win.
+   * Return rule severities for a file, applying each layer's rules and matching overrides in order.
+   * Override globs are relative to the config file where the block was authored; later layers win.
    */
   ruleSeveritiesForFile(filePath: string): Record<string, RuleSeverityOverride> {
-    const severities = { ...this.ruleSeverities };
+    const severities: Record<string, RuleSeverityOverride> = {};
     const absoluteFilePath = resolve(filePath);
-    for (const override of this.ruleOverrides) {
-      const relativeFilePath = relative(override.basePath, absoluteFilePath).split(sep).join("/");
-      if (relativeFilePath.startsWith("../") || relativeFilePath === "..") continue;
-      if (override.files.some((pattern) => matchesGlob(relativeFilePath, pattern))) {
-        Object.assign(severities, override.rules);
+    const activeOverrides = new Set(this.ruleOverrides);
+    for (const layer of this.orderedLayers) {
+      applyRuleSeverities(severities, layer.authoredSettings.rules);
+      for (const override of layer.authoredSettings.overrides ?? []) {
+        if (!activeOverrides.has(override)) continue;
+        if (matchesOverride(override, absoluteFilePath)) {
+          applyRuleSeverities(severities, override.rules);
+        }
       }
     }
+    return severities;
+  }
+
+  /**
+   * Resolve naming and rule policies for a file in config-layer and override declaration order.
+   *
+   * @param filePath - Path of the file being linted.
+   * @returns The effective lint-only policies.
+   */
+  lintPolicyForFile(filePath: string): { naming: NamingOverride; ruleOptions: RuleOptionsConfig } {
+    const naming: NamingOverride = {};
+    const ruleOptions: RuleOptionsConfig = {};
+    const absoluteFilePath = resolve(filePath);
+    const activeOverrides = new Set(this.ruleOverrides);
+    for (const layer of this.orderedLayers) {
+      mergeNullableFields(naming, layer.authoredSettings.naming, NAMING_MERGERS);
+      mergeNullableFields(ruleOptions, layer.authoredSettings.ruleOptions, RULE_OPTION_MERGERS);
+      for (const override of layer.authoredSettings.overrides ?? []) {
+        if (!activeOverrides.has(override) || !matchesOverride(override, absoluteFilePath)) {
+          continue;
+        }
+        mergeOverridePolicies(naming, ruleOptions, override);
+      }
+    }
+    return { naming, ruleOptions };
+  }
+
+  /**
+   * Return explicit tag-scoped rule severities for a file. Later general severities supersede earlier
+   * tag-specific values; tag-specific values in the same layer then take precedence.
+   */
+  ruleSeveritiesByTagForFile(
+    filePath?: string,
+    hostRules?: Readonly<Record<string, RuleSeverityOverride | undefined>>,
+  ): Record<string, Record<string, RuleSeverityOverride>> {
+    const severities: Record<string, Record<string, RuleSeverityOverride>> = {};
+    const absoluteFilePath = filePath === undefined ? undefined : resolve(filePath);
+    const activeOverrides = new Set(this.ruleOverrides);
+    for (const layer of this.orderedLayers) {
+      supersedeTagSeverities(severities, layer.authoredSettings.rules);
+      applyTagRuleSeverities(severities, layer.authoredSettings.ruleSeveritiesByTag);
+      for (const override of layer.authoredSettings.overrides ?? []) {
+        if (
+          !activeOverrides.has(override) ||
+          absoluteFilePath === undefined ||
+          !matchesOverride(override, absoluteFilePath)
+        ) {
+          continue;
+        }
+        supersedeTagSeverities(severities, override.rules);
+        applyTagRuleSeverities(severities, override.ruleSeveritiesByTag);
+      }
+    }
+    if (hostRules) supersedeTagSeverities(severities, hostRules);
     return severities;
   }
 
@@ -362,7 +647,7 @@ export class CssDocConfigFile {
    * @returns The loaded config file.
    */
   static loadFile(filePath: string): CssDocConfigFile {
-    return CssDocConfigFile._loadFile(resolve(filePath), new Set());
+    return CssDocConfigFile.loadFileRecursive(resolve(filePath), new Set(), new Map());
   }
 
   /**
@@ -372,89 +657,121 @@ export class CssDocConfigFile {
    * @returns The nearest config file, or a `fileNotFound` instance rooted at `folderPath`.
    */
   static loadForFolder(folderPath: string): CssDocConfigFile {
-    let current = resolve(folderPath);
-    const root = parsePath(current).root;
-    for (;;) {
-      for (const name of CSSDOC_CONFIG_FILENAMES) {
-        const candidate = resolve(current, name);
-        if (existsSync(candidate)) return CssDocConfigFile._loadFile(candidate, new Set());
-      }
-      if (current === root) break;
-      current = dirname(current);
-    }
+    const path = findConfigFile(folderPath);
+    if (path !== undefined) return CssDocConfigFile.loadFileRecursive(path, new Set(), new Map());
     return new CssDocConfigFile({
       filePath: resolve(folderPath, CSSDOC_CONFIG_FILENAME),
       fileNotFound: true,
       messages: [],
-      noStandardTags: false,
       tagDefinitions: [],
       supportForTags: new Map(),
       extendsFiles: [],
       providers: [],
       rules: {},
+      ruleSeveritiesByTag: {},
       overrides: [],
       ruleOptions: {},
       naming: {},
-      structureIgnore: [],
-      globalPrecedence: "base",
       render: {},
     });
   }
 
-  private static _loadFile(filePath: string, visited: Set<string>): CssDocConfigFile {
+  private static emptyConfig(
+    filePath: string,
+    fileNotFound: boolean,
+    messages: string[],
+    circular = false,
+  ): CssDocConfigFile {
+    return new CssDocConfigFile({
+      filePath,
+      fileNotFound,
+      messages,
+      circular,
+      tagDefinitions: [],
+      supportForTags: new Map(),
+      extendsFiles: [],
+      providers: [],
+      rules: {},
+      ruleSeveritiesByTag: {},
+      overrides: [],
+      ruleOptions: {},
+      naming: {},
+      render: {},
+    });
+  }
+
+  private static loadFileRecursive(
+    filePath: string,
+    visited: Set<string>,
+    cache: Map<string, CssDocConfigFile>,
+  ): CssDocConfigFile {
     const messages: string[] = [];
     const empty = (fileNotFound: boolean): CssDocConfigFile =>
-      new CssDocConfigFile({
-        filePath,
-        fileNotFound,
-        messages,
-        noStandardTags: false,
-        tagDefinitions: [],
-        supportForTags: new Map(),
-        extendsFiles: [],
-        providers: [],
-        rules: {},
-        overrides: [],
-        ruleOptions: {},
-        naming: {},
-        structureIgnore: [],
-        globalPrecedence: "base",
-        render: {},
-      });
-
+      CssDocConfigFile.emptyConfig(filePath, fileNotFound, messages);
     if (visited.has(filePath)) {
-      messages.push("Circular extends reference; skipped.");
-      return empty(false);
+      messages.push(`Circular extends reference: ${[...visited, filePath].join(" -> ")}.`);
+      return CssDocConfigFile.emptyConfig(filePath, false, messages, true);
     }
+    const cached = cache.get(filePath);
+    if (cached) return cached;
     visited.add(filePath);
-
-    if (!existsSync(filePath)) return empty(true);
-
-    // Parse as JSON-with-comments (a superset of JSON), so both cssdoc.json and cssdoc.jsonc accept
-    // comments and trailing commas. Syntax errors are collected, not thrown.
-    const parseErrors: ParseError[] = [];
-    const raw = parseJsonc(readFileSync(filePath, "utf8"), parseErrors, {
-      allowTrailingComma: true,
-    }) as RawConfig | undefined;
-    if (parseErrors.length > 0 || raw === undefined) {
-      for (const err of parseErrors) {
-        messages.push(`Invalid JSON at offset ${err.offset}: ${printParseErrorCode(err.error)}`);
+    try {
+      if (!existsSync(filePath)) {
+        const missing = empty(true);
+        cache.set(filePath, missing);
+        return missing;
       }
-      if (parseErrors.length === 0) messages.push("Invalid JSON: empty or unparseable config.");
-      return empty(false);
-    }
 
-    if (!validateSchema(raw)) {
-      for (const err of validateSchema.errors ?? []) {
-        messages.push(`Schema error at ${err.instancePath || "/"}: ${err.message ?? "invalid"}`);
+      const raw = readConfig(filePath, messages);
+      if (!raw) {
+        const invalid = empty(false);
+        cache.set(filePath, invalid);
+        return invalid;
       }
-      return empty(false);
+      const extendsFiles = CssDocConfigFile.loadExtends(
+        filePath,
+        raw.extends ?? [],
+        visited,
+        cache,
+        messages,
+      );
+      const tagDefinitions = resolvedTagDefinitions(raw, extendsFiles, messages);
+      const config = new CssDocConfigFile({
+        filePath,
+        fileNotFound: false,
+        messages,
+        noStandardTags: raw.noStandardTags,
+        tagDefinitions,
+        supportForTags:
+          raw.supportForTags === null ? null : new Map(Object.entries(raw.supportForTags ?? {})),
+        stages: readStages(raw, messages),
+        extendsFiles,
+        modifierConvention: raw.modifierConvention,
+        sources: raw.sources,
+        inlineComments: raw.inlineComments,
+        ...validatedParserSettings(raw, extendsFiles, tagDefinitions, messages),
+        ...authoredResolutionPolicies(raw),
+        ...providerAndRenderSettings(raw, filePath, messages, extendsFiles, tagDefinitions),
+        ruleOptions:
+          validatedRuleOptions(raw.ruleOptions, messages) ?? (raw.ruleOptions === null ? null : {}),
+      });
+      if (!config.hasCircularExtends) cache.set(filePath, config);
+      return config;
+    } finally {
+      visited.delete(filePath);
     }
+  }
 
-    // Resolve extends relative to this file (local paths start with `.`; else Node resolution).
+  private static loadExtends(
+    filePath: string,
+    refs: string[],
+    visited: Set<string>,
+    cache: Map<string, CssDocConfigFile>,
+    messages: string[],
+  ): CssDocConfigFile[] {
     const requireFrom = createRequire(filePath);
-    const extendsFiles: CssDocConfigFile[] = [];
-    for (const ref of raw.extends ?? []) {
+    const files: CssDocConfigFile[] = [];
+    for (const ref of refs) {
       let resolved: string;
       try {
         resolved = ref.startsWith(".") ? resolve(dirname(filePath), ref) : requireFrom.resolve(ref);
@@ -463,41 +780,10 @@ export class CssDocConfigFile {
         messages.push(`Cannot resolve extends "${ref}": ${message}`);
         continue;
       }
-      extendsFiles.push(CssDocConfigFile._loadFile(resolved, visited));
+      const extended = CssDocConfigFile.loadFileRecursive(resolved, visited, cache);
+      if (extended.fileNotFound) messages.push(`Cannot resolve extends "${ref}": file not found.`);
+      files.push(extended);
     }
-
-    const tagDefinitions: CssDocTagDefinition[] = [];
-    for (const raw_ of raw.tagDefinitions ?? []) {
-      try {
-        tagDefinitions.push(new CssDocTagDefinition(raw_));
-      } catch (error) {
-        const message = isErrorInstance(error) ? error.message : String(error);
-        messages.push(message);
-      }
-    }
-
-    return new CssDocConfigFile({
-      filePath,
-      fileNotFound: false,
-      messages,
-      noStandardTags: raw.noStandardTags ?? false,
-      tagDefinitions,
-      supportForTags: new Map(Object.entries(raw.supportForTags ?? {})),
-      extendsFiles,
-      modifierConvention: raw.modifierConvention,
-      inlineComments: raw.inlineComments,
-      providers: raw.providers ?? [],
-      rules: raw.rules ?? {},
-      overrides: (raw.overrides ?? []).map((override) => ({
-        files: Array.isArray(override.files) ? override.files : [override.files],
-        rules: override.rules,
-        basePath: dirname(filePath),
-      })),
-      ruleOptions: raw.ruleOptions ?? {},
-      naming: raw.naming ?? {},
-      structureIgnore: raw.structureIgnore ?? [],
-      globalPrecedence: raw.globalPrecedence ?? "base",
-      render: raw.render ?? {},
-    });
+    return files;
   }
 }

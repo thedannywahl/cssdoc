@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/dtcg",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "Export cssdoc custom properties as W3C Design Tokens (DTCG): $value, $type, $description.",
   "keywords": [
     "css",
@@ -17,9 +17,11 @@
     "directory": "generators/dtcg"
   },
   "files": [
+    "src",
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
@@ -31,7 +33,6 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
-    "@cssdoc/core": "workspace:*",
     "@cssdoc/index": "workspace:*"
   },
   "devDependencies": {
@@ -40,5 +41,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }

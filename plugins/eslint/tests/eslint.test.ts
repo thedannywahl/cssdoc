@@ -1,5 +1,11 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import * as lintCore from "@cssdoc/lint-core";
 import { Linter } from "eslint";
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
+
 import plugin from "../src/index.ts";
 
 const CSS = `
@@ -11,21 +17,22 @@ const CSS = `
 .button--size-sm { font-size: small; }
 `;
 
-const lint = (code: string): { ruleId: string | null; message: string }[] => {
+const lint = (code: string): Array<{ ruleId: string | null; message: string }> => {
   const linter = new Linter();
   return linter
-    .verify(code, plugin.configs.recommended as Parameters<Linter["verify"]>[1], "test.css")
+    .verify(code, plugin.configs.recommended, "test.css")
     .map((m) => ({ ruleId: m.ruleId, message: m.message }));
 };
 
 test("the recommended config reports doc-hygiene violations on a .css file", () => {
   const messages = lint(CSS);
+
   expect(messages.length).toBeGreaterThan(0);
-  expect(messages.every((m) => m.ruleId === "cssdoc/valid-doc-comments")).toBe(true);
+  expect(messages.every((m) => m.ruleId?.startsWith("cssdoc/doc-"))).toBe(true);
   expect(messages.some((m) => m.message.includes("missing-summary"))).toBe(false);
   expect(
     messages.some(
-      (m) => m.message.includes("undocumented-modifier") && m.message.includes("button--size-sm"),
+      (m) => m.message.includes("undocumented-surface") && m.message.includes("button--size-sm"),
     ),
   ).toBe(true);
 });
@@ -33,12 +40,230 @@ test("the recommended config reports doc-hygiene violations on a .css file", () 
 test("a fully documented stylesheet produces no messages", () => {
   const clean = `
 /**
- * @component chip
- * @summary A small labelled tag.
+ * @component chip - A small labelled tag.
  * @modifier chip--color-info — Informational.
  */
 .chip { color: red; }
 .chip--color-info { color: blue; }
 `;
+
   expect(lint(clean)).toEqual([]);
+});
+
+test("the recommended preset includes upstream recommended CSS rules", () => {
+  const messages = new Linter().verify(".card {}", plugin.configs.recommended, "test.css");
+
+  expect(
+    messages
+      .filter((message) => message.ruleId === "css/no-empty-blocks")
+      .map((message) => message.severity),
+  ).toEqual([2]);
+});
+
+test("the two severity rules share one lint pass and release it after each run", () => {
+  const spy = vi.spyOn(lintCore, "lintCssDocs");
+  try {
+    const linter = new Linter();
+    linter.verify(CSS, plugin.configs.recommended, "test.css");
+
+    expect(spy).toHaveBeenCalledOnce();
+
+    linter.verify(CSS, plugin.configs.recommended, "test.css");
+
+    expect(spy).toHaveBeenCalledTimes(2);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test("rejects differing severity-rule options instead of producing inconsistent diagnostics", () => {
+  const [recommended] = plugin.configs.recommended;
+
+  expect(() =>
+    new Linter().verify(
+      CSS,
+      [
+        {
+          ...recommended,
+          rules: {
+            ...recommended.rules,
+            "cssdoc/doc-errors": ["error", { rules: { "missing-summary": "error" } }],
+            "cssdoc/doc-warnings": ["warn", { rules: { "missing-summary": "off" } }],
+          },
+        },
+      ],
+      "test.css",
+    ),
+  ).toThrow("must use identical options");
+});
+
+test.each([{ modifierConvention: "rscss" }, { structureIgnore: ["vendor-*"] }])(
+  "rejects removed host parser policy %o",
+  (options) => {
+    const [recommended] = plugin.configs.recommended;
+
+    expect(() =>
+      new Linter().verify(
+        CSS,
+        [{ ...recommended, rules: { "cssdoc/doc-errors": ["error", options] } }],
+        "test.css",
+      ),
+    ).toThrow(Object.keys(options)[0]);
+  },
+);
+
+test("the rule passes configured rule options to authoring checks", () => {
+  for (const allowInherit of [false, true]) {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-eslint-rule-options-"));
+    try {
+      writeFileSync(
+        join(dir, "cssdoc.json"),
+        JSON.stringify({ configVersion: 1, ruleOptions: { values: { allowInherit } } }),
+      );
+      const messages = new Linter({ cwd: dir }).verify(
+        "/**\n * @component card\n * @sealed\n */\n.card { margin: inherit; }",
+        plugin.configs.recommended,
+        join(dir, "a.css"),
+      );
+
+      expect(messages.some((m) => m.message.includes("sealed-reset-value"))).toBe(!allowInherit);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("the rule accepts tag-scoped severities in host options", () => {
+  const [recommended] = plugin.configs.recommended;
+  const config: Linter.Config[] = [
+    {
+      ...recommended,
+      rules: {
+        ...recommended.rules,
+        "cssdoc/doc-errors": [
+          "error",
+          {
+            ruleSeveritiesByTag: { modifier: { "undocumented-surface": "off" } },
+          },
+        ],
+        "cssdoc/doc-warnings": [
+          "warn",
+          {
+            ruleSeveritiesByTag: { modifier: { "undocumented-surface": "off" } },
+          },
+        ],
+      },
+    },
+  ];
+  const messages = new Linter().verify(
+    "/**\n * @component card - A card.\n */\n.card {}\n.card--busy {}\n.card::part(label) {}",
+    config,
+    "test.css",
+  );
+
+  expect(messages.some((message) => message.message.includes(".card--busy"))).toBe(false);
+  expect(messages.some((message) => message.message.includes("undocumented-surface"))).toBe(true);
+});
+
+test("host rules supersede config tag severities, and host tag severities win last", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-eslint-severity-"));
+  try {
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({
+        configVersion: 1,
+        ruleOptions: { sinceFormat: "semver" },
+        ruleSeveritiesByTag: { since: { "since-format": "error" } },
+      }),
+    );
+    const [recommended] = plugin.configs.recommended;
+    const verify = (tagOverride: boolean) =>
+      new Linter({ cwd: dir }).verify(
+        "/** @component card - Card.\n * @since invalid\n */\n.card {}",
+        [
+          {
+            ...recommended,
+            rules: {
+              ...recommended.rules,
+              ...Object.fromEntries(
+                ["doc-errors", "doc-warnings"].map((rule) => [
+                  `cssdoc/${rule}`,
+                  [
+                    rule === "doc-errors" ? "error" : "warn",
+                    {
+                      rules: { "since-format": "off" },
+                      ...(tagOverride
+                        ? { ruleSeveritiesByTag: { "@since": { "since-format": "error" } } }
+                        : {}),
+                    },
+                  ],
+                ]),
+              ),
+            },
+          },
+        ],
+        join(dir, "a.css"),
+      );
+
+    expect(verify(false).some((message) => message.message.includes("since-format"))).toBe(false);
+    expect(verify(true).some((message) => message.message.includes("since-format"))).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  [{ rules: { typo: "warn" } }, /Unknown rule "typo" in rules/u],
+  [{ rules: { "missing-summary": false } }, /should be equal to one of the allowed values/u],
+  [
+    { ruleSeveritiesByTag: { "@since": { typo: "warn" } } },
+    /Unknown rule "typo" in ruleSeveritiesByTag\.@since/u,
+  ],
+])("rejects invalid rule settings in host options", (options, error) => {
+  const [recommended] = plugin.configs.recommended;
+
+  expect(() =>
+    new Linter().verify(
+      "/** @component card */ .card {}",
+      [
+        {
+          ...recommended,
+          rules: {
+            ...recommended.rules,
+            "cssdoc/doc-errors": ["error", options],
+            "cssdoc/doc-warnings": ["warn", options],
+          },
+        },
+      ],
+      "test.css",
+    ),
+  ).toThrow(error);
+});
+
+test.each([
+  [
+    "invalid inherited config",
+    { extends: ["./base.json"] },
+    'additional properties: "unknown-rule"',
+  ],
+  ["unavailable provider", { providers: [{ path: "./missing.css" }] }, "missing.css"],
+])("the rule rejects an %s", (_name, config, error) => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-eslint-invalid-config-"));
+  try {
+    writeFileSync(
+      join(dir, "base.json"),
+      JSON.stringify({ configVersion: 1, rules: { "unknown-rule": "warn" } }),
+    );
+    writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ configVersion: 1, ...config }));
+
+    expect(() =>
+      new Linter({ cwd: dir }).verify(
+        ".card { color: red; }",
+        plugin.configs.recommended,
+        join(dir, "a.css"),
+      ),
+    ).toThrow(error);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

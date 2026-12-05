@@ -1,0 +1,14 @@
+/* #region component */
+/**
+ * @component x-toggle - Switches a setting on or off.
+ * @selector x-toggle
+ * @csspart label — The text beside the switch.
+ */
+x-toggle {
+  display: inline-flex;
+}
+
+x-toggle::part(label) {
+  font-weight: 600;
+}
+/* #endregion component */

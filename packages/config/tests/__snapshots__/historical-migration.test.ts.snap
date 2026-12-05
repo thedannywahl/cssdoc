@@ -1,0 +1,1303 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.bare.css > 0.18 1`] = `
+{
+  "current": {
+    "diagnostics": [],
+    "markdown": "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.boxed\` | _Deprecated_ — use \`.vertical\`. |
+| \`.vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | Prevents interaction with a tab. |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | Foreground colour for the selected tab. |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Accessibility
+
+Only the selected tab is in the tab order. The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+  },
+  "historical": {
+    "diagnostics": [],
+    "markdown": "# tabs
+
+\`.tabs\` — A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+Roving focus: only the selected tab is in the tab order.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.boxed\` | _Deprecated_ — use \`.vertical\`. |
+| \`.vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+  },
+}
+`;
+
+exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.bare.css > 0.20 1`] = `
+{
+  "current": {
+    "diagnostics": [],
+    "markdown": "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.boxed\` | _Deprecated_ — use \`.vertical\`. |
+| \`.vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | Prevents interaction with a tab. |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | Foreground colour for the selected tab. |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Accessibility
+
+Only the selected tab is in the tab order. The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+  },
+  "historical": {
+    "diagnostics": [],
+    "markdown": "# tabs
+
+\`.tabs\` — A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+Roving focus: only the selected tab is in the tab order.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.boxed\` | _Deprecated_ — use \`.vertical\`. |
+| \`.vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+  },
+}
+`;
+
+exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.css > 0.18 1`] = `
+{
+  "current": {
+    "diagnostics": [],
+    "markdown": "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.tabs--boxed\` | _Deprecated_ — use \`.tabs--vertical\`. |
+| \`.tabs--vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | Prevents interaction with a tab. |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | Foreground colour for the selected tab. |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Accessibility
+
+Only the selected tab is in the tab order. The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+  },
+  "historical": {
+    "diagnostics": [],
+    "markdown": "# tabs
+
+\`.tabs\` — A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+Roving focus: only the selected tab is in the tab order.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.tabs--boxed\` | _Deprecated_ — use \`.tabs--vertical\`. |
+| \`.tabs--vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+  },
+}
+`;
+
+exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.css > 0.20 1`] = `
+{
+  "current": {
+    "diagnostics": [],
+    "markdown": "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.tabs--boxed\` | _Deprecated_ — use \`.tabs--vertical\`. |
+| \`.tabs--vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | Prevents interaction with a tab. |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | Foreground colour for the selected tab. |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Accessibility
+
+Only the selected tab is in the tab order. The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+  },
+  "historical": {
+    "diagnostics": [],
+    "markdown": "# tabs
+
+\`.tabs\` — A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+Roving focus: only the selected tab is in the tab order.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.tabs--boxed\` | _Deprecated_ — use \`.tabs--vertical\`. |
+| \`.tabs--vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+  },
+}
+`;
+
+exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.rscss.css > 0.18 1`] = `
+{
+  "current": {
+    "diagnostics": [],
+    "markdown": "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.-orientation-vertical\` | Stacks the tabs down the side. |
+| \`.-variant-boxed\` | _Deprecated_ — use \`.-orientation-vertical\`. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | Prevents interaction with a tab. |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | Foreground colour for the selected tab. |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Accessibility
+
+Only the selected tab is in the tab order. The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+  },
+  "historical": {
+    "diagnostics": [],
+    "markdown": "# tabs
+
+\`.tabs\` — A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+Roving focus: only the selected tab is in the tab order.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.-orientation-vertical\` | Stacks the tabs down the side. |
+| \`.-variant-boxed\` | _Deprecated_ — use \`.-orientation-vertical\`. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+  },
+}
+`;
+
+exports[`compares historical and reviewed model, diagnostics, and Markdown for tabs.rscss.css > 0.20 1`] = `
+{
+  "current": {
+    "diagnostics": [],
+    "markdown": "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.-orientation-vertical\` | Stacks the tabs down the side. |
+| \`.-variant-boxed\` | _Deprecated_ — use \`.-orientation-vertical\`. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | Prevents interaction with a tab. |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | Foreground colour for the selected tab. |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Accessibility
+
+Only the selected tab is in the tab order. The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+  },
+  "historical": {
+    "diagnostics": [],
+    "markdown": "# tabs
+
+\`.tabs\` — A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+Roving focus: only the selected tab is in the tab order.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.-orientation-vertical\` | Stacks the tabs down the side. |
+| \`.-variant-boxed\` | _Deprecated_ — use \`.-orientation-vertical\`. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+  },
+}
+`;
+
+exports[`compares historical and reviewed model, diagnostics, and Markdown for x-banner.css > 0.18 1`] = `
+{
+  "current": {
+    "diagnostics": [],
+    "markdown": "# x-banner
+
+\`:host\`
+
+A dismissible announcement banner (shadow DOM web component).
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`action\` (\`[data-slot="action"]\`) | Optional call-to-action area; presence indicated by the data attribute. |
+| \`body\` (\`.content\`) | The message text area. |
+| \`close\` (\`#dismiss\`) | The dismiss button. |
+
+## Structure
+
+\`\`\`text
+@scope (:host)
+  .content
+  [data-slot="action"] (0..1)
+  #dismiss (0..1)
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  subgraph sg0 ["@scope (:host)"]
+  n1(".content"):::cssdoc-part
+  n2("[data-slot=&quot;action&quot;]"):::cssdoc-part
+  n3("#dismiss"):::cssdoc-part
+  end
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Tokens consumed
+
+- \`--banner-bg\` — Background colour (\`<color>\`).
+- \`--banner-fg\` — Foreground (text) colour (\`<color>\`).
+- \`--banner-radius\` — Corner radius (\`<length>\`).
+
+",
+  },
+  "historical": {
+    "diagnostics": [
+      {
+        "message": "@structure references ".content", which isn't the component class or a documented member (add it, or list it under structureIgnore).",
+        "rule": "structure-unknown-selector",
+      },
+    ],
+    "markdown": "# x-banner
+
+\`:host\` — A dismissible announcement banner (shadow DOM web component).
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.action\` | Optional call-to-action area; presence indicated by the data attribute. |
+| \`.body\` | The message text area. |
+| \`.close\` | The dismiss button. |
+
+## Structure
+
+\`\`\`text
+@scope (:host)
+  .content
+  [data-slot="action"] (0..1)
+  #dismiss (0..1)
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  subgraph sg0 ["@scope (:host)"]
+  n1(".content"):::cssdoc-part
+  n2("[data-slot=&quot;action&quot;]"):::cssdoc-part
+  n3("#dismiss"):::cssdoc-part
+  end
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| \`--banner-bg\` | \`<color>\` | — | Background colour. |
+| \`--banner-fg\` | \`<color>\` | — | Foreground (text) colour. |
+| \`--banner-radius\` | \`<length>\` | — | Corner radius. |
+
+",
+  },
+}
+`;
+
+exports[`compares historical and reviewed model, diagnostics, and Markdown for x-banner.css > 0.20 1`] = `
+{
+  "current": {
+    "diagnostics": [],
+    "markdown": "# x-banner
+
+\`:host\`
+
+A dismissible announcement banner (shadow DOM web component).
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`action\` (\`[data-slot="action"]\`) | Optional call-to-action area; presence indicated by the data attribute. |
+| \`body\` (\`.content\`) | The message text area. |
+| \`close\` (\`#dismiss\`) | The dismiss button. |
+
+## Structure
+
+\`\`\`text
+@scope (:host)
+  .content
+  [data-slot="action"] (0..1)
+  #dismiss (0..1)
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  subgraph sg0 ["@scope (:host)"]
+  n1(".content"):::cssdoc-part
+  n2("[data-slot=&quot;action&quot;]"):::cssdoc-part
+  n3("#dismiss"):::cssdoc-part
+  end
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Tokens consumed
+
+- \`--banner-bg\` — Background colour (\`<color>\`).
+- \`--banner-fg\` — Foreground (text) colour (\`<color>\`).
+- \`--banner-radius\` — Corner radius (\`<length>\`).
+
+",
+  },
+  "historical": {
+    "diagnostics": [
+      {
+        "message": "@structure references ".content", which isn't the component class or a documented member (add it, or list it under structureIgnore).",
+        "rule": "structure-unknown-selector",
+      },
+    ],
+    "markdown": "# x-banner
+
+\`:host\` — A dismissible announcement banner (shadow DOM web component).
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.action\` | Optional call-to-action area; presence indicated by the data attribute. |
+| \`.body\` | The message text area. |
+| \`.close\` | The dismiss button. |
+
+## Structure
+
+\`\`\`text
+@scope (:host)
+  .content
+  [data-slot="action"] (0..1)
+  #dismiss (0..1)
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  subgraph sg0 ["@scope (:host)"]
+  n1(".content"):::cssdoc-part
+  n2("[data-slot=&quot;action&quot;]"):::cssdoc-part
+  n3("#dismiss"):::cssdoc-part
+  end
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Default | Description |
+| --- | --- | --- | --- |
+| \`--banner-bg\` | \`<color>\` | — | Background colour. |
+| \`--banner-fg\` | \`<color>\` | — | Foreground (text) colour. |
+| \`--banner-radius\` | \`<length>\` | — | Corner radius. |
+
+",
+  },
+}
+`;

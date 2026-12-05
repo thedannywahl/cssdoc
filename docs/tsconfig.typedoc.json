@@ -2,7 +2,7 @@
   "//": "Compiler options for the TypeDoc API-reference build only (not used by vp check). Mirrors the packages' settings and enables skipLibCheck so third-party .d.ts (e.g. vite-plus) don't fail the run. The paths map resolves @cssdoc/* imports to source so cross-package {@link}s share one symbol identity with the documented reflections (otherwise they resolve to the built .d.ts and can't cross-link).",
   "compilerOptions": {
     "target": "esnext",
-    "lib": ["es2023"],
+    "lib": ["es2025"],
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "types": ["node"],
@@ -13,10 +13,18 @@
     "noEmit": true,
     "paths": {
       "@cssdoc/core": ["../packages/core/src/index.ts"],
+      "@cssdoc/core/lite": ["../packages/core/src/lite.ts"],
+      "@cssdoc/core/prose": ["../packages/core/src/prose.ts"],
+      "@cssdoc/core/schema": ["../packages/core/src/schema.ts"],
+      "@cssdoc/core/selectors": ["../packages/core/src/selectors.ts"],
       "@cssdoc/config": ["../packages/config/src/index.ts"],
+      "@cssdoc/config/migrate": ["../packages/config/src/migrate.ts"],
       "@cssdoc/index": ["../packages/index/src/index.ts"],
+      "@cssdoc/index/output": ["../packages/index/src/output.ts"],
       "@cssdoc/lint-core": ["../packages/lint-core/src/index.ts"],
       "@cssdoc/providers": ["../packages/providers/src/index.ts"],
+      "@cssdoc/providers/highlighting": ["../packages/providers/src/highlighting.ts"],
+      "@cssdoc/rules/docs": ["../packages/rules/src/docs.ts"],
       "@cssdoc/html": ["../emitters/html/src/index.ts"],
       "@cssdoc/json": ["../emitters/json/src/index.ts"],
       "@cssdoc/llms": ["../emitters/llms/src/index.ts"],
@@ -37,6 +45,14 @@
     "../generators/*/src/index.ts",
     "../plugins/*/src/index.ts",
     "../syntaxes/*/*/src/index.ts",
-    "../servers/language-server/src/index.ts"
+    "../servers/language-server/src/index.ts",
+    "../packages/config/src/migrate.ts",
+    "../packages/core/src/lite.ts",
+    "../packages/core/src/prose.ts",
+    "../packages/core/src/schema.ts",
+    "../packages/core/src/selectors.ts",
+    "../packages/index/src/output.ts",
+    "../packages/providers/src/highlighting.ts",
+    "../packages/rules/src/docs.ts"
   ]
 }

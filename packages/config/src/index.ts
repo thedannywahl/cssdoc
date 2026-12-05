@@ -16,16 +16,36 @@
  */
 export {
   CssDocConfigFile,
+  findConfigFile,
   CSSDOC_CONFIG_FILENAME,
   CSSDOC_CONFIG_FILENAMES,
   type ProviderRef,
   type ResolvedRuleOverrideBlock,
   type RuleOverrideBlock,
+  type InheritanceConfig,
+  type InheritancePolicy,
+  type MembershipConfig,
   type RuleOptionsConfig,
+  type SinceFormat,
+  type SinceFormatPattern,
 } from "./CssDocConfigFile.ts";
 export {
   resolveProviders,
+  resolveProvidersOrThrow,
+  createProviderLoader,
   type ResolveProvidersOptions,
   type ResolvedProviders,
+  type ResolvedProvider,
 } from "./providers.ts";
+export { createConfigLoader, CssDocConfigError } from "./config/loader.ts";
 export { cssDocSchema } from "./schema.ts";
+export { discoverProjectSources } from "./project/sources.ts";
+export { loadProjectInputs, type ProjectInputs } from "./project/inputs.ts";
+export {
+  createProjectLoader,
+  loadProject,
+  projectLintContext,
+  type CssDocProject,
+  type ProjectLintContext,
+  type ProjectLoader,
+} from "./project/load.ts";

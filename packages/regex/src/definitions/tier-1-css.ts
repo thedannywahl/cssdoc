@@ -4,21 +4,86 @@
  * @module
  */
 
-import type { RawPatternDef, PatternResolver } from "../types.ts";
+import type { CaptureNames } from "../generated/capture-names.ts";
+import type { NamedRegExp, PatternDefinition } from "../types.ts";
+
+/* oxlint-disable typescript/no-unsafe-type-assertion -- CaptureNames is generated from these native literals. */
+
+/** CSS identifier */
+export const CSS_IDENTIFIER =
+  /(?<identifier>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/ as NamedRegExp<
+    CaptureNames["CSS_IDENTIFIER"]
+  >;
+/** CSS name */
+export const CSS_NAME = /(?<name>[a-zA-Z_\u0080-\uFFFF][\w\u0080-\uFFFF]*)/ as NamedRegExp<
+  CaptureNames["CSS_NAME"]
+>;
+/** CSS number */
+export const CSS_NUMBER = /(?<number>(?<integer>\d+)(?:\.(?<decimal>\d+))?)/ as NamedRegExp<
+  CaptureNames["CSS_NUMBER"]
+>;
+/** CSS percentage */
+export const CSS_PERCENTAGE = /(?<!\d)(?<value>\d+(?:\.\d+)?)%/ as NamedRegExp<
+  CaptureNames["CSS_PERCENTAGE"]
+>;
+/** CSS dimension */
+export const CSS_DIMENSION =
+  /(?<!\d)(?<value>\d+(?:\.\d+)?)(?<unit>[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/ as NamedRegExp<
+    CaptureNames["CSS_DIMENSION"]
+  >;
+/** CSS hex color */
+export const CSS_HASH_COLOR = /#(?<color>[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?)/ as NamedRegExp<
+  CaptureNames["CSS_HASH_COLOR"]
+>;
+/** CSS function call */
+export const CSS_FUNCTION =
+  /(?<![\w\-\u0080-\uFFFF])(?<name>[a-zA-Z_\-\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)[ \t]*\(/ as NamedRegExp<
+    CaptureNames["CSS_FUNCTION"]
+  >;
+/** CSS reserved keyword */
+export const CSS_KEYWORD =
+  /(?<keyword>auto|inherit|initial|revert-layer|revert|unset)/ as NamedRegExp<
+    CaptureNames["CSS_KEYWORD"]
+  >;
+/** CSS Unicode range */
+export const CSS_UNICODE_RANGE =
+  /u\+(?<start>[0-9a-fA-F?]{1,6})(?:-(?<range>[0-9a-fA-F]{1,6}))?/ as NamedRegExp<
+    CaptureNames["CSS_UNICODE_RANGE"]
+  >;
+/** CSS property or custom property name */
+export const CSS_PROPERTY_NAME =
+  /(?<name>(?<custom>--)?[a-zA-Z_\u0080-\uFFFF][\w\-\u0080-\uFFFF]*)/ as NamedRegExp<
+    CaptureNames["CSS_PROPERTY_NAME"]
+  >;
+
+/* oxlint-enable typescript/no-unsafe-type-assertion */
+
+/** A CSS-wide keyword, excluding property-specific keywords such as auto. */
+export const CSS_WIDE_KEYWORD: RegExp = /^(?:inherit|initial|revert-layer|revert|unset)$/iu;
+
+/**
+ * A runtime substitution function at a CSS identifier boundary. It matches the name as written, so
+ * decode CSS escapes first to catch names like `\76 ar(`.
+ */
+export const CSS_SUBSTITUTION_FUNCTION: RegExp =
+  /(?<![\w\-\u0080-\uFFFF])(?:var|env|attr|if|inherit)[ \t]*\(/iu;
+
+/** A vendor-prefixed identifier or function name, such as `-webkit-` or `-moz-`, at an identifier boundary. */
+export const CSS_VENDOR_PREFIX: RegExp =
+  /(?<![\w\-\u0080-\uFFFF])-(?:webkit|moz|ms|o|apple|epub)-/iu;
+
+/** Pseudo-selector with arguments like :is(), :has(), :not() */
+export const PSEUDO_SELECTOR_FUNCTIONAL: RegExp = /:[A-Za-z][\w\-]*\([^)]*\)/;
 
 /** CSS pattern definitions. */
-export const TIER_1_CSS_PATTERNS: Record<string, RawPatternDef> = {
+export const TIER_1_CSS_PATTERNS: Record<string, PatternDefinition> = {
   CSS_IDENTIFIER: {
     name: "CSS_IDENTIFIER",
     grammarRule: "ident",
     grammarSource: "css",
     grammarRelation: "related",
     tier: 1,
-    pattern: (resolve: PatternResolver) => {
-      const start = resolve("CSS_IDENTIFIER_START");
-      const cont = resolve("CSS_IDENTIFIER_CONT");
-      return `(?<identifier>${start}${cont}*)`;
-    },
+    regex: CSS_IDENTIFIER,
     captures: { identifier: "Full CSS identifier" },
     description: "CSS identifier",
     composedFrom: ["CSS_IDENTIFIER_START", "CSS_IDENTIFIER_CONT"],
@@ -41,11 +106,7 @@ export const TIER_1_CSS_PATTERNS: Record<string, RawPatternDef> = {
     grammarSource: "css",
     grammarRelation: "related",
     tier: 1,
-    pattern: (resolve: PatternResolver) => {
-      const start = resolve("CSS_IDENTIFIER_START");
-      const cont = resolve("CSS_IDENTIFIER_CONT_NO_DASH");
-      return `(?<name>${start}${cont}*)`;
-    },
+    regex: CSS_NAME,
     captures: { name: "CSS name without dashes" },
     description: "CSS name",
     composedFrom: ["CSS_IDENTIFIER_START", "CSS_IDENTIFIER_CONT_NO_DASH"],
@@ -68,10 +129,7 @@ export const TIER_1_CSS_PATTERNS: Record<string, RawPatternDef> = {
     grammarSource: "css",
     grammarRelation: "related",
     tier: 1,
-    pattern: (resolve: PatternResolver) => {
-      const digit = resolve("DIGIT", true);
-      return `(?<number>(?<integer>[${digit}]+)(?:\\.(?<decimal>[${digit}]+))?)`;
-    },
+    regex: CSS_NUMBER,
     captures: {
       number: "Full number",
       integer: "Integer part",
@@ -98,11 +156,7 @@ export const TIER_1_CSS_PATTERNS: Record<string, RawPatternDef> = {
     grammarSource: "css",
     grammarRelation: "related",
     tier: 1,
-    pattern: (resolve: PatternResolver) => {
-      const digit = resolve("DIGIT", true);
-      const numberLiteral = `[${digit}]+(?:\\.[${digit}]+)?`;
-      return `(?<value>${numberLiteral})%`;
-    },
+    regex: CSS_PERCENTAGE,
     captures: { value: "Numeric value without percent sign" },
     description: "CSS percentage",
     composedFrom: ["DIGIT"],
@@ -125,12 +179,7 @@ export const TIER_1_CSS_PATTERNS: Record<string, RawPatternDef> = {
     grammarSource: "css",
     grammarRelation: "related",
     tier: 1,
-    pattern: (resolve: PatternResolver) => {
-      const digit = resolve("DIGIT", true);
-      const start = resolve("CSS_IDENTIFIER_START");
-      const cont = resolve("CSS_IDENTIFIER_CONT");
-      return `(?<value>[${digit}]+(?:\\.[${digit}]+)?)(?<unit>${start}${cont}*)`;
-    },
+    regex: CSS_DIMENSION,
     captures: { value: "Numeric value", unit: "Unit name (px, em, etc)" },
     description: "CSS dimension",
     composedFrom: ["DIGIT", "CSS_IDENTIFIER_START", "CSS_IDENTIFIER_CONT"],
@@ -153,10 +202,7 @@ export const TIER_1_CSS_PATTERNS: Record<string, RawPatternDef> = {
     grammarSource: "css",
     grammarRelation: "related",
     tier: 1,
-    pattern: (resolve: PatternResolver) => {
-      const hex = resolve("HEX_DIGIT", true);
-      return `#(?<color>[${hex}]{3}(?:[${hex}]{3})?)`;
-    },
+    regex: CSS_HASH_COLOR,
     captures: { color: "Hex color without #" },
     description: "CSS hex color",
     composedFrom: ["HEX_DIGIT"],
@@ -179,12 +225,7 @@ export const TIER_1_CSS_PATTERNS: Record<string, RawPatternDef> = {
     grammarSource: "css",
     grammarRelation: "related",
     tier: 1,
-    pattern: (resolve: PatternResolver) => {
-      const start = resolve("CSS_IDENTIFIER_START_WITH_DASH");
-      const cont = resolve("CSS_IDENTIFIER_CONT");
-      const space = resolve("SPACE_TAB", true);
-      return `(?<name>${start}${cont}*)[${space}]*\\(`;
-    },
+    regex: CSS_FUNCTION,
     captures: { name: "Function name" },
     description: "CSS function call",
     composedFrom: ["CSS_IDENTIFIER_START_WITH_DASH", "CSS_IDENTIFIER_CONT", "SPACE_TAB"],
@@ -207,7 +248,7 @@ export const TIER_1_CSS_PATTERNS: Record<string, RawPatternDef> = {
     grammarSource: "css",
     grammarRelation: "related",
     tier: 1,
-    source: String.raw`(?<keyword>auto|inherit|initial|revert|revert-layer|unset)`,
+    regex: CSS_KEYWORD,
     captures: { keyword: "CSS keyword" },
     description: "CSS reserved keyword",
     fixtures: {
@@ -226,17 +267,76 @@ export const TIER_1_CSS_PATTERNS: Record<string, RawPatternDef> = {
       ],
     },
   },
+  CSS_WIDE_KEYWORD: {
+    name: "CSS_WIDE_KEYWORD",
+    tier: 1,
+    regex: CSS_WIDE_KEYWORD,
+    description: "CSS-wide keyword",
+    fixtures: {
+      passes: [
+        { input: "initial" },
+        { input: "inherit" },
+        { input: "unset" },
+        { input: "revert" },
+        { input: "revert-layer" },
+      ],
+      fails: [
+        { input: "auto", reason: "property-specific keyword" },
+        { input: "none", reason: "property-specific keyword" },
+      ],
+    },
+  },
+  CSS_SUBSTITUTION_FUNCTION: {
+    name: "CSS_SUBSTITUTION_FUNCTION",
+    tier: 1,
+    regex: CSS_SUBSTITUTION_FUNCTION,
+    description: "CSS runtime substitution function",
+    fixtures: {
+      passes: [
+        { input: "var(" },
+        { input: "env(" },
+        { input: "attr(" },
+        { input: "if(" },
+        { input: "inherit(" },
+        { input: "VAR(" },
+      ],
+      fails: [
+        { input: "rgb(", reason: "ordinary color function" },
+        { input: "calc(", reason: "ordinary math function" },
+        { input: "color-mix(", reason: "ordinary color function" },
+        { input: "variable(", reason: "different function name" },
+        { input: "my-var(", reason: "different function name" },
+      ],
+    },
+  },
+  CSS_VENDOR_PREFIX: {
+    name: "CSS_VENDOR_PREFIX",
+    tier: 1,
+    regex: CSS_VENDOR_PREFIX,
+    description:
+      "Vendor-prefixed identifier or function name, which standard grammars don't describe",
+    fixtures: {
+      passes: [
+        { input: "-webkit-" },
+        { input: "-moz-" },
+        { input: "-ms-" },
+        { input: "-o-" },
+        { input: "-WEBKIT-" },
+      ],
+      fails: [
+        { input: "webkit-", reason: "no leading hyphen" },
+        { input: "-x-", reason: "not a known vendor prefix" },
+        { input: "-webkit", reason: "no trailing hyphen" },
+      ],
+    },
+  },
   CSS_UNICODE_RANGE: {
     name: "CSS_UNICODE_RANGE",
     grammarRule: "unicode-range",
     grammarSource: "css",
     grammarRelation: "related",
     tier: 1,
-    pattern: (resolve: PatternResolver) => {
-      const hexWild = resolve("HEX_DIGIT_OR_WILDCARD", true);
-      const hex = resolve("HEX_DIGIT", true);
-      return `u\\+(?<start>[${hexWild}]{1,6})(?:-(?<range>[${hex}]{1,6}))?`;
-    },
+    regex: CSS_UNICODE_RANGE,
     captures: { start: "Start of range", range: "End of range (optional)" },
     description: "CSS Unicode range",
     composedFrom: ["HEX_DIGIT_OR_WILDCARD", "HEX_DIGIT"],
@@ -259,12 +359,7 @@ export const TIER_1_CSS_PATTERNS: Record<string, RawPatternDef> = {
     grammarSource: "css",
     grammarRelation: "related",
     tier: 1,
-    pattern: (resolve: PatternResolver) => {
-      const dash = resolve("DOUBLE_DASH");
-      const start = resolve("CSS_IDENTIFIER_START");
-      const cont = resolve("CSS_IDENTIFIER_CONT");
-      return `(?<name>(?<custom>${dash})?${start}${cont}*)`;
-    },
+    regex: CSS_PROPERTY_NAME,
     captures: { name: "Full property name", custom: "Double dash if custom property" },
     description: "CSS property or custom property name",
     composedFrom: ["DOUBLE_DASH", "CSS_IDENTIFIER_START", "CSS_IDENTIFIER_CONT"],
@@ -284,14 +379,7 @@ export const TIER_1_CSS_PATTERNS: Record<string, RawPatternDef> = {
   PSEUDO_SELECTOR_FUNCTIONAL: {
     name: "PSEUDO_SELECTOR_FUNCTIONAL",
     tier: 1,
-    pattern: (resolve: PatternResolver) => {
-      const colon = resolve("COLON");
-      const alpha = resolve("ALPHA", true);
-      const extended = resolve("ALPHANUMERIC_EXTENDED");
-      const parenOpen = resolve("PAREN_OPEN");
-      const parenClose = resolve("PAREN_CLOSE");
-      return `${colon}[${alpha}](?:${extended})*${parenOpen}[^)]*${parenClose}`;
-    },
+    regex: PSEUDO_SELECTOR_FUNCTIONAL,
     description: "Pseudo-selector with arguments like :is(), :has(), :not()",
     composedFrom: ["COLON", "ALPHA", "ALPHANUMERIC_EXTENDED", "PAREN_OPEN", "PAREN_CLOSE"],
     fixtures: {

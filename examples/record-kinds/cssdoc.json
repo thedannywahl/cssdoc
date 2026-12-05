@@ -1,0 +1,5 @@
+{
+  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
+  "configVersion": 1,
+  "sources": ["records.css"]
+}

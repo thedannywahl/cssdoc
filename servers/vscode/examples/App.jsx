@@ -9,7 +9,7 @@
 //   - Change it to "button--ghost" ............. "deprecated-modifier" + quick-fix
 //   - In the clsx() call, change "card--featured" "unknown-modifier" (usage is
 //     to "card--nope" ...........................  checked inside clsx() too)
-import clsx from "clsx";
+import { clsx } from "clsx";
 
 export function App({ featured }) {
   return (

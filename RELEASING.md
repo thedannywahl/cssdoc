@@ -11,6 +11,26 @@ Write [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fi
 the full gate (`build`, `check`, `test`, `publint`, and Are the Types Wrong?).
 The type-package check uses pnpm-packed tarballs and ATTW's ESM-only profile, matching the published
 packages' module format.
+Packages with declaration maps include their source files; the declaration-map test checks that
+packed maps and their source references resolve inside each tarball.
+
+Webref data is pinned and updated deliberately, not as part of grouped dependency updates. Bump
+`@webref/css` and `@webref/elements` in their own commit, run `vp install` and `vp run sync:webref`,
+and describe changed accepted values or diagnostics in the changelog. Updates that only accept more
+values or add warnings can ship in a patch; new error diagnostics wait for a minor release.
+
+CI also runs `vp run smoke:consumer`. It builds and packs every public workspace with `vp pm pack`
+and installs the tarballs outside the checkout.
+Installed resolution must stay inside that installation and use the same candidates for transitive
+cssdoc imports. The check loads every public export, exercises the language-server binary and CLI,
+and covers runtime and lite parsing, declarations, clean and dirty lint output, and a required-file
+removal control. Reports include archive checksums and per-surface results; CI uploads them even when
+a check fails.
+
+The tag workflow repeats this smoke before publishing. **Publication still repacks** the workspace:
+the smoke uses the same package build tasks and pnpm pack inputs, but doesn't promote the verified
+tarballs byte-for-byte. Changing that release mechanism and testing installed `.vsix` activation
+remain separate work.
 
 ## Cutting a release
 
@@ -22,18 +42,141 @@ That runs the gate, including the docs build, then `bumpp` (recursive) which:
 
 1. prompts for the new version and applies it to **every** `package.json`;
 2. synchronizes the Zed extension manifest, Cargo crate and lockfile, and pinned language-server
-   version with the bumped language-server package;
-3. runs `changelogen` to prepend the release section to `CHANGELOG.md` from the Conventional Commits
+   version with the bumped language-server package, advances the docs release registry, and records
+   the VS Code extension version and bundled server version;
+3. captures the exact release schemas and, for stable releases, the guides, generated API,
+   navigation, and bundled playground runtime;
+4. updates marked package README documentation links and rule-reference URLs for the preview or
+   stable release line;
+5. runs `changelogen` to prepend the release section to `CHANGELOG.md` from the Conventional Commits
    since the last tag;
-4. commits `chore(release): vX.Y.Z` and creates the `vX.Y.Z` tag.
+6. commits `chore(release): vX.Y.Z` and creates the `vX.Y.Z` tag.
 
 The command then runs `git push --follow-tags` to ship the release.
 
+## Documentation versions and schemas
+
+The release hook updates `docs/.vitepress/versions/versions.jsonc`; don't rotate versions by hand.
+Its leading comment marks it as release-managed and is retained on every update:
+
+- **Source layout:** edit `docs/next/`. The published current release lives in `docs/current/`;
+  superseded current releases move to `docs/archive/<version>/`. The authoring tree remains in
+  `docs/next/` after promotion, but it isn't published as a preview until the registry has `next`.
+  While active, the preview is served at `/next/`. After promotion, missing `/next/` URLs show a
+  404 page linking to the current docs.
+  TypeDoc generates the workspace API into `docs/next/api/packages/`.
+- **Stable major or minor:** the new line becomes current, and the previous current stays available
+  as an archive. Stable switcher keys and routes use the major/minor line, such as `1.0`.
+  Existing archives keep their frozen content and navigation snapshots; archived playgrounds aren't
+  published. Promotion removes the previous current version's playground page and links when it
+  becomes an archive.
+- **Stable patch:** update the current line without adding another switcher entry. A newer preview
+  and its npm `next` tag remain unchanged. When a newer preview exists, the release skips the docs
+  deployment to avoid replacing preview pages with the release branch's older sources. After
+  integrating the patched current snapshot into `main`, run the Deploy docs workflow from `main`.
+- **Prerelease:** advance `next`, leaving current and archives unchanged. The npm tag defaults to the
+  first prerelease identifier: `1.0.0-alpha.1` publishes to `alpha`, `1.0.0-beta.1` to `beta`, and
+  `1.0.0-rc.1` to `rc`. CI also moves npm's `next` tag to that release on every public package.
+  A numeric first identifier uses `next` directly. Prereleases can't publish to `latest`.
+- **Promotion:** a stable version on next's major/minor line replaces its preview entry, becomes
+  current, and removes `next` from the registry and npm. A patch preview can coexist with its
+  current stable line.
+
+`release-channel.json` records the exact npm channel and any newer preview from Git tags, so CI
+doesn't infer them again or accidentally publish a
+beta to `latest`. Advanced `bumpp` invocations can pass a custom channel as the release hook's first
+argument, such as `node scripts/release-changelog.mts canary`. Stable releases require `latest`.
+Releases must move forward from current. A stable patch on the current line may precede a newer
+preview; other releases must also move forward from next. Cut stable patches from the current
+release branch with its matching code and `docs/next/` authoring sources, and carry the newer
+registry entry forward without merging its preview sources into the release branch.
+VS Code preview versions use the major/minor of the latest stable tag that sorts below the preview
+and existed before it, with a patch starting at 1000. The patch counts every earlier preview tag on
+that base line, whatever its own release line, so `0.20.2-rc.1` and `1.0.0-beta.1` can't both take
+`0.20.1000`. A tagged preview's allocation is computed from the tags created before it, so tagging a
+later stable minor doesn't change it or break the `check` gate. An untagged prepared preview only
+needs a reserved patch on an earlier stable line that no tagged preview uses; the release hook
+reallocates it from the complete tag set. The bundled language-server version remains the package
+release version.
+Fetch all tags before preparing a release. The release hook stops in a shallow clone, without
+tags, or when `origin` has a release tag that the local repository lacks, rather than deriving
+the npm `next` channel or a Marketplace version from partial history. Run
+`git fetch --unshallow --tags origin` and retry.
+The release hook isn't atomic. If a step fails after the docs registry and release artifacts are
+written, a rerun refuses to overwrite them, and bumpp leaves the bumped versions uncommitted. Start
+releases from a clean tree. To retry, discard the partial release and rerun `vp run release`; the
+hook prints these commands when it fails:
+
+```sh
+git restore --source=HEAD --staged --worktree -- .
+git clean -fd -- docs/releases/<version> docs/current docs/archive release-channel.json
+```
+
+Staging directories from an interrupted run (`docs/.snapshot-*`, `docs/.promotion-*`, and
+`docs/releases/.staging-*`) are ignored, so `bumpp --all` never commits them. A failed promotion
+that can't restore the archived playground keeps its backup in `docs/.promotion-*` and names it in
+the error.
+If publication succeeds but tag synchronization fails, rerun
+`node scripts/publish-release.mts --sync-tags` in the release workflow environment. It checks for
+newer `next` versions before making changes and verifies each package afterward.
+
+`docs/releases/<release>/snapshot/` retains every exact release schema, including prereleases.
+Stable releases retain a self-contained playground under `docs/releases/<release>/`; their guides,
+generated API, and navigation are staged directly into `docs/current/`. The playground bundles the
+candidate before publication, so archiving doesn't
+depend on installing an npm alias that doesn't exist yet. Vue and VitePress stay shared with the host.
+Examples are inlined into the guides and bundled into the playground rather than copied separately.
+These generated snapshots are committed by `bumpp --all`; lint and format their sources instead.
+Release versions can't be reused. To verify an already prepared release, run
+`node scripts/sync-docs-version.mts --resume` at its tagged commit; it checks the saved schemas
+without changing the registry or release artifacts.
+Package versions can sit at an untagged prerelease, a prepared preview, before the registry has a
+`next` entry. The `check` gate accepts that state when the version is a valid next release and its
+tag doesn't exist; choose bumpp's **as-is** option to cut it, and the release hook registers `next`
+and captures its schemas.
+An untagged preview already listed in the registry can be cut at that same version: the release
+hook verifies that neither the local repository nor `origin` has its tag, then refreshes its schema
+snapshot without allocating another Marketplace version. If `origin` can't be checked, it stops.
+Promotion moves the staged release docs into `docs/current/` and archives the previous current tree.
+Stable patches replace `docs/current/` without adding another archive entry. The current and archive
+trees are release-owned snapshots; formatting, linting, and type checks target their authored sources.
+For a docs-only fix, edit `docs/next/` or `examples/` on `release/<line>`, run
+`vp run docs:snapshot`, and commit the refreshed `docs/current/` as `docs(snapshot): <description>`.
+Cherry-pick that commit to `main` and port the source fix to `main`'s `docs/next/` when it still
+applies. The command refuses to overwrite uncommitted current-doc changes.
+Promotion and `docs:snapshot` write `docs/current/snapshot/provenance.json` with the source commit
+and a SHA-256 hash of every other file in `docs/current/`. The `check` and `ready` gates reject
+uncommitted current-doc changes and recompute that hash from the committed tree, so a hand edit
+fails whatever its commit subject, while squash merges, reverts, and cherry-picks of real snapshots
+pass. A `docs/current/` tree without provenance passes only when it's unchanged since a reachable
+base. When a fix can't come from a release branch's sources, for example because the current tree was
+frozen before snapshots carried provenance, edit `docs/current/` directly, review the diff, run
+`vp run docs:snapshot:accept` to record the new hash, and commit both as
+`docs(snapshot): <description>`. Promotion also refuses an `examples/` folder in the current or staged tree, so one is never
+frozen into an archive.
+
+The site publishes `/schemas/<release>/{cssdoc,model}.schema.json`, including releases that no longer
+have a switcher entry. While `next` exists, `/schemas/next/` exposes the working-tree schemas; promotion
+removes those preview aliases. The `/schemas/` and root schema URLs remain latest-stable aliases.
+Pin an exact-release URL for reproducible validation. Historical npm packages retain the IDs they
+shipped with. The release hook pins the packaged `cssdoc.schema.json` `$id` (and its source in
+`packages/config/src/schema.ts`) to `https://cssdoc.dev/schemas/<line>/cssdoc.schema.json` for a
+stable release and to `/schemas/next/` for a prerelease, before capturing the release snapshot.
+`node scripts/sync-schema.mts --check` requires the `$id` to match the root package version. The
+repository examples keep `/schemas/next/`; snapshots rewrite them. Schema format versions don't change just because the package version changes.
+Before preparing or publishing a stable release, promote the model schema version from its preview
+revision to the stable contract version. The release hook and release workflow reject stable
+releases that still carry a preview model version.
+
 Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the gate and, in parallel:
 
-- publishes all public npm packages with `vp pm publish -r --provenance` and creates a GitHub Release;
-- builds the VS Code extension and publishes it to the **VS Code Marketplace** (`vsce`) and **Open VSX**
-  (`ovsx`). `bumpp -r` already bumped the extension to the same version, so it stays in sync;
+- publishes all public npm packages with the prepared npm tag and provenance, and creates a GitHub
+  Release marked as a prerelease when appropriate;
+- builds and attaches the VS Code extension. Stable releases publish to the **VS Code Marketplace**
+  (`vsce`) and **Open VSX** (`ovsx`); previews publish to the Marketplace with `--pre-release` and
+  remain an attached VSIX for Open VSX. Marketplace preview versions use the major/minor of the
+  latest stable tag preceding the preview, with an incrementing patch starting at 1000, recorded in
+  the docs registry alongside the bundled language-server version. Stable extensions use the npm version;
 - builds the Zed extension for `wasm32-wasip2` and attaches a versioned archive to the GitHub Release,
   with registry update PRs temporarily disabled.
 
@@ -41,15 +184,19 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
 
 - **npm trusted publishing (OIDC)** — configure each `@cssdoc/*` package as a trusted publisher on npm:
   its page → Settings → Trusted Publisher → GitHub Actions, org `thedannywahl`, repo `cssdoc`, workflow
-  `release.yml` (leave environment blank). CI then publishes over OIDC with provenance and no stored
-  token. A package must already exist before it can be configured, so `0.1.0` was published once with a
+  `release.yml` (leave environment blank), and enable **Allow npm dist-tag**. CI then publishes and
+  updates tags over OIDC with provenance and no stored token. A package must already exist before it can be configured, so `0.1.0` was published once with a
   temporary `NPM_TOKEN` (an npm automation token, since the registry can't prompt for a 2FA OTP in CI);
   that token and secret were removed once the trusted publishers were in place.
 - **First `@cssdoc/regex` release** — bootstrap the package on npm and configure its trusted publisher
   before a tag-driven release that depends on it. The publish dry run doesn't perform this setup.
-- **VS Code extension tokens** — the Marketplace has no OIDC, so publishing needs stored PATs. Add repo
-  secrets `VSCE_PAT` (an Azure DevOps token for the `cssdoc` publisher) and `OVSX_PAT` (an Open VSX
-  token). The `cssdoc` publisher must exist on both marketplaces.
+- **VS Code extension tokens** — this workflow currently uses PATs: add repo secrets `VSCE_PAT`
+  (an Azure DevOps token for the `cssdoc` publisher) and `OVSX_PAT` (an Open VSX token). The
+  `cssdoc` publisher must exist on both marketplaces. The Marketplace also supports
+  [trusted publishing with GitHub OIDC](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#trusted-publishing),
+  which requires a publisher policy and a workflow configured to use it.
+- **VS Code types** — `servers/vscode/package.json` pins `@types/vscode` explicitly because `vsce`
+  can't parse `catalog:`. Keep that pin aligned with `engines.vscode`.
 - **Zed registry updates** — merge the initial submission in `zed-industries/extensions` first. Add
   a `ZED_REGISTRY_TOKEN` repo secret for a GitHub account that can push to `thedannywahl/extensions`
   and open and edit pull requests against `zed-industries/extensions` (a classic PAT with
@@ -59,14 +206,15 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
 - **Branch protection** — require the CI `verify` and `commitlint` checks on `main`.
 - **GitHub Pages** — Settings → Pages → Source: GitHub Actions (for the docs deploy).
 - **Local commit hook (optional)** — to catch bad commit messages before pushing, add a `commit-msg`
-  hook that runs `pnpm exec commitlint --edit "$1"` (e.g. via `simple-git-hooks` or `lefthook`).
+  hook that runs `vp exec commitlint --edit "$1"` (e.g. via `simple-git-hooks` or `lefthook`).
 
 ## Notes
 
-- The private `cssdoc-vscode` extension is skipped by the npm `publish` (no `publishConfig`); it goes to
+- The private `cssdoc-vscode` extension is skipped by npm publishing; it goes to
   the VS Code Marketplace + Open VSX via the `publish-extension` job. The job packages the `.vsix` once,
   attaches it to the GitHub Release, then publishes to each marketplace independently — the Marketplace
-  (`vsce`) is best-effort, so a failing PAT there doesn't skip Open VSX. Build/publish by hand with
+  (`vsce`) is best-effort, so a failure doesn't skip Open VSX; the job emits a warning and summary.
+  Build/publish by hand with
   `vp run ext:package`, then `vp run ext:publish:vsce` and/or `vp run ext:publish:ovsx`.
 - `vp run publish:dry` does a full dry-run publish without touching the registry.
 - `vp run zed:package` builds the Zed archive locally with Rust and the `wasm32-wasip2` target.

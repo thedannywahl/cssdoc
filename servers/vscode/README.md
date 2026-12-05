@@ -6,7 +6,7 @@ Document plain CSS with structured comments — parse them plus the CSS AST into
 
 ### Author with a grammar
 
-A small comment vocabulary — `@component`, `@modifier`, `@cssproperty` and more — with the machine facts derived from the selectors.
+A small comment vocabulary — `@component`, `@modifier`, `@property` and more — with the machine facts derived from the selectors.
 
 ### Emit anywhere
 
@@ -21,6 +21,8 @@ Linter rules flag undocumented or drifted styles, and validate the classes and m
 A language server brings completion, hover, go-to-definition, and deprecation quick-fixes to any LSP editor — with a VS Code extension included.
 
 ## Setup
+
+Requires VS Code 1.125.0 or newer. Both extension bundles target its bundled Node.js 24 runtime.
 
 **Zero-config by default.** The extension auto-detects the CSS in your workspace and reads its doc comments — no setting required.
 

@@ -1,0 +1,4000 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migrates and resumes the frozen 0.18.x example corpus > migration report 1`] = `
+{
+  "config": {
+    "files": [
+      {
+        "afterSha256": "9499ed083b705fbaf37c90e7d1809a41cfa1e5e4360fd484f476715d560e3b47",
+        "beforeSha256": "9e2785f37e2cce79c6430462dfa72d84dc920747a6b2f506278cefb9a09ad51e",
+        "issues": [],
+        "path": "cssdoc.bare.jsonc",
+        "status": "migrated",
+      },
+      {
+        "afterSha256": "da52d0776cee6ae883878b85c391068485dad54d2f91e7ee86276c08cc2985f5",
+        "beforeSha256": "1e88f1025216c2157c9ead8b58c315b7efad76d498ec462ca8b9e00e430f6649",
+        "issues": [],
+        "path": "cssdoc.json",
+        "status": "migrated",
+      },
+      {
+        "afterSha256": "f3749236e2de06868fc0bd422169597a6beeb317e1041175ed6643ce6164bffb",
+        "beforeSha256": "720a238e761109ca9ba3ecec57a80d76ef46b78879f8ffba957db55851c1ecae",
+        "issues": [],
+        "path": "cssdoc.rscss.json",
+        "status": "migrated",
+      },
+      {
+        "afterSha256": "c4dbd029e3244175f65f6a8f163dc4891c8e3480ef017d177d6587a27ffdbc0b",
+        "beforeSha256": "67866cd8187db3ebedd33eb1b9117db50e995f3e9f742ea3a5df0dd47662e68e",
+        "issues": [],
+        "path": "cssdoc.web-component.jsonc",
+        "status": "migrated",
+      },
+    ],
+    "reportVersion": 1,
+    "sourceVersion": "0.18.x",
+    "targetVersion": "1.0",
+  },
+  "source": {
+    "files": [
+      {
+        "afterSha256": "4b3b1eb34b6c3eb6ade2970a1f207ecb7bb68d17d813f13a798e652abc12018d",
+        "beforeSha256": "2d2309468fb85103fdc8eec00f3b2b681fc4fc6579f48e38e166778248e0bfa0",
+        "issues": [
+          {
+            "code": "ambiguous-legacy-syntax",
+            "id": "config-c7a2f7618adf1072",
+            "range": {
+              "end": 163,
+              "start": 98,
+            },
+            "reason": "The 1.0 parser doesn't recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-99345192da0401f6",
+            "range": {
+              "end": 163,
+              "start": 114,
+            },
+            "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+        ],
+        "path": "tabs.bare.css",
+        "status": "needs-review",
+      },
+      {
+        "afterSha256": "80d9618a348ddf29d5a9e3e5f38fa3b60adaf5011334d7f9f2f5edfd3d9a93bf",
+        "beforeSha256": "b7c21277743a881827838e326e550045a6c454563c5d973996a5eb07bf4246a7",
+        "issues": [
+          {
+            "code": "ambiguous-legacy-syntax",
+            "id": "config-66a948685ef7bc62",
+            "range": {
+              "end": 163,
+              "start": 98,
+            },
+            "reason": "The 1.0 parser doesn't recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-b123fd6205d778b6",
+            "range": {
+              "end": 163,
+              "start": 114,
+            },
+            "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+        ],
+        "path": "tabs.css",
+        "status": "needs-review",
+      },
+      {
+        "afterSha256": "e031e6f570927f6a6fe01581f5eae3cd57726300446d2f22e11113e88527cc97",
+        "beforeSha256": "2af9d2b0f372e5461a5bbe1d5499a1d9eceb6e9e1c7e6742cf5ce89b03a8b673",
+        "issues": [
+          {
+            "code": "ambiguous-legacy-syntax",
+            "id": "config-eff82f232fa5be94",
+            "range": {
+              "end": 163,
+              "start": 98,
+            },
+            "reason": "The 1.0 parser doesn't recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-f6c6a92ad9d9ada4",
+            "range": {
+              "end": 163,
+              "start": 114,
+            },
+            "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+        ],
+        "path": "tabs.rscss.css",
+        "status": "needs-review",
+      },
+      {
+        "afterSha256": "61b53952b96aa6da679139040b3f67f3b1d3410da0a9579edbd672da935ca6cc",
+        "beforeSha256": "d24deb3dea63eeff075ed04d1cdcc7e3496e2153ab74756ca5ca542c1aaf95cf",
+        "issues": [],
+        "path": "x-banner.css",
+        "status": "migrated",
+      },
+    ],
+    "reportVersion": 1,
+    "sourceVersion": "0.18.x",
+    "targetVersion": "1.0",
+  },
+}
+`;
+
+exports[`migrates and resumes the frozen 0.20.x example corpus > migration report 1`] = `
+{
+  "config": {
+    "files": [
+      {
+        "afterSha256": "9499ed083b705fbaf37c90e7d1809a41cfa1e5e4360fd484f476715d560e3b47",
+        "beforeSha256": "c006d9890b135c6e3192bfee54e5d13d66212b29202299898d6a67216794bd14",
+        "issues": [],
+        "path": "cssdoc.bare.jsonc",
+        "status": "migrated",
+      },
+      {
+        "afterSha256": "da52d0776cee6ae883878b85c391068485dad54d2f91e7ee86276c08cc2985f5",
+        "beforeSha256": "f7354d9159d77ac659ec11346fccc6180d9163e2ab260e9caaf4acb3eb4b3a6a",
+        "issues": [],
+        "path": "cssdoc.json",
+        "status": "migrated",
+      },
+      {
+        "afterSha256": "f3749236e2de06868fc0bd422169597a6beeb317e1041175ed6643ce6164bffb",
+        "beforeSha256": "4ad2beeebfb75dbbbf360b8fc316d10dce34870a2a92f2f4c1e2dd5947e1030a",
+        "issues": [],
+        "path": "cssdoc.rscss.json",
+        "status": "migrated",
+      },
+      {
+        "afterSha256": "c4dbd029e3244175f65f6a8f163dc4891c8e3480ef017d177d6587a27ffdbc0b",
+        "beforeSha256": "8c8562c1dad01cd1ef3e973d21761f08adfc2cf080852161f199bd20eaef19ca",
+        "issues": [],
+        "path": "cssdoc.web-component.jsonc",
+        "status": "migrated",
+      },
+    ],
+    "reportVersion": 1,
+    "sourceVersion": "0.20.x",
+    "targetVersion": "1.0",
+  },
+  "source": {
+    "files": [
+      {
+        "afterSha256": "4b3b1eb34b6c3eb6ade2970a1f207ecb7bb68d17d813f13a798e652abc12018d",
+        "beforeSha256": "2d2309468fb85103fdc8eec00f3b2b681fc4fc6579f48e38e166778248e0bfa0",
+        "issues": [
+          {
+            "code": "ambiguous-legacy-syntax",
+            "id": "config-c7a2f7618adf1072",
+            "range": {
+              "end": 163,
+              "start": 98,
+            },
+            "reason": "The 1.0 parser doesn't recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-99345192da0401f6",
+            "range": {
+              "end": 163,
+              "start": 114,
+            },
+            "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+        ],
+        "path": "tabs.bare.css",
+        "status": "needs-review",
+      },
+      {
+        "afterSha256": "80d9618a348ddf29d5a9e3e5f38fa3b60adaf5011334d7f9f2f5edfd3d9a93bf",
+        "beforeSha256": "b7c21277743a881827838e326e550045a6c454563c5d973996a5eb07bf4246a7",
+        "issues": [
+          {
+            "code": "ambiguous-legacy-syntax",
+            "id": "config-66a948685ef7bc62",
+            "range": {
+              "end": 163,
+              "start": 98,
+            },
+            "reason": "The 1.0 parser doesn't recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-b123fd6205d778b6",
+            "range": {
+              "end": 163,
+              "start": 114,
+            },
+            "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+        ],
+        "path": "tabs.css",
+        "status": "needs-review",
+      },
+      {
+        "afterSha256": "e031e6f570927f6a6fe01581f5eae3cd57726300446d2f22e11113e88527cc97",
+        "beforeSha256": "2af9d2b0f372e5461a5bbe1d5499a1d9eceb6e9e1c7e6742cf5ce89b03a8b673",
+        "issues": [
+          {
+            "code": "ambiguous-legacy-syntax",
+            "id": "config-eff82f232fa5be94",
+            "range": {
+              "end": 163,
+              "start": 98,
+            },
+            "reason": "The 1.0 parser doesn't recognize remark kind "Roving"; verify it is configured as a custom kind or rewrite the legacy prose explicitly.",
+          },
+          {
+            "code": "unsupported-legacy-syntax",
+            "id": "config-f6c6a92ad9d9ada4",
+            "range": {
+              "end": 163,
+              "start": 114,
+            },
+            "reason": "The migrated source fails the 1.0 missing-prose-divider rule: Prose on "@remarks" must be preceded by "-" or "—".",
+          },
+        ],
+        "path": "tabs.rscss.css",
+        "status": "needs-review",
+      },
+      {
+        "afterSha256": "61b53952b96aa6da679139040b3f67f3b1d3410da0a9579edbd672da935ca6cc",
+        "beforeSha256": "d24deb3dea63eeff075ed04d1cdcc7e3496e2153ab74756ca5ca542c1aaf95cf",
+        "issues": [],
+        "path": "x-banner.css",
+        "status": "migrated",
+      },
+    ],
+    "reportVersion": 1,
+    "sourceVersion": "0.20.x",
+    "targetVersion": "1.0",
+  },
+}
+`;
+
+exports[`resolves the migrated frozen 0.20 corpus > resolved models, lint diagnostics, and markdown 1`] = `
+[
+  {
+    "config": "cssdoc.bare.jsonc",
+    "linkErrors": [],
+    "messages": [],
+    "sources": [
+      {
+        "diagnostics": [
+          {
+            "message": "Prose on "@remarks" must be preceded by "-" or "—".",
+            "record": "tabs",
+            "rule": "missing-prose-divider",
+            "severity": "error",
+            "tag": "remarks",
+          },
+          {
+            "message": "CSS state "disabled" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
+            "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "property",
+          },
+        ],
+        "markdown": [
+          "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.boxed\` | _Deprecated_ — use \`.vertical\`. |
+| \`.vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+        ],
+        "modelSha256": "b3b52e91d4da1e00ee8d297c5da6d2db4f5224ca78be39fd33e03c5adcef70bc",
+        "records": [
+          {
+            "className": ".tabs",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--tabs-active-color",
+              },
+              {
+                "name": "--tabs-gap",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "currentColor",
+                "initialValueSource": "css",
+                "name": "--tabs-active-color",
+                "syntax": "<color>",
+                "syntaxSource": "css",
+              },
+              {
+                "description": "Space between the tabs.",
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "0.5rem",
+                "initialValueSource": "css",
+                "name": "--tabs-gap",
+                "syntax": "<length>",
+                "syntaxSource": "css",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [
+              {
+                "prose": {
+                  "header": "@example ",
+                  "links": [],
+                  "mode": "markdown",
+                  "span": {
+                    "end": 769,
+                    "start": 592,
+                  },
+                  "tag": "example",
+                  "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+                },
+                "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+              },
+            ],
+            "kind": "component",
+            "modifiers": [
+              {
+                "deprecated": {
+                  "canonical": "vertical",
+                  "canonicalSource": "authored",
+                  "target": "vertical",
+                },
+                "description": undefined,
+                "name": "boxed",
+                "prop": "boxed",
+                "value": undefined,
+              },
+              {
+                "description": "Stacks the tabs down the side.",
+                "name": "vertical",
+                "prop": "vertical",
+                "value": undefined,
+              },
+            ],
+            "name": "tabs",
+            "parts": [
+              {
+                "description": "The tablist row.",
+                "name": "list",
+              },
+              {
+                "description": "The content panel for the selected tab.",
+                "name": "panel",
+              },
+              {
+                "description": "A single tab control.",
+                "name": "tab",
+              },
+            ],
+            "states": [
+              {
+                "kind": "custom",
+                "name": "disabled",
+              },
+              {
+                "description": "The active tab (its panel is shown).",
+                "kind": "custom",
+                "name": "selected",
+              },
+            ],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "selector": ".tab",
+                      },
+                    ],
+                    "selector": ".list",
+                  },
+                  {
+                    "children": [],
+                    "selector": ".panel",
+                  },
+                ],
+                "selector": ".tabs",
+              },
+            ],
+            "summary": "A tabbed interface — a labelled list of tabs, each revealing a panel.",
+          },
+        ],
+        "sourceKey": "tabs.bare.css",
+      },
+      {
+        "diagnostics": [
+          {
+            "message": "Prose on "@remarks" must be preceded by "-" or "—".",
+            "record": "tabs",
+            "rule": "missing-prose-divider",
+            "severity": "error",
+            "tag": "remarks",
+          },
+          {
+            "message": "CSS state "disabled" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
+            "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "property",
+          },
+        ],
+        "markdown": [
+          "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.tabs--boxed\` | _Deprecated_ — use \`.tabs--vertical\`. |
+| \`.tabs--vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+        ],
+        "modelSha256": "65f6d98ac2c32316d6bd0f7d7bc3f0a9acf6ae076b315a8aa4883f86c82a8da6",
+        "records": [
+          {
+            "className": ".tabs",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--tabs-active-color",
+              },
+              {
+                "name": "--tabs-gap",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "currentColor",
+                "initialValueSource": "css",
+                "name": "--tabs-active-color",
+                "syntax": "<color>",
+                "syntaxSource": "css",
+              },
+              {
+                "description": "Space between the tabs.",
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "0.5rem",
+                "initialValueSource": "css",
+                "name": "--tabs-gap",
+                "syntax": "<length>",
+                "syntaxSource": "css",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [
+              {
+                "prose": {
+                  "header": "@example ",
+                  "links": [],
+                  "mode": "markdown",
+                  "span": {
+                    "end": 769,
+                    "start": 592,
+                  },
+                  "tag": "example",
+                  "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+                },
+                "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+              },
+            ],
+            "kind": "component",
+            "modifiers": [
+              {
+                "deprecated": {
+                  "canonical": "tabs--vertical",
+                  "canonicalSource": "authored",
+                  "target": "tabs--vertical",
+                },
+                "description": "",
+                "name": "tabs--boxed",
+                "prop": "tabs--boxed",
+                "value": undefined,
+              },
+              {
+                "deprecated": undefined,
+                "description": "Stacks the tabs down the side.",
+                "name": "tabs--vertical",
+                "prop": "tabs--vertical",
+                "value": undefined,
+              },
+            ],
+            "name": "tabs",
+            "parts": [
+              {
+                "description": "The tablist row.",
+                "name": "list",
+              },
+              {
+                "description": "The content panel for the selected tab.",
+                "name": "panel",
+              },
+              {
+                "description": "A single tab control.",
+                "name": "tab",
+              },
+            ],
+            "states": [
+              {
+                "kind": "custom",
+                "name": "disabled",
+              },
+              {
+                "description": "The active tab (its panel is shown).",
+                "kind": "custom",
+                "name": "selected",
+              },
+            ],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "selector": ".tab",
+                      },
+                    ],
+                    "selector": ".list",
+                  },
+                  {
+                    "children": [],
+                    "selector": ".panel",
+                  },
+                ],
+                "selector": ".tabs",
+              },
+            ],
+            "summary": "A tabbed interface — a labelled list of tabs, each revealing a panel.",
+          },
+        ],
+        "sourceKey": "tabs.css",
+      },
+      {
+        "diagnostics": [
+          {
+            "message": "Prose on "@remarks" must be preceded by "-" or "—".",
+            "record": "tabs",
+            "rule": "missing-prose-divider",
+            "severity": "error",
+            "tag": "remarks",
+          },
+          {
+            "message": "CSS state "disabled" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
+            "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "property",
+          },
+        ],
+        "markdown": [
+          "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.-orientation-vertical\` | Stacks the tabs down the side. |
+| \`.-variant-boxed\` | _Deprecated_ — use \`.-orientation-vertical\`. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+        ],
+        "modelSha256": "07e69eb162e2d28612452c6f5107a938463eaffeea1d5e7c268e537789286cb6",
+        "records": [
+          {
+            "className": ".tabs",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--tabs-active-color",
+              },
+              {
+                "name": "--tabs-gap",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "currentColor",
+                "initialValueSource": "css",
+                "name": "--tabs-active-color",
+                "syntax": "<color>",
+                "syntaxSource": "css",
+              },
+              {
+                "description": "Space between the tabs.",
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "0.5rem",
+                "initialValueSource": "css",
+                "name": "--tabs-gap",
+                "syntax": "<length>",
+                "syntaxSource": "css",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [
+              {
+                "prose": {
+                  "header": "@example ",
+                  "links": [],
+                  "mode": "markdown",
+                  "span": {
+                    "end": 769,
+                    "start": 592,
+                  },
+                  "tag": "example",
+                  "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+                },
+                "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+              },
+            ],
+            "kind": "component",
+            "modifiers": [
+              {
+                "description": "Stacks the tabs down the side.",
+                "name": "-orientation-vertical",
+                "prop": "-orientation-vertical",
+                "value": undefined,
+              },
+              {
+                "deprecated": {
+                  "canonical": "-orientation-vertical",
+                  "canonicalSource": "authored",
+                  "target": "-orientation-vertical",
+                },
+                "description": undefined,
+                "name": "-variant-boxed",
+                "prop": "-variant-boxed",
+                "value": undefined,
+              },
+            ],
+            "name": "tabs",
+            "parts": [
+              {
+                "description": "The tablist row.",
+                "name": "list",
+              },
+              {
+                "description": "The content panel for the selected tab.",
+                "name": "panel",
+              },
+              {
+                "description": "A single tab control.",
+                "name": "tab",
+              },
+            ],
+            "states": [
+              {
+                "kind": "custom",
+                "name": "disabled",
+              },
+              {
+                "description": "The active tab (its panel is shown).",
+                "kind": "custom",
+                "name": "selected",
+              },
+            ],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "selector": ".tab",
+                      },
+                    ],
+                    "selector": ".list",
+                  },
+                  {
+                    "children": [],
+                    "selector": ".panel",
+                  },
+                ],
+                "selector": ".tabs",
+              },
+            ],
+            "summary": "A tabbed interface — a labelled list of tabs, each revealing a panel.",
+          },
+        ],
+        "sourceKey": "tabs.rscss.css",
+      },
+      {
+        "diagnostics": [],
+        "markdown": [
+          "# x-banner
+
+\`:host\`
+
+A dismissible announcement banner (shadow DOM web component).
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`action\` (\`[data-slot="action"]\`) | Optional call-to-action area; presence indicated by the data attribute. |
+| \`body\` (\`.content\`) | The message text area. |
+| \`close\` (\`#dismiss\`) | The dismiss button. |
+
+## Structure
+
+\`\`\`text
+@scope (:host)
+  .content
+  [data-slot="action"] (0..1)
+  #dismiss (0..1)
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  subgraph sg0 ["@scope (:host)"]
+  n1(".content"):::cssdoc-part
+  n2("[data-slot=&quot;action&quot;]"):::cssdoc-part
+  n3("#dismiss"):::cssdoc-part
+  end
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--banner-bg\` | \`<color>\` | — | Background colour. |
+| \`--banner-fg\` | \`<color>\` | — | Foreground (text) colour. |
+| \`--banner-radius\` | \`<length>\` | — | Corner radius. |
+
+",
+        ],
+        "modelSha256": "fcd5530f9b7e1a7d35c7962faf23e583ac9fde17e7cc82152388f34332102d3b",
+        "records": [
+          {
+            "className": ":host",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--banner-bg",
+              },
+              {
+                "name": "--banner-fg",
+              },
+              {
+                "name": "--banner-radius",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "description": "Background colour.",
+                "name": "--banner-bg",
+                "syntax": "<color>",
+                "syntaxSource": "authored",
+              },
+              {
+                "description": "Foreground (text) colour.",
+                "name": "--banner-fg",
+                "syntax": "<color>",
+                "syntaxSource": "authored",
+              },
+              {
+                "description": "Corner radius.",
+                "name": "--banner-radius",
+                "syntax": "<length>",
+                "syntaxSource": "authored",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [],
+            "kind": "component",
+            "modifiers": [],
+            "name": "x-banner",
+            "parts": [
+              {
+                "description": "Optional call-to-action area; presence indicated by the data attribute.",
+                "name": "action",
+                "selector": "[data-slot="action"]",
+              },
+              {
+                "description": "The message text area.",
+                "name": "body",
+                "selector": ".content",
+              },
+              {
+                "description": "The dismiss button.",
+                "name": "close",
+                "selector": "#dismiss",
+              },
+            ],
+            "states": [],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "selector": ".content",
+                  },
+                  {
+                    "cardinality": "optional",
+                    "children": [],
+                    "selector": "[data-slot="action"]",
+                  },
+                  {
+                    "cardinality": "optional",
+                    "children": [],
+                    "selector": "#dismiss",
+                  },
+                ],
+                "scope": "(:host)",
+                "selector": "",
+              },
+            ],
+            "summary": "A dismissible announcement banner (shadow DOM web component).",
+          },
+        ],
+        "sourceKey": "x-banner.css",
+      },
+    ],
+  },
+  {
+    "config": "cssdoc.json",
+    "linkErrors": [],
+    "messages": [],
+    "sources": [
+      {
+        "diagnostics": [
+          {
+            "message": "Prose on "@remarks" must be preceded by "-" or "—".",
+            "record": "tabs",
+            "rule": "missing-prose-divider",
+            "severity": "error",
+            "tag": "remarks",
+          },
+          {
+            "message": "CSS state "disabled" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
+            "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "property",
+          },
+        ],
+        "markdown": [
+          "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.boxed\` | _Deprecated_ — use \`.vertical\`. |
+| \`.vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+        ],
+        "modelSha256": "9c25a3d96c09a6bfcdb4b15cb5c8c0159c48691b95d1f0fa6d3e67d1cf69196d",
+        "records": [
+          {
+            "className": ".tabs",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--tabs-active-color",
+              },
+              {
+                "name": "--tabs-gap",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "currentColor",
+                "initialValueSource": "css",
+                "name": "--tabs-active-color",
+                "syntax": "<color>",
+                "syntaxSource": "css",
+              },
+              {
+                "description": "Space between the tabs.",
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "0.5rem",
+                "initialValueSource": "css",
+                "name": "--tabs-gap",
+                "syntax": "<length>",
+                "syntaxSource": "css",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [
+              {
+                "prose": {
+                  "header": "@example ",
+                  "links": [],
+                  "mode": "markdown",
+                  "span": {
+                    "end": 769,
+                    "start": 592,
+                  },
+                  "tag": "example",
+                  "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+                },
+                "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+              },
+            ],
+            "kind": "component",
+            "modifiers": [
+              {
+                "deprecated": {
+                  "canonical": "vertical",
+                  "canonicalSource": "authored",
+                  "target": "vertical",
+                },
+                "description": "",
+                "name": "boxed",
+                "prop": "boxed",
+                "value": undefined,
+              },
+              {
+                "deprecated": undefined,
+                "description": "Stacks the tabs down the side.",
+                "name": "vertical",
+                "prop": "vertical",
+                "value": undefined,
+              },
+            ],
+            "name": "tabs",
+            "parts": [
+              {
+                "description": "The tablist row.",
+                "name": "list",
+              },
+              {
+                "description": "The content panel for the selected tab.",
+                "name": "panel",
+              },
+              {
+                "description": "A single tab control.",
+                "name": "tab",
+              },
+            ],
+            "states": [
+              {
+                "kind": "custom",
+                "name": "disabled",
+              },
+              {
+                "description": "The active tab (its panel is shown).",
+                "kind": "custom",
+                "name": "selected",
+              },
+            ],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "selector": ".tab",
+                      },
+                    ],
+                    "selector": ".list",
+                  },
+                  {
+                    "children": [],
+                    "selector": ".panel",
+                  },
+                ],
+                "selector": ".tabs",
+              },
+            ],
+            "summary": "A tabbed interface — a labelled list of tabs, each revealing a panel.",
+          },
+        ],
+        "sourceKey": "tabs.bare.css",
+      },
+      {
+        "diagnostics": [
+          {
+            "message": "Prose on "@remarks" must be preceded by "-" or "—".",
+            "record": "tabs",
+            "rule": "missing-prose-divider",
+            "severity": "error",
+            "tag": "remarks",
+          },
+          {
+            "message": "CSS state "disabled" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
+            "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "property",
+          },
+        ],
+        "markdown": [
+          "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.tabs--boxed\` | _Deprecated_ — use \`.tabs--vertical\`. |
+| \`.tabs--vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+        ],
+        "modelSha256": "68dab4b10b0f64a6ad623356c5419811af14307230d31d377349b9e946e9d48c",
+        "records": [
+          {
+            "className": ".tabs",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--tabs-active-color",
+              },
+              {
+                "name": "--tabs-gap",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "currentColor",
+                "initialValueSource": "css",
+                "name": "--tabs-active-color",
+                "syntax": "<color>",
+                "syntaxSource": "css",
+              },
+              {
+                "description": "Space between the tabs.",
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "0.5rem",
+                "initialValueSource": "css",
+                "name": "--tabs-gap",
+                "syntax": "<length>",
+                "syntaxSource": "css",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [
+              {
+                "prose": {
+                  "header": "@example ",
+                  "links": [],
+                  "mode": "markdown",
+                  "span": {
+                    "end": 769,
+                    "start": 592,
+                  },
+                  "tag": "example",
+                  "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+                },
+                "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+              },
+            ],
+            "kind": "component",
+            "modifiers": [
+              {
+                "deprecated": {
+                  "canonical": "tabs--vertical",
+                  "canonicalSource": "authored",
+                  "target": "tabs--vertical",
+                },
+                "description": undefined,
+                "name": "tabs--boxed",
+                "prop": "boxed",
+                "value": undefined,
+              },
+              {
+                "description": "Stacks the tabs down the side.",
+                "name": "tabs--vertical",
+                "prop": "vertical",
+                "value": undefined,
+              },
+            ],
+            "name": "tabs",
+            "parts": [
+              {
+                "description": "The tablist row.",
+                "name": "list",
+              },
+              {
+                "description": "The content panel for the selected tab.",
+                "name": "panel",
+              },
+              {
+                "description": "A single tab control.",
+                "name": "tab",
+              },
+            ],
+            "states": [
+              {
+                "kind": "custom",
+                "name": "disabled",
+              },
+              {
+                "description": "The active tab (its panel is shown).",
+                "kind": "custom",
+                "name": "selected",
+              },
+            ],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "selector": ".tab",
+                      },
+                    ],
+                    "selector": ".list",
+                  },
+                  {
+                    "children": [],
+                    "selector": ".panel",
+                  },
+                ],
+                "selector": ".tabs",
+              },
+            ],
+            "summary": "A tabbed interface — a labelled list of tabs, each revealing a panel.",
+          },
+        ],
+        "sourceKey": "tabs.css",
+      },
+      {
+        "diagnostics": [
+          {
+            "message": "Prose on "@remarks" must be preceded by "-" or "—".",
+            "record": "tabs",
+            "rule": "missing-prose-divider",
+            "severity": "error",
+            "tag": "remarks",
+          },
+          {
+            "message": "CSS state "disabled" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
+            "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "property",
+          },
+        ],
+        "markdown": [
+          "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.-orientation-vertical\` | Stacks the tabs down the side. |
+| \`.-variant-boxed\` | _Deprecated_ — use \`.-orientation-vertical\`. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+        ],
+        "modelSha256": "65f60516a5ff9d5bd3aef5cc5459f69dd506df26a79437c1ad6ee0e44c9bc22e",
+        "records": [
+          {
+            "className": ".tabs",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--tabs-active-color",
+              },
+              {
+                "name": "--tabs-gap",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "currentColor",
+                "initialValueSource": "css",
+                "name": "--tabs-active-color",
+                "syntax": "<color>",
+                "syntaxSource": "css",
+              },
+              {
+                "description": "Space between the tabs.",
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "0.5rem",
+                "initialValueSource": "css",
+                "name": "--tabs-gap",
+                "syntax": "<length>",
+                "syntaxSource": "css",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [
+              {
+                "prose": {
+                  "header": "@example ",
+                  "links": [],
+                  "mode": "markdown",
+                  "span": {
+                    "end": 769,
+                    "start": 592,
+                  },
+                  "tag": "example",
+                  "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+                },
+                "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+              },
+            ],
+            "kind": "component",
+            "modifiers": [
+              {
+                "deprecated": undefined,
+                "description": "Stacks the tabs down the side.",
+                "name": "-orientation-vertical",
+                "prop": "-orientation-vertical",
+                "value": undefined,
+              },
+              {
+                "deprecated": {
+                  "canonical": "-orientation-vertical",
+                  "canonicalSource": "authored",
+                  "target": "-orientation-vertical",
+                },
+                "description": "",
+                "name": "-variant-boxed",
+                "prop": "-variant-boxed",
+                "value": undefined,
+              },
+            ],
+            "name": "tabs",
+            "parts": [
+              {
+                "description": "The tablist row.",
+                "name": "list",
+              },
+              {
+                "description": "The content panel for the selected tab.",
+                "name": "panel",
+              },
+              {
+                "description": "A single tab control.",
+                "name": "tab",
+              },
+            ],
+            "states": [
+              {
+                "kind": "custom",
+                "name": "disabled",
+              },
+              {
+                "description": "The active tab (its panel is shown).",
+                "kind": "custom",
+                "name": "selected",
+              },
+            ],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "selector": ".tab",
+                      },
+                    ],
+                    "selector": ".list",
+                  },
+                  {
+                    "children": [],
+                    "selector": ".panel",
+                  },
+                ],
+                "selector": ".tabs",
+              },
+            ],
+            "summary": "A tabbed interface — a labelled list of tabs, each revealing a panel.",
+          },
+        ],
+        "sourceKey": "tabs.rscss.css",
+      },
+      {
+        "diagnostics": [],
+        "markdown": [
+          "# x-banner
+
+\`:host\`
+
+A dismissible announcement banner (shadow DOM web component).
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`action\` (\`[data-slot="action"]\`) | Optional call-to-action area; presence indicated by the data attribute. |
+| \`body\` (\`.content\`) | The message text area. |
+| \`close\` (\`#dismiss\`) | The dismiss button. |
+
+## Structure
+
+\`\`\`text
+@scope (:host)
+  .content
+  [data-slot="action"] (0..1)
+  #dismiss (0..1)
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  subgraph sg0 ["@scope (:host)"]
+  n1(".content"):::cssdoc-part
+  n2("[data-slot=&quot;action&quot;]"):::cssdoc-part
+  n3("#dismiss"):::cssdoc-part
+  end
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--banner-bg\` | \`<color>\` | — | Background colour. |
+| \`--banner-fg\` | \`<color>\` | — | Foreground (text) colour. |
+| \`--banner-radius\` | \`<length>\` | — | Corner radius. |
+
+",
+        ],
+        "modelSha256": "fcd5530f9b7e1a7d35c7962faf23e583ac9fde17e7cc82152388f34332102d3b",
+        "records": [
+          {
+            "className": ":host",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--banner-bg",
+              },
+              {
+                "name": "--banner-fg",
+              },
+              {
+                "name": "--banner-radius",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "description": "Background colour.",
+                "name": "--banner-bg",
+                "syntax": "<color>",
+                "syntaxSource": "authored",
+              },
+              {
+                "description": "Foreground (text) colour.",
+                "name": "--banner-fg",
+                "syntax": "<color>",
+                "syntaxSource": "authored",
+              },
+              {
+                "description": "Corner radius.",
+                "name": "--banner-radius",
+                "syntax": "<length>",
+                "syntaxSource": "authored",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [],
+            "kind": "component",
+            "modifiers": [],
+            "name": "x-banner",
+            "parts": [
+              {
+                "description": "Optional call-to-action area; presence indicated by the data attribute.",
+                "name": "action",
+                "selector": "[data-slot="action"]",
+              },
+              {
+                "description": "The message text area.",
+                "name": "body",
+                "selector": ".content",
+              },
+              {
+                "description": "The dismiss button.",
+                "name": "close",
+                "selector": "#dismiss",
+              },
+            ],
+            "states": [],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "selector": ".content",
+                  },
+                  {
+                    "cardinality": "optional",
+                    "children": [],
+                    "selector": "[data-slot="action"]",
+                  },
+                  {
+                    "cardinality": "optional",
+                    "children": [],
+                    "selector": "#dismiss",
+                  },
+                ],
+                "scope": "(:host)",
+                "selector": "",
+              },
+            ],
+            "summary": "A dismissible announcement banner (shadow DOM web component).",
+          },
+        ],
+        "sourceKey": "x-banner.css",
+      },
+    ],
+  },
+  {
+    "config": "cssdoc.rscss.json",
+    "linkErrors": [],
+    "messages": [],
+    "sources": [
+      {
+        "diagnostics": [
+          {
+            "message": "Prose on "@remarks" must be preceded by "-" or "—".",
+            "record": "tabs",
+            "rule": "missing-prose-divider",
+            "severity": "error",
+            "tag": "remarks",
+          },
+          {
+            "message": "CSS state "disabled" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
+            "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "property",
+          },
+        ],
+        "markdown": [
+          "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.boxed\` | _Deprecated_ — use \`.vertical\`. |
+| \`.vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+        ],
+        "modelSha256": "9c25a3d96c09a6bfcdb4b15cb5c8c0159c48691b95d1f0fa6d3e67d1cf69196d",
+        "records": [
+          {
+            "className": ".tabs",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--tabs-active-color",
+              },
+              {
+                "name": "--tabs-gap",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "currentColor",
+                "initialValueSource": "css",
+                "name": "--tabs-active-color",
+                "syntax": "<color>",
+                "syntaxSource": "css",
+              },
+              {
+                "description": "Space between the tabs.",
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "0.5rem",
+                "initialValueSource": "css",
+                "name": "--tabs-gap",
+                "syntax": "<length>",
+                "syntaxSource": "css",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [
+              {
+                "prose": {
+                  "header": "@example ",
+                  "links": [],
+                  "mode": "markdown",
+                  "span": {
+                    "end": 769,
+                    "start": 592,
+                  },
+                  "tag": "example",
+                  "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+                },
+                "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+              },
+            ],
+            "kind": "component",
+            "modifiers": [
+              {
+                "deprecated": {
+                  "canonical": "vertical",
+                  "canonicalSource": "authored",
+                  "target": "vertical",
+                },
+                "description": "",
+                "name": "boxed",
+                "prop": "boxed",
+                "value": undefined,
+              },
+              {
+                "deprecated": undefined,
+                "description": "Stacks the tabs down the side.",
+                "name": "vertical",
+                "prop": "vertical",
+                "value": undefined,
+              },
+            ],
+            "name": "tabs",
+            "parts": [
+              {
+                "description": "The tablist row.",
+                "name": "list",
+              },
+              {
+                "description": "The content panel for the selected tab.",
+                "name": "panel",
+              },
+              {
+                "description": "A single tab control.",
+                "name": "tab",
+              },
+            ],
+            "states": [
+              {
+                "kind": "custom",
+                "name": "disabled",
+              },
+              {
+                "description": "The active tab (its panel is shown).",
+                "kind": "custom",
+                "name": "selected",
+              },
+            ],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "selector": ".tab",
+                      },
+                    ],
+                    "selector": ".list",
+                  },
+                  {
+                    "children": [],
+                    "selector": ".panel",
+                  },
+                ],
+                "selector": ".tabs",
+              },
+            ],
+            "summary": "A tabbed interface — a labelled list of tabs, each revealing a panel.",
+          },
+        ],
+        "sourceKey": "tabs.bare.css",
+      },
+      {
+        "diagnostics": [
+          {
+            "message": "Prose on "@remarks" must be preceded by "-" or "—".",
+            "record": "tabs",
+            "rule": "missing-prose-divider",
+            "severity": "error",
+            "tag": "remarks",
+          },
+          {
+            "message": "CSS state "disabled" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
+            "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "property",
+          },
+        ],
+        "markdown": [
+          "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.tabs--boxed\` | _Deprecated_ — use \`.tabs--vertical\`. |
+| \`.tabs--vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+        ],
+        "modelSha256": "10e412feaf6da5cdd6d26f5c2575ceaa3e9bf0134a6b3bd4d27b50ff1a5e8e95",
+        "records": [
+          {
+            "className": ".tabs",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--tabs-active-color",
+              },
+              {
+                "name": "--tabs-gap",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "currentColor",
+                "initialValueSource": "css",
+                "name": "--tabs-active-color",
+                "syntax": "<color>",
+                "syntaxSource": "css",
+              },
+              {
+                "description": "Space between the tabs.",
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "0.5rem",
+                "initialValueSource": "css",
+                "name": "--tabs-gap",
+                "syntax": "<length>",
+                "syntaxSource": "css",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [
+              {
+                "prose": {
+                  "header": "@example ",
+                  "links": [],
+                  "mode": "markdown",
+                  "span": {
+                    "end": 769,
+                    "start": 592,
+                  },
+                  "tag": "example",
+                  "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+                },
+                "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+              },
+            ],
+            "kind": "component",
+            "modifiers": [
+              {
+                "deprecated": {
+                  "canonical": "tabs--vertical",
+                  "canonicalSource": "authored",
+                  "target": "tabs--vertical",
+                },
+                "description": "",
+                "name": "tabs--boxed",
+                "prop": "tabs",
+                "value": "-boxed",
+              },
+              {
+                "deprecated": undefined,
+                "description": "Stacks the tabs down the side.",
+                "name": "tabs--vertical",
+                "prop": "tabs",
+                "value": "-vertical",
+              },
+            ],
+            "name": "tabs",
+            "parts": [
+              {
+                "description": "The tablist row.",
+                "name": "list",
+              },
+              {
+                "description": "The content panel for the selected tab.",
+                "name": "panel",
+              },
+              {
+                "description": "A single tab control.",
+                "name": "tab",
+              },
+            ],
+            "states": [
+              {
+                "kind": "custom",
+                "name": "disabled",
+              },
+              {
+                "description": "The active tab (its panel is shown).",
+                "kind": "custom",
+                "name": "selected",
+              },
+            ],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "selector": ".tab",
+                      },
+                    ],
+                    "selector": ".list",
+                  },
+                  {
+                    "children": [],
+                    "selector": ".panel",
+                  },
+                ],
+                "selector": ".tabs",
+              },
+            ],
+            "summary": "A tabbed interface — a labelled list of tabs, each revealing a panel.",
+          },
+        ],
+        "sourceKey": "tabs.css",
+      },
+      {
+        "diagnostics": [
+          {
+            "message": "Prose on "@remarks" must be preceded by "-" or "—".",
+            "record": "tabs",
+            "rule": "missing-prose-divider",
+            "severity": "error",
+            "tag": "remarks",
+          },
+          {
+            "message": "CSS state "disabled" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
+            "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "property",
+          },
+        ],
+        "markdown": [
+          "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.-orientation-vertical\` | Stacks the tabs down the side. |
+| \`.-variant-boxed\` | _Deprecated_ — use \`.-orientation-vertical\`. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+        ],
+        "modelSha256": "7c3a62d3239d5ef26154887f5b17a687a80d5ffb82bcbe317722ff526845b646",
+        "records": [
+          {
+            "className": ".tabs",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--tabs-active-color",
+              },
+              {
+                "name": "--tabs-gap",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "currentColor",
+                "initialValueSource": "css",
+                "name": "--tabs-active-color",
+                "syntax": "<color>",
+                "syntaxSource": "css",
+              },
+              {
+                "description": "Space between the tabs.",
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "0.5rem",
+                "initialValueSource": "css",
+                "name": "--tabs-gap",
+                "syntax": "<length>",
+                "syntaxSource": "css",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [
+              {
+                "prose": {
+                  "header": "@example ",
+                  "links": [],
+                  "mode": "markdown",
+                  "span": {
+                    "end": 769,
+                    "start": 592,
+                  },
+                  "tag": "example",
+                  "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+                },
+                "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+              },
+            ],
+            "kind": "component",
+            "modifiers": [
+              {
+                "description": "Stacks the tabs down the side.",
+                "name": "-orientation-vertical",
+                "prop": "orientation",
+                "value": "vertical",
+              },
+              {
+                "deprecated": {
+                  "canonical": "-orientation-vertical",
+                  "canonicalSource": "authored",
+                  "target": "-orientation-vertical",
+                },
+                "description": undefined,
+                "name": "-variant-boxed",
+                "prop": "variant",
+                "value": "boxed",
+              },
+            ],
+            "name": "tabs",
+            "parts": [
+              {
+                "description": "The tablist row.",
+                "name": "list",
+              },
+              {
+                "description": "The content panel for the selected tab.",
+                "name": "panel",
+              },
+              {
+                "description": "A single tab control.",
+                "name": "tab",
+              },
+            ],
+            "states": [
+              {
+                "kind": "custom",
+                "name": "disabled",
+              },
+              {
+                "description": "The active tab (its panel is shown).",
+                "kind": "custom",
+                "name": "selected",
+              },
+            ],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "selector": ".tab",
+                      },
+                    ],
+                    "selector": ".list",
+                  },
+                  {
+                    "children": [],
+                    "selector": ".panel",
+                  },
+                ],
+                "selector": ".tabs",
+              },
+            ],
+            "summary": "A tabbed interface — a labelled list of tabs, each revealing a panel.",
+          },
+        ],
+        "sourceKey": "tabs.rscss.css",
+      },
+      {
+        "diagnostics": [],
+        "markdown": [
+          "# x-banner
+
+\`:host\`
+
+A dismissible announcement banner (shadow DOM web component).
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`action\` (\`[data-slot="action"]\`) | Optional call-to-action area; presence indicated by the data attribute. |
+| \`body\` (\`.content\`) | The message text area. |
+| \`close\` (\`#dismiss\`) | The dismiss button. |
+
+## Structure
+
+\`\`\`text
+@scope (:host)
+  .content
+  [data-slot="action"] (0..1)
+  #dismiss (0..1)
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  subgraph sg0 ["@scope (:host)"]
+  n1(".content"):::cssdoc-part
+  n2("[data-slot=&quot;action&quot;]"):::cssdoc-part
+  n3("#dismiss"):::cssdoc-part
+  end
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--banner-bg\` | \`<color>\` | — | Background colour. |
+| \`--banner-fg\` | \`<color>\` | — | Foreground (text) colour. |
+| \`--banner-radius\` | \`<length>\` | — | Corner radius. |
+
+",
+        ],
+        "modelSha256": "fcd5530f9b7e1a7d35c7962faf23e583ac9fde17e7cc82152388f34332102d3b",
+        "records": [
+          {
+            "className": ":host",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--banner-bg",
+              },
+              {
+                "name": "--banner-fg",
+              },
+              {
+                "name": "--banner-radius",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "description": "Background colour.",
+                "name": "--banner-bg",
+                "syntax": "<color>",
+                "syntaxSource": "authored",
+              },
+              {
+                "description": "Foreground (text) colour.",
+                "name": "--banner-fg",
+                "syntax": "<color>",
+                "syntaxSource": "authored",
+              },
+              {
+                "description": "Corner radius.",
+                "name": "--banner-radius",
+                "syntax": "<length>",
+                "syntaxSource": "authored",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [],
+            "kind": "component",
+            "modifiers": [],
+            "name": "x-banner",
+            "parts": [
+              {
+                "description": "Optional call-to-action area; presence indicated by the data attribute.",
+                "name": "action",
+                "selector": "[data-slot="action"]",
+              },
+              {
+                "description": "The message text area.",
+                "name": "body",
+                "selector": ".content",
+              },
+              {
+                "description": "The dismiss button.",
+                "name": "close",
+                "selector": "#dismiss",
+              },
+            ],
+            "states": [],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "selector": ".content",
+                  },
+                  {
+                    "cardinality": "optional",
+                    "children": [],
+                    "selector": "[data-slot="action"]",
+                  },
+                  {
+                    "cardinality": "optional",
+                    "children": [],
+                    "selector": "#dismiss",
+                  },
+                ],
+                "scope": "(:host)",
+                "selector": "",
+              },
+            ],
+            "summary": "A dismissible announcement banner (shadow DOM web component).",
+          },
+        ],
+        "sourceKey": "x-banner.css",
+      },
+    ],
+  },
+  {
+    "config": "cssdoc.web-component.jsonc",
+    "linkErrors": [],
+    "messages": [],
+    "sources": [
+      {
+        "diagnostics": [
+          {
+            "message": "Prose on "@remarks" must be preceded by "-" or "—".",
+            "record": "tabs",
+            "rule": "missing-prose-divider",
+            "severity": "error",
+            "tag": "remarks",
+          },
+          {
+            "message": "CSS state "disabled" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
+            "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "property",
+          },
+        ],
+        "markdown": [
+          "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.boxed\` | _Deprecated_ — use \`.vertical\`. |
+| \`.vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+        ],
+        "modelSha256": "b3b52e91d4da1e00ee8d297c5da6d2db4f5224ca78be39fd33e03c5adcef70bc",
+        "records": [
+          {
+            "className": ".tabs",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--tabs-active-color",
+              },
+              {
+                "name": "--tabs-gap",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "currentColor",
+                "initialValueSource": "css",
+                "name": "--tabs-active-color",
+                "syntax": "<color>",
+                "syntaxSource": "css",
+              },
+              {
+                "description": "Space between the tabs.",
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "0.5rem",
+                "initialValueSource": "css",
+                "name": "--tabs-gap",
+                "syntax": "<length>",
+                "syntaxSource": "css",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [
+              {
+                "prose": {
+                  "header": "@example ",
+                  "links": [],
+                  "mode": "markdown",
+                  "span": {
+                    "end": 769,
+                    "start": 592,
+                  },
+                  "tag": "example",
+                  "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+                },
+                "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+              },
+            ],
+            "kind": "component",
+            "modifiers": [
+              {
+                "deprecated": {
+                  "canonical": "vertical",
+                  "canonicalSource": "authored",
+                  "target": "vertical",
+                },
+                "description": undefined,
+                "name": "boxed",
+                "prop": "boxed",
+                "value": undefined,
+              },
+              {
+                "description": "Stacks the tabs down the side.",
+                "name": "vertical",
+                "prop": "vertical",
+                "value": undefined,
+              },
+            ],
+            "name": "tabs",
+            "parts": [
+              {
+                "description": "The tablist row.",
+                "name": "list",
+              },
+              {
+                "description": "The content panel for the selected tab.",
+                "name": "panel",
+              },
+              {
+                "description": "A single tab control.",
+                "name": "tab",
+              },
+            ],
+            "states": [
+              {
+                "kind": "custom",
+                "name": "disabled",
+              },
+              {
+                "description": "The active tab (its panel is shown).",
+                "kind": "custom",
+                "name": "selected",
+              },
+            ],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "selector": ".tab",
+                      },
+                    ],
+                    "selector": ".list",
+                  },
+                  {
+                    "children": [],
+                    "selector": ".panel",
+                  },
+                ],
+                "selector": ".tabs",
+              },
+            ],
+            "summary": "A tabbed interface — a labelled list of tabs, each revealing a panel.",
+          },
+        ],
+        "sourceKey": "tabs.bare.css",
+      },
+      {
+        "diagnostics": [
+          {
+            "message": "Prose on "@remarks" must be preceded by "-" or "—".",
+            "record": "tabs",
+            "rule": "missing-prose-divider",
+            "severity": "error",
+            "tag": "remarks",
+          },
+          {
+            "message": "CSS state "disabled" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
+            "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "property",
+          },
+        ],
+        "markdown": [
+          "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.tabs--boxed\` | _Deprecated_ — use \`.tabs--vertical\`. |
+| \`.tabs--vertical\` | Stacks the tabs down the side. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+        ],
+        "modelSha256": "65f6d98ac2c32316d6bd0f7d7bc3f0a9acf6ae076b315a8aa4883f86c82a8da6",
+        "records": [
+          {
+            "className": ".tabs",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--tabs-active-color",
+              },
+              {
+                "name": "--tabs-gap",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "currentColor",
+                "initialValueSource": "css",
+                "name": "--tabs-active-color",
+                "syntax": "<color>",
+                "syntaxSource": "css",
+              },
+              {
+                "description": "Space between the tabs.",
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "0.5rem",
+                "initialValueSource": "css",
+                "name": "--tabs-gap",
+                "syntax": "<length>",
+                "syntaxSource": "css",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [
+              {
+                "prose": {
+                  "header": "@example ",
+                  "links": [],
+                  "mode": "markdown",
+                  "span": {
+                    "end": 769,
+                    "start": 592,
+                  },
+                  "tag": "example",
+                  "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+                },
+                "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+              },
+            ],
+            "kind": "component",
+            "modifiers": [
+              {
+                "deprecated": {
+                  "canonical": "tabs--vertical",
+                  "canonicalSource": "authored",
+                  "target": "tabs--vertical",
+                },
+                "description": "",
+                "name": "tabs--boxed",
+                "prop": "tabs--boxed",
+                "value": undefined,
+              },
+              {
+                "deprecated": undefined,
+                "description": "Stacks the tabs down the side.",
+                "name": "tabs--vertical",
+                "prop": "tabs--vertical",
+                "value": undefined,
+              },
+            ],
+            "name": "tabs",
+            "parts": [
+              {
+                "description": "The tablist row.",
+                "name": "list",
+              },
+              {
+                "description": "The content panel for the selected tab.",
+                "name": "panel",
+              },
+              {
+                "description": "A single tab control.",
+                "name": "tab",
+              },
+            ],
+            "states": [
+              {
+                "kind": "custom",
+                "name": "disabled",
+              },
+              {
+                "description": "The active tab (its panel is shown).",
+                "kind": "custom",
+                "name": "selected",
+              },
+            ],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "selector": ".tab",
+                      },
+                    ],
+                    "selector": ".list",
+                  },
+                  {
+                    "children": [],
+                    "selector": ".panel",
+                  },
+                ],
+                "selector": ".tabs",
+              },
+            ],
+            "summary": "A tabbed interface — a labelled list of tabs, each revealing a panel.",
+          },
+        ],
+        "sourceKey": "tabs.css",
+      },
+      {
+        "diagnostics": [
+          {
+            "message": "Prose on "@remarks" must be preceded by "-" or "—".",
+            "record": "tabs",
+            "rule": "missing-prose-divider",
+            "severity": "error",
+            "tag": "remarks",
+          },
+          {
+            "message": "CSS state "disabled" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
+            "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "property",
+          },
+        ],
+        "markdown": [
+          "# tabs
+
+\`.tabs\`
+
+A tabbed interface — a labelled list of tabs, each revealing a panel.
+
+**Since:** 1.2.0
+
+## Examples
+
+\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`
+
+## Modifiers
+
+| Modifier | Description |
+| --- | --- |
+| \`.-orientation-vertical\` | Stacks the tabs down the side. |
+| \`.-variant-boxed\` | _Deprecated_ — use \`.-orientation-vertical\`. |
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`.list\` | The tablist row. |
+| \`.panel\` | The content panel for the selected tab. |
+| \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`:state(disabled)\` | — |
+| \`:state(selected)\` | The active tab (its panel is shown). |
+
+## Slots
+
+| Slot | Description |
+| --- | --- |
+| \`label\` | A tab's visible label. |
+
+## Structure
+
+How the parts nest in the DOM.
+
+\`\`\`text
+.tabs
+  .list
+    .tab
+  .panel
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  n0[".tabs"]:::cssdoc-root
+  n1(".list"):::cssdoc-part
+  n2(".tab"):::cssdoc-part
+  n3(".panel"):::cssdoc-part
+  n1 --> n2
+  n0 --> n1
+  n0 --> n3
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--tabs-active-color\` | \`<color>\` | \`currentColor\` | — |
+| \`--tabs-gap\` | \`<length>\` | \`0.5rem\` | Space between the tabs. |
+
+## CSS scopes
+
+| Prelude | Description |
+| --- | --- |
+| \`(.tabs)\` | — |
+
+## Remarks
+
+Roving focus: only the selected tab is in the tab order.
+
+## Accessibility
+
+The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.panel\` \`role="tabpanel"\`.
+
+",
+        ],
+        "modelSha256": "07e69eb162e2d28612452c6f5107a938463eaffeea1d5e7c268e537789286cb6",
+        "records": [
+          {
+            "className": ".tabs",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--tabs-active-color",
+              },
+              {
+                "name": "--tabs-gap",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "currentColor",
+                "initialValueSource": "css",
+                "name": "--tabs-active-color",
+                "syntax": "<color>",
+                "syntaxSource": "css",
+              },
+              {
+                "description": "Space between the tabs.",
+                "inherits": false,
+                "inheritsSource": "css",
+                "initialValue": "0.5rem",
+                "initialValueSource": "css",
+                "name": "--tabs-gap",
+                "syntax": "<length>",
+                "syntaxSource": "css",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [
+              {
+                "prose": {
+                  "header": "@example ",
+                  "links": [],
+                  "mode": "markdown",
+                  "span": {
+                    "end": 769,
+                    "start": 592,
+                  },
+                  "tag": "example",
+                  "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+                },
+                "text": "\`\`\`html
+<div class="tabs">
+  <ul class="list" role="tablist"><li class="tab" role="tab">Overview</li></ul>
+  <div class="panel" role="tabpanel">…</div>
+</div>
+\`\`\`",
+              },
+            ],
+            "kind": "component",
+            "modifiers": [
+              {
+                "description": "Stacks the tabs down the side.",
+                "name": "-orientation-vertical",
+                "prop": "-orientation-vertical",
+                "value": undefined,
+              },
+              {
+                "deprecated": {
+                  "canonical": "-orientation-vertical",
+                  "canonicalSource": "authored",
+                  "target": "-orientation-vertical",
+                },
+                "description": undefined,
+                "name": "-variant-boxed",
+                "prop": "-variant-boxed",
+                "value": undefined,
+              },
+            ],
+            "name": "tabs",
+            "parts": [
+              {
+                "description": "The tablist row.",
+                "name": "list",
+              },
+              {
+                "description": "The content panel for the selected tab.",
+                "name": "panel",
+              },
+              {
+                "description": "A single tab control.",
+                "name": "tab",
+              },
+            ],
+            "states": [
+              {
+                "kind": "custom",
+                "name": "disabled",
+              },
+              {
+                "description": "The active tab (its panel is shown).",
+                "kind": "custom",
+                "name": "selected",
+              },
+            ],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [
+                      {
+                        "children": [],
+                        "selector": ".tab",
+                      },
+                    ],
+                    "selector": ".list",
+                  },
+                  {
+                    "children": [],
+                    "selector": ".panel",
+                  },
+                ],
+                "selector": ".tabs",
+              },
+            ],
+            "summary": "A tabbed interface — a labelled list of tabs, each revealing a panel.",
+          },
+        ],
+        "sourceKey": "tabs.rscss.css",
+      },
+      {
+        "diagnostics": [],
+        "markdown": [
+          "# x-banner
+
+\`:host\`
+
+A dismissible announcement banner (shadow DOM web component).
+
+## Parts
+
+| Part | Description |
+| --- | --- |
+| \`action\` (\`[data-slot="action"]\`) | Optional call-to-action area; presence indicated by the data attribute. |
+| \`body\` (\`.content\`) | The message text area. |
+| \`close\` (\`#dismiss\`) | The dismiss button. |
+
+## Structure
+
+\`\`\`text
+@scope (:host)
+  .content
+  [data-slot="action"] (0..1)
+  #dismiss (0..1)
+\`\`\`
+
+\`\`\`mermaid
+flowchart TD
+  subgraph sg0 ["@scope (:host)"]
+  n1(".content"):::cssdoc-part
+  n2("[data-slot=&quot;action&quot;]"):::cssdoc-part
+  n3("#dismiss"):::cssdoc-part
+  end
+  classDef cssdoc-root fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cssdoc-part fill:#f8fafc,stroke:#94a3b8,color:#0f172a;
+  classDef cssdoc-slot fill:#f0fdf4,stroke:#4ade80,color:#14532d;
+  classDef cssdoc-component fill:#fff7ed,stroke:#fb923c,color:#7c2d12;
+\`\`\`
+
+## Custom properties
+
+| Property | Type | Initial value | Description |
+| --- | --- | --- | --- |
+| \`--banner-bg\` | \`<color>\` | — | Background colour. |
+| \`--banner-fg\` | \`<color>\` | — | Foreground (text) colour. |
+| \`--banner-radius\` | \`<length>\` | — | Corner radius. |
+
+",
+        ],
+        "modelSha256": "fcd5530f9b7e1a7d35c7962faf23e583ac9fde17e7cc82152388f34332102d3b",
+        "records": [
+          {
+            "className": ":host",
+            "cssPropertiesConsumed": [
+              {
+                "name": "--banner-bg",
+              },
+              {
+                "name": "--banner-fg",
+              },
+              {
+                "name": "--banner-radius",
+              },
+            ],
+            "cssPropertiesDeclared": [
+              {
+                "description": "Background colour.",
+                "name": "--banner-bg",
+                "syntax": "<color>",
+                "syntaxSource": "authored",
+              },
+              {
+                "description": "Foreground (text) colour.",
+                "name": "--banner-fg",
+                "syntax": "<color>",
+                "syntaxSource": "authored",
+              },
+              {
+                "description": "Corner radius.",
+                "name": "--banner-radius",
+                "syntax": "<length>",
+                "syntaxSource": "authored",
+              },
+            ],
+            "elements": {
+              "default": {
+                "allowed": [],
+                "any": true,
+                "exclude": [],
+                "excludedGroups": [],
+                "groups": [],
+                "include": [],
+              },
+              "profiles": {},
+            },
+            "examples": [],
+            "kind": "component",
+            "modifiers": [],
+            "name": "x-banner",
+            "parts": [
+              {
+                "description": "Optional call-to-action area; presence indicated by the data attribute.",
+                "name": "action",
+                "selector": "[data-slot="action"]",
+              },
+              {
+                "description": "The message text area.",
+                "name": "body",
+                "selector": ".content",
+              },
+              {
+                "description": "The dismiss button.",
+                "name": "close",
+                "selector": "#dismiss",
+              },
+            ],
+            "states": [],
+            "structure": [
+              {
+                "children": [
+                  {
+                    "children": [],
+                    "selector": ".content",
+                  },
+                  {
+                    "cardinality": "optional",
+                    "children": [],
+                    "selector": "[data-slot="action"]",
+                  },
+                  {
+                    "cardinality": "optional",
+                    "children": [],
+                    "selector": "#dismiss",
+                  },
+                ],
+                "scope": "(:host)",
+                "selector": "",
+              },
+            ],
+            "summary": "A dismissible announcement banner (shadow DOM web component).",
+          },
+        ],
+        "sourceKey": "x-banner.css",
+      },
+    ],
+  },
+]
+`;

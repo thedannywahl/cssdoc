@@ -8,21 +8,31 @@
     "../generators/*/src/index.ts",
     "../plugins/*/src/index.ts",
     "../syntaxes/*/*/src/index.ts",
-    "../servers/language-server/src/index.ts"
+    "../servers/language-server/src/index.ts",
+    "../packages/config/src/migrate.ts",
+    "../packages/core/src/lite.ts",
+    "../packages/core/src/prose.ts",
+    "../packages/core/src/schema.ts",
+    "../packages/core/src/selectors.ts",
+    "../packages/index/src/output.ts",
+    "../packages/providers/src/highlighting.ts",
+    "../packages/rules/src/docs.ts"
   ],
   "tsconfig": "tsconfig.typedoc.json",
-  "out": "reference",
-  "docsRoot": ".",
+  "out": "next/api/packages",
+  "docsRoot": "./next",
   "readme": "none",
   "githubPages": false,
   "basePath": "..",
   "disableGit": true,
-  "sourceLinkTemplate": "https://github.com/thedannywahl/cssdoc/blob/main/{path}#L{line}",
+  "sourceLinkTemplate": "https://github.com/thedannywahl/cssdoc/blob/1.0.0-beta.1/{path}#L{line}",
   "entryFileName": "index",
   "hidePageHeader": true,
   "hideBreadcrumbs": true,
   "useCodeBlocks": true,
-  "validation": { "notDocumented": true },
+  "validation": {
+    "notDocumented": true
+  },
   "packagesRequiringDocumentation": [
     "@cssdoc/core",
     "@cssdoc/index",
@@ -41,6 +51,7 @@
     "@cssdoc/cem",
     "@cssdoc/dtcg",
     "@cssdoc/regex",
+    "@cssdoc/rules",
     "@cssdoc/json",
     "@cssdoc/vscode-custom-data",
     "@cssdoc/cli",
@@ -51,5 +62,19 @@
     "@cssdoc/language-server",
     "@cssdoc/cssdoc"
   ],
-  "treatWarningsAsErrors": true
+  "treatWarningsAsErrors": true,
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "requiredToBeDocumented": [
+    "Enum",
+    "EnumMember",
+    "Variable",
+    "Function",
+    "Class",
+    "Interface",
+    "Method",
+    "Accessor",
+    "TypeAlias",
+    "Constructor"
+  ]
 }

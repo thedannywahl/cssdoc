@@ -13,14 +13,19 @@ and the CSS/HTML language services share one core.
 
 ### Model & config
 
-| Package                                   | Path                 | What it is                                                                                                                             |
-| ----------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@cssdoc/core`](packages/core)           | `packages/core`      | The parser + model. A formal grammar (grammarkdown) and an expansive tag vocabulary that documents the modern CSSOM surface AST-first. |
-| [`@cssdoc/regex`](packages/regex)         | `packages/regex`     | Shared CSS and cssdoc regex patterns and character primitives.                                                                         |
-| [`@cssdoc/config`](packages/config)       | `packages/config`    | Loads a `cssdoc.json` config file (custom tags, `extends`). Like `@microsoft/tsdoc-config`.                                            |
-| [`@cssdoc/index`](packages/index)         | `packages/index`     | A queryable semantic index over the model, plus the `Usage` abstraction and source spans.                                              |
-| [`@cssdoc/providers`](packages/providers) | `packages/providers` | Host-agnostic aspect providers: diagnostics, completions, hover, and definitions.                                                      |
-| [`@cssdoc/lint-core`](packages/lint-core) | `packages/lint-core` | Author-side doc-hygiene rules, as a façade over the providers.                                                                         |
+| Package                                   | Path                 | What it is                                                                                  |
+| ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------- |
+| [`@cssdoc/spec`](packages/spec)           | `packages/spec`      | The canonical tag vocabulary and formal grammar shared by parsers and editor grammars.      |
+| [`@cssdoc/core`](packages/core)           | `packages/core`      | Parses doc comments and the CSS AST into the serializable model.                            |
+| [`@cssdoc/cssdoc`](packages/cssdoc)       | `packages/cssdoc`    | Umbrella API re-exporting core, index, and providers.                                       |
+| [`@cssdoc/dialects`](packages/dialects)   | `packages/dialects`  | PostCSS parser selection for SCSS and Less.                                                 |
+| [`@cssdoc/embedded`](packages/embedded)   | `packages/embedded`  | Extracts source-mapped CSS from supported host languages.                                   |
+| [`@cssdoc/regex`](packages/regex)         | `packages/regex`     | Shared CSS and cssdoc regex patterns and character primitives.                              |
+| [`@cssdoc/rules`](packages/rules)         | `packages/rules`     | The shared diagnostic rule catalog and reference documentation.                             |
+| [`@cssdoc/config`](packages/config)       | `packages/config`    | Loads a `cssdoc.json` config file (custom tags, `extends`). Like `@microsoft/tsdoc-config`. |
+| [`@cssdoc/index`](packages/index)         | `packages/index`     | A queryable semantic index over the model, plus the `Usage` abstraction and source spans.   |
+| [`@cssdoc/providers`](packages/providers) | `packages/providers` | Host-agnostic aspect providers: diagnostics, completions, hover, and definitions.           |
+| [`@cssdoc/lint-core`](packages/lint-core) | `packages/lint-core` | Author-side doc-hygiene rules, as a façade over the providers.                              |
 
 ### Emitters
 
@@ -41,57 +46,28 @@ and the CSS/HTML language services share one core.
 
 ### Integrations
 
-| Package                                              | Path                      | What it is                                                                                                                                                           |
-| ---------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@cssdoc/typedoc`](plugins/typedoc)                 | `plugins/typedoc`         | TypeDoc plugin: emits CSS reference pages alongside a TS API-docs build.                                                                                             |
-| [`@cssdoc/stylelint-plugin`](plugins/stylelint)      | `plugins/stylelint`       | Stylelint rules for doc-comment hygiene. The supported path for oxc-based toolchains (oxlint has no CSS language — see [Linting](https://cssdoc.dev/guide/linting)). |
-| [`@cssdoc/eslint-plugin`](plugins/eslint)            | `plugins/eslint`          | ESLint rules: doc-comment hygiene (`@eslint/css`, ESLint-only) and consumer-side class-usage (JSX + HTML; the JSX half also runs under oxlint's `jsPlugins`).        |
-| [`@cssdoc/cli`](packages/cli)                        | `packages/cli`            | A host-agnostic `cssdoc lint` command — no ESLint or Stylelint required.                                                                                             |
-| [`@cssdoc/language-server`](servers/language-server) | `servers/language-server` | An editor-agnostic LSP: completion, hover, definition, and deprecation quick-fixes.                                                                                  |
-| [`cssdoc-vscode`](servers/vscode)                    | `servers/vscode`          | A thin VS Code extension that runs the language server.                                                                                                              |
-| [`cssdoc for Zed`](servers/zed)                      | `servers/zed`             | A Zed language-server extension in development.                                                                                                                      |
+| Package                                              | Path                      | What it is                                                                                                                                                                 |
+| ---------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@cssdoc/typedoc`](plugins/typedoc)                 | `plugins/typedoc`         | TypeDoc plugin: emits CSS reference pages alongside a TS API-docs build.                                                                                                   |
+| [`@cssdoc/stylelint-plugin`](plugins/stylelint)      | `plugins/stylelint`       | Stylelint rules for doc-comment hygiene. The supported path for oxc-based toolchains (oxlint has no CSS language — see [Linting](https://cssdoc.dev/guide/setup/linting)). |
+| [`@cssdoc/eslint-plugin`](plugins/eslint)            | `plugins/eslint`          | ESLint rules: doc-comment hygiene (`@eslint/css`, ESLint-only) and consumer-side class-usage (JSX + HTML; the JSX half also runs under oxlint's `jsPlugins`).              |
+| [`@cssdoc/cli`](packages/cli)                        | `packages/cli`            | A host-agnostic `cssdoc lint` command — no ESLint or Stylelint required.                                                                                                   |
+| [`@cssdoc/language-server`](servers/language-server) | `servers/language-server` | An editor-agnostic LSP: completion, hover, definition, and deprecation quick-fixes.                                                                                        |
+| [`cssdoc-vscode`](servers/vscode)                    | `servers/vscode`          | A thin VS Code extension that runs the language server.                                                                                                                    |
+| [`cssdoc for Zed`](servers/zed)                      | `servers/zed`             | A Zed language-server extension in development.                                                                                                                            |
+
+### Syntax highlighting
+
+| Package                                                               | Path                               | What it is                                |
+| --------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------- |
+| [`@cssdoc/codemirror`](syntaxes/cssdoc/codemirror)                    | `syntaxes/cssdoc/codemirror`       | CodeMirror highlighting for cssdoc.       |
+| [`@cssdoc/tmlanguage`](syntaxes/cssdoc/tmlanguage)                    | `syntaxes/cssdoc/tmlanguage`       | TextMate grammar for cssdoc.              |
+| [`@cssdoc/grammarkdown-codemirror`](syntaxes/grammarkdown/codemirror) | `syntaxes/grammarkdown/codemirror` | CodeMirror highlighting for Grammarkdown. |
+| [`@cssdoc/grammarkdown-tmlanguage`](syntaxes/grammarkdown/tmlanguage) | `syntaxes/grammarkdown/tmlanguage` | TextMate grammar for Grammarkdown.        |
 
 ## Develop
 
-```sh
-vp install        # install dependencies
-vp run -r build   # build every package
-vp run check      # format + lint + type-check + schema check
-vp run type-check # run tsc across every workspace project
-vp run -r test    # run every package's tests
-vp run check:publish # check each package with publint and ATTW
-```
-
-Package configs merge shared lint, format, and library pack settings from `vite.config.base.ts`.
-Package commands remain in each package's `vite.config.ts` as Vite tasks. The remaining
-`package.json` scripts bridge the install-time `prepare` and publish-time `prepublishOnly` lifecycle
-hooks to those tasks.
-
-The TypeScript catalog is pinned to the upstream revision targeted by Vite+'s tsrs checker; a test
-checks that they stay aligned. TypeDoc uses TypeScript 6 separately because of its peer dependency;
-the docs and TypeDoc plugin type-check tasks use the root TypeScript compiler instead.
-
-The root `tsdoc.json` defines cssdoc tags for TSDoc linting. Its definitions are checked against the
-canonical vocabulary in `@cssdoc/spec`.
-
-### Documenting TypeScript APIs
-
-Write public API comments in TSDoc syntax. Start with what the API does, then describe behavior a caller
-can't infer from the signature: defaults, ordering, side effects, errors, and edge cases. Use
-`@param name - description` for parameters and `@returns` for a useful return description; avoid
-restating the TypeScript types. Add `@throws`, `@remarks`, and runnable `@example` blocks when they
-help explain the contract. Keep examples consistent with the implementation and tests.
-
-The root lint configuration checks TSDoc syntax, requires comments on exported source declarations, and
-uses Oxlint's built-in JSDoc rules to check parameter tags, modifier tags, and `@returns` descriptions.
-If a function documents any parameters, all its parameters must have tags. Functions without any
-parameter tags aren't checked for missing tags. The native parameter-description rule treats a lone
-TSDoc hyphen as a description, so review descriptions for substance. CSS doc-comment examples use the
-cssdoc grammar, which is separate from the TSDoc comments documenting the TypeScript APIs.
-
-The [eslint-plugin-jsdoc TSDoc preset](https://github.com/gajus/eslint-plugin-jsdoc#flat-config-declarative)
-is a guide, not an Oxlint preset: Oxlint implements a subset of its rules. TSDoc syntax validation and
-TypeDoc's public API coverage check complement the native rules.
+See [contributor instructions](CONTRIBUTING.md) for setup, checks, and project conventions.
 
 ## License
 

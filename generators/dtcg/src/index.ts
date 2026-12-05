@@ -8,7 +8,15 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { CssDocIndex } from "@cssdoc/index";
+
+import {
+  linkedProseBody,
+  mapProseReferences,
+  projectPublicInput,
+  resolveProseLinks,
+  type CssDocIndex,
+  type ResolvedProject,
+} from "@cssdoc/index";
 
 /** Map a CSS `@property` syntax descriptor to a DTCG `$type`, when there's a clear correspondence. */
 const SYNTAX_TO_TYPE: Record<string, string> = {
@@ -22,13 +30,14 @@ const SYNTAX_TO_TYPE: Record<string, string> = {
   "<angle>": "number",
 };
 
+/** Returns the DTCG type mapped from a supported CSS property syntax. */
 function dtcgType(syntax: string | undefined): string | undefined {
   return syntax ? SYNTAX_TO_TYPE[syntax.trim()] : undefined;
 }
 
 /** A single DTCG token. */
 export interface DtcgToken {
-  /** The custom property's default value, or an empty string when absent. */
+  /** The custom property's registration initial value, or an empty string when absent. */
   $value: string;
   /** DTCG type mapped from a recognized CSS syntax, when available. */
   $type?: string;
@@ -39,28 +48,74 @@ export interface DtcgToken {
 /** A DTCG token document: a group per record, each holding its custom-property tokens. */
 export type DtcgDocument = Record<string, Record<string, DtcgToken>>;
 
+/** Selects the declared custom-property model used by the DTCG adapter. */
+type DeclaredProperty = CssDocIndex["entries"][number]["cssPropertiesDeclared"][number];
+/** Entry that owns a declared property. */
+type Entry = CssDocIndex["entries"][number];
+
+/** Converts one declared custom property into a DTCG token. */
+function dtcgToken(
+  property: DeclaredProperty,
+  entry: Entry,
+  configuration: ResolvedProject["configuration"],
+): DtcgToken {
+  const token: DtcgToken = { $value: property.initialValue ?? "" };
+  const type = dtcgType(property.syntax);
+  if (type) token.$type = type;
+  if (property.description) {
+    const body = linkedProseBody(entry, property.description);
+    const links =
+      body?.links ??
+      resolveProseLinks(
+        property.description,
+        "markdown",
+        { workspace: { complete: false, sources: [] } },
+        configuration,
+      ).links;
+    token.$description = mapProseReferences(
+      property.description,
+      links,
+      (text) => text,
+      (link) => link.label,
+    );
+  }
+  return token;
+}
+
+/** Converts a record's declared properties into a token-name map. */
+function recordTokens(
+  entry: Entry,
+  configuration: ResolvedProject["configuration"],
+): Record<string, DtcgToken> {
+  const group: Record<string, DtcgToken> = {};
+  for (const property of entry.cssPropertiesDeclared) {
+    const name = property.name.startsWith("--") ? property.name.slice(2) : property.name;
+    group[name] = dtcgToken(property, entry, configuration);
+  }
+  return group;
+}
+
 /**
  * Build a DTCG token document from declared custom properties, grouped by record name. Leading `--`
- * is removed from token names. Missing defaults become empty strings; recognized syntax descriptors
+ * is removed from token names. Missing initial values become empty strings; recognized syntax descriptors
  * supply a `$type`, while unrecognized descriptors leave it out.
  *
- * @param index - Index containing records and their declared custom properties.
+ * @param index - Index or project containing records and their declared custom properties.
  * @returns A token document; records without declared properties are omitted.
+ * @throws If record names collide or contain a DTCG group path separator.
  */
-export function toDtcg(index: CssDocIndex): DtcgDocument {
+export function toDtcg(index: CssDocIndex | ResolvedProject): DtcgDocument {
   const root: DtcgDocument = {};
-  for (const entry of index.entries) {
-    if (!entry.cssPropertiesDeclared.length) continue;
-    const group: Record<string, DtcgToken> = {};
-    for (const property of entry.cssPropertiesDeclared) {
-      const type = dtcgType(property.syntax);
-      group[property.name.startsWith("--") ? property.name.slice(2) : property.name] = {
-        $value: property.defaultValue ?? "",
-        ...(type ? { $type: type } : {}),
-        ...(property.description ? { $description: property.description } : {}),
-      };
+  const configuration = "workspace" in index ? index.configuration : undefined;
+  for (const entry of projectPublicInput(index)) {
+    if (entry.cssPropertiesDeclared.length === 0) continue;
+    if (entry.name.includes(".")) {
+      throw new Error(`Invalid DTCG group name "${entry.name}": group names cannot contain ".".`);
     }
-    root[entry.name] = group;
+    if (Object.hasOwn(root, entry.name)) {
+      throw new Error(`Cannot emit DTCG tokens for duplicate record name "${entry.name}".`);
+    }
+    root[entry.name] = recordTokens(entry, configuration);
   }
   return root;
 }
@@ -72,12 +127,13 @@ export function toDtcg(index: CssDocIndex): DtcgDocument {
  * @returns The output path.
  * @throws If a filesystem operation fails.
  */
-export function writeDtcg(options: { index: CssDocIndex; outFile?: string }): {
+export function writeDtcg(options: { index: CssDocIndex | ResolvedProject; outFile?: string }): {
   /** Path where the token document was written. */
   outFile: string;
 } {
   const outFile = options.outFile ?? "tokens.json";
+  const tokens = toDtcg(options.index);
   mkdirSync(dirname(outFile), { recursive: true });
-  writeFileSync(outFile, `${JSON.stringify(toDtcg(options.index), null, 2)}\n`);
+  writeFileSync(outFile, `${JSON.stringify(tokens, null, 2)}\n`);
   return { outFile };
 }

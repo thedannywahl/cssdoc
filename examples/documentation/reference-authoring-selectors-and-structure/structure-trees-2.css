@@ -1,0 +1,6 @@
+/**
+ * @structure - How the parts nest in the DOM.
+ * .tabs {
+ *   .list { .tab {} }
+ * }
+ */

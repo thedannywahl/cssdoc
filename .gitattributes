@@ -1,0 +1,5 @@
+* text=auto eol=lf
+
+docs/archive/** linguist-generated=true
+docs/current/** linguist-generated=true
+docs/releases/** linguist-generated=true

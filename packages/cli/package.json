@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/cli",
-  "version": "0.20.1",
+  "version": "1.0.0-beta.1",
   "description": "A host-agnostic `cssdoc lint` command line — the @cssdoc/lint-core rules with no ESLint or Stylelint required.",
   "keywords": [
     "cli",
@@ -21,10 +21,14 @@
     "cssdoc": "./bin/cssdoc.mjs"
   },
   "files": [
+    "src",
     "dist",
     "bin"
   ],
   "type": "module",
+  "sideEffects": [
+    "./bin/cssdoc.mjs"
+  ],
   "exports": {
     ".": "./dist/index.mjs",
     "./package.json": "./package.json"
@@ -40,11 +44,9 @@
     "@clack/prompts": "catalog:",
     "@commander-js/extra-typings": "catalog:",
     "@cssdoc/config": "workspace:*",
-    "@cssdoc/core": "workspace:*",
-    "@cssdoc/index": "workspace:*",
+    "@cssdoc/dialects": "workspace:*",
+    "@cssdoc/embedded": "workspace:*",
     "@cssdoc/lint-core": "workspace:*",
-    "@cssdoc/regex": "workspace:*",
-    "arkregex": "catalog:",
     "commander": "catalog:"
   },
   "devDependencies": {
@@ -53,5 +55,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26.0.0"
   }
 }
