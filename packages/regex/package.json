@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/regex",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Native regular expressions and literal syntax primitives for CSS and cssdoc, with grammar metadata and test fixtures.",
   "keywords": [
     "css",

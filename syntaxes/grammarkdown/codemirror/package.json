@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/grammarkdown-codemirror",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "A CodeMirror 6 highlighter for grammarkdown grammar notation.",
   "keywords": [
     "codemirror",

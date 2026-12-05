@@ -4,6 +4,52 @@ All notable changes to the cssdoc packages are recorded here. Entries are genera
 [Conventional Commits](https://www.conventionalcommits.org/) by changelogen at release time
 (`vp run release`). All packages share one version.
 
+## v1.0.0-beta.2
+
+[compare changes](https://github.com/thedannywahl/cssdoc/compare/v1.0.0-beta.1...v1.0.0-beta.2)
+
+### 🩹 Fixes
+
+- **cli:** Support unnamed providers and structure load failures ([1a258c1a](https://github.com/thedannywahl/cssdoc/commit/1a258c1a))
+- **core:** Preserve selector ownership and surface metadata ([df5d5aff](https://github.com/thedannywahl/cssdoc/commit/df5d5aff))
+- **config:** Honor source grammar and report orphaned annotations ([091e3289](https://github.com/thedannywahl/cssdoc/commit/091e3289))
+- **core:** Retain scoped member and universal root surfaces ([985fe84c](https://github.com/thedannywahl/cssdoc/commit/985fe84c))
+- **vscode:** Exclude legacy fixtures from automatic discovery ([04fd80b0](https://github.com/thedannywahl/cssdoc/commit/04fd80b0))
+- **docs:** Show current preview notice only on home ([a9ff2450](https://github.com/thedannywahl/cssdoc/commit/a9ff2450))
+- **ci:** Show failures during coverage collection ([30ace370](https://github.com/thedannywahl/cssdoc/commit/30ace370))
+- **vscode:** Preserve packaging with newer type checks ([2904479e](https://github.com/thedannywahl/cssdoc/commit/2904479e))
+
+### 💅 Refactors
+
+- **tooling:** Share package version validation ([eeb8ffb1](https://github.com/thedannywahl/cssdoc/commit/eeb8ffb1))
+
+### 📖 Documentation
+
+- Use next channel for 1.0 installation ([d713580d](https://github.com/thedannywahl/cssdoc/commit/d713580d))
+- Clarify editor preview availability ([8f03ebb4](https://github.com/thedannywahl/cssdoc/commit/8f03ebb4))
+
+### 🏡 Chore
+
+- Remove legacy extension publishing tasks ([54b08581](https://github.com/thedannywahl/cssdoc/commit/54b08581))
+- **tooling:** Enforce commitlint in commit-msg hook ([353cc2b9](https://github.com/thedannywahl/cssdoc/commit/353cc2b9))
+- **vscode:** Update types while checking minimum API ([c9c06ecd](https://github.com/thedannywahl/cssdoc/commit/c9c06ecd))
+
+### ✅ Tests
+
+- Fix extension workflow lint warning ([70433bde](https://github.com/thedannywahl/cssdoc/commit/70433bde))
+- Remove TypeDoc and Vue diagnostic noise ([52c6d01f](https://github.com/thedannywahl/cssdoc/commit/52c6d01f))
+- Allow time for workspace JSON lint checks ([e82ec852](https://github.com/thedannywahl/cssdoc/commit/e82ec852))
+
+### 🤖 CI
+
+- Use trusted publishing for vscode extension ([ae863abd](https://github.com/thedannywahl/cssdoc/commit/ae863abd))
+- Measure coverage during release readiness ([f2d77cc9](https://github.com/thedannywahl/cssdoc/commit/f2d77cc9))
+- Distinguish estimated health advisories ([fe7be343](https://github.com/thedannywahl/cssdoc/commit/fe7be343))
+
+### ❤️ Contributors
+
+- Danny Wahl <dwahl@instructure.com>
+
 ## v1.0.0-beta.1
 
 [compare changes](https://github.com/thedannywahl/cssdoc/compare/v0.20.1...v1.0.0-beta.1)

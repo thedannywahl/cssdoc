@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/rules",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "Catalog and documentation for cssdoc diagnostic rules.",
   "keywords": [
     "css",

@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/cssdoc",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "The cssdoc programmatic API in one install — re-exports @cssdoc/core, @cssdoc/index, and @cssdoc/providers. TSDoc, for CSS.",
   "keywords": [
     "css",
