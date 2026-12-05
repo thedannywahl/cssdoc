@@ -36,11 +36,11 @@ you work.
 
 ## VS Code and compatible editors
 
-For these beta docs, select **Switch to Pre-Release Version** in the VS Code Marketplace extension
-page. VS Code previews use the current stable major/minor with increasing patch numbers starting
-at 1000, so the extension version differs from npm's 1.0.0-beta.1. The extension bundles its matching
-server; you don't need a separate npm server installation for it. Open VSX preview distribution
-isn't assumed equivalent; use a matching opt-in asset when available.
+If you're using a 1.0 preview, select **Switch to Pre-Release Version** in the VS Code Marketplace
+extension page. VS Code previews use the current stable major/minor with increasing patch numbers
+starting at 1000, so the extension version differs from the npm package version. The extension
+bundles its matching server; you don't need a separate npm server installation for it. Open VSX
+preview distribution isn't assumed equivalent; use a matching opt-in asset when available.
 
 Open `button.css` from
 [Getting started](/guide/getting-started) and type `@` on a new line inside its doc comment.
@@ -62,7 +62,7 @@ Install the language server in your project and make its executable available to
 example, with Vite+:
 
 ```sh
-vp add -D @cssdoc/language-server@1.0.0-beta.1
+vp add -D @cssdoc/language-server@next
 export PATH="$PWD/node_modules/.bin:$PATH"
 ```
 

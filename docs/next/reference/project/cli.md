@@ -1,6 +1,6 @@
 # Command line
 
-Install `@cssdoc/cli@1.0.0-beta.1` with Node.js 26 or later. The executable is `cssdoc`.
+Install `@cssdoc/cli@next` with Node.js 26 or later. The executable is `cssdoc`.
 Run `cssdoc --help` or a subcommand's `--help` for its accepted syntax.
 
 ## Commands

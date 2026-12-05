@@ -6,7 +6,7 @@ Use Node.js 26 or later and run these commands beside button.css.
 ## Install the emitter
 
 ```sh
-npm install -D @cssdoc/markdown@1.0.0-beta.1
+npm install -D @cssdoc/markdown@next
 ```
 
 ## Write a build script
@@ -21,7 +21,13 @@ The sourceKey is a portable project-relative identity, not an absolute machine p
 
 ## Build a project
 
-For multiple files, install @cssdoc/config at the same beta version and create cssdoc.json:
+For multiple files, install @cssdoc/config and create cssdoc.json:
+
+```sh
+npm install -D @cssdoc/config@next
+```
+
+Keep its installed version aligned with @cssdoc/markdown.
 
 <<< ../../../../examples/documentation/guide-publish-emitters/build-a-project.json{json}
 

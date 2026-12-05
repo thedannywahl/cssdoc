@@ -14,7 +14,7 @@ has changed.
 Use `button.css` from [Getting started](/guide/getting-started):
 
 ```sh
-npm install -D @cssdoc/cli@1.0.0-beta.1
+npm install -D @cssdoc/cli@next
 npx cssdoc lint button.css
 ```
 
@@ -43,7 +43,13 @@ supported shells are `zsh`, `bash`, `fish`, and `powershell`.
 
 ## Add cssdoc to Stylelint
 
-Install `stylelint` and `@cssdoc/stylelint-plugin`. Add the plugin and rule to your Stylelint config.
+Install `stylelint` and `@cssdoc/stylelint-plugin`:
+
+```sh
+npm install -D stylelint @cssdoc/stylelint-plugin@next
+```
+
+Add the plugin and rule to your Stylelint config.
 For a fresh project, save this as `stylelint.config.mjs`:
 
 <<< ../../../../examples/documentation/guide-setup-linting/add-cssdoc-to-stylelint.mjs.txt{js}
@@ -53,8 +59,13 @@ Run `npx stylelint button.css`. For Vue files or tagged templates, see
 
 ## Add cssdoc to ESLint
 
-Install `eslint`, `@eslint/css`, and `@cssdoc/eslint-plugin`. Add the recommended config to your
-ESLint config, or save this as `eslint.config.mjs`:
+Install `eslint`, `@eslint/css`, and `@cssdoc/eslint-plugin`:
+
+```sh
+npm install -D eslint @eslint/css @cssdoc/eslint-plugin@next
+```
+
+Add the recommended config to your ESLint config, or save this as `eslint.config.mjs`:
 
 ```js
 import cssdoc from "@cssdoc/eslint-plugin";
