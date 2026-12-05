@@ -21,6 +21,9 @@ vp run smoke:consumer # build, pack, and test an isolated consumer installation
 The [example projects](examples/) each contain a stylesheet and a `cssdoc.json` or `cssdoc.jsonc`
 with its source list. The docs playground uses the same files, and stable releases snapshot them.
 
+`vp install` configures the Git hooks. The commit-msg hook checks commit messages with the same
+commitlint policy as CI; run `vp config --hooks --no-agent` to reinstall the hook dispatcher.
+
 ### Adding a lint rule
 
 Work in this order:

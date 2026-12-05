@@ -1,4 +1,4 @@
-// Conventional Commits, enforced in CI (and locally if you wire a commit-msg hook).
+// Conventional Commits, enforced by the commit-msg hook and CI.
 const config = {
   extends: ["@commitlint/config-conventional"],
 };

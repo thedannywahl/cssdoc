@@ -208,8 +208,8 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
   PRs. Review and follow up on the registry PR; opening it doesn't publish the extension.
 - **Branch protection** — require the CI `verify` and `commitlint` checks on `main`.
 - **GitHub Pages** — Settings → Pages → Source: GitHub Actions (for the docs deploy).
-- **Local commit hook (optional)** — to catch bad commit messages before pushing, add a `commit-msg`
-  hook that runs `vp exec commitlint --edit "$1"` (e.g. via `simple-git-hooks` or `lefthook`).
+- **Local commit hook** — `vp install` configures the commit-msg hook to enforce commitlint locally.
+  Run `vp config --hooks --no-agent` to reinstall the dispatcher if needed.
 
 ## Notes
 
