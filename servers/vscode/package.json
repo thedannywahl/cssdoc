@@ -27,7 +27,7 @@
     "@cssdoc/regex": "workspace:*",
     "@resvg/resvg-js": "catalog:",
     "@types/node": "catalog:",
-    "@types/vscode": "1.125.0",
+    "@types/vscode": "1.146.0",
     "@vscode/vsce": "catalog:",
     "clsx": "catalog:",
     "esbuild": "catalog:",
@@ -35,7 +35,8 @@
     "ovsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "vscode-types-minimum": "npm:@types/vscode@1.125.0"
   },
   "contributes": {
     "grammars": [

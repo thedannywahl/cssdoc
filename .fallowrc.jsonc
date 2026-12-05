@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
   // Keep the config pin aligned with the Fallow version used in CI.
-  "minimumVersion": "3.50.0",
+  "minimumVersion": "3.52.0",
   "failOnParseError": true,
   "includeEntryExports": true,
   // Tools use native integrations; historical Markdown packages are used only by the migration test.
@@ -874,8 +874,8 @@
         "ignoreDependencies": ["postcss-html", "postcss-styled-syntax"],
       },
       "servers/vscode": {
-        // The build resolves this dependency via createRequire rather than an import.
-        "ignoreDependencies": ["css-tree"],
+        // The build uses createRequire; the minimum API types are resolved via tsconfig paths.
+        "ignoreDependencies": ["css-tree", "vscode-types-minimum"],
       },
     },
   },
