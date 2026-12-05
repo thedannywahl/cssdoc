@@ -5,28 +5,28 @@ exports[`migrates and resumes the frozen 0.18.x example corpus > migration repor
   "config": {
     "files": [
       {
-        "afterSha256": "9499ed083b705fbaf37c90e7d1809a41cfa1e5e4360fd484f476715d560e3b47",
+        "afterSha256": "f5fbf04a4b654ad0c7454bdcba7532c6d07e85daf1743d3e6fd5d19fa82a6b7d",
         "beforeSha256": "9e2785f37e2cce79c6430462dfa72d84dc920747a6b2f506278cefb9a09ad51e",
         "issues": [],
         "path": "cssdoc.bare.jsonc",
         "status": "migrated",
       },
       {
-        "afterSha256": "da52d0776cee6ae883878b85c391068485dad54d2f91e7ee86276c08cc2985f5",
+        "afterSha256": "c93a2861cf970ba86659f09834854d0f56e4d4d244f322aa150cbf612119e015",
         "beforeSha256": "1e88f1025216c2157c9ead8b58c315b7efad76d498ec462ca8b9e00e430f6649",
         "issues": [],
         "path": "cssdoc.json",
         "status": "migrated",
       },
       {
-        "afterSha256": "f3749236e2de06868fc0bd422169597a6beeb317e1041175ed6643ce6164bffb",
+        "afterSha256": "c51a706b47818c64585c861d4067b129ae8c0b2c41af545bb08699fc3ce2da7c",
         "beforeSha256": "720a238e761109ca9ba3ecec57a80d76ef46b78879f8ffba957db55851c1ecae",
         "issues": [],
         "path": "cssdoc.rscss.json",
         "status": "migrated",
       },
       {
-        "afterSha256": "c4dbd029e3244175f65f6a8f163dc4891c8e3480ef017d177d6587a27ffdbc0b",
+        "afterSha256": "5703686a77341257cc11c0ca975f0fedb0707c537d6c79a53f04aab59ab655dd",
         "beforeSha256": "67866cd8187db3ebedd33eb1b9117db50e995f3e9f742ea3a5df0dd47662e68e",
         "issues": [],
         "path": "cssdoc.web-component.jsonc",
@@ -137,28 +137,28 @@ exports[`migrates and resumes the frozen 0.20.x example corpus > migration repor
   "config": {
     "files": [
       {
-        "afterSha256": "9499ed083b705fbaf37c90e7d1809a41cfa1e5e4360fd484f476715d560e3b47",
+        "afterSha256": "f5fbf04a4b654ad0c7454bdcba7532c6d07e85daf1743d3e6fd5d19fa82a6b7d",
         "beforeSha256": "c006d9890b135c6e3192bfee54e5d13d66212b29202299898d6a67216794bd14",
         "issues": [],
         "path": "cssdoc.bare.jsonc",
         "status": "migrated",
       },
       {
-        "afterSha256": "da52d0776cee6ae883878b85c391068485dad54d2f91e7ee86276c08cc2985f5",
+        "afterSha256": "c93a2861cf970ba86659f09834854d0f56e4d4d244f322aa150cbf612119e015",
         "beforeSha256": "f7354d9159d77ac659ec11346fccc6180d9163e2ab260e9caaf4acb3eb4b3a6a",
         "issues": [],
         "path": "cssdoc.json",
         "status": "migrated",
       },
       {
-        "afterSha256": "f3749236e2de06868fc0bd422169597a6beeb317e1041175ed6643ce6164bffb",
+        "afterSha256": "c51a706b47818c64585c861d4067b129ae8c0b2c41af545bb08699fc3ce2da7c",
         "beforeSha256": "4ad2beeebfb75dbbbf360b8fc316d10dce34870a2a92f2f4c1e2dd5947e1030a",
         "issues": [],
         "path": "cssdoc.rscss.json",
         "status": "migrated",
       },
       {
-        "afterSha256": "c4dbd029e3244175f65f6a8f163dc4891c8e3480ef017d177d6587a27ffdbc0b",
+        "afterSha256": "5703686a77341257cc11c0ca975f0fedb0707c537d6c79a53f04aab59ab655dd",
         "beforeSha256": "8c8562c1dad01cd1ef3e973d21761f08adfc2cf080852161f199bd20eaef19ca",
         "issues": [],
         "path": "cssdoc.web-component.jsonc",

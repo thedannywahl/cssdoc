@@ -9,6 +9,7 @@ import { expect, test } from "vite-plus/test";
 
 import { renderEntry } from "../../../emitters/markdown/src/render.ts";
 import { lintCssDocs, lintOptionsForFile } from "../../lint-core/src/index.ts";
+import packageMetadata from "../package.json" with { type: "json" };
 import { CssDocConfigFile, loadProject } from "../src/index.ts";
 import {
   migrateCssDocDirectiveFiles,
@@ -282,7 +283,28 @@ test.each([
     const config = migrateConfigFiles({ root, files: configFiles, sourceVersion });
     const source = migrateCssDocDirectiveFiles({ root, files: cssFiles, sourceVersion });
 
-    expect({ config: config.report, source: source.report }).toMatchSnapshot("migration report");
+    const schema = `https://cssdoc.dev/schemas/${packageMetadata.version}/cssdoc.schema.json`;
+    const snapshotConfig = {
+      ...config.report,
+      files: config.report.files.map((file) => {
+        const content = readFileSync(join(root, file.path), "utf8");
+
+        expect(content).toContain(`"$schema": "${schema}"`);
+        expect(file.afterSha256).toBe(createHash("sha256").update(content).digest("hex"));
+
+        // Keep the snapshot stable across releases without masking other output changes.
+        return {
+          ...file,
+          afterSha256: createHash("sha256")
+            .update(
+              content.replace(schema, "https://cssdoc.dev/schemas/<release>/cssdoc.schema.json"),
+            )
+            .digest("hex"),
+        };
+      }),
+    };
+
+    expect({ config: snapshotConfig, source: source.report }).toMatchSnapshot("migration report");
 
     for (const name of cssFiles.filter((file) => file.startsWith("tabs"))) {
       const migrated = readFileSync(join(root, name), "utf8");
