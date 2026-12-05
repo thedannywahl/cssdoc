@@ -445,6 +445,70 @@ test.each(["pretty", "json"] as const)(
   },
 );
 
+test.each([
+  ["pretty", "missing.css"],
+  ["pretty", "invalid.json"],
+  ["json", "missing.css"],
+  ["json", "invalid.json"],
+] as const)("lint reports provider load failures in %s format for %s", async (format, provider) => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-provider-failure-"));
+  try {
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({
+        configVersion: 1,
+        sources: ["input.css"],
+        providers: [{ id: "ui", path: `./${provider}` }],
+      }),
+    );
+    writeFileSync(join(dir, "input.css"), "/** @component button */ .button {}");
+    if (provider === "invalid.json") writeFileSync(join(dir, provider), "[]");
+    const harness = createHarness();
+    harness.runtime.lint = runLint;
+    await runCli(["lint", join(dir, "input.css"), "--format", format], harness.runtime);
+
+    const output = harness.err.join("");
+
+    expect(output).toContain(provider);
+    expect(output).not.toContain("    at ");
+    expect(output).toContain(
+      format === "json" ? '{"code":"project-load-failed","message":' : provider,
+    );
+    expect(harness.out).toEqual([]);
+    expect(harness.exits.at(-1)).toBe(1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("lint accepts an ID-less provider while preserving ordinary JSON results", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-unnamed-provider-"));
+  try {
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({
+        configVersion: 1,
+        sources: ["input.css"],
+        providers: [{ path: "./provider.css" }],
+      }),
+    );
+    writeFileSync(join(dir, "input.css"), "/** @component button - Button. */ .button {}");
+    writeFileSync(join(dir, "provider.css"), "/** @component card - Card. */ .card {}");
+    const harness = createHarness();
+    harness.runtime.lint = runLint;
+    await runCli(["lint", join(dir, "input.css"), "--format", "json"], harness.runtime);
+
+    expect(harness.err).toEqual([]);
+
+    const expectedFile: unknown = expect.stringContaining("input.css");
+
+    expect(JSON.parse(harness.out.join(""))).toEqual([{ file: expectedFile, violations: [] }]);
+    expect(harness.exits.at(-1)).toBe(0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("interactive pretty output uses the prompt presenter", async () => {
   const result = runLint({ globs: ["dirty/*.css"], cwd: FIXTURES });
   const harness = createHarness({ stdoutIsTTY: true, result });

@@ -182,6 +182,15 @@ function applyFixes(source: string, violations: readonly Violation[]): string {
   return fixed;
 }
 
+/** A configured project failed to load; source linting cannot safely continue. */
+export class CssDocProjectLoadError extends Error {
+  /** Creates a failure from the project's reported loading problems. */
+  constructor(message: string) {
+    super(message);
+    this.name = "CssDocProjectLoadError";
+  }
+}
+
 /**
  * Lint selected files against their governing projects, optionally applying deterministic fixes.
  *
@@ -214,7 +223,9 @@ export function lintFiles(
         project = loadProject(configFile);
         projects.set(configFile.filePath, project);
       }
-      if (project.messages.length > 0) throw new Error(project.messages.join("\n"));
+      if (project.messages.length > 0) {
+        throw new CssDocProjectLoadError(project.messages.join("\n"));
+      }
       return lintOptionsForFile(configFile, file, projectLintContext(project, configFile, file));
     };
     let source = readFileSync(file, "utf8");

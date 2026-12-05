@@ -132,11 +132,6 @@ function collectProjectInputs(
     providers.set(id, providerScope(provider, baseHref));
   }
   messages.push(...resolvedProviders.messages);
-  for (const provider of config.providers) {
-    if (!provider.id) {
-      messages.push(`Provider "${provider.path}" has no ID and cannot be referenced by name.`);
-    }
-  }
   return { workspace, providers, messages };
 }
 

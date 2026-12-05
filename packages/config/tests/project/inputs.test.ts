@@ -991,7 +991,7 @@ test("resolves provider-qualified references in independent provider scopes", ()
   }
 });
 
-test("reports providers that cannot be addressed without an ID", () => {
+test("loads ID-less providers without making them addressable by name", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
   try {
     const configPath = join(root, "cssdoc.json");
@@ -1003,7 +1003,8 @@ test("reports providers that cannot be addressed without an ID", () => {
     const project = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
 
     expect(project.providers.size).toBe(0);
-    expect(project.messages).toEqual([expect.stringContaining("has no ID")]);
+    expect(project.messages).toEqual([]);
+    expect(project.workspace.complete).toBe(true);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
