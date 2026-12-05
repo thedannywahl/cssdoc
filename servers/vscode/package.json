@@ -27,7 +27,7 @@
     "@cssdoc/regex": "workspace:*",
     "@resvg/resvg-js": "catalog:",
     "@types/node": "catalog:",
-    "@types/vscode": "1.125.0",
+    "@types/vscode": "1.146.0",
     "@vscode/vsce": "catalog:",
     "clsx": "catalog:",
     "esbuild": "catalog:",
