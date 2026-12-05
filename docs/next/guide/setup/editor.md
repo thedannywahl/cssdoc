@@ -36,11 +36,11 @@ you work.
 
 ## VS Code and compatible editors
 
-If you're using a 1.0 preview, select **Switch to Pre-Release Version** in the VS Code Marketplace
-extension page. VS Code previews use the current stable major/minor with increasing patch numbers
-starting at 1000, so the extension version differs from the npm package version. The extension
-bundles its matching server; you don't need a separate npm server installation for it. Open VSX
-preview distribution isn't assumed equivalent; use a matching opt-in asset when available.
+Select **Switch to Pre-Release Version** on the VS Code Marketplace extension page. A pre-release
+version is also available on Open VSX. VS Code previews use the current stable major/minor with
+increasing patch numbers starting at 1000, so the extension version differs from the npm package
+version. The extension bundles its matching server; you don't need a separate npm server installation
+for it.
 
 Open `button.css` from
 [Getting started](/guide/getting-started) and type `@` on a new line inside its doc comment.
