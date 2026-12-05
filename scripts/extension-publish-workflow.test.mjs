@@ -47,7 +47,7 @@ test.each([
   "Publish preview to VS Code Marketplace (best-effort)",
   "Publish to Open VSX",
 ])("%s forwards OIDC variables to the publisher", (name) => {
-  const command = step(name).match(/^ {8}run: (.+)$/mu)?.[1];
+  const command = /^ {8}run: (.+)$/mu.exec(step(name))?.[1];
   if (!command) throw new Error(`Missing publish command: ${name}`);
   const [runner, exec, filter, pkg, publisher, ...args] = command.split(" ");
 
