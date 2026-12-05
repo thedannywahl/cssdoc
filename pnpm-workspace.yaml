@@ -12,7 +12,7 @@ catalogMode: prefer
 catalog:
   # Toolchain
   # Match the upstream TypeScript version used by Vite+'s bundled tsrs.
-  typescript: 7.1.0-beta
+  typescript: 7.1.0-dev.20261202.1
   "@types/node": ^26.6.11
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0
   vite-plus: 1.9.0
