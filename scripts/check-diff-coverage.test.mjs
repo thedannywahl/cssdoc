@@ -176,6 +176,11 @@ test.runIf(process.platform !== "win32")(
     expect(readFileSync(join(directory, ".coverage-reports/args"), "utf8")).toContain(
       "--config\nscripts/vitest.root-coverage.config.ts\n",
     );
+
+    const calls = readFileSync(join(directory, ".coverage-reports/args"), "utf8");
+
+    expect(calls.split("--reporter=dot\n--reporter=blob\n")).toHaveLength(3);
+    expect(calls.split("--outputFile.blob=")).toHaveLength(3);
     expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
   },
 );

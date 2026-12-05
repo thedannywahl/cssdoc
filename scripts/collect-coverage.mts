@@ -32,8 +32,9 @@ export function collectCoverage(reportsDirectory: string, patch = false): number
       "--config",
       "vite.coverage.config.ts",
       "--maxWorkers=1",
+      "--reporter=dot",
       "--reporter=blob",
-      `--outputFile=${join(blobs, "main.json")}`,
+      `--outputFile.blob=${join(blobs, "main.json")}`,
       `--coverage.reportsDirectory=${join(directory, "main")}`,
       ...disabledThresholds,
     ]);
@@ -45,8 +46,9 @@ export function collectCoverage(reportsDirectory: string, patch = false): number
       "--config",
       "scripts/vitest.root-coverage.config.ts",
       "--testNamePattern=coverage (resolves|rejects)",
+      "--reporter=dot",
       "--reporter=blob",
-      `--outputFile=${join(blobs, "roots.json")}`,
+      `--outputFile.blob=${join(blobs, "roots.json")}`,
       `--coverage.reportsDirectory=${join(directory, "roots")}`,
       ...disabledThresholds,
     ]);
