@@ -6,6 +6,13 @@ npm packages only. Private packages don't receive Changesets versions or tags, a
 extension retains its Marketplace allocation. Changesets setup doesn't bump beta.2 or publish.
 The release command below remains the current mechanism until the automation migration is complete.
 
+The Changesets fixed pattern explicitly excludes `@cssdoc/docs`: merely ignoring a private package
+doesn't exclude its version from prerelease counter calculations. The preparation adapter keeps
+Changesets' base version and release notes, but starts a newly entered rc channel at `.1`. Subsequent
+rc versions use the native counter. Isolated tests cover beta.2 -> rc.1 -> rc.2 -> 1.0.0, preserving
+published beta notes and private package versions. This doesn't enter prerelease mode in the checkout
+or authorize a release.
+
 cssdoc uses **Conventional Commits**, **fixed (synced) versioning** — every package shares one version
 — and a **tag-driven** release. Changelogs come from the commit history; the version bump and publish
 are gated by CI.

@@ -18,7 +18,10 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:root",
+    "@changesets/apply-release-plan": "catalog:root",
     "@changesets/cli": "catalog:root",
+    "@changesets/config": "catalog:root",
+    "@changesets/get-release-plan": "catalog:root",
     "@codemirror/language": "catalog:",
     "@commitlint/cli": "catalog:root",
     "@commitlint/config-conventional": "catalog:root",
@@ -27,6 +30,7 @@
     "@eslint-community/regexpp": "catalog:root",
     "@eslint/json": "catalog:root",
     "@fallow-cli/fallow-cov": "catalog:root",
+    "@manypkg/get-packages": "catalog:root",
     "@types/css-tree": "catalog:",
     "@types/picomatch": "catalog:root",
     "@vitejs/plugin-vue": "catalog:root",

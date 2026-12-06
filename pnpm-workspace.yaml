@@ -83,12 +83,16 @@ catalogs:
   root:
     "@arethetypeswrong/cli": ^0.18.5
     "@changesets/cli": ^3.1.0
+    "@changesets/apply-release-plan": ^8.2.0
+    "@changesets/config": ^4.1.0
+    "@changesets/get-release-plan": ^5.0.3
     "@commitlint/cli": ^21.3.0
     "@commitlint/config-conventional": ^21.3.0
     "@e18e/eslint-plugin": ^0.8.1
     "@eslint-community/regexpp": ^4.12.4
     "@eslint/json": ^2.1.1
     "@fallow-cli/fallow-cov": 0.5.2
+    "@manypkg/get-packages": ^3.1.0
     "@types/picomatch": ^4.0.3
     "@vitejs/plugin-vue": 6.0.9
     "@vue/test-utils": ^2.6.0

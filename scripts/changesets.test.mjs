@@ -1,12 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vite-plus/test";
 
 import { checkChangesets } from "./check-changesets.mts";
+import { versionWithChangesets } from "./version-changesets.mts";
 
 const require = createRequire(import.meta.url);
 const cli = join(require.resolve("@changesets/cli/package.json"), "../bin.js");
@@ -118,6 +120,69 @@ test("requires new nonempty notes for shipped changes, not old notes or spoofed 
 
     expect(() => checkChangesets(root, base)).not.toThrow();
     expect(() => checkChangesets(root, "missing-ref")).toThrow("Command failed");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("adopts beta.2 as rc.1, advances rc.2, and promotes 1.0 without rewriting beta history", async () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-rc-adoption-"));
+  const manifests = [
+    { name: "@cssdoc/core", version: "1.0.0-beta.2" },
+    { name: "@cssdoc/html", version: "1.0.0-beta.2" },
+    { name: "@cssdoc/docs", version: "1.0.0-beta.2", private: true },
+    { name: "cssdoc-vscode", version: "0.20.1001", private: true },
+  ];
+  const history = "# @cssdoc/core\n\n## 1.0.0-beta.2\n\nPublished beta notes.\n";
+  const writeNote = (name, summary) =>
+    writeFileSync(
+      join(root, `.changeset/${name}.md`),
+      `---\n"@cssdoc/core": patch\n---\n\n${summary}\n`,
+    );
+  try {
+    mkdirSync(join(root, ".changeset"));
+    writeFileSync(join(root, ".changeset/config.json"), config);
+    writeFileSync(
+      join(root, "package.json"),
+      '{"name":"fixture","version":"1.0.0-beta.2","private":true}',
+    );
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n");
+    for (const [index, pkg] of manifests.entries()) {
+      mkdirSync(join(root, "packages", String(index)), { recursive: true });
+      writeFileSync(join(root, "packages", String(index), "package.json"), JSON.stringify(pkg));
+    }
+    writeFileSync(join(root, "packages/0/CHANGELOG.md"), history);
+    symlinkSync(
+      fileURLToPath(new URL("../node_modules", import.meta.url)),
+      join(root, "node_modules"),
+      "dir",
+    );
+    writeNote("first", "First rc improvement.");
+
+    await expect(versionWithChangesets(root, "rc")).resolves.toBe("1.0.0-rc.1");
+    expect(readFileSync(join(root, "packages/0/CHANGELOG.md"), "utf8")).toContain(
+      history.slice(history.indexOf("##")),
+    );
+
+    writeNote("second", "Second rc improvement.");
+
+    await expect(versionWithChangesets(root, "rc")).resolves.toBe("1.0.0-rc.2");
+    await expect(versionWithChangesets(root, "stable")).resolves.toBe("1.0.0");
+
+    const changelog = readFileSync(join(root, "packages/0/CHANGELOG.md"), "utf8");
+
+    expect(changelog).toContain("## 1.0.0\n");
+    expect(changelog).toContain("First rc improvement.");
+    expect(changelog).toContain("Second rc improvement.");
+    expect(changelog).toContain("Published beta notes.");
+    expect(
+      manifests.map(
+        (_, index) =>
+          JSON.parse(readFileSync(join(root, "packages", String(index), "package.json"), "utf8"))
+            .version,
+      ),
+    ).toEqual(["1.0.0", "1.0.0", "1.0.0-beta.2", "0.20.1001"]);
+    await expect(versionWithChangesets(root, "rc")).rejects.toThrow("No pending Changesets");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
