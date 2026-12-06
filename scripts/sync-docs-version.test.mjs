@@ -615,7 +615,7 @@ test("checks a prepared untagged preview that the release hook hasn't registered
   await expect(checkPreparedRelease(root, "--check")).resolves.toBeUndefined();
   await expect(checkPreparedRelease(root, "--resume")).rejects.toThrow("unprepared release");
 
-  // The hook (bumpp's "as-is" choice) then cuts the same version and registers it as next.
+  // Release preparation then captures the same version and registers it as next.
   await syncDocsVersion(root, "1.0.0-beta.1");
   const state = parseDocsVersions(readFileSync(registry, "utf8"));
 

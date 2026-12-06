@@ -24,6 +24,11 @@ test("Changesets versions the fixed public group without bumping private editor 
   ];
   try {
     mkdirSync(join(root, ".changeset"));
+    symlinkSync(
+      fileURLToPath(new URL("../node_modules", import.meta.url)),
+      join(root, "node_modules"),
+      "dir",
+    );
     writeFileSync(join(root, ".changeset/config.json"), config);
     writeFileSync(
       join(root, ".changeset/fixed-group.md"),
@@ -186,7 +191,17 @@ test("adopts beta.2 as rc.1, advances rc.2, and promotes 1.0 without rewriting b
     writeNote("first", "First rc improvement.");
     execFileSync(process.execPath, [cli, "pre", "enter", "beta"], { cwd: root });
 
-    await expect(versionWithChangesets(root, "rc")).resolves.toBe("1.0.0-rc.1");
+    await expect(
+      versionWithChangesets(root, "rc", (plan, proposed) => {
+        expect(proposed).toBe("1.0.0-rc.1");
+        expect(plan.changesets[0].summary).toBe("First rc improvement.");
+        expect(
+          JSON.parse(readFileSync(join(root, "packages/0/package.json"), "utf8")).version,
+        ).toBe("1.0.0-beta.2");
+
+        plan.releases[0].newVersion = "9.9.9";
+      }),
+    ).resolves.toBe("1.0.0-rc.1");
     expect(readFileSync(join(root, "packages/0/CHANGELOG.md"), "utf8")).toContain(
       history.slice(history.indexOf("##")),
     );
@@ -194,7 +209,14 @@ test("adopts beta.2 as rc.1, advances rc.2, and promotes 1.0 without rewriting b
     writeNote("second", "Second rc improvement.");
 
     await expect(versionWithChangesets(root, "rc")).resolves.toBe("1.0.0-rc.2");
-    await expect(versionWithChangesets(root, "stable")).resolves.toBe("1.0.0");
+    await expect(
+      versionWithChangesets(root, "stable", (plan) => {
+        expect(plan.changesets.map((note) => note.summary).sort()).toEqual([
+          "First rc improvement.",
+          "Second rc improvement.",
+        ]);
+      }),
+    ).resolves.toBe("1.0.0");
 
     const changelog = readFileSync(join(root, "packages/0/CHANGELOG.md"), "utf8");
 

@@ -75,7 +75,7 @@ const config: UserConfig = mergeConfig(
       },
     },
     // Generated files whose exact bytes are owned elsewhere, so oxfmt must not touch them:
-    //   - CHANGELOG.md — changelogen at release time (see scripts/release-changelog.mts); its markdown
+    //   - CHANGELOG.md — Changesets at release time; its markdown
     //     (e.g. `⚠️  ` after a breaking-change entry) doesn't match oxfmt and would fail the release Gate.
     //   - **/cssdoc.schema.json — the JSON Schema mirrors written by scripts/sync-schema.mts from the
     //     `cssDocSchema` source of truth; oxfmt would collapse arrays and break the byte-exact drift check.
@@ -336,8 +336,7 @@ const config: UserConfig = mergeConfig(
         "docs:preview": { cache: false, command: "vp run @cssdoc/docs#docs:preview" },
         release: {
           cache: false,
-          command:
-            'vp run ready && bumpp -r --all --print-commits --execute "node scripts/release-changelog.mts" --commit "chore(release): v%s" --tag "v%s" --no-push && git push --follow-tags',
+          command: "node scripts/release/prepare-release.mts",
         },
         publish: {
           cache: false,

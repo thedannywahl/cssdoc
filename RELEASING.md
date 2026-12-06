@@ -4,7 +4,7 @@ Changesets now records release impact during development; see
 [contributor instructions](CONTRIBUTING.md#recording-release-impact). Its fixed group contains public
 npm packages only. Private packages don't receive Changesets versions or tags, and the VS Code
 extension retains its Marketplace allocation. Changesets setup doesn't bump beta.2 or publish.
-The legacy version command below hasn't been replaced yet. Don't cut a release during this migration:
+Don't cut a release during this migration:
 publication now requires verified release-branch CI artifacts, and the permission-separated workflow
 is still being wired. None of this work authorizes publishing rc.1.
 
@@ -15,9 +15,9 @@ rc versions use the native counter. Isolated tests cover beta.2 -> rc.1 -> rc.2 
 published beta notes and private package versions. This doesn't enter prerelease mode in the checkout
 or authorize a release.
 
-cssdoc uses **Conventional Commits**, **fixed (synced) versioning** — every package shares one version
-— and a **tag-driven** release. Changelogs come from the commit history; the version bump and publish
-are gated by CI.
+cssdoc uses **Conventional Commits** for commits and **Changesets** for versions and changelogs.
+Public npm packages share a fixed version; private tooling and Marketplace versions remain separate.
+Prepared versions must pass CI before publication.
 
 ## Day to day
 
@@ -69,13 +69,26 @@ Publication verifies registry integrity afterward and repairs channel/next tags 
 without moving either backwards. Local dry runs can inspect existing candidates but can't authorize
 registry writes. The release workflow and installed `.vsix` activation checks remain migration work.
 
-## Cutting a release
+## Preparing a release
 
 ```sh
-vp run release
+vp run release rc
+# Or, when promoting the stable contract:
+vp run release stable
 ```
 
-The gate includes the docs build and a fresh coverage run with measured Fallow health reports.
+Preparation requires a clean, complete checkout of `release/1.0` or the generated
+`changeset-release/release-1.0` branch. It uses Changesets' native prerelease/version commands,
+formats authored release notes with the official GitHub changelog plugin, and synchronizes schemas,
+Zed, VS Code, the docs registry and snapshots, README links, rule URLs, and the lockfile.
+Root notes summarize each authored public change once, grouped by its highest requested bump;
+package changelogs retain native fixed-group dependency entries. Historical release sections stay intact.
+GitHub-linked committed notes require `GITHUB_TOKEN` with repository read permissions.
+Preparation doesn't run the full validation suite, commit, tag, push, or publish.
+Snapshot helpers can build the assets they need.
+
+Run `vp run ready` on the prepared source to validate it. That gate includes the docs build and a
+fresh coverage run with measured Fallow health reports.
 That coverage run executes the test suite; `ready` doesn't run an ordinary suite first as well.
 CI validates PRs, main, and release/1.0 through the stable `ci-gate` status. Vite task-output caches
 avoid repeated unchanged builds, but never replace exact-commit validation evidence.
@@ -87,22 +100,10 @@ reports to `.coverage-reports/fallow-measured.json` and
 functions may still use estimated coverage where the report can't match them. CRAP remains
 advisory; coverage thresholds and the structural health gate remain enforced.
 
-After the gate, `bumpp` (recursive):
-
-1. prompts for the new version and applies it to **every** `package.json`;
-2. synchronizes the Zed extension manifest, Cargo crate and lockfile, and pinned language-server
-   version with the bumped language-server package, advances the docs release registry, and records
-   the VS Code extension version and bundled server version;
-3. captures the exact release schemas and, for stable releases, the guides, generated API,
-   navigation, and bundled playground runtime;
-4. updates marked package README documentation links and rule-reference URLs for the preview or
-   stable release line;
-5. rebuilds and reruns the tests against the bumped package versions before creating a tag;
-6. runs `changelogen` to prepend the release section to `CHANGELOG.md` from the Conventional Commits
-   since the last tag;
-7. commits `chore(release): vX.Y.Z` and creates the `vX.Y.Z` tag.
-
-The command then runs `git push --follow-tags` to ship the release.
+Preparation records ignored recovery metadata in `.release-artifacts/preparation.json`.
+A completed run can repeat only when its base commit, mode, and generated output still match.
+A failed or modified run refuses to overwrite files. Preserve its output for diagnosis and retry
+from a fresh clean checkout of the recorded base commit; don't discard unrelated work.
 
 ## Documentation versions and schemas
 
@@ -134,8 +135,7 @@ Its leading comment marks it as release-managed and is retained on every update:
 
 `release-channel.json` records the exact npm channel and any newer preview from Git tags, so CI
 doesn't infer them again or accidentally publish a
-beta to `latest`. Advanced `bumpp` invocations can pass a custom channel as the release hook's first
-argument, such as `node scripts/release-changelog.mts canary`. Stable releases require `latest`.
+prerelease to `latest`. Native rc preparation uses `rc`; stable releases require `latest`.
 Releases must move forward from current. A stable patch on the current line may precede a newer
 preview; other releases must also move forward from next. Cut stable patches from the current
 release branch with its matching code and `docs/next/` authoring sources, and carry the newer
@@ -152,18 +152,8 @@ Fetch all tags before preparing a release. The release hook stops in a shallow c
 tags, or when `origin` has a release tag that the local repository lacks, rather than deriving
 the npm `next` channel or a Marketplace version from partial history. Run
 `git fetch --unshallow --tags origin` and retry.
-The release hook isn't atomic. If a step fails after the docs registry and release artifacts are
-written, a rerun refuses to overwrite them, and bumpp leaves the bumped versions uncommitted. Start
-releases from a clean tree. To retry, discard the partial release and rerun `vp run release`; the
-hook prints these commands when it fails:
-
-```sh
-git restore --source=HEAD --staged --worktree -- .
-git clean -fd -- docs/releases/<version> docs/current docs/archive release-channel.json
-```
-
 Staging directories from an interrupted run (`docs/.snapshot-*`, `docs/.promotion-*`, and
-`docs/releases/.staging-*`) are ignored, so `bumpp --all` never commits them. A failed promotion
+`docs/releases/.staging-*`) are ignored and aren't part of the generated version commit. A failed promotion
 that can't restore the archived playground keeps its backup in `docs/.promotion-*` and names it in
 the error.
 If publication succeeds but tag synchronization fails, rerun
@@ -176,14 +166,14 @@ generated API, and navigation are staged directly into `docs/current/`. The play
 candidate before publication, so archiving doesn't
 depend on installing an npm alias that doesn't exist yet. Vue and VitePress stay shared with the host.
 Examples are inlined into the guides and bundled into the playground rather than copied separately.
-These generated snapshots are committed by `bumpp --all`; lint and format their sources instead.
+The generated version PR includes these snapshots; lint and format their sources instead.
 Release versions can't be reused. To verify an already prepared release, run
 `node scripts/sync-docs-version.mts --resume` at its tagged commit; it checks the saved schemas
 without changing the registry or release artifacts.
 Package versions can sit at an untagged prerelease, a prepared preview, before the registry has a
 `next` entry. The `check` gate accepts that state when the version is a valid next release and its
-tag doesn't exist; choose bumpp's **as-is** option to cut it, and the release hook registers `next`
-and captures its schemas.
+tag doesn't exist. Changesets preparation advances the version according to its release plan and
+captures the resulting schemas.
 An untagged preview already listed in the registry can be cut at that same version: the release
 hook verifies that neither the local repository nor `origin` has its tag, then refreshes its schema
 snapshot without allocating another Marketplace version. If `origin` can't be checked, it stops.

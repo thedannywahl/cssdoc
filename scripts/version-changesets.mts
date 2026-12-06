@@ -11,8 +11,13 @@ import { type } from "arktype";
 
 import { compareReleases, releaseChannel } from "./release-version.mts";
 
-/** Supported release-line preparation modes. */
-type ReleaseMode = "rc" | "stable";
+/** Supported release-line preparation modes, shared with the CLI. */
+const releaseModeDefinition = "'rc' | 'stable'";
+/** Parse preparation modes without silently choosing a release channel. */
+export const ReleasePreparationMode: type.instantiate<typeof releaseModeDefinition> =
+  type(releaseModeDefinition);
+/** Native preparation input inferred from its runtime contract. */
+type ReleaseMode = typeof ReleasePreparationMode.infer;
 /** Native prerelease state; published history isn't reconstructed. */
 const PreState = type({ mode: "'pre' | 'exit'", tag: "string" });
 /** Root metadata synchronized after the public fixed group is versioned. */
@@ -77,7 +82,14 @@ function fixedPlanVersion(
 }
 
 /** Apply a fixed public release plan; callers separately synchronize snapshots and validate. */
-export async function versionWithChangesets(root: string, mode: ReleaseMode): Promise<string> {
+export async function versionWithChangesets(
+  root: string,
+  mode: ReleaseMode,
+  beforeApply?: (
+    plan: Awaited<ReturnType<typeof getReleasePlan>>,
+    version: string,
+  ) => Promise<void> | void,
+): Promise<string> {
   const packages = await getPackages(root);
   const publicPackages = packages.packages.filter((pkg) => !pkg.packageJson.private);
   const oldVersions = new Set(publicPackages.map((pkg) => pkg.packageJson.version));
@@ -102,6 +114,7 @@ export async function versionWithChangesets(root: string, mode: ReleaseMode): Pr
   if (plan.changesets.length === 0) throw new Error("No pending Changesets to prepare.");
   if (mode === "rc") normalizeFirstRc(plan);
   const version = fixedPlanVersion(plan, publicPackages, initial);
+  await beforeApply?.(structuredClone(plan), version);
   await applyReleasePlan(plan, packages, config, undefined, root);
   const rootPath = join(root, "package.json");
   const manifest = RootManifest.assert(JSON.parse(readFileSync(rootPath, "utf8")));

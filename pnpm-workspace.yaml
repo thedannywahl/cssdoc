@@ -84,6 +84,7 @@ catalogs:
     "@arethetypeswrong/cli": ^0.18.5
     "@changesets/cli": ^3.1.0
     "@changesets/apply-release-plan": ^8.2.0
+    "@changesets/changelog-github": ^2.0.1
     "@changesets/config": ^4.1.0
     "@changesets/get-release-plan": ^5.0.3
     "@commitlint/cli": ^21.3.0
@@ -96,8 +97,6 @@ catalogs:
     "@types/picomatch": ^4.0.3
     "@vitejs/plugin-vue": 6.0.9
     "@vue/test-utils": ^2.6.0
-    bumpp: ^12.3.0
-    changelogen: ^0.6.2
     diff-cover-js: 0.3.1
     eslint-plugin-regexp: ^3.3.3
     eslint-plugin-tsdoc: ^0.5.4
