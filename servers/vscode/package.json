@@ -28,6 +28,7 @@
     "@resvg/resvg-js": "catalog:",
     "@types/node": "catalog:",
     "@types/vscode": "1.125.0",
+    "@vscode/test-electron": "catalog:root",
     "@vscode/vsce": "catalog:",
     "clsx": "catalog:",
     "esbuild": "catalog:",

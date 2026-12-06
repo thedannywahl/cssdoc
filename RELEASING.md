@@ -67,7 +67,15 @@ and revalidates package bytes and clean source provenance before any registry mu
 Existing npm versions are reused only when their SHA-512 integrity matches the verified tarballs.
 Publication verifies registry integrity afterward and repairs channel/next tags independently,
 without moving either backwards. Local dry runs can inspect existing candidates but can't authorize
-registry writes. The release workflow and installed `.vsix` activation checks remain migration work.
+registry writes. The release workflow remains migration work.
+
+Validate the packaged preview extension with `vp run ext:package:preview` followed by
+`vp run ext:test:vsix` (use `ext:package` for a stable package). The check installs an immutable copy
+through VS Code's URI-based installation API in a temporary profile, verifies the installed
+extension and server versions, and requires CSSDoc hover from the bundled server. It never uses
+your normal extension directory or user profile. It tests the minimum supported VS Code version,
+retains the downloaded editor under `.release-artifacts/vscode-test/`, and writes hash-bound
+validation evidence under `.release-artifacts/` only after the host checks succeed.
 
 ## Preparing a release
 

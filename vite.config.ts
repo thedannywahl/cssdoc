@@ -344,6 +344,7 @@ const config: UserConfig = mergeConfig(
         },
         "publish:dry": { cache: false, command: "node scripts/publish-release.mts --dry-run" },
         "ext:package": { cache: false, command: "vp run --filter cssdoc-vscode package" },
+        "ext:test:vsix": { cache: false, command: "vp run --filter cssdoc-vscode test:vsix" },
         "ext:package:preview": {
           cache: false,
           command: "vp run --filter cssdoc-vscode package:preview",
