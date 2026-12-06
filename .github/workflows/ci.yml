@@ -3,7 +3,8 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, release/1.0]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,6 +28,13 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
+      - name: Restore and retain Vite task outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: vite-tasks-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '**/vite.config.ts', 'vite.*.ts', '**/tsconfig*.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vite-tasks-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '**/vite.config.ts', 'vite.*.ts', '**/tsconfig*.json') }}-
       - name: Verify Fallow native installation and discovery
         run: |
           mkdir -p .fallow-reports
@@ -94,6 +102,13 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
+      - name: Restore and retain Windows Vite task outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: vite-tasks-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '**/vite.config.ts', 'vite.*.ts', '**/tsconfig*.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vite-tasks-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '**/vite.config.ts', 'vite.*.ts', '**/tsconfig*.json') }}-
       - run: vp run build
       - name: Test configuration, migration, and CLI
         run: vp test packages/config/tests packages/cli/tests
@@ -125,3 +140,20 @@ jobs:
           else
             vp exec commitlint --from "$PR_BASE" --to "$PR_HEAD"
           fi
+
+  ci-gate:
+    needs: [verify, windows-migration, commitlint]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Reject failed, cancelled, or unexpectedly skipped validation
+        if: >-
+          needs.verify.result != 'success' ||
+          needs.windows-migration.result != 'success' ||
+          (github.event_name == 'pull_request' && needs.commitlint.result != 'success')
+        run: |
+          echo "Required validation did not succeed." >&2
+          exit 1
+      - name: Confirm aggregate gate
+        run: echo "Required validation completed."

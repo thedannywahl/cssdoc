@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -85,8 +85,16 @@ test("requires new nonempty notes for shipped changes, not old notes or spoofed 
     mkdirSync(join(root, ".changeset"));
     mkdirSync(join(root, "packages/core/src"), { recursive: true });
     mkdirSync(join(root, "docs"));
+    mkdirSync(join(root, "syntaxes/fixture/grammar"), { recursive: true });
     writeFileSync(join(root, "package.json"), '{"name":"fixture","private":true}');
-    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n  - docs\n");
+    writeFileSync(
+      join(root, "pnpm-workspace.yaml"),
+      "packages:\n  - packages/*\n  - docs\n  - syntaxes/*/*\n",
+    );
+    writeFileSync(
+      join(root, "syntaxes/fixture/grammar/package.json"),
+      '{"name":"fixture-syntax","version":"1.0.0","private":true}',
+    );
     writeFileSync(
       join(root, "packages/core/package.json"),
       '{"name":"@cssdoc/core","version":"1.0.0-beta.2"}',
@@ -119,7 +127,25 @@ test("requires new nonempty notes for shipped changes, not old notes or spoofed 
     commit();
 
     expect(() => checkChangesets(root, base)).not.toThrow();
+    expect(() => checkChangesets(root, "HEAD")).not.toThrow();
+
+    const script = fileURLToPath(new URL("./check-changesets.mts", import.meta.url));
+    const valid = spawnSync(process.execPath, [script, "--base", base], {
+      cwd: root,
+      encoding: "utf8",
+    });
+
+    expect(valid.status).toBe(0);
+
+    const missingBase = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" });
+
+    expect(missingBase.status).toBe(1);
+    expect(missingBase.stderr).toContain("Pass --base");
     expect(() => checkChangesets(root, "missing-ref")).toThrow("Command failed");
+
+    writeFileSync(join(root, ".changeset/new.md"), note + "Uncommitted changes.");
+
+    expect(() => checkChangesets(root, base)).toThrow("Command failed");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -158,6 +184,7 @@ test("adopts beta.2 as rc.1, advances rc.2, and promotes 1.0 without rewriting b
       "dir",
     );
     writeNote("first", "First rc improvement.");
+    execFileSync(process.execPath, [cli, "pre", "enter", "beta"], { cwd: root });
 
     await expect(versionWithChangesets(root, "rc")).resolves.toBe("1.0.0-rc.1");
     expect(readFileSync(join(root, "packages/0/CHANGELOG.md"), "utf8")).toContain(
@@ -183,6 +210,62 @@ test("adopts beta.2 as rc.1, advances rc.2, and promotes 1.0 without rewriting b
       ),
     ).toEqual(["1.0.0", "1.0.0", "1.0.0-beta.2", "0.20.1001"]);
     await expect(versionWithChangesets(root, "rc")).rejects.toThrow("No pending Changesets");
+    await expect(versionWithChangesets(root, "stable")).rejects.toThrow("No pending Changesets");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("rejects unsynchronized, invalid, or incomplete public release plans before applying versions", async () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-invalid-release-plan-"));
+  const writePackage = (name, value) => {
+    mkdirSync(join(root, "packages", name), { recursive: true });
+    writeFileSync(join(root, "packages", name, "package.json"), JSON.stringify(value));
+  };
+  try {
+    mkdirSync(join(root, ".changeset"));
+    writeFileSync(
+      join(root, "package.json"),
+      '{"name":"fixture","version":"1.0.0-beta.2","private":true}',
+    );
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n");
+    writeFileSync(join(root, ".changeset/config.json"), config);
+    writePackage("docs", { name: "@cssdoc/docs", version: "1.0.0-beta.2", private: true });
+
+    await expect(versionWithChangesets(root, "rc")).rejects.toThrow("synchronized nonempty");
+
+    writePackage("core", { name: "@cssdoc/core" });
+
+    await expect(versionWithChangesets(root, "rc")).rejects.toThrow("version is missing");
+
+    writePackage("core", { name: "@cssdoc/core", version: "1.0.0-beta.2" });
+    writePackage("html", { name: "@cssdoc/html", version: "1.0.0-beta.1" });
+
+    await expect(versionWithChangesets(root, "rc")).rejects.toThrow("synchronized nonempty");
+
+    writePackage("html", { name: "@cssdoc/html", version: "1.0.0-beta.2" });
+    writeFileSync(
+      join(root, ".changeset/config.json"),
+      JSON.stringify({ ...JSON.parse(config), access: "private" }),
+    );
+
+    await expect(versionWithChangesets(root, "rc")).rejects.toThrow(
+      "Invalid Changesets configuration",
+    );
+
+    writeFileSync(
+      join(root, ".changeset/config.json"),
+      JSON.stringify({ ...JSON.parse(config), fixed: [] }),
+    );
+    writeFileSync(
+      join(root, ".changeset/first.md"),
+      '---\n"@cssdoc/core": patch\n---\n\nFix the parser.\n',
+    );
+
+    await expect(versionWithChangesets(root, "rc")).rejects.toThrow("exactly one fixed public");
+    expect(JSON.parse(readFileSync(join(root, "packages/core/package.json"), "utf8")).version).toBe(
+      "1.0.0-beta.2",
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

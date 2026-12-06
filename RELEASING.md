@@ -52,6 +52,9 @@ vp run release
 ```
 
 The gate includes the docs build and a fresh coverage run with measured Fallow health reports.
+That coverage run executes the test suite; `ready` doesn't run an ordinary suite first as well.
+CI validates PRs, main, and release/1.0 through the stable `ci-gate` status. Vite task-output caches
+avoid repeated unchanged builds, but never replace exact-commit validation evidence.
 The structural Fallow gate intentionally runs without coverage. Its summary includes static CRAP
 estimates, not measured coverage failures; `vp run fallow:health:report` shows their details. The
 later coverage run writes full and production

@@ -23,6 +23,8 @@ const config: UserConfig = mergeConfig(
     },
     // Vitest replaces (not merges) `exclude`, so keep its defaults and add the worktree copies.
     test: {
+      // Toolchain subprocess probes also run under coverage on shared runners.
+      testTimeout: 20_000,
       css: true,
       server: { deps: { inline: ["vitepress-plugin-banner"] } },
       // Match the root runner to `vp run test`, including docs tests outside package test directories.
@@ -316,7 +318,7 @@ const config: UserConfig = mergeConfig(
         ready: {
           cache: false,
           command:
-            "vp run build && vp run check && vp run test && vp run fallow:health:measured && vp run check:publish && vp run docs:build",
+            "vp run build && vp run check && vp run fallow:health:measured && vp run check:publish && vp run docs:build",
         },
         "docs:dev": { cache: false, command: "vp run @cssdoc/docs#docs:dev" },
         "docs:lint": { cache: false, command: "vp run @cssdoc/docs#lint:markdown" },
