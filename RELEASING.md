@@ -32,13 +32,31 @@ Webref data is pinned and updated deliberately, not as part of grouped dependenc
 and describe changed accepted values or diagnostics in the changelog. Updates that only accept more
 values or add warnings can ship in a patch; new error diagnostics wait for a minor release.
 
-CI also runs `vp run smoke:consumer`. It builds and packs every public workspace with `vp pm pack`
-and installs the tarballs outside the checkout.
+CI packs every public workspace once with `vp run artifacts:npm`, validates those tarballs with
+`vp run check:publish` (strict publint and one ATTW JSON invocation per archive), and runs
+`vp run smoke:consumer:prepacked` to install the same tarballs outside the checkout.
 Installed resolution must stay inside that installation and use the same candidates for transitive
 cssdoc imports. The check loads every public export, exercises the language-server binary and CLI,
 and covers runtime and lite parsing, declarations, clean and dirty lint output, and a required-file
 removal control. Reports include archive checksums and per-surface results; CI uploads them even when
 a check fails.
+
+For the same candidate checks locally, run:
+
+```sh
+vp run build
+vp run artifacts:npm
+vp run check:publish
+vp run smoke:consumer:prepacked
+```
+
+Packing writes fresh immutable directories under `.release-artifacts/npm/` and replaces the
+candidate pointer only after every archive passes inspection. Reuse verifies the source commit,
+dirty-worktree state, complete public package set, sizes, checksums, safe paths, and packed manifests.
+The prepacked smoke doesn't build or pack again. Local dirty candidates support validation only;
+candidate metadata isn't proof of successful CI and doesn't authorize publication.
+CI retains the checked archives as the `npm-candidates` artifact. Standalone `vp run smoke:consumer`
+still builds and packs for development; it doesn't require an existing candidate set.
 
 The tag workflow repeats this smoke before publishing. **Publication still repacks** the workspace:
 the smoke uses the same package build tasks and pnpm pack inputs, but doesn't promote the verified

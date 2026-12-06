@@ -20,18 +20,13 @@ import { fileURLToPath } from "node:url";
 import { type } from "arktype";
 
 import packageMetadata from "../package.json" with { type: "json" };
+import { packNpmCandidates, readNpmCandidates } from "./release/npm-candidates.mts";
+import {
+  CandidateManifest as Manifest,
+  runtimeDependencyRanges as runtimeDependencies,
+  validatePackedManifest,
+} from "./release/packed-manifest.mts";
 
-/** Manifest fields used to select and verify candidate artifacts. */
-const Manifest = type({
-  name: "string",
-  version: "string",
-  "private?": "boolean",
-  "dependencies?": "Record<string, string>",
-  "optionalDependencies?": "Record<string, string>",
-  "peerDependencies?": "Record<string, string>",
-  "devDependencies?": "Record<string, string>",
-  "bin?": "string | Record<string, string>",
-});
 /** One discovered workspace and its source directory. */
 const Workspace = type({ name: "string", path: "string" });
 /** Installed CLI machine output, preserving its file-and-violations array contract. */
@@ -94,40 +89,6 @@ export function candidateClosure(input: unknown, names: string[]): string[] {
   };
   for (const name of names) visit(name);
   return [...selected.keys()].toSorted();
-}
-
-/** Dependency fields that affect installed runtime resolution. */
-function runtimeDependencies(manifest: typeof Manifest.infer): Record<string, string> {
-  return {
-    ...manifest.dependencies,
-    ...manifest.optionalDependencies,
-    ...manifest.peerDependencies,
-  };
-}
-
-/** Reject unpublishable protocols and non-candidate cssdoc dependencies in packed metadata. */
-export function validatePackedManifest(
-  input: unknown,
-  expected: { name: string; version: string },
-  versions: ReadonlyMap<string, string>,
-): void {
-  const packed = Manifest.assert(input);
-  assert.equal(packed.name, expected.name);
-  assert.equal(packed.version, expected.version);
-  for (const specifier of Object.values({
-    ...runtimeDependencies(packed),
-    ...packed.devDependencies,
-  })) {
-    assert.ok(
-      !["workspace:", "catalog:", "link:"].some((protocol) => specifier.startsWith(protocol)),
-      `${packed.name}: unresolved dependency protocol ${specifier}`,
-    );
-  }
-  for (const [name, version] of Object.entries(runtimeDependencies(packed))) {
-    if (!name.startsWith("@cssdoc/")) continue;
-    assert.ok(versions.has(name), `${packed.name}: missing candidate dependency ${name}`);
-    assert.equal(version, versions.get(name), `${packed.name}: non-candidate dependency ${name}`);
-  }
 }
 
 /** Require real filesystem resolution to stay inside the isolated installation. */
@@ -312,7 +273,7 @@ interface Harness {
 }
 
 /** Build the same package inputs used for publication and inspect every candidate tarball. */
-function prepareArtifacts({ out, report, peers, execute, run }: Harness): void {
+function prepareArtifacts({ out, report, peers, execute, run }: Harness, prepacked: boolean): void {
   const workspaceList: unknown = JSON.parse(
     execute("inventory", root, "vp", ["pm", "list", "-r", "--depth", "0", "--json"]),
   );
@@ -334,33 +295,27 @@ function prepareArtifacts({ out, report, peers, execute, run }: Harness): void {
       if (!name.startsWith("@cssdoc/")) peers[name] = toolVersion(candidate.path, name);
     }
   }
-  run("build", () => {
-    execute("build", root, "vp", [
-      "run",
-      "--no-cache",
-      ...roots.flatMap((name) => ["--filter", `${name}...`]),
-      "build",
-    ]);
-  });
-  run("pack", () => {
-    const versions = new Map(candidates.map(({ manifest }) => [manifest.name, manifest.version]));
-    for (const candidate of candidates) {
-      const { name, version } = candidate.manifest;
-      const filename = `${name.slice(1).replaceAll("/", "-")}-${version}.tgz`;
-      const tarball = join(out, filename);
-      execute(`pack-${name.slice(8)}`, candidate.path, "vp", ["pm", "pack", "--out", tarball]);
-      const packed = execute(`manifest-${name.slice(8)}`, root, "tar", [
-        "-xOf",
-        tarball,
-        "package/package.json",
+  if (!prepacked) {
+    run("build", () => {
+      execute("build", root, "vp", [
+        "run",
+        ...roots.flatMap((name) => ["--filter", `${name}...`]),
+        "build",
       ]);
-      validatePackedManifest(JSON.parse(packed), candidate.manifest, versions);
-      report.artifacts.push({
-        name,
-        version,
-        filename,
-        sha256: createHash("sha256").update(readFileSync(tarball)).digest("hex"),
-      });
+    });
+    run("pack", () => packNpmCandidates(root));
+  }
+  run("verify-candidates", () => {
+    const { manifest, directory } = readNpmCandidates(root);
+    for (const artifact of manifest.artifacts) {
+      const tarball = join(out, artifact.filename);
+      cpSync(join(directory, artifact.filename), tarball);
+      assert.equal(
+        createHash("sha256").update(readFileSync(tarball)).digest("hex"),
+        artifact.sha256,
+        "Candidate bytes changed before consumer installation",
+      );
+      report.artifacts.push(artifact);
     }
   });
 }
@@ -470,7 +425,7 @@ function missingFileControl(context: Harness): void {
 }
 
 /** Run the first consumer fixture against fresh candidate tarballs and persist its result. */
-export function smokeConsumer(): void {
+export function smokeConsumer(prepacked = false): void {
   const reports = join(root, ".consumer-smoke-reports");
   mkdirSync(reports, { recursive: true });
   const out = mkdtempSync(join(reports, "run-"));
@@ -508,7 +463,7 @@ export function smokeConsumer(): void {
       command(cwd, executable, args, join(out, `${name}.log`), status, output),
   };
   try {
-    prepareArtifacts(context);
+    prepareArtifacts(context, prepacked);
     cpSync(join(root, "fixtures/consumers/basic"), consumer, { recursive: true });
     run("install", () => installConsumer(context));
     run("isolated-resolution", () => verifyInstallation(consumer, report.artifacts));
@@ -551,7 +506,11 @@ export function smokeConsumer(): void {
 
 if (import.meta.main) {
   try {
-    smokeConsumer();
+    const args = process.argv.slice(2);
+    if (args.length > 1 || (args[0] !== undefined && args[0] !== "--prepacked")) {
+      throw new Error("Usage: smoke-consumer.mts [--prepacked]");
+    }
+    smokeConsumer(args[0] === "--prepacked");
   } catch (error) {
     console.error(error);
     process.exitCode = 1;

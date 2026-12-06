@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -13,17 +14,21 @@ import { dirname, join } from "node:path";
 
 import { expect, test, vi } from "vite-plus/test";
 
+import { packNpmCandidates, readNpmCandidates } from "./release/npm-candidates.mts";
 import {
   assertInside,
   candidateClosure,
   smokeConsumer,
-  validatePackedManifest,
   verifyCliOutput,
   verifyInstallation,
   verifyStylelintOutput,
 } from "./smoke-consumer.mts";
 
 vi.mock(import("node:child_process"), () => ({ spawnSync: vi.fn() }));
+vi.mock(import("./release/npm-candidates.mts"), () => ({
+  packNpmCandidates: vi.fn(),
+  readNpmCandidates: vi.fn(),
+}));
 
 test("selects only the public runtime dependency closure and handles cycles", () => {
   const candidate = (name, dependencies, rest = {}) => ({
@@ -48,35 +53,6 @@ test("selects only the public runtime dependency closure and handles cycles", ()
       ["@cssdoc/cssdoc"],
     ),
   ).toThrow("Missing public candidate");
-});
-
-test("packed manifests must contain the candidate versions and resolved protocols", () => {
-  const manifest = {
-    name: "@cssdoc/cssdoc",
-    version: "1.0.0",
-    dependencies: { "@cssdoc/core": "1.0.0", postcss: "8.0.0" },
-  };
-  const versions = new Map([["@cssdoc/core", "1.0.0"]]);
-
-  expect(() => validatePackedManifest(manifest, manifest, versions)).not.toThrow();
-  expect(() =>
-    validatePackedManifest(
-      { ...manifest, dependencies: { "@cssdoc/core": "0.20.1" } },
-      manifest,
-      versions,
-    ),
-  ).toThrow("non-candidate dependency");
-  expect(() => validatePackedManifest(manifest, manifest, new Map())).toThrow("missing candidate");
-  expect(() =>
-    validatePackedManifest(
-      { ...manifest, devDependencies: { tool: "catalog:" } },
-      manifest,
-      versions,
-    ),
-  ).toThrow("unresolved dependency protocol");
-  expect(() =>
-    validatePackedManifest({ ...manifest, version: "0.20.1" }, manifest, versions),
-  ).toThrow("Expected values to be strictly equal");
 });
 
 test("resolution cannot escape the installation through symlinks or sibling prefixes", () => {
@@ -242,6 +218,8 @@ function simulatedVp(args, cwd, packages, state) {
   } else if (args[0] === "install") {
     state.consumer = cwd;
     state.dependencies = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8")).dependencies;
+    const { overrides } = JSON.parse(readFileSync(join(cwd, "pnpm-workspace.yaml"), "utf8"));
+    state.out = dirname(Object.values(overrides)[0].slice(5));
     simulatedInstall(cwd);
   } else throw new Error(`Unexpected simulated vp command: ${args.join(" ")}`);
   return subprocessResult();
@@ -323,6 +301,23 @@ function simulatedCommands(failDeclarations = false) {
   writeFileSync(join(hidden, "dist/package.json"), JSON.stringify({ name: "other", version: "0" }));
   writeFileSync(join(hidden, "dist/index.js"), "");
   const state = { out: "", consumer: "", broken: false };
+  const artifactDirectory = join(workspace, "artifacts");
+  mkdirSync(artifactDirectory);
+  const artifacts = packages.map(({ manifest }) => {
+    const filename = `${manifest.name.slice(1).replaceAll("/", "-")}-${manifest.version}.tgz`;
+    const bytes = JSON.stringify(manifest);
+    writeFileSync(join(artifactDirectory, filename), bytes);
+    return {
+      name: manifest.name,
+      version: manifest.version,
+      filename,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    };
+  });
+  vi.mocked(readNpmCandidates).mockReturnValue({
+    manifest: { artifacts },
+    directory: artifactDirectory,
+  });
   const logs = vi.spyOn(console, "log").mockReturnValue(undefined);
   vi.mocked(spawnSync).mockImplementation((executable, args, { cwd }) => {
     if (executable === "vp") return simulatedVp(args, cwd, packages, state);
@@ -335,6 +330,8 @@ function simulatedCommands(failDeclarations = false) {
     cleanup: () => {
       logs.mockRestore();
       vi.mocked(spawnSync).mockReset();
+      vi.mocked(packNpmCandidates).mockClear();
+      vi.mocked(readNpmCandidates).mockReset();
       rmSync(workspace, { recursive: true, force: true });
       if (state.out) rmSync(state.out, { recursive: true, force: true });
     },
@@ -354,6 +351,7 @@ test("consumer orchestration persists evidence, runs both controls, and removes 
     expect(report.checks.map(({ name }) => name)).toEqual([
       "build",
       "pack",
+      "verify-candidates",
       "install",
       "isolated-resolution",
       "public-exports",
@@ -369,6 +367,27 @@ test("consumer orchestration persists evidence, runs both controls, and removes 
     expect(report.checks.every(({ status }) => status === "passed")).toBe(true);
     expect(state.broken).toBe(true);
     expect(existsSync(dirname(state.consumer))).toBe(false);
+  } finally {
+    cleanup();
+  }
+});
+
+test("prepacked consumer validation reuses exact candidates without building or packing", () => {
+  const { state, cleanup } = simulatedCommands();
+  try {
+    smokeConsumer(true);
+
+    expect(packNpmCandidates).not.toHaveBeenCalled();
+    expect(spawnSync).not.toHaveBeenCalledWith(
+      "vp",
+      expect.arrayContaining(["build"]),
+      expect.anything(),
+    );
+
+    const report = JSON.parse(readFileSync(join(state.out, "report.json"), "utf8"));
+
+    expect(report.status).toBe("passed");
+    expect(report.checks[0]).toEqual({ name: "verify-candidates", status: "passed" });
   } finally {
     cleanup();
   }

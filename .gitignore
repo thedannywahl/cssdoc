@@ -27,6 +27,7 @@ coverage/
 .coverage-reports/
 .bench-reports/
 .consumer-smoke-reports/
+.release-artifacts/
 .test-tmp/
 .vitest/
 .fallow/

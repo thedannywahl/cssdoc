@@ -309,16 +309,21 @@ const config: UserConfig = mergeConfig(
         },
         "check:publish": {
           cache: false,
-          command: "vp run -r publint && vp run --no-cache -r attw",
+          command: "node scripts/release/check-npm-candidates.mts",
         },
         "smoke:consumer": { cache: false, command: "node scripts/smoke-consumer.mts" },
+        "artifacts:npm": { cache: false, command: "node scripts/release/npm-candidates.mts" },
+        "smoke:consumer:prepacked": {
+          cache: false,
+          command: "node scripts/smoke-consumer.mts --prepacked",
+        },
         changeset: { cache: false, command: "changeset" },
         "changeset:status": { cache: false, command: "changeset status" },
         "changeset:check": { cache: false, command: "node scripts/check-changesets.mts" },
         ready: {
           cache: false,
           command:
-            "vp run build && vp run check && vp run fallow:health:measured && vp run check:publish && vp run docs:build",
+            "vp run build && vp run check && vp run fallow:health:measured && vp run artifacts:npm && vp run check:publish && vp run smoke:consumer:prepacked && vp run docs:build",
         },
         "docs:dev": { cache: false, command: "vp run @cssdoc/docs#docs:dev" },
         "docs:lint": { cache: false, command: "vp run @cssdoc/docs#lint:markdown" },
