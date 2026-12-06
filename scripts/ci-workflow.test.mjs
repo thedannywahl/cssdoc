@@ -25,10 +25,34 @@ test("retains editor and docs outputs only after installed and search verificati
   expect(steps[upload].if).toBeUndefined();
   expect(steps[upload].with.name).toBe("editor-docs-candidates-${{ github.run_attempt }}");
   expect(steps[upload].with.path).toContain("servers/vscode/cssdoc.vsix");
-  expect(steps[upload].with.path).toContain("docs/.vitepress/dist/");
+  expect(steps[upload].with.path).toContain(".release-artifacts/docs-candidate/docs.tar.gz");
+
+  const pack = index(steps, "Pack verified documentation without rebuilding");
+
+  expect(index(steps, "Verify versioned search")).toBeLessThan(pack);
+  expect(pack).toBeLessThan(upload);
   expect(steps[upload].with.path).not.toContain("vscode-test/");
   expect(steps[index(steps, "Verify installed VSIX candidate")].run).toBe(
     "dbus-run-session -- xvfb-run -a vp run ext:test:vsix",
+  );
+});
+
+test("requires a sealed branch-produced inventory without rebuilding or granting write access", () => {
+  const job = workflow.jobs["release-assets"];
+
+  expect(job.needs).toEqual(["verify", "zed-candidate"]);
+  expect(job.if).toBe("github.event_name != 'pull_request'");
+  expect(job.permissions).toEqual({ contents: "read", actions: "read" });
+
+  const seal = index(job.steps, "Seal exact verified assets from this run attempt");
+  const upload = index(job.steps, "Retain sealed release assets");
+
+  expect(seal).toBeLessThan(upload);
+  expect(job.steps[seal].run).toBe("vp run artifacts:seal");
+  expect(job.steps[upload].with.name).toBe("release-assets-${{ github.run_attempt }}");
+  expect(workflow.jobs["ci-gate"].needs).toContain("release-assets");
+  expect(workflow.jobs["ci-gate"].steps[0].if).toContain(
+    "(github.event_name != 'pull_request' && needs.release-assets.result != 'success')",
   );
 });
 

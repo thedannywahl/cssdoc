@@ -18,19 +18,14 @@ import { downloadAndUnzipVSCode } from "@vscode/test-electron";
 import { type } from "arktype";
 import { build } from "esbuild";
 
+import { VsixEvidence } from "../../../../scripts/release/vsix-evidence.mts";
 import { VsixManifest, VSIX_PROBE_CSS } from "./contract.mts";
 
 /** Repository-owned report and download-cache location. */
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 
 /** Required installed-host evidence, written only after activation and hover succeed. */
-const HostReport = type({
-  vscodeVersion: "string.semver",
-  version: "string.semver",
-  serverVersion: "string.semver",
-  installed: "true",
-  hover: "true",
-});
+const HostReport = VsixEvidence.omit("sha256");
 
 /** Limit installer members to safe extension paths and VSIX metadata. */
 function unsafeZipPath(name: string): boolean {

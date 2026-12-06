@@ -57,8 +57,33 @@ export function writeRootReleaseNotes(root: string, version: string, summary: st
   if (previous.split("\n").includes(heading)) {
     throw new Error(`Release notes already contain ${version}.`);
   }
-  const history = previous.startsWith("# Changelog\n")
+  const contents = previous.startsWith("# Changelog\n")
     ? previous.slice("# Changelog\n".length).trimStart()
     : previous;
-  writeFileSync(path, `# Changelog\n\n${heading}\n\n${summary}\n\n${history}`);
+  const lines = contents.split("\n");
+  const firstRelease = lines.findIndex((line) => line.startsWith("## "));
+  const preamble =
+    firstRelease === -1 ? contents.trim() : lines.slice(0, firstRelease).join("\n").trim();
+  const history = firstRelease === -1 ? "" : lines.slice(firstRelease).join("\n");
+  writeFileSync(
+    path,
+    `# Changelog\n\n${preamble ? `${preamble}\n\n` : ""}${heading}\n\n${summary}\n\n${history}`,
+  );
+}
+
+/** Read only the prepared version's summary, not unrelated history or introductory prose. */
+export function readRootReleaseNotes(root: string, version: string): string {
+  const lines = readFileSync(join(root, "CHANGELOG.md"), "utf8").split("\n");
+  const heading = `## v${version}`;
+  const start = lines.indexOf(heading);
+  if (start === -1 || start !== lines.lastIndexOf(heading)) {
+    throw new Error(`Missing or duplicate release notes for ${version}.`);
+  }
+  const next = lines.findIndex((line, index) => index > start && line.startsWith("## "));
+  const summary = lines
+    .slice(start + 1, next === -1 ? undefined : next)
+    .join("\n")
+    .trim();
+  if (!summary) throw new Error(`Empty release notes for ${version}.`);
+  return `${summary}\n`;
 }

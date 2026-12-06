@@ -313,6 +313,8 @@ const config: UserConfig = mergeConfig(
         },
         "smoke:consumer": { cache: false, command: "node scripts/smoke-consumer.mts" },
         "artifacts:npm": { cache: false, command: "node scripts/release/npm-candidates.mts" },
+        "artifacts:docs": { cache: false, command: "node scripts/release/docs-candidate.mts" },
+        "artifacts:seal": { cache: false, command: "node scripts/release/seal-release-assets.mts" },
         "smoke:consumer:prepacked": {
           cache: false,
           command: "node scripts/smoke-consumer.mts --prepacked",

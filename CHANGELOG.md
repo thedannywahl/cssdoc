@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to the cssdoc packages are recorded here. Entries are generated from
-[Conventional Commits](https://www.conventionalcommits.org/) by changelogen at release time
-(`vp run release`). All packages share one version.
+All notable changes to the cssdoc packages are recorded here. New entries are generated from
+[Changesets](https://github.com/changesets/changesets) at release time (`vp run release`).
+Public npm packages share one version; historical entries retain their original format.
 
 ## v1.0.0-beta.2
 

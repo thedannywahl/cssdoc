@@ -83,6 +83,16 @@ packages the Zed archive. Branch-based Zed candidates don't require a release ta
 reject a mismatched version. Publication and deployment consumption of these outputs remains
 migration work.
 
+After both producers succeed, branch CI seals their exact bytes into `release-assets-<attempt>`.
+The flat inventory binds the source commit, CI run and attempt, public and editor versions,
+toolchain/platform, completed gates, sizes, and SHA-256 hashes. It includes the original npm
+archives, installed-host-bound VSIX, WASI2 Zed archive, a tar of search-verified docs, and the
+exact version's authored root release notes. The collector checks Actions' ZIP digests, rejects
+unexpected members, verifies every payload, and never rebuilds or repacks packages or extensions.
+PR CI retains producer outputs but doesn't seal publishable assets; the aggregate gate requires
+sealing for branch runs. The sealed record isn't publication authorization: consumers must still
+revalidate successful exact-source release-branch CI on every attempt.
+
 Local Zed packaging needs Rustup's `wasm32-wasip2` target and `llvm-tools` component. Use the Rustup
 compiler rather than a host-only Homebrew compiler; CI installs both components explicitly.
 

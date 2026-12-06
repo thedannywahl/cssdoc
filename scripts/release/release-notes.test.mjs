@@ -5,7 +5,11 @@ import { join } from "node:path";
 import githubChangelog from "@changesets/changelog-github";
 import { expect, test, vi } from "vite-plus/test";
 
-import { renderReleaseNotes, writeRootReleaseNotes } from "./release-notes.mts";
+import {
+  readRootReleaseNotes,
+  renderReleaseNotes,
+  writeRootReleaseNotes,
+} from "./release-notes.mts";
 
 vi.mock(import("@changesets/changelog-github"), () => ({
   default: {
@@ -47,10 +51,59 @@ test("groups authored notes once by their highest public bump and preserves migr
   });
 });
 
+test("keeps the changelog preamble outside the new release summary", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-release-preamble-"));
+  try {
+    const path = join(root, "CHANGELOG.md");
+    const history = "## v1.0.0-beta.2\n\nOld notes.\n";
+    writeFileSync(path, `# Changelog\n\nGenerated from Changesets.\n\n${history}`);
+    writeRootReleaseNotes(root, "1.0.0-rc.1", "### Fixes\n\n- Fix grammar.");
+
+    expect(readFileSync(path, "utf8")).toBe(
+      `# Changelog\n\nGenerated from Changesets.\n\n## v1.0.0-rc.1\n\n### Fixes\n\n- Fix grammar.\n\n${history}`,
+    );
+    expect(readRootReleaseNotes(root, "1.0.0-rc.1")).toBe("### Fixes\n\n- Fix grammar.\n");
+    expect(readRootReleaseNotes(root, "1.0.0-beta.2")).toBe("Old notes.\n");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  ["## v1.0.0-rc.10\n\nOther release.\n", "Missing or duplicate"],
+  ["## v1.0.0-rc.1\n\nOne.\n## v1.0.0-rc.1\n\nTwo.\n", "Missing or duplicate"],
+  ["## v1.0.0-rc.1\n\n## v1.0.0-beta.2\n\nOld notes.\n", "Empty"],
+])("rejects missing, duplicate, or empty exact-version summaries: %j", (contents, message) => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-release-summary-"));
+  try {
+    writeFileSync(join(root, "CHANGELOG.md"), contents);
+
+    expect(() => readRootReleaseNotes(root, "1.0.0-rc.1")).toThrow(message);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("refuses a root summary without public release notes", async () => {
   await expect(renderReleaseNotes({ releases: [], changesets: [] })).rejects.toThrow(
     "No public Changesets",
   );
+});
+
+test("preserves unheaded history without including it in the new authored summary", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-unheaded-history-"));
+  try {
+    const path = join(root, "CHANGELOG.md");
+    writeFileSync(path, "# Changelog\n\nUnheaded historical notes.\n");
+    writeRootReleaseNotes(root, "1.0.0-rc.1", "- New authored note.");
+
+    expect(readFileSync(path, "utf8")).toBe(
+      "# Changelog\n\nUnheaded historical notes.\n\n## v1.0.0-rc.1\n\n- New authored note.\n\n",
+    );
+    expect(readRootReleaseNotes(root, "1.0.0-rc.1")).toBe("- New authored note.\n");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("renders notes concurrently while retaining authored order", async () => {
