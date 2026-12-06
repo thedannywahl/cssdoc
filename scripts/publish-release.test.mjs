@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,8 +7,14 @@ import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { publishRelease } from "./publish-release.mts";
+import { downloadVerifiedNpmCandidates } from "./release/download-npm-candidates.mts";
+import { readNpmCandidates } from "./release/npm-candidates.mts";
 
 vi.mock(import("node:child_process"), () => ({ execFileSync: vi.fn() }));
+vi.mock(import("./release/npm-candidates.mts"), () => ({ readNpmCandidates: vi.fn() }));
+vi.mock(import("./release/download-npm-candidates.mts"), () => ({
+  downloadVerifiedNpmCandidates: vi.fn(),
+}));
 const directories = [];
 
 afterEach(() => {
@@ -29,6 +36,22 @@ function fixture(version, npmTag) {
     JSON.stringify({ version, npmTag, ...(prerelease ? { nextVersion: version } : {}) }),
   );
   vi.stubEnv("GITHUB_REF_NAME", `v${version}`);
+  for (const [name, value] of Object.entries({
+    CSSDOC_CI_RUN_ID: "123",
+    CSSDOC_CI_RUN_ATTEMPT: "2",
+    CSSDOC_RELEASE_SHA: "a".repeat(40),
+    CSSDOC_CI_EVENT: "push",
+  })) {
+    vi.stubEnv(name, value);
+  }
+  const artifacts = ["core", "index"].map((name) => {
+    const artifact = { name: `@cssdoc/${name}`, version, filename: `${name}.tgz` };
+    writeFileSync(join(root, artifact.filename), JSON.stringify({ name: artifact.name, version }));
+    return artifact;
+  });
+  const candidates = { manifest: { artifacts }, directory: root };
+  vi.mocked(readNpmCandidates).mockReturnValue(candidates);
+  vi.mocked(downloadVerifiedNpmCandidates).mockReturnValue({ ...candidates, remove: vi.fn() });
   return root;
 }
 
@@ -45,7 +68,7 @@ test.each([
     [
       "pm",
       "publish",
-      "-r",
+      join(root, "core.tgz"),
       "--provenance",
       "--access",
       "public",
@@ -111,19 +134,40 @@ function mockRegistry(version, initialNext) {
     ["@cssdoc/core", { latest: "0.20.1", ...(initialNext && { next: initialNext }) }],
     ["@cssdoc/index", { latest: "0.20.1", ...(initialNext && { next: initialNext }) }],
   ]);
-  vi.mocked(execFileSync).mockImplementation((_command, args) => {
-    if (args[1] === "list") {
-      return JSON.stringify([
-        { name: "private", version, private: true },
-        ...[...tags.keys()].map((name) => ({ name, version, private: false })),
-      ]);
+  const versions = new Map(
+    [...tags].map(([name, values]) => [name, new Set(Object.values(values))]),
+  );
+  const read = (args) => {
+    if (args[3] === "dist-tags") return JSON.stringify(tags.get(args[2]));
+    if (args[3] === "versions") {
+      return JSON.stringify([...versions.get(args[2])]);
     }
-    if (args[1] === "view") return JSON.stringify(tags.get(args[2]));
+    if (args[3] === "dist.integrity") {
+      const name = args[2].slice(0, args[2].lastIndexOf("@"));
+      const candidates =
+        vi.mocked(readNpmCandidates).mock.results.at(-1)?.value ??
+        vi.mocked(downloadVerifiedNpmCandidates).mock.results.at(-1).value;
+      const artifact = candidates.manifest.artifacts.find((entry) => entry.name === name);
+      return JSON.stringify(
+        `sha512-${createHash("sha512")
+          .update(readFileSync(join(candidates.directory, artifact.filename)))
+          .digest("base64")}`,
+      );
+    }
+    throw new Error(`Unexpected registry field ${args[3]}`);
+  };
+  vi.mocked(execFileSync).mockImplementation((_command, args) => {
+    if (args[1] === "view") return read(args);
+    if (args[1] === "publish" && !args.includes("--dry-run")) {
+      const pkg = JSON.parse(readFileSync(args[2], "utf8"));
+      versions.get(pkg.name).add(pkg.version);
+      tags.get(pkg.name)[args[args.indexOf("--tag") + 1]] = pkg.version;
+    }
     if (args[1] === "dist-tag" && args[2] === "add") {
       const separator = args[3].lastIndexOf("@");
-      tags.get(args[3].slice(0, separator)).next = args[3].slice(separator + 1);
+      tags.get(args[3].slice(0, separator))[args[4]] = args[3].slice(separator + 1);
     }
-    if (args[1] === "dist-tag" && args[2] === "rm") delete tags.get(args[3]).next;
+    if (args[1] === "dist-tag" && args[2] === "rm") delete tags.get(args[3])[args[4]];
     return "";
   });
   return tags;
@@ -254,4 +298,100 @@ test("rejects other registry failures before publication", () => {
 
   expect(() => publishRelease(root)).toThrow("registry unavailable");
   expect(execFileSync.mock.calls.some(([, args]) => args.includes("publish"))).toBe(false);
+});
+
+test("publishes only downloaded archives and re-verifies provenance on a retry", () => {
+  const root = fixture("1.0.0-rc.1", "rc");
+  mockRegistry("1.0.0-rc.1", "1.0.0-beta.2");
+  publishRelease(root);
+  const firstPublishCalls = execFileSync.mock.calls.filter(([, args]) => args[1] === "publish");
+
+  expect(firstPublishCalls.map(([, args]) => args[2])).toEqual([
+    join(root, "core.tgz"),
+    join(root, "index.tgz"),
+  ]);
+  expect(firstPublishCalls.some(([, args]) => args.includes("-r") || args.includes("pack"))).toBe(
+    false,
+  );
+
+  vi.mocked(execFileSync).mockClear();
+  publishRelease(root);
+
+  expect(execFileSync.mock.calls.some(([, args]) => args[1] === "publish")).toBe(false);
+  expect(downloadVerifiedNpmCandidates).toHaveBeenCalledTimes(2);
+  expect(readNpmCandidates).not.toHaveBeenCalled();
+});
+
+test("rejects missing CI authorization before any registry mutation", () => {
+  const root = fixture("1.0.0-rc.1", "rc");
+  vi.stubEnv("CSSDOC_CI_RUN_ID", "");
+
+  expect(() => publishRelease(root)).toThrow("CSSDOC_CI_RUN_ID");
+  expect(execFileSync).not.toHaveBeenCalled();
+});
+
+test("rejects mismatched existing package bytes before publishing any package", () => {
+  const root = fixture("1.0.0-rc.1", "rc");
+  mockRegistry("1.0.0-rc.1", "1.0.0-beta.2");
+  const registry = execFileSync.getMockImplementation();
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[1] === "view" && args[2] === "@cssdoc/index" && args[3] === "versions") {
+      return '["1.0.0-rc.1"]';
+    }
+    if (args[1] === "view" && args[3] === "dist.integrity") return '"sha512-wrong-bytes"';
+    return registry(command, args, options);
+  });
+
+  expect(() => publishRelease(root)).toThrow("Published integrity mismatch: @cssdoc/index");
+  expect(execFileSync.mock.calls.some(([, args]) => args[1] === "publish")).toBe(false);
+});
+
+test("refuses to move latest backwards even when next has a newer preview", () => {
+  const root = fixture("1.0.0", "latest");
+  const tags = mockRegistry("1.0.0", "1.0.0-rc.1");
+  tags.get("@cssdoc/core").latest = "1.0.1";
+
+  expect(() => publishRelease(root)).toThrow("newer latest");
+  expect(execFileSync.mock.calls.some(([, args]) => args[1] === "publish")).toBe(false);
+});
+
+test("cleans downloaded bytes when publication fails", () => {
+  const root = fixture("1.0.0-rc.1", "rc");
+  mockRegistry("1.0.0-rc.1", "1.0.0-beta.2");
+  const registry = execFileSync.getMockImplementation();
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[1] === "publish") throw new Error("publish failed");
+    return registry(command, args, options);
+  });
+
+  expect(() => publishRelease(root)).toThrow("publish failed");
+  expect(downloadVerifiedNpmCandidates.mock.results.at(-1).value.remove).toHaveBeenCalledOnce();
+});
+
+test("fails when the registry changes accepted tarball bytes after publication", () => {
+  const root = fixture("1.0.0-rc.1", "rc");
+  mockRegistry("1.0.0-rc.1", "1.0.0-beta.2");
+  const registry = execFileSync.getMockImplementation();
+  let published = false;
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[1] === "publish") published = true;
+    if (published && args[1] === "view" && args[3] === "dist.integrity") return '"sha512-altered"';
+    return registry(command, args, options);
+  });
+
+  expect(() => publishRelease(root)).toThrow("Post-publication integrity mismatch");
+  expect(execFileSync.mock.calls.some(([, args]) => args[1] === "dist-tag")).toBe(false);
+});
+
+test("verifies repaired publication tags independently of next without republishing", () => {
+  const root = fixture("1.0.0-rc.1", "rc");
+  mockRegistry("1.0.0-rc.1", "1.0.0-rc.1");
+  const registry = execFileSync.getMockImplementation();
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[1] === "dist-tag" && args[4] === "rc") return "";
+    return registry(command, args, options);
+  });
+
+  expect(() => publishRelease(root)).toThrow("Publication tag verification failed");
+  expect(execFileSync.mock.calls.some(([, args]) => args[1] === "publish")).toBe(false);
 });

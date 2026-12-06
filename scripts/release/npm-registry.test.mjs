@@ -1,0 +1,58 @@
+import { execFileSync } from "node:child_process";
+
+import { afterEach, expect, test, vi } from "vite-plus/test";
+
+import { distributionTags, publishedIntegrity } from "./npm-registry.mts";
+
+vi.mock(import("node:child_process"), () => ({ execFileSync: vi.fn() }));
+
+afterEach(() => {
+  vi.mocked(execFileSync).mockReset();
+  vi.restoreAllMocks();
+});
+
+test("only explicit first-publication 404s permit an absent registry entry", () => {
+  const missing = Object.assign(new Error("not found"), {
+    stdout: '{"error":{"code":"E404"}}',
+  });
+  vi.mocked(execFileSync).mockImplementation(() => {
+    throw missing;
+  });
+  const error = vi.spyOn(console, "error").mockReturnValue(undefined);
+
+  expect(distributionTags("/root", "@cssdoc/core", true)).toEqual({});
+  expect(error).toHaveBeenCalledWith(expect.stringContaining("first publication"));
+  expect(publishedIntegrity("/root", "@cssdoc/core", "1.0.0", true)).toBeUndefined();
+  expect(() => distributionTags("/root", "@cssdoc/core")).toThrow("not found");
+});
+
+test.each(["null", "not JSON", "[]"])(
+  "rejects malformed tag metadata instead of using empty defaults: %s",
+  (output) => {
+    vi.mocked(execFileSync).mockReturnValue(output);
+
+    expect(() => distributionTags("/root", "@cssdoc/core", true)).toThrow(
+      output === "not JSON" ? "JSON" : "must be an object",
+    );
+  },
+);
+
+test("rejects missing integrity for an existing published version", () => {
+  vi.mocked(execFileSync).mockReturnValueOnce('["1.0.0"]').mockReturnValueOnce("null");
+
+  expect(() => publishedIntegrity("/root", "@cssdoc/core", "1.0.0", true)).toThrow(
+    "must be a string",
+  );
+});
+
+test("doesn't treat authentication or transport failures as unpublished packages", () => {
+  const error = Object.assign(new Error("unauthorized"), {
+    stdout: '{"error":{"code":"E401"}}',
+  });
+  vi.mocked(execFileSync).mockImplementation(() => {
+    throw error;
+  });
+
+  expect(() => distributionTags("/root", "@cssdoc/core", true)).toThrow("unauthorized");
+  expect(() => publishedIntegrity("/root", "@cssdoc/core", "1.0.0", true)).toThrow("unauthorized");
+});

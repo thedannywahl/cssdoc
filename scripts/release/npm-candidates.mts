@@ -14,10 +14,12 @@ import { basename, join } from "node:path";
 import { getPackagesSync } from "@manypkg/get-packages";
 import { type } from "arktype";
 
+import type { CiProvenance } from "./ci-provenance.mts";
+import { candidateCiProvenance, ciProvenanceDefinition } from "./ci-provenance.mts";
 import { CandidateManifest, validatePackedManifest } from "./packed-manifest.mts";
 
 /** Immutable package bytes and the checkout that produced them, not CI success evidence. */
-const candidateSetDefinition = {
+const baseCandidateSetDefinition = {
   schemaVersion: "1",
   sourceSha: "string.hex == 40",
   dirty: "boolean",
@@ -36,8 +38,13 @@ const candidateSetDefinition = {
     "[]",
   ],
 } as const;
+/** Keep the imported schema definition explicit for isolated declaration generation. */
+const candidateSetDefinition: typeof baseCandidateSetDefinition & {
+  readonly "ci?": typeof ciProvenanceDefinition;
+} = { ...baseCandidateSetDefinition, "ci?": ciProvenanceDefinition };
 /** Candidate record consumed unchanged by package checks, smoke, and publication. */
-const CandidateSet: type.instantiate<typeof candidateSetDefinition> = type(candidateSetDefinition);
+export const CandidateSet: type.instantiate<typeof candidateSetDefinition> =
+  type(candidateSetDefinition);
 
 /** Exact public package identity and source directory. */
 interface PublicPackage {
@@ -134,7 +141,7 @@ function inspectArchive(
 }
 
 /** Pack once into a new immutable run directory; publish the pointer only after all checks pass. */
-export function packNpmCandidates(root: string): void {
+export function packNpmCandidates(root: string, ci?: typeof CiProvenance.infer): void {
   const packages = publicPackages(root);
   const { sourceSha, dirty } = sourceState(root);
   const output = artifactRoot(root, true);
@@ -163,6 +170,7 @@ export function packNpmCandidates(root: string): void {
       node: process.version,
       platform: process.platform,
       architecture: process.arch,
+      ...(ci ? { ci } : {}),
       artifacts,
     });
     const pointer = join(directory, "candidates.json");
@@ -175,20 +183,36 @@ export function packNpmCandidates(root: string): void {
 }
 
 /** Read only a regular candidate pointer, never a symlink target. */
-function readCandidateManifest(root: string): typeof CandidateSet.infer {
-  const output = artifactRoot(root, false);
+function readCandidateManifest(output: string): typeof CandidateSet.infer {
+  if (!lstatSync(output).isDirectory()) {
+    throw new Error("Candidate output is not a real directory.");
+  }
   const pointer = join(output, "candidates.json");
   if (!lstatSync(pointer).isFile()) throw new Error("Candidate pointer is not a regular file.");
   return CandidateSet.assert(JSON.parse(readFileSync(pointer, "utf8")));
 }
 
 /** Resolve a commit-bound directory without escaping the artifact tree. */
-function candidateDirectory(root: string, manifest: typeof CandidateSet.infer): string {
+function candidateDirectory(
+  root: string,
+  output: string,
+  manifest: typeof CandidateSet.infer,
+): string {
   const { sourceSha, dirty } = sourceState(root);
   if (manifest.sourceSha !== sourceSha) {
     throw new Error("Npm candidates belong to a different commit.");
   }
   if (manifest.dirty !== dirty) throw new Error("Source changed after candidate packing.");
+  assertCandidatePaths(manifest);
+  const directory = join(output, manifest.directory);
+  if (!lstatSync(directory).isDirectory()) {
+    throw new Error("Npm candidate directory is not a real directory.");
+  }
+  return directory;
+}
+
+/** Require simple path segments before reading or materializing candidate archives. */
+export function assertCandidatePaths(manifest: typeof CandidateSet.infer): void {
   if (
     basename(manifest.directory) !== manifest.directory ||
     manifest.directory.includes("\\") ||
@@ -196,11 +220,11 @@ function candidateDirectory(root: string, manifest: typeof CandidateSet.infer): 
   ) {
     throw new Error("Unsafe npm candidate directory.");
   }
-  const directory = join(artifactRoot(root, false), manifest.directory);
-  if (!lstatSync(directory).isDirectory()) {
-    throw new Error("Npm candidate directory is not a real directory.");
+  for (const artifact of manifest.artifacts) {
+    if (basename(artifact.filename) !== artifact.filename || artifact.filename.includes("\\")) {
+      throw new Error("Unsafe npm archive filename.");
+    }
   }
-  return directory;
 }
 
 /** Check one archive's identity, filesystem type, byte integrity, and package metadata. */
@@ -216,9 +240,6 @@ function verifyCandidateArchive(
   ) {
     throw new Error(`Unexpected npm candidate ${artifact.name}`);
   }
-  if (basename(artifact.filename) !== artifact.filename || artifact.filename.includes("\\")) {
-    throw new Error("Unsafe npm archive filename.");
-  }
   const archive = join(directory, artifact.filename);
   if (!lstatSync(archive).isFile()) throw new Error("Npm candidate is not a regular file.");
   const bytes = readFileSync(archive);
@@ -232,12 +253,15 @@ function verifyCandidateArchive(
 }
 
 /** Require the exact source, package set, safe paths, and unchanged package bytes. */
-export function readNpmCandidates(root: string): {
+export function readNpmCandidates(
+  root: string,
+  output: string = artifactRoot(root, false),
+): {
   manifest: typeof CandidateSet.infer;
   directory: string;
 } {
-  const manifest = readCandidateManifest(root);
-  const directory = candidateDirectory(root, manifest);
+  const manifest = readCandidateManifest(output);
+  const directory = candidateDirectory(root, output, manifest);
   const packages = publicPackages(root);
   const versions = new Map(packages.map((pkg) => [pkg.name, pkg.version]));
   const names = new Set(manifest.artifacts.map((artifact) => artifact.name));
@@ -250,4 +274,4 @@ export function readNpmCandidates(root: string): {
   return { manifest, directory };
 }
 
-if (import.meta.main) packNpmCandidates(process.cwd());
+if (import.meta.main) packNpmCandidates(process.cwd(), candidateCiProvenance(process.cwd()));

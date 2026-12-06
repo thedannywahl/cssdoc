@@ -81,14 +81,14 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
       - name: Pack npm candidates once
-        run: vp run artifacts:npm
+        run: node scripts/release/npm-candidates.mts
       - run: vp run check:publish # strict publint + ATTW on the verified archives
       - name: Smoke-test installed candidate packages
         run: vp run smoke:consumer:prepacked
       - name: Retain verified npm candidates
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: npm-candidates
+          name: npm-candidates-${{ github.run_attempt }}
           path: .release-artifacts/npm/
           include-hidden-files: true
           if-no-files-found: error

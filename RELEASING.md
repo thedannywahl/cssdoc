@@ -4,7 +4,9 @@ Changesets now records release impact during development; see
 [contributor instructions](CONTRIBUTING.md#recording-release-impact). Its fixed group contains public
 npm packages only. Private packages don't receive Changesets versions or tags, and the VS Code
 extension retains its Marketplace allocation. Changesets setup doesn't bump beta.2 or publish.
-The release command below remains the current mechanism until the automation migration is complete.
+The legacy version command below hasn't been replaced yet. Don't cut a release during this migration:
+publication now requires verified release-branch CI artifacts, and the permission-separated workflow
+is still being wired. None of this work authorizes publishing rc.1.
 
 The Changesets fixed pattern explicitly excludes `@cssdoc/docs`: merely ignoring a private package
 doesn't exclude its version from prerelease counter calculations. The preparation adapter keeps
@@ -55,13 +57,17 @@ candidate pointer only after every archive passes inspection. Reuse verifies the
 dirty-worktree state, complete public package set, sizes, checksums, safe paths, and packed manifests.
 The prepacked smoke doesn't build or pack again. Local dirty candidates support validation only;
 candidate metadata isn't proof of successful CI and doesn't authorize publication.
-CI retains the checked archives as the `npm-candidates` artifact. Standalone `vp run smoke:consumer`
+CI retains the checked archives as `npm-candidates-<run-attempt>`. Standalone `vp run smoke:consumer`
 still builds and packs for development; it doesn't require an existing candidate set.
 
-The tag workflow repeats this smoke before publishing. **Publication still repacks** the workspace:
-the smoke uses the same package build tasks and pnpm pack inputs, but doesn't promote the verified
-tarballs byte-for-byte. Changing that release mechanism and testing installed `.vsix` activation
-remain separate work.
+Publication no longer repacks. Every publication or tag-only retry verifies the successful
+release/1.0 CI run, exact source SHA, workflow, run attempt, and `ci-gate` through GitHub's API. It
+downloads that attempt's npm artifact, checks the Actions ZIP digest and exact member inventory,
+and revalidates package bytes and clean source provenance before any registry mutation.
+Existing npm versions are reused only when their SHA-512 integrity matches the verified tarballs.
+Publication verifies registry integrity afterward and repairs channel/next tags independently,
+without moving either backwards. Local dry runs can inspect existing candidates but can't authorize
+registry writes. The release workflow and installed `.vsix` activation checks remain migration work.
 
 ## Cutting a release
 

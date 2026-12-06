@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
@@ -14,6 +13,7 @@ import { join } from "node:path";
 
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
+import { candidateCheckout, packFixtureArchive } from "./fixtures/candidate-checkout.mjs";
 import { assertSafeNpmArchive, packNpmCandidates, readNpmCandidates } from "./npm-candidates.mts";
 
 vi.mock(import("node:child_process"), async (original) => {
@@ -31,51 +31,10 @@ afterEach(() => {
 
 async function fixture() {
   const native = await vi.importActual("node:child_process");
-  const root = mkdtempSync(join(tmpdir(), "cssdoc-candidate-set-"));
-  directories.push(root);
-  writeFileSync(join(root, "package.json"), '{"name":"fixture","version":"1.0.0","private":true}');
-  writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n");
-  writeFileSync(join(root, ".gitignore"), ".release-artifacts/\n");
-  for (const name of ["core", "html"]) {
-    mkdirSync(join(root, "packages", name), { recursive: true });
-    writeFileSync(
-      join(root, "packages", name, "package.json"),
-      JSON.stringify({
-        name: `@cssdoc/${name}`,
-        version: "1.0.0",
-        ...(name === "html" ? { dependencies: { "@cssdoc/core": "1.0.0" } } : {}),
-      }),
-    );
-  }
-  native.execFileSync("git", ["init", "-q"], { cwd: root });
-  native.execFileSync("git", ["add", "."], { cwd: root });
-  native.execFileSync(
-    "git",
-    [
-      "-c",
-      "user.name=Fixture",
-      "-c",
-      "user.email=fixture@example.invalid",
-      "commit",
-      "-qm",
-      "fixture",
-    ],
-    { cwd: root },
-  );
+  const root = candidateCheckout(native.execFileSync, directories);
   vi.mocked(execFileSync).mockImplementation((command, args, options) => {
     if (command !== "vp") return native.execFileSync(command, args, options);
-    const staging = mkdtempSync(join(tmpdir(), "cssdoc-pack-fixture-"));
-    try {
-      mkdirSync(join(staging, "package"));
-      writeFileSync(
-        join(staging, "package/package.json"),
-        readFileSync(join(options.cwd, "package.json")),
-      );
-      native.execFileSync("tar", ["-czf", args[3], "-C", staging, "package"]);
-      return "";
-    } finally {
-      rmSync(staging, { recursive: true, force: true });
-    }
+    return packFixtureArchive(native.execFileSync, args, options.cwd);
   });
   packNpmCandidates(root);
   const pointer = join(root, ".release-artifacts/npm/candidates.json");
@@ -133,7 +92,7 @@ test("rejects stale, duplicate, forged, unsafe, or modified candidates", async (
           manifest.artifacts[1],
         ],
       },
-      "Unexpected npm candidate",
+      "Unsafe npm archive filename",
     ],
   ]) {
     writeFileSync(pointer, JSON.stringify({ ...manifest, ...change }));
