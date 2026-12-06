@@ -5,8 +5,9 @@ Changesets now records release impact during development; see
 npm packages only. Private packages don't receive Changesets versions or tags, and the VS Code
 extension retains its Marketplace allocation. Changesets setup doesn't bump beta.2 or publish.
 Don't cut a release during this migration:
-publication now requires verified release-branch CI artifacts, and the permission-separated workflow
-is still being wired. None of this work authorizes publishing rc.1.
+publication now requires verified release-branch CI artifacts and protected deployment environments.
+Generated version automation and live rollout remain migration work. None of this work authorizes
+publishing rc.1.
 
 The Changesets fixed pattern explicitly excludes `@cssdoc/docs`: merely ignoring a private package
 doesn't exclude its version from prerelease counter calculations. The preparation adapter keeps
@@ -62,12 +63,12 @@ still builds and packs for development; it doesn't require an existing candidate
 
 Publication no longer repacks. Every publication or tag-only retry verifies the successful
 release/1.0 CI run, exact source SHA, workflow, run attempt, and `ci-gate` through GitHub's API. It
-downloads that attempt's npm artifact, checks the Actions ZIP digest and exact member inventory,
+downloads that attempt's complete sealed artifact, checks the Actions ZIP digest and exact member inventory,
 and revalidates package bytes and clean source provenance before any registry mutation.
 Existing npm versions are reused only when their SHA-512 integrity matches the verified tarballs.
 Publication verifies registry integrity afterward and repairs channel/next tags independently,
 without moving either backwards. Local dry runs can inspect existing candidates but can't authorize
-registry writes. The release workflow remains migration work.
+registry writes.
 
 Validate the packaged preview extension with `vp run ext:package:preview` followed by
 `vp run ext:test:vsix` (use `ext:package` for a stable package). The check installs an immutable copy
@@ -80,8 +81,7 @@ validation evidence under `.release-artifacts/` only after the host checks succe
 Read-only CI packages and installs the VSIX, builds the docs, checks versioned search, and retains
 the verified outputs under run-attempt-specific artifact names. A separate required job tests and
 packages the Zed archive. Branch-based Zed candidates don't require a release tag; tag builds still
-reject a mismatched version. Publication and deployment consumption of these outputs remains
-migration work.
+reject a mismatched version. Publication and deployment consume those exact checked bytes.
 
 After both producers succeed, branch CI seals their exact bytes into `release-assets-<attempt>`.
 The flat inventory binds the source commit, CI run and attempt, public and editor versions,
@@ -95,6 +95,63 @@ revalidate successful exact-source release-branch CI on every attempt.
 
 Local Zed packaging needs Rustup's `wasm32-wasip2` target and `llvm-tools` component. Use the Rustup
 compiler rather than a host-only Homebrew compiler; CI installs both components explicitly.
+
+## Consuming verified CI
+
+The Release workflow accepts `source-sha`, `run-id`, `run-attempt`, and `ci-event` (`push` or
+`workflow_dispatch`). Dispatch it on `release/1.0` at that exact source commit, not a feature branch
+or tag. A branch that has advanced requires new exact-source CI. The read-only job validates the
+complete sealed set and rejects a version tag pointing to another commit before publishing jobs
+receive write/OIDC permissions. Publishing jobs reauthorize the current branch and CI before
+consuming assets; dependency installs disable lifecycle scripts.
+
+npm publication, GitHub Release attachments, marketplaces, and Pages reuse original verified files.
+They don't build, test, or repack. Both marketplace publishers run independently, and a final error
+reports any failure instead of hiding it. npm and docs aren't blocked by marketplace failures.
+Retries must retain the same exact CI identity; published npm versions must match the original
+tarball integrity. Missing, expired, or superseded evidence requires fresh unprivileged CI, not a
+privileged build fallback.
+
+Deploy docs accepts the same identity plus `branch` (`main` or `release/1.0`). It authorizes CI from
+the trusted workflow checkout before executing candidate checkout code, validates the sealed docs,
+then gives a separate job Pages/OIDC permissions. A final branch-head check rejects superseded
+documentation immediately before deployment. Package-driven deployment runs only after npm
+publication, and respects the newer-preview safeguard below.
+
+## Protected-branch automation
+
+Feature PRs target `main`. Promote selected source and its reviewed Changesets through an explicit
+PR into `release/1.0`; don't push directly to either protected branch. Dispatch Prepare release
+on the release line and choose `rc` or `stable`. It refuses to advance a version whose current
+GitHub Release/tag hasn't completed required publication. This protects partial-release recovery
+from a newer version merge superseding its source.
+
+Preparation runs without GitHub write credentials. It retains a digest-bound patch and tree;
+a separate trusted writer checks the configured actor and protected branch, consumes that exact
+artifact, opens a generated version PR, and requests ordinary squash auto-merge. It doesn't use
+an admin bypass. The Changeset exemption rechecks authoritative preparation identity and output.
+After the squash merge, fresh branch CI validates the actual integration SHA. The read-only
+dispatcher rechecks CI, branch head, merged PR identity, and its original prepared tree before
+dispatching Release. Docs-only changes use the independent docs path; mixed or unknown changes
+don't deploy ahead of package publication.
+
+Publication requests a reconciliation PR into `main` only after npm and the GitHub Release succeed.
+Reconciliation preserves unconsumed development Changesets, newer preview versions/registry entries,
+and authored preview docs. By default it carries release bookkeeping, not arbitrary release-line
+source changes. For hotfixes, supply reviewed, merged release-line PR numbers through Release's
+optional `hotfix-prs` input. A verified Release retry can add that selection after publication.
+The reconciler checks those PRs and applies their source changes without replacing unrelated main
+work; conflicts require manual integration. Its generated PR receives the same authenticated-output
+policy rather than a title-based Changeset exemption.
+
+Before enabling this flow, securely create repository secret `RELEASE_TOKEN` with a fine-grained
+GitHub token restricted to this repository, granting Contents and Pull requests write access.
+Set repository variable `RELEASE_ACTOR` to that token's GitHub login. Don't paste the token into
+chat, source, workflow inputs, or logs. Keep the token out of validation and installation steps;
+npm and marketplaces retain OIDC instead. Enable normal repository auto-merge and activate the
+reviewed branch rules only after nonpublishing candidate checks pass. Configure the restricted
+deployment environments and registry trust below before dispatching preparation: an authenticated
+version PR can auto-merge and trigger publication once this flow is active.
 
 ## Preparing a release
 
@@ -235,30 +292,35 @@ Before preparing or publishing a stable release, promote the model schema versio
 revision to the stable contract version. The release hook and release workflow reject stable
 releases that still carry a preview model version.
 
-Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the gate and, in parallel:
+The verified-source Release dispatch:
 
 - publishes all public npm packages with the prepared npm tag and provenance, and creates a GitHub
   Release marked as a prerelease when appropriate;
-- builds and attaches the VS Code extension. Stable releases publish to the **VS Code Marketplace**
+- attaches the installed-host-verified VS Code extension. Stable releases publish to the **VS Code Marketplace**
   (`vsce`) and **Open VSX** (`ovsx`); previews publish to the Marketplace with `--pre-release` and
   remain an attached VSIX for Open VSX. Marketplace preview versions use the major/minor of the
   latest stable tag preceding the preview, with an incrementing patch starting at 1000, recorded in
   the docs registry alongside the bundled language-server version. Stable extensions use the npm version;
-- builds the Zed extension for `wasm32-wasip2` and attaches a versioned archive to the GitHub Release,
-  with registry update PRs temporarily disabled.
+- attaches the verified `wasm32-wasip2` Zed archive. Registry PRs remain opt-in and stable-only;
+  their immutable release tag must resolve to the verified release-line source.
 
 ## One-time setup
 
 - **npm trusted publishing (OIDC)** — configure each `@cssdoc/*` package as a trusted publisher on npm:
   its page → Settings → Trusted Publisher → GitHub Actions, org `thedannywahl`, repo `cssdoc`, workflow
-  `release.yml` (leave environment blank), and enable **Allow npm dist-tag**. CI then publishes and
+  `release.yml`, environment **`release`**, and enable direct **npm publish** and **npm dist-tag**
+  permissions. Don't leave the environment blank: environment binding is required to prevent
+  another workflow ref from obtaining publication authority without deployment restrictions.
+  Configure the `release` GitHub environment to allow only `release/1.0`, with no protection bypass.
+  npm doesn't validate this configuration when it's saved; verify it during an authorized release.
+  CI then publishes and
   updates tags over OIDC with provenance and no stored token. A package must already exist before it can be configured, so `0.1.0` was published once with a
-  temporary `NPM_TOKEN` (an npm automation token, since the registry can't prompt for a 2FA OTP in CI);
-  that token and secret were removed once the trusted publishers were in place.
+  temporary `NPM_TOKEN` (an npm automation token, since the registry can't prompt for a 2FA OTP in CI).
+  Remove obsolete registry tokens after verifying trusted publishing; consumers don't receive them.
 - **First `@cssdoc/regex` release** — bootstrap the package on npm and configure its trusted publisher
-  before a tag-driven release that depends on it. The publish dry run doesn't perform this setup.
+  before a release that depends on it. The publish dry run doesn't perform this setup.
 - **VS Code extension trusted publishing** — configure GitHub Actions trusted publishers for
-  `thedannywahl/cssdoc`, workflow `release.yml`, with no environment on both
+  `thedannywahl/cssdoc`, workflow `release.yml`, environment `release`, on both
   [VS Code Marketplace](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#secure-automated-publishing-to-visual-studio-marketplace)
   and [Open VSX](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing). Open VSX
   requires the extension to have an active version before registration, and the extension's
@@ -271,20 +333,31 @@ Pushing the `v*` tag triggers `.github/workflows/release.yml`, which re-runs the
 - **Zed registry updates** — merge the initial submission in `zed-industries/extensions` first. Add
   a `ZED_REGISTRY_TOKEN` repo secret for a GitHub account that can push to `thedannywahl/extensions`
   and open and edit pull requests against `zed-industries/extensions` (a classic PAT with
-  `public_repo` scope works for these public repositories). The release commit must be reachable
-  from `main`. Set the repository variable `ZED_REGISTRY_UPDATE_ENABLED` to `true` to enable update
+  `public_repo` scope works for these public repositories). The verified tagged release commit
+  must be reachable from `release/1.0`; legacy tag-only calls still require `main` ancestry.
+  Set the repository variable `ZED_REGISTRY_UPDATE_ENABLED` to `true` to enable update
   PRs. Review and follow up on the registry PR; opening it doesn't publish the extension.
-- **Branch protection** — require the CI `verify` and `commitlint` checks on `main`.
-- **GitHub Pages** — Settings → Pages → Source: GitHub Actions (for the docs deploy).
+- **Branch protection** — require PRs and the `ci-gate` and `changeset-gate` checks on `main` and
+  `release/1.0`, with zero mandatory approvals and no bypass. Activate protection only after the
+  nonpublishing candidate checks pass and authenticated version automation is configured.
+  [Release branch policy](.github/rulesets/release-branches.json) binds both checks to the verified
+  GitHub Actions integration, rejects stale PR bases, and blocks deletion and force pushes.
+  [Release tag policy](.github/rulesets/release-tags.json) blocks updates and deletion without
+  bypass; creation remains available to repository writers and the verified publication workflow.
+  These files describe the desired active policies; committing them doesn't activate any rules.
+  Create `release/1.0` from the reviewed trunk before activation. Import the policies through
+  Settings → Rules → Rulesets after validating the required checks, and enable repository auto-merge.
+- **GitHub Pages** — Settings → Pages → Source: GitHub Actions. Restrict the `github-pages`
+  environment to `main` and `release/1.0`.
 - **Local commit hook** — `vp install` configures the commit-msg hook to enforce commitlint locally.
   Run `vp config --hooks --no-agent` to reinstall the dispatcher if needed.
 
 ## Notes
 
 - The private `cssdoc-vscode` extension is skipped by npm publishing; it goes to
-  the VS Code Marketplace + Open VSX via the `publish-extension` job. The job packages the `.vsix` once,
-  attaches it to the GitHub Release, then publishes to each marketplace independently — the Marketplace
-  (`vsce`) is best-effort, so a failure doesn't skip Open VSX; the job emits a warning and summary.
+  the VS Code Marketplace + Open VSX via the `publish-extension` job. CI packages and installs the
+  `.vsix` once; publication attaches and publishes the same bytes to each marketplace independently.
+  A failure doesn't skip the other publisher; the job emits an explicit error and summary.
   The attached VSIX can also be downloaded and uploaded by hand or sideloaded. Build it locally
   with `vp run ext:package`, or use `vp run ext:package:preview` for a preview VSIX.
 - `vp run publish:dry` does a full dry-run publish without touching the registry.

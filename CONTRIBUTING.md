@@ -34,15 +34,17 @@ part of that group.
 
 Docs, tests, and development-only tooling don't need a Changeset. Check pending releases with
 `vp run changeset:status --since <base-ref>` using the PR's actual base. Don't run Changesets
-versioning or publishing while making ordinary development commits. The release automation is being
-migrated; the existing release command remains in place until that migration is verified.
+versioning or publishing while making ordinary development commits. Local release preparation
+doesn't commit, tag, push, or publish. Live automation requires the protected-branch setup in
+[Releasing](RELEASING.md#protected-branch-automation).
 
 `vp run changeset:check --base <base-ref>` checks committed changes against their merge base.
 New nonempty notes must name each affected public package; an unrelated or preexisting note doesn't
 cover new work. The gate includes transitive runtime lockfile changes and packed build inputs, but
 ignores development-only dependency churn. Promotions compare against their release branch and carry
-the development Changesets with them. Generated version PR handling will be enabled with the
-authenticated preparation workflow, not by trusting a PR title or branch name.
+the development Changesets with them. Generated version and reconciliation PRs require the configured
+release actor, same-repository identity, source/run/attempt-bound artifacts, and exact prepared
+output. A PR title or branch name alone never grants an exemption.
 
 ### Dependency maintenance
 
