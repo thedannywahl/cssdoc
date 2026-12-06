@@ -184,7 +184,7 @@ test("seals every exact producer byte and binds source, tools, gates, and instal
 });
 
 test.each([
-  [{ extraEditorFile: true }, "candidate ZIP members"],
+  [{ extraEditorFile: true }, "artifact ZIP members"],
   [{ evidence: { sha256: "a".repeat(64) } }, "installed-host evidence"],
   [{ evidence: { vscodeVersion: "1.126.0" } }, "source/version/CI identity"],
   [{ zedManifest: 'version = "0.19.0"\n' }, "manifest differs"],

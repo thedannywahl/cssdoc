@@ -5,37 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
-import { artifactBufferLimit, downloadCiArtifact } from "./ci-artifact.mts";
+import { artifactBufferLimit, assertArtifactZip, downloadCiArtifact } from "./ci-artifact.mts";
 import { candidateCiProvenance, CiProvenance } from "./ci-provenance.mts";
 import { materializeNpmCandidates } from "./download-npm-candidates.mts";
 import { readNpmCandidates } from "./npm-candidates.mts";
 import { readReleaseAssets, ReleaseAssets, releaseAssetVersions } from "./release-assets.mts";
 import { readRootReleaseNotes } from "./release-notes.mts";
 import { VsixEvidence } from "./vsix-evidence.mts";
-
-/** Require the complete known ZIP inventory, including only optional parent directory entries. */
-function assertCandidateZip(zip: string, files: string[]): void {
-  const allowed = new Set(files);
-  for (const file of files) {
-    const segments = file.split("/");
-    for (let index = 1; index < segments.length; index++) {
-      allowed.add(`${segments.slice(0, index).join("/")}/`);
-    }
-  }
-  const entries = execFileSync("unzip", ["-Z1", zip], {
-    encoding: "utf8",
-    maxBuffer: artifactBufferLimit,
-  })
-    .trimEnd()
-    .split("\n");
-  if (
-    new Set(entries).size !== entries.length ||
-    entries.some((entry) => !allowed.has(entry)) ||
-    files.some((file) => !entries.includes(file))
-  ) {
-    throw new Error("Unexpected, missing, or duplicate candidate ZIP members.");
-  }
-}
 
 /** Read a single known member without extracting archive-controlled paths. */
 function zipMember(zip: string, member: string): Buffer {
@@ -90,11 +66,11 @@ export function sealReleaseAssets(root: string, input: unknown): string {
   const vsixHash = createHash("sha256").update(vsixBytes).digest("hex");
   const report = `.release-artifacts/vsix-${vsixHash}.json`;
   const docs = ".release-artifacts/docs-candidate/docs.tar.gz";
-  assertCandidateZip(editorZip, ["servers/vscode/cssdoc.vsix", report, docs]);
+  assertArtifactZip(editorZip, ["servers/vscode/cssdoc.vsix", report, docs]);
   const vsix = VsixEvidence.assert(JSON.parse(zipMember(editorZip, report).toString("utf8")));
   const zedZip = downloadCiArtifact(context, sourceSha, "zed-candidates", temporary.path);
   const zed = `cssdoc-zed-${versions.version}.tar.gz`;
-  assertCandidateZip(zedZip, [zed]);
+  assertArtifactZip(zedZip, [zed]);
   const payloads = [
     ...npm.artifacts.map((asset) => ({
       kind: "npm" as const,

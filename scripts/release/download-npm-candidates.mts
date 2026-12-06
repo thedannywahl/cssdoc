@@ -1,12 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isDeepStrictEqual } from "node:util";
 
-import { artifactBufferLimit, downloadCiArtifact } from "./ci-artifact.mts";
-import { assertSuccessfulCandidateCI, CiProvenance } from "./ci-provenance.mts";
-import { assertCandidatePaths, CandidateSet, readNpmCandidates } from "./npm-candidates.mts";
+import { artifactBufferLimit, assertArtifactZip } from "./ci-artifact.mts";
+import { downloadVerifiedReleaseAssets } from "./download-release-assets.mts";
+import { assertCandidatePaths, CandidateSet } from "./npm-candidates.mts";
 
 /** Bounded download/extraction buffer; npm candidates are far below this limit. */
 const maxBuffer = artifactBufferLimit;
@@ -18,17 +16,7 @@ function assertZipInventory(zip: string, manifest: typeof CandidateSet.infer): v
     "candidates.json",
     ...manifest.artifacts.map((artifact) => `${manifest.directory}/${artifact.filename}`),
   ];
-  const allowed = new Set([...files, `${manifest.directory}/`]);
-  const entries = execFileSync("unzip", ["-Z1", zip], { encoding: "utf8", maxBuffer })
-    .trimEnd()
-    .split("\n");
-  if (
-    new Set(entries).size !== entries.length ||
-    entries.some((name) => !allowed.has(name)) ||
-    files.some((name) => !entries.includes(name))
-  ) {
-    throw new Error("Unexpected, missing, or duplicate npm ZIP members.");
-  }
+  assertArtifactZip(zip, files);
 }
 
 /** Copy specific ZIP members as regular files; never extract ZIP-provided paths or symlinks. */
@@ -51,29 +39,14 @@ export function materializeNpmCandidates(zip: string, output: string): typeof Ca
   return manifest;
 }
 
-/** Download authoritative CI bytes; caller owns removal after publication finishes. */
+/** Preserve the npm consumer contract while requiring the complete verified release set. */
 export function downloadVerifiedNpmCandidates(
   root: string,
   input: unknown,
   sourceSha: string,
-): ReturnType<typeof mkdtempDisposableSync> & ReturnType<typeof readNpmCandidates> {
-  const context = CiProvenance.assert(input);
-  assertSuccessfulCandidateCI(context, sourceSha);
-  const temporary = mkdtempDisposableSync(join(tmpdir(), "cssdoc-publish-candidates-"));
-  try {
-    const zip = downloadCiArtifact(context, sourceSha, "npm-candidates", temporary.path);
-    const downloaded = materializeNpmCandidates(zip, temporary.path);
-    if (
-      downloaded.dirty ||
-      downloaded.sourceSha !== sourceSha ||
-      !isDeepStrictEqual(downloaded.ci, context)
-    ) {
-      throw new Error("Downloaded candidates lack matching clean CI provenance.");
-    }
-    const candidates = readNpmCandidates(root, temporary.path);
-    return { ...temporary, ...candidates };
-  } catch (error) {
-    temporary.remove();
-    throw error;
-  }
+): Omit<ReturnType<typeof downloadVerifiedReleaseAssets>, "manifest"> & {
+  manifest: typeof CandidateSet.infer;
+} {
+  const assets = downloadVerifiedReleaseAssets(root, input, sourceSha);
+  return { ...assets, manifest: assets.manifest.npm };
 }

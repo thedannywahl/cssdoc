@@ -6,8 +6,7 @@ import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { downloadVerifiedNpmCandidates } from "./download-npm-candidates.mts";
-import { candidateCheckout, packFixtureArchive } from "./fixtures/candidate-checkout.mjs";
-import { packNpmCandidates } from "./npm-candidates.mts";
+import { sealedCheckout } from "./fixtures/sealed-checkout.mjs";
 
 vi.mock(import("node:child_process"), async (original) => ({
   ...(await original()),
@@ -24,39 +23,32 @@ afterEach(() => {
 
 async function fixture(change = {}) {
   const native = await vi.importActual("node:child_process");
-  const root = candidateCheckout(native.execFileSync, directories);
-  const context = {
-    repository: "thedannywahl/cssdoc",
-    workflow: ".github/workflows/ci.yml",
-    branch: "release/1.0",
-    event: "push",
-    runId: 123,
-    runAttempt: 2,
-  };
-  vi.mocked(execFileSync).mockImplementation((command, args, options) =>
-    command === "vp"
-      ? packFixtureArchive(native.execFileSync, args, options.cwd)
-      : native.execFileSync(command, args, options),
+  const {
+    root,
+    context,
+    sourceSha,
+    manifest: sealed,
+    output,
+  } = sealedCheckout(native.execFileSync, directories);
+  const manifest = sealed.npm;
+  writeFileSync(
+    join(output, "release-manifest.json"),
+    JSON.stringify({
+      ...sealed,
+      ...change.sealed,
+      npm: { ...manifest, ...change.manifest },
+    }),
   );
-  packNpmCandidates(root, context);
-  const output = join(root, ".release-artifacts/npm");
-  const pointer = join(output, "candidates.json");
-  const manifest = JSON.parse(readFileSync(pointer, "utf8"));
-  const { sourceSha } = manifest;
-  writeFileSync(pointer, JSON.stringify({ ...manifest, ...change.manifest }));
   if (change.extraFile) writeFileSync(join(output, "unexpected.txt"), "unexpected");
   if (change.corruptPackage) {
-    writeFileSync(
-      join(output, manifest.directory, manifest.artifacts[0].filename),
-      "modified bytes",
-    );
+    writeFileSync(join(output, manifest.artifacts[0].filename), "modified bytes");
   }
   const zipPath = join(root, ".release-artifacts/artifact.zip");
   native.execFileSync("zip", ["-qr", zipPath, "."], { cwd: output });
   const zip = readFileSync(zipPath);
   const artifact = {
     id: 456,
-    name: "npm-candidates-2",
+    name: "release-assets-2",
     expired: false,
     digest: `sha256:${createHash("sha256").update(zip).digest("hex")}`,
     workflow_run: { id: 123, head_sha: sourceSha, head_branch: "release/1.0" },
@@ -100,7 +92,7 @@ test("downloads server-bound bytes and revalidates CI on every retry without rep
 
       for (const artifact of manifest.artifacts) {
         expect(readFileSync(join(candidates.directory, artifact.filename))).toEqual(
-          readFileSync(join(output, manifest.directory, artifact.filename)),
+          readFileSync(join(output, artifact.filename)),
         );
       }
     } finally {
@@ -115,7 +107,7 @@ test("downloads server-bound bytes and revalidates CI on every retry without rep
 test.each([
   [{ artifact: { expired: true } }, "expired"],
   [{ duplicates: true }, "duplicate run-attempt"],
-  [{ artifact: { name: "npm-candidates-1" } }, "Missing"],
+  [{ artifact: { name: "release-assets-1" } }, "Missing"],
   [
     {
       artifact: { workflow_run: { id: 124, head_sha: "a".repeat(40), head_branch: "release/1.0" } },
@@ -124,11 +116,26 @@ test.each([
   ],
   [{ artifact: { digest: `sha256:${"0".repeat(64)}` } }, "Actions digest"],
   [{ run: { conclusion: "failure" } }, "exact-source"],
-  [{ manifest: { dirty: true } }, "clean CI provenance"],
-  [{ manifest: { ci: undefined } }, "clean CI provenance"],
-  [{ manifest: { sourceSha: "b".repeat(40) } }, "clean CI provenance"],
+  [{ manifest: { dirty: true } }, "clean source/version/CI identity"],
+  [{ manifest: { ci: undefined } }, "clean source/version/CI identity"],
+  [{ manifest: { sourceSha: "b".repeat(40) } }, "clean source/version/CI identity"],
+  [
+    {
+      sealed: {
+        ci: {
+          repository: "thedannywahl/cssdoc",
+          workflow: ".github/workflows/ci.yml",
+          branch: "release/1.0",
+          event: "push",
+          runId: 999,
+          runAttempt: 2,
+        },
+      },
+    },
+    "authorized CI identity",
+  ],
   [{ manifest: { directory: "../outside" } }, "Unsafe npm candidate directory"],
-  [{ extraFile: true }, "ZIP members"],
+  [{ extraFile: true }, "artifact ZIP members"],
   [{ corruptPackage: true }, "checksum mismatch"],
 ])("rejects incorrect evidence or bytes: %j", async (change, message) => {
   const { root, context, sourceSha } = await fixture(change);

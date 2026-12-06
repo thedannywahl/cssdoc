@@ -315,6 +315,51 @@ const config: UserConfig = mergeConfig(
         "artifacts:npm": { cache: false, command: "node scripts/release/npm-candidates.mts" },
         "artifacts:docs": { cache: false, command: "node scripts/release/docs-candidate.mts" },
         "artifacts:seal": { cache: false, command: "node scripts/release/seal-release-assets.mts" },
+        "artifacts:consume": {
+          cache: false,
+          command: "node scripts/release/consume-release-assets.mts",
+        },
+        "artifacts:authorize": { cache: false, command: "node scripts/release/ci-provenance.mts" },
+        "artifacts:check-tag": {
+          cache: false,
+          command: "node scripts/release/check-release-tag.mts",
+        },
+        "release:dispatch-plan": {
+          cache: false,
+          command: "node scripts/release/dispatch-plan.mts",
+        },
+        "release:check-version-pr": {
+          cache: false,
+          command: "node scripts/release/check-version-pr.mts",
+        },
+        "release:check-sync-pr": {
+          cache: false,
+          command: "node scripts/release/check-sync-pr.mts",
+        },
+        "release:check-previous": {
+          cache: false,
+          command: "node scripts/release/check-previous-release.mjs",
+        },
+        "release:version-candidate": {
+          cache: false,
+          command: "node scripts/release/version-candidate.mjs",
+        },
+        "release:write-version-pr": {
+          cache: false,
+          command: "node scripts/release/write-version-pr.mjs",
+        },
+        "release:sync-authorize": {
+          cache: false,
+          command: "node scripts/release/sync-authorization.mts authorize",
+        },
+        "release:sync-prepare": {
+          cache: false,
+          command: "node scripts/release/sync-authorization.mts prepare",
+        },
+        "release:write-sync-pr": {
+          cache: false,
+          command: "node scripts/release/write-reconciliation-pr.mjs",
+        },
         "smoke:consumer:prepacked": {
           cache: false,
           command: "node scripts/smoke-consumer.mts --prepacked",

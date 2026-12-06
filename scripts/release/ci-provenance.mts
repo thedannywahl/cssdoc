@@ -3,6 +3,19 @@ import { env } from "node:process";
 
 import { type } from "arktype";
 
+/** Explicit candidate identity for dispatch and reusable-workflow consumption. */
+const candidateRequestDefinition = {
+  CSSDOC_CI_RUN_ID: "string.integer.parse",
+  CSSDOC_CI_RUN_ATTEMPT: "string.integer.parse",
+  CSSDOC_RELEASE_SHA: "string.hex == 40",
+  "CSSDOC_CI_BRANCH?": "'main' | 'release/1.0'",
+  CSSDOC_CI_EVENT: "'push' | 'workflow_dispatch'",
+} as const;
+/** Typed dispatch inputs shared by all consumers. */
+export const CandidateRequest: type.instantiate<typeof candidateRequestDefinition> = type(
+  candidateRequestDefinition,
+);
+
 /** Actions identity recorded by unprivileged candidate production. */
 export const ciProvenanceDefinition = {
   repository: "'thedannywahl/cssdoc'",
@@ -43,6 +56,26 @@ const WorkflowRun = type({
 const JobPages = type({
   jobs: [{ name: "string", status: "string", conclusion: "string | null" }, "[]"],
 }).array();
+/** A branch ref, not a similarly named tag or a redirect supplied by the candidate. */
+const BranchRef = type({ ref: "string", object: { type: "'commit'", sha: "string.hex == 40" } });
+
+/** Fail closed when dispatch or deployment would consume a superseded branch candidate. */
+export function assertCandidateBranchHead(input: unknown, sourceSha: string): void {
+  const context = CiProvenance.assert(input);
+  if (!["main", "release/1.0"].includes(context.branch)) {
+    throw new Error("Unsupported candidate branch.");
+  }
+  const ref = BranchRef.assert(
+    JSON.parse(
+      execFileSync("gh", ["api", `repos/${context.repository}/git/ref/heads/${context.branch}`], {
+        encoding: "utf8",
+      }),
+    ),
+  );
+  if (ref.ref !== `refs/heads/${context.branch}` || ref.object.sha !== sourceSha) {
+    throw new Error("Candidate branch advanced; wait for new exact-source CI.");
+  }
+}
 
 /** Record CI only when the environment names this workflow and the actual checkout. */
 export function candidateCiProvenance(root: string): typeof CiProvenance.infer | undefined {
@@ -71,11 +104,29 @@ export function candidateCiProvenance(root: string): typeof CiProvenance.infer |
   });
 }
 
+/** Convert validated dispatch inputs to the same closed producer identity used by CI. */
+export function requestedCiProvenance(
+  request: typeof CandidateRequest.infer,
+): typeof CiProvenance.infer {
+  return CiProvenance.assert({
+    repository: "thedannywahl/cssdoc",
+    workflow: ".github/workflows/ci.yml",
+    branch: request.CSSDOC_CI_BRANCH ?? "release/1.0",
+    event: request.CSSDOC_CI_EVENT,
+    runId: request.CSSDOC_CI_RUN_ID,
+    runAttempt: request.CSSDOC_CI_RUN_ATTEMPT,
+  });
+}
+
 /** Reverify successful trusted-branch CI on every publish or tag-synchronization attempt. */
-export function assertSuccessfulCandidateCI(input: unknown, sourceSha: string): void {
+export function assertSuccessfulCandidateCI(
+  input: unknown,
+  sourceSha: string,
+  branch: "main" | "release/1.0" = "release/1.0",
+): void {
   const context = CiProvenance.assert(input);
-  if (context.branch !== "release/1.0" || context.event === "pull_request") {
-    throw new Error("Publication requires release/1.0 branch-produced candidates.");
+  if (context.branch !== branch || context.event === "pull_request") {
+    throw new Error(`Consumption requires ${branch} branch-produced candidates.`);
   }
   const endpoint = `repos/${context.repository}/actions/runs/${context.runId}`;
   const run = WorkflowRun.assert(
@@ -139,4 +190,15 @@ function assertRunIdentity(
   if (actual.some((value, index) => value !== expected[index])) {
     throw new Error("Candidate CI run isn't successful exact-source trusted-branch evidence.");
   }
+}
+
+if (import.meta.main) {
+  const request = CandidateRequest.assert(env);
+  const context = requestedCiProvenance(request);
+  assertSuccessfulCandidateCI(
+    context,
+    request.CSSDOC_RELEASE_SHA,
+    request.CSSDOC_CI_BRANCH ?? "release/1.0",
+  );
+  assertCandidateBranchHead(context, request.CSSDOC_RELEASE_SHA);
 }

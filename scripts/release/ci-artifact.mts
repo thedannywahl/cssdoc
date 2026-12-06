@@ -12,6 +12,7 @@ type ArtifactPrefix =
   | "npm-candidates"
   | "editor-docs-candidates"
   | "zed-candidates"
+  | "version-candidate"
   | "release-assets";
 
 /** Server-owned artifact identity, not authorization supplied by the archive. */
@@ -31,9 +32,33 @@ const ArtifactPages = type({
 /** Bound artifact downloads and individual member reads. */
 export const artifactBufferLimit: number = 100 * 1024 * 1024;
 
+/** Accept only the required files and their optional parent directory entries. */
+export function assertArtifactZip(zip: string, files: string[]): void {
+  const allowed = new Set(files);
+  for (const file of files) {
+    const segments = file.split("/");
+    for (let index = 1; index < segments.length; index++) {
+      allowed.add(`${segments.slice(0, index).join("/")}/`);
+    }
+  }
+  const entries = execFileSync("unzip", ["-Z1", zip], {
+    encoding: "utf8",
+    maxBuffer: artifactBufferLimit,
+  })
+    .trimEnd()
+    .split("\n");
+  if (
+    new Set(entries).size !== entries.length ||
+    entries.some((entry) => !allowed.has(entry)) ||
+    files.some((file) => !entries.includes(file))
+  ) {
+    throw new Error("Unexpected, missing, or duplicate artifact ZIP members.");
+  }
+}
+
 /** Caller authorizes the producer; transport verifies its exact source, attempt, and bytes. */
 export function downloadCiArtifact(
-  context: typeof CiProvenance.infer,
+  context: Pick<typeof CiProvenance.infer, "repository" | "runId" | "runAttempt" | "branch">,
   sourceSha: string,
   prefix: ArtifactPrefix,
   directory: string,

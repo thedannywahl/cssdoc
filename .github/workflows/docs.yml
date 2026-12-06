@@ -1,24 +1,62 @@
 name: Deploy docs
 
-# Deployed on a successful release (called by release.yml after the npm publish), or on demand — not
-# on every push.
 on:
   workflow_call:
+    inputs:
+      source-sha:
+        required: true
+        type: string
+      run-id:
+        required: true
+        type: string
+      run-attempt:
+        required: true
+        type: string
+      ci-event:
+        required: true
+        type: string
+      branch:
+        required: true
+        type: string
   workflow_dispatch:
+    inputs:
+      source-sha:
+        description: Exact successful CI source commit
+        required: true
+        type: string
+      run-id:
+        description: Successful CI run ID
+        required: true
+        type: string
+      run-attempt:
+        description: Successful CI run attempt
+        required: true
+        type: string
+      ci-event:
+        required: true
+        type: choice
+        options: [push, workflow_dispatch]
+        default: push
+      branch:
+        required: true
+        type: choice
+        options: [main, release/1.0]
+        default: main
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  build:
+  authorize:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -26,26 +64,74 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
-      - name: Build packages
-        run: vp run build
-      - name: Build docs
-        run: vp run docs:build
-      - name: Install browser for search checks
-        run: cd docs && vp exec playwright install --with-deps chromium
-      - name: Verify versioned search
-        run: vp run @cssdoc/docs#test:search
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
+          run-install: |
+            args: [--ignore-scripts]
+      - name: Authorize branch CI before checking out candidate code
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CSSDOC_RELEASE_SHA: ${{ inputs.source-sha }}
+          CSSDOC_CI_RUN_ID: ${{ inputs.run-id }}
+          CSSDOC_CI_RUN_ATTEMPT: ${{ inputs.run-attempt }}
+          CSSDOC_CI_EVENT: ${{ inputs.ci-event }}
+          CSSDOC_CI_BRANCH: ${{ inputs.branch }}
+        run: vp run artifacts:authorize
+
+  consume:
+    needs: authorize
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.source-sha }}
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          cache: true
+          run-install: |
+            args: [--ignore-scripts]
+      - name: Consume exact search-verified documentation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CSSDOC_RELEASE_SHA: ${{ inputs.source-sha }}
+          CSSDOC_CI_RUN_ID: ${{ inputs.run-id }}
+          CSSDOC_CI_RUN_ATTEMPT: ${{ inputs.run-attempt }}
+          CSSDOC_CI_EVENT: ${{ inputs.ci-event }}
+          CSSDOC_CI_BRANCH: ${{ inputs.branch }}
+        run: |
+          vp run artifacts:consume --docs
+          mkdir -p "$RUNNER_TEMP/cssdoc-pages"
+          tar -xzf .release-artifacts/verified/docs.tar.gz -C "$RUNNER_TEMP/cssdoc-pages"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
-          path: docs/.vitepress/dist
+          path: ${{ runner.temp }}/cssdoc-pages
 
   deploy:
-    needs: build
+    needs: consume
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Reject superseded documentation source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOCS_BRANCH: ${{ inputs.branch }}
+          DOCS_SOURCE_SHA: ${{ inputs.source-sha }}
+        run: |
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$DOCS_BRANCH" --jq '.object.sha')"
+          if [ "$current" != "$DOCS_SOURCE_SHA" ]; then
+            echo "::error::Documentation source was superseded; wait for new CI."
+            exit 1
+          fi
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

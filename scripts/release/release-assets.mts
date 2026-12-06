@@ -84,7 +84,7 @@ export function releaseAssetVersions(root: string): {
 }
 
 /** Closed filename/kind contract, independent of archive-supplied output paths. */
-function releaseAssetFiles(
+export function releaseAssetFiles(
   manifest: typeof ReleaseAssets.infer,
 ): Array<Pick<Asset, "kind" | "filename">> {
   assertCandidatePaths(manifest.npm);

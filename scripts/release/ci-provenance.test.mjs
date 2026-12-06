@@ -2,7 +2,11 @@ import { execFileSync } from "node:child_process";
 
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-import { assertSuccessfulCandidateCI, candidateCiProvenance } from "./ci-provenance.mts";
+import {
+  assertCandidateBranchHead,
+  assertSuccessfulCandidateCI,
+  candidateCiProvenance,
+} from "./ci-provenance.mts";
 
 vi.mock(import("node:child_process"), () => ({ execFileSync: vi.fn() }));
 
@@ -56,6 +60,30 @@ test("records local candidates without pretending they have CI identity", () => 
 
   expect(candidateCiProvenance("/checkout")).toBeUndefined();
   expect(execFileSync).not.toHaveBeenCalled();
+});
+
+test("requires a current real branch before dispatching or deploying candidate output", () => {
+  vi.mocked(execFileSync).mockReturnValue(
+    JSON.stringify({
+      ref: "refs/heads/release/1.0",
+      object: { type: "commit", sha: sourceSha },
+    }),
+  );
+
+  expect(() => assertCandidateBranchHead(context, sourceSha)).not.toThrow();
+  expect(() => assertCandidateBranchHead(context, "b".repeat(40))).toThrow("branch advanced");
+  expect(() => assertCandidateBranchHead({ ...context, branch: "feature" }, sourceSha)).toThrow(
+    "Unsupported",
+  );
+
+  vi.mocked(execFileSync).mockReturnValue(
+    JSON.stringify({
+      ref: "refs/tags/release/1.0",
+      object: { type: "commit", sha: sourceSha },
+    }),
+  );
+
+  expect(() => assertCandidateBranchHead(context, sourceSha)).toThrow("branch advanced");
 });
 
 test("binds Actions identity to the actual workflow checkout", () => {
