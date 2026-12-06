@@ -37,6 +37,19 @@ Docs, tests, and development-only tooling don't need a Changeset. Check pending 
 versioning or publishing while making ordinary development commits. The release automation is being
 migrated; the existing release command remains in place until that migration is verified.
 
+### Dependency maintenance
+
+Dependabot checks npm, GitHub Actions, and Cargo monthly, grouping routine patch/minor updates.
+Major updates remain separate, and dependency PRs still require checks and review of their impact;
+there's no blanket auto-merge. Security alerts and eligible security updates aren't disabled by the
+monthly schedule.
+
+Don't accept direct TypeScript bumps. The workspace TypeScript version follows Vite+, and the docs
+version must remain supported by VitePress. Upgrade those deliberately with their toolchains.
+`@types/vscode` follows the extension's minimum VS Code engine; upgrade them together. The separate
+`vscode-types-latest` compatibility-check alias can advance independently. Webref updates retain
+their dedicated sync and release policy described in [Releasing](RELEASING.md#day-to-day).
+
 ### Adding a lint rule
 
 Work in this order:
