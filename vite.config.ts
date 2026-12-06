@@ -312,6 +312,7 @@ const config: UserConfig = mergeConfig(
         "smoke:consumer": { cache: false, command: "node scripts/smoke-consumer.mts" },
         changeset: { cache: false, command: "changeset" },
         "changeset:status": { cache: false, command: "changeset status" },
+        "changeset:check": { cache: false, command: "node scripts/check-changesets.mts" },
         ready: {
           cache: false,
           command:

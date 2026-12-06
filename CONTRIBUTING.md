@@ -37,6 +37,13 @@ Docs, tests, and development-only tooling don't need a Changeset. Check pending 
 versioning or publishing while making ordinary development commits. The release automation is being
 migrated; the existing release command remains in place until that migration is verified.
 
+`vp run changeset:check --base <base-ref>` checks committed changes against their merge base.
+New nonempty notes must name each affected public package; an unrelated or preexisting note doesn't
+cover new work. The gate includes transitive runtime lockfile changes and packed build inputs, but
+ignores development-only dependency churn. Promotions compare against their release branch and carry
+the development Changesets with them. Generated version PR handling will be enabled with the
+authenticated preparation workflow, not by trusting a PR title or branch name.
+
 ### Dependency maintenance
 
 Dependabot checks npm, GitHub Actions, and Cargo monthly, grouping routine patch/minor updates.

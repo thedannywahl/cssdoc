@@ -6,6 +6,8 @@ import { join } from "node:path";
 
 import { expect, test } from "vite-plus/test";
 
+import { checkChangesets } from "./check-changesets.mts";
+
 const require = createRequire(import.meta.url);
 const cli = join(require.resolve("@changesets/cli/package.json"), "../bin.js");
 const config = readFileSync(new URL("../.changeset/config.json", import.meta.url), "utf8");
@@ -41,6 +43,7 @@ test("Changesets versions the fixed public group without bumping private editor 
       encoding: "utf8",
       stdio: "inherit",
     });
+
     const versions = packages.map((_, index) =>
       JSON.parse(readFileSync(join(root, "packages", String(index), "package.json"), "utf8")),
     );
@@ -54,6 +57,67 @@ test("Changesets versions the fixed public group without bumping private editor 
     expect(readFileSync(join(root, "packages/0/CHANGELOG.md"), "utf8")).toContain(
       "Fix parser behavior.",
     );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("requires new nonempty notes for shipped changes, not old notes or spoofed version branches", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-changeset-gate-"));
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  const commit = () => {
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=fixture@example.invalid",
+      "commit",
+      "-qm",
+      "test",
+    );
+  };
+  const note = '---\n"@cssdoc/core": patch\n---\n\nFix parser behavior.\n';
+  try {
+    git("init", "-q");
+    mkdirSync(join(root, ".changeset"));
+    mkdirSync(join(root, "packages/core/src"), { recursive: true });
+    mkdirSync(join(root, "docs"));
+    writeFileSync(join(root, "package.json"), '{"name":"fixture","private":true}');
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n  - docs\n");
+    writeFileSync(
+      join(root, "packages/core/package.json"),
+      '{"name":"@cssdoc/core","version":"1.0.0-beta.2"}',
+    );
+    writeFileSync(
+      join(root, "docs/package.json"),
+      '{"name":"@cssdoc/docs","version":"1.0.0-beta.2","private":true}',
+    );
+    writeFileSync(
+      join(root, "pnpm-lock.yaml"),
+      "importers:\n  packages/core: {}\npackages: {}\nsnapshots: {}\n",
+    );
+    writeFileSync(join(root, ".changeset/config.json"), config);
+    writeFileSync(join(root, ".changeset/old.md"), note);
+    writeFileSync(join(root, "packages/core/src/index.ts"), 'export const value = "before";');
+    commit();
+    const base = git("rev-parse", "HEAD");
+    git("switch", "-qc", "changeset-release/main");
+    writeFileSync(join(root, "packages/core/src/index.ts"), 'export const value = "after";');
+    commit();
+
+    expect(() => checkChangesets(root, base)).toThrow("Add a nonempty Changeset for: @cssdoc/core");
+
+    writeFileSync(join(root, ".changeset/empty.md"), "---\n---\n");
+    commit();
+
+    expect(() => checkChangesets(root, base)).toThrow("Add a nonempty Changeset for: @cssdoc/core");
+
+    writeFileSync(join(root, ".changeset/new.md"), note);
+    commit();
+
+    expect(() => checkChangesets(root, base)).not.toThrow();
+    expect(() => checkChangesets(root, "missing-ref")).toThrow("Command failed");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
