@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 node scripts/sync-zed-version.mts --check
 version="$(node -p "require('./servers/language-server/package.json').version")"
-if [[ -n "${GITHUB_REF_NAME:-}" && "$GITHUB_REF_NAME" != "v$version" ]]; then
-  echo "Release tag $GITHUB_REF_NAME does not match language server version $version" >&2
+if [[ "${GITHUB_REF_TYPE:-}" == "tag" && "${GITHUB_REF_NAME:-}" != "v$version" ]]; then
+  echo "Release tag ${GITHUB_REF_NAME:-<missing>} does not match language server version $version" >&2
   exit 1
 fi
 cargo build --locked --release --target wasm32-wasip2 --manifest-path servers/zed/Cargo.toml

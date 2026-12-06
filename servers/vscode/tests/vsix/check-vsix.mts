@@ -169,6 +169,10 @@ async function installedEvidence(
     executable,
     [
       workspace,
+      // Match the SDK's CI flags without changing local editor sandboxing.
+      ...(process.platform === "linux" && env.GITHUB_ACTIONS === "true"
+        ? ["--no-sandbox", "--disable-gpu-sandbox"]
+        : []),
       "--extensions-dir",
       extensions,
       "--user-data-dir",

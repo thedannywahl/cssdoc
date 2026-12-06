@@ -85,6 +85,33 @@ jobs:
       - run: vp run check:publish # strict publint + ATTW on the verified archives
       - name: Smoke-test installed candidate packages
         run: vp run smoke:consumer:prepacked
+      - name: Read candidate release channel
+        id: candidate
+        run: node scripts/publish-release.mts --metadata >> "$GITHUB_OUTPUT"
+      - name: Package stable VSIX candidate
+        if: steps.candidate.outputs.prerelease != 'true'
+        run: vp run ext:package
+      - name: Package preview VSIX candidate
+        if: steps.candidate.outputs.prerelease == 'true'
+        run: vp run ext:package:preview
+      - name: Install browser for search checks
+        run: cd docs && vp exec playwright install --with-deps chromium
+      - name: Verify installed VSIX candidate
+        run: dbus-run-session -- xvfb-run -a vp run ext:test:vsix
+      - name: Build deployable documentation
+        run: vp run docs:build
+      - name: Verify versioned search
+        run: vp run @cssdoc/docs#test:search
+      - name: Retain verified editor and documentation candidates
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: editor-docs-candidates-${{ github.run_attempt }}
+          path: |
+            servers/vscode/cssdoc.vsix
+            .release-artifacts/vsix-*.json
+            docs/.vitepress/dist/
+          include-hidden-files: true
+          if-no-files-found: error
       - name: Retain verified npm candidates
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -100,6 +127,31 @@ jobs:
           path: .consumer-smoke-reports/
           include-hidden-files: true
           if-no-files-found: warn
+
+  zed-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          cache: true
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: wasm32-wasip2
+          components: llvm-tools
+      - name: Test Zed extension
+        run: cargo test --locked --manifest-path servers/zed/Cargo.toml
+      - name: Package Zed candidate
+        run: vp run zed:package
+      - name: Retain verified Zed candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: zed-candidates-${{ github.run_attempt }}
+          path: dist/cssdoc-zed-*.tar.gz
+          if-no-files-found: error
 
   windows-migration:
     runs-on: windows-latest
@@ -151,7 +203,7 @@ jobs:
           fi
 
   ci-gate:
-    needs: [verify, windows-migration, commitlint]
+    needs: [verify, zed-candidate, windows-migration, commitlint]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -159,6 +211,7 @@ jobs:
       - name: Reject failed, cancelled, or unexpectedly skipped validation
         if: >-
           needs.verify.result != 'success' ||
+          needs.zed-candidate.result != 'success' ||
           needs.windows-migration.result != 'success' ||
           (github.event_name == 'pull_request' && needs.commitlint.result != 'success')
         run: |

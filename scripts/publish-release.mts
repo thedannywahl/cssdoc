@@ -64,8 +64,10 @@ function preparedRelease(root: string) {
   );
   const { npmTag, nextVersion } = readReleaseChannel(root, version);
   const channel = releaseChannel(version, npmTag);
-  if (env.GITHUB_REF_NAME?.startsWith("v") && env.GITHUB_REF_NAME !== `v${version}`) {
-    throw new Error(`Git tag ${env.GITHUB_REF_NAME} does not match package version ${version}`);
+  if (env.GITHUB_REF_TYPE === "tag" && env.GITHUB_REF_NAME !== `v${version}`) {
+    throw new Error(
+      `Git tag ${env.GITHUB_REF_NAME ?? "<missing>"} does not match package version ${version}`,
+    );
   }
   return { version, channel, nextVersion };
 }

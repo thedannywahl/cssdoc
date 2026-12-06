@@ -77,6 +77,15 @@ your normal extension directory or user profile. It tests the minimum supported 
 retains the downloaded editor under `.release-artifacts/vscode-test/`, and writes hash-bound
 validation evidence under `.release-artifacts/` only after the host checks succeed.
 
+Read-only CI packages and installs the VSIX, builds the docs, checks versioned search, and retains
+the verified outputs under run-attempt-specific artifact names. A separate required job tests and
+packages the Zed archive. Branch-based Zed candidates don't require a release tag; tag builds still
+reject a mismatched version. Publication and deployment consumption of these outputs remains
+migration work.
+
+Local Zed packaging needs Rustup's `wasm32-wasip2` target and `llvm-tools` component. Use the Rustup
+compiler rather than a host-only Homebrew compiler; CI installs both components explicitly.
+
 ## Preparing a release
 
 ```sh

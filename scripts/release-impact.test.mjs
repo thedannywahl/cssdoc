@@ -34,7 +34,8 @@ test("distinguishes shipped changes from tests, docs, and development-only manif
       [{ ...core, manifest: { ...core.manifest, scripts: { prepack: "node prepare.mjs" } } }],
     ),
   ).toEqual(["@cssdoc/core"]);
-  expect(releaseImpact(["scripts/package-zed.sh"], [core, docs], [core, docs])).toEqual([
+  expect(releaseImpact(["scripts/package-zed.sh"], [core, docs], [core, docs])).toEqual([]);
+  expect(releaseImpact(["scripts/sync-schema.mts"], [core, docs], [core, docs])).toEqual([
     "@cssdoc/core",
   ]);
 });

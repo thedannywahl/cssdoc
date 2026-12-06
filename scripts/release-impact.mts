@@ -139,7 +139,10 @@ function shippedChange(
 
 /** Whether an input changes shared packed output, excluding the input's own tests. */
 function sharedBuildChange(file: string): boolean {
-  if (file.includes(".test.") || file.includes(".spec.")) return false;
+  // The Rust-only Zed packager doesn't change public npm output.
+  if (file === "scripts/package-zed.sh" || file.includes(".test.") || file.includes(".spec.")) {
+    return false;
+  }
   return (
     file === "vite.config.base.ts" ||
     file === "vite.shared.ts" ||

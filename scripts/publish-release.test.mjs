@@ -36,6 +36,7 @@ function fixture(version, npmTag) {
     JSON.stringify({ version, npmTag, ...(prerelease ? { nextVersion: version } : {}) }),
   );
   vi.stubEnv("GITHUB_REF_NAME", `v${version}`);
+  vi.stubEnv("GITHUB_REF_TYPE", "tag");
   for (const [name, value] of Object.entries({
     CSSDOC_CI_RUN_ID: "123",
     CSSDOC_CI_RUN_ATTEMPT: "2",
@@ -90,6 +91,26 @@ test.each([
   publishRelease(root, "--metadata");
 
   expect(output).toHaveBeenCalledWith(`npm-tag=${tag}\nprerelease=${prerelease}\ndeploy-docs=true`);
+  expect(execFileSync).not.toHaveBeenCalled();
+});
+
+test("branch metadata doesn't treat a v-prefixed branch as a release tag", () => {
+  const root = fixture("1.0.0-beta.2", "beta");
+  vi.stubEnv("GITHUB_REF_TYPE", "branch");
+  vi.stubEnv("GITHUB_REF_NAME", "version/candidate");
+  const output = vi.spyOn(console, "log").mockReturnValue(undefined);
+
+  publishRelease(root, "--metadata");
+
+  expect(output).toHaveBeenCalledWith("npm-tag=beta\nprerelease=true\ndeploy-docs=true");
+  expect(execFileSync).not.toHaveBeenCalled();
+});
+
+test("tag metadata requires the authoritative tag name", () => {
+  const root = fixture("1.0.0-beta.2", "beta");
+  vi.stubEnv("GITHUB_REF_NAME", undefined);
+
+  expect(() => publishRelease(root, "--metadata")).toThrow("Git tag <missing>");
   expect(execFileSync).not.toHaveBeenCalled();
 });
 
