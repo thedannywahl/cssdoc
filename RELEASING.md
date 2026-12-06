@@ -1,5 +1,11 @@
 # Releasing
 
+Changesets now records release impact during development; see
+[contributor instructions](CONTRIBUTING.md#recording-release-impact). Its fixed group contains public
+npm packages only. Private packages don't receive Changesets versions or tags, and the VS Code
+extension retains its Marketplace allocation. Changesets setup doesn't bump beta.2 or publish.
+The release command below remains the current mechanism until the automation migration is complete.
+
 cssdoc uses **Conventional Commits**, **fixed (synced) versioning** — every package shares one version
 — and a **tag-driven** release. Changelogs come from the commit history; the version bump and publish
 are gated by CI.

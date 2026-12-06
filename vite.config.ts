@@ -310,6 +310,8 @@ const config: UserConfig = mergeConfig(
           command: "vp run -r publint && vp run --no-cache -r attw",
         },
         "smoke:consumer": { cache: false, command: "node scripts/smoke-consumer.mts" },
+        changeset: { cache: false, command: "changeset" },
+        "changeset:status": { cache: false, command: "changeset status" },
         ready: {
           cache: false,
           command:

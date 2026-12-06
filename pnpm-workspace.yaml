@@ -82,6 +82,7 @@ catalog:
 catalogs:
   root:
     "@arethetypeswrong/cli": ^0.18.5
+    "@changesets/cli": ^3.1.0
     "@commitlint/cli": ^21.3.0
     "@commitlint/config-conventional": ^21.3.0
     "@e18e/eslint-plugin": ^0.8.1

@@ -24,6 +24,19 @@ with its source list. The docs playground uses the same files, and stable releas
 `vp install` configures the Git hooks. The commit-msg hook checks commit messages with the same
 commitlint policy as CI; run `vp config --hooks --no-agent` to reinstall the hook dispatcher.
 
+### Recording release impact
+
+Keep writing Conventional Commits. Add a Changeset with `vp run changeset` when a change affects
+consumers: shipped behavior, runtime dependencies, schemas, or package contents. Select the affected
+public packages and describe the change and any migration action. Changesets keeps the public npm
+packages on one fixed version; private tooling and the separately versioned VS Code extension aren't
+part of that group.
+
+Docs, tests, and development-only tooling don't need a Changeset. Check pending releases with
+`vp run changeset:status --since <base-ref>` using the PR's actual base. Don't run Changesets
+versioning or publishing while making ordinary development commits. The release automation is being
+migrated; the existing release command remains in place until that migration is verified.
+
 ### Adding a lint rule
 
 Work in this order:
