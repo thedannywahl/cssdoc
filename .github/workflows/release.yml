@@ -1,9 +1,30 @@
 name: Release
 
-# Tag-driven: `vp run release` bumps + tags locally; pushing the `v*` tag triggers this.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      source-sha:
+        description: Exact successful release-line CI source commit
+        required: true
+        type: string
+      run-id:
+        description: Successful CI run ID
+        required: true
+        type: string
+      run-attempt:
+        description: Successful CI run attempt
+        required: true
+        type: string
+      ci-event:
+        description: Candidate CI event
+        required: true
+        type: choice
+        options: [push, workflow_dispatch]
+        default: push
+      hotfix-prs:
+        description: Reviewed release-line hotfix PR numbers to reconcile into main (comma-separated)
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -12,17 +33,27 @@ concurrency:
   group: cssdoc-release
   queue: max
 
+env:
+  CSSDOC_RELEASE_SHA: ${{ inputs.source-sha }}
+  CSSDOC_CI_RUN_ID: ${{ inputs.run-id }}
+  CSSDOC_CI_RUN_ATTEMPT: ${{ inputs.run-attempt }}
+  CSSDOC_CI_EVENT: ${{ inputs.ci-event }}
+  CSSDOC_CI_BRANCH: ${{ github.ref_name }}
+
 jobs:
-  publish:
+  verify-assets:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 20
     permissions:
-      contents: write
-      id-token: write
-    outputs:
-      prerelease: ${{ steps.release.outputs.prerelease }}
-      deploy-docs: ${{ steps.release.outputs.deploy-docs }}
+      contents: read
+      actions: read
     steps:
+      - name: Require the actual release ref and source
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/release/* ]] || [ "$GITHUB_SHA" != "$CSSDOC_RELEASE_SHA" ]; then
+            echo "::error::Dispatch on the release line at the exact candidate SHA; advanced branches require new CI."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
@@ -30,61 +61,108 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
-      - name: Read prepared release channel
-        id: release
-        run: node scripts/publish-release.mts --metadata >> "$GITHUB_OUTPUT"
+          run-install: |
+            args: [--ignore-scripts]
+      - name: Verify authoritative complete CI assets before write permissions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          vp run artifacts:authorize
+          vp run artifacts:consume
       - name: Check model release version
         run: node scripts/check-model-release.mts
-      - name: Gate
-        run: vp run ready
-      # `ready` already built the docs. Check versioned search here so a broken search index stops
-      # the release before anything reaches npm, rather than failing the docs deploy afterward.
-      - name: Install browser for search checks
-        run: cd docs && vp exec playwright install --with-deps chromium
-      - name: Verify versioned search
-        run: vp run @cssdoc/docs#test:search
-      - name: Smoke-test installed candidate packages
-        run: vp run smoke:consumer
-      - name: Upload consumer smoke reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      - name: Reject a release tag from another source
+        run: vp run artifacts:check-tag
+
+  publish:
+    needs: verify-assets
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
+      deploy-docs: ${{ steps.release.outputs.deploy-docs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          name: consumer-smoke-reports
-          path: .consumer-smoke-reports/
-          include-hidden-files: true
-          if-no-files-found: warn
-      # Tokenless OIDC trusted publishing (no NODE_AUTH_TOKEN). Requires a trusted publisher configured
-      # on npm for each @cssdoc/* package (repo thedannywahl/cssdoc, workflow release.yml). The `id-token`
-      # permission lets vp exchange the OIDC token for a short-lived publish token against the default
-      # registry; provenance is attested from the same identity.
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          cache: true
+          run-install: |
+            args: [--ignore-scripts]
+      - name: Read prepared release channel
+        id: release
+        run: |
+          node scripts/publish-release.mts --metadata >> "$GITHUB_OUTPUT"
+          node -p "'version=' + require('./package.json').version" >> "$GITHUB_OUTPUT"
+      - name: Reverify exact assets for release attachment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          vp run artifacts:authorize
+          vp run artifacts:consume
       - name: Publish to npm
         run: vp run publish
         env:
+          GH_TOKEN: ${{ github.token }}
           NPM_CONFIG_PROVENANCE: "true"
+          NPM_CONFIG_IGNORE_SCRIPTS: "true"
       - name: GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
-          generate_release_notes: true
+          tag_name: v${{ steps.release.outputs.version }}
+          target_commitish: ${{ inputs.source-sha }}
+          body_path: .release-artifacts/verified/release-notes.md
+          files: |
+            .release-artifacts/verified/cssdoc.vsix
+            .release-artifacts/verified/cssdoc-zed-*.tar.gz
+            .release-artifacts/verified/release-manifest.json
+          fail_on_unmatched_files: true
           prerelease: ${{ steps.release.outputs.prerelease }}
           make_latest: ${{ steps.release.outputs.prerelease == 'true' && 'false' || 'true' }}
 
-  # Deploy the docs once the packages are on npm. Depends only on `publish`, so a flaky extension
-  # publish (below) never blocks it.
   docs:
     needs: publish
     if: ${{ needs.publish.outputs.deploy-docs == 'true' }}
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     uses: ./.github/workflows/docs.yml
+    with:
+      source-sha: ${{ inputs.source-sha }}
+      run-id: ${{ inputs.run-id }}
+      run-attempt: ${{ inputs.run-attempt }}
+      ci-event: ${{ inputs.ci-event }}
+      branch: ${{ github.ref_name }}
+
+  reconcile:
+    needs: publish
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/release-sync.yml
+    with:
+      source-sha: ${{ inputs.source-sha }}
+      hotfix-prs: ${{ inputs.hotfix-prs }}
+    secrets:
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
 
   publish-extension:
     needs: publish
+    environment: release
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
+      actions: read
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -93,30 +171,15 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
-      # Package once, then publish to each marketplace independently. The Marketplace (vsce) is
-      # best-effort — a failed publish there must not skip Open VSX — and the .vsix is
-      # attached to the Release so it can be uploaded to the Marketplace by hand / sideloaded.
-      - name: Package extension
-        if: ${{ needs.publish.outputs.prerelease != 'true' }}
-        run: vp run ext:package
-      - name: Package preview extension
-        if: ${{ needs.publish.outputs.prerelease == 'true' }}
-        run: vp run ext:package:preview
-      - name: Verify bundled server in VSIX
+          run-install: |
+            args: [--ignore-scripts]
+      - name: Consume installed-host-verified VSIX
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          unzip -Z1 servers/vscode/cssdoc.vsix > "$RUNNER_TEMP/cssdoc-vsix-files.txt"
-          grep -Fx 'extension/dist/extension.cjs' "$RUNNER_TEMP/cssdoc-vsix-files.txt"
-          grep -Fx 'extension/dist/server.mjs' "$RUNNER_TEMP/cssdoc-vsix-files.txt"
-          if grep -Fx 'extension/dist/server.cjs' "$RUNNER_TEMP/cssdoc-vsix-files.txt"; then
-            echo "Unexpected CommonJS language server in VSIX" >&2
-            exit 1
-          fi
-      - name: Attach .vsix to the release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
-        with:
-          files: servers/vscode/cssdoc.vsix
-          prerelease: ${{ needs.publish.outputs.prerelease }}
-          make_latest: ${{ needs.publish.outputs.prerelease == 'true' && 'false' || 'true' }}
+          vp run artifacts:authorize
+          vp run artifacts:consume
+          cp .release-artifacts/verified/cssdoc.vsix servers/vscode/cssdoc.vsix
       - name: Publish to VS Code Marketplace (best-effort)
         id: vsce
         if: ${{ needs.publish.outputs.prerelease != 'true' }}
@@ -127,59 +190,27 @@ jobs:
         if: ${{ needs.publish.outputs.prerelease == 'true' }}
         continue-on-error: true
         run: vp exec -F cssdoc-vscode vsce publish --no-dependencies --pre-release --packagePath cssdoc.vsix --oidc
-      - name: Report Marketplace failure
-        if: ${{ always() && (steps.vsce.outcome == 'failure' || steps.vsce-preview.outcome == 'failure') }}
-        run: |
-          echo "::warning::VS Code Marketplace publish failed. The release includes a VSIX for manual publishing."
-          echo "### VS Code Marketplace publish failed" >> "$GITHUB_STEP_SUMMARY"
-          echo "Check the Marketplace publish step; the attached VSIX can be published manually." >> "$GITHUB_STEP_SUMMARY"
       - name: Publish to Open VSX
-        if: ${{ needs.publish.outputs.prerelease != 'true' }}
+        id: ovsx
+        continue-on-error: true
         run: vp exec -F cssdoc-vscode ovsx publish cssdoc.vsix --trusted-publishing
-
-  package-zed:
-    needs: publish
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
-        with:
-          cache: true
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          targets: wasm32-wasip2
-      - name: Test Zed extension
-        run: cargo test --locked --manifest-path servers/zed/Cargo.toml
-      - name: Build and package Zed extension
+      - name: Report Marketplace failure
+        if: ${{ always() && (steps.vsce.outcome == 'failure' || steps.vsce-preview.outcome == 'failure' || steps.ovsx.outcome == 'failure') }}
         run: |
-          version="$(node -p "require('./servers/language-server/package.json').version")"
-          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "Release tag $GITHUB_REF_NAME does not match language server version $version" >&2
-            exit 1
-          fi
-          vp run zed:package
-      - name: Attach Zed extension to the release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
-        with:
-          files: dist/cssdoc-zed-*.tar.gz
-          fail_on_unmatched_files: true
-          prerelease: ${{ needs.publish.outputs.prerelease }}
-          make_latest: ${{ needs.publish.outputs.prerelease == 'true' && 'false' || 'true' }}
+          echo "::error::An extension marketplace failed; exact VSIX bytes are attached for a verified retry."
+          echo "### Extension marketplace publication failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "Check the failed publisher. npm and docs publication are independent." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 
   update-zed-registry:
-    # Disabled unless the repository variable is explicitly set to true.
-    if: ${{ vars.ZED_REGISTRY_UPDATE_ENABLED == 'true' && !contains(github.ref_name, '-') }}
-    needs: package-zed
+    if: ${{ vars.ZED_REGISTRY_UPDATE_ENABLED == 'true' && needs.publish.outputs.prerelease != 'true' }}
+    needs: publish
+    environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    concurrency:
-      group: zed-registry-update
-      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -188,9 +219,18 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
+          run-install: |
+            args: [--ignore-scripts]
+      - name: Verify registry candidate without registry credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          vp run artifacts:authorize
+          vp run artifacts:consume
       - name: Create or update Zed registry pull request
+        env:
+          GH_TOKEN: ${{ secrets.ZED_REGISTRY_TOKEN }}
+          CSSDOC_RELEASE_TAG: v${{ needs.publish.outputs.version }}
         run: |
           gh auth setup-git
           bash scripts/update-zed-registry.sh
-        env:
-          GH_TOKEN: ${{ secrets.ZED_REGISTRY_TOKEN }}

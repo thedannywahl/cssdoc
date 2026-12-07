@@ -3,15 +3,26 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      routine-npm:
+        update-types: [minor, patch]
     ignore:
       - dependency-name: "@webref/css"
       - dependency-name: "@webref/elements"
+      - dependency-name: typescript
+      - dependency-name: "@types/vscode"
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      routine-actions:
+        update-types: [minor, patch]
   - package-ecosystem: cargo
     directory: /servers/zed
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      routine-cargo:
+        update-types: [minor, patch]

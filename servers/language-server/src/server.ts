@@ -36,7 +36,7 @@ import {
 import { SERVER_CAPABILITIES } from "./server/capabilities.ts";
 import { featureRefreshSupport, refreshClientFeatures } from "./server/feature-refresh.ts";
 import { registerFeatures } from "./server/features.ts";
-import { documentOverrides, fsPathOf } from "./server/paths.ts";
+import { documentOverrides, fsPathOf, workspacePaths } from "./server/paths.ts";
 import { ScopeBuilder, type ScopeGroup } from "./server/scopes.ts";
 import {
   canRefreshConfigScope,
@@ -110,6 +110,8 @@ class LanguageServer {
   private watchWorkspaceFolders = false;
 
   private supportsConfiguration = false;
+
+  private awaitingInitialConfiguration = false;
 
   private supportsConfigurationChanges = false;
 
@@ -242,8 +244,8 @@ class LanguageServer {
   }
 
   private discoverConfigDirectories(root: string, options: ClientSettings): string[] {
-    if (options.providerDiscovery === false) return [];
-    return discoverConfigDirectories(root, options.providerScanDepth ?? 3, (directory, error) => {
+    if (this.awaitingInitialConfiguration) return [];
+    return discoverConfigDirectories(root, options, (directory, error) => {
       this.connection.console.warn(`Cannot discover configs in ${directory}: ${String(error)}`);
     });
   }
@@ -552,10 +554,12 @@ class LanguageServer {
         this.clientSettings = parseClientSettings(values[0]);
         this.folderSettings.clear();
       }
-      this.scheduleRefresh(true, undefined, true);
     } catch (error) {
       this.connection.console.warn(`Cannot load cssdoc client settings: ${String(error)}`);
     }
+    if (generation !== this.configurationGeneration) return;
+    this.awaitingInitialConfiguration = false;
+    this.scheduleRefresh(true, undefined, true);
   };
 
   private registerInitialize(): void {
@@ -563,7 +567,9 @@ class LanguageServer {
       const options = parseInitializationOptions(params.initializationOptions, (message) =>
         this.connection.console.warn(message),
       );
-      this.initializeWorkspaceRoots(params.workspaceFolders, params.rootUri);
+      this.workspaceRoots = workspacePaths(params.workspaceFolders, params.rootUri, (message) =>
+        this.connection.console.warn(message),
+      );
       this.initialOptions = options;
       this.refreshSupport = featureRefreshSupport(params.capabilities);
       this.configureHover(
@@ -577,24 +583,13 @@ class LanguageServer {
         params.capabilities.workspace?.configuration,
         params.capabilities.workspace?.didChangeConfiguration?.dynamicRegistration,
       );
+      this.awaitingInitialConfiguration = this.supportsConfiguration;
       this.discover();
       this.configureHoverDetail(options);
       this.rebuild();
       return {
         capabilities: SERVER_CAPABILITIES,
       };
-    });
-  }
-
-  private initializeWorkspaceRoots(
-    workspaceFolders: ReadonlyArray<{ uri: string }> | null | undefined,
-    rootUri: string | null | undefined,
-  ): void {
-    const folders = workspaceFolders?.map((folder) => folder.uri) ?? (rootUri ? [rootUri] : []);
-    this.workspaceRoots = folders.flatMap((uri) => {
-      const path = fsPathOf(uri);
-      if (!path) this.connection.console.warn(`Cannot discover CSS in non-file workspace ${uri}`);
-      return path ? [path] : [];
     });
   }
 

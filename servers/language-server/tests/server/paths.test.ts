@@ -1,9 +1,24 @@
 import { fileURLToPath } from "node:url";
 
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { TextDocument } from "vscode-languageserver-textdocument";
 
-import { documentOverrides, fsPathOf } from "../../src/server/paths.ts";
+import { documentOverrides, fsPathOf, workspacePaths } from "../../src/server/paths.ts";
+
+test("resolves workspace folders and reports unsupported URIs", () => {
+  const uri = "file:///workspace";
+  const warn = vi.fn<(message: string) => void>();
+
+  expect(workspacePaths([{ uri }, { uri: "https://example.test/workspace" }], null, warn)).toEqual([
+    fileURLToPath(uri),
+  ]);
+  expect(warn).toHaveBeenCalledWith(
+    "Cannot discover CSS in non-file workspace https://example.test/workspace",
+  );
+  expect(workspacePaths(null, uri, warn)).toEqual([fileURLToPath(uri)]);
+  expect(workspacePaths(undefined, undefined, warn)).toEqual([]);
+  expect(workspacePaths([], uri, warn)).toEqual([]);
+});
 
 test("collects live file documents while ignoring non-file URIs", () => {
   const document = TextDocument.create("file:///workspace/card.css", "css", 1, ".card {}");

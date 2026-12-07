@@ -24,6 +24,41 @@ with its source list. The docs playground uses the same files, and stable releas
 `vp install` configures the Git hooks. The commit-msg hook checks commit messages with the same
 commitlint policy as CI; run `vp config --hooks --no-agent` to reinstall the hook dispatcher.
 
+### Recording release impact
+
+Keep writing Conventional Commits. Add a Changeset with `vp run changeset` when a change affects
+consumers: shipped behavior, runtime dependencies, schemas, or package contents. Select the affected
+public packages and describe the change and any migration action. Changesets keeps the public npm
+packages on one fixed version; private tooling and the separately versioned VS Code extension aren't
+part of that group.
+
+Docs, tests, and development-only tooling don't need a Changeset. Check pending releases with
+`vp run changeset:status --since <base-ref>` using the PR's actual base. Don't run Changesets
+versioning or publishing while making ordinary development commits. Local release preparation
+doesn't commit, tag, push, or publish. Live automation requires the protected-branch setup in
+[Releasing](RELEASING.md#protected-branch-automation).
+
+`vp run changeset:check --base <base-ref>` checks committed changes against their merge base.
+New nonempty notes must name each affected public package; an unrelated or preexisting note doesn't
+cover new work. The gate includes transitive runtime lockfile changes and packed build inputs, but
+ignores development-only dependency churn. Promotions compare against their release branch and carry
+the development Changesets with them. Generated version and reconciliation PRs require the configured
+release actor, same-repository identity, source/run/attempt-bound artifacts, and exact prepared
+output. A PR title or branch name alone never grants an exemption.
+
+### Dependency maintenance
+
+Dependabot checks npm, GitHub Actions, and Cargo monthly, grouping routine patch/minor updates.
+Major updates remain separate, and dependency PRs still require checks and review of their impact;
+there's no blanket auto-merge. Security alerts and eligible security updates aren't disabled by the
+monthly schedule.
+
+Don't accept direct TypeScript bumps. The workspace TypeScript version follows Vite+, and the docs
+version must remain supported by VitePress. Upgrade those deliberately with their toolchains.
+`@types/vscode` follows the extension's minimum VS Code engine; upgrade them together. The separate
+`vscode-types-latest` compatibility-check alias can advance independently. Webref updates retain
+their dedicated sync and release policy described in [Releasing](RELEASING.md#day-to-day).
+
 ### Adding a lint rule
 
 Work in this order:

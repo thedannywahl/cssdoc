@@ -158,47 +158,73 @@ function assertFirstUpdate(dir, gitExecutable, fork, invoke, env) {
 function runOlderRelease(source, gitExecutable, invoke, release, env) {
   run(source, gitExecutable, ["checkout", release, "--", "servers"]);
   env.GITHUB_REF_NAME = "v1.1.0";
+  if (env.CSSDOC_RELEASE_TAG) env.CSSDOC_RELEASE_TAG = "v1.1.0";
   env.GITHUB_SHA = release;
   return invoke();
 }
 
-test("opens and updates registry PRs, and rejects an older release", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-zed-registry-"));
-  temporary.push(dir);
-  const source = createSource(dir);
-  const initial = setVersion(source, "1.0.0");
-  const upstream = createUpstream(dir, initial);
-  const fork = join(dir, "fork.git");
-  run(dir, git, ["clone", "--bare", upstream, fork]);
-  const release = setVersion(source, "1.1.0");
-  run(source, git, ["remote", "add", "origin", source]);
+function assertSourceMismatch(invoke, env, initial, release) {
+  env.GITHUB_SHA = initial;
+  const mismatched = invoke();
 
-  const bin = join(dir, "bin");
-  createCommandStubs(bin);
-  const env = {
-    ...process.env,
-    PATH: `${bin}:${process.env.PATH}`,
-    REAL_GIT: git,
-    TEST_UPSTREAM: upstream,
-    TEST_FORK: fork,
-    TEST_LOG: join(dir, "gh.log"),
-    TEST_PR: join(dir, "pr"),
-    GH_TOKEN: "test",
-    GITHUB_REF_NAME: "v1.1.0",
-    GITHUB_SHA: release,
-  };
-  const invoke = () =>
-    spawnSync("bash", ["scripts/update-zed-registry.sh"], { cwd: source, env, encoding: "utf8" });
+  expect(mismatched.status).not.toBe(0);
+  expect(mismatched.stderr).toContain("tag must point to the verified release source");
 
-  expect(assertFirstUpdate(dir, git, fork, invoke, env)).toContain('version = "1.1.0"');
+  env.GITHUB_SHA = release;
+}
 
-  const next = setVersion(source, "1.2.0");
-  env.GITHUB_REF_NAME = "v1.2.0";
-  env.GITHUB_SHA = next;
-  const newer = invoke();
-  if (newer.status !== 0) throw new Error(newer.stderr);
-  const older = runOlderRelease(source, git, invoke, release, env);
+test.each(["tag", "branch"])(
+  "opens and updates registry PRs from a %s, and rejects an older release",
+  (mode) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-zed-registry-"));
+    temporary.push(dir);
+    const source = createSource(dir);
+    const initial = setVersion(source, "1.0.0");
+    const upstream = createUpstream(dir, initial);
+    const fork = join(dir, "fork.git");
+    run(dir, git, ["clone", "--bare", upstream, fork]);
+    if (mode === "branch") run(source, git, ["checkout", "-b", "release/1.1"]);
+    const release = setVersion(source, "1.1.0");
+    if (mode === "branch") run(source, git, ["tag", "v1.1.0", release]);
+    run(source, git, ["remote", "add", "origin", source]);
 
-  expect(older.status).not.toBe(0);
-  expect(older.stderr).toContain("newer or unrelated commit");
-}, 30_000);
+    const bin = join(dir, "bin");
+    createCommandStubs(bin);
+    const env = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      REAL_GIT: git,
+      TEST_UPSTREAM: upstream,
+      TEST_FORK: fork,
+      TEST_LOG: join(dir, "gh.log"),
+      TEST_PR: join(dir, "pr"),
+      GH_TOKEN: "test",
+      GITHUB_REF_NAME: "v1.1.0",
+      GITHUB_SHA: release,
+    };
+    const invoke = () =>
+      spawnSync("bash", ["scripts/update-zed-registry.sh"], { cwd: source, env, encoding: "utf8" });
+    if (mode === "branch") {
+      env.GITHUB_REF_NAME = "release/1.1";
+      env.CSSDOC_RELEASE_TAG = "v1.1.0";
+    }
+
+    expect(assertFirstUpdate(dir, git, fork, invoke, env)).toContain('version = "1.1.0"');
+
+    if (mode === "branch") assertSourceMismatch(invoke, env, initial, release);
+
+    if (mode === "branch") run(source, git, ["checkout", "-b", "release/1.2"]);
+    const next = setVersion(source, "1.2.0");
+    if (mode === "branch") run(source, git, ["tag", "v1.2.0", next]);
+    env.GITHUB_REF_NAME = "v1.2.0";
+    if (mode === "branch") env.CSSDOC_RELEASE_TAG = "v1.2.0";
+    env.GITHUB_SHA = next;
+    const newer = invoke();
+    if (newer.status !== 0) throw new Error(newer.stderr);
+    const older = runOlderRelease(source, git, invoke, release, env);
+
+    expect(older.status).not.toBe(0);
+    expect(older.stderr).toContain("newer or unrelated commit");
+  },
+  30_000,
+);

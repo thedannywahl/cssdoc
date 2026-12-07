@@ -4,7 +4,7 @@
  * @module
  */
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix, relative, sep } from "node:path";
 
 import { HOVER_SECTION_KEYS, type HoverSectionOrder } from "@cssdoc/providers";
 
@@ -25,6 +25,8 @@ export interface ClientSettings {
   providerDiscovery?: boolean;
   /** Maximum directory depth for configuration discovery. */
   providerScanDepth?: number;
+  /** Workspace-relative directory patterns excluded from automatic configuration discovery. */
+  providerScanExclude?: string[];
   /** Whether to expand provider path globs. */
   providerGlobs?: boolean;
   /** How to handle repeated provider paths. */
@@ -118,6 +120,9 @@ function editorSettings(value: unknown, settings: ClientSettings): void {
   editorBooleanSettings(value, settings);
   const depth = editorScanDepth(value);
   if (depth !== undefined) settings.providerScanDepth = depth;
+  if ("providerScanExclude" in value) {
+    settings.providerScanExclude = strings(value.providerScanExclude, "editor.providerScanExclude");
+  }
   if ("circularReferenceMode" in value) {
     settings.circularReferenceMode = circularReferenceMode(value.circularReferenceMode);
   }
@@ -225,6 +230,7 @@ export function parseInitializationOptions(
     editor: initializationFields(options, {
       providerDiscovery: "providerDiscovery",
       providerScanDepth: "providerScanDepth",
+      providerScanExclude: "providerScanExclude",
       providerGlobs: "providerGlobs",
       circularReferenceMode: "circularReferenceMode",
     }),
@@ -239,28 +245,35 @@ export function parseInitializationOptions(
  * Find configuration directories up to a workspace-relative depth.
  *
  * @param root - The absolute workspace folder path.
- * @param depth - Maximum directory depth below the root.
+ * @param settings - Discovery settings for this workspace.
  * @param onError - Reports an unreadable directory and continues with the remaining directories.
  * @returns Sorted, unique directories containing a cssdoc configuration.
  */
 export function discoverConfigDirectories(
   root: string,
-  depth: number,
+  settings: ClientSettings,
   onError?: (directory: string, error: unknown) => void,
 ): string[] {
+  if (settings.providerDiscovery === false) return [];
+  const { providerScanDepth: depth = 3, providerScanExclude: exclude = [] } = settings;
   const found = new Set<string>();
   const pending = [{ dir: root, level: 0 }];
   const excluded = new Set(["node_modules", "dist", "build", "coverage", "out", "target"]);
   const scanDirectory = (dir: string, level: number): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (entry.name === "cssdoc.json" || entry.name === "cssdoc.jsonc") found.add(dir);
+      const path = join(dir, entry.name);
+      const relativePath = relative(root, path).split(sep).join("/");
       if (
         level < depth &&
         entry.isDirectory() &&
         !entry.name.startsWith(".") &&
-        !excluded.has(entry.name)
+        !excluded.has(entry.name) &&
+        !exclude.some((pattern) =>
+          posix.matchesGlob(relativePath, pattern.startsWith("./") ? pattern.slice(2) : pattern),
+        )
       ) {
-        pending.push({ dir: join(dir, entry.name), level: level + 1 });
+        pending.push({ dir: path, level: level + 1 });
       }
     }
   };

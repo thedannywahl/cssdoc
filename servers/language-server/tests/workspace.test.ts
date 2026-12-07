@@ -41,6 +41,12 @@ test("client configuration maps hover settings and rejects malformed values", ()
   expect(() => parseClientSettings({ editor: { providerScanDepth: -1 } })).toThrow(
     "cssdoc.editor.providerScanDepth",
   );
+  expect(parseClientSettings({ editor: { providerScanExclude: ["fixtures/*"] } })).toEqual({
+    providerScanExclude: ["fixtures/*"],
+  });
+  expect(() => parseClientSettings({ editor: { providerScanExclude: [1] } })).toThrow(
+    "cssdoc.editor.providerScanExclude",
+  );
 });
 
 test("initialization validates settings", () => {
@@ -61,6 +67,9 @@ test("initialization validates settings", () => {
   expect(() => parseInitializationOptions({ providerScanDepth: -1 })).toThrow(
     "cssdoc.editor.providerScanDepth",
   );
+  expect(parseInitializationOptions({ providerScanExclude: ["fixtures/migration"] })).toEqual({
+    providerScanExclude: ["fixtures/migration"],
+  });
   expect(parseInitializationOptions({ hoverPresentation: "vscode" })).toEqual({
     hoverPresentation: "vscode",
   });
@@ -110,10 +119,16 @@ test("configuration discovery respects depth and skips dependency directories", 
       writeFileSync(join(dir, "cssdoc.json"), "{}");
     }
 
-    expect(discoverConfigDirectories(root, 1)).toEqual([root, join(root, "nested")].toSorted());
-    expect(discoverConfigDirectories(root, 3)).toEqual(
+    expect(discoverConfigDirectories(root, { providerScanDepth: 1 })).toEqual(
+      [root, join(root, "nested")].toSorted(),
+    );
+    expect(discoverConfigDirectories(root, { providerScanDepth: 3 })).toEqual(
       [root, join(root, "nested"), join(root, "nested", "deep")].toSorted(),
     );
+    expect(discoverConfigDirectories(root, { providerScanExclude: ["./nested/de*"] })).toEqual(
+      [root, join(root, "nested")].toSorted(),
+    );
+    expect(discoverConfigDirectories(root, { providerScanExclude: ["nested"] })).toEqual([root]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -125,9 +140,9 @@ test("configuration discovery reports unreadable directories instead of failing 
     const missing = join(root, "missing");
     const onError = vi.fn<(directory: string, error: unknown) => void>();
 
-    expect(discoverConfigDirectories(missing, 3, onError)).toEqual([]);
+    expect(discoverConfigDirectories(missing, {}, onError)).toEqual([]);
     expect(onError).toHaveBeenCalledWith(missing, expect.any(Error));
-    expect(() => discoverConfigDirectories(missing, 3)).toThrow(/ENOENT/u);
+    expect(() => discoverConfigDirectories(missing, {})).toThrow(/ENOENT/u);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

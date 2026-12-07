@@ -3,7 +3,8 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,6 +28,13 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
+      - name: Restore and retain Vite task outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: vite-tasks-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '**/vite.config.ts', 'vite.*.ts', '**/tsconfig*.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vite-tasks-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '**/vite.config.ts', 'vite.*.ts', '**/tsconfig*.json') }}-
       - name: Verify Fallow native installation and discovery
         run: |
           mkdir -p .fallow-reports
@@ -72,9 +80,47 @@ jobs:
           path: .coverage-reports/
           include-hidden-files: true
           if-no-files-found: warn
-      - run: vp run check:publish # publint + ATTW
+      - name: Pack npm candidates once
+        run: node scripts/release/npm-candidates.mts
+      - run: vp run check:publish # strict publint + ATTW on the verified archives
       - name: Smoke-test installed candidate packages
-        run: vp run smoke:consumer
+        run: vp run smoke:consumer:prepacked
+      - name: Read candidate release channel
+        id: candidate
+        run: node scripts/publish-release.mts --metadata >> "$GITHUB_OUTPUT"
+      - name: Package stable VSIX candidate
+        if: steps.candidate.outputs.prerelease != 'true'
+        run: vp run ext:package
+      - name: Package preview VSIX candidate
+        if: steps.candidate.outputs.prerelease == 'true'
+        run: vp run ext:package:preview
+      - name: Install browser for search checks
+        run: cd docs && vp exec playwright install --with-deps chromium
+      - name: Verify installed VSIX candidate
+        run: dbus-run-session -- xvfb-run -a vp run ext:test:vsix
+      - name: Build deployable documentation
+        run: vp run docs:build
+      - name: Verify versioned search
+        run: vp run @cssdoc/docs#test:search
+      - name: Pack verified documentation without rebuilding
+        run: vp run artifacts:docs
+      - name: Retain verified editor and documentation candidates
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: editor-docs-candidates-${{ github.run_attempt }}
+          path: |
+            servers/vscode/cssdoc.vsix
+            .release-artifacts/vsix-*.json
+            .release-artifacts/docs-candidate/docs.tar.gz
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Retain verified npm candidates
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: npm-candidates-${{ github.run_attempt }}
+          path: .release-artifacts/npm/
+          include-hidden-files: true
+          if-no-files-found: error
       - name: Upload consumer smoke reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -83,6 +129,57 @@ jobs:
           path: .consumer-smoke-reports/
           include-hidden-files: true
           if-no-files-found: warn
+
+  zed-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          cache: true
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: wasm32-wasip2
+          components: llvm-tools
+      - name: Test Zed extension
+        run: cargo test --locked --manifest-path servers/zed/Cargo.toml
+      - name: Package Zed candidate
+        run: vp run zed:package
+      - name: Retain verified Zed candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: zed-candidates-${{ github.run_attempt }}
+          path: dist/cssdoc-zed-*.tar.gz
+          if-no-files-found: error
+
+  release-assets:
+    needs: [verify, zed-candidate]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          cache: true
+      - name: Seal exact verified assets from this run attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: vp run artifacts:seal
+      - name: Retain sealed release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-assets-${{ github.run_attempt }}
+          path: .release-artifacts/release/
+          if-no-files-found: error
 
   windows-migration:
     runs-on: windows-latest
@@ -94,6 +191,13 @@ jobs:
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
           cache: true
+      - name: Restore and retain Windows Vite task outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: vite-tasks-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '**/vite.config.ts', 'vite.*.ts', '**/tsconfig*.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vite-tasks-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '**/vite.config.ts', 'vite.*.ts', '**/tsconfig*.json') }}-
       - run: vp run build
       - name: Test configuration, migration, and CLI
         run: vp test packages/config/tests packages/cli/tests
@@ -125,3 +229,22 @@ jobs:
           else
             vp exec commitlint --from "$PR_BASE" --to "$PR_HEAD"
           fi
+
+  ci-gate:
+    needs: [verify, zed-candidate, release-assets, windows-migration, commitlint]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Reject failed, cancelled, or unexpectedly skipped validation
+        if: >-
+          needs.verify.result != 'success' ||
+          needs.zed-candidate.result != 'success' ||
+          (github.event_name != 'pull_request' && needs.release-assets.result != 'success') ||
+          needs.windows-migration.result != 'success' ||
+          (github.event_name == 'pull_request' && needs.commitlint.result != 'success')
+        run: |
+          echo "Required validation did not succeed." >&2
+          exit 1
+      - name: Confirm aggregate gate
+        run: echo "Required validation completed."

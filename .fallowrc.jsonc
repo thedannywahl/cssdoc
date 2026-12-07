@@ -139,7 +139,6 @@
     "scripts/sync-zed-version.mts",
     "scripts/sync-docs-version.mts",
     "scripts/publish-release.mts",
-    "scripts/release-changelog.mts",
     "scripts/update-zed-registry.mts",
     "scripts/check-package-types.mts",
     "scripts/smoke-consumer.mts",

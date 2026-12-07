@@ -23,6 +23,8 @@ const config: UserConfig = mergeConfig(
     },
     // Vitest replaces (not merges) `exclude`, so keep its defaults and add the worktree copies.
     test: {
+      // Toolchain subprocess probes also run under coverage on shared runners.
+      testTimeout: 20_000,
       css: true,
       server: { deps: { inline: ["vitepress-plugin-banner"] } },
       // Match the root runner to `vp run test`, including docs tests outside package test directories.
@@ -73,7 +75,7 @@ const config: UserConfig = mergeConfig(
       },
     },
     // Generated files whose exact bytes are owned elsewhere, so oxfmt must not touch them:
-    //   - CHANGELOG.md — changelogen at release time (see scripts/release-changelog.mts); its markdown
+    //   - CHANGELOG.md — Changesets at release time; its markdown
     //     (e.g. `⚠️  ` after a breaking-change entry) doesn't match oxfmt and would fail the release Gate.
     //   - **/cssdoc.schema.json — the JSON Schema mirrors written by scripts/sync-schema.mts from the
     //     `cssDocSchema` source of truth; oxfmt would collapse arrays and break the byte-exact drift check.
@@ -307,13 +309,68 @@ const config: UserConfig = mergeConfig(
         },
         "check:publish": {
           cache: false,
-          command: "vp run -r publint && vp run --no-cache -r attw",
+          command: "node scripts/release/check-npm-candidates.mts",
         },
         "smoke:consumer": { cache: false, command: "node scripts/smoke-consumer.mts" },
+        "artifacts:npm": { cache: false, command: "node scripts/release/npm-candidates.mts" },
+        "artifacts:docs": { cache: false, command: "node scripts/release/docs-candidate.mts" },
+        "artifacts:seal": { cache: false, command: "node scripts/release/seal-release-assets.mts" },
+        "artifacts:consume": {
+          cache: false,
+          command: "node scripts/release/consume-release-assets.mts",
+        },
+        "artifacts:authorize": { cache: false, command: "node scripts/release/ci-provenance.mts" },
+        "artifacts:check-tag": {
+          cache: false,
+          command: "node scripts/release/check-release-tag.mts",
+        },
+        "release:dispatch-plan": {
+          cache: false,
+          command: "node scripts/release/dispatch-plan.mts",
+        },
+        "release:check-version-pr": {
+          cache: false,
+          command: "node scripts/release/check-version-pr.mts",
+        },
+        "release:check-sync-pr": {
+          cache: false,
+          command: "node scripts/release/check-sync-pr.mts",
+        },
+        "release:check-previous": {
+          cache: false,
+          command: "node scripts/release/check-previous-release.mjs",
+        },
+        "release:version-candidate": {
+          cache: false,
+          command: "node scripts/release/version-candidate.mjs",
+        },
+        "release:write-version-pr": {
+          cache: false,
+          command: "node scripts/release/write-version-pr.mjs",
+        },
+        "release:sync-authorize": {
+          cache: false,
+          command: "node scripts/release/sync-authorization.mts authorize",
+        },
+        "release:sync-prepare": {
+          cache: false,
+          command: "node scripts/release/sync-authorization.mts prepare",
+        },
+        "release:write-sync-pr": {
+          cache: false,
+          command: "node scripts/release/write-reconciliation-pr.mjs",
+        },
+        "smoke:consumer:prepacked": {
+          cache: false,
+          command: "node scripts/smoke-consumer.mts --prepacked",
+        },
+        changeset: { cache: false, command: "changeset" },
+        "changeset:status": { cache: false, command: "changeset status" },
+        "changeset:check": { cache: false, command: "node scripts/check-changesets.mts" },
         ready: {
           cache: false,
           command:
-            "vp run build && vp run check && vp run test && vp run fallow:health:measured && vp run check:publish && vp run docs:build",
+            "vp run build && vp run check && vp run fallow:health:measured && vp run artifacts:npm && vp run check:publish && vp run smoke:consumer:prepacked && vp run docs:build",
         },
         "docs:dev": { cache: false, command: "vp run @cssdoc/docs#docs:dev" },
         "docs:lint": { cache: false, command: "vp run @cssdoc/docs#lint:markdown" },
@@ -326,8 +383,7 @@ const config: UserConfig = mergeConfig(
         "docs:preview": { cache: false, command: "vp run @cssdoc/docs#docs:preview" },
         release: {
           cache: false,
-          command:
-            'vp run ready && bumpp -r --all --print-commits --execute "node scripts/release-changelog.mts" --commit "chore(release): v%s" --tag "v%s" --no-push && git push --follow-tags',
+          command: "node scripts/release/prepare-release.mts",
         },
         publish: {
           cache: false,
@@ -335,6 +391,7 @@ const config: UserConfig = mergeConfig(
         },
         "publish:dry": { cache: false, command: "node scripts/publish-release.mts --dry-run" },
         "ext:package": { cache: false, command: "vp run --filter cssdoc-vscode package" },
+        "ext:test:vsix": { cache: false, command: "vp run --filter cssdoc-vscode test:vsix" },
         "ext:package:preview": {
           cache: false,
           command: "vp run --filter cssdoc-vscode package:preview",

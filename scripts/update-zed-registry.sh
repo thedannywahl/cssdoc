@@ -2,19 +2,28 @@
 set -euo pipefail
 
 : "${GH_TOKEN:?Set GH_TOKEN to a token with access to the Zed registry fork and pull requests}"
-: "${GITHUB_REF_NAME:?Expected a release tag}"
 : "${GITHUB_SHA:?Expected a release commit}"
+release_tag="${CSSDOC_RELEASE_TAG:-${GITHUB_REF_NAME:?Expected a release tag}}"
 
 root="$(git rev-parse --show-toplevel)"
 version="$(node -p "require('./servers/language-server/package.json').version")"
-if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
-  echo "Release tag $GITHUB_REF_NAME does not match language server version $version" >&2
+if [[ "$release_tag" != "v$version" ]]; then
+  echo "Release tag $release_tag does not match language server version $version" >&2
   exit 1
 fi
 node scripts/sync-zed-version.mts --check
-git fetch origin main
-if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-  echo "Release commit must be reachable from the main branch before submitting to Zed" >&2
+source_branch="main"
+if [[ -n "${CSSDOC_RELEASE_TAG:-}" ]]; then
+  IFS=. read -r major minor _ <<< "$version"
+  source_branch="release/$major.$minor"
+  if [[ "$(git rev-parse --verify "$release_tag^{commit}")" != "$GITHUB_SHA" ]]; then
+    echo "Release tag must point to the verified release source" >&2
+    exit 1
+  fi
+fi
+git fetch origin "$source_branch"
+if ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/$source_branch"; then
+  echo "Release commit must be reachable from $source_branch before submitting to Zed" >&2
   exit 1
 fi
 
