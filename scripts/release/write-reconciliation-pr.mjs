@@ -2,6 +2,7 @@ import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { env } from "node:process";
 
+import { generatedReleaseBranch, releaseBranchFromRef, ReleaseBranch } from "../release-branch.mts";
 import { api, assertBranchProtection, createGeneratedPr } from "./github-pr.mjs";
 import { applyCandidate } from "./version-candidate.mjs";
 
@@ -30,6 +31,7 @@ function readSyncCandidate(directory, main, release, tree, hash) {
 
 export function writeReconciliationPr(root, input) {
   const { repository, actor, main, release, runId, attempt, tree, hash, directory } = input;
+  const releaseBranch = ReleaseBranch.assert(input.branch);
   if (
     repository !== "thedannywahl/cssdoc" ||
     !actor ||
@@ -44,7 +46,7 @@ export function writeReconciliationPr(root, input) {
   assertBranchProtection(repository, "main");
   for (const [branch, sha] of [
     ["main", main],
-    ["release/1.0", release],
+    [releaseBranch, release],
   ]) {
     if (api(`repos/${repository}/git/ref/heads/${branch}`).object.sha !== sha) {
       throw new Error(`${branch} advanced; prepare reconciliation again.`);
@@ -52,7 +54,7 @@ export function writeReconciliationPr(root, input) {
   }
   const patch = readSyncCandidate(directory, main, release, tree, hash);
   applyCandidate(root, { source: main, tree, patchSha256: hash }, patch, main, tree, hash);
-  const branch = `reconcile/release-1.0-${runId}-${attempt}`;
+  const branch = generatedReleaseBranch(releaseBranch, "reconcile", runId, attempt);
   return createGeneratedPr(root, {
     repository,
     actor,
@@ -67,6 +69,7 @@ export function writeReconciliationPr(root, input) {
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   writeReconciliationPr(join(process.cwd(), "main-work"), {
     repository: env.GITHUB_REPOSITORY,
+    branch: releaseBranchFromRef(env.GITHUB_REF),
     actor: env.RELEASE_ACTOR,
     main: env.SYNC_MAIN,
     release: env.RELEASE_SOURCE,

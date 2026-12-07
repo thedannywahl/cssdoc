@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
+import { assertReleaseBranchVersion, ReleaseBranch } from "../release-branch.mts";
 import { artifactBufferLimit, assertArtifactZip, downloadCiArtifact } from "./ci-artifact.mts";
 import { assertSuccessfulCandidateCI, CiProvenance } from "./ci-provenance.mts";
 import { readReleaseAssets, ReleaseAssets, releaseAssetFiles } from "./release-assets.mts";
@@ -19,7 +20,7 @@ export function downloadVerifiedReleaseAssets(
   assertSuccessfulCandidateCI(
     context,
     sourceSha,
-    purpose === "docs" && context.branch === "main" ? "main" : "release/1.0",
+    purpose === "docs" ? context.branch : ReleaseBranch.assert(context.branch),
   );
   const temporary = mkdtempDisposableSync(join(tmpdir(), "cssdoc-release-assets-"));
   try {
@@ -30,6 +31,9 @@ export function downloadVerifiedReleaseAssets(
     const manifest = ReleaseAssets.assert(JSON.parse(pointer.toString("utf8")));
     if (manifest.sourceSha !== sourceSha || !isDeepStrictEqual(manifest.ci, context)) {
       throw new Error("Sealed assets lack matching authorized CI identity.");
+    }
+    if (context.branch !== "main") {
+      assertReleaseBranchVersion(context.branch, manifest.version);
     }
     const files = [
       ...releaseAssetFiles(manifest).map(({ filename }) => filename),

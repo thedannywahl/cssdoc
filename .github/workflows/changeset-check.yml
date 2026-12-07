@@ -2,7 +2,7 @@ name: Changeset check
 
 on:
   pull_request_target:
-    branches: [main, release/1.0]
+    branches: [main, "release/*"]
 
 permissions:
   contents: read
@@ -28,16 +28,16 @@ jobs:
         with:
           cache: true
       - name: Verify ordinary release notes against the actual PR base
-        if: "!startsWith(github.event.pull_request.head.ref, 'changeset-release/release-1.0-') && !startsWith(github.event.pull_request.head.ref, 'reconcile/release-1.0-')"
+        if: "!startsWith(github.event.pull_request.head.ref, 'changeset-release/release-') && !startsWith(github.event.pull_request.head.ref, 'reconcile/release-')"
         run: vp run release:check-version-pr --ordinary
       - name: Authenticate generated release output
-        if: startsWith(github.event.pull_request.head.ref, 'changeset-release/release-1.0-')
+        if: startsWith(github.event.pull_request.head.ref, 'changeset-release/release-')
         env:
           RELEASE_ACTOR: ${{ vars.RELEASE_ACTOR }}
           GH_TOKEN: ${{ github.token }}
         run: vp run release:check-version-pr --version
       - name: Authenticate generated reconciliation output
-        if: startsWith(github.event.pull_request.head.ref, 'reconcile/release-1.0-')
+        if: startsWith(github.event.pull_request.head.ref, 'reconcile/release-')
         env:
           RELEASE_ACTOR: ${{ vars.RELEASE_ACTOR }}
           GH_TOKEN: ${{ github.token }}

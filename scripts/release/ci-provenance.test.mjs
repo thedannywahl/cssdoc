@@ -73,7 +73,7 @@ test("requires a current real branch before dispatching or deploying candidate o
   expect(() => assertCandidateBranchHead(context, sourceSha)).not.toThrow();
   expect(() => assertCandidateBranchHead(context, "b".repeat(40))).toThrow("branch advanced");
   expect(() => assertCandidateBranchHead({ ...context, branch: "feature" }, sourceSha)).toThrow(
-    "Unsupported",
+    "release/<major>.<minor>",
   );
 
   vi.mocked(execFileSync).mockReturnValue(
@@ -160,11 +160,23 @@ test.each(
 
 test("rejects fork/PR/local provenance before requesting server evidence", () => {
   expect(() => assertSuccessfulCandidateCI({ ...context, branch: "main" }, sourceSha)).toThrow(
-    "release/1.0",
+    "release/<major>.<minor>",
   );
   expect(() =>
     assertSuccessfulCandidateCI({ ...context, event: "pull_request" }, sourceSha),
   ).toThrow("release/1.0");
   expect(() => assertSuccessfulCandidateCI(undefined, sourceSha)).toThrow("must be an object");
   expect(execFileSync).not.toHaveBeenCalled();
+});
+
+test("authorizes a different canonical line without accepting evidence from another branch", () => {
+  const future = { ...context, branch: "release/2.3" };
+  vi.mocked(execFileSync).mockImplementation((_command, args) =>
+    JSON.stringify(args[1].includes("/jobs?") ? jobs : { ...run, head_branch: future.branch }),
+  );
+
+  expect(() => assertSuccessfulCandidateCI(future, sourceSha)).not.toThrow();
+  expect(() => assertSuccessfulCandidateCI(future, sourceSha, "release/2.4")).toThrow(
+    "release/2.4 branch-produced",
+  );
 });

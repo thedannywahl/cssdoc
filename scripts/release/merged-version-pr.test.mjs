@@ -81,7 +81,7 @@ test("checks original prepared output on disposable checkouts and leaves the con
     expect(event.pull_request.base.sha).toBe(base);
     expect(actor).toBe("release-bot");
   });
-  checkMergedVersionPr(root, source, "release-bot");
+  checkMergedVersionPr(root, source, "release-bot", "release/1.0");
 
   expect(checkVersionPr).toHaveBeenCalledOnce();
   expect(readFileSync(join(root, ".git/index"))).toEqual(index);
@@ -92,20 +92,26 @@ test("checks original prepared output on disposable checkouts and leaves the con
 test("rejects missing identity, ambiguous association, and fork/actor substitution before proof", async () => {
   const { root, source, pr, pages } = await fixture();
 
-  expect(() => checkMergedVersionPr(root, source, undefined)).toThrow("RELEASE_ACTOR");
+  expect(() => checkMergedVersionPr(root, source, undefined, "release/1.0")).toThrow(
+    "RELEASE_ACTOR",
+  );
 
   pages[0].push(pr);
 
-  expect(() => checkMergedVersionPr(root, source, "release-bot")).toThrow("exactly one");
+  expect(() => checkMergedVersionPr(root, source, "release-bot", "release/1.0")).toThrow(
+    "exactly one",
+  );
 
   pages[0].pop();
   pr.head.repo.full_name = "fork/cssdoc";
 
-  expect(() => checkMergedVersionPr(root, source, "release-bot")).toThrow("same-repository");
+  expect(() => checkMergedVersionPr(root, source, "release-bot", "release/1.0")).toThrow(
+    "same-repository",
+  );
 
   pr.head.repo.full_name = "thedannywahl/cssdoc";
 
-  expect(() => checkMergedVersionPr(root, source, "other")).toThrow("authenticated");
+  expect(() => checkMergedVersionPr(root, source, "other", "release/1.0")).toThrow("authenticated");
   expect(checkVersionPr).not.toHaveBeenCalled();
 });
 
@@ -113,14 +119,14 @@ test("rejects merge-tree substitution and preserves errors from authenticated ou
   const { root, source, base, head, pr } = await fixture();
   pr.head.sha = base;
 
-  expect(() => checkMergedVersionPr(root, source, "release-bot")).toThrow("differs");
+  expect(() => checkMergedVersionPr(root, source, "release-bot", "release/1.0")).toThrow("differs");
 
   pr.head.sha = head;
   vi.mocked(checkVersionPr).mockImplementation(() => {
     throw new Error("Invalid preparation digest");
   });
 
-  expect(() => checkMergedVersionPr(root, source, "release-bot")).toThrow(
+  expect(() => checkMergedVersionPr(root, source, "release-bot", "release/1.0")).toThrow(
     "Invalid preparation digest",
   );
   expect(existsSync(checkVersionPr.mock.calls[0][0])).toBe(false);
@@ -133,13 +139,26 @@ test("rejects a two-parent integration instead of treating it as a validated squ
   const merge = git("rev-parse", "HEAD");
   pr.merge_commit_sha = merge;
 
-  expect(() => checkMergedVersionPr(root, merge, "release-bot")).toThrow("single-parent");
+  expect(() => checkMergedVersionPr(root, merge, "release-bot", "release/1.0")).toThrow(
+    "single-parent",
+  );
   expect(checkVersionPr).not.toHaveBeenCalled();
 });
 
 test("rejects a PR ref that changes between API authorization and fetch", async () => {
   const { root, source } = await fixture(true);
 
-  expect(() => checkMergedVersionPr(root, source, "release-bot")).toThrow("head changed");
+  expect(() => checkMergedVersionPr(root, source, "release-bot", "release/1.0")).toThrow(
+    "head changed",
+  );
+});
+
+test("rejects a merged PR from another stabilization line before authenticating output", async () => {
+  const { root, source } = await fixture();
+
+  expect(() => checkMergedVersionPr(root, source, "release-bot", "release/1.1")).toThrow(
+    "same-repository version PR",
+  );
+  expect(checkVersionPr).not.toHaveBeenCalled();
   expect(checkVersionPr).not.toHaveBeenCalled();
 });

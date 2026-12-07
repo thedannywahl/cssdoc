@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { candidateCheckout, packFixtureArchive } from "./candidate-checkout.mjs";
 
 /** Produce real opaque editor/docs archives independently of the download implementation. */
-function auxiliaryPayloads(root, execute, output) {
+function auxiliaryPayloads(root, execute, output, version) {
   const docs = join(output, "docs.tar.gz");
   const staging = join(root, ".release-artifacts/docs-staging");
   mkdirSync(staging);
@@ -21,7 +21,7 @@ function auxiliaryPayloads(root, execute, output) {
   })) {
     writeFileSync(join(zedStaging, name), bytes);
   }
-  const zed = join(output, "cssdoc-zed-1.0.0.tar.gz");
+  const zed = join(output, `cssdoc-zed-${version}.tar.gz`);
   execute("tar", [
     "-czf",
     zed,
@@ -36,23 +36,26 @@ function auxiliaryPayloads(root, execute, output) {
   writeFileSync(join(output, "release-notes.md"), "- Authored release.\n");
   return [
     { kind: "vsix", filename: "cssdoc.vsix" },
-    { kind: "zed", filename: "cssdoc-zed-1.0.0.tar.gz" },
+    { kind: "zed", filename: `cssdoc-zed-${version}.tar.gz` },
     { kind: "docs", filename: "docs.tar.gz" },
     { kind: "notes", filename: "release-notes.md" },
   ];
 }
 
 /** Create a committed source and complete sealed asset set without running preparation or installs. */
-export function sealedCheckout(execute, directories) {
-  const root = candidateCheckout(execute, directories);
+export function sealedCheckout(execute, directories, version = "1.0.0", branch = "release/1.0") {
+  const root = candidateCheckout(execute, directories, version);
   mkdirSync(join(root, "servers/vscode"), { recursive: true });
   mkdirSync(join(root, "servers/zed"), { recursive: true });
   writeFileSync(
     join(root, "servers/vscode/package.json"),
     JSON.stringify({ version: "0.20.1001", engines: { vscode: "^1.125.0" } }),
   );
-  writeFileSync(join(root, "servers/zed/extension.toml"), 'version = "1.0.0"\n');
-  writeFileSync(join(root, "CHANGELOG.md"), "# Changelog\n\n## v1.0.0\n\n- Authored release.\n");
+  writeFileSync(join(root, "servers/zed/extension.toml"), `version = "${version}"\n`);
+  writeFileSync(
+    join(root, "CHANGELOG.md"),
+    `# Changelog\n\n## v${version}\n\n- Authored release.\n`,
+  );
   execute("git", ["add", "."], { cwd: root });
   execute(
     "git",
@@ -71,7 +74,7 @@ export function sealedCheckout(execute, directories) {
   const context = {
     repository: "thedannywahl/cssdoc",
     workflow: ".github/workflows/ci.yml",
-    branch: "release/1.0",
+    branch,
     event: "push",
     runId: 123,
     runAttempt: 2,
@@ -79,15 +82,15 @@ export function sealedCheckout(execute, directories) {
   const output = join(root, ".release-artifacts/sealed");
   mkdirSync(output, { recursive: true });
   const entries = ["core", "html"].map((name) => {
-    const filename = `cssdoc-${name}-1.0.0.tgz`;
+    const filename = `cssdoc-${name}-${version}.tgz`;
     packFixtureArchive(
       execute,
       ["pm", "pack", "--out", join(output, filename)],
       join(root, "packages", name),
     );
-    return { kind: "npm", filename, name: `@cssdoc/${name}`, version: "1.0.0" };
+    return { kind: "npm", filename, name: `@cssdoc/${name}`, version };
   });
-  const files = [...entries, ...auxiliaryPayloads(root, execute, output)].map((entry) => {
+  const files = [...entries, ...auxiliaryPayloads(root, execute, output, version)].map((entry) => {
     const bytes = readFileSync(join(output, entry.filename));
     return {
       ...entry,
@@ -106,17 +109,17 @@ export function sealedCheckout(execute, directories) {
     ci: context,
     artifacts: files.slice(0, 2).map(({ kind: _kind, ...artifact }) => artifact),
   };
-  const manifest = fixtureManifest(npm, files);
+  const manifest = fixtureManifest(npm, files, version);
   writeFileSync(join(output, "release-manifest.json"), JSON.stringify(manifest));
   return { root, context, sourceSha, manifest, output };
 }
 
 /** Bind all fixture bytes to the same source and producer identity. */
-function fixtureManifest(npm, files) {
+function fixtureManifest(npm, files, version) {
   return {
     schemaVersion: 1,
     sourceSha: npm.sourceSha,
-    version: "1.0.0",
+    version,
     editorVersion: "0.20.1001",
     ci: npm.ci,
     node: process.version,
@@ -127,7 +130,7 @@ function fixtureManifest(npm, files) {
     npm,
     vsix: {
       version: "0.20.1001",
-      serverVersion: "1.0.0",
+      serverVersion: version,
       vscodeVersion: "1.125.0",
       installed: true,
       hover: true,

@@ -39,8 +39,8 @@ on:
         default: push
       branch:
         required: true
-        type: choice
-        options: [main, release/1.0]
+        description: main or a canonical release/<major>.<minor> branch
+        type: string
         default: main
 
 permissions:

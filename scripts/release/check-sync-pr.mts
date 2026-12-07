@@ -5,6 +5,7 @@ import { env } from "node:process";
 
 import { type } from "arktype";
 
+import { generatedReleaseIdentity } from "../release-branch.mts";
 import { assertArtifactZip, downloadCiArtifact } from "./ci-artifact.mts";
 import {
   api,
@@ -14,13 +15,10 @@ import {
   matchesWorkflow,
   PullEvent,
   repository,
-  runNumbers,
   WorkflowRun,
 } from "./github-proof.mts";
 import { applyCandidate } from "./version-candidate.mjs";
 
-/** The generated branch binds the release run and attempt. */
-const branchPattern = /^reconcile\/release-1\.0-([1-9]\d*)-([1-9]\d*)$/;
 /** GitHub object identifier. */
 const Sha = type("string.hex == 40");
 /** Artifact claims are checked against server identity and its patch bytes. */
@@ -32,7 +30,13 @@ const Metadata = type({
   hash: "string.hex == 64",
 });
 /** Identity linked to an exact main base, head commit, and release run. */
-type SyncIdentity = { base: string; head: string; runId: number; runAttempt: number };
+type SyncIdentity = {
+  base: string;
+  head: string;
+  branch: string;
+  runId: number;
+  runAttempt: number;
+};
 
 /** Reject spoofed authors, forks, target branches, and generated branch names. */
 export function syncPrIdentity(input: unknown, actor: string | undefined): SyncIdentity {
@@ -40,14 +44,14 @@ export function syncPrIdentity(input: unknown, actor: string | undefined): SyncI
   const pr = event.pull_request;
   Sha.assert(pr.base.sha);
   Sha.assert(pr.head.sha);
-  const match = branchPattern.exec(pr.head.ref);
-  if (!match || !matchesPullIdentity(event, actor, "main")) {
+  const identity = generatedReleaseIdentity(pr.head.ref, "reconcile");
+  if (!identity || !matchesPullIdentity(event, actor, "main")) {
     throw new Error("Reconciliation PR identity or RELEASE_ACTOR configuration is invalid.");
   }
   return {
     base: pr.base.sha,
     head: pr.head.sha,
-    ...runNumbers(match),
+    ...identity,
   };
 }
 
@@ -94,7 +98,7 @@ export function checkSyncPr(
   mkdirSync(directory, { recursive: true });
   // The transport prefix is shared; run identity and exact member names distinguish this artifact.
   const zip = downloadCiArtifact(
-    { repository, branch: "release/1.0", ...identity },
+    { repository, ...identity },
     release,
     "version-candidate",
     directory,

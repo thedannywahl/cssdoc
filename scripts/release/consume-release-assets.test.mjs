@@ -22,9 +22,9 @@ afterEach(() => {
   }
 });
 
-async function fixture(branch = "release/1.0") {
+async function fixture(branch = "release/1.0", version = "1.0.0") {
   const native = await vi.importActual("node:child_process");
-  const data = sealedCheckout(native.execFileSync, directories);
+  const data = sealedCheckout(native.execFileSync, directories, version, branch);
   data.manifest.ci.branch = branch;
   data.manifest.npm.ci.branch = branch;
   writeFileSync(join(data.output, "release-manifest.json"), JSON.stringify(data.manifest));
@@ -77,9 +77,11 @@ async function fixture(branch = "release/1.0") {
   return { ...data, request, native, zipPath: path };
 }
 
-test("retains identical verified attachment bytes without running build or publication", async () => {
-  const { root, request, manifest, output } = await fixture();
-  delete request.CSSDOC_CI_BRANCH;
+test.each([
+  ["release/1.0", "1.0.0"],
+  ["release/1.1", "1.1.0"],
+])("retains identical verified bytes for %s without rebuilding", async (branch, version) => {
+  const { root, request, manifest, output } = await fixture(branch, version);
   const directory = consumeReleaseAssets(root, request, "release");
   for (const filename of [
     ...manifest.artifacts.map((asset) => asset.filename),
@@ -90,6 +92,12 @@ test("retains identical verified attachment bytes without running build or publi
 
   expect(execFileSync.mock.calls.some(([command]) => command === "vp")).toBe(false);
   expect(() => consumeReleaseAssets(root, request, "release")).toThrow("EEXIST");
+});
+
+test("rejects a source-bound sealed set whose version belongs to another release line", async () => {
+  const { root, request } = await fixture("release/1.1", "1.0.0");
+
+  expect(() => consumeReleaseAssets(root, request, "release")).toThrow("doesn't belong");
 });
 
 test("rejects a linked consumer directory rather than writing outside the checkout", async () => {
@@ -107,9 +115,7 @@ test("rejects a linked consumer directory rather than writing outside the checko
 test("main candidates authorize docs only, never npm or marketplace consumption", async () => {
   const { root, request } = await fixture("main");
 
-  expect(() => consumeReleaseAssets(root, request, "release")).toThrow(
-    "release/1.0 branch-produced",
-  );
+  expect(() => consumeReleaseAssets(root, request, "release")).toThrow("release/<major>.<minor>");
   expect(consumeReleaseAssets(root, request, "docs")).toBe(
     join(root, ".release-artifacts/verified"),
   );

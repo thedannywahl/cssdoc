@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { type } from "arktype";
 
+import { assertReleaseBranchVersion, ReleaseBranch } from "./release-branch.mts";
 import { readReleaseChannel } from "./release-channel.mts";
 import { compareReleases, releaseChannel } from "./release-version.mts";
 import { downloadVerifiedNpmCandidates } from "./release/download-npm-candidates.mts";
@@ -19,6 +20,7 @@ const PublicationEnvironment = type({
   CSSDOC_CI_RUN_ATTEMPT: "string.integer.parse",
   CSSDOC_RELEASE_SHA: "string.hex == 40",
   CSSDOC_CI_EVENT: "'push' | 'workflow_dispatch'",
+  CSSDOC_CI_BRANCH: ReleaseBranch,
 });
 
 /** Prevent a release or retry from moving either its publication channel or next backwards. */
@@ -79,12 +81,18 @@ function publicationCandidates(
 ): ReturnType<typeof readNpmCandidates> & { remove?: () => void } {
   if (mode === "--dry-run") return readNpmCandidates(root);
   const context = PublicationEnvironment.assert(env);
+  assertReleaseBranchVersion(
+    context.CSSDOC_CI_BRANCH,
+    type({ version: "string.semver" }).assert(
+      JSON.parse(readFileSync(join(root, "package.json"), "utf8")),
+    ).version,
+  );
   return downloadVerifiedNpmCandidates(
     root,
     {
       repository: "thedannywahl/cssdoc",
       workflow: ".github/workflows/ci.yml",
-      branch: "release/1.0",
+      branch: context.CSSDOC_CI_BRANCH,
       event: context.CSSDOC_CI_EVENT,
       runId: context.CSSDOC_CI_RUN_ID,
       runAttempt: context.CSSDOC_CI_RUN_ATTEMPT,

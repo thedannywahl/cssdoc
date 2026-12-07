@@ -42,6 +42,7 @@ function fixture(version, npmTag) {
     CSSDOC_CI_RUN_ATTEMPT: "2",
     CSSDOC_RELEASE_SHA: "a".repeat(40),
     CSSDOC_CI_EVENT: "push",
+    CSSDOC_CI_BRANCH: `release/${version.split(".").slice(0, 2).join(".")}`,
   })) {
     vi.stubEnv(name, value);
   }

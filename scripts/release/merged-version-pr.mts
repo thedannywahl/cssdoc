@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { type } from "arktype";
 
+import { ReleaseBranch } from "../release-branch.mts";
 import { checkVersionPr } from "./check-version-pr.mts";
 
 /** Only server-confirmed, same-repository version PRs can authorize a merged release source. */
@@ -29,7 +30,9 @@ export function checkMergedVersionPr(
   root: string,
   sourceSha: string,
   actor: string | undefined,
+  branch: string,
 ): void {
+  ReleaseBranch.assert(branch);
   if (!actor) throw new Error("Set RELEASE_ACTOR before authorizing a generated version merge.");
   const pages = MergedPrPages.assert(
     JSON.parse(
@@ -53,7 +56,7 @@ export function checkMergedVersionPr(
   }
   const pr = matches[0];
   if (
-    pr.base.ref !== "release/1.0" ||
+    pr.base.ref !== branch ||
     pr.base.repo.full_name !== "thedannywahl/cssdoc" ||
     pr.head.repo?.full_name !== "thedannywahl/cssdoc" ||
     pr.user.login !== actor

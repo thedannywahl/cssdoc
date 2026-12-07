@@ -5,6 +5,7 @@ import { env } from "node:process";
 
 import { type } from "arktype";
 
+import { CandidateBranch, ReleaseRef, releaseBranchFromRef } from "../release-branch.mts";
 import { checkVersionPr, versionPrIdentity } from "./check-version-pr.mts";
 import { api, git, JobPages, Repo, repository, WorkflowRun } from "./github-proof.mts";
 import { prepareReconciliation } from "./reconciliation.mts";
@@ -19,10 +20,9 @@ const Pull = type({
   head: { ref: "string", sha: "string", repo: Repo.or("null") },
 });
 /** Valid source and workflow identity supplied by Actions. */
-const contextDefinition = {
+const contextBase = {
   GITHUB_REPOSITORY: "'thedannywahl/cssdoc'",
   GITHUB_SHA: "string.hex == 40",
-  GITHUB_REF: "'refs/heads/release/1.0'",
   GITHUB_EVENT_NAME: "'workflow_dispatch'",
   GITHUB_RUN_ID: "string.integer.parse",
   GITHUB_RUN_ATTEMPT: "string.integer.parse",
@@ -30,6 +30,11 @@ const contextDefinition = {
   RELEASE_ACTOR: "string > 0",
   GITHUB_WORKFLOW_REF: "string",
 } as const;
+/** Keep the shared ref schema's identity in isolated declarations. */
+const contextDefinition: typeof contextBase & { readonly GITHUB_REF: typeof ReleaseRef } = {
+  ...contextBase,
+  GITHUB_REF: ReleaseRef,
+};
 /** Validate caller-supplied runtime context. */
 const Context: type.instantiate<typeof contextDefinition> = type(contextDefinition);
 /** Positive comma-delimited PR numbers, never shell arguments. */
@@ -37,7 +42,8 @@ const prList = /^[1-9]\d*(?:,[1-9]\d*)*$/;
 /** GitHub's full SHA-1 commit identifiers. */
 const oid = /^[a-f0-9]{40}$/;
 /** Reject an advanced branch rather than reconciling a moving target. */
-function assertBranch(branch: "main" | "release/1.0", sha: string): void {
+function assertBranch(branch: string, sha: string): void {
+  CandidateBranch.assert(branch);
   const ref = type({ object: { sha: "string" } }).assert(
     api(`repos/${repository}/git/ref/heads/${branch}`),
   );
@@ -52,15 +58,16 @@ export function assertPublication(
 ): void {
   const run = WorkflowRun.assert(input);
   const pages = JobPages.assert(jobsInput);
+  const branch = releaseBranchFromRef(context.GITHUB_REF);
   if (
     context.GITHUB_SHA !== context.RELEASE_SOURCE ||
     context.GITHUB_WORKFLOW_REF !==
-      `${repository}/.github/workflows/release.yml@refs/heads/release/1.0` ||
+      `${repository}/.github/workflows/release.yml@${context.GITHUB_REF}` ||
     run.id !== context.GITHUB_RUN_ID ||
     run.run_attempt !== context.GITHUB_RUN_ATTEMPT ||
     run.path !== ".github/workflows/release.yml" ||
     run.head_sha !== context.RELEASE_SOURCE ||
-    run.head_branch !== "release/1.0" ||
+    run.head_branch !== branch ||
     run.event !== "workflow_dispatch" ||
     run.repository.full_name !== repository ||
     run.head_repository.full_name !== repository ||
@@ -78,14 +85,14 @@ export function assertPublication(
   }
 }
 
-/** Require a same-repository merged PR targeting release/1.0. */
-function mergedPull(input: unknown): typeof Pull.infer {
+/** Require a same-repository merged PR targeting the authenticated release line. */
+function mergedPull(input: unknown, branch: string): typeof Pull.infer {
   const pr = Pull.assert(input);
   if (
     !pr.merged_at ||
     !pr.merge_commit_sha ||
     !oid.test(pr.merge_commit_sha) ||
-    pr.base.ref !== "release/1.0" ||
+    pr.base.ref !== branch ||
     pr.base.repo.full_name !== repository ||
     pr.head.repo?.full_name !== repository
   ) {
@@ -106,12 +113,13 @@ function parent(root: string, commit: string): string {
 /** Authenticate publication and resolve the exact generated PR for isolated proof checkouts. */
 export function authorizeSync(root: string, input: unknown): { base: string; head: string } {
   const context = Context.assert(input);
+  const branch = releaseBranchFromRef(context.GITHUB_REF);
   if (git(root, "rev-parse", "HEAD") !== context.RELEASE_SOURCE) {
     throw new Error("Wrong release checkout.");
   }
   const endpoint = `repos/${repository}/actions/runs/${context.GITHUB_RUN_ID}/attempts/${context.GITHUB_RUN_ATTEMPT}`;
   assertPublication(api(endpoint), api(`${endpoint}/jobs?per_page=100`, true), context);
-  assertBranch("release/1.0", context.RELEASE_SOURCE);
+  assertBranch(branch, context.RELEASE_SOURCE);
   const pages = Pull.array()
     .array()
     .assert(api(`repos/${repository}/commits/${context.RELEASE_SOURCE}/pulls?per_page=100`, true));
@@ -121,7 +129,7 @@ export function authorizeSync(root: string, input: unknown): { base: string; hea
   if (matches.length !== 1) {
     throw new Error("Release commit must have one associated merged version PR.");
   }
-  const pr = mergedPull(matches[0]);
+  const pr = mergedPull(matches[0], branch);
   const base = parent(root, context.RELEASE_SOURCE);
   const event = {
     repository: { full_name: repository },
@@ -141,13 +149,14 @@ export function selectedHotfixes(
   root: string,
   base: string,
   value: string,
+  branch: string,
 ): Array<{ parent: string; commit: string; paths: string[] }> {
   if (!value) return [];
   if (!prList.test(value)) throw new Error("Hotfix PRs must be comma-separated positive integers.");
   const numbers = value.split(",");
   if (new Set(numbers).size !== numbers.length) throw new Error("Duplicate hotfix PR.");
   return numbers.map((number) => {
-    const pr = mergedPull(api(`repos/${repository}/pulls/${number}`));
+    const pr = mergedPull(api(`repos/${repository}/pulls/${number}`), branch);
     if (String(pr.number) !== number || !pr.merge_commit_sha) throw new Error("Wrong hotfix PR.");
     const commit = pr.merge_commit_sha;
     const ancestor = spawnSync("git", ["merge-base", "--is-ancestor", commit, base], { cwd: root });
@@ -170,6 +179,7 @@ function prepareSync(
   hotfixPrs: string,
 ): { tree: string; hash: string; main: string } {
   const context = Context.assert(input);
+  const branch = releaseBranchFromRef(context.GITHUB_REF);
   const event: unknown = JSON.parse(
     readFileSync(join(root, ".release-artifacts", "sync-proof", "event.json"), "utf8"),
   );
@@ -189,8 +199,8 @@ function prepareSync(
   const mainRoot = join(root, "main-work");
   const main = git(mainRoot, "rev-parse", "HEAD");
   assertBranch("main", main);
-  assertBranch("release/1.0", context.RELEASE_SOURCE);
-  const hotfixes = selectedHotfixes(root, identity.source, hotfixPrs);
+  assertBranch(branch, context.RELEASE_SOURCE);
+  const hotfixes = selectedHotfixes(root, identity.source, hotfixPrs, branch);
   const result = prepareReconciliation(
     mainRoot,
     main,
@@ -200,7 +210,7 @@ function prepareSync(
     join(root, ".release-artifacts", "sync-candidate"),
   );
   assertBranch("main", main);
-  assertBranch("release/1.0", context.RELEASE_SOURCE);
+  assertBranch(branch, context.RELEASE_SOURCE);
   return { ...result, main };
 }
 

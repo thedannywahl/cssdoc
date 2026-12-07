@@ -4,6 +4,7 @@ import { env } from "node:process";
 
 import { type } from "arktype";
 
+import { CandidateBranch } from "../release-branch.mts";
 import {
   assertCandidateBranchHead,
   assertSuccessfulCandidateCI,
@@ -20,9 +21,10 @@ export function dispatchKind(
   files: readonly string[],
   before: string,
   after: string,
-  branch: "main" | "release/1.0",
+  branch: string,
 ): "release" | "docs" | "none" {
-  if (before !== after) return branch === "release/1.0" ? "release" : "none";
+  CandidateBranch.assert(branch);
+  if (before !== after) return branch === "main" ? "none" : "release";
   return files.length > 0 &&
     files.every(
       (file) =>
@@ -35,10 +37,7 @@ export function dispatchKind(
 }
 
 /** Compare the actual first-parent integration tree, not the version PR's pre-merge SHA. */
-export function sourceDispatchKind(
-  root: string,
-  branch: "main" | "release/1.0",
-): ReturnType<typeof dispatchKind> {
+export function sourceDispatchKind(root: string, branch: string): ReturnType<typeof dispatchKind> {
   const git = (args: string[]): string =>
     execFileSync("git", args, { cwd: root, encoding: "utf8" });
   const version = (revision: string): string =>
@@ -55,7 +54,7 @@ export function planDispatch(
 ): ReturnType<typeof dispatchKind> {
   const request = CandidateRequest.assert(input);
   const context = requestedCiProvenance(request);
-  const branch = request.CSSDOC_CI_BRANCH ?? "release/1.0";
+  const branch = request.CSSDOC_CI_BRANCH;
   assertSuccessfulCandidateCI(context, request.CSSDOC_RELEASE_SHA, branch);
   assertCandidateBranchHead(context, request.CSSDOC_RELEASE_SHA);
   const source = execFileSync("git", ["rev-parse", "--verify", "HEAD^{commit}"], {
@@ -66,7 +65,7 @@ export function planDispatch(
     throw new Error("Dispatch checkout differs from the authorized CI source.");
   }
   const kind = sourceDispatchKind(root, branch);
-  if (kind === "release") checkMergedVersionPr(root, source, actor);
+  if (kind === "release") checkMergedVersionPr(root, source, actor, branch);
   return kind;
 }
 

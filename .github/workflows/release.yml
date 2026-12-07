@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       source-sha:
-        description: Exact successful release/1.0 CI source commit
+        description: Exact successful release-line CI source commit
         required: true
         type: string
       run-id:
@@ -38,6 +38,7 @@ env:
   CSSDOC_CI_RUN_ID: ${{ inputs.run-id }}
   CSSDOC_CI_RUN_ATTEMPT: ${{ inputs.run-attempt }}
   CSSDOC_CI_EVENT: ${{ inputs.ci-event }}
+  CSSDOC_CI_BRANCH: ${{ github.ref_name }}
 
 jobs:
   verify-assets:
@@ -49,8 +50,8 @@ jobs:
     steps:
       - name: Require the actual release ref and source
         run: |
-          if [ "$GITHUB_REF" != refs/heads/release/1.0 ] || [ "$GITHUB_SHA" != "$CSSDOC_RELEASE_SHA" ]; then
-            echo "::error::Dispatch on release/1.0 at the exact candidate SHA; advanced branches require new CI."
+          if [[ "$GITHUB_REF" != refs/heads/release/* ]] || [ "$GITHUB_SHA" != "$CSSDOC_RELEASE_SHA" ]; then
+            echo "::error::Dispatch on the release line at the exact candidate SHA; advanced branches require new CI."
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -140,7 +141,7 @@ jobs:
       run-id: ${{ inputs.run-id }}
       run-attempt: ${{ inputs.run-attempt }}
       ci-event: ${{ inputs.ci-event }}
-      branch: release/1.0
+      branch: ${{ github.ref_name }}
 
   reconcile:
     needs: publish

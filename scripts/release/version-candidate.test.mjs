@@ -18,13 +18,13 @@ const fixtureDirectory = (name) => {
   mkdirSync(directory, { recursive: true });
   return directory;
 };
-const event = () => ({
+const event = (branch = "release/1.0") => ({
   repository: { full_name: "thedannywahl/cssdoc" },
   pull_request: {
     user: { login: "release-bot" },
-    base: { ref: "release/1.0", sha, repo: { full_name: "thedannywahl/cssdoc" } },
+    base: { ref: branch, sha, repo: { full_name: "thedannywahl/cssdoc" } },
     head: {
-      ref: "changeset-release/release-1.0-123-2",
+      ref: `changeset-release/${branch.replace("/", "-")}-123-2`,
       sha: head,
       repo: { full_name: "thedannywahl/cssdoc" },
     },
@@ -34,7 +34,7 @@ const event = () => ({
 test("requires configured actor, same repository, exact target, and generated branch", () => {
   const identity = versionPrIdentity(event(), "release-bot");
 
-  expect(identity).toEqual({ source: sha, head, runId: 123, runAttempt: 2 });
+  expect(identity).toEqual({ source: sha, head, branch: "release/1.0", runId: 123, runAttempt: 2 });
 
   for (const change of [
     (e) => {
@@ -87,6 +87,13 @@ test("requires exact trusted preparation run and successful job", () => {
   const jobs = [{ jobs: [{ name: "prepare", status: "completed", conclusion: "success" }] }];
 
   expect(() => assertPreparationRun(run, jobs, identity)).not.toThrow();
+
+  const future = versionPrIdentity(event("release/2.3"), "release-bot");
+
+  expect(() =>
+    assertPreparationRun({ ...run, head_branch: "release/2.3" }, jobs, future),
+  ).not.toThrow();
+  expect(() => assertPreparationRun(run, jobs, future)).toThrow("producer");
 
   for (const bad of [
     { ...run, head_sha: head },
@@ -189,7 +196,7 @@ test("candidate CLI writes its artifact and output bindings", () => {
   }
 });
 
-function fakeGitHub(fixture, source) {
+function fakeGitHub(fixture, source, branch = "release/1.0") {
   const archive = readFileSync(join(fixture, "artifact.zip"));
   const digest = `sha256:${createHash("sha256").update(archive).digest("hex")}`;
   const repo = { full_name: "thedannywahl/cssdoc" };
@@ -198,7 +205,7 @@ function fakeGitHub(fixture, source) {
     run_attempt: 2,
     path: ".github/workflows/release-prepare.yml",
     head_sha: source,
-    head_branch: "release/1.0",
+    head_branch: branch,
     event: "workflow_dispatch",
     repository: repo,
     head_repository: repo,
@@ -214,7 +221,7 @@ function fakeGitHub(fixture, source) {
           name: "version-candidate-2",
           expired: false,
           digest,
-          workflow_run: { id: 123, head_sha: source, head_branch: "release/1.0" },
+          workflow_run: { id: 123, head_sha: source, head_branch: branch },
         },
       ],
     },
@@ -234,7 +241,7 @@ else process.stdout.write(${JSON.stringify(JSON.stringify(run))});
   return bin;
 }
 
-function fakeWriterGitHub(fixture, source, protection) {
+function fakeWriterGitHub(fixture, source, protection, branch) {
   const bin = join(fixture, "bin");
   mkdirSync(bin);
   const script = `#!/usr/bin/env node
@@ -250,7 +257,7 @@ else if (args[0] === "api") console.log(JSON.stringify({allow_auto_merge:true}))
 else if (args[0] === "pr" && args[1] === "create") console.log("https://github.com/thedannywahl/cssdoc/pull/42");
 else if (args[0] === "pr" && args[1] === "view") console.log(JSON.stringify({
   author:{login:"release-bot"}, headRepository:{nameWithOwner:"thedannywahl/cssdoc"},
-  headRefName:"changeset-release/release-1.0-123-2", baseRefName:"release/1.0"
+  headRefName:${JSON.stringify(`changeset-release/${branch.replace("/", "-")}-123-2`)}, baseRefName:${JSON.stringify(branch)}
 }));
 `;
   writeFileSync(join(bin, "gh"), script);
@@ -277,66 +284,70 @@ function assertVersionGateCli(fixture, trusted, candidate, proofEvent) {
   expect(output).toContain("authenticated exact generated version output");
 }
 
-test("authenticates the Actions artifact and the exact generated commit tree", () => {
-  const fixture = fixtureDirectory("version-proof");
-  const producer = join(fixture, "producer");
-  const trusted = join(fixture, "trusted");
-  const candidate = join(fixture, "candidate");
-  const artifact = join(fixture, "artifact");
-  const originalPath = process.env.PATH;
-  const git = (root, ...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
-  try {
-    mkdirSync(producer);
-    git(producer, "init", "-q", "-b", "release/1.0");
-    git(producer, "config", "user.name", "Fixture");
-    git(producer, "config", "user.email", "fixture@example.invalid");
-    writeFileSync(join(producer, "package.json"), '{"version":"1"}\n');
-    git(producer, "add", ".");
-    git(producer, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "base");
-    const source = git(producer, "rev-parse", "HEAD");
-    git(fixture, "clone", "-q", producer, trusted);
-    writeFileSync(join(producer, "package.json"), '{"version":"2"}\n');
-    const metadata = createCandidate(producer, source, "rc", artifact);
-    execFileSync("zip", [
-      "-q",
-      "-j",
-      join(fixture, "artifact.zip"),
-      join(artifact, "version.json"),
-      join(artifact, "version.patch"),
-    ]);
-    git(producer, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "version");
-    const headSha = git(producer, "rev-parse", "HEAD");
-    git(fixture, "clone", "-q", producer, candidate);
-    const proofEvent = event();
-    proofEvent.pull_request.base.sha = source;
-    proofEvent.pull_request.head.sha = headSha;
-    const bin = fakeGitHub(fixture, source);
-    process.env.PATH = `${bin}:${originalPath}`;
+test.each(["release/1.0", "release/2.3"])(
+  "authenticates the exact generated tree on %s",
+  (branch) => {
+    const fixture = fixtureDirectory("version-proof");
+    const producer = join(fixture, "producer");
+    const trusted = join(fixture, "trusted");
+    const candidate = join(fixture, "candidate");
+    const artifact = join(fixture, "artifact");
+    const originalPath = process.env.PATH;
+    const git = (root, ...args) =>
+      execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+    try {
+      mkdirSync(producer);
+      git(producer, "init", "-q", "-b", branch);
+      git(producer, "config", "user.name", "Fixture");
+      git(producer, "config", "user.email", "fixture@example.invalid");
+      writeFileSync(join(producer, "package.json"), '{"version":"1"}\n');
+      git(producer, "add", ".");
+      git(producer, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "base");
+      const source = git(producer, "rev-parse", "HEAD");
+      git(fixture, "clone", "-q", producer, trusted);
+      writeFileSync(join(producer, "package.json"), '{"version":"2"}\n');
+      const metadata = createCandidate(producer, source, "rc", artifact);
+      execFileSync("zip", [
+        "-q",
+        "-j",
+        join(fixture, "artifact.zip"),
+        join(artifact, "version.json"),
+        join(artifact, "version.patch"),
+      ]);
+      git(producer, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "version");
+      const headSha = git(producer, "rev-parse", "HEAD");
+      git(fixture, "clone", "-q", producer, candidate);
+      const proofEvent = event(branch);
+      proofEvent.pull_request.base.sha = source;
+      proofEvent.pull_request.head.sha = headSha;
+      const bin = fakeGitHub(fixture, source, branch);
+      process.env.PATH = `${bin}:${originalPath}`;
 
-    expect(() => checkVersionPr(trusted, candidate, proofEvent, "release-bot")).not.toThrow();
-    expect(git(trusted, "write-tree")).toBe(metadata.tree);
+      expect(() => checkVersionPr(trusted, candidate, proofEvent, "release-bot")).not.toThrow();
+      expect(git(trusted, "write-tree")).toBe(metadata.tree);
 
-    assertVersionGateCli(fixture, trusted, candidate, proofEvent);
+      assertVersionGateCli(fixture, trusted, candidate, proofEvent);
 
-    const forged = structuredClone(proofEvent);
-    forged.pull_request.head.sha = source;
+      const forged = structuredClone(proofEvent);
+      forged.pull_request.head.sha = source;
 
-    expect(() => checkVersionPr(trusted, candidate, forged, "release-bot")).toThrow(
-      "exact current base",
-    );
+      expect(() => checkVersionPr(trusted, candidate, forged, "release-bot")).toThrow(
+        "exact current base",
+      );
 
-    git(trusted, "reset", "-q", "HEAD", "--", ".");
-    rmSync(join(trusted, ".release-artifacts"), { recursive: true, force: true });
-    appendFileSync(join(fixture, "artifact.zip"), "forged");
+      git(trusted, "reset", "-q", "HEAD", "--", ".");
+      rmSync(join(trusted, ".release-artifacts"), { recursive: true, force: true });
+      appendFileSync(join(fixture, "artifact.zip"), "forged");
 
-    expect(() => checkVersionPr(trusted, candidate, proofEvent, "release-bot")).toThrow(
-      "doesn't match its Actions digest",
-    );
-  } finally {
-    process.env.PATH = originalPath;
-    rmSync(fixture, { recursive: true, force: true });
-  }
-});
+      expect(() => checkVersionPr(trusted, candidate, proofEvent, "release-bot")).toThrow(
+        "doesn't match its Actions digest",
+      );
+    } finally {
+      process.env.PATH = originalPath;
+      rmSync(fixture, { recursive: true, force: true });
+    }
+  },
+);
 
 function assertVersionWriterFailures(writer, input) {
   for (const bad of [
@@ -363,85 +374,91 @@ function assertVersionWriterFailures(writer, input) {
   ).toThrow("identity");
 }
 
-test("creates a checked, authenticated version PR from staged bytes without executing them", () => {
-  const fixture = fixtureDirectory("version-writer");
-  const producer = join(fixture, "producer");
-  const writer = join(fixture, "writer");
-  const origin = join(fixture, "origin.git");
-  const artifact = join(fixture, "artifact");
-  const originalPath = process.env.PATH;
-  const git = (root, ...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
-  try {
-    mkdirSync(producer);
-    git(producer, "init", "-q", "-b", "release/1.0");
-    git(producer, "config", "user.name", "Fixture");
-    git(producer, "config", "user.email", "fixture@example.invalid");
-    writeFileSync(join(producer, "file"), "before");
-    git(producer, "add", ".");
-    git(producer, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "base");
-    const source = git(producer, "rev-parse", "HEAD");
-    git(fixture, "clone", "-q", "--bare", producer, origin);
-    git(fixture, "clone", "-q", origin, writer);
-    writeFileSync(join(producer, "file"), "after");
-    writeFileSync(join(producer, "candidate-script"), `touch ${join(fixture, "executed")}\n`);
-    const metadata = createCandidate(producer, source, "rc", artifact);
-    const protection = {
-      required_status_checks: { strict: true, contexts: ["ci-gate", "changeset-gate"] },
-      required_pull_request_reviews: { required_approving_review_count: 0 },
-      enforce_admins: { enabled: true },
-      allow_force_pushes: { enabled: false },
-      allow_deletions: { enabled: false },
-    };
-    process.env.PATH = `${fakeWriterGitHub(fixture, source, protection)}:${originalPath}`;
-    const input = {
-      repository: "thedannywahl/cssdoc",
-      source,
-      actor: "release-bot",
-      runId: "123",
-      attempt: "2",
-      tree: metadata.tree,
-      hash: metadata.patchSha256,
-      directory: artifact,
-    };
+test.each(["release/1.0", "release/2.3"])(
+  "creates an authenticated version PR on %s without executing candidate code",
+  (branch) => {
+    const fixture = fixtureDirectory("version-writer");
+    const producer = join(fixture, "producer");
+    const writer = join(fixture, "writer");
+    const origin = join(fixture, "origin.git");
+    const artifact = join(fixture, "artifact");
+    const originalPath = process.env.PATH;
+    const git = (root, ...args) =>
+      execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+    try {
+      mkdirSync(producer);
+      git(producer, "init", "-q", "-b", branch);
+      git(producer, "config", "user.name", "Fixture");
+      git(producer, "config", "user.email", "fixture@example.invalid");
+      writeFileSync(join(producer, "file"), "before");
+      git(producer, "add", ".");
+      git(producer, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "base");
+      const source = git(producer, "rev-parse", "HEAD");
+      git(fixture, "clone", "-q", "--bare", producer, origin);
+      git(fixture, "clone", "-q", origin, writer);
+      writeFileSync(join(producer, "file"), "after");
+      writeFileSync(join(producer, "candidate-script"), `touch ${join(fixture, "executed")}\n`);
+      const metadata = createCandidate(producer, source, "rc", artifact);
+      const protection = {
+        required_status_checks: { strict: true, contexts: ["ci-gate", "changeset-gate"] },
+        required_pull_request_reviews: { required_approving_review_count: 0 },
+        enforce_admins: { enabled: true },
+        allow_force_pushes: { enabled: false },
+        allow_deletions: { enabled: false },
+      };
+      process.env.PATH = `${fakeWriterGitHub(fixture, source, protection, branch)}:${originalPath}`;
+      const input = {
+        repository: "thedannywahl/cssdoc",
+        branch,
+        source,
+        actor: "release-bot",
+        runId: "123",
+        attempt: "2",
+        tree: metadata.tree,
+        hash: metadata.patchSha256,
+        directory: artifact,
+      };
 
-    assertVersionWriterFailures(writer, input);
+      assertVersionWriterFailures(writer, input);
 
-    execFileSync(process.execPath, [resolve("scripts/release/write-version-pr.mjs")], {
-      cwd: writer,
-      env: {
-        ...process.env,
-        GITHUB_REPOSITORY: input.repository,
-        RELEASE_SOURCE: source,
-        RELEASE_ACTOR: input.actor,
-        GITHUB_RUN_ID: input.runId,
-        GITHUB_RUN_ATTEMPT: input.attempt,
-        CANDIDATE_TREE: input.tree,
-        CANDIDATE_HASH: input.hash,
-        CANDIDATE_DIRECTORY: artifact,
-      },
-    });
+      execFileSync(process.execPath, [resolve("scripts/release/write-version-pr.mjs")], {
+        cwd: writer,
+        env: {
+          ...process.env,
+          GITHUB_REPOSITORY: input.repository,
+          GITHUB_REF: `refs/heads/${branch}`,
+          RELEASE_SOURCE: source,
+          RELEASE_ACTOR: input.actor,
+          GITHUB_RUN_ID: input.runId,
+          GITHUB_RUN_ATTEMPT: input.attempt,
+          CANDIDATE_TREE: input.tree,
+          CANDIDATE_HASH: input.hash,
+          CANDIDATE_DIRECTORY: artifact,
+        },
+      });
 
-    expect(
-      git(
-        fixture,
-        "--git-dir",
-        origin,
-        "rev-parse",
-        "refs/heads/changeset-release/release-1.0-123-2^{tree}",
-      ),
-    ).toBe(metadata.tree);
-    expect(readFileSync(join(fixture, "gh.log"), "utf8")).toContain("pr merge");
-    expect(() => readFileSync(join(fixture, "executed"))).toThrow("ENOENT");
+      expect(
+        git(
+          fixture,
+          "--git-dir",
+          origin,
+          "rev-parse",
+          `refs/heads/changeset-release/${branch.replace("/", "-")}-123-2^{tree}`,
+        ),
+      ).toBe(metadata.tree);
+      expect(readFileSync(join(fixture, "gh.log"), "utf8")).toContain("pr merge");
+      expect(() => readFileSync(join(fixture, "executed"))).toThrow("ENOENT");
 
-    const retry = join(fixture, "retry");
-    git(fixture, "clone", "-q", origin, retry);
+      const retry = join(fixture, "retry");
+      git(fixture, "clone", "-q", origin, retry);
 
-    expect(() => writeVersionPr(retry, input)).toThrow("already exists");
-  } finally {
-    process.env.PATH = originalPath;
-    rmSync(fixture, { recursive: true, force: true });
-  }
-});
+      expect(() => writeVersionPr(retry, input)).toThrow("already exists");
+    } finally {
+      process.env.PATH = originalPath;
+      rmSync(fixture, { recursive: true, force: true });
+    }
+  },
+);
 
 test("refuses auto-merge without current-base checks, protected PRs, and zero approvals", () => {
   const settings = { allow_auto_merge: true };

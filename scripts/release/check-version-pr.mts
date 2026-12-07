@@ -6,6 +6,7 @@ import { env } from "node:process";
 import { type } from "arktype";
 
 import { checkChangesets } from "../check-changesets.mts";
+import { generatedReleaseIdentity } from "../release-branch.mts";
 import { assertArtifactZip, downloadCiArtifact } from "./ci-artifact.mts";
 import {
   api,
@@ -15,13 +16,10 @@ import {
   matchesWorkflow,
   PullEvent,
   repository,
-  runNumbers,
   WorkflowRun,
 } from "./github-proof.mts";
 import { validateCandidate } from "./version-candidate.mjs";
 
-/** Generated branches bind the producer run and attempt. */
-const branchPattern = /^changeset-release\/release-1\.0-([1-9]\d*)-([1-9]\d*)$/;
 /** Artifact metadata is untrusted until its patch and tree are validated. */
 const Metadata = type({
   source: "string",
@@ -30,7 +28,13 @@ const Metadata = type({
   patchSha256: "string",
 });
 /** The exact PR and producer required for the exemption. */
-type VersionIdentity = { source: string; head: string; runId: number; runAttempt: number };
+type VersionIdentity = {
+  source: string;
+  head: string;
+  branch: string;
+  runId: number;
+  runAttempt: number;
+};
 /** SHA-1 object identifiers used by GitHub. */
 const oid = /^[a-f0-9]{40}$/;
 
@@ -41,10 +45,10 @@ export function versionPrIdentity(
 ): VersionIdentity | undefined {
   const event = PullEvent.assert(input);
   const pr = event.pull_request;
-  const match = branchPattern.exec(pr.head.ref);
-  if (!match) return undefined;
+  const identity = generatedReleaseIdentity(pr.head.ref, "changeset-release");
+  if (!identity) return undefined;
   if (
-    !matchesPullIdentity(event, actor, "release/1.0") ||
+    !matchesPullIdentity(event, actor, identity.branch) ||
     !oid.test(pr.base.sha) ||
     !oid.test(pr.head.sha)
   ) {
@@ -53,7 +57,7 @@ export function versionPrIdentity(
   return {
     source: pr.base.sha,
     head: pr.head.sha,
-    ...runNumbers(match),
+    ...identity,
   };
 }
 
@@ -104,7 +108,7 @@ export function checkVersionPr(
   const directory = join(root, ".release-artifacts", "version-proof");
   mkdirSync(directory, { recursive: true });
   const zip = downloadCiArtifact(
-    { repository, branch: "release/1.0", ...identity },
+    { repository, ...identity },
     identity.source,
     "version-candidate",
     directory,

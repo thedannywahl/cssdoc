@@ -76,28 +76,18 @@ export function matchesPullIdentity(
 /** Match an authoritative run to its generated PR identity. */
 export function matchesWorkflow(
   run: typeof WorkflowRun.infer,
-  identity: { runId: number; runAttempt: number },
+  identity: { branch: string; runId: number; runAttempt: number },
   path: string,
 ): boolean {
   return (
     run.id === identity.runId &&
     run.run_attempt === identity.runAttempt &&
     run.path === path &&
-    run.head_branch === "release/1.0" &&
+    run.head_branch === identity.branch &&
     run.event === "workflow_dispatch" &&
     run.repository.full_name === repository &&
     run.head_repository.full_name === repository &&
     ["in_progress", "completed"].includes(run.status) &&
     (run.status !== "completed" || run.conclusion === "success")
   );
-}
-
-/** Reject unsafe workflow run numbers parsed from generated branch names. */
-export function runNumbers(match: RegExpExecArray): { runId: number; runAttempt: number } {
-  const runId = Number(match[1]);
-  const runAttempt = Number(match[2]);
-  if (!Number.isSafeInteger(runId) || !Number.isSafeInteger(runAttempt)) {
-    throw new TypeError("Generated PR workflow identity is invalid.");
-  }
-  return { runId, runAttempt };
 }

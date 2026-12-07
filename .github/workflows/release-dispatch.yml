@@ -4,7 +4,7 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-    branches: [main, release/1.0]
+    branches: [main, "release/*"]
 
 permissions:
   contents: read
@@ -78,7 +78,7 @@ jobs:
             exit 1
           fi
           if [ "$KIND" = release ]; then
-            gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref release/1.0 \
+            gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$SOURCE_BRANCH" \
               -f source-sha="$SOURCE_SHA" -f run-id="$RUN_ID" \
               -f run-attempt="$RUN_ATTEMPT" -f ci-event="$CI_EVENT"
           else

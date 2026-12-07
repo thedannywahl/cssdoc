@@ -18,7 +18,8 @@ test("requires exact-source read-only validation before OIDC publication without
 
   expect(verify.permissions).toEqual({ contents: "read", actions: "read" });
   expect(verify.steps[0].run).toContain('"$GITHUB_SHA" != "$CSSDOC_RELEASE_SHA"');
-  expect(verify.steps[0].run).toContain("refs/heads/release/1.0");
+  expect(verify.steps[0].run).toContain("refs/heads/release/*");
+  expect(release.env.CSSDOC_CI_BRANCH).toBe("${{ github.ref_name }}");
   expect(release.jobs.publish.needs).toBe("verify-assets");
   expect(release.jobs.publish.environment).toBe("release");
 
@@ -125,7 +126,7 @@ test("authorizes workflow-run source before candidate execution and isolates dis
   expect(dispatch.steps.every((step) => !step.uses)).toBe(true);
   expect(dispatch.steps[0].run).toContain('"$current" != "$SOURCE_SHA"');
   expect(dispatch.steps[0].run).toContain("release.yml");
-  expect(dispatch.steps[0].run).toContain("--ref release/1.0");
+  expect(dispatch.steps[0].run).toContain('--ref "$SOURCE_BRANCH"');
   expect(dispatch.steps[0].run).toContain("docs.yml");
   expect(dispatch.steps[0].run).not.toContain("vp run");
 });

@@ -169,11 +169,12 @@ test("requires authenticated merged-version proof and binds the local checkout e
     CSSDOC_CI_RUN_ID: "123",
     CSSDOC_CI_RUN_ATTEMPT: "1",
     CSSDOC_CI_EVENT: "push",
+    CSSDOC_CI_BRANCH: "release/1.0",
     CSSDOC_RELEASE_SHA: source,
   };
 
   expect(planDispatch(root, request, "release-bot")).toBe("release");
-  expect(checkMergedVersionPr).toHaveBeenCalledWith(root, source, "release-bot");
+  expect(checkMergedVersionPr).toHaveBeenCalledWith(root, source, "release-bot", "release/1.0");
 
   vi.mocked(checkMergedVersionPr).mockImplementation(() => {
     throw new Error("Invalid version proof");

@@ -224,35 +224,49 @@ process.stdout.write(readFileSync(${JSON.stringify(response)}));
     };
     writeFileSync(response, JSON.stringify(pr));
 
-    expect(selectedHotfixes(f.root, f.hotfix, "42")).toEqual([
+    expect(selectedHotfixes(f.root, f.hotfix, "42", "release/1.0")).toEqual([
       { parent: f.initial, commit: f.hotfix, paths: ["packages/core/src/index.ts"] },
     ]);
-    expect(() => selectedHotfixes(f.root, f.initial, "42")).toThrow("published release ancestry");
-    expect(() => selectedHotfixes(f.root, f.hotfix, "42,42")).toThrow("Duplicate");
-    expect(() => selectedHotfixes(f.root, f.hotfix, "42;43")).toThrow("comma-separated");
+    expect(() => selectedHotfixes(f.root, f.initial, "42", "release/1.0")).toThrow(
+      "published release ancestry",
+    );
+    expect(() => selectedHotfixes(f.root, f.hotfix, "42,42", "release/1.0")).toThrow("Duplicate");
+    expect(() => selectedHotfixes(f.root, f.hotfix, "42;43", "release/1.0")).toThrow(
+      "comma-separated",
+    );
 
     writeFileSync(response, JSON.stringify({ ...pr, base: { ...pr.base, ref: "main" } }));
 
-    expect(() => selectedHotfixes(f.root, f.hotfix, "42")).toThrow("release-line merge");
+    expect(() => selectedHotfixes(f.root, f.hotfix, "42", "release/1.0")).toThrow(
+      "release-line merge",
+    );
 
     writeFileSync(response, JSON.stringify({ ...pr, merged_at: null }));
 
-    expect(() => selectedHotfixes(f.root, f.hotfix, "42")).toThrow("release-line merge");
+    expect(() => selectedHotfixes(f.root, f.hotfix, "42", "release/1.0")).toThrow(
+      "release-line merge",
+    );
 
     writeFileSync(response, JSON.stringify({ ...pr, merge_commit_sha: "bad" }));
 
-    expect(() => selectedHotfixes(f.root, f.hotfix, "42")).toThrow("release-line merge");
+    expect(() => selectedHotfixes(f.root, f.hotfix, "42", "release/1.0")).toThrow(
+      "release-line merge",
+    );
 
     writeFileSync(response, JSON.stringify({ ...pr, number: 41 }));
 
-    expect(() => selectedHotfixes(f.root, f.hotfix, "42")).toThrow("Wrong hotfix PR");
+    expect(() => selectedHotfixes(f.root, f.hotfix, "42", "release/1.0")).toThrow(
+      "Wrong hotfix PR",
+    );
 
     writeFileSync(
       response,
       JSON.stringify({ ...pr, head: { ...pr.head, repo: { full_name: "fork/repo" } } }),
     );
 
-    expect(() => selectedHotfixes(f.root, f.hotfix, "42")).toThrow("release-line merge");
+    expect(() => selectedHotfixes(f.root, f.hotfix, "42", "release/1.0")).toThrow(
+      "release-line merge",
+    );
   } finally {
     process.env.PATH = originalPath;
     rmSync(f.root, { recursive: true, force: true });
@@ -300,87 +314,90 @@ test("merges registry additions and never regresses a newer main preview", () =>
   expect(mergeReleaseRegistry(noPreview, noPreview).next).toBeUndefined();
 });
 
-test("authenticates release publication, reconciliation PR, and producer jobs", () => {
-  const context = {
-    GITHUB_REPOSITORY: repo.full_name,
-    GITHUB_SHA: sha,
-    GITHUB_REF: "refs/heads/release/1.0",
-    GITHUB_EVENT_NAME: "workflow_dispatch",
-    GITHUB_RUN_ID: 123,
-    GITHUB_RUN_ATTEMPT: 2,
-    RELEASE_SOURCE: sha,
-    RELEASE_ACTOR: "bot",
-    GITHUB_WORKFLOW_REF: `${repo.full_name}/.github/workflows/release.yml@refs/heads/release/1.0`,
-  };
-  const run = {
-    id: 123,
-    run_attempt: 2,
-    path: ".github/workflows/release.yml",
-    head_sha: sha,
-    head_branch: "release/1.0",
-    event: "workflow_dispatch",
-    repository: repo,
-    head_repository: repo,
-    status: "in_progress",
-    conclusion: null,
-  };
-  const jobs = [
-    {
-      jobs: [
-        { name: "publish", status: "completed", conclusion: "success" },
-        { name: "reconcile / sync-prepare", status: "completed", conclusion: "success" },
-      ],
-    },
-  ];
-  const event = {
-    repository: repo,
-    pull_request: {
-      user: { login: "bot" },
-      base: { ref: "main", sha, repo },
-      head: { ref: "reconcile/release-1.0-123-2", sha: head, repo },
-    },
-  };
-  const identity = syncPrIdentity(event, "bot");
+test.each(["release/1.0", "release/2.3"])(
+  "authenticates publication, reconciliation PR, and producer jobs on %s",
+  (branch) => {
+    const context = {
+      GITHUB_REPOSITORY: repo.full_name,
+      GITHUB_SHA: sha,
+      GITHUB_REF: `refs/heads/${branch}`,
+      GITHUB_EVENT_NAME: "workflow_dispatch",
+      GITHUB_RUN_ID: 123,
+      GITHUB_RUN_ATTEMPT: 2,
+      RELEASE_SOURCE: sha,
+      RELEASE_ACTOR: "bot",
+      GITHUB_WORKFLOW_REF: `${repo.full_name}/.github/workflows/release.yml@refs/heads/${branch}`,
+    };
+    const run = {
+      id: 123,
+      run_attempt: 2,
+      path: ".github/workflows/release.yml",
+      head_sha: sha,
+      head_branch: branch,
+      event: "workflow_dispatch",
+      repository: repo,
+      head_repository: repo,
+      status: "in_progress",
+      conclusion: null,
+    };
+    const jobs = [
+      {
+        jobs: [
+          { name: "publish", status: "completed", conclusion: "success" },
+          { name: "reconcile / sync-prepare", status: "completed", conclusion: "success" },
+        ],
+      },
+    ];
+    const event = {
+      repository: repo,
+      pull_request: {
+        user: { login: "bot" },
+        base: { ref: "main", sha, repo },
+        head: { ref: `reconcile/${branch.replace("/", "-")}-123-2`, sha: head, repo },
+      },
+    };
+    const identity = syncPrIdentity(event, "bot");
 
-  expect(() => assertPublication(run, jobs, context)).not.toThrow();
-  expect(assertSyncRun(run, jobs, identity)).toBe(sha);
-  expect(() => assertPublication({ ...run, head_branch: "main" }, jobs, context)).toThrow(
-    "exact active",
-  );
-  expect(() => assertPublication({ ...run, id: 124 }, jobs, context)).toThrow("exact active");
-  expect(() => assertPublication({ ...run, event: "pull_request" }, jobs, context)).toThrow(
-    "exact active",
-  );
-  expect(() => assertPublication(run, jobs, { ...context, GITHUB_SHA: head })).toThrow(
-    "exact active",
-  );
-  expect(() => assertPublication(run, [{ jobs: [] }], context)).toThrow("successful npm");
-  expect(() =>
-    assertPublication(
-      run,
-      [{ jobs: [{ name: "publish", status: "completed", conclusion: "failure" }] }],
-      context,
-    ),
-  ).toThrow("successful npm");
-  expect(() => assertPublication({ ...run, status: "completed" }, jobs, context)).toThrow(
-    "exact active",
-  );
-  expect(() => assertSyncRun(run, [{ jobs: [] }], identity)).toThrow("successful publish");
-  expect(() => assertSyncRun({ ...run, head_branch: "main" }, jobs, identity)).toThrow(
-    "authenticated release workflow",
-  );
-  expect(() => syncPrIdentity(event, "attacker")).toThrow("identity");
+    expect(() => assertPublication(run, jobs, context)).not.toThrow();
+    expect(assertSyncRun(run, jobs, identity)).toBe(sha);
+    expect(() => assertPublication({ ...run, head_branch: "main" }, jobs, context)).toThrow(
+      "exact active",
+    );
+    expect(() => assertPublication({ ...run, id: 124 }, jobs, context)).toThrow("exact active");
+    expect(() => assertPublication({ ...run, event: "pull_request" }, jobs, context)).toThrow(
+      "exact active",
+    );
+    expect(() => assertPublication(run, jobs, { ...context, GITHUB_SHA: head })).toThrow(
+      "exact active",
+    );
+    expect(() => assertPublication(run, [{ jobs: [] }], context)).toThrow("successful npm");
+    expect(() =>
+      assertPublication(
+        run,
+        [{ jobs: [{ name: "publish", status: "completed", conclusion: "failure" }] }],
+        context,
+      ),
+    ).toThrow("successful npm");
+    expect(() => assertPublication({ ...run, status: "completed" }, jobs, context)).toThrow(
+      "exact active",
+    );
+    expect(() => assertSyncRun(run, [{ jobs: [] }], identity)).toThrow("successful publish");
+    expect(() => assertSyncRun({ ...run, head_branch: "main" }, jobs, identity)).toThrow(
+      "authenticated release workflow",
+    );
+    expect(() => syncPrIdentity(event, "attacker")).toThrow("identity");
 
-  const forged = structuredClone(event);
-  forged.pull_request.head.ref = "ordinary";
+    const forged = structuredClone(event);
+    forged.pull_request.head.ref = "ordinary";
 
-  expect(() => syncPrIdentity(forged, "bot")).toThrow("identity");
+    expect(() => syncPrIdentity(forged, "bot")).toThrow("identity");
 
-  forged.pull_request.head.ref = event.pull_request.head.ref;
-  forged.pull_request.base.ref = "release/1.0";
+    forged.pull_request.head.ref = event.pull_request.head.ref;
+    forged.pull_request.base.ref = "release/1.0";
 
-  expect(() => syncPrIdentity(forged, "bot")).toThrow("identity");
-});
+    expect(() => syncPrIdentity(forged, "bot")).toThrow("identity");
+  },
+);
 
 function fakePublicationApi(f, archive, headSha) {
   const bin = join(f.root, ".publication-bin");
@@ -792,6 +809,7 @@ test("writer opens an ordinary authenticated PR from source-bound bytes without 
     process.env.PATH = `${fakeGitHub(f, protection)}:${originalPath}`;
     const input = {
       repository: repo.full_name,
+      branch: "release/1.0",
       actor: "bot",
       main: f.main,
       release: f.release,
@@ -808,6 +826,7 @@ test("writer opens an ordinary authenticated PR from source-bound bytes without 
       env: {
         ...process.env,
         GITHUB_REPOSITORY: input.repository,
+        GITHUB_REF: "refs/heads/release/1.0",
         RELEASE_ACTOR: input.actor,
         SYNC_MAIN: input.main,
         RELEASE_SOURCE: input.release,

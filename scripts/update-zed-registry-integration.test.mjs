@@ -183,7 +183,7 @@ test.each(["tag", "branch"])(
     const upstream = createUpstream(dir, initial);
     const fork = join(dir, "fork.git");
     run(dir, git, ["clone", "--bare", upstream, fork]);
-    if (mode === "branch") run(source, git, ["checkout", "-b", "release/1.0"]);
+    if (mode === "branch") run(source, git, ["checkout", "-b", "release/1.1"]);
     const release = setVersion(source, "1.1.0");
     if (mode === "branch") run(source, git, ["tag", "v1.1.0", release]);
     run(source, git, ["remote", "add", "origin", source]);
@@ -205,7 +205,7 @@ test.each(["tag", "branch"])(
     const invoke = () =>
       spawnSync("bash", ["scripts/update-zed-registry.sh"], { cwd: source, env, encoding: "utf8" });
     if (mode === "branch") {
-      env.GITHUB_REF_NAME = "release/1.0";
+      env.GITHUB_REF_NAME = "release/1.1";
       env.CSSDOC_RELEASE_TAG = "v1.1.0";
     }
 
@@ -213,6 +213,7 @@ test.each(["tag", "branch"])(
 
     if (mode === "branch") assertSourceMismatch(invoke, env, initial, release);
 
+    if (mode === "branch") run(source, git, ["checkout", "-b", "release/1.2"]);
     const next = setVersion(source, "1.2.0");
     if (mode === "branch") run(source, git, ["tag", "v1.2.0", next]);
     env.GITHUB_REF_NAME = "v1.2.0";

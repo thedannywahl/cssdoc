@@ -14,7 +14,8 @@ fi
 node scripts/sync-zed-version.mts --check
 source_branch="main"
 if [[ -n "${CSSDOC_RELEASE_TAG:-}" ]]; then
-  source_branch="release/1.0"
+  IFS=. read -r major minor _ <<< "$version"
+  source_branch="release/$major.$minor"
   if [[ "$(git rev-parse --verify "$release_tag^{commit}")" != "$GITHUB_SHA" ]]; then
     echo "Release tag must point to the verified release source" >&2
     exit 1

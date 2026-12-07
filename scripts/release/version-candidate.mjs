@@ -11,6 +11,8 @@ import {
 import { join, resolve } from "node:path";
 import { env } from "node:process";
 
+import { ReleaseBranch } from "../release-branch.mts";
+
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const git = (root, args, options = {}) =>
   execFileSync("git", args, {
@@ -27,7 +29,7 @@ export function createCandidate(root, source, mode, directory) {
     !commitId.test(source) ||
     !["rc", "stable"].includes(mode) ||
     git(root, ["rev-parse", "HEAD"]) !== source ||
-    git(root, ["branch", "--show-current"]) !== "release/1.0"
+    !ReleaseBranch.allows(git(root, ["branch", "--show-current"]))
   ) {
     throw new Error("Preparation source or mode doesn't match the release checkout.");
   }

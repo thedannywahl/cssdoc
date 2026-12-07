@@ -7,8 +7,8 @@ import { type } from "arktype";
 
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "../../packages/core/src/model-version.ts";
 import { assertReleaseModelVersion } from "../check-model-release.mts";
+import { assertReleaseBranchVersion, preparationBranch } from "../release-branch.mts";
 import { writeReleaseChannel } from "../release-channel.mts";
-import { releaseChannel } from "../release-version.mts";
 import { syncReadmeLinks } from "../sync-readme-links.mts";
 import { syncRuleDocsUrl } from "../sync-rule-docs-url.mts";
 import { syncSchemaId } from "../sync-schema.mts";
@@ -106,10 +106,7 @@ export async function prepareRelease(
   mode: typeof ReleasePreparationMode.infer,
 ): Promise<string> {
   ReleasePreparationMode.assert(mode);
-  const branch = git(root, ["branch", "--show-current"]).trim();
-  if (!["release/1.0", "changeset-release/release-1.0"].includes(branch)) {
-    throw new Error("Prepare releases on release/1.0 or its generated version branch.");
-  }
+  const branch = preparationBranch(git(root, ["branch", "--show-current"]).trim());
   const baseSha = git(root, ["rev-parse", "--verify", "HEAD^{commit}"]).trim();
   const path = statePath(root);
   const completed = completedPreparation(root, path, baseSha, mode);
@@ -121,9 +118,7 @@ export async function prepareRelease(
   try {
     let summary = "";
     const version = await versionWithChangesets(root, mode, async (plan, proposed) => {
-      if (releaseChannel(proposed).line !== "1.0") {
-        throw new Error("Proposed release doesn't belong to release/1.0.");
-      }
+      assertReleaseBranchVersion(branch, proposed);
       assertReleaseModelVersion(proposed, CSSDOC_MODEL_SCHEMA_VERSION);
       summary = await renderReleaseNotes(plan);
     });

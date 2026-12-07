@@ -62,7 +62,7 @@ CI retains the checked archives as `npm-candidates-<run-attempt>`. Standalone `v
 still builds and packs for development; it doesn't require an existing candidate set.
 
 Publication no longer repacks. Every publication or tag-only retry verifies the successful
-release/1.0 CI run, exact source SHA, workflow, run attempt, and `ci-gate` through GitHub's API. It
+release-line CI run, exact source SHA, workflow, run attempt, and `ci-gate` through GitHub's API. It
 downloads that attempt's complete sealed artifact, checks the Actions ZIP digest and exact member inventory,
 and revalidates package bytes and clean source provenance before any registry mutation.
 Existing npm versions are reused only when their SHA-512 integrity matches the verified tarballs.
@@ -99,7 +99,7 @@ compiler rather than a host-only Homebrew compiler; CI installs both components 
 ## Consuming verified CI
 
 The Release workflow accepts `source-sha`, `run-id`, `run-attempt`, and `ci-event` (`push` or
-`workflow_dispatch`). Dispatch it on `release/1.0` at that exact source commit, not a feature branch
+`workflow_dispatch`). Dispatch it on `release/<major>.<minor>` at that exact source commit, not a feature branch
 or tag. A branch that has advanced requires new exact-source CI. The read-only job validates the
 complete sealed set and rejects a version tag pointing to another commit before publishing jobs
 receive write/OIDC permissions. Publishing jobs reauthorize the current branch and CI before
@@ -112,7 +112,7 @@ Retries must retain the same exact CI identity; published npm versions must matc
 tarball integrity. Missing, expired, or superseded evidence requires fresh unprivileged CI, not a
 privileged build fallback.
 
-Deploy docs accepts the same identity plus `branch` (`main` or `release/1.0`). It authorizes CI from
+Deploy docs accepts the same identity plus `branch` (`main` or `release/<major>.<minor>`). It authorizes CI from
 the trusted workflow checkout before executing candidate checkout code, validates the sealed docs,
 then gives a separate job Pages/OIDC permissions. A final branch-head check rejects superseded
 documentation immediately before deployment. Package-driven deployment runs only after npm
@@ -120,11 +120,15 @@ publication, and respects the newer-preview safeguard below.
 
 ## Protected-branch automation
 
-`release/1.0` names the stabilization branch for the 1.0 version line, not a release channel.
-The `rc` and `stable` preparation modes select the release channel independently.
+`release/<major>.<minor>` names a stabilization line, not a release channel. For example, rc.1
+uses `release/1.0`; a later 1.1 release uses `release/1.1` without changing the automation.
+The `rc` and `stable` preparation modes select the release channel independently. Shared validation
+rejects malformed branch names and versions belonging to another line. Generated PR names and
+authoritative CI/artifact proof bind the exact line, run, and attempt; another release branch isn't
+interchangeable even when its commit SHA matches.
 
 Feature PRs target `main`. Promote selected source and its reviewed Changesets through an explicit
-PR into `release/1.0`; don't push directly to either protected branch. Dispatch Prepare release
+PR into the selected `release/<major>.<minor>` branch; don't push directly to protected branches. Dispatch Prepare release
 on the release line and choose `rc` or `stable`. It refuses to advance a version whose current
 GitHub Release/tag hasn't completed required publication. This protects partial-release recovery
 from a newer version merge superseding its source.
@@ -164,8 +168,9 @@ vp run release rc
 vp run release stable
 ```
 
-Preparation requires a clean, complete checkout of `release/1.0` or the generated
-`changeset-release/release-1.0` branch. It uses Changesets' native prerelease/version commands,
+Preparation requires a clean, complete checkout of `release/<major>.<minor>` or its generated
+`changeset-release/release-<major>.<minor>` branch (including run/attempt-suffixed PR branches).
+It uses Changesets' native prerelease/version commands,
 formats authored release notes with the official GitHub changelog plugin, and synchronizes schemas,
 Zed, VS Code, the docs registry and snapshots, README links, rule URLs, and the lockfile.
 Root notes summarize each authored public change once, grouped by its highest requested bump;
@@ -177,7 +182,7 @@ Snapshot helpers can build the assets they need.
 Run `vp run ready` on the prepared source to validate it. That gate includes the docs build and a
 fresh coverage run with measured Fallow health reports.
 That coverage run executes the test suite; `ready` doesn't run an ordinary suite first as well.
-CI validates PRs, main, and release/1.0 through the stable `ci-gate` status. Vite task-output caches
+CI validates PRs, main, and canonical release lines through the stable `ci-gate` status. Vite task-output caches
 avoid repeated unchanged builds, but never replace exact-commit validation evidence.
 The structural Fallow gate intentionally runs without coverage. Its summary includes static CRAP
 estimates, not measured coverage failures; `vp run fallow:health:report` shows their details. The
@@ -314,7 +319,8 @@ The verified-source Release dispatch:
   `release.yml`, environment **`release`**, and enable direct **npm publish** and **npm dist-tag**
   permissions. Don't leave the environment blank: environment binding is required to prevent
   another workflow ref from obtaining publication authority without deployment restrictions.
-  Configure the `release` GitHub environment to allow only `release/1.0`, with no protection bypass.
+  Configure the `release` GitHub environment to allow `release/*`, with no protection bypass.
+  The workflow additionally requires canonical `release/<major>.<minor>` names and matching versions.
   npm doesn't validate this configuration when it's saved; verify it during an authorized release.
   CI then publishes and
   updates tags over OIDC with provenance and no stored token. A package must already exist before it can be configured, so `0.1.0` was published once with a
@@ -337,21 +343,21 @@ The verified-source Release dispatch:
   a `ZED_REGISTRY_TOKEN` repo secret for a GitHub account that can push to `thedannywahl/extensions`
   and open and edit pull requests against `zed-industries/extensions` (a classic PAT with
   `public_repo` scope works for these public repositories). The verified tagged release commit
-  must be reachable from `release/1.0`; legacy tag-only calls still require `main` ancestry.
+  must be reachable from the version's `release/<major>.<minor>` branch; legacy tag-only calls still require `main` ancestry.
   Set the repository variable `ZED_REGISTRY_UPDATE_ENABLED` to `true` to enable update
   PRs. Review and follow up on the registry PR; opening it doesn't publish the extension.
 - **Branch protection** — require PRs and the `ci-gate` and `changeset-gate` checks on `main` and
-  `release/1.0`, with zero mandatory approvals and no bypass. Activate protection only after the
+  `release/*`, with zero mandatory approvals and no bypass. Activate protection only after the
   nonpublishing candidate checks pass and authenticated version automation is configured.
   [Release branch policy](.github/rulesets/release-branches.json) binds both checks to the verified
   GitHub Actions integration, rejects stale PR bases, and blocks deletion and force pushes.
   [Release tag policy](.github/rulesets/release-tags.json) blocks updates and deletion without
   bypass; creation remains available to repository writers and the verified publication workflow.
   These files describe the desired active policies; committing them doesn't activate any rules.
-  Create `release/1.0` from the reviewed trunk before activation. Import the policies through
+  Create the selected release line from reviewed trunk (`release/1.0` for rc.1). Import the policies through
   Settings → Rules → Rulesets after validating the required checks, and enable repository auto-merge.
 - **GitHub Pages** — Settings → Pages → Source: GitHub Actions. Restrict the `github-pages`
-  environment to `main` and `release/1.0`.
+  environment to `main` and `release/*`.
 - **Local commit hook** — `vp install` configures the commit-msg hook to enforce commitlint locally.
   Run `vp config --hooks --no-agent` to reinstall the dispatcher if needed.
 

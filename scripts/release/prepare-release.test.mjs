@@ -53,17 +53,17 @@ afterEach(() => {
   }
 });
 
-function fixture() {
+function fixture(branch = "release/1.0", version = "1.0.0-rc.1") {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-prepare-release-"));
   directories.push(root);
   vi.mocked(execFileSync).mockImplementation((_command, args) => {
-    if (args[0] === "branch") return "release/1.0";
+    if (args[0] === "branch") return branch;
     if (args[0] === "rev-parse") return baseSha;
     return "";
   });
   vi.mocked(versionWithChangesets).mockImplementation(async (_root, _mode, beforeApply) => {
-    await beforeApply({ releases: [], changesets: [] }, "1.0.0-rc.1");
-    return "1.0.0-rc.1";
+    await beforeApply({ releases: [], changesets: [] }, version);
+    return version;
   });
   return root;
 }
@@ -126,7 +126,7 @@ test("rejects unrelated branches and dirty checkouts before versioning", async (
     args[0] === "branch" ? "main" : clean(command, args, options),
   );
 
-  await expect(prepareRelease(root, "rc")).rejects.toThrow("release/1.0");
+  await expect(prepareRelease(root, "rc")).rejects.toThrow("release/<major>.<minor>");
 
   vi.mocked(execFileSync).mockImplementation((command, args, options) =>
     args[0] === "status" ? " M package.json" : clean(command, args, options),
@@ -221,5 +221,12 @@ test("CLI rejects feature-branch preparation before changing its checkout", () =
   );
 
   expect(result.status).toBe(1);
-  expect(result.stderr).toContain("Prepare releases on release/1.0");
+  expect(result.stderr).toContain("release/<major>.<minor>");
+});
+
+test("prepares another minor line while retaining cross-line version rejection", async () => {
+  const root = fixture("release/1.1", "1.1.0-rc.1");
+
+  await expect(prepareRelease(root, "rc")).resolves.toBe("1.1.0-rc.1");
+  expect(syncDocsVersion).toHaveBeenCalledWith(root, "1.1.0-rc.1");
 });

@@ -3,10 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /** Create a real committed public-package inventory without touching the workspace checkout. */
-export function candidateCheckout(execute, directories) {
+export function candidateCheckout(execute, directories, version = "1.0.0") {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-candidate-set-"));
   directories.push(root);
-  writeFileSync(join(root, "package.json"), '{"name":"fixture","version":"1.0.0","private":true}');
+  writeFileSync(
+    join(root, "package.json"),
+    JSON.stringify({ name: "fixture", version, private: true }),
+  );
   writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n");
   writeFileSync(join(root, ".gitignore"), ".release-artifacts/\n");
   for (const name of ["core", "html"]) {
@@ -15,8 +18,8 @@ export function candidateCheckout(execute, directories) {
       join(root, "packages", name, "package.json"),
       JSON.stringify({
         name: `@cssdoc/${name}`,
-        version: "1.0.0",
-        ...(name === "html" ? { dependencies: { "@cssdoc/core": "1.0.0" } } : {}),
+        version,
+        ...(name === "html" ? { dependencies: { "@cssdoc/core": version } } : {}),
       }),
     );
   }
