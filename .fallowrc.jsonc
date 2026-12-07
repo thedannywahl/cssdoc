@@ -70,11 +70,6 @@
       "file": "scripts/vitest.root-coverage.config.ts",
       "exports": ["default"],
     },
-    // VS Code loads this export from the compiled extensionTestsPath module.
-    {
-      "file": "servers/vscode/tests/vsix/extension-tests.mts",
-      "exports": ["run"],
-    },
     {
       "file": "syntaxes/cssdoc/tmlanguage/src/index.ts",
       "exports": ["cssdoc"],
@@ -152,8 +147,6 @@
     "docs/scripts/check-search.mts",
     "docs/scripts/gen-og.mts",
     "servers/vscode/scripts/build.mts",
-    "servers/vscode/scripts/check-vsix.mts",
-    "servers/vscode/tests/vsix/extension-tests.mts",
     "servers/vscode/scripts/gen-icon.mts",
     "syntaxes/cssdoc/tmlanguage/scripts/generate.mts",
     "syntaxes/grammarkdown/tmlanguage/scripts/generate.mts",

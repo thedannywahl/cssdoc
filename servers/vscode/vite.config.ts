@@ -16,7 +16,7 @@ const config: UserConfig = mergeConfig(
         "type-check":
           "tsc --noEmit && tsc --noEmit -p tsconfig.latest-vscode.json && tsc --noEmit -p examples/tsconfig.json",
         test: "vp test",
-        "test:vsix": { command: "node scripts/check-vsix.mts", cache: false },
+        "test:vsix": { command: "node tests/vsix/scripts/cli.mts", cache: false },
         icon: { command: "node scripts/gen-icon.mts", cache: false },
         package: {
           command: "vp run -t build && vsce package --no-dependencies -o cssdoc.vsix",

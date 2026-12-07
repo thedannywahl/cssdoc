@@ -113,7 +113,7 @@ test("the CLI fails explicitly for a source-invalid candidate", () => {
   execFileSync("zip", ["-qr", archive, "extension"], { cwd: root });
   const result = spawnSync(
     process.execPath,
-    [fileURLToPath(new URL("../scripts/check-vsix.mts", import.meta.url)), archive],
+    [fileURLToPath(new URL("./vsix/scripts/cli.mts", import.meta.url)), archive],
     { encoding: "utf8" },
   );
   if (result.error) throw result.error;
@@ -124,7 +124,7 @@ test("the CLI fails explicitly for a source-invalid candidate", () => {
 
   const missing = spawnSync(
     process.execPath,
-    [fileURLToPath(new URL("../scripts/check-vsix.mts", import.meta.url))],
+    [fileURLToPath(new URL("./vsix/scripts/cli.mts", import.meta.url))],
     { cwd: root, encoding: "utf8" },
   );
   if (missing.error) throw missing.error;
