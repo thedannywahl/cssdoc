@@ -160,6 +160,14 @@
           "minimum": 0,
           "markdownDescription": "Maximum directory depth to scan for `cssdoc.json` files relative to the workspace root. Set to `0` to scan only the root."
         },
+        "cssdoc.editor.providerScanExclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Workspace-relative glob patterns for directories to skip during automatic config discovery. Configs governing open documents or indexed files still apply."
+        },
         "cssdoc.editor.providerGlobs": {
           "type": "boolean",
           "default": true,

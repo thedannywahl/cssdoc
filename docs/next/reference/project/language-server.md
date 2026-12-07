@@ -102,7 +102,15 @@ discovery also finds configs with providers even if their directories contain no
 
 `cssdoc.editor.providerScanDepth` sets the maximum depth as a non-negative integer, defaulting to
 `3`; its initialization option is `providerScanDepth`. Depth counts directories below the workspace
-root: `0` checks only the root. The scan skips hidden directories, `node_modules`, `dist`, and `build`.
+root: `0` checks only the root. The scan skips hidden directories, `node_modules`, `dist`, `build`, `coverage`, `out`, and `target`.
+
+#### `cssdoc.editor.providerScanExclude`
+
+`cssdoc.editor.providerScanExclude` lists workspace-relative directory glob patterns to skip during
+automatic config discovery. It defaults to `[]`; its initialization option is
+`providerScanExclude`. Use forward slashes, for example `["fixtures/migration", "archive/*"]`.
+Matching directories and their descendants aren't scanned. Root configs and configs governing
+indexed files or open documents still apply, including their configuration errors.
 
 #### `cssdoc.editor.providerGlobs`
 

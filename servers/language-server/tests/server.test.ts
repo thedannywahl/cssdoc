@@ -138,6 +138,160 @@ test.each([
   },
 );
 
+test("waits for workspace exclusions before discovery but reports configs of open files", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-discovery-exclude-"));
+  const excluded = join(dir, "fixtures", "migration");
+  const active = join(dir, "active");
+  mkdirSync(active);
+  for (const version of ["0.18", "0.19", "0.20"]) {
+    const folder = join(excluded, version);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "cssdoc.json"), "{}");
+  }
+  writeFileSync(join(active, "cssdoc.json"), '{"configVersion": 1, "sources": []}');
+  const loadFile = vi.spyOn(CssDocConfigFile, "loadFile");
+  const settings = Promise.withResolvers<unknown[]>();
+  const requests = vi.fn<() => Promise<unknown[]>>(() => settings.promise);
+  const messages: string[] = [];
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  client.onRequest("workspace/configuration", requests);
+  client.onNotification("window/showMessage", (message: { message: string }) => {
+    messages.push(message.message);
+  });
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: { workspace: { configuration: true } },
+    });
+    await client.sendNotification("initialized", {});
+    await vi.waitFor(() => expect(requests).toHaveBeenCalledOnce());
+    await delay(300);
+
+    expect(loadFile.mock.calls).toEqual([]);
+    expect(messages).toEqual([]);
+
+    settings.resolve([{ editor: { providerScanExclude: ["fixtures/migration"] } }]);
+    await vi.waitFor(() => expect(loadFile).toHaveBeenCalledWith(join(active, "cssdoc.json")));
+
+    expect(loadFile.mock.calls.some(([path]) => path.startsWith(excluded))).toBe(false);
+    expect(messages).toEqual([]);
+
+    const uri = pathToFileURL(join(excluded, "0.18", "example.css")).href;
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri, languageId: "css", version: 1, text: ".example {}" },
+    });
+    await vi.waitFor(() =>
+      expect(messages.some((message) => message.includes("Missing required configVersion"))).toBe(
+        true,
+      ),
+    );
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+    await client.sendRequest("shutdown");
+  } finally {
+    loadFile.mockRestore();
+    disposeServer(client, dir);
+  }
+});
+
+test("continues discovery and reports errors when workspace settings fail", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-discovery-settings-error-"));
+  const nested = join(dir, "nested");
+  mkdirSync(nested);
+  writeFileSync(join(nested, "cssdoc.json"), "{}");
+  const warnings: string[] = [];
+  const messages: string[] = [];
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  client.onRequest("workspace/configuration", () => {
+    throw new Error("settings unavailable");
+  });
+  client.onNotification("window/logMessage", (message: { message: string }) => {
+    warnings.push(message.message);
+  });
+  client.onNotification("window/showMessage", (message: { message: string }) => {
+    messages.push(message.message);
+  });
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: { workspace: { configuration: true } },
+    });
+    await client.sendNotification("initialized", {});
+    await vi.waitFor(() =>
+      expect(messages.some((message) => message.includes("Missing required configVersion"))).toBe(
+        true,
+      ),
+    );
+
+    expect(warnings.some((message) => message.includes("Cannot load cssdoc client settings"))).toBe(
+      true,
+    );
+
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
+test("rescans nested configs when workspace exclusions change", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-discovery-exclude-change-"));
+  const nested = join(dir, "nested");
+  mkdirSync(nested);
+  writeFileSync(join(nested, "cssdoc.json"), "{}");
+  let excluded = true;
+  const messages: string[] = [];
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer();
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  const requests = vi.fn<() => unknown[]>(() => [
+    { editor: { providerScanExclude: excluded ? ["nested"] : [] } },
+  ]);
+  client.onRequest("workspace/configuration", requests);
+  client.onNotification("window/showMessage", (message: { message: string }) => {
+    messages.push(message.message);
+  });
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: { workspace: { configuration: true } },
+    });
+    await client.sendNotification("initialized", {});
+    await vi.waitFor(() => expect(requests).toHaveBeenCalledOnce());
+    await delay(350);
+
+    expect(messages).toEqual([]);
+
+    excluded = false;
+    await client.sendNotification("workspace/didChangeConfiguration", { settings: null });
+    await vi.waitFor(() =>
+      expect(messages.some((message) => message.includes("Missing required configVersion"))).toBe(
+        true,
+      ),
+    );
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
 test("project diagnostics resolve source-qualified references against unsaved sibling documents", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-project-lsp-"));
   const child = join(dir, "child.css");
