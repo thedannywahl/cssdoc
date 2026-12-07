@@ -120,6 +120,9 @@ publication, and respects the newer-preview safeguard below.
 
 ## Protected-branch automation
 
+`release/1.0` names the stabilization branch for the 1.0 version line, not a release channel.
+The `rc` and `stable` preparation modes select the release channel independently.
+
 Feature PRs target `main`. Promote selected source and its reviewed Changesets through an explicit
 PR into `release/1.0`; don't push directly to either protected branch. Dispatch Prepare release
 on the release line and choose `rc` or `stable`. It refuses to advance a version whose current
