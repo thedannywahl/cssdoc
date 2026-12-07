@@ -37,13 +37,11 @@ function configureMode(root: string, mode: ReleaseMode): void {
   const run = (...args: string[]): void => {
     execFileSync(process.execPath, [cli, "pre", ...args], { cwd: root, stdio: "inherit" });
   };
-  if (mode === "stable") {
-    if (state?.mode === "pre") run("exit");
-    return;
+  if (state?.mode === "pre") {
+    if (mode !== "stable" && state.tag === mode) return;
+    run("exit");
   }
-  if (state?.mode === "pre" && state.tag === mode) return;
-  if (state?.mode === "pre") run("exit");
-  run("enter", mode);
+  if (mode !== "stable") run("enter", mode);
 }
 
 /** Reset only the first rc channel counter; Changesets still chooses base versions and notes. */

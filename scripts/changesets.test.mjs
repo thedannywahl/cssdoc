@@ -86,7 +86,7 @@ test("requires new nonempty notes for shipped changes, not old notes or spoofed 
   };
   const note = '---\n"@cssdoc/core": patch\n---\n\nFix parser behavior.\n';
   try {
-    git("init", "-q");
+    git("init", "-q", "-b", "main");
     mkdirSync(join(root, ".changeset"));
     mkdirSync(join(root, "packages/core/src"), { recursive: true });
     mkdirSync(join(root, "docs"));
