@@ -10,6 +10,7 @@ const docs = parse(readFileSync(new URL("../.github/workflows/docs.yml", import.
 const dispatcher = parse(
   readFileSync(new URL("../.github/workflows/release-dispatch.yml", import.meta.url), "utf8"),
 );
+const ci = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
 
 test("requires exact-source read-only validation before OIDC publication without rebuild fallbacks", () => {
   expect(Object.keys(release.on)).toEqual(["workflow_dispatch"]);
@@ -52,7 +53,19 @@ test("disables lifecycle scripts throughout privileged consumers and reports ind
 
   expect(publishers.needs).toBe("publish");
   expect(publishers.environment).toBe("release");
-  expect(publishers.steps.find((step) => step.id === "ovsx")["continue-on-error"]).toBe(true);
+
+  const ovsx = publishers.steps.find((step) => step.id === "ovsx");
+
+  expect(ovsx.if).toBeUndefined();
+  expect(ovsx["continue-on-error"]).toBe(true);
+  expect(ovsx.run).toBe("vp exec -F cssdoc-vscode ovsx publish cssdoc.vsix --trusted-publishing");
+
+  const preview = ci.jobs.verify.steps.find(
+    (step) => step.name === "Package preview VSIX candidate",
+  );
+
+  expect(preview.if).toBe("steps.candidate.outputs.prerelease == 'true'");
+  expect(preview.run).toBe("vp run ext:package:preview");
 
   const report = publishers.steps.find((step) => step.name === "Report Marketplace failure");
 

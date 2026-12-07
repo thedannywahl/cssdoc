@@ -304,9 +304,9 @@ The verified-source Release dispatch:
 
 - publishes all public npm packages with the prepared npm tag and provenance, and creates a GitHub
   Release marked as a prerelease when appropriate;
-- attaches the installed-host-verified VS Code extension. Stable releases publish to the **VS Code Marketplace**
-  (`vsce`) and **Open VSX** (`ovsx`); previews publish to the Marketplace with `--pre-release` and
-  remain an attached VSIX for Open VSX. Marketplace preview versions use the major/minor of the
+- attaches and publishes the installed-host-verified VS Code extension to the **VS Code Marketplace**
+  (`vsce`) and **Open VSX** (`ovsx`). Both receive the same preview-marked VSIX for prereleases.
+  Marketplace preview versions use the major/minor of the
   latest stable tag preceding the preview, with an incrementing patch starting at 1000, recorded in
   the docs registry alongside the bundled language-server version. Stable extensions use the npm version;
 - attaches the verified `wasm32-wasip2` Zed archive. Registry PRs remain opt-in and stable-only;
@@ -334,7 +334,7 @@ The verified-source Release dispatch:
   and [Open VSX](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing). Open VSX
   requires the extension to have an active version before registration, and the extension's
   `publisher` must match the namespace's exact case. CI requires OIDC and doesn't use marketplace
-  PATs. Verify both exchanges on an authorized stable release, then remove the obsolete `VSCE_PAT`
+  PATs. Verify both exchanges on an authorized release, then remove the obsolete `VSCE_PAT`
   and `OVSX_PAT` repository secrets.
 - **VS Code types** — `servers/vscode/package.json` pins `@types/vscode` explicitly because `vsce`
   can't parse `catalog:` or accept types newer than `engines.vscode`. Keep that pin aligned with the

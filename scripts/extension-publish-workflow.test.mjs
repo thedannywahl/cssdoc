@@ -33,7 +33,8 @@ test("publishes stable and preview VSIX files with trusted identities", () => {
 
   const openVsx = step("Publish to Open VSX");
 
-  expect(openVsx).toContain("if: ${{ needs.publish.outputs.prerelease != 'true' }}");
+  expect(openVsx).not.toContain("if:");
+  expect(openVsx).toContain("continue-on-error: true");
   expect(openVsx).toContain("ovsx publish cssdoc.vsix --trusted-publishing");
   expect(step("Report Marketplace failure")).toContain("steps.ovsx.outcome == 'failure'");
   expect(workflow).toContain(".release-artifacts/verified/cssdoc.vsix");

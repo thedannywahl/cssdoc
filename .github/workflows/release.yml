@@ -192,7 +192,6 @@ jobs:
         run: vp exec -F cssdoc-vscode vsce publish --no-dependencies --pre-release --packagePath cssdoc.vsix --oidc
       - name: Publish to Open VSX
         id: ovsx
-        if: ${{ needs.publish.outputs.prerelease != 'true' }}
         continue-on-error: true
         run: vp exec -F cssdoc-vscode ovsx publish cssdoc.vsix --trusted-publishing
       - name: Report Marketplace failure
