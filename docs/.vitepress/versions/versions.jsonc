@@ -5,19 +5,19 @@
   "versions": {
     "0.18": {
       "release": "0.18.1",
-      "label": "0.18",
+      "label": "0.18"
     },
     "0.19": {
       "release": "0.19.0",
-      "label": "0.19",
+      "label": "0.19"
     },
     "0.20": {
       "release": "0.20.1",
-      "label": "0.20",
+      "label": "0.20"
     },
     "next": {
-      "release": "1.0.0-beta.2",
-      "label": "1.0.0 (next)",
-    },
-  },
+      "release": "1.0.0-rc.1",
+      "label": "1.0.0 (next)"
+    }
+  }
 }

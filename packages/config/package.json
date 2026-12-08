@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/config",
-  "version": "1.0.0-beta.2",
+  "version": "1.0.0-rc.1",
   "description": "Load a cssdoc.json configuration file (custom tags, extends) into an @cssdoc/core CssDocConfiguration — TSDoc-config, for CSS.",
   "keywords": [
     "config",
