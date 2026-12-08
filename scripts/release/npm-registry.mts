@@ -11,6 +11,18 @@ const parseMissingPackageError = type("string.json.parse").to({
   error: { code: "'ERR_PNPM_FETCH_404' | 'E404'" },
 });
 
+/** Allow bounded registry propagation after a successful write, without hiding read failures. */
+export function verifyRegistryWrite(description: string, isVisible: () => boolean): void {
+  const delay = new Int32Array(new SharedArrayBuffer(4));
+  for (let attempt = 0; attempt <= 30; attempt++) {
+    if (isVisible()) return;
+    if (attempt === 30) break;
+    console.error(`Waiting for npm registry visibility: ${description} (${attempt + 1}/30).`);
+    Atomics.wait(delay, 0, 0, 10_000);
+  }
+  throw new Error(`Npm registry write wasn't visible after 5 minutes: ${description}`);
+}
+
 /** Read a registry field without hiding authentication, transport, or parsing failures. */
 function registryField(root: string, name: string, field: string, allowMissing: boolean): unknown {
   let output: string;

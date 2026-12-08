@@ -12,7 +12,11 @@ import { readReleaseChannel } from "./release-channel.mts";
 import { compareReleases, releaseChannel } from "./release-version.mts";
 import { downloadVerifiedNpmCandidates } from "./release/download-npm-candidates.mts";
 import { readNpmCandidates } from "./release/npm-candidates.mts";
-import { distributionTags, publishedIntegrity } from "./release/npm-registry.mts";
+import {
+  distributionTags,
+  publishedIntegrity,
+  verifyRegistryWrite,
+} from "./release/npm-registry.mts";
 
 /** Successful CI identity supplied by the permission-separated release workflow. */
 const PublicationEnvironment = type({
@@ -50,12 +54,11 @@ function syncNextTags(
     execFileSync("vp", ["pm", "dist-tag", ...args], { cwd: root, stdio: "inherit" });
   }
   for (const name of names) {
-    const actual = distributionTags(root, name).next;
-    if (actual !== nextVersion) {
-      throw new Error(
-        `Package ${name} next is ${actual ?? "absent"}; expected ${nextVersion ?? "absent"}`,
-      );
-    }
+    verifyRegistryWrite(`${name} next = ${nextVersion ?? "absent"}`, () => {
+      const actual = distributionTags(root, name).next;
+      assertTagProgress(name, actual, progressVersion, "next");
+      return actual === nextVersion;
+    });
   }
 }
 
@@ -162,11 +165,14 @@ function publishArchive(
       { cwd: root, stdio: "inherit" },
     );
   }
-  if (
-    mode !== "--dry-run" &&
-    publishedIntegrity(root, item.name, item.version, false) !== item.integrity
-  ) {
-    throw new Error(`Post-publication integrity mismatch: ${item.name}@${item.version}`);
+  if (mode !== "--dry-run") {
+    verifyRegistryWrite(`${item.name}@${item.version}`, () => {
+      const integrity = publishedIntegrity(root, item.name, item.version, false);
+      if (integrity !== undefined && integrity !== item.integrity) {
+        throw new Error(`Post-publication integrity mismatch: ${item.name}@${item.version}`);
+      }
+      return integrity === item.integrity;
+    });
   }
 }
 
@@ -196,9 +202,11 @@ function syncPublicationTags(root: string, names: string[], version: string, tag
         stdio: "inherit",
       });
     }
-    if (distributionTags(root, name)[tag] !== version) {
-      throw new Error(`Publication tag verification failed: ${name}`);
-    }
+    verifyRegistryWrite(`${name} ${tag} = ${version}`, () => {
+      const actual = distributionTags(root, name)[tag];
+      assertTagProgress(name, actual, version, tag);
+      return actual === version;
+    });
   }
 }
 

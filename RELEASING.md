@@ -69,6 +69,16 @@ Existing npm versions are reused only when their SHA-512 integrity matches the v
 Publication verifies registry integrity afterward and repairs channel/next tags independently,
 without moving either backwards. Local dry runs can inspect existing candidates but can't authorize
 registry writes.
+After a successful write, verification polls registry metadata every ten seconds, waiting up to five
+minutes for propagation. A visible integrity mismatch or a registry read error still fails
+immediately; verification never republishes an archive or repeats a tag mutation.
+
+Retrying an old workflow run retains its original publisher code. If an untagged partial release
+needs a tooling-only repair, merge that repair into its release line without changing package
+contents or preparing another version. Wait for successful CI on the new merge SHA, then dispatch
+Release on that exact head with its new CI run ID and attempt. Already published versions must still
+match the new verified candidates byte-for-byte; never bypass a mismatch. Include the repair PR in
+`hotfix-prs` so reconciliation also carries the tooling fix to `main`.
 
 Validate the packaged preview extension with `vp run ext:package:preview` followed by
 `vp run ext:test:vsix` (use `ext:package` for a stable package). The check installs an immutable copy
