@@ -200,6 +200,8 @@ from a fresh clean checkout of the recorded base commit; don't discard unrelated
 ## Documentation versions and schemas
 
 The release hook updates `docs/.vitepress/versions/versions.jsonc`; don't rotate versions by hand.
+It formats the generated registry before committing it to the prepared output, so the authenticated
+version PR passes the same formatting gate as authored files.
 Its leading comment marks it as release-managed and is retained on every update:
 
 - **Source layout:** edit `docs/next/`. The published current release lives in `docs/current/`;

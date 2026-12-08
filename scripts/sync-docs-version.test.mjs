@@ -22,11 +22,15 @@ import { checkDocsSnapshots } from "./check-docs-snapshots.mts";
 import { hashSnapshotFiles, readSnapshotTree } from "./docs-snapshot-hash.mts";
 import { checkPreparedRelease, refreshCurrentDocs, syncDocsVersion } from "./sync-docs-version.mts";
 
-vi.mock(import("node:child_process"), () => ({
-  execFileSync: vi.fn((_command, args) =>
-    args[0] === "tag" || args[0] === "ls-remote" ? "" : "commit-id\n",
-  ),
-}));
+vi.mock(import("node:child_process"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    execFileSync: vi.fn((command, args, options) => {
+      if (args[0] === "fmt") return original.execFileSync(command, args, options);
+      return args[0] === "tag" || args[0] === "ls-remote" ? "" : "commit-id\n";
+    }),
+  };
+});
 vi.mock(import("node:fs"), async (importOriginal) => {
   const original = await importOriginal();
   return {
@@ -105,6 +109,41 @@ function addLegacyPlayground(root) {
     cpSync(join(source, file), join(current, file));
   }
 }
+
+test("writes a preview registry that passes the workspace formatter unchanged", async () => {
+  const { root, registry } = fixture();
+
+  await syncDocsVersion(root, "1.0.0-rc.1");
+
+  const content = readFileSync(registry, "utf8");
+
+  expect(content).toBe(
+    execFileSync("vp", ["fmt", "--stdin-filepath", registry], {
+      cwd: root,
+      input: content,
+      encoding: "utf8",
+    }),
+  );
+  expect(content).toContain("// Release-managed file.");
+  expect(parseDocsVersions(content).versions.next.release).toBe("1.0.0-rc.1");
+});
+
+test("leaves the registry and snapshots untouched if formatting fails", async () => {
+  const { root, registry } = fixture();
+  const before = readFileSync(registry, "utf8");
+  const original = execFileSync.getMockImplementation();
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[0] === "fmt") throw new Error("formatter failed");
+    return original(command, args, options);
+  });
+  try {
+    await expect(syncDocsVersion(root, "1.0.0-rc.1")).rejects.toThrow("formatter failed");
+    expect(readFileSync(registry, "utf8")).toBe(before);
+    expect(existsSync(join(root, "docs/releases/1.0.0-rc.1"))).toBe(false);
+  } finally {
+    vi.mocked(execFileSync).mockImplementation(original);
+  }
+});
 
 test("retains the 0.20 playground for previews and removes it when archiving", async () => {
   const { root } = fixture();
