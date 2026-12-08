@@ -152,6 +152,7 @@ test("rejects unprepared channels, tag mismatches, and unsafe npm channels befor
 });
 
 function mockRegistry(version, initialNext) {
+  vi.spyOn(Atomics, "wait").mockReturnValue("timed-out");
   const tags = new Map([
     ["@cssdoc/core", { latest: "0.20.1", ...(initialNext && { next: initialNext }) }],
     ["@cssdoc/index", { latest: "0.20.1", ...(initialNext && { next: initialNext }) }],
@@ -255,8 +256,12 @@ test("fails if a post-publication next tag doesn't match", () => {
     if (args[1] === "dist-tag") return "";
     return registry(command, args, options);
   });
+  vi.spyOn(console, "error").mockReturnValue(undefined);
 
-  expect(() => publishRelease(root)).toThrow("expected 1.0.0-beta.2");
+  expect(() => publishRelease(root)).toThrow(
+    "wasn't visible after 5 minutes: @cssdoc/core next = 1.0.0-beta.2",
+  );
+  expect(Atomics.wait).toHaveBeenCalledTimes(30);
 });
 
 test("retries a partially synchronized release without republishing", () => {
@@ -402,6 +407,7 @@ test("fails when the registry changes accepted tarball bytes after publication",
   });
 
   expect(() => publishRelease(root)).toThrow("Post-publication integrity mismatch");
+  expect(Atomics.wait).not.toHaveBeenCalled();
   expect(execFileSync.mock.calls.some(([, args]) => args[1] === "dist-tag")).toBe(false);
 });
 
@@ -413,7 +419,84 @@ test("verifies repaired publication tags independently of next without republish
     if (args[1] === "dist-tag" && args[4] === "rc") return "";
     return registry(command, args, options);
   });
+  vi.spyOn(console, "error").mockReturnValue(undefined);
 
-  expect(() => publishRelease(root)).toThrow("Publication tag verification failed");
+  expect(() => publishRelease(root)).toThrow(
+    "wasn't visible after 5 minutes: @cssdoc/core rc = 1.0.0-rc.1",
+  );
   expect(execFileSync.mock.calls.some(([, args]) => args[1] === "publish")).toBe(false);
+});
+
+test("waits for newly published versions without republishing their archives", () => {
+  const root = fixture("1.0.0-rc.1", "rc");
+  mockRegistry("1.0.0-rc.1", "1.0.0-beta.2");
+  const registry = execFileSync.getMockImplementation();
+  const staleReads = new Map();
+  vi.spyOn(console, "error").mockReturnValue(undefined);
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[1] === "publish") {
+      const { name } = JSON.parse(readFileSync(args[2], "utf8"));
+      staleReads.set(name, 2);
+    }
+    if (args[1] === "view" && args[3] === "versions" && staleReads.get(args[2]) > 0) {
+      staleReads.set(args[2], staleReads.get(args[2]) - 1);
+      return '["1.0.0-beta.2"]';
+    }
+    return registry(command, args, options);
+  });
+
+  publishRelease(root);
+
+  expect(execFileSync.mock.calls.filter(([, args]) => args[1] === "publish")).toHaveLength(2);
+  expect(Atomics.wait).toHaveBeenCalledTimes(4);
+});
+
+test("stops a publication batch if the newly published version never becomes visible", () => {
+  const root = fixture("1.0.0-rc.1", "rc");
+  mockRegistry("1.0.0-rc.1", "1.0.0-beta.2");
+  const registry = execFileSync.getMockImplementation();
+  vi.spyOn(console, "error").mockReturnValue(undefined);
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[1] === "view" && args[3] === "versions") return '["1.0.0-beta.2"]';
+    return registry(command, args, options);
+  });
+
+  expect(() => publishRelease(root)).toThrow(
+    "wasn't visible after 5 minutes: @cssdoc/core@1.0.0-rc.1",
+  );
+  expect(execFileSync.mock.calls.filter(([, args]) => args[1] === "publish")).toHaveLength(1);
+  expect(execFileSync.mock.calls.some(([, args]) => args[1] === "dist-tag")).toBe(false);
+  expect(downloadVerifiedNpmCandidates.mock.results.at(-1).value.remove).toHaveBeenCalledOnce();
+});
+
+test.each(["rc", "next"])("waits for %s tag propagation without repeating mutations", (tag) => {
+  const root = fixture("1.0.0-rc.1", "rc");
+  mockRegistry("1.0.0-rc.1", "1.0.0-beta.2");
+  publishRelease(root);
+  const registry = execFileSync.getMockImplementation();
+  const staleReads = new Map();
+  vi.mocked(execFileSync).mockClear();
+  vi.spyOn(console, "error").mockReturnValue(undefined);
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[1] === "view" && args[3] === "dist-tags") {
+      const tags = JSON.parse(registry(command, args, options));
+      const remaining = staleReads.get(args[2]);
+      if (remaining === undefined || remaining > 0) {
+        tags[tag] = "1.0.0-beta.2";
+        if (remaining !== undefined) staleReads.set(args[2], remaining - 1);
+      }
+      return JSON.stringify(tags);
+    }
+    if (args[1] === "dist-tag" && args[4] === tag) {
+      const name = args[3].slice(0, args[3].lastIndexOf("@"));
+      staleReads.set(name, 2);
+    }
+    return registry(command, args, options);
+  });
+
+  publishRelease(root, "--sync-tags");
+
+  expect(execFileSync.mock.calls.filter(([, args]) => args[1] === "dist-tag")).toHaveLength(2);
+  expect(execFileSync.mock.calls.some(([, args]) => args[1] === "publish")).toBe(false);
+  expect(Atomics.wait).toHaveBeenCalledTimes(4);
 });
