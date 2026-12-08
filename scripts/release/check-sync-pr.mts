@@ -17,6 +17,7 @@ import {
   repository,
   WorkflowRun,
 } from "./github-proof.mts";
+import { assertPublishedRun } from "./publication-proof.mts";
 import { applyCandidate } from "./version-candidate.mjs";
 
 /** GitHub object identifier. */
@@ -28,6 +29,13 @@ const Metadata = type({
   release: "string.hex == 40",
   tree: "string.hex == 40",
   hash: "string.hex == 64",
+  "publication?": {
+    source: "string.hex == 40",
+    branch: "string",
+    runId: "number.safe > 0",
+    runAttempt: "number.safe > 0",
+    completed: "boolean",
+  },
 });
 /** Identity linked to an exact main base, head commit, and release run. */
 type SyncIdentity = {
@@ -60,10 +68,17 @@ export function assertSyncRun(input: unknown, pagesInput: unknown, identity: Syn
   const run = WorkflowRun.assert(input);
   Sha.assert(run.head_sha);
   const pages = JobPages.assert(pagesInput);
-  if (!matchesWorkflow(run, identity, ".github/workflows/release.yml")) {
+  const recovery = run.path === ".github/workflows/release-sync.yml";
+  if (
+    !matchesWorkflow(
+      run,
+      { ...identity, branch: recovery ? "main" : identity.branch },
+      recovery ? ".github/workflows/release-sync.yml" : ".github/workflows/release.yml",
+    )
+  ) {
     throw new Error("Reconciliation producer isn't the authenticated release workflow.");
   }
-  for (const name of ["publish", "reconcile / sync-prepare"]) {
+  for (const name of recovery ? ["sync-prepare"] : ["publish", "reconcile / sync-prepare"]) {
     const jobs = pages.flatMap((page) => page.jobs).filter((job) => job.name === name);
     if (jobs.length !== 1 || jobs[0].status !== "completed" || jobs[0].conclusion !== "success") {
       throw new Error(`Reconciliation requires successful ${name}.`);
@@ -89,17 +104,14 @@ export function checkSyncPr(
     throw new Error("Reconciliation PR isn't one generated commit on the exact current main base.");
   }
   const endpoint = `repos/${repository}/actions/runs/${identity.runId}/attempts/${identity.runAttempt}`;
-  const release = assertSyncRun(
-    api(endpoint),
-    api(`${endpoint}/jobs?per_page=100`, true),
-    identity,
-  );
+  const run = WorkflowRun.assert(api(endpoint));
+  const source = assertSyncRun(run, api(`${endpoint}/jobs?per_page=100`, true), identity);
   const directory = join(root, ".release-artifacts", "sync-proof");
   mkdirSync(directory, { recursive: true });
   // The transport prefix is shared; run identity and exact member names distinguish this artifact.
   const zip = downloadCiArtifact(
-    { repository, ...identity },
-    release,
+    { repository, ...identity, branch: run.head_branch },
+    source,
     "version-candidate",
     directory,
   );
@@ -107,7 +119,26 @@ export function checkSyncPr(
   const metadata = Metadata.assert(
     JSON.parse(execFileSync("unzip", ["-p", zip, "sync.json"], { encoding: "utf8" })),
   );
-  if (metadata.main !== identity.base || metadata.release !== release) {
+  if (metadata.main !== identity.base) {
+    throw new Error("Wrong reconciliation artifact sources.");
+  }
+  if (run.path === ".github/workflows/release-sync.yml") {
+    const { publication } = metadata;
+    if (
+      !publication ||
+      publication.source !== metadata.release ||
+      publication.branch !== identity.branch ||
+      !publication.completed
+    ) {
+      throw new Error("Recovery artifact lacks exact completed publication evidence.");
+    }
+    const publicationEndpoint = `repos/${repository}/actions/runs/${publication.runId}/attempts/${publication.runAttempt}`;
+    assertPublishedRun(
+      api(publicationEndpoint),
+      api(`${publicationEndpoint}/jobs?per_page=100`, true),
+      publication,
+    );
+  } else if (metadata.release !== source) {
     throw new Error("Wrong reconciliation artifact sources.");
   }
   const patch = execFileSync("unzip", ["-p", zip, "sync.patch"], { maxBuffer: 100 * 1024 * 1024 });

@@ -69,7 +69,7 @@ export function writeReconciliationPr(root, input) {
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   writeReconciliationPr(join(process.cwd(), "main-work"), {
     repository: env.GITHUB_REPOSITORY,
-    branch: releaseBranchFromRef(env.GITHUB_REF),
+    branch: env.RELEASE_BRANCH || releaseBranchFromRef(env.GITHUB_REF),
     actor: env.RELEASE_ACTOR,
     main: env.SYNC_MAIN,
     release: env.RELEASE_SOURCE,
