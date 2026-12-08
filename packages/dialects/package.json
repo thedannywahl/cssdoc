@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/dialects",
-  "version": "1.0.0-beta.2",
+  "version": "1.0.0-rc.1",
   "description": "Resolve a PostCSS parser for a stylesheet dialect (SCSS, Sass, Less) to document non-CSS sources with cssdoc.",
   "keywords": [
     "css",

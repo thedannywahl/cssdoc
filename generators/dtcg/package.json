@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/dtcg",
-  "version": "1.0.0-beta.2",
+  "version": "1.0.0-rc.1",
   "description": "Export cssdoc custom properties as W3C Design Tokens (DTCG): $value, $type, $description.",
   "keywords": [
     "css",
