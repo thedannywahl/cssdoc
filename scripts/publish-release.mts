@@ -12,7 +12,11 @@ import { readReleaseChannel } from "./release-channel.mts";
 import { compareReleases, releaseChannel } from "./release-version.mts";
 import { downloadVerifiedNpmCandidates } from "./release/download-npm-candidates.mts";
 import { readNpmCandidates } from "./release/npm-candidates.mts";
-import { distributionTags, publishedIntegrity } from "./release/npm-registry.mts";
+import {
+  distributionTags,
+  publishedIntegrity,
+  verifyRegistryWrite,
+} from "./release/npm-registry.mts";
 
 /** Successful CI identity supplied by the permission-separated release workflow. */
 const PublicationEnvironment = type({
@@ -21,6 +25,11 @@ const PublicationEnvironment = type({
   CSSDOC_RELEASE_SHA: "string.hex == 40",
   CSSDOC_CI_EVENT: "'push' | 'workflow_dispatch'",
   CSSDOC_CI_BRANCH: ReleaseBranch,
+});
+
+/** Only the publisher's structured staged-version conflict permits read-only recovery. */
+const parseStagedPublishError = type("string.json.parse").to({
+  error: { code: "'ERR_PNPM_FAILED_TO_PUBLISH'", message: "string" },
 });
 
 /** Prevent a release or retry from moving either its publication channel or next backwards. */
@@ -50,12 +59,11 @@ function syncNextTags(
     execFileSync("vp", ["pm", "dist-tag", ...args], { cwd: root, stdio: "inherit" });
   }
   for (const name of names) {
-    const actual = distributionTags(root, name).next;
-    if (actual !== nextVersion) {
-      throw new Error(
-        `Package ${name} next is ${actual ?? "absent"}; expected ${nextVersion ?? "absent"}`,
-      );
-    }
+    verifyRegistryWrite(`${name} next = ${nextVersion ?? "absent"}`, () => {
+      const actual = distributionTags(root, name).next;
+      assertTagProgress(name, actual, progressVersion, "next");
+      return actual === nextVersion;
+    });
   }
 }
 
@@ -110,6 +118,20 @@ interface PublicationItem {
   published: boolean;
 }
 
+/** Match only npm's staged-version conflict for this exact package and version. */
+function isStagedPublishConflict(output: string, item: PublicationItem): boolean {
+  const failure = parseStagedPublishError(output);
+  return (
+    !(failure instanceof type.errors) &&
+    failure.error.message.startsWith(
+      `Failed to publish package ${item.name}@${item.version} (status 409 Conflict):`,
+    ) &&
+    failure.error.message.includes(
+      JSON.stringify(`Cannot publish over previously staged version "${item.version}".`),
+    )
+  );
+}
+
 /** Check every candidate and registry integrity before any package is published. */
 function planPublication(
   root: string,
@@ -137,15 +159,16 @@ function planPublication(
   });
 }
 
-/** Publish exact bytes once, then confirm the registry serves the same immutable content. */
+/** Submit exact bytes once; an existing stage still requires public integrity verification. */
 function publishArchive(
   root: string,
   item: PublicationItem,
   npmTag: string,
   mode: string | undefined,
 ): void {
-  if (!item.published) {
-    execFileSync(
+  if (item.published) return;
+  try {
+    const output = execFileSync(
       "vp",
       [
         "pm",
@@ -157,17 +180,48 @@ function publishArchive(
         "--no-git-checks",
         "--tag",
         npmTag,
+        "--json",
         ...(mode === "--dry-run" ? ["--dry-run"] : []),
       ],
-      { cwd: root, stdio: "inherit" },
+      { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+    );
+    if (output) process.stdout.write(output);
+  } catch (error) {
+    if (!(error instanceof Error) || !("stdout" in error) || typeof error.stdout !== "string") {
+      throw error;
+    }
+    console.error(error.stdout);
+    if (mode === "--dry-run" || !isStagedPublishConflict(error.stdout, item)) {
+      throw error;
+    }
+    console.error(
+      `${item.name}@${item.version} is already staged; waiting for public integrity verification without uploading again.`,
     );
   }
-  if (
-    mode !== "--dry-run" &&
-    publishedIntegrity(root, item.name, item.version, false) !== item.integrity
-  ) {
-    throw new Error(`Post-publication integrity mismatch: ${item.name}@${item.version}`);
-  }
+}
+
+/** Give the whole submitted batch one scanning window, not a separate wait for every package. */
+function verifyPublishedArchives(root: string, plan: PublicationItem[]): void {
+  const pending = new Set(plan);
+  verifyRegistryWrite(
+    "npm package batch (check npm scanning/review status if still pending)",
+    () => {
+      for (const item of pending) {
+        const integrity = publishedIntegrity(root, item.name, item.version, false);
+        if (integrity !== undefined && integrity !== item.integrity) {
+          throw new Error(`Post-publication integrity mismatch: ${item.name}@${item.version}`);
+        }
+        if (integrity === item.integrity) pending.delete(item);
+      }
+      if (pending.size > 0) {
+        console.error(
+          `Awaiting npm validation: ${[...pending].map((item) => `${item.name}@${item.version}`).join(", ")}`,
+        );
+      }
+      return pending.size === 0;
+    },
+    20 * 60_000,
+  );
 }
 
 /** Check both channel and preview progress before starting a batch of irreversible writes. */
@@ -196,9 +250,11 @@ function syncPublicationTags(root: string, names: string[], version: string, tag
         stdio: "inherit",
       });
     }
-    if (distributionTags(root, name)[tag] !== version) {
-      throw new Error(`Publication tag verification failed: ${name}`);
-    }
+    verifyRegistryWrite(`${name} ${tag} = ${version}`, () => {
+      const actual = distributionTags(root, name)[tag];
+      assertTagProgress(name, actual, version, tag);
+      return actual === version;
+    });
   }
 }
 
@@ -226,6 +282,7 @@ export function publishRelease(root: string, mode?: string): void {
       publishArchive(root, item, channel.npmTag, mode);
     }
     if (mode !== "--dry-run") {
+      verifyPublishedArchives(root, plan);
       syncPublicationTags(root, names, version, channel.npmTag);
       syncNextTags(root, names, progressVersion, nextVersion);
     }
