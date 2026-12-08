@@ -11,16 +11,27 @@ const parseMissingPackageError = type("string.json.parse").to({
   error: { code: "'ERR_PNPM_FETCH_404' | 'E404'" },
 });
 
-/** Allow bounded registry propagation after a successful write, without hiding read failures. */
-export function verifyRegistryWrite(description: string, isVisible: () => boolean): void {
+/** Allow bounded registry propagation without hiding read failures or repeating writes. */
+export function verifyRegistryWrite(
+  description: string,
+  isVisible: () => boolean,
+  timeoutMs: number = 5 * 60_000,
+): void {
   const delay = new Int32Array(new SharedArrayBuffer(4));
-  for (let attempt = 0; attempt <= 30; attempt++) {
+  const attempts = Math.ceil(timeoutMs / 10_000);
+  const deadline = performance.now() + timeoutMs;
+  for (let attempt = 0; attempt <= attempts; attempt++) {
     if (isVisible()) return;
-    if (attempt === 30) break;
-    console.error(`Waiting for npm registry visibility: ${description} (${attempt + 1}/30).`);
-    Atomics.wait(delay, 0, 0, 10_000);
+    const remaining = deadline - performance.now();
+    if (attempt === attempts || remaining <= 0) break;
+    console.error(
+      `Waiting for npm registry visibility: ${description} (${attempt + 1}/${attempts}).`,
+    );
+    Atomics.wait(delay, 0, 0, Math.min(10_000, remaining));
   }
-  throw new Error(`Npm registry write wasn't visible after 5 minutes: ${description}`);
+  throw new Error(
+    `Npm registry write wasn't visible after ${timeoutMs / 60_000} minutes: ${description}`,
+  );
 }
 
 /** Read a registry field without hiding authentication, transport, or parsing failures. */

@@ -69,9 +69,21 @@ Existing npm versions are reused only when their SHA-512 integrity matches the v
 Publication verifies registry integrity afterward and repairs channel/next tags independently,
 without moving either backwards. Local dry runs can inspect existing candidates but can't authorize
 registry writes.
-After a successful write, verification polls registry metadata every ten seconds, waiting up to five
-minutes for propagation. A visible integrity mismatch or a registry read error still fails
-immediately; verification never republishes an archive or repeats a tag mutation.
+Publication submits all missing archives before waiting for npm's
+[publish-time scanning](https://blog.github.com/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/).
+Availability typically takes five minutes and can take 15 minutes or longer. The whole batch shares
+a 20-minute verification window, polling every ten seconds; it doesn't wait separately for each
+package. A retry that encounters npm's exact "previously staged version" 409 waits for public metadata
+instead of uploading again. A staged response isn't publication success: every version must become
+public with the verified candidate's SHA-512 before channel/next synchronization or downstream release
+steps can proceed. A visible integrity mismatch, registry read error, or unrelated publish failure
+still fails immediately.
+
+Tag writes retain a separate five-minute propagation limit. Verification never republishes an
+archive, repeats a tag mutation, or approves an npm stage. If a batch remains pending after the
+deadline, inspect npm's scanning/review status and any maintainer notifications; resolve any required
+review before retrying the same verified release. Don't reject/recreate stages, bypass review, or
+advance the prepared version to work around a pending upload.
 
 Retrying an old workflow run retains its original publisher code. If an untagged partial release
 needs a tooling-only repair, merge that repair into its release line without changing package

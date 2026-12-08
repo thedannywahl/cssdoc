@@ -77,9 +77,10 @@ test.each([
       "--no-git-checks",
       "--tag",
       tag,
+      "--json",
       "--dry-run",
     ],
-    { cwd: root, stdio: "inherit" },
+    { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
   );
 });
 
@@ -151,7 +152,7 @@ test("rejects unprepared channels, tag mismatches, and unsafe npm channels befor
   expect(execFileSync).not.toHaveBeenCalled();
 });
 
-function mockRegistry(version, initialNext) {
+function mockRegistry(version, initialNext, stagedPackage) {
   vi.spyOn(Atomics, "wait").mockReturnValue("timed-out");
   const tags = new Map([
     ["@cssdoc/core", { latest: "0.20.1", ...(initialNext && { next: initialNext }) }],
@@ -185,6 +186,7 @@ function mockRegistry(version, initialNext) {
       const pkg = JSON.parse(readFileSync(args[2], "utf8"));
       versions.get(pkg.name).add(pkg.version);
       tags.get(pkg.name)[args[args.indexOf("--tag") + 1]] = pkg.version;
+      if (pkg.name === stagedPackage) throw stagedConflict(pkg.name, pkg.version);
     }
     if (args[1] === "dist-tag" && args[2] === "add") {
       const separator = args[3].lastIndexOf("@");
@@ -205,7 +207,7 @@ test("publishes prereleases under their channel and moves next for each public p
   expect(execFileSync).toHaveBeenCalledWith(
     "vp",
     expect.arrayContaining(["publish", "--tag", "beta"]),
-    { cwd: root, stdio: "inherit" },
+    { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
   );
 
   vi.mocked(execFileSync).mockClear();
@@ -448,10 +450,10 @@ test("waits for newly published versions without republishing their archives", (
   publishRelease(root);
 
   expect(execFileSync.mock.calls.filter(([, args]) => args[1] === "publish")).toHaveLength(2);
-  expect(Atomics.wait).toHaveBeenCalledTimes(4);
+  expect(Atomics.wait).toHaveBeenCalledTimes(2);
 });
 
-test("stops a publication batch if the newly published version never becomes visible", () => {
+test("submits the whole batch but doesn't move tags if versions never become visible", () => {
   const root = fixture("1.0.0-rc.1", "rc");
   mockRegistry("1.0.0-rc.1", "1.0.0-beta.2");
   const registry = execFileSync.getMockImplementation();
@@ -461,12 +463,113 @@ test("stops a publication batch if the newly published version never becomes vis
     return registry(command, args, options);
   });
 
-  expect(() => publishRelease(root)).toThrow(
-    "wasn't visible after 5 minutes: @cssdoc/core@1.0.0-rc.1",
-  );
-  expect(execFileSync.mock.calls.filter(([, args]) => args[1] === "publish")).toHaveLength(1);
+  expect(() => publishRelease(root)).toThrow("wasn't visible after 20 minutes: npm package batch");
+  expect(execFileSync.mock.calls.filter(([, args]) => args[1] === "publish")).toHaveLength(2);
+  expect(Atomics.wait).toHaveBeenCalledTimes(120);
   expect(execFileSync.mock.calls.some(([, args]) => args[1] === "dist-tag")).toBe(false);
   expect(downloadVerifiedNpmCandidates.mock.results.at(-1).value.remove).toHaveBeenCalledOnce();
+});
+
+function stagedConflict(name = "@cssdoc/core", version = "1.0.0-rc.1", status = "409 Conflict") {
+  return Object.assign(new Error("publish conflict"), {
+    stdout: JSON.stringify({
+      error: {
+        code: "ERR_PNPM_FAILED_TO_PUBLISH",
+        message:
+          `Failed to publish package ${name}@${version} (status ${status}): ` +
+          JSON.stringify({
+            success: false,
+            error: `Cannot publish over previously staged version "${version}".`,
+          }),
+      },
+    }),
+  });
+}
+
+test("waits for a staged conflict to become public with matching bytes without reuploading", () => {
+  const root = fixture("1.0.0-rc.1", "rc");
+  const tags = mockRegistry("1.0.0-rc.1", "1.0.0-beta.2", "@cssdoc/core");
+  const registry = execFileSync.getMockImplementation();
+  let staged = false;
+  let staleReads = 2;
+  vi.spyOn(console, "error").mockReturnValue(undefined);
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[1] === "publish") staged = true;
+    if (staged && args[1] === "view" && args[3] === "versions" && staleReads-- > 0) {
+      return '["1.0.0-beta.2"]';
+    }
+    return registry(command, args, options);
+  });
+
+  publishRelease(root);
+
+  expect([...tags.values()].map(({ next }) => next)).toEqual(["1.0.0-rc.1", "1.0.0-rc.1"]);
+  expect(execFileSync.mock.calls.filter(([, args]) => args[1] === "publish")).toHaveLength(2);
+  expect(Atomics.wait).toHaveBeenCalledOnce();
+});
+
+test.each(["mismatched", "pending"])(
+  "never reuploads a staged conflict and requires matching public bytes: %s",
+  (state) => {
+    const root = fixture("1.0.0-rc.1", "rc");
+    mockRegistry("1.0.0-rc.1", "1.0.0-beta.2", "@cssdoc/core");
+    const registry = execFileSync.getMockImplementation();
+    let submitted = 0;
+    const submissionCountsAtVerification = [];
+    vi.spyOn(console, "error").mockReturnValue(undefined);
+    vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+      if (args[1] === "publish") {
+        submitted++;
+        return registry(command, args, options);
+      }
+      if (args[1] === "view" && args[3] === "versions" && submitted > 0) {
+        submissionCountsAtVerification.push(submitted);
+
+        if (state === "pending") return '["1.0.0-beta.2"]';
+      }
+      if (args[1] === "view" && args[3] === "dist.integrity" && state === "mismatched") {
+        return '"sha512-wrong-bytes"';
+      }
+      return registry(command, args, options);
+    });
+
+    expect(() => publishRelease(root)).toThrow(
+      state === "mismatched"
+        ? "Post-publication integrity mismatch"
+        : "wasn't visible after 20 minutes",
+    );
+    expect(execFileSync.mock.calls.some(([, args]) => args[1] === "dist-tag")).toBe(false);
+    expect(submissionCountsAtVerification).toContain(2);
+    expect(submissionCountsAtVerification).not.toContain(1);
+
+    expect(submitted).toBe(2);
+  },
+);
+
+test.each([
+  stagedConflict("@cssdoc/index"),
+  stagedConflict("@cssdoc/core", "1.0.0-rc.2"),
+  stagedConflict("@cssdoc/core", "1.0.0-rc.1", "401 Unauthorized"),
+  Object.assign(new Error("generic conflict"), {
+    stdout: JSON.stringify({
+      error: { code: "ERR_PNPM_FAILED_TO_PUBLISH", message: "409 Conflict" },
+    }),
+  }),
+  Object.assign(new Error("malformed response"), { stdout: "not JSON" }),
+])("doesn't recover unrelated publication failures: %s", (failure) => {
+  const root = fixture("1.0.0-rc.1", "rc");
+  mockRegistry("1.0.0-rc.1", "1.0.0-beta.2");
+  const registry = execFileSync.getMockImplementation();
+  vi.spyOn(console, "error").mockReturnValue(undefined);
+  vi.mocked(execFileSync).mockImplementation((command, args, options) => {
+    if (args[1] === "publish") throw failure;
+    return registry(command, args, options);
+  });
+
+  expect(() => publishRelease(root)).toThrow(failure);
+  expect(execFileSync.mock.calls.filter(([, args]) => args[1] === "publish")).toHaveLength(1);
+  expect(Atomics.wait).not.toHaveBeenCalled();
+  expect(execFileSync.mock.calls.some(([, args]) => args[1] === "dist-tag")).toBe(false);
 });
 
 test.each(["rc", "next"])("waits for %s tag propagation without repeating mutations", (tag) => {

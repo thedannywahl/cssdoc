@@ -93,3 +93,17 @@ test("propagates read failures immediately without waiting or retrying", () => {
   expect(read).toHaveBeenCalledOnce();
   expect(wait).not.toHaveBeenCalled();
 });
+
+test("includes registry read time in the wait deadline", () => {
+  vi.spyOn(performance, "now")
+    .mockReturnValueOnce(0)
+    .mockReturnValueOnce(299_999)
+    .mockReturnValue(300_000);
+  const read = vi.fn().mockReturnValue(false);
+  const wait = vi.spyOn(Atomics, "wait").mockReturnValue("timed-out");
+  vi.spyOn(console, "error").mockReturnValue(undefined);
+
+  expect(() => verifyRegistryWrite("slow registry", read)).toThrow("after 5 minutes");
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(wait).toHaveBeenCalledExactlyOnceWith(expect.any(Int32Array), 0, 0, 1);
+});
