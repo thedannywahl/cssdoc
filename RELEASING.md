@@ -145,11 +145,26 @@ don't deploy ahead of package publication.
 Publication requests a reconciliation PR into `main` only after npm and the GitHub Release succeed.
 Reconciliation preserves unconsumed development Changesets, newer preview versions/registry entries,
 and authored preview docs. By default it carries release bookkeeping, not arbitrary release-line
-source changes. For hotfixes, supply reviewed, merged release-line PR numbers through Release's
+source changes. It authenticates the original generated version merge even when publication runs
+from a later release-line tooling fix. For hotfixes, supply reviewed, merged release-line PR numbers through Release's
 optional `hotfix-prs` input. A verified Release retry can add that selection after publication.
 The reconciler checks those PRs and applies their source changes without replacing unrelated main
 work; conflicts require manual integration. Its generated PR receives the same authenticated-output
 policy rather than a title-based Changeset exemption.
+
+If publication succeeds but reconciliation fails, dispatch **Reconcile release** on `main` after
+the repair has passed checks and merged there. Set `source-sha` to the exact published commit,
+`branch` to its release line, and `publication-run-id`/`publication-run-attempt` to a completed
+Release attempt containing a successful `publish` job. The overall Release attempt may have failed
+on a downstream job. Supply the reviewed `hotfix-prs` selection again. Recovery verifies that
+publication independently, retains the original generated version proof, and opens an ordinary
+protected PR. It doesn't republish packages, redeploy docs, publish extensions, or move tags.
+Both `main` and the release branch must still match their authenticated source commits.
+
+Explicit hotfix selections may carry package source/tests, release scripts and their tests,
+`RELEASING.md`, and the exact `.github/actions/pull-request-target.json` policy file. They can't
+carry workflow files or arbitrary manifests. Conflicts stop preparation instead of overwriting
+newer work on `main`.
 
 Before enabling this flow, securely create repository secret `RELEASE_TOKEN` with a fine-grained
 GitHub token restricted to this repository, granting Contents and Pull requests write access.

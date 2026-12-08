@@ -40,6 +40,7 @@ function fixture() {
   write("package.json", '{\n  "version": "1.0.0-beta.2"\n}\n');
   write(".changeset/old.md", "old\n");
   write(".changeset/changed.md", "old summary\n");
+  write(".changeset/pre/changed.md", "old archived summary\n");
   write("docs/next/guide.md", "base preview\n");
   write(
     "docs/.vitepress/versions/versions.jsonc",
@@ -59,6 +60,8 @@ function fixture() {
   write("package.json", '{\n  "version": "1.0.0-rc.1"\n}\n');
   rmSync(join(root, ".changeset/old.md"));
   rmSync(join(root, ".changeset/changed.md"));
+  write(".changeset/pre/old.md", "old\n");
+  write(".changeset/pre/changed.md", "released archived summary\n");
   write("docs/next/guide.md", "release preview\n");
   write("docs/releases/1.0.0-rc.1/index.md", "released docs\n");
   write(
@@ -77,6 +80,7 @@ function fixture() {
   git("switch", "-q", "main");
   write(".changeset/new.md", "new note\n");
   write(".changeset/changed.md", "new summary\n");
+  write(".changeset/pre/changed.md", "newer archived summary\n");
   write("docs/next/guide.md", "newer preview\n");
   write("docs/next/new.md", "new authoring\n");
   write(
@@ -92,7 +96,8 @@ function fixture() {
     }),
   );
   const main = commit("new main");
-  return { root, git, write, commit, initial, hotfix, release, main };
+  const result = { root, git, write, commit, initial, hotfix, release, main };
+  return { ...result, versionMerge: release, recovery: false };
 }
 
 test("reconciles release bookkeeping and selected hotfix while preserving new notes and previews", () => {
@@ -121,6 +126,8 @@ test("reconciles release bookkeeping and selected hotfix while preserving new no
     expect(staged("package.json")).toContain("1.0.0-rc.1");
     expect(staged(".changeset/changed.md")).toBe("new summary");
     expect(staged(".changeset/new.md")).toBe("new note");
+    expect(staged(".changeset/pre/old.md")).toBe("old");
+    expect(staged(".changeset/pre/changed.md")).toBe("newer archived summary");
     expect(f.git("ls-files", ".changeset/old.md")).toBe("");
     expect(staged("docs/next/guide.md")).toBe("newer preview");
     expect(staged("docs/next/new.md")).toBe("new authoring");
@@ -187,7 +194,7 @@ test("rejects unrelated source changes disguised as version bookkeeping", () => 
   }
 });
 
-test("only carries explicitly selected hotfix source and tests, never unrelated tooling", () => {
+test("only carries explicitly selected source, tests, and approved tooling paths", () => {
   expect(
     hotfixSourcePaths(["packages/core/src/index.ts", ".changeset/hotfix.md", "docs/next/guide.md"]),
   ).toEqual(["packages/core/src/index.ts"]);
@@ -195,6 +202,20 @@ test("only carries explicitly selected hotfix source and tests, never unrelated 
     hotfixSourcePaths(["packages/core/src/index.ts", ".github/workflows/ci.yml"]),
   ).toThrow("unsupported paths");
   expect(() => hotfixSourcePaths(["docs/next/guide.md"])).toThrow("no source changes");
+  expect(
+    hotfixSourcePaths([
+      "scripts/release/repair.mts",
+      "RELEASING.md",
+      ".github/actions/pull-request-target.json",
+    ]),
+  ).toEqual([
+    "scripts/release/repair.mts",
+    "RELEASING.md",
+    ".github/actions/pull-request-target.json",
+  ]);
+  expect(() => hotfixSourcePaths(["scripts/release/repair.mts", "package.json"])).toThrow(
+    "unsupported paths",
+  );
 });
 
 test("accepts only explicitly selected merged hotfix PRs in published ancestry", () => {
@@ -399,11 +420,7 @@ test.each(["release/1.0", "release/2.3"])(
   },
 );
 
-function fakePublicationApi(f, archive, headSha) {
-  const bin = join(f.root, ".publication-bin");
-  mkdirSync(bin);
-  const jobs = [{ jobs: [{ name: "publish", status: "completed", conclusion: "success" }] }];
-  const prepareJobs = [{ jobs: [{ name: "prepare", status: "completed", conclusion: "success" }] }];
+function publicationRuns(f) {
   const publication = {
     id: 600,
     run_attempt: 1,
@@ -413,25 +430,45 @@ function fakePublicationApi(f, archive, headSha) {
     event: "workflow_dispatch",
     repository: repo,
     head_repository: repo,
-    status: "in_progress",
-    conclusion: null,
+    status: f.recovery ? "completed" : "in_progress",
+    conclusion: f.recovery ? "failure" : null,
   };
-  const preparation = {
-    id: 123,
-    run_attempt: 2,
-    path: ".github/workflows/release-prepare.yml",
-    head_sha: f.hotfix,
-    head_branch: "release/1.0",
-    event: "workflow_dispatch",
-    repository: repo,
-    head_repository: repo,
-    status: "completed",
-    conclusion: "success",
+  return {
+    publication,
+    preparation: {
+      ...publication,
+      id: 123,
+      run_attempt: 2,
+      path: ".github/workflows/release-prepare.yml",
+      head_sha: f.hotfix,
+      head_branch: "release/1.0",
+      event: "workflow_dispatch",
+      repository: repo,
+      head_repository: repo,
+      status: "completed",
+      conclusion: "success",
+    },
+    recovery: {
+      ...publication,
+      id: 601,
+      path: ".github/workflows/release-sync.yml",
+      head_sha: f.main,
+      head_branch: "main",
+      status: "in_progress",
+      conclusion: null,
+    },
   };
+}
+
+function fakePublicationApi(f, archive, headSha) {
+  const bin = join(f.root, ".publication-bin");
+  mkdirSync(bin);
+  const jobs = [{ jobs: [{ name: "publish", status: "completed", conclusion: "success" }] }];
+  const prepareJobs = [{ jobs: [{ name: "prepare", status: "completed", conclusion: "success" }] }];
   const pr = {
     number: 42,
     merged_at: "2026-01-01",
-    merge_commit_sha: f.release,
+    merge_commit_sha: f.versionMerge ?? f.release,
     user: { login: "bot" },
     base: { ref: "release/1.0", sha: f.release, repo },
     head: { ref: "changeset-release/release-1.0-123-2", sha: headSha, repo },
@@ -451,26 +488,33 @@ function fakePublicationApi(f, archive, headSha) {
     },
   ];
   const responses = {
-    publication,
-    preparation,
+    ...publicationRuns(f),
     jobs,
     prepareJobs,
     prs: [[pr]],
     artifacts,
     main: { object: { sha: f.main } },
     release: { object: { sha: f.release } },
+    latePull: {
+      ...pr,
+      number: 43,
+      merge_commit_sha: f.release,
+      head: { ...pr.head, ref: "fix/tooling" },
+    },
   };
   const script = `#!/usr/bin/env node
 import { readFileSync } from "node:fs";
 const endpoint = process.argv[3];
 const data = ${JSON.stringify(responses)};
 if (endpoint.endsWith("/artifacts/8/zip")) process.stdout.write(readFileSync(${JSON.stringify(archive)}));
+else if (endpoint.includes("/runs/601/")) console.log(JSON.stringify(data.recovery));
 else if (endpoint.includes("/runs/600/") && endpoint.includes("/jobs?")) console.log(JSON.stringify(data.jobs));
 else if (endpoint.includes("/runs/600/")) console.log(JSON.stringify(data.publication));
 else if (endpoint.includes("/runs/123/") && endpoint.includes("/jobs?")) console.log(JSON.stringify(data.prepareJobs));
 else if (endpoint.includes("/runs/123/") && endpoint.includes("/artifacts?")) console.log(JSON.stringify(data.artifacts));
 else if (endpoint.includes("/runs/123/")) console.log(JSON.stringify(data.preparation));
 else if (endpoint.includes("/pulls?")) console.log(JSON.stringify(data.prs));
+else if (endpoint.endsWith("/pulls/43")) console.log(JSON.stringify(data.latePull));
 else if (endpoint.endsWith("/heads/main")) console.log(JSON.stringify(data.main));
 else if (endpoint.endsWith("/heads/release/1.0")) console.log(JSON.stringify(data.release));
 else process.exit(1);
@@ -498,93 +542,158 @@ function assertTamperedProofRejected(script, checkout, vars, replacement) {
   writeFileSync(proofPath, proof);
 }
 
-test("authorization and preparation CLI reject tampered proof and prepare verified output", () => {
-  const f = fixture();
-  const originalPath = process.env.PATH;
-  const outside = resolve(".test-tmp", `sync-caller-${randomUUID()}`);
-  const checkout = join(outside, "release");
-  try {
-    mkdirSync(outside, { recursive: true });
-    const tree = f.git("rev-parse", `${f.release}^{tree}`);
-    const headSha = f.git("commit-tree", tree, "-p", f.hotfix, "-m", "generated version head");
-    f.git("update-ref", "refs/heads/generated-head", headSha);
-    const patch = execFileSync("git", ["diff", "--binary", "--full-index", f.hotfix, headSha], {
-      cwd: f.root,
-    });
-    const artifact = join(outside, "version-artifact");
-    mkdirSync(artifact);
-    writeFileSync(join(artifact, "version.patch"), patch);
-    writeFileSync(
-      join(artifact, "version.json"),
-      JSON.stringify({
-        source: f.hotfix,
-        mode: "rc",
-        tree,
-        patchSha256: createHash("sha256").update(patch).digest("hex"),
-      }),
-    );
-    const zip = join(outside, "version.zip");
-    execFileSync("zip", [
-      "-q",
-      "-j",
-      zip,
-      join(artifact, "version.json"),
-      join(artifact, "version.patch"),
-    ]);
-    f.git("clone", "-q", f.root, checkout);
-    const gitAt = (root, ...args) =>
-      execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
-    gitAt(checkout, "switch", "-q", "release");
-    for (const [directory, ref] of [
-      ["proof-base", f.hotfix],
-      ["proof-head", headSha],
-      ["main-work", f.main],
-    ]) {
-      gitAt(checkout, "clone", "-q", f.root, join(checkout, directory));
-      gitAt(join(checkout, directory), "switch", "-q", "--detach", ref);
-    }
-    const vars = {
-      ...process.env,
-      PATH: `${fakePublicationApi(f, zip, headSha)}:${originalPath}`,
-      GITHUB_REPOSITORY: repo.full_name,
-      GITHUB_SHA: f.release,
-      GITHUB_REF: "refs/heads/release/1.0",
-      GITHUB_EVENT_NAME: "workflow_dispatch",
-      GITHUB_RUN_ID: "600",
-      GITHUB_RUN_ATTEMPT: "1",
-      RELEASE_SOURCE: f.release,
-      RELEASE_ACTOR: "bot",
-      GITHUB_WORKFLOW_REF: `${repo.full_name}/.github/workflows/release.yml@refs/heads/release/1.0`,
-      GITHUB_OUTPUT: join(outside, "output"),
-      HOTFIX_PRS: "",
-    };
-    const script = resolve("scripts/release/sync-authorization.mts");
-    execFileSync(process.execPath, [script, "authorize"], { cwd: checkout, env: vars });
-    assertTamperedProofRejected(script, checkout, vars, f.initial);
-    execFileSync(process.execPath, [script, "prepare"], { cwd: checkout, env: vars });
-    const output = readFileSync(join(outside, "output"), "utf8");
+function versionArtifact(f, outside) {
+  const tree = f.git("rev-parse", `${f.versionMerge}^{tree}`);
+  const headSha = f.git("commit-tree", tree, "-p", f.hotfix, "-m", "generated version head");
+  f.git("update-ref", "refs/heads/generated-head", headSha);
+  const patch = execFileSync("git", ["diff", "--binary", "--full-index", f.hotfix, headSha], {
+    cwd: f.root,
+  });
+  const artifact = join(outside, "version-artifact");
+  mkdirSync(artifact);
+  writeFileSync(join(artifact, "version.patch"), patch);
+  writeFileSync(
+    join(artifact, "version.json"),
+    JSON.stringify({
+      source: f.hotfix,
+      mode: "rc",
+      tree,
+      patchSha256: createHash("sha256").update(patch).digest("hex"),
+    }),
+  );
+  const zip = join(outside, "version.zip");
+  execFileSync("zip", [
+    "-q",
+    "-j",
+    zip,
+    join(artifact, "version.json"),
+    join(artifact, "version.patch"),
+  ]);
+  return { zip, headSha };
+}
 
-    expect(output).toContain(`base=${f.hotfix}\nhead=${headSha}\n`);
-    expect(output).toContain(`main=${f.main}\n`);
-    expect(
-      readFileSync(join(checkout, ".release-artifacts/sync-candidate/sync.patch"), "utf8"),
-    ).toContain("package.json");
-    expect(() => authorizeSync(checkout, { ...vars, GITHUB_REF: "refs/heads/main" })).toThrow(
-      "GITHUB_REF",
+function lateReleaseFix(f, mode) {
+  if (mode === "version-merge") return;
+  f.git("switch", "-q", "release");
+  f.write("scripts/repair.mts", "export const repaired = true;\n");
+  if (mode === "unproven-version") {
+    f.write("package.json", JSON.stringify({ name: "fixture", version: "1.0.0-rc.2" }) + "\n");
+  }
+  f.release = f.commit("post-version tooling repair");
+  f.git("switch", "-q", "main");
+}
+
+function assertRecoveryCallerFailures(checkout, vars) {
+  const originalPath = process.env.PATH;
+  try {
+    process.env.PATH = vars.PATH;
+    for (const change of [{ GITHUB_SHA: sha }, { GITHUB_RUN_ATTEMPT: "2" }]) {
+      expect(() => authorizeSync(checkout, { ...vars, ...change })).toThrow("exact active main");
+    }
+
+    expect(() => authorizeSync(checkout, { ...vars, PUBLICATION_RUN_ATTEMPT: "2" })).toThrow(
+      "exact completed",
     );
   } finally {
     process.env.PATH = originalPath;
-    rmSync(f.root, { recursive: true, force: true });
-    rmSync(outside, { recursive: true, force: true });
   }
-});
+}
+
+function assertUnprovenVersionRejected(script, checkout, vars) {
+  expect(() =>
+    execFileSync(process.execPath, [script, "authorize"], {
+      cwd: checkout,
+      env: vars,
+      stdio: "pipe",
+    }),
+  ).toThrow("one associated merged version PR");
+}
+
+test.each(["version-merge", "post-version-hotfix", "recovery", "unproven-version"])(
+  "authorization and preparation CLI reject tampered proof and prepare verified output: %s",
+  (mode) => {
+    const f = fixture();
+    const originalPath = process.env.PATH;
+    const outside = resolve(".test-tmp", `sync-caller-${randomUUID()}`);
+    const checkout = join(outside, "release");
+    try {
+      mkdirSync(outside, { recursive: true });
+      f.versionMerge = f.release;
+      f.recovery = mode === "recovery";
+      lateReleaseFix(f, mode);
+      const { zip, headSha } = versionArtifact(f, outside);
+      f.git("clone", "-q", f.root, checkout);
+      const gitAt = (root, ...args) =>
+        execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+      gitAt(checkout, "switch", "-q", "release");
+      for (const [directory, ref] of [
+        ["proof-base", f.hotfix],
+        ["proof-head", headSha],
+        ["main-work", f.main],
+      ]) {
+        gitAt(checkout, "clone", "-q", f.root, join(checkout, directory));
+        gitAt(join(checkout, directory), "switch", "-q", "--detach", ref);
+      }
+      const vars = {
+        ...process.env,
+        PATH: `${fakePublicationApi(f, zip, headSha)}:${originalPath}`,
+        GITHUB_REPOSITORY: repo.full_name,
+        GITHUB_SHA: f.release,
+        GITHUB_REF: "refs/heads/release/1.0",
+        GITHUB_EVENT_NAME: "workflow_dispatch",
+        GITHUB_RUN_ID: "600",
+        GITHUB_RUN_ATTEMPT: "1",
+        RELEASE_SOURCE: f.release,
+        RELEASE_ACTOR: "bot",
+        GITHUB_WORKFLOW_REF: `${repo.full_name}/.github/workflows/release.yml@refs/heads/release/1.0`,
+        GITHUB_OUTPUT: join(outside, "output"),
+        HOTFIX_PRS: mode === "version-merge" ? "" : "43",
+        PUBLICATION_RUN_ID: "",
+        PUBLICATION_RUN_ATTEMPT: "",
+        ...(f.recovery && {
+          GITHUB_SHA: f.main,
+          GITHUB_REF: "refs/heads/main",
+          GITHUB_RUN_ID: "601",
+          GITHUB_WORKFLOW_REF: `${repo.full_name}/.github/workflows/release-sync.yml@refs/heads/main`,
+          RELEASE_BRANCH: "release/1.0",
+          PUBLICATION_RUN_ID: "600",
+          PUBLICATION_RUN_ATTEMPT: "1",
+        }),
+      };
+      const script = resolve("scripts/release/sync-authorization.mts");
+      if (mode === "unproven-version") {
+        assertUnprovenVersionRejected(script, checkout, vars);
+
+        return;
+      }
+      if (f.recovery) assertRecoveryCallerFailures(checkout, vars);
+      execFileSync(process.execPath, [script, "authorize"], { cwd: checkout, env: vars });
+      assertTamperedProofRejected(script, checkout, vars, f.initial);
+      execFileSync(process.execPath, [script, "prepare"], { cwd: checkout, env: vars });
+      const output = readFileSync(join(outside, "output"), "utf8");
+
+      expect(output).toContain(`base=${f.hotfix}\nhead=${headSha}\n`);
+      expect(output).toContain(`main=${f.main}\n`);
+      expect(
+        readFileSync(join(checkout, ".release-artifacts/sync-candidate/sync.patch"), "utf8"),
+      ).toContain("package.json");
+      expect(() =>
+        authorizeSync(checkout, { ...vars, GITHUB_REF: "refs/heads/not-release" }),
+      ).toThrow("GITHUB_REF");
+    } finally {
+      process.env.PATH = originalPath;
+      rmSync(f.root, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    }
+  },
+);
 
 test("separates read-only reconciliation preparation from PAT writer", () => {
   const workflow = parse(
     readFileSync(new URL("../../.github/workflows/release-sync.yml", import.meta.url), "utf8"),
   );
 
-  expect(Object.keys(workflow.on)).toEqual(["workflow_call"]);
+  expect(Object.keys(workflow.on)).toEqual(["workflow_dispatch", "workflow_call"]);
   expect(workflow.permissions).toEqual({ contents: "read", actions: "read" });
   expect(workflow.jobs.writer.needs).toBe("prepare");
   expect(JSON.stringify(workflow.jobs.prepare)).not.toContain("RELEASE_TOKEN");
@@ -592,8 +701,20 @@ test("separates read-only reconciliation preparation from PAT writer", () => {
 
   const prepareSteps = workflow.jobs.prepare.steps;
 
-  expect(prepareSteps.some((step) => step.run === "vp run release:sync-authorize")).toBe(true);
-  expect(prepareSteps.some((step) => step.run === "vp run release:sync-prepare")).toBe(true);
+  expect(
+    prepareSteps.some(
+      (step) =>
+        step.run === "node ../scripts/release/sync-authorization.mts authorize" &&
+        step["working-directory"] === "release-work",
+    ),
+  ).toBe(true);
+  expect(
+    prepareSteps.some(
+      (step) =>
+        step.run === "node ../scripts/release/sync-authorization.mts prepare" &&
+        step["working-directory"] === "release-work",
+    ),
+  ).toBe(true);
 
   const writerSteps = workflow.jobs.writer.steps;
   const setup = writerSteps.findIndex((step) => step.uses?.includes("setup-vp"));
@@ -634,16 +755,16 @@ else if (args[0] === "pr" && args[1] === "view") console.log(JSON.stringify({
   return bin;
 }
 
-function fakeSyncProofGitHub(f, archive) {
+function fakeSyncProofGitHub(f, archive, overrides = {}) {
   const bin = join(f.root, ".proof-bin");
-  mkdirSync(bin);
+  mkdirSync(bin, { recursive: true });
   const digest = `sha256:${createHash("sha256").update(readFileSync(archive)).digest("hex")}`;
   const run = {
     id: 123,
     run_attempt: 2,
-    path: ".github/workflows/release.yml",
-    head_sha: f.release,
-    head_branch: "release/1.0",
+    path: f.recovery ? ".github/workflows/release-sync.yml" : ".github/workflows/release.yml",
+    head_sha: f.recovery ? f.main : f.release,
+    head_branch: f.recovery ? "main" : "release/1.0",
     event: "workflow_dispatch",
     repository: repo,
     head_repository: repo,
@@ -652,10 +773,12 @@ function fakeSyncProofGitHub(f, archive) {
   };
   const jobs = [
     {
-      jobs: [
-        { name: "publish", status: "completed", conclusion: "success" },
-        { name: "reconcile / sync-prepare", status: "completed", conclusion: "success" },
-      ],
+      jobs: f.recovery
+        ? [{ name: "sync-prepare", status: "completed", conclusion: "success" }]
+        : [
+            { name: "publish", status: "completed", conclusion: "success" },
+            { name: "reconcile / sync-prepare", status: "completed", conclusion: "success" },
+          ],
     },
   ];
   const artifacts = [
@@ -666,7 +789,12 @@ function fakeSyncProofGitHub(f, archive) {
           name: "version-candidate-2",
           expired: false,
           digest,
-          workflow_run: { id: 123, head_sha: f.release, head_branch: "release/1.0" },
+          workflow_run: {
+            id: 123,
+            head_sha: run.head_sha,
+            head_branch: run.head_branch,
+            ...overrides.artifact,
+          },
         },
       ],
     },
@@ -675,6 +803,8 @@ function fakeSyncProofGitHub(f, archive) {
 import { readFileSync } from "node:fs";
 const endpoint = process.argv[3];
 if (endpoint.endsWith("/artifacts/8/zip")) process.stdout.write(readFileSync(${JSON.stringify(archive)}));
+else if (endpoint.includes("/runs/600/") && endpoint.includes("/jobs?")) console.log(JSON.stringify([{jobs:[{name:"publish",status:"completed",conclusion:"success"}]}]));
+else if (endpoint.includes("/runs/600/")) console.log(${JSON.stringify(JSON.stringify({ ...publicationRuns(f).publication, ...overrides.publication }))});
 else if (endpoint.includes("/jobs?")) process.stdout.write(${JSON.stringify(JSON.stringify(jobs))});
 else if (endpoint.includes("/artifacts?")) process.stdout.write(${JSON.stringify(JSON.stringify(artifacts))});
 else process.stdout.write(${JSON.stringify(JSON.stringify(run))});
@@ -684,60 +814,105 @@ else process.stdout.write(${JSON.stringify(JSON.stringify(run))});
   return bin;
 }
 
-test("reconciliation Changeset exemption verifies the exact server artifact and commit tree", () => {
-  const f = fixture();
-  const originalPath = process.env.PATH;
-  const outside = resolve(".test-tmp", `sync-proof-${randomUUID()}`);
-  const trusted = join(outside, "trusted");
-  const candidate = join(outside, "candidate");
-  try {
-    mkdirSync(outside, { recursive: true });
-    f.git("clone", "-q", f.root, trusted);
-    const result = prepareReconciliation(
-      f.root,
-      f.main,
-      f.hotfix,
-      f.release,
-      [],
-      join(outside, "artifact"),
-    );
-    execFileSync("zip", [
-      "-q",
-      "-j",
-      join(outside, "artifact.zip"),
-      join(outside, "artifact/sync.json"),
-      join(outside, "artifact/sync.patch"),
-    ]);
-    f.git("switch", "-c", "reconcile/release-1.0-123-2");
-    f.git("-c", "core.hooksPath=/dev/null", "commit", "-qm", "reconcile");
-    const commit = f.git("rev-parse", "HEAD");
-    f.git("clone", "-q", f.root, candidate);
-    const event = {
-      repository: repo,
-      pull_request: {
-        user: { login: "bot" },
-        base: { ref: "main", sha: f.main, repo },
-        head: { ref: "reconcile/release-1.0-123-2", sha: commit, repo },
-      },
-    };
-    process.env.PATH = `${fakeSyncProofGitHub(f, join(outside, "artifact.zip"))}:${originalPath}`;
+function assertRecoveryArtifactFailures(f, outside, candidate, event) {
+  const path = join(outside, "artifact/sync.json");
+  const original = JSON.parse(readFileSync(path, "utf8"));
+  const { publication } = original;
+  const cases = [
+    { metadata: { publication: undefined }, error: "lacks exact" },
+    { metadata: { publication: { ...publication, source: sha } }, error: "lacks exact" },
+    { metadata: { publication: { ...publication, branch: "release/2.3" } }, error: "lacks exact" },
+    { metadata: { publication: { ...publication, completed: false } }, error: "lacks exact" },
+    { artifact: { head_sha: f.release }, error: "different CI source" },
+    { artifact: { head_branch: "release/1.0" }, error: "different CI source" },
+    { publication: { head_sha: sha }, error: "exact completed" },
+  ];
+  for (const [index, bad] of cases.entries()) {
+    const root = join(outside, `negative-${index}`);
+    f.git("clone", "-q", "--branch", "main", f.root, root);
+    writeFileSync(path, JSON.stringify({ ...original, ...bad.metadata }));
+    const archive = join(outside, "artifact.zip");
+    execFileSync("zip", ["-q", "-j", archive, path]);
+    process.env.PATH = `${fakeSyncProofGitHub(f, archive, bad)}:${process.env.PATH}`;
 
-    expect(() => checkSyncPr(trusted, candidate, event, "bot")).not.toThrow();
-    expect(execFileSync("git", ["write-tree"], { cwd: trusted, encoding: "utf8" }).trim()).toBe(
-      result.tree,
-    );
-    expect(() => checkSyncPr(trusted, candidate, event, "attacker")).toThrow("identity");
-
-    const forged = structuredClone(event);
-    forged.pull_request.head.sha = f.main;
-
-    expect(() => checkSyncPr(trusted, candidate, forged, "bot")).toThrow("exact current main base");
-  } finally {
-    process.env.PATH = originalPath;
-    rmSync(f.root, { recursive: true, force: true });
-    rmSync(outside, { recursive: true, force: true });
+    expect(() => checkSyncPr(root, candidate, event, "bot")).toThrow(bad.error);
   }
-});
+}
+
+test.each([false, true])(
+  "reconciliation exemption verifies exact server artifact and tree (recovery=%s)",
+  (recovery) => {
+    const f = fixture();
+    f.recovery = recovery;
+    const originalPath = process.env.PATH;
+    const outside = resolve(".test-tmp", `sync-proof-${randomUUID()}`);
+    const trusted = join(outside, "trusted");
+    const candidate = join(outside, "candidate");
+    try {
+      mkdirSync(outside, { recursive: true });
+      f.git("clone", "-q", f.root, trusted);
+      const result = prepareReconciliation(
+        f.root,
+        f.main,
+        f.hotfix,
+        f.release,
+        [],
+        join(outside, "artifact"),
+        recovery
+          ? {
+              versionMerge: f.release,
+              publication: {
+                source: f.release,
+                branch: "release/1.0",
+                runId: 600,
+                runAttempt: 1,
+                completed: true,
+              },
+            }
+          : undefined,
+      );
+      execFileSync("zip", [
+        "-q",
+        "-j",
+        join(outside, "artifact.zip"),
+        join(outside, "artifact/sync.json"),
+        join(outside, "artifact/sync.patch"),
+      ]);
+      f.git("switch", "-c", "reconcile/release-1.0-123-2");
+      f.git("-c", "core.hooksPath=/dev/null", "commit", "-qm", "reconcile");
+      const commit = f.git("rev-parse", "HEAD");
+      f.git("clone", "-q", f.root, candidate);
+      const event = {
+        repository: repo,
+        pull_request: {
+          user: { login: "bot" },
+          base: { ref: "main", sha: f.main, repo },
+          head: { ref: "reconcile/release-1.0-123-2", sha: commit, repo },
+        },
+      };
+      process.env.PATH = `${fakeSyncProofGitHub(f, join(outside, "artifact.zip"))}:${originalPath}`;
+
+      expect(() => checkSyncPr(trusted, candidate, event, "bot")).not.toThrow();
+      expect(execFileSync("git", ["write-tree"], { cwd: trusted, encoding: "utf8" }).trim()).toBe(
+        result.tree,
+      );
+      expect(() => checkSyncPr(trusted, candidate, event, "attacker")).toThrow("identity");
+
+      const forged = structuredClone(event);
+      forged.pull_request.head.sha = f.main;
+
+      expect(() => checkSyncPr(trusted, candidate, forged, "bot")).toThrow(
+        "exact current main base",
+      );
+
+      if (recovery) assertRecoveryArtifactFailures(f, outside, candidate, event);
+    } finally {
+      process.env.PATH = originalPath;
+      rmSync(f.root, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    }
+  },
+);
 
 function assertSyncWriterFailures(writer, input) {
   for (const bad of [
@@ -773,83 +948,87 @@ function assertSyncWriterFailures(writer, input) {
   writeFileSync(patchPath, patch);
 }
 
-test("writer opens an ordinary authenticated PR from source-bound bytes without executing them", () => {
-  const f = fixture();
-  const originalPath = process.env.PATH;
-  const outside = resolve(".test-tmp", `reconcile-writer-${randomUUID()}`);
-  const origin = join(outside, "origin.git");
-  const runner = join(outside, "runner");
-  const writer = join(runner, "main-work");
-  try {
-    mkdirSync(outside, { recursive: true });
-    mkdirSync(runner);
-    f.git("clone", "-q", "--bare", f.root, origin);
-    f.git("clone", "-q", origin, writer);
-    const result = prepareReconciliation(
-      f.root,
-      f.main,
-      f.hotfix,
-      f.release,
-      [
-        {
-          parent: f.initial,
-          commit: f.hotfix,
-          paths: ["packages/core/src/index.ts"],
+test.each(["refs/heads/release/1.0", "refs/heads/main"])(
+  "writer opens a protected source-bound PR without executing its contents (caller=%s)",
+  (ref) => {
+    const f = fixture();
+    const originalPath = process.env.PATH;
+    const outside = resolve(".test-tmp", `reconcile-writer-${randomUUID()}`);
+    const origin = join(outside, "origin.git");
+    const runner = join(outside, "runner");
+    const writer = join(runner, "main-work");
+    try {
+      mkdirSync(outside, { recursive: true });
+      mkdirSync(runner);
+      f.git("clone", "-q", "--bare", f.root, origin);
+      f.git("clone", "-q", origin, writer);
+      const result = prepareReconciliation(
+        f.root,
+        f.main,
+        f.hotfix,
+        f.release,
+        [
+          {
+            parent: f.initial,
+            commit: f.hotfix,
+            paths: ["packages/core/src/index.ts"],
+          },
+        ],
+        join(f.root, ".artifact"),
+      );
+      const protection = {
+        required_status_checks: { strict: true, contexts: ["ci-gate", "changeset-gate"] },
+        required_pull_request_reviews: { required_approving_review_count: 0 },
+        enforce_admins: { enabled: true },
+        allow_force_pushes: { enabled: false },
+        allow_deletions: { enabled: false },
+      };
+      process.env.PATH = `${fakeGitHub(f, protection)}:${originalPath}`;
+      const input = {
+        repository: repo.full_name,
+        branch: "release/1.0",
+        actor: "bot",
+        main: f.main,
+        release: f.release,
+        runId: "123",
+        attempt: "2",
+        tree: result.tree,
+        hash: result.hash,
+        directory: join(f.root, ".artifact"),
+      };
+
+      assertSyncWriterFailures(writer, input);
+      execFileSync(process.execPath, [resolve("scripts/release/write-reconciliation-pr.mjs")], {
+        cwd: runner,
+        env: {
+          ...process.env,
+          GITHUB_REPOSITORY: input.repository,
+          GITHUB_REF: ref,
+          RELEASE_BRANCH: ref === "refs/heads/main" ? "release/1.0" : "",
+          RELEASE_ACTOR: input.actor,
+          SYNC_MAIN: input.main,
+          RELEASE_SOURCE: input.release,
+          GITHUB_RUN_ID: input.runId,
+          GITHUB_RUN_ATTEMPT: input.attempt,
+          SYNC_TREE: input.tree,
+          SYNC_HASH: input.hash,
+          SYNC_DIRECTORY: input.directory,
         },
-      ],
-      join(f.root, ".artifact"),
-    );
-    const protection = {
-      required_status_checks: { strict: true, contexts: ["ci-gate", "changeset-gate"] },
-      required_pull_request_reviews: { required_approving_review_count: 0 },
-      enforce_admins: { enabled: true },
-      allow_force_pushes: { enabled: false },
-      allow_deletions: { enabled: false },
-    };
-    process.env.PATH = `${fakeGitHub(f, protection)}:${originalPath}`;
-    const input = {
-      repository: repo.full_name,
-      branch: "release/1.0",
-      actor: "bot",
-      main: f.main,
-      release: f.release,
-      runId: "123",
-      attempt: "2",
-      tree: result.tree,
-      hash: result.hash,
-      directory: join(f.root, ".artifact"),
-    };
+      });
 
-    assertSyncWriterFailures(writer, input);
-    execFileSync(process.execPath, [resolve("scripts/release/write-reconciliation-pr.mjs")], {
-      cwd: runner,
-      env: {
-        ...process.env,
-        GITHUB_REPOSITORY: input.repository,
-        GITHUB_REF: "refs/heads/release/1.0",
-        RELEASE_ACTOR: input.actor,
-        SYNC_MAIN: input.main,
-        RELEASE_SOURCE: input.release,
-        GITHUB_RUN_ID: input.runId,
-        GITHUB_RUN_ATTEMPT: input.attempt,
-        SYNC_TREE: input.tree,
-        SYNC_HASH: input.hash,
-        SYNC_DIRECTORY: input.directory,
-      },
-    });
+      expect(
+        f.git("--git-dir", origin, "rev-parse", "refs/heads/reconcile/release-1.0-123-2^{tree}"),
+      ).toBe(result.tree);
+      expect(readFileSync(join(f.root, ".fake-gh.log"), "utf8")).not.toContain("pr merge");
 
-    expect(
-      f.git("--git-dir", origin, "rev-parse", "refs/heads/reconcile/release-1.0-123-2^{tree}"),
-    ).toBe(result.tree);
-    expect(readFileSync(join(f.root, ".fake-gh.log"), "utf8")).not.toContain("pr merge");
+      const retry = join(outside, "retry");
+      f.git("clone", "-q", origin, retry);
 
-    const retry = join(outside, "retry");
-    f.git("clone", "-q", origin, retry);
-
-    expect(() => writeReconciliationPr(retry, input)).toThrow("already exists");
-  } finally {
-    process.env.PATH = originalPath;
-    rmSync(f.root, { recursive: true, force: true });
-    rmSync(outside, { recursive: true, force: true });
-  }
-});
+      expect(() => writeReconciliationPr(retry, input)).toThrow("already exists");
+    } finally {
+      process.env.PATH = originalPath;
+      rmSync(f.root, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    }
+  },
+);
