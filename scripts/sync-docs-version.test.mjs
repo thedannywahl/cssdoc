@@ -26,7 +26,13 @@ vi.mock(import("node:child_process"), async (importOriginal) => {
   const original = await importOriginal();
   return {
     execFileSync: vi.fn((command, args, options) => {
-      if (args[0] === "fmt") return original.execFileSync(command, args, options);
+      if (args[0] === "fmt") {
+        // Fixture roots aren't Vite workspaces; use the formatter's owning workspace.
+        return original.execFileSync(command, args, {
+          ...options,
+          cwd: fileURLToPath(new URL("../", import.meta.url)),
+        });
+      }
       return args[0] === "tag" || args[0] === "ls-remote" ? "" : "commit-id\n";
     }),
   };
