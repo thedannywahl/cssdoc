@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/html",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "description": "Emit standalone, self-contained HTML reference pages from the cssdoc model — one page per record plus an index.",
   "keywords": [
     "css",
