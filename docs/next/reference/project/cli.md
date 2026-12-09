@@ -8,6 +8,7 @@ Run `cssdoc --help` or a subcommand's `--help` for its accepted syntax.
 | Command                          | Purpose                                                  |
 | -------------------------------- | -------------------------------------------------------- |
 | `lint <paths...>`                | Check stylesheets or supported embedded sources          |
+| `migrate`                        | Migrate selected configs, then CSS sources               |
 | `migrate-config [paths...]`      | Upgrade selected legacy cssdoc configs                   |
 | `migrate-source [paths...]`      | Upgrade safe legacy comment/directive syntax             |
 | `migrate-host-config [paths...]` | Upgrade static ESLint/Stylelint options                  |
@@ -41,10 +42,13 @@ A fix writes source files. Review changes in version control before accepting th
 
 ## Migration options
 
-All migrators require `--source-version 0.18.x|0.19.x|0.20.x`. Host migration also requires
-`--host eslint|stylelint`. `--report` and `--journal` override command-specific project-relative state
-paths; `--resume` recovers saved work. Run from the same project root and retain the same source
-version/host. See [migration reference](/reference/project/migration) for reports and recovery.
+All migrators require `--source-version 0.18.x|0.19.x|0.20.x`. For `migrate`, repeat `--config`
+for explicit config paths and `--source` for CSS globs; at least one selection is required for a
+new run. `--resume` uses the frozen selection. The combined command uses fixed, separate state
+paths and reports each phase in one JSON object. The individual migration commands accept `--report`
+and `--journal` overrides. Host migration also requires `--host eslint|stylelint`. Run from the
+same project root and retain the same source version/host. See
+[migration reference](/reference/project/migration) for reports and recovery.
 
 Source migration uses each file's nearest configuration, including inherited custom record tags.
 Migrate legacy configuration first. An invalid governing configuration produces a review issue

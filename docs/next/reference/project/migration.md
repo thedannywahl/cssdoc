@@ -20,13 +20,20 @@ current browser.
 Install the 1.0 prerelease of `@cssdoc/cli`, then pass the paths you want to migrate:
 
 ```sh
-cssdoc migrate-config cssdoc.json --source-version 0.20.x
-cssdoc migrate-source src/components.css --source-version 0.20.x
+cssdoc migrate --source-version 0.20.x \
+  --config cssdoc.json --source 'src/**/*.css'
 ```
 
-Include each config in an `extends` chain when migrating inherited settings. A child needs review
-while an inherited config remains unmigrated; migrating the parent and resuming clears that issue.
-The config migrator
+Repeat `--config` to include each legacy config in an `extends` chain and `--source` to select
+additional globs. Omit either option to run only the other phase. Globs expand to sorted, unique
+CSS paths; each must match. Dependency, version-control, and generated-output directories are
+excluded. Escaping paths, unsafe symlinks, state collisions, and unselected required legacy configs
+fail before either phase writes.
+
+Config migration finishes before source migration starts. If configs need review, the source phase
+is blocked. The separate `migrate-config` and `migrate-source` commands remain available. When using
+them, a child needs review while an inherited config remains unmigrated; migrating the parent and
+resuming clears that issue. The config migrator
 preserves JSONC comments, adds `configVersion`, updates supported settings, and reports conflicts
 instead of choosing between them. The source migrator converts supported legacy tags, header
 metadata, and rule directives. For example, it converts `undocumented-modifier` directives to
@@ -55,7 +62,10 @@ for example `["acme"]`, to turn it on for `--acme-*` properties.
 
 ## Review reports and resume
 
-Each command prints a JSON report. Each file has a `migrated`, `unchanged`, or `needs-review`
+The combined command prints one JSON object with an overall status and separate config and source
+phase statuses, state paths, changed-file counts for this invocation, and review-file counts.
+Its phase reports contain the per-file details. Individual commands print their per-file JSON report
+directly. Each file has a `migrated`, `unchanged`, or `needs-review`
 status, before and after hashes, and any issues with IDs, reasons, and source ranges when available.
 A `conflicting-declarations` issue for overlapping edits leaves that file unchanged for manual review while other files continue. A command
 exits non-zero if files still need review or saved state can't be recovered.
@@ -70,15 +80,29 @@ the CLI's regular text diagnostics.
 The default reports are `.cssdoc-migration-report.json`, `.cssdoc-source-migration-report.json`,
 and host-specific files such as `.cssdoc-eslint-migration-report.json`. Each command writes a
 pending journal before changing files and removes it after completing the run. Use `--report` and
-`--journal` to select other project-relative paths.
+`--journal` to select other project-relative paths for the individual commands.
+
+The combined command also creates `.cssdoc-combined-migration.json` before writes. It freezes the
+root identity, source version, selected files, and phase state paths; the existing phase journals
+remain authoritative for recovery. Keep the manifest, reports, and pending journals together.
+A new combined run refuses existing state rather than overwriting it. After a completed run, retain
+or archive its evidence before starting a separate run; never discard an unresolved journal.
 
 If a run is interrupted, resume it with the same source version and, for host configs, the same
 host. Resume a pending journal before editing reported files or recording resolutions:
 
 ```sh
+cssdoc migrate --source-version 0.20.x --resume
 cssdoc migrate-source --source-version 0.20.x --resume
 cssdoc migrate-host-config --host eslint --source-version 0.20.x --resume
 ```
+
+For combined resume, omit selections to reuse the manifest, or provide matching selections.
+It validates both phases and their saved hashes before writing, resumes a started phase, and starts
+a selected phase that never began. A completed report must still match the migrated file. The
+command rejects a changed root, version, selection, corrupt state, or stale file. A moved file needs
+its original path restored for combined resume; the individual command's move resolution doesn't
+change the frozen combined selection.
 
 ## Record reviewed changes
 
