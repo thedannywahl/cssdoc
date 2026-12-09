@@ -56,6 +56,7 @@ const config: UserConfig = mergeConfig(
           "**/node_modules/**",
           "**/dist/**",
           "docs/.vitepress/cache/**",
+          "docs/.vitepress/.temp/**",
           "**/generated/**",
           "**/fixtures/**",
           "**/examples/**",
