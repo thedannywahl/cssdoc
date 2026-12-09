@@ -387,6 +387,11 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
       expect(result?.fatalErrorCount, `Invalid syntax: ${file}`).toBe(1);
     }),
   );
+});
+
+test("JSON lint ignores transient workspace fixtures but retains committed fixtures", async () => {
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const eslint = new ESLint({ cwd: root });
 
   await expect(eslint.isPathIgnored(join(root, "scripts/update-zed-registry.mts"))).resolves.toBe(
     true,
