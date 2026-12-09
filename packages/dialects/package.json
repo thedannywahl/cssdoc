@@ -41,6 +41,7 @@
   },
   "devDependencies": {
     "@cssdoc/core": "workspace:*",
+    "@cssdoc/index": "workspace:*",
     "@types/node": "catalog:",
     "publint": "catalog:",
     "typescript": "catalog:",

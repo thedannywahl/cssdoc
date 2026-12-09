@@ -1276,6 +1276,9 @@ importers:
       '@cssdoc/core':
         specifier: workspace:*
         version: link:../core
+      '@cssdoc/index':
+        specifier: workspace:*
+        version: link:../index
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
