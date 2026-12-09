@@ -1,4 +1,5 @@
 import { parseCssDocs } from "@cssdoc/core";
+import { createIndex, memberKey } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { dialectForFilename, resolveParser } from "../src/index.ts";
@@ -65,6 +66,41 @@ test("the less parser reads a component with less syntax", () => {
   const [box] = parseCssDocs(less, { parse: resolveParser("less") });
 
   expect(box?.name).toBe("box");
+});
+
+test("Less selector comments and escapes preserve component members and source positions", () => {
+  const less = String.raw`/** @component card */
+.card {}
+.card, // modifier follows
+.card--wide {}
+.card/* member */ > .card__label {}
+.card\:alternate {}
+`;
+  const parse = resolveParser("less");
+  const root = parse(less);
+  const rules = root.nodes.filter((node) => node.type === "rule");
+  const [card] = parseCssDocs(less, { parse });
+  const index = createIndex(less, { parse });
+
+  expect(card?.className).toBe(".card");
+  expect(card?.modifiers.map((item) => item.name)).toContain("card--wide");
+  expect(card?.parts.map((item) => item.name)).toContain("card__label");
+  expect(rules.at(-1)?.selector).toBe(String.raw`.card\:alternate`);
+  expect(index.location("card", memberKey("modifier", "card--wide"))?.span.start).toMatchObject({
+    line: 3,
+    column: 1,
+  });
+  expect(index.location("card", memberKey("part", "card__label"))?.span.start).toMatchObject({
+    line: 5,
+    column: 1,
+  });
+
+  for (const rule of rules) {
+    const offset = rule.source?.start?.offset;
+    if (offset === undefined) throw new Error("Missing rule source offset.");
+
+    expect(less.slice(offset, offset + rule.toString().length)).toBe(rule.toString());
+  }
 });
 
 test("Sass-labeled sources report the unsupported indented syntax", () => {
