@@ -1,7 +1,11 @@
 # @cssdoc/core
 
-Parses cssdoc comments and the CSS AST into a serializable model. Choose this package for parser-only
-integrations and focused entry points such as `@cssdoc/core/lite`.
+Parses cssdoc comments into a serializable model, with two main parsing entry points:
+
+- `@cssdoc/core`: full stylesheet parsing with `parseCssDocs`, CSS AST extraction, and Markdown-aware
+  doc comments.
+- `@cssdoc/core/lite`: comment parsing and model helpers with plain-text prose, without a stylesheet
+  parser or Markdown engine. Suitable for smaller browser bundles; it doesn't include `parseCssDocs`.
 
 For parsing, indexing, and providers in one import, start with
 [`@cssdoc/cssdoc`](https://www.npmjs.com/package/@cssdoc/cssdoc).
