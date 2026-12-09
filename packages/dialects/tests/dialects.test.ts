@@ -103,6 +103,33 @@ test("Less selector comments and escapes preserve component members and source p
   }
 });
 
+test("Less numeric and hex mixins don't interfere with documented selectors", () => {
+  const less = `.3() { color: red; }
+#fff() { color: blue; }
+// A Less comment before the component.
+/**
+ * @component card - A container.
+ */
+.card {
+  .3();
+  #fff();
+}
+.card, /* select the modifier */
+.card--wide {}
+`;
+  const parse = resolveParser("less");
+  const entries = parseCssDocs(less, { parse });
+  const index = createIndex(less, { parse });
+
+  expect(entries.map((entry) => entry.name)).toEqual(["card"]);
+  expect(entries[0].summary).toBe("A container.");
+  expect(entries[0].modifiers.map((item) => item.name)).toContain("card--wide");
+  expect(index.location("card", memberKey("modifier", "card--wide"))?.span.start).toMatchObject({
+    line: 11,
+    column: 1,
+  });
+});
+
 test("Sass-labeled sources report the unsupported indented syntax", () => {
   const parse = resolveParser(dialectForFilename("card.sass"));
 
