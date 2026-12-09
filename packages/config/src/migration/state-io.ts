@@ -43,6 +43,27 @@ export interface ProjectPath {
   relative: string;
 }
 
+/** A migration state failure that cannot safely be written into its own report. */
+export class MigrationStateError extends Error {
+  /** Stable failure category, suitable for programmatic handling without parsing messages. */
+  readonly code:
+    | "report-missing"
+    | "report-invalid"
+    | "report-version-unsupported"
+    | "report-write-failed"
+    | "journal-invalid"
+    | "journal-write-failed";
+  /** Project state/input path associated with this failure. */
+  readonly path: string;
+  /** Preserve a stable failure code/path and optional underlying cause without writing report state. */
+  constructor(code: MigrationStateError["code"], path: string, message: string, cause?: unknown) {
+    super(message, { cause });
+    this.name = "MigrationStateError";
+    this.code = code;
+    this.path = path;
+  }
+}
+
 /** Signals that an author edit was detected before the atomic rename. */
 export class MigrationFileChangedError extends Error {
   constructor(path: string) {
@@ -78,6 +99,26 @@ export function resolveProjectPath(
   const normalized = relative(root, absolute).split(sep).join("/");
   validatePathComponents(root, normalized, value, allowMissingParents);
   return { absolute, relative: normalized };
+}
+
+/** Prevent a coordinator from resuming state belonging to a different file selection. */
+export function assertExactSelection(
+  root: string,
+  selected: readonly string[] | undefined,
+  saved: readonly string[],
+): void {
+  if (selected === undefined || selected.length === 0) {
+    throw new TypeError("An exact migration selection requires explicit paths.");
+  }
+  const expected = selected.map((path) => resolveProjectPath(root, path, true).relative).toSorted();
+  const actual = saved.map((path) => resolveProjectPath(root, path, true).relative).toSorted();
+  if (
+    new Set(expected).size !== expected.length ||
+    new Set(actual).size !== actual.length ||
+    JSON.stringify(expected) !== JSON.stringify(actual)
+  ) {
+    throw new Error("Saved migration state doesn't match the selected paths.");
+  }
 }
 
 /** Rejects missing parent directories, symlink components, and non-directory parents. */

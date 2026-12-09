@@ -18,12 +18,15 @@ kinded remarks, scoped metadata, explicit config versions, and versioned model s
 Run from the project root. Select the version your input uses:
 
 ```sh
-npx cssdoc migrate-config cssdoc.json --source-version 0.20.x
-npx cssdoc migrate-source src/components.css --source-version 0.20.x
+npx cssdoc migrate --source-version 0.20.x \
+  --config cssdoc.json --source 'src/**/*.css'
 ```
 
-Include configs in the extends chain. The migrator preserves JSONC comments, adds configVersion 1,
-and rewrites unambiguous tags and directives. If your host config is static JSON/JSONC, also run:
+Repeat `--config` for each legacy config in the `extends` chain and `--source` for more globs.
+Select only configs or only sources when that's all you need. The command checks selections before
+writing, migrates configs first, and blocks sources when a config needs review. The migrator preserves
+JSONC comments, adds configVersion 1, and rewrites unambiguous tags and directives.
+If your host config is static JSON/JSONC, also run:
 
 ```sh
 npx cssdoc migrate-host-config .stylelintrc.json --host stylelint --source-version 0.20.x
@@ -43,10 +46,11 @@ ranges from your report. Follow the [resolution format](/reference/project/migra
 If interrupted, resume before manually editing reported files:
 
 ```sh
-npx cssdoc migrate-source --source-version 0.20.x --resume
+npx cssdoc migrate --source-version 0.20.x --resume
 ```
 
-Resume with the same working directory, source version, and host. See
+Resume with the same working directory and source version; the manifest retains the selected files.
+The individual `migrate-config` and `migrate-source` commands remain available. See
 [migration recovery](/reference/project/migration) for journal paths, hashes, moved files,
 programmatic migration, and the complete old-to-new mapping.
 

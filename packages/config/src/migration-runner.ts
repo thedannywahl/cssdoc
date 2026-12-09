@@ -26,7 +26,9 @@ import {
 } from "./migration/source.ts";
 import {
   MigrationFileChangedError,
+  MigrationStateError,
   assertExpectedCurrentHash,
+  assertExactSelection,
   atomicWrite,
   hash,
   parseJournal,
@@ -68,6 +70,8 @@ export interface MigrateConfigFilesOptions {
   journalPath?: string;
   /** Required to consume an existing report or recover a pending journal. */
   resume?: boolean;
+  /** Require saved report and journal paths to match the supplied selection exactly. */
+  requireExactSelection?: boolean;
 }
 
 /** Options for migrating CSS files containing cssdoc suppression directives. */
@@ -98,27 +102,6 @@ export interface RecordMigrationResolutionOptions {
   /** Project-relative pending journal; resolution requires no journal. */
   journalPath?: string;
 }
-/** A migration state failure that cannot safely be written into its own report. */
-export class MigrationStateError extends Error {
-  /** Stable failure category, suitable for programmatic handling without parsing messages. */
-  readonly code:
-    | "report-missing"
-    | "report-invalid"
-    | "report-version-unsupported"
-    | "report-write-failed"
-    | "journal-invalid"
-    | "journal-write-failed";
-  /** Project state/input path associated with this failure. */
-  readonly path: string;
-  /** Preserve a stable failure code/path and optional underlying cause without writing report state. */
-  constructor(code: MigrationStateError["code"], path: string, message: string, cause?: unknown) {
-    super(message, { cause });
-    this.name = "MigrationStateError";
-    this.code = code;
-    this.path = path;
-  }
-}
-
 /** Input for recording an author's reviewed issue IDs and remaining ranges. */
 const ResolutionInput = type({
   path: "string",
@@ -581,6 +564,13 @@ function resumeMigration(
   if (journal.sourceVersion !== options.sourceVersion) {
     throw new TypeError("Migration source version doesn't match the pending journal.");
   }
+  if (options.requireExactSelection) {
+    assertExactSelection(
+      root,
+      options.files,
+      journal.files.map(({ file }) => file.path),
+    );
+  }
   const selected = options.files
     ? validateSelectedPaths(root, options.files, state.reportPath, state.journalPath)
     : [];
@@ -667,6 +657,13 @@ function migrateFiles(
     },
     root,
   );
+  if (options.requireExactSelection && state.previousReport !== undefined) {
+    assertExactSelection(
+      root,
+      options.files,
+      state.previousReport.files.map((file) => file.path),
+    );
+  }
   initialize?.(state);
   const changedFiles: string[] = [];
   return state.hasJournal

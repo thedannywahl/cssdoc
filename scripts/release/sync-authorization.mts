@@ -5,9 +5,15 @@ import { env } from "node:process";
 
 import { type } from "arktype";
 
-import { CandidateBranch, ReleaseRef, releaseBranchFromRef } from "../release-branch.mts";
+import {
+  CandidateBranch,
+  ReleaseBranch,
+  ReleaseRef,
+  releaseBranchFromRef,
+} from "../release-branch.mts";
 import { checkVersionPr, versionPrIdentity } from "./check-version-pr.mts";
-import { api, git, JobPages, Repo, repository, WorkflowRun } from "./github-proof.mts";
+import { api, git, Repo, repository, WorkflowRun } from "./github-proof.mts";
+import { assertPublishedRun, type PublicationIdentity } from "./publication-proof.mts";
 import { prepareReconciliation } from "./reconciliation.mts";
 
 /** Fields that prove a PR was actually merged on the release branch. */
@@ -31,10 +37,29 @@ const contextBase = {
   GITHUB_WORKFLOW_REF: "string",
 } as const;
 /** Keep the shared ref schema's identity in isolated declarations. */
-const contextDefinition: typeof contextBase & { readonly GITHUB_REF: typeof ReleaseRef } = {
+const releaseContextDefinition: typeof contextBase & { readonly GITHUB_REF: typeof ReleaseRef } = {
   ...contextBase,
   GITHUB_REF: ReleaseRef,
 };
+/** Recovery inputs are distinct from the current main workflow's identity. */
+const recoveryFields = {
+  GITHUB_REF: "'refs/heads/main'",
+  PUBLICATION_RUN_ID: "string.integer.parse",
+  PUBLICATION_RUN_ATTEMPT: "string.integer.parse",
+} as const;
+/** Preserve named schema identities in emitted declarations. */
+const recoveryContextDefinition: typeof contextBase &
+  typeof recoveryFields & { readonly RELEASE_BRANCH: typeof ReleaseBranch } = {
+  ...contextBase,
+  ...recoveryFields,
+  RELEASE_BRANCH: ReleaseBranch,
+};
+/** Both trusted callers share publication checks but have different source identities. */
+const contextDefinition: readonly [
+  typeof releaseContextDefinition,
+  "|",
+  typeof recoveryContextDefinition,
+] = [releaseContextDefinition, "|", recoveryContextDefinition];
 /** Validate caller-supplied runtime context. */
 const Context: type.instantiate<typeof contextDefinition> = type(contextDefinition);
 /** Positive comma-delimited PR numbers, never shell arguments. */
@@ -56,33 +81,58 @@ export function assertPublication(
   jobsInput: unknown,
   context: typeof Context.infer,
 ): void {
-  const run = WorkflowRun.assert(input);
-  const pages = JobPages.assert(jobsInput);
-  const branch = releaseBranchFromRef(context.GITHUB_REF);
+  const recovery = context.GITHUB_REF === "refs/heads/main" && "PUBLICATION_RUN_ID" in context;
   if (
-    context.GITHUB_SHA !== context.RELEASE_SOURCE ||
+    (!recovery && context.GITHUB_SHA !== context.RELEASE_SOURCE) ||
     context.GITHUB_WORKFLOW_REF !==
-      `${repository}/.github/workflows/release.yml@${context.GITHUB_REF}` ||
+      `${repository}/.github/workflows/${recovery ? "release-sync" : "release"}.yml@${context.GITHUB_REF}`
+  ) {
+    throw new Error("Reconciliation requires the exact active release publication workflow.");
+  }
+  assertPublishedRun(input, jobsInput, publicationIdentity(context));
+}
+
+/** Recovery names a completed publication separately from its active main-only producer. */
+function publicationIdentity(context: typeof Context.infer): PublicationIdentity {
+  return context.GITHUB_REF === "refs/heads/main" && "PUBLICATION_RUN_ID" in context
+    ? {
+        source: context.RELEASE_SOURCE,
+        branch: context.RELEASE_BRANCH,
+        runId: context.PUBLICATION_RUN_ID,
+        runAttempt: context.PUBLICATION_RUN_ATTEMPT,
+        completed: true,
+      }
+    : {
+        source: context.RELEASE_SOURCE,
+        branch: releaseBranchFromRef(context.GITHUB_REF),
+        runId: context.GITHUB_RUN_ID,
+        runAttempt: context.GITHUB_RUN_ATTEMPT,
+        completed: false,
+      };
+}
+
+/** Authenticate the active main workflow before trusting any recovery inputs. */
+function assertRecovery(context: typeof Context.infer): void {
+  if (context.GITHUB_REF !== "refs/heads/main" || !("PUBLICATION_RUN_ID" in context)) return;
+  const run = WorkflowRun.assert(
+    api(
+      `repos/${repository}/actions/runs/${context.GITHUB_RUN_ID}/attempts/${context.GITHUB_RUN_ATTEMPT}`,
+    ),
+  );
+  if (
     run.id !== context.GITHUB_RUN_ID ||
     run.run_attempt !== context.GITHUB_RUN_ATTEMPT ||
-    run.path !== ".github/workflows/release.yml" ||
-    run.head_sha !== context.RELEASE_SOURCE ||
-    run.head_branch !== branch ||
+    run.path !== ".github/workflows/release-sync.yml" ||
+    run.head_branch !== "main" ||
+    run.head_sha !== context.GITHUB_SHA ||
     run.event !== "workflow_dispatch" ||
     run.repository.full_name !== repository ||
     run.head_repository.full_name !== repository ||
     run.status !== "in_progress"
   ) {
-    throw new Error("Reconciliation requires the exact active release publication workflow.");
+    throw new Error("Recovery requires the exact active main reconciliation workflow.");
   }
-  const matches = pages.flatMap((page) => page.jobs).filter((job) => job.name === "publish");
-  if (
-    matches.length !== 1 ||
-    matches[0].status !== "completed" ||
-    matches[0].conclusion !== "success"
-  ) {
-    throw new Error("Reconciliation requires successful npm and GitHub publication.");
-  }
+  assertBranch("main", context.GITHUB_SHA);
 }
 
 /** Require a same-repository merged PR targeting the authenticated release line. */
@@ -110,27 +160,46 @@ function parent(root: string, commit: string): string {
   return parts[1];
 }
 
+/** Stop at the actual version transition; never skip an unauthenticated version bump. */
+function versionMerge(root: string, source: string): string {
+  const versionAt = (commit: string): string =>
+    type({ version: "string.semver" }).assert(
+      JSON.parse(git(root, "show", `${commit}:package.json`)),
+    ).version;
+  const version = versionAt(source);
+  const commits = git(root, "rev-list", "--first-parent", source, "--", "package.json").split("\n");
+  for (const commit of commits) {
+    const before = parent(root, commit);
+    if (versionAt(commit) !== version) throw new Error("Published version ancestry changed.");
+    if (versionAt(before) !== version) return commit;
+  }
+  throw new Error("Published source has no version transition.");
+}
+
 /** Authenticate publication and resolve the exact generated PR for isolated proof checkouts. */
 export function authorizeSync(root: string, input: unknown): { base: string; head: string } {
   const context = Context.assert(input);
-  const branch = releaseBranchFromRef(context.GITHUB_REF);
+  const publication = publicationIdentity(context);
+  const { branch } = publication;
   if (git(root, "rev-parse", "HEAD") !== context.RELEASE_SOURCE) {
     throw new Error("Wrong release checkout.");
   }
-  const endpoint = `repos/${repository}/actions/runs/${context.GITHUB_RUN_ID}/attempts/${context.GITHUB_RUN_ATTEMPT}`;
+  assertRecovery(context);
+  const endpoint = `repos/${repository}/actions/runs/${publication.runId}/attempts/${publication.runAttempt}`;
   assertPublication(api(endpoint), api(`${endpoint}/jobs?per_page=100`, true), context);
   assertBranch(branch, context.RELEASE_SOURCE);
+  const merge = versionMerge(root, context.RELEASE_SOURCE);
   const pages = Pull.array()
     .array()
-    .assert(api(`repos/${repository}/commits/${context.RELEASE_SOURCE}/pulls?per_page=100`, true));
+    .assert(api(`repos/${repository}/commits/${merge}/pulls?per_page=100`, true));
   const matches = pages
     .flat()
-    .filter((pr) => pr.merge_commit_sha === context.RELEASE_SOURCE && pr.merged_at !== null);
+    .filter((pr) => pr.merge_commit_sha === merge && pr.merged_at !== null);
   if (matches.length !== 1) {
     throw new Error("Release commit must have one associated merged version PR.");
   }
   const pr = mergedPull(matches[0], branch);
-  const base = parent(root, context.RELEASE_SOURCE);
+  const base = parent(root, merge);
   const event = {
     repository: { full_name: repository },
     pull_request: { ...pr, base: { ...pr.base, sha: base } },
@@ -179,28 +248,28 @@ function prepareSync(
   hotfixPrs: string,
 ): { tree: string; hash: string; main: string } {
   const context = Context.assert(input);
-  const branch = releaseBranchFromRef(context.GITHUB_REF);
+  assertRecovery(context);
+  const publication = publicationIdentity(context);
+  const { branch } = publication;
   const event: unknown = JSON.parse(
     readFileSync(join(root, ".release-artifacts", "sync-proof", "event.json"), "utf8"),
   );
   const identity = versionPrIdentity(event, context.RELEASE_ACTOR);
-  if (!identity || identity.source !== parent(root, context.RELEASE_SOURCE)) {
+  const merge = versionMerge(root, context.RELEASE_SOURCE);
+  if (!identity || identity.source !== parent(root, merge)) {
     throw new Error("Version proof source changed.");
   }
   const proofBase = join(root, "proof-base");
   const proofHead = join(root, "proof-head");
   checkVersionPr(proofBase, proofHead, event, context.RELEASE_ACTOR);
-  if (
-    git(root, "rev-parse", `${context.RELEASE_SOURCE}^{tree}`) !==
-    git(proofHead, "rev-parse", "HEAD^{tree}")
-  ) {
+  if (git(root, "rev-parse", `${merge}^{tree}`) !== git(proofHead, "rev-parse", "HEAD^{tree}")) {
     throw new Error("Release merge tree differs from the authenticated generated version PR.");
   }
   const mainRoot = join(root, "main-work");
   const main = git(mainRoot, "rev-parse", "HEAD");
   assertBranch("main", main);
   assertBranch(branch, context.RELEASE_SOURCE);
-  const hotfixes = selectedHotfixes(root, identity.source, hotfixPrs, branch);
+  const hotfixes = selectedHotfixes(root, context.RELEASE_SOURCE, hotfixPrs, branch);
   const result = prepareReconciliation(
     mainRoot,
     main,
@@ -208,6 +277,7 @@ function prepareSync(
     context.RELEASE_SOURCE,
     hotfixes,
     join(root, ".release-artifacts", "sync-candidate"),
+    { versionMerge: merge, publication },
   );
   assertBranch("main", main);
   assertBranch(branch, context.RELEASE_SOURCE);
