@@ -398,6 +398,20 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
     eslint.isPathIgnored(join(root, ".coverage-reports/.tmp/coverage.json")),
   ).resolves.toBe(true);
   await expect(eslint.isPathIgnored(join(root, ".test-tmp/fixture/data.json"))).resolves.toBe(true);
+  await expect(
+    eslint.isPathIgnored(
+      join(root, "packages/config/tests/.declaration-check-probe/tsconfig.json"),
+    ),
+  ).resolves.toBe(true);
+  await expect(
+    eslint.isPathIgnored(join(root, "packages/config/tests/model-shape-probe/tsconfig.json")),
+  ).resolves.toBe(true);
+  await expect(eslint.isPathIgnored(join(root, "docs/.vue-check-probe/data.json"))).resolves.toBe(
+    true,
+  );
+  await expect(
+    eslint.isPathIgnored(join(root, "packages/config/tests/fixtures/cssdoc.json")),
+  ).resolves.toBe(false);
 });
 
 test("JSON task and staged gate fail on unsafe data without linting JavaScript", () => {
