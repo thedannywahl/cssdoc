@@ -118,6 +118,19 @@
   background-color: var(--vp-nav-bg-color);
 }
 
+.VPHome .VPHero .VPButton[href$="/next/guide/migrating-to-1"] {
+  gap: 0.5rem;
+}
+
+.VPHome .VPHero .VPButton[href$="/next/guide/migrating-to-1"]::before {
+  content: "";
+  width: 1.25em;
+  height: 1.25em;
+  flex: 0 0 auto;
+  background-color: currentColor;
+  mask: url("./circle-fading-arrow-up.svg") center / contain no-repeat;
+}
+
 .VPButton:is(.pantoken-vscode, .pantoken-vscodium, .pantoken-zed)::before {
   content: "";
   display: inline-block;
