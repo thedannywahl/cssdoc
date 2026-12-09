@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, vi } from "vite-plus/test";
 
-import { findSchemaDrift } from "../../../scripts/sync-schema.mts";
+import { findSchemaDrift } from "../../../scripts/generation/sync-schema.mts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -34,7 +34,7 @@ test("detects both missing and modified schema mirrors", () => {
 });
 
 test("schema check command succeeds without modifying the mirrors", () => {
-  const result = spawnSync(process.execPath, ["scripts/sync-schema.mts", "--check"], {
+  const result = spawnSync(process.execPath, ["scripts/generation/sync-schema.mts", "--check"], {
     cwd: root,
     encoding: "utf8",
   });
@@ -66,10 +66,14 @@ syncBuiltinESMExports();
 `,
     );
     const invoke = (...args) =>
-      spawnSync(process.execPath, ["--require", preload, "scripts/sync-schema.mts", ...args], {
-        cwd: root,
-        encoding: "utf8",
-      });
+      spawnSync(
+        process.execPath,
+        ["--require", preload, "scripts/generation/sync-schema.mts", ...args],
+        {
+          cwd: root,
+          encoding: "utf8",
+        },
+      );
     const check = invoke("--check");
 
     expect(check.status).toBe(1);

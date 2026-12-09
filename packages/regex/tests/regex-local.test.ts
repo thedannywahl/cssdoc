@@ -8,8 +8,8 @@ import {
   localCaptureMaps,
   localCaptureNames,
   validateSharedCaptureAssertions,
-} from "../../../scripts/regex-local.mts";
-import { syncRegex } from "../../../scripts/sync-regex.mts";
+} from "../../../scripts/generation/regex-local.mts";
+import { syncRegex } from "../../../scripts/generation/sync-regex.mts";
 import { PATTERN_DEFINITIONS } from "../src/definitions/patterns.ts";
 
 test("local discovery unwraps assertions and satisfies without executing consumer modules", () => {
@@ -114,6 +114,31 @@ test("module-stem collisions reject ambiguous local contracts", () => {
     writeFileSync(join(directory, "local.mts"), "const TOKEN = /(?<other>b)/;");
 
     expect(() => localCaptureMaps(root)).toThrow("duplicate local regex key local.TOKEN");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("nested script discovery keeps domain keys and excludes fixtures and generated files", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-script-regex-"));
+  try {
+    for (const domain of ["generation", "editor"]) {
+      const directory = join(root, "scripts", domain);
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(join(directory, "sync.mts"), "const TOKEN = /(?<value>a)/;");
+    }
+    for (const excluded of ["fixtures/input.mts", "generated/output.ts", "sync.test.mts"]) {
+      const path = join(root, "scripts", excluded);
+      mkdirSync(join(path, ".."), { recursive: true });
+      writeFileSync(path, "const INVALID = ;");
+    }
+
+    expect(
+      localCaptureMaps(root).get(join(root, "scripts/generated/regex-capture-names.ts")),
+    ).toEqual({
+      "editor/sync.TOKEN": ["value"],
+      "generation/sync.TOKEN": ["value"],
+    });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

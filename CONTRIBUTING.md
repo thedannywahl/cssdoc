@@ -144,7 +144,7 @@ records the actual checkout state so only clean runs can serve as commit baselin
 Use the same host and architecture for comparisons where possible. The image pins the software
 environment, and timings still vary across CPUs and runners. Record each environment under its
 own Bencher testbed. For a local comparison of repeated runs, pass at least two run directories per
-side to `node scripts/compare-benchmarks.mts` using repeated `--base <directory>` and
+side to `node scripts/benchmark/compare-benchmarks.mts` using repeated `--base <directory>` and
 `--head <directory>` arguments.
 
 #### Local Bencher dashboard

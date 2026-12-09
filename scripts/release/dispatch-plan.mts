@@ -4,7 +4,6 @@ import { env } from "node:process";
 
 import { type } from "arktype";
 
-import { CandidateBranch } from "../release-branch.mts";
 import {
   assertCandidateBranchHead,
   assertSuccessfulCandidateCI,
@@ -12,6 +11,7 @@ import {
   requestedCiProvenance,
 } from "./ci-provenance.mts";
 import { checkMergedVersionPr } from "./merged-version-pr.mts";
+import { CandidateBranch } from "./release-branch.mts";
 
 /** Require valid committed versions before choosing a privileged consumer. */
 const PackageVersion = type({ version: "string.semver" });

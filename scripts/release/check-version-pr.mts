@@ -5,8 +5,7 @@ import { env } from "node:process";
 
 import { type } from "arktype";
 
-import { checkChangesets } from "../check-changesets.mts";
-import { generatedReleaseIdentity } from "../release-branch.mts";
+import { checkChangesets } from "./check-changesets.mts";
 import { assertArtifactZip, downloadCiArtifact } from "./ci-artifact.mts";
 import {
   api,
@@ -18,7 +17,8 @@ import {
   repository,
   WorkflowRun,
 } from "./github-proof.mts";
-import { validateCandidate } from "./version-candidate.mjs";
+import { generatedReleaseIdentity } from "./release-branch.mts";
+import { validateCandidate } from "./version-candidate.mts";
 
 /** Artifact metadata is untrusted until its patch and tree are validated. */
 const Metadata = type({

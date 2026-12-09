@@ -5,8 +5,8 @@ import { join } from "node:path";
 
 import { type } from "arktype";
 
-import { ReleaseBranch } from "../release-branch.mts";
 import { checkVersionPr } from "./check-version-pr.mts";
+import { ReleaseBranch } from "./release-branch.mts";
 
 /** Only server-confirmed, same-repository version PRs can authorize a merged release source. */
 const MergedPrPages = type({

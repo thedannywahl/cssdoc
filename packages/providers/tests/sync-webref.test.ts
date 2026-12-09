@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { PROPERTY_SYNTAX_COMPONENT_NAMES } from "@cssdoc/spec";
 import { expect, test, vi } from "vite-plus/test";
 
-import { generateWebref, syncWebref, type WebrefInput } from "../../../scripts/sync-webref.mts";
+import {
+  generateWebref,
+  syncWebref,
+  type WebrefInput,
+} from "../../../scripts/generation/sync-webref.mts";
 
 test("generates a deterministic reachable closure and resolves scoped definitions", () => {
   const input: WebrefInput = {

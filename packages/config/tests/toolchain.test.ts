@@ -14,7 +14,7 @@ import docsConfig from "../../../docs/vite.config.ts";
 import htmlConfig from "../../../emitters/html/vite.config.ts";
 import stylelintConfig from "../../../plugins/stylelint/vite.config.ts";
 import typedocConfig from "../../../plugins/typedoc/vite.config.ts";
-import rootCoverageConfig from "../../../scripts/vitest.root-coverage.config.ts";
+import rootCoverageConfig from "../../../scripts/coverage/vitest.root-coverage.config.ts";
 import vscodeConfig from "../../../servers/vscode/vite.config.ts";
 import codemirrorConfig from "../../../syntaxes/cssdoc/codemirror/vite.config.ts";
 import grammarConfig from "../../../syntaxes/cssdoc/tmlanguage/vite.config.ts";
@@ -24,12 +24,12 @@ import rootConfig from "../../../vite.config.ts";
 import coverageConfig from "../../../vite.coverage.config.ts";
 import { baseConfig } from "../../../vite.shared.ts";
 import cliConfig from "../../cli/vite.config.ts";
-import configConfig from "../../config/vite.config.ts";
 import coreConfig from "../../core/vite.config.ts";
 import indexConfig from "../../index/vite.config.ts";
 import providersConfig from "../../providers/vite.config.ts";
 import regexConfig from "../../regex/vite.config.ts";
 import rulesConfig from "../../rules/vite.config.ts";
+import configConfig from "../vite.config.ts";
 import { createRootFixture, isObject, parseLintOutput } from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -393,9 +393,9 @@ test("JSON lint ignores transient workspace fixtures but retains committed fixtu
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const eslint = new ESLint({ cwd: root });
 
-  await expect(eslint.isPathIgnored(join(root, "scripts/update-zed-registry.mts"))).resolves.toBe(
-    true,
-  );
+  await expect(
+    eslint.isPathIgnored(join(root, "scripts/editor/update-zed-registry.mts")),
+  ).resolves.toBe(true);
   await expect(
     eslint.isPathIgnored(join(root, "servers/zed/target/.rustc_info.json")),
   ).resolves.toBe(true);
@@ -761,7 +761,7 @@ test("merged Vite configs retain package-specific pack settings and tasks", () =
         check: "vp check",
         "type-check": "tsc --noEmit",
         publint: "publint",
-        attw: "node ../../scripts/check-package-types.mts",
+        attw: "node ../../scripts/package/check-package-types.mts",
       },
     },
   });
@@ -785,7 +785,7 @@ test("merged Vite configs retain package-specific pack settings and tasks", () =
   });
   expect(codemirrorConfig).toMatchObject({
     pack: { deps: { resolveDepSubpath: true }, dts: true, exports: false },
-    run: { tasks: { attw: "node ../../../scripts/check-package-types.mts" } },
+    run: { tasks: { attw: "node ../../../scripts/package/check-package-types.mts" } },
   });
   expect(regexConfig.pack).toEqual({ entry: "src/index.ts", dts: true });
   expect(docsConfig).not.toHaveProperty("pack");
@@ -861,11 +861,11 @@ test.each([
 });
 
 test.each([
-  ["bench", ["vp run build"], "scripts/prepare-benchmark-results.mts"],
+  ["bench", ["vp run build"], "scripts/benchmark/prepare-benchmark-results.mts"],
   [
     "fallow:health:measured",
     ["vp run test:coverage", "vp run coverage:ratchet"],
-    "scripts/check-fallow-health-inputs.mts",
+    "scripts/quality/check-fallow-health-inputs.mts",
   ],
 ])("%s expands prerequisites before its shell command", (task, prerequisites, shellEntry) => {
   const steps = taskPlanSteps(task, task);

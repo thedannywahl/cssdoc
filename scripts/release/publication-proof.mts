@@ -1,5 +1,5 @@
-import { ReleaseBranch } from "../release-branch.mts";
 import { JobPages, repository, WorkflowRun } from "./github-proof.mts";
+import { ReleaseBranch } from "./release-branch.mts";
 
 /** Server identities required for an active publication or a completed-publication recovery. */
 export interface PublicationIdentity {

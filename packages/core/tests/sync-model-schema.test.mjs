@@ -10,7 +10,7 @@ import {
   modelSchemaSource as expectedModelSchemaSource,
   runModelSchemaCli,
   syncModelSchema,
-} from "../../../scripts/sync-model-schema.mts";
+} from "../../../scripts/generation/sync-model-schema.mts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const target = "packages/core/src/generated/model-schema.ts";
@@ -51,7 +51,7 @@ test("check mode reports drift and leaves generated files untouched", () => {
 test("the model schema CLI checks the committed generated file", () => {
   const result = spawnSync(
     process.execPath,
-    [join(root, "scripts/sync-model-schema.mts"), "--check"],
+    [join(root, "scripts/generation/sync-model-schema.mts"), "--check"],
     { encoding: "utf8" },
   );
 
@@ -72,7 +72,7 @@ test("the model schema CLI doesn't require a built core package", () => {
     [
       "--import",
       `data:text/javascript,${encodeURIComponent(hook)}`,
-      join(root, "scripts/sync-model-schema.mts"),
+      join(root, "scripts/generation/sync-model-schema.mts"),
       "--check",
     ],
     { encoding: "utf8" },
@@ -163,7 +163,7 @@ test.each([
   vi.resetModules();
   vi.doMock(import("../src/schema.ts"), () => ({ createModelJsonSchemas: () => schemas }));
   try {
-    const { modelSchemaSource } = await import("../../../scripts/sync-model-schema.mts");
+    const { modelSchemaSource } = await import("../../../scripts/generation/sync-model-schema.mts");
 
     expect(() => modelSchemaSource(version)).toThrow(message);
   } finally {

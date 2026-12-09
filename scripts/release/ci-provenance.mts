@@ -3,7 +3,7 @@ import { env } from "node:process";
 
 import { type } from "arktype";
 
-import { CandidateBranch, ReleaseBranch } from "../release-branch.mts";
+import { CandidateBranch, ReleaseBranch } from "./release-branch.mts";
 
 /** Explicit candidate identity for dispatch and reusable-workflow consumption. */
 const candidateRequestBase = {

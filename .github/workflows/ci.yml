@@ -87,7 +87,7 @@ jobs:
         run: vp run smoke:consumer:prepacked
       - name: Read candidate release channel
         id: candidate
-        run: node scripts/publish-release.mts --metadata >> "$GITHUB_OUTPUT"
+        run: node scripts/release/publish-release.mts --metadata >> "$GITHUB_OUTPUT"
       - name: Package stable VSIX candidate
         if: steps.candidate.outputs.prerelease != 'true'
         run: vp run ext:package
