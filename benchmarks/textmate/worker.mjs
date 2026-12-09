@@ -13,7 +13,7 @@ if (engineName !== "fork" && engineName !== "wasm") {
 }
 
 const shiki = await import("shiki");
-const corpus = textmateCorpus();
+const corpus = textmateCorpus(process.env.CSSDOC_TEXTMATE_CORPUS);
 const grammars = new Map();
 for (const language of ["css", "scss", "less", "html", "tsx"]) {
   for (const grammar of (await shiki.bundledLanguages[language]()).default) {

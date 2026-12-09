@@ -10,9 +10,12 @@ import { compareWorkers } from "./comparison.mjs";
 import { corpusHash, textmateCorpus } from "./corpus.mjs";
 
 const output = process.argv[2];
-if (!output || process.argv.length !== 3) throw new Error("Provide one output JSON path.");
+const corpusKind = process.argv[3] ?? "expanded";
+if (!output || process.argv.length > 4) {
+  throw new Error("Provide an output JSON path and optional corpus name.");
+}
 const worker = fileURLToPath(new URL("./worker.mjs", import.meta.url));
-const corpus = textmateCorpus();
+const corpus = textmateCorpus(corpusKind);
 const hash = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 const git = spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" });
 if (git.status !== 0) throw new Error(`Could not read commit: ${git.stderr}`);
@@ -28,6 +31,7 @@ const metadata = {
   cpus: cpus().map(({ model }) => model),
   availableParallelism: availableParallelism(),
   totalMemory: totalmem(),
+  corpusKind,
   corpusHash: corpusHash(corpus),
   lockHash: hash(new URL("../../pnpm-lock.yaml", import.meta.url)),
   grammarHashes: Object.fromEntries(
@@ -55,6 +59,7 @@ function runWorker(engine) {
   const child = spawnSync(process.execPath, [worker, engine], {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, CSSDOC_TEXTMATE_CORPUS: corpusKind },
   });
   const wallMs = performance.now() - start;
   if (child.status !== 0) {

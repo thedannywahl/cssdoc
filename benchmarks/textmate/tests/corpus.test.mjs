@@ -21,4 +21,11 @@ test("the TextMate corpus has a stable identity and includes the required input 
   );
   expect(corpusHash(corpus)).toBe(corpusHash(textmateCorpus()));
   expect(corpusHash(corpus)).not.toBe(corpusHash(corpus.slice(1)));
+
+  const representative = textmateCorpus("representative");
+
+  expect(representative.length).toBeLessThan(corpus.length);
+  expect(representative.every(({ file }) => !file.startsWith("synthetic/"))).toBe(true);
+  expect(corpusHash(representative)).not.toBe(corpusHash(corpus));
+  expect(() => textmateCorpus("unknown")).toThrow("Unknown TextMate corpus");
 });

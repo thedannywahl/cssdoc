@@ -43,7 +43,10 @@ const cases = [
   },
 ];
 
-export function textmateCorpus() {
+export function textmateCorpus(kind = "expanded") {
+  if (kind !== "representative" && kind !== "expanded") {
+    throw new Error(`Unknown TextMate corpus: ${kind}`);
+  }
   const examples = globSync("examples/**/*.css", { cwd: root })
     .sort()
     .map((file) => ({
@@ -56,11 +59,13 @@ export function textmateCorpus() {
     scope: "source.grammarkdown",
     text: readFileSync(resolve(root, "packages/spec/grammar/CssDoc.grammarkdown"), "utf8"),
   };
-  return [...examples, grammar, ...cases].map(({ file, scope, text }) => ({
-    file,
-    scope,
-    lines: text.split("\n").map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line)),
-  }));
+  return [...examples, grammar, ...(kind === "expanded" ? cases : [])].map(
+    ({ file, scope, text }) => ({
+      file,
+      scope,
+      lines: text.split("\n").map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line)),
+    }),
+  );
 }
 
 export function corpusHash(corpus) {
