@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { parse } from "yaml";
 
 import { assertPreparationRun, checkVersionPr, versionPrIdentity } from "./check-version-pr.mts";
@@ -612,10 +612,19 @@ test("accepts effective no-bypass rulesets or classic protection and fails close
         classicError: missing,
       }),
     ).toThrow("protection");
-    expect(() => check({ rulesError: "gh: forbidden (HTTP 403)" })).toThrow("Command failed");
-    expect(() => check({ rules, detailsError: "gh: forbidden (HTTP 403)" })).toThrow(
-      "Command failed",
-    );
+
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      expect(() => check({ rulesError: "gh: forbidden (HTTP 403)" })).toThrow("Command failed");
+      expect(() => check({ rules, detailsError: "gh: forbidden (HTTP 403)" })).toThrow(
+        "Command failed",
+      );
+      expect(stderr).toHaveBeenCalledTimes(2);
+      expect(stderr).toHaveBeenCalledWith(expect.stringContaining("gh: forbidden (HTTP 403)"));
+    } finally {
+      stderr.mockRestore();
+    }
+
     expect(() => check({ rules: [], classicError: "gh: forbidden (HTTP 403)" })).toThrow(
       "Unable to read classic branch protection",
     );
