@@ -1,7 +1,7 @@
 # Maintaining regex patterns
 
 This is the contributor workflow for `@cssdoc/regex`. For what the package exports and how to use
-it, see the [package README](../packages/regex/README.md).
+it, see the [patterns reference](../docs/next/reference/specification/patterns.md).
 
 ## Pattern tiers
 

@@ -84,6 +84,13 @@ dependencies, never publishes, and removes its temporary installations on succes
 Tarballs, checksums, logs, and a versioned result remain under `.consumer-smoke-reports/run-*/`.
 CI uploads that directory on success or failure. This doesn't test packaged VS Code activation.
 
+### Working in a subsystem
+
+- [Documentation site development and content ownership](.agents/docs-site.md)
+- [Workspace tooling ownership and execution contracts](.agents/workspace-tooling.md)
+- [VS Code development examples](.agents/editor-examples.md)
+- [TextMate benchmark methodology and evidence](.agents/textmate-benchmark.md)
+
 ### Coverage and benchmarks
 
 ```sh
