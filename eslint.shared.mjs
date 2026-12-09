@@ -20,6 +20,7 @@ export default defineConfig([
       "**/node_modules/**",
       "**/dist/**",
       "**/coverage/**",
+      ".test-tmp/**",
       "**/.coverage-reports/**",
       "**/.fallow-reports/**",
       "**/.vitest/**",

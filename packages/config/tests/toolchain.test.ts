@@ -397,16 +397,19 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
   await expect(
     eslint.isPathIgnored(join(root, ".coverage-reports/.tmp/coverage.json")),
   ).resolves.toBe(true);
+  await expect(eslint.isPathIgnored(join(root, ".test-tmp/fixture/data.json"))).resolves.toBe(true);
 });
 
 test("JSON task and staged gate fail on unsafe data without linting JavaScript", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "json-lint-check-");
+  const directory = mkdtempSync(join(root, "json-lint-check-"));
+  const ignored = createRootFixture(root, "json-ignored-check-");
   try {
     const file = join(directory, "unsafe.json");
     const javascript = join(directory, "ignored.mjs");
     writeFileSync(file, '{"key":1,"key":2,"limit":9007199254740993}');
     writeFileSync(javascript, "not JavaScript!");
+    writeFileSync(join(ignored, "unsafe.json"), '{"key":1,"key":2}');
     const failed = spawnSync("vp", ["run", "lint:json"], { cwd: root, encoding: "utf8" });
 
     expect(failed.status, `${failed.stdout}\n${failed.stderr}`).toBe(1);
@@ -442,6 +445,7 @@ test("JSON task and staged gate fail on unsafe data without linting JavaScript",
     expect(accepted.status, `${accepted.stdout}\n${accepted.stderr}`).toBe(0);
   } finally {
     rmSync(directory, { recursive: true, force: true });
+    rmSync(ignored, { recursive: true, force: true });
   }
 }, 120_000);
 
