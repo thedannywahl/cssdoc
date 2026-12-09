@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import type * as ChildProcess from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -193,6 +194,35 @@ test("refuses to reuse a completed preparation after output changes", async () =
 
   await expect(prepareRelease(root, "rc")).rejects.toThrow("Prepared output changed");
   expect(versionWithChangesets).toHaveBeenCalledOnce();
+});
+
+test("fingerprints and resumes a preparation with a large tracked documentation diff", async () => {
+  const root = fixture();
+  const { execFileSync: realExecFileSync } =
+    await vi.importActual<typeof ChildProcess>("node:child_process");
+  const runGit = (...args: string[]) =>
+    realExecFileSync("git", args, { cwd: root, encoding: "utf8" });
+  runGit("init", "-q", "-b", "release/1.0");
+  writeFileSync(join(root, ".gitignore"), ".release-artifacts/\n");
+  const docs = join(root, "docs.md");
+  writeFileSync(docs, "old documentation line\n".repeat(60_000));
+  runGit("add", ".gitignore", "docs.md");
+  runGit("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "fixture");
+
+  vi.mocked(execFileSync).mockImplementation((command, args = [], options = {}) =>
+    command === "git" ? realExecFileSync(command, args, options) : "",
+  );
+  vi.mocked(syncDocsVersion).mockImplementation(() => {
+    writeFileSync(docs, "new documentation line\n".repeat(60_000));
+    return Promise.resolve();
+  });
+
+  await expect(prepareRelease(root, "rc")).resolves.toBe("1.0.0-rc.1");
+  await expect(prepareRelease(root, "rc")).resolves.toBe("1.0.0-rc.1");
+
+  writeFileSync(docs, "modified after preparation\n");
+
+  await expect(prepareRelease(root, "rc")).rejects.toThrow("Prepared output changed");
 });
 
 test("fingerprints newly generated snapshots and rejects changed or symlinked output", async () => {

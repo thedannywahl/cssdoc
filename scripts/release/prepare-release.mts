@@ -28,7 +28,7 @@ const PreparationState = type({
 
 /** Run Git with argument arrays and preserve failures. */
 function git(root: string, args: string[]): string {
-  return execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  return execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 100 * 1024 * 1024 });
 }
 
 /** Keep recovery metadata in a regular repository-owned output directory. */
