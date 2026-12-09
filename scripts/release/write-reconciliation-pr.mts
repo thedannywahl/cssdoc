@@ -6,7 +6,7 @@ import {
   api,
   assertBranchProtection,
   assertReleaseActor,
-  createGeneratedPr,
+  createAutoMergeGeneratedPr,
 } from "./github-pr.mts";
 import { generatedReleaseBranch, releaseBranchFromRef, ReleaseBranch } from "./release-branch.mts";
 import { requiredEnvironment } from "./release-inputs.mts";
@@ -103,7 +103,7 @@ export function writeReconciliationPr(root: string, input: ReconciliationPrInput
   const patch = readSyncCandidate(directory, main, release, tree, hash);
   applyCandidate(root, { source: main, tree, patchSha256: hash }, patch, main, tree, hash);
   const branch = generatedReleaseBranch(releaseBranch, "reconcile", runId, attempt);
-  return createGeneratedPr(root, {
+  return createAutoMergeGeneratedPr(root, {
     repository,
     actor,
     branch,

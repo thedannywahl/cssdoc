@@ -5,8 +5,7 @@ import {
   api,
   assertBranchProtection,
   assertReleaseActor,
-  createGeneratedPr,
-  run,
+  createAutoMergeGeneratedPr,
 } from "./github-pr.mts";
 import { generatedReleaseBranch, releaseBranchFromRef, ReleaseBranch } from "./release-branch.mts";
 import { requiredEnvironment } from "./release-inputs.mts";
@@ -57,7 +56,7 @@ export function writeVersionPr(root: string, input: VersionPrInput): string {
   const { metadata, patch } = readCandidate(directory);
   validateCandidate(root, metadata, patch, source, tree, hash);
   const branch = generatedReleaseBranch(releaseBranch, "changeset-release", runId, attempt);
-  const url = createGeneratedPr(root, {
+  return createAutoMergeGeneratedPr(root, {
     repository,
     actor,
     branch,
@@ -66,8 +65,6 @@ export function writeVersionPr(root: string, input: VersionPrInput): string {
     body: `Generated ${metadata.mode} release from ${source}.`,
     existsError: "Version branch already exists; use a new workflow attempt.",
   });
-  run("gh", ["pr", "merge", url, "--repo", repository, "--auto", "--squash"], { cwd: root });
-  return url;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
