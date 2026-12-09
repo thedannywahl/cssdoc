@@ -254,6 +254,19 @@ function simulatedDeclarations(failure) {
   return failure ? subprocessResult("", "deliberate declaration failure", 1) : subprocessResult();
 }
 
+function simulatedMigration(args, cwd) {
+  if (!args.includes("--resume")) {
+    writeFileSync(join(cwd, "cssdoc.json"), '{"configVersion":1,"rules":{}}');
+  }
+  return subprocessResult(
+    JSON.stringify({
+      status: "completed",
+      config: { status: "completed" },
+      source: { status: "completed" },
+    }),
+  );
+}
+
 function simulatedNode(args, cwd, state, failDeclarations) {
   if (args[0] === "exports.mjs") {
     state.exports = args.slice(1);
@@ -268,18 +281,7 @@ function simulatedNode(args, cwd, state, failDeclarations) {
   if (args[0].endsWith("/bin/tsc")) {
     return simulatedDeclarations(failDeclarations);
   }
-  if (args[1] === "migrate") {
-    if (!args.includes("--resume")) {
-      writeFileSync(join(cwd, "cssdoc.json"), '{"configVersion":1,"rules":{}}');
-    }
-    return subprocessResult(
-      JSON.stringify({
-        status: "completed",
-        config: { status: "completed" },
-        source: { status: "completed" },
-      }),
-    );
-  }
+  if (args[1] === "migrate") return simulatedMigration(args, cwd);
   if (args.includes("--format") || args.includes("--formatter")) return simulatedLint(args, cwd);
   throw new Error(`Unexpected simulated Node command: ${args.join(" ")}`);
 }
