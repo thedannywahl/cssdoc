@@ -1,5 +1,4 @@
 import {
-  findUnselectedLegacyConfigs,
   inspectMigrationPhaseState,
   type CssDocConfigSourceVersion,
   type MigrateConfigFilesOptions,
@@ -63,10 +62,6 @@ function validateResumeSelections(
     JSON.stringify(sources) !== JSON.stringify(saved.sources)
   ) {
     throw new Error("Resume selections do not match the migration manifest.");
-  }
-  const missing = findUnselectedLegacyConfigs(root, saved.configs, saved.sources);
-  if (missing.length > 0) {
-    throw new Error(`Select required legacy configs before migration: ${missing.join(", ")}.`);
   }
 }
 

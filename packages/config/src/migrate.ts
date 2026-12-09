@@ -6,7 +6,11 @@
 export { migrateConfigText } from "./migration/config.ts";
 export { migrateCssDocDirectivesText } from "./migration.ts";
 export { migrateCssDocHostConfigText } from "./migration/host.ts";
-export { findUnselectedLegacyConfigs, resolveMigrationProjectPath } from "./migration/preflight.ts";
+export {
+  findUnselectedLegacyConfigs,
+  inspectMigrationConfigCoverage,
+  resolveMigrationProjectPath,
+} from "./migration/preflight.ts";
 export {
   inspectMigrationPhaseState,
   type InspectMigrationPhaseOptions,

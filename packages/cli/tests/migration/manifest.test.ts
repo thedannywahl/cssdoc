@@ -69,3 +69,25 @@ test("rejects corrupt, noncanonical, and conflicting saved state", () => {
     expect(() => readMigrationManifest(root, "0.20.x")).toThrow("JSON");
   });
 });
+
+test("rejects a changed or newly governing config when resuming source migration", () => {
+  withProject((root) => {
+    writeFileSync(join(root, "shared.json"), '{"configVersion":1}');
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"extends":["./shared.json"]}');
+    const selection = preflightMigration(root, [], ["*.css"]);
+    writeMigrationManifest(selection, "0.20.x");
+
+    expect(readMigrationManifest(root, "0.20.x").configDependencies).toHaveLength(2);
+
+    writeFileSync(join(root, "shared.json"), '{"configVersion":1,"rules":{}}');
+
+    expect(() => readMigrationManifest(root, "0.20.x")).toThrow("config dependencies changed");
+  });
+  withProject((root) => {
+    const selection = preflightMigration(root, [], ["*.css"]);
+    writeMigrationManifest(selection, "0.20.x");
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1}');
+
+    expect(() => readMigrationManifest(root, "0.20.x")).toThrow("config dependencies changed");
+  });
+});

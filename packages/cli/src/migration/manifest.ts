@@ -10,6 +10,7 @@ import {
 import process from "node:process";
 
 import {
+  inspectMigrationConfigCoverage,
   resolveMigrationProjectPath,
   type CssDocConfigSourceVersion,
 } from "@cssdoc/config/migrate";
@@ -30,7 +31,25 @@ interface MigrationManifest {
   sourceVersion: CssDocConfigSourceVersion;
   configs: string[];
   sources: string[];
+  configDependencies: Array<{ path: string; sha256: string }>;
   statePaths: typeof MIGRATION_STATE_PATHS;
+}
+
+/** Snapshot every unselected config used by the frozen inputs. */
+function configDependencies(
+  selection: MigrationSelection,
+): MigrationManifest["configDependencies"] {
+  const coverage = inspectMigrationConfigCoverage(
+    selection.root,
+    selection.configs,
+    selection.sources,
+  );
+  if (coverage.legacy.length > 0) {
+    throw new Error(
+      `Select required legacy configs before migration: ${coverage.legacy.join(", ")}.`,
+    );
+  }
+  return coverage.dependencies;
 }
 
 /** Identify the actual root directory, including replacement at the same path. */
@@ -52,6 +71,7 @@ export function writeMigrationManifest(
     sourceVersion,
     configs: selection.configs,
     sources: selection.sources,
+    configDependencies: configDependencies(selection),
     statePaths: MIGRATION_STATE_PATHS,
   };
   const path = resolveMigrationProjectPath(selection.root, MIGRATION_STATE_PATHS.manifest).absolute;
@@ -127,6 +147,7 @@ export function readMigrationManifest(
       "sourceVersion",
       "configs",
       "sources",
+      "configDependencies",
       "statePaths",
     ]) ||
     value.manifestVersion !== 1
@@ -148,12 +169,19 @@ export function readMigrationManifest(
     throw new Error("Migration manifest has no selected inputs.");
   }
   validateMigrationStatePaths({ root: identity.root, configs, sources }, true);
+  const dependencies = configDependencies({ root: identity.root, configs, sources });
+  if (JSON.stringify(value.configDependencies) !== JSON.stringify(dependencies)) {
+    throw new Error(
+      "Governing migration config dependencies changed since the manifest was saved.",
+    );
+  }
   return {
     manifestVersion: 1,
     ...identity,
     sourceVersion,
     configs,
     sources,
+    configDependencies: dependencies,
     statePaths: MIGRATION_STATE_PATHS,
   };
 }

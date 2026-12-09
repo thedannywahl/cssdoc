@@ -83,8 +83,9 @@ pending journal before changing files and removes it after completing the run. U
 `--journal` to select other project-relative paths for the individual commands.
 
 The combined command also creates `.cssdoc-combined-migration.json` before writes. It freezes the
-root identity, source version, selected files, and phase state paths; the existing phase journals
-remain authoritative for recovery. Keep the manifest, reports, and pending journals together.
+root identity, source version, selected files, unselected governing-config hashes, and phase state
+paths; the existing phase journals remain authoritative for recovery. Keep the manifest, reports,
+and pending journals together.
 A new combined run refuses existing state rather than overwriting it. After a completed run, retain
 or archive its evidence before starting a separate run; never discard an unresolved journal.
 
@@ -100,7 +101,7 @@ cssdoc migrate-host-config --host eslint --source-version 0.20.x --resume
 For combined resume, omit selections to reuse the manifest, or provide matching selections.
 It validates both phases and their saved hashes before writing, resumes a started phase, and starts
 a selected phase that never began. A completed report must still match the migrated file. The
-command rejects a changed root, version, selection, corrupt state, or stale file. A moved file needs
+command rejects a changed root, version, selection, governing config, corrupt state, or stale file. A moved file needs
 its original path restored for combined resume; the individual command's move resolution doesn't
 change the frozen combined selection.
 

@@ -1,9 +1,9 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "vite-plus/test";
 
-import { findUnselectedLegacyConfigs } from "../../src/migrate.ts";
+import { findUnselectedLegacyConfigs, inspectMigrationConfigCoverage } from "../../src/migrate.ts";
 import { withProject } from "./project.ts";
 
 test("finds unselected legacy configs in selected and governing extends graphs", () => {
@@ -27,6 +27,16 @@ test("finds unselected legacy configs in selected and governing extends graphs",
     writeFileSync(join(root, "shared.json"), '{"configVersion":1}');
 
     expect(findUnselectedLegacyConfigs(root, ["cssdoc.json"], ["src/entry.css"])).toEqual([]);
+
+    const { dependencies } = inspectMigrationConfigCoverage(
+      root,
+      ["cssdoc.json"],
+      ["src/entry.css"],
+    );
+
+    expect(dependencies).toHaveLength(1);
+    expect(dependencies[0]?.path).toBe(join(realpathSync(root), "shared.json"));
+    expect(dependencies[0]?.sha256).toHaveLength(64);
   });
 });
 
