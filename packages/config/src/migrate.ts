@@ -8,6 +8,10 @@ export { migrateCssDocDirectivesText } from "./migration.ts";
 export { migrateCssDocHostConfigText } from "./migration/host.ts";
 export { findUnselectedLegacyConfigs, resolveMigrationProjectPath } from "./migration/preflight.ts";
 export {
+  inspectMigrationPhaseState,
+  type InspectMigrationPhaseOptions,
+} from "./migration/phase-state.ts";
+export {
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
   type CssDocConfigMigrationFile,

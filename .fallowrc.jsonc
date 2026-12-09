@@ -407,6 +407,7 @@
           "packages/config/src/migration-runner.ts",
           "packages/config/src/migration/report.ts",
           "packages/config/src/migration/preflight.ts",
+          "packages/config/src/migration/phase-state.ts",
           "packages/config/src/migration/state-io.ts",
           "packages/config/src/migration/config.ts",
           "packages/config/src/migration/host.ts",
