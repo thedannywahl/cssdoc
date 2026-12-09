@@ -268,6 +268,18 @@ function simulatedNode(args, cwd, state, failDeclarations) {
   if (args[0].endsWith("/bin/tsc")) {
     return simulatedDeclarations(failDeclarations);
   }
+  if (args[1] === "migrate") {
+    if (!args.includes("--resume")) {
+      writeFileSync(join(cwd, "cssdoc.json"), '{"configVersion":1,"rules":{}}');
+    }
+    return subprocessResult(
+      JSON.stringify({
+        status: "completed",
+        config: { status: "completed" },
+        source: { status: "completed" },
+      }),
+    );
+  }
   if (args.includes("--format") || args.includes("--formatter")) return simulatedLint(args, cwd);
   throw new Error(`Unexpected simulated Node command: ${args.join(" ")}`);
 }
@@ -358,6 +370,7 @@ test("consumer orchestration persists evidence, runs both controls, and removes 
       "runtime-and-lite",
       "declarations",
       "language-server",
+      "cli-migration",
       "cli-clean",
       "stylelint-clean",
       "cli-dirty",
