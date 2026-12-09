@@ -95,7 +95,7 @@ describe("createSidebars guide navigation", () => {
   test("groups guides by task and keeps API and reference reachable", () => {
     const sidebar = sidebarFor(createSidebars(generated), "/guide/setup/config.html");
 
-    expect(sidebar.slice(0, 4).map(({ text }) => text)).toEqual([
+    expect(sidebar.map(({ text }) => text).filter(Boolean)).toEqual([
       "Overview",
       "Write CSS docs",
       "Publish and export",
@@ -221,10 +221,37 @@ describe("createSidebars package navigation", () => {
     const overview = sidebarFor(routes, "/api/index.html");
 
     expect(sidebarFor(routes, "/api/packages/index.html")).toBe(overview);
-    expect(find(overview, "API")?.items?.slice(0, 1)).toEqual([
-      { text: "Packages", link: "/api/" },
-    ]);
+    expect(find(overview, "API")?.link).toBe("/api/");
     expect(find(overview, "Reference")?.link).toBe("/reference/");
+  });
+
+  test.each([
+    ["/guide/setup/config.html", "Guides", "/guide/"],
+    ["/api/packages/@cssdoc/core/", "API", "/api/"],
+    ["/reference/authoring/doc-comment-tags.html", "Reference", "/reference/"],
+  ])("%s keeps area links and expanded top-level sections", (path, active, landing) => {
+    const sidebar = sidebarFor(createSidebars(generated), path);
+
+    expect(sidebar.filter((item) => !item.text).flatMap((item) => item.items ?? [])).toEqual([
+      { text: "Guides", link: "/guide/" },
+      { text: "API", link: "/api/" },
+      { text: "Reference", link: "/reference/" },
+    ]);
+
+    const areaIndex = sidebar.findIndex((item) =>
+      item.items?.some((child) => child.text === active),
+    );
+    const area = find(sidebar, active);
+    const groups = sidebar.filter((item) => item.text);
+
+    expect(area?.link).toBe(landing);
+    expect(groups.length).toBeGreaterThan(0);
+    expect(sidebar[areaIndex + 1]).toBe(groups[0]);
+    expect(
+      groups.every(
+        (group) => group.collapsed === false && group.items !== undefined && group.items.length > 0,
+      ),
+    ).toBe(true);
   });
 
   test("groups packages without repeating symbol trees", () => {
@@ -264,7 +291,7 @@ describe("createSidebars package navigation", () => {
   test("works without generated TypeDoc data and does not mutate it", () => {
     const before = structuredClone(generated);
 
-    expect(find(sidebarFor(createSidebars([]), "/api/index.html"), "Packages")?.link).toBe("/api/");
+    expect(find(sidebarFor(createSidebars([]), "/api/index.html"), "API")?.link).toBe("/api/");
 
     createSidebars(generated);
 
