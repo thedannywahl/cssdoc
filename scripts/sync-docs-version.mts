@@ -57,13 +57,18 @@ export async function syncDocsVersion(
   const { next, preparedPreview } = prepareDocsRelease(root, state, version, npmTag);
   const stable = !channel.prerelease;
   const key = stable ? next.latest : next.next!;
+  const registrySource = execFileSync("vp", ["fmt", "--stdin-filepath", registry], {
+    cwd: root,
+    input: `${REGISTRY_HEADER}${JSON.stringify(next, null, 2)}\n`,
+    encoding: "utf8",
+  });
   const docsStaging = mkdtempSync(join(root, "docs/.snapshot-"));
   const stagedDocs = stable ? join(docsStaging, "current") : undefined;
   let capturedStable = false;
   let registryCommitted = false;
   const writeRegistry = () => {
     const file = join(docsStaging, "versions.jsonc");
-    writeFileSync(file, `${REGISTRY_HEADER}${JSON.stringify(next, null, 2)}\n`);
+    writeFileSync(file, registrySource);
     renameSync(file, registry);
     registryCommitted = true;
   };

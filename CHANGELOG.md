@@ -4,6 +4,19 @@ All notable changes to the cssdoc packages are recorded here. New entries are ge
 [Changesets](https://github.com/changesets/changesets) at release time (`vp run release`).
 Public npm packages share one version; historical entries retain their original format.
 
+## v1.0.0-rc.1
+
+### Fixes
+
+- Start the 1.0 release-candidate series with source-verified distribution artifacts. npm packages,
+  the installed-editor-verified VSIX, the Zed archive, and documentation reuse the exact files checked
+  by CI instead of rebuilding during publication.
+  
+  The CSSDoc grammar and core runtime APIs remain unchanged from 1.0.0-beta.2.
+
+- Exclude selected directories from automatic editor configuration discovery and wait for workspace
+  settings before the initial scan. Configs governing open documents or indexed files still apply.
+
 ## v1.0.0-beta.2
 
 [compare changes](https://github.com/thedannywahl/cssdoc/compare/v1.0.0-beta.1...v1.0.0-beta.2)

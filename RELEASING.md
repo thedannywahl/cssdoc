@@ -69,6 +69,28 @@ Existing npm versions are reused only when their SHA-512 integrity matches the v
 Publication verifies registry integrity afterward and repairs channel/next tags independently,
 without moving either backwards. Local dry runs can inspect existing candidates but can't authorize
 registry writes.
+Publication submits all missing archives before waiting for npm's
+[publish-time scanning](https://blog.github.com/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/).
+Availability typically takes five minutes and can take 15 minutes or longer. The whole batch shares
+a 20-minute verification window, polling every ten seconds; it doesn't wait separately for each
+package. A retry that encounters npm's exact "previously staged version" 409 waits for public metadata
+instead of uploading again. A staged response isn't publication success: every version must become
+public with the verified candidate's SHA-512 before channel/next synchronization or downstream release
+steps can proceed. A visible integrity mismatch, registry read error, or unrelated publish failure
+still fails immediately.
+
+Tag writes retain a separate five-minute propagation limit. Verification never republishes an
+archive, repeats a tag mutation, or approves an npm stage. If a batch remains pending after the
+deadline, inspect npm's scanning/review status and any maintainer notifications; resolve any required
+review before retrying the same verified release. Don't reject/recreate stages, bypass review, or
+advance the prepared version to work around a pending upload.
+
+Retrying an old workflow run retains its original publisher code. If an untagged partial release
+needs a tooling-only repair, merge that repair into its release line without changing package
+contents or preparing another version. Wait for successful CI on the new merge SHA, then dispatch
+Release on that exact head with its new CI run ID and attempt. Already published versions must still
+match the new verified candidates byte-for-byte; never bypass a mismatch. Include the repair PR in
+`hotfix-prs` so reconciliation also carries the tooling fix to `main`.
 
 Validate the packaged preview extension with `vp run ext:package:preview` followed by
 `vp run ext:test:vsix` (use `ext:package` for a stable package). The check installs an immutable copy
@@ -215,6 +237,8 @@ from a fresh clean checkout of the recorded base commit; don't discard unrelated
 ## Documentation versions and schemas
 
 The release hook updates `docs/.vitepress/versions/versions.jsonc`; don't rotate versions by hand.
+It formats the generated registry before committing it to the prepared output, so the authenticated
+version PR passes the same formatting gate as authored files.
 Its leading comment marks it as release-managed and is retained on every update:
 
 - **Source layout:** edit `docs/next/`. The published current release lives in `docs/current/`;

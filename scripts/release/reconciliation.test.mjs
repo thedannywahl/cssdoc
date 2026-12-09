@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { expect, test } from "vite-plus/test";
 import { parse } from "yaml";
 
+import { parseDocsVersions } from "../../docs/.vitepress/versions/version-registry.ts";
 import { assertSyncRun, checkSyncPr, syncPrIdentity } from "./check-sync-pr.mts";
 import {
   hotfixSourcePaths,
@@ -118,9 +119,15 @@ test("reconciles release bookkeeping and selected hotfix while preserving new no
       join(f.root, ".artifact"),
     );
     const staged = (path) => f.git("show", `:${path}`);
-    const registry = JSON.parse(
-      staged("docs/.vitepress/versions/versions.jsonc").replace(/^\/\/[^\n]*\n/, ""),
-    );
+    const registryContents = staged("docs/.vitepress/versions/versions.jsonc") + "\n";
+    const registry = parseDocsVersions(registryContents);
+
+    expect(
+      execFileSync("vp", ["fmt", "--stdin-filepath", "docs/.vitepress/versions/versions.jsonc"], {
+        input: registryContents,
+        encoding: "utf8",
+      }),
+    ).toBe(registryContents);
 
     expect(staged("packages/core/src/index.ts")).toContain("value = 2");
     expect(staged("package.json")).toContain("1.0.0-rc.1");

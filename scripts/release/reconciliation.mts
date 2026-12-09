@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { parseDocsVersions } from "../../docs/.vitepress/versions/version-registry.ts";
 import { compareReleases } from "../release-version.mts";
@@ -202,6 +202,15 @@ function shouldStageNote(
   );
 }
 
+/** Format generated JSONC with the trusted caller's configuration before sealing its bytes. */
+function formatRegistry(registry: Registry): string {
+  return execFileSync("vp", ["fmt", "--stdin-filepath", registryPath], {
+    cwd: resolve(import.meta.dirname, "../.."),
+    input: `// Release-managed file. Do not edit manually; the release hook updates this registry.\n${JSON.stringify(registry, null, 2)}\n`,
+    encoding: "utf8",
+  });
+}
+
 /** Reconcile only the proven version commit and independently authenticated hotfix diffs. */
 export function prepareReconciliation(
   root: string,
@@ -238,7 +247,7 @@ export function prepareReconciliation(
       execFileSync("git", ["show", `${ref}:${registryPath}`], { cwd: root, encoding: "utf8" }),
     );
   const merged = mergeReleaseRegistry(registry(main), registry(version));
-  const contents = `// Release-managed file. Do not edit manually; the release hook updates this registry.\n${JSON.stringify(merged, null, 2)}\n`;
+  const contents = formatRegistry(merged);
   const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], {
     cwd: root,
     input: contents,
