@@ -18,7 +18,40 @@ These patterns come from `@cssdoc/regex`. **Actual** shows the TypeScript expres
 including any calls that compose other patterns. **Resolved** shows the resulting regex source.
 Sources are unanchored unless shown otherwise. Callers may add anchors, flags, or surrounding
 context. See the [grammar](./grammar) for the doc-comment productions.
-For usage and capture types, see the [`@cssdoc/regex` README](https://github.com/thedannywahl/cssdoc/tree/main/packages/regex#readme).
+
+## Using patterns
+
+Patterns are native `RegExp` literals. Import them directly and use their `.source` and `.flags`
+when composing patterns. Clone a pattern before adding a global or sticky flag so its `lastIndex`
+remains independent. For example, ``new RegExp(CSS_IDENTIFIER.source, `${CSS_IDENTIFIER.flags}g`)``
+creates a global copy of `CSS_IDENTIFIER`.
+
+Patterns with named captures expose a `NamedRegExp` contract: `.exec()` returns typed groups or
+`null`, and each group can be `undefined`. `match[0]` is always a string. Use `.test()` when you
+only need a boolean. `String.match()`, `matchAll()`, and registry lookups keep their native types.
+Global and sticky flags and `lastIndex` behave as they do on any `RegExp`.
+
+Escape literal runtime input with `RegExp.escape`; don't escape input authored as regex syntax.
+It requires Node 24 or a current browser; cssdoc doesn't include a polyfill.
+Shared source fragments spell out case branches instead of relying on `i`, because composing
+another pattern's `.source` doesn't inherit its flags.
+
+`PATTERN_DEFINITIONS` maps each export to its tier, source, flags, description, named captures,
+passing/failing fixtures, and optional grammar association. To validate a complete string, anchor
+the source: ``new RegExp(`^(?:${CSS_IDENTIFIER.source})$`, CSS_IDENTIFIER.flags)``. Many patterns
+are host-scanning heuristics rather than validators; check each pattern's description.
+
+Scanner contracts include:
+
+- Modifier attributes require a non-whitespace value; empty unquoted class values still match.
+- Function and custom-element scanners start at token boundaries rather than the end of an invalid name.
+- Bracketed selector scanners reject unquoted nested openers and keep quoted and escaped brackets.
+- Fences start on their own line and accept carriage-return whitespace.
+
+For maintaining definitions and tests, see the
+[contributor workflow](https://github.com/thedannywahl/cssdoc/blob/main/.agents/regex-patterns.md).
+
+## Registry
 
 An **exact** association matches a whole production when anchored. A **fragment** covers part of a
 production. A **related** pattern is a heuristic, not an equivalent grammar rule. CSS grammar names

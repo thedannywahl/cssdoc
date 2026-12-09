@@ -6,6 +6,15 @@ A framework-agnostic documentation toolchain for plain CSS — TSDoc, for CSS. P
 grammar plus the CSS AST into a serializable model, then emit whatever you like on top — the way the
 `@microsoft/tsdoc` family and TypeDoc split a parser, a config loader, and a set of emitters/plugins.
 
+## Get started
+
+- [Read the guides and reference](https://cssdoc.dev).
+- Start a programmatic integration with
+  [`@cssdoc/cssdoc`](https://www.npmjs.com/package/@cssdoc/cssdoc), or choose a focused package below.
+- Install the editor extension from
+  [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=cssdoc.cssdoc-vscode)
+  or [Open VSX](https://open-vsx.org/extension/cssdoc/cssdoc-vscode).
+
 ## Packages
 
 Three tiers — a model, host-agnostic providers over it, and thin adapters — mirroring how TypeScript
@@ -46,15 +55,15 @@ and the CSS/HTML language services share one core.
 
 ### Integrations
 
-| Package                                              | Path                      | What it is                                                                                                                                                                 |
-| ---------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@cssdoc/typedoc`](plugins/typedoc)                 | `plugins/typedoc`         | TypeDoc plugin: emits CSS reference pages alongside a TS API-docs build.                                                                                                   |
-| [`@cssdoc/stylelint-plugin`](plugins/stylelint)      | `plugins/stylelint`       | Stylelint rules for doc-comment hygiene. The supported path for oxc-based toolchains (oxlint has no CSS language — see [Linting](https://cssdoc.dev/guide/setup/linting)). |
-| [`@cssdoc/eslint-plugin`](plugins/eslint)            | `plugins/eslint`          | ESLint rules: doc-comment hygiene (`@eslint/css`, ESLint-only) and consumer-side class-usage (JSX + HTML; the JSX half also runs under oxlint's `jsPlugins`).              |
-| [`@cssdoc/cli`](packages/cli)                        | `packages/cli`            | A host-agnostic `cssdoc lint` command — no ESLint or Stylelint required.                                                                                                   |
-| [`@cssdoc/language-server`](servers/language-server) | `servers/language-server` | An editor-agnostic LSP: completion, hover, definition, and deprecation quick-fixes.                                                                                        |
-| [`cssdoc-vscode`](servers/vscode)                    | `servers/vscode`          | A thin VS Code extension that runs the language server.                                                                                                                    |
-| [`cssdoc for Zed`](servers/zed)                      | `servers/zed`             | A Zed language-server extension in development.                                                                                                                            |
+| Package                                              | Path                      | What it is                                                                              |
+| ---------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------- |
+| [`@cssdoc/typedoc`](plugins/typedoc)                 | `plugins/typedoc`         | TypeDoc plugin: emits CSS reference pages alongside a TS API-docs build.                |
+| [`@cssdoc/stylelint-plugin`](plugins/stylelint)      | `plugins/stylelint`       | Stylelint adapter for CSS doc-comment hygiene.                                          |
+| [`@cssdoc/eslint-plugin`](plugins/eslint)            | `plugins/eslint`          | CSS documentation and JSX/HTML class checks for ESLint; JSX checks also support Oxlint. |
+| [`@cssdoc/cli`](packages/cli)                        | `packages/cli`            | A host-agnostic `cssdoc lint` command — no ESLint or Stylelint required.                |
+| [`@cssdoc/language-server`](servers/language-server) | `servers/language-server` | An editor-agnostic LSP: completion, hover, definition, and deprecation quick-fixes.     |
+| [`cssdoc-vscode`](servers/vscode)                    | `servers/vscode`          | A thin VS Code extension that runs the language server.                                 |
+| [`cssdoc for Zed`](servers/zed)                      | `servers/zed`             | A Zed language-server extension in development.                                         |
 
 ### Syntax highlighting
 
