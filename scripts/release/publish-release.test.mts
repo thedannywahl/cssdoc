@@ -26,6 +26,13 @@ const directories: string[] = [];
 let currentCandidates: ReturnType<typeof readNpmCandidates> | undefined;
 let currentDownloadedCandidates: ReturnType<typeof downloadVerifiedNpmCandidates> | undefined;
 
+type RegistryState = {
+  tags: Map<string, Record<string, string>>;
+  versions: Map<string, Set<string>>;
+  stagedPackage: string | undefined;
+  read: (args: readonly string[]) => string;
+};
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -209,58 +216,93 @@ function mockRegistry(
   const versions = new Map<string, Set<string>>(
     [...tags].map(([name, values]) => [name, new Set(Object.values(values))]),
   );
-  const read = (args: readonly string[]): string => {
-    if (args[3] === "dist-tags") {
-      const currentTags = tags.get(args[2]);
-      if (!currentTags) throw new Error(`Unknown package ${args[2]}`);
+  const registry: RegistryState = {
+    tags,
+    versions,
+    stagedPackage,
+    read: (args) => readRegistryField(args, tags, versions),
+  };
+  vi.mocked(execFileSync).mockImplementation((_command, args = []) =>
+    runRegistryCommand(args, registry),
+  );
+  return tags;
+}
+
+function packageNameAt(args: readonly string[], index: number): string {
+  const name = args[index];
+  if (name === undefined) throw new Error("Registry command is missing a package name");
+  return name;
+}
+
+function readCandidateIntegrity(packageSpec: string): string {
+  const name = packageSpec.slice(0, packageSpec.lastIndexOf("@"));
+  const candidates = currentCandidates ?? currentDownloadedCandidates;
+  if (!candidates) throw new Error("No candidate fixture is available");
+  const artifact = candidates.manifest.artifacts.find((entry) => entry.name === name);
+  if (!artifact) throw new Error(`No candidate archive for ${name}`);
+  return JSON.stringify(
+    `sha512-${createHash("sha512")
+      .update(readFileSync(join(candidates.directory, artifact.filename)))
+      .digest("base64")}`,
+  );
+}
+
+function readRegistryField(
+  args: readonly string[],
+  tags: Map<string, Record<string, string>>,
+  versions: Map<string, Set<string>>,
+): string {
+  const packageName = packageNameAt(args, 2);
+  switch (args[3]) {
+    case "dist-tags": {
+      const currentTags = tags.get(packageName);
+      if (!currentTags) throw new Error(`Unknown package ${packageName}`);
       return JSON.stringify(currentTags);
     }
-    if (args[3] === "versions") {
-      const packageVersions = versions.get(args[2]);
-      if (!packageVersions) throw new Error(`Unknown package ${args[2]}`);
+    case "versions": {
+      const packageVersions = versions.get(packageName);
+      if (!packageVersions) throw new Error(`Unknown package ${packageName}`);
       return JSON.stringify([...packageVersions]);
     }
-    if (args[3] === "dist.integrity") {
-      const name = args[2].slice(0, args[2].lastIndexOf("@"));
-      const candidates = currentCandidates ?? currentDownloadedCandidates;
-      if (!candidates) throw new Error("No candidate fixture is available");
-      const artifact = candidates.manifest.artifacts.find(
-        (entry: { name: string; filename: string }) => entry.name === name,
-      );
-      if (!artifact) throw new Error(`No candidate archive for ${name}`);
-      return JSON.stringify(
-        `sha512-${createHash("sha512")
-          .update(readFileSync(join(candidates.directory, artifact.filename)))
-          .digest("base64")}`,
-      );
-    }
-    throw new Error(`Unexpected registry field ${args[3]}`);
-  };
-  vi.mocked(execFileSync).mockImplementation((_command, args = []) => {
-    if (args[1] === "view") return read(args);
-    if (args[1] === "publish" && !args.includes("--dry-run")) {
-      const pkg = parsePackage(readFileSync(args[2], "utf8"));
-      const packageVersions = versions.get(pkg.name);
-      const currentTags = tags.get(pkg.name);
-      if (!packageVersions || !currentTags) throw new Error(`Unknown package ${pkg.name}`);
-      packageVersions.add(pkg.version);
-      currentTags[args[args.indexOf("--tag") + 1]] = pkg.version;
-      if (pkg.name === stagedPackage) throw stagedConflict(pkg.name, pkg.version);
-    }
-    if (args[1] === "dist-tag" && args[2] === "add") {
-      const separator = args[3].lastIndexOf("@");
-      const currentTags = tags.get(args[3].slice(0, separator));
-      if (!currentTags) throw new Error(`Unknown package in ${args[3]}`);
-      currentTags[args[4]] = args[3].slice(separator + 1);
-    }
-    if (args[1] === "dist-tag" && args[2] === "rm") {
-      const currentTags = tags.get(args[3]);
-      if (!currentTags) throw new Error(`Unknown package ${args[3]}`);
-      delete currentTags[args[4]];
-    }
-    return "";
-  });
-  return tags;
+    case "dist.integrity":
+      return readCandidateIntegrity(packageName);
+    default:
+      throw new Error(`Unexpected registry field ${args[3]}`);
+  }
+}
+
+function publishRegistryPackage(args: readonly string[], registry: RegistryState): void {
+  if (args.includes("--dry-run")) return;
+  const pkg = parsePackage(readFileSync(packageNameAt(args, 2), "utf8"));
+  const packageVersions = registry.versions.get(pkg.name);
+  const currentTags = registry.tags.get(pkg.name);
+  if (!packageVersions || !currentTags) throw new Error(`Unknown package ${pkg.name}`);
+  packageVersions.add(pkg.version);
+  currentTags[args[args.indexOf("--tag") + 1]] = pkg.version;
+  if (pkg.name === registry.stagedPackage) throw stagedConflict(pkg.name, pkg.version);
+}
+
+function updateRegistryTag(args: readonly string[], tags: RegistryState["tags"]): void {
+  if (args[2] === "add") {
+    const packageVersion = packageNameAt(args, 3);
+    const separator = packageVersion.lastIndexOf("@");
+    const currentTags = tags.get(packageVersion.slice(0, separator));
+    if (!currentTags) throw new Error(`Unknown package in ${packageVersion}`);
+    currentTags[packageNameAt(args, 4)] = packageVersion.slice(separator + 1);
+  }
+  if (args[2] === "rm") {
+    const packageName = packageNameAt(args, 3);
+    const currentTags = tags.get(packageName);
+    if (!currentTags) throw new Error(`Unknown package ${packageName}`);
+    delete currentTags[packageNameAt(args, 4)];
+  }
+}
+
+function runRegistryCommand(args: readonly string[], registry: RegistryState): string {
+  if (args[1] === "view") return registry.read(args);
+  if (args[1] === "publish") publishRegistryPackage(args, registry);
+  if (args[1] === "dist-tag") updateRegistryTag(args, registry.tags);
+  return "";
 }
 
 function registryImplementation() {

@@ -46,6 +46,42 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function optionalString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function recordOrEmpty(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : {};
+}
+
+function workflowStep(value: unknown): WorkflowStep {
+  if (!isRecord(value)) throw new TypeError("Invalid workflow step fixture.");
+  return {
+    id: optionalString(value.id),
+    name: optionalString(value.name),
+    run: optionalString(value.run),
+    uses: optionalString(value.uses),
+    if: optionalString(value.if),
+    with: recordOrEmpty(value.with),
+    env: recordOrEmpty(value.env),
+    "continue-on-error": value["continue-on-error"],
+  };
+}
+
+function workflowJob(value: unknown): WorkflowJob {
+  if (!isRecord(value) || (value.steps !== undefined && !Array.isArray(value.steps))) {
+    throw new Error("Invalid workflow job fixture.");
+  }
+  const rawSteps = value.steps ?? [];
+  return {
+    needs: value.needs,
+    environment: value.environment,
+    if: optionalString(value.if),
+    permissions: recordOrEmpty(value.permissions),
+    steps: rawSteps.map((step) => workflowStep(step)),
+  };
+}
+
 function workflow(text: string): Workflow {
   const parsed: unknown = parse(text);
   if (
@@ -56,32 +92,9 @@ function workflow(text: string): Workflow {
   ) {
     throw new Error("Invalid workflow fixture.");
   }
-  const jobs: Record<string, WorkflowJob> = {};
-  for (const [name, value] of Object.entries(parsed.jobs)) {
-    if (!isRecord(value) || (value.steps !== undefined && !Array.isArray(value.steps))) {
-      throw new Error("Invalid workflow job fixture.");
-    }
-    const rawSteps = value.steps ?? [];
-    if (!rawSteps.every((step) => isRecord(step))) {
-      throw new TypeError("Invalid workflow step fixture.");
-    }
-    jobs[name] = {
-      needs: value.needs,
-      environment: value.environment,
-      if: typeof value.if === "string" ? value.if : undefined,
-      permissions: isRecord(value.permissions) ? value.permissions : {},
-      steps: rawSteps.map((step) => ({
-        id: typeof step.id === "string" ? step.id : undefined,
-        name: typeof step.name === "string" ? step.name : undefined,
-        run: typeof step.run === "string" ? step.run : undefined,
-        uses: typeof step.uses === "string" ? step.uses : undefined,
-        if: typeof step.if === "string" ? step.if : undefined,
-        with: isRecord(step.with) ? step.with : {},
-        env: isRecord(step.env) ? step.env : {},
-        "continue-on-error": step["continue-on-error"],
-      })),
-    };
-  }
+  const jobs = Object.fromEntries(
+    Object.entries(parsed.jobs).map(([name, value]) => [name, workflowJob(value)]),
+  );
   return {
     on: parsed.on,
     ...(isRecord(parsed.env) ? { env: parsed.env } : {}),
