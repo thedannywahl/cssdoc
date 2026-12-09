@@ -18,7 +18,7 @@ catalog:
   vite-plus: 1.9.0
   # Build-time regex capture and fragment checks
   # Schema validation (ArkType - TypeScript-first schema validation)
-  arktype: ^2.2.10
+  arktype: ^3.0.4
   # Core
   postcss: ^8.5.34
   postcss-value-parser: ^4.2.0
