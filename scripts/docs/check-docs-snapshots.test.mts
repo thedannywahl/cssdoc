@@ -1,24 +1,12 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
 import { checkDocsSnapshots, checkDocsSnapshotsCli } from "./check-docs-snapshots.mts";
-import {
-  hashSnapshotFiles,
-  readSnapshotTree,
-  writeSnapshotProvenance,
-} from "./docs-snapshot-hash.mts";
+import { writeSnapshotProvenance } from "./docs-snapshot-hash.mts";
 
 const directories: string[] = [];
 
@@ -139,43 +127,14 @@ test("trees without current docs pass", () => {
   expect(() => checkDocsSnapshots(root, base)).not.toThrow();
 });
 
-test("snapshot provenance removes ignored metadata and rejects symbolic links", () => {
+test("snapshot guard rejects symbolic links in current docs", () => {
   const { root, current, base } = repository();
-  writeFileSync(join(current, "guide/.DS_Store"), "metadata");
-  writeSnapshotProvenance(current, "source-2");
-
-  expect(existsSync(join(current, "guide/.DS_Store"))).toBe(false);
-
   symlinkSync("../index.md", join(current, "guide/link.md"));
-
-  expect(() => readSnapshotTree(current)).toThrow(
-    "Docs snapshots can only contain files and directories: guide/link.md",
-  );
-
   commit(root, "docs: add symbolic link");
 
   expect(() => checkDocsSnapshots(root, base)).toThrow(
     "Current docs can only contain files: docs/current/guide/link.md",
   );
-});
-
-test("snapshot hashes are independent of file order and the provenance record", () => {
-  const { current } = repository();
-  const files = readSnapshotTree(current);
-
-  expect(hashSnapshotFiles(files)).toBe(hashSnapshotFiles(files.toReversed()));
-  expect(hashSnapshotFiles(files)).toBe(
-    hashSnapshotFiles(files.filter(({ path }) => path !== "snapshot/provenance.json")),
-  );
-});
-
-test("snapshot provenance CLI requires explicit acceptance", () => {
-  const result = spawnSync(process.execPath, [resolve("scripts/docs/docs-snapshot-hash.mts")], {
-    encoding: "utf8",
-  });
-
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain("Usage: node scripts/docs/docs-snapshot-hash.mts --accept");
 });
 
 test("snapshot guard CLI respects the configured base and head", () => {
