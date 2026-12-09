@@ -19,8 +19,13 @@ const LEGACY_PARENT = "Inherited config still needs migration: ";
 /** Prefix identifying a failed parent review. */
 const UNCHECKED_PARENTS = "Cannot check inherited configs: ";
 
-/** Collects legacy ancestors after all selected files have been written. */
-function legacyParents(root: string, file: string, source: string): string[] {
+/** Collects legacy configs in an extends graph, optionally including its entry point. */
+export function legacyParents(
+  root: string,
+  file: string,
+  source: string,
+  includeEntry = false,
+): string[] {
   const active = new Set<string>();
   const seen = new Set<string>();
   const legacy: string[] = [];
@@ -40,7 +45,7 @@ function legacyParents(root: string, file: string, source: string): string[] {
     active.delete(path);
     seen.add(path);
   }
-  visit(file, source, false);
+  visit(file, source, includeEntry);
   return legacy;
 }
 

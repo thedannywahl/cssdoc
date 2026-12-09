@@ -1,5 +1,9 @@
 import { lstatSync, realpathSync } from "node:fs";
+import { dirname } from "node:path";
 
+import { findConfigFile } from "../discovery.ts";
+import { readUtf8File } from "../read-utf8.ts";
+import { legacyParents } from "./parent-review.ts";
 import { resolveProjectPath } from "./state-io.ts";
 
 /**
@@ -22,4 +26,32 @@ export function resolveMigrationProjectPath(
     throw new TypeError("Migration root must be a directory.");
   }
   return resolveProjectPath(resolvedRoot, value, allowMissingParents);
+}
+
+/**
+ * Find legacy configs needed by selected configs or their sources that weren't explicitly selected.
+ * The same nearest-config and extends resolution rules used by the migration runners apply.
+ */
+export function findUnselectedLegacyConfigs(
+  root: string,
+  configs: readonly string[],
+  sources: readonly string[],
+): string[] {
+  const resolvedRoot = realpathSync(root);
+  const selected = new Set(configs.map((path) => resolveProjectPath(resolvedRoot, path).relative));
+  const entryPoints = new Set(
+    configs.map((path) => resolveProjectPath(resolvedRoot, path).absolute),
+  );
+  for (const source of sources) {
+    const path = resolveProjectPath(resolvedRoot, source).absolute;
+    const config = findConfigFile(dirname(path));
+    if (config !== undefined) entryPoints.add(config);
+  }
+  const missing = new Set<string>();
+  for (const file of entryPoints) {
+    for (const path of legacyParents(resolvedRoot, file, readUtf8File(file), true)) {
+      if (!selected.has(path)) missing.add(path);
+    }
+  }
+  return [...missing].toSorted();
 }

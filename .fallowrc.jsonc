@@ -430,6 +430,7 @@
           "packages/config/src/migrate.ts",
           "packages/config/src/schema.ts",
           "packages/config/src/CssDocConfigFile.ts",
+          "packages/config/src/discovery.ts",
           "packages/config/src/project/sources.ts",
           "packages/config/src/providers.ts",
           "packages/config/src/read-utf8.ts",
