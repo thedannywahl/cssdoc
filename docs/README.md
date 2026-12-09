@@ -102,7 +102,7 @@ examples. Private comments can be shorter: explain consequential assumptions, so
 ownership, ordering, and lifecycle rather than restating local types. Keep internals out of API
 navigation. TypeDoc validates named declarations; `api-comments.test.mjs` checks public class/interface
 members separately from inferred catalog data cells, whose explanations belong to the rule data.
-Generated Webref declarations get their comments from `scripts/sync-webref.mts`.
+Generated Webref declarations get their comments from `scripts/generation/sync-webref.mts`.
 
 The 1.0 rewrite covers 16 task guides and focused authoring/project/specification references. The
 27-package API directory and public subpaths are generated at build time. Imported-example tests

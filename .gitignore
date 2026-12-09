@@ -24,6 +24,8 @@ servers/vscode/syntaxes
 # Local-only agent notes — never committed.
 .agents/local/
 coverage/
+!scripts/coverage/
+!scripts/coverage/**
 .coverage-reports/
 .bench-reports/
 .consumer-smoke-reports/

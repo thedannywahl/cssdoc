@@ -11,7 +11,7 @@ test("check mode accepts the matching model schema without writing", async () =>
   const previousExitCode = process.exitCode;
   process.argv.push("--check");
   try {
-    await import("../../../scripts/sync-model-schema.mts");
+    await import("../../../scripts/generation/sync-model-schema.mts");
 
     expect(process.exitCode).toBe(previousExitCode);
     expect(writeFileSync).not.toHaveBeenCalled();

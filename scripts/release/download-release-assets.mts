@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
-import { assertReleaseBranchVersion, ReleaseBranch } from "../release-branch.mts";
 import { artifactBufferLimit, assertArtifactZip, downloadCiArtifact } from "./ci-artifact.mts";
 import { assertSuccessfulCandidateCI, CiProvenance } from "./ci-provenance.mts";
 import { readReleaseAssets, ReleaseAssets, releaseAssetFiles } from "./release-assets.mts";
+import { assertReleaseBranchVersion, ReleaseBranch } from "./release-branch.mts";
 
 /** Reauthorize successful release-branch CI on every consumption or retry. */
 export function downloadVerifiedReleaseAssets(

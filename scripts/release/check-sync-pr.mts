@@ -5,7 +5,6 @@ import { env } from "node:process";
 
 import { type } from "arktype";
 
-import { generatedReleaseIdentity } from "../release-branch.mts";
 import { assertArtifactZip, downloadCiArtifact } from "./ci-artifact.mts";
 import {
   api,
@@ -18,7 +17,8 @@ import {
   WorkflowRun,
 } from "./github-proof.mts";
 import { assertPublishedRun } from "./publication-proof.mts";
-import { applyCandidate } from "./version-candidate.mjs";
+import { generatedReleaseIdentity } from "./release-branch.mts";
+import { applyCandidate } from "./version-candidate.mts";
 
 /** GitHub object identifier. */
 const Sha = type("string.hex == 40");
