@@ -1,6 +1,11 @@
 ---
 aside: false
 editLink: false
+sidebar: false
+footer: false
+prev: false
+next: false
+pageClass: playground
 title: Playground
 ---
 
