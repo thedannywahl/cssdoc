@@ -1,0 +1,42 @@
+import { ReleaseBranch } from "../release-branch.mts";
+import { JobPages, repository, WorkflowRun } from "./github-proof.mts";
+
+/** Server identities required for an active publication or a completed-publication recovery. */
+export interface PublicationIdentity {
+  source: string;
+  branch: string;
+  runId: number;
+  runAttempt: number;
+  completed: boolean;
+}
+
+/** A failed downstream job doesn't invalidate a completed successful publication job. */
+export function assertPublishedRun(
+  input: unknown,
+  jobsInput: unknown,
+  expected: PublicationIdentity,
+): void {
+  const run = WorkflowRun.assert(input);
+  const pages = JobPages.assert(jobsInput);
+  ReleaseBranch.assert(expected.branch);
+  const status = expected.completed ? "completed" : "in_progress";
+  if (
+    run.id !== expected.runId ||
+    run.run_attempt !== expected.runAttempt ||
+    run.path !== ".github/workflows/release.yml" ||
+    run.head_sha !== expected.source ||
+    run.head_branch !== expected.branch ||
+    run.event !== "workflow_dispatch" ||
+    run.repository.full_name !== repository ||
+    run.head_repository.full_name !== repository ||
+    run.status !== status
+  ) {
+    throw new Error(
+      `Reconciliation requires the exact ${expected.completed ? "completed" : "active"} release publication workflow.`,
+    );
+  }
+  const jobs = pages.flatMap((page) => page.jobs).filter((job) => job.name === "publish");
+  if (jobs.length !== 1 || jobs[0].status !== "completed" || jobs[0].conclusion !== "success") {
+    throw new Error("Reconciliation requires successful npm and GitHub publication.");
+  }
+}

@@ -32,6 +32,7 @@
     "@eslint/json": "catalog:root",
     "@fallow-cli/fallow-cov": "catalog:root",
     "@manypkg/get-packages": "catalog:root",
+    "@shikijs/vscode-textmate": "catalog:",
     "@types/css-tree": "catalog:",
     "@types/picomatch": "catalog:root",
     "@vitejs/plugin-vue": "catalog:root",
@@ -58,10 +59,12 @@
     "postcss-less": "catalog:",
     "postcss-scss": "catalog:",
     "publint": "catalog:",
+    "shiki": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:",
+    "vscode-textmate": "catalog:",
     "yaml": "catalog:"
   },
   "devEngines": {

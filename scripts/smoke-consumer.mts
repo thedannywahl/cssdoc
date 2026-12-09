@@ -398,6 +398,44 @@ function probeLinters({ consumer, run, execute }: Harness, dirty: boolean): void
   );
 }
 
+/** Exercise combined migration and recovery through the installed CLI package. */
+function probeMigration({ consumer, run, execute }: Harness): void {
+  run("cli-migration", () => {
+    const project = join(consumer, "migration");
+    mkdirSync(project);
+    writeFileSync(join(project, "cssdoc.json"), '{"rules":{}}');
+    writeFileSync(join(project, "entry.css"), ".button {}");
+    const cli = binary(consumer, "@cssdoc/cli", "cssdoc");
+    const result = execute("cli-migration", project, process.execPath, [
+      cli,
+      "migrate",
+      "--source-version",
+      "0.20.x",
+      "--config",
+      "cssdoc.json",
+      "--source",
+      "*.css",
+    ]);
+    const migrationReport: unknown = JSON.parse(result);
+    assert.partialDeepStrictEqual(migrationReport, {
+      status: "completed",
+      config: { status: "completed" },
+      source: { status: "completed" },
+    });
+    const config: unknown = JSON.parse(readFileSync(join(project, "cssdoc.json"), "utf8"));
+    assert.partialDeepStrictEqual(config, { configVersion: 1 });
+    const resumed = execute("cli-migration-resume", project, process.execPath, [
+      cli,
+      "migrate",
+      "--source-version",
+      "0.20.x",
+      "--resume",
+    ]);
+    const resumedReport: unknown = JSON.parse(resumed);
+    assert.partialDeepStrictEqual(resumedReport, { status: "completed" });
+  });
+}
+
 /** Prove that a required file omitted from a candidate archive breaks the installed consumer. */
 function missingFileControl(context: Harness): void {
   const { report, temporary, out, consumer, execute } = context;
@@ -490,6 +528,7 @@ export function smokeConsumer(prepacked = false): void {
         binary(consumer, "@cssdoc/language-server", "cssdoc-language-server"),
       ]);
     });
+    probeMigration(context);
     for (const dirty of [false, true]) probeLinters(context, dirty);
     run("missing-file-control", () => missingFileControl(context));
     report.status = "passed";

@@ -47,7 +47,7 @@ catalog:
   # Language server + editor
   vscode-languageserver: ^11.0.1
   vscode-languageserver-textdocument: ^1.0.16
-  vscode-languageclient: ^11.0.1
+  vscode-languageclient: ^12.0.0
   esbuild: ^0.28.2
   "@vscode/vsce": ^4.1.1
   clsx: ^2.1.1
@@ -67,17 +67,19 @@ catalog:
   "@codemirror/view": ^6.43.15
   markdown-exit: ^2.1.3
   vue: ^3.5.45
-  postcss-less: ^7.1.1
+  postcss-less: ^8.1.0
   postcss-scss: ^4.0.9
   vitest: 5.1.2
   mdast-util-from-markdown: ^2.1.0
   mdast-util-to-hast: 13.2.2
-  hast-util-to-html: 9.0.5
+  hast-util-to-html: 9.0.7
   hast-util-sanitize: ^5.0.2
   shiki: ^4.6.0
   mdast-util-gfm: ^3.1.0
   micromark-extension-gfm: ^3.0.0
   yaml: ^2.9.1
+  "@shikijs/vscode-textmate": 10.1.0
+  vscode-textmate: 9.4.1
 
 catalogs:
   root:
@@ -91,22 +93,22 @@ catalogs:
     "@commitlint/config-conventional": ^21.3.0
     "@e18e/eslint-plugin": ^0.8.1
     "@eslint-community/regexpp": ^4.12.4
-    "@eslint/json": ^2.1.1
+    "@eslint/json": ^2.1.2
     "@fallow-cli/fallow-cov": 0.5.2
     "@manypkg/get-packages": ^3.1.0
     "@types/picomatch": ^4.0.3
-    "@vitejs/plugin-vue": 6.0.9
+    "@vitejs/plugin-vue": 6.1.1
     "@vue/test-utils": ^2.6.0
     "@vscode/test-electron": ^3.1.0
     diff-cover-js: 0.3.1
     eslint-plugin-regexp: ^3.3.3
     eslint-plugin-tsdoc: ^0.5.4
     eslint-plugin-tsdoc-require-2: ^1.2.7
-    fallow: 3.52.0
-    fallow-similar-code: 3.52.0
-    fallow-type-aware: 3.52.0
+    fallow: 3.53.0
+    fallow-similar-code: 3.53.0
+    fallow-type-aware: 3.53.0
     happy-dom: ^21.0.4
-    oxc-parser: ^0.160.0
+    oxc-parser: ^0.161.0
     picomatch: 4.0.7
   docs:
     "@viteplus/versions": ^3.1.1

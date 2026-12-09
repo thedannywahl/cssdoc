@@ -7,6 +7,15 @@ export { migrateConfigText } from "./migration/config.ts";
 export { migrateCssDocDirectivesText } from "./migration.ts";
 export { migrateCssDocHostConfigText } from "./migration/host.ts";
 export {
+  findUnselectedLegacyConfigs,
+  inspectMigrationConfigCoverage,
+  resolveMigrationProjectPath,
+} from "./migration/preflight.ts";
+export {
+  inspectMigrationPhaseState,
+  type InspectMigrationPhaseOptions,
+} from "./migration/phase-state.ts";
+export {
   parseCssDocConfigMigrationReport,
   recordCssDocConfigMigrationResolution,
   type CssDocConfigMigrationFile,
@@ -22,7 +31,6 @@ export {
   type CssDocHostConfigMigrationOptions,
 } from "./migration/report.ts";
 export {
-  MigrationStateError,
   migrateCssDocDirectiveFiles,
   migrateCssDocHostConfigFiles,
   migrateConfigFiles,
@@ -33,3 +41,4 @@ export {
   type MigrateCssDocHostConfigFilesOptions,
   type RecordMigrationResolutionOptions,
 } from "./migration-runner.ts";
+export { MigrationStateError } from "./migration/state-io.ts";
