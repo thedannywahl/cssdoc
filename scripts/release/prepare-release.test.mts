@@ -119,6 +119,11 @@ test("synchronizes versioned schemas before snapshots without redundant build, t
     vi.mocked(syncDocsVersion).mock.invocationCallOrder[0],
   );
   expect(execFileSync).toHaveBeenCalledWith(
+    process.execPath,
+    [join(root, "scripts/generation/sync-model-schema.mts")],
+    { cwd: root, stdio: "inherit" },
+  );
+  expect(execFileSync).toHaveBeenCalledWith(
     "vp",
     ["install", "--lockfile-only", "--ignore-scripts"],
     {

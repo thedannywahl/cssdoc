@@ -84,7 +84,7 @@ function completedPreparation(
 async function synchronizeRelease(root: string, version: string): Promise<void> {
   syncRuleDocsUrl(root, version);
   syncSchemaId(root, version);
-  execFileSync(process.execPath, [join(root, "scripts/sync-model-schema.mts")], {
+  execFileSync(process.execPath, [join(root, "scripts/generation/sync-model-schema.mts")], {
     cwd: root,
     stdio: "inherit",
   });
