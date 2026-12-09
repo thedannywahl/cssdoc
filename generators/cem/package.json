@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/cem",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "description": "Generate a Custom Elements Manifest (cssProperties, cssParts, cssStates) from the cssdoc model.",
   "keywords": [
     "cem",
