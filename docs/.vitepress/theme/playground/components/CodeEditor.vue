@@ -55,6 +55,12 @@ onMounted(async () => {
     },
     "&.cm-focused": { outline: "none" },
     ".cm-scroller": { fontFamily: "var(--vp-font-family-mono)", overflow: "auto" },
+    ...(props.lang === "css" && props.version !== "0.20"
+      ? {
+          '[class*="cm-cssdoc-"] span': { color: "inherit" },
+          ".cm-cssdoc-record, .cm-cssdoc-property": { color: "var(--vp-c-text-1)" },
+        }
+      : {}),
   });
   const sync = EditorView.updateListener.of((u) => {
     if (!u.docChanged) return;

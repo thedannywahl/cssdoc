@@ -133,3 +133,17 @@ test("rejects a manifest without the bundled server version", async () => {
   );
   expect(mocks.start).not.toHaveBeenCalled();
 });
+
+test("propagates client startup failures without registering the formatter", async () => {
+  const failure = new Error("language server failed to start");
+  mocks.start.mockRejectedValueOnce(failure);
+  const context = extensionContext();
+
+  await expect(activate(context)).rejects.toBe(failure);
+  expect(mocks.onChange).not.toHaveBeenCalled();
+  expect(context.subscriptions).toEqual([]);
+
+  await deactivate();
+
+  expect(mocks.stop).toHaveBeenCalledOnce();
+});

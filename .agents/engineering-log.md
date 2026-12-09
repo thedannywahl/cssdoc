@@ -4,6 +4,18 @@ Hard-won fixes and gotchas from cssdoc work, including those found in downstream
 Each entry is symptom → root cause → the durable rule. Version and PR numbers are left out; the lesson
 is timeless.
 
+## ArkType model schema precompilation
+
+The model's recursive scope and draft-07 export fallbacks can't currently be precompiled as
+standalone validators by `@ark/aot`. Its analyzer rejects the generated fallback callbacks and
+the fail-closed predicate fallback, so there is no equivalent AOT bundle to benchmark. Keep the
+dynamic model and public `ArkErrors` behavior unless precompilation can preserve both validation
+and schema export. Per-type `jsonSchema` metadata replaces the generated schema rather than merging
+constraints into it; using it for uniqueness would duplicate the array schema and risk drift.
+
+The explicit finite-number predicate also protects model validation when an application enables
+ArkType's global `numberAllowsInfinity` option. Don't remove it based on the default alone.
+
 ## Bundling the VS Code language server as ESM
 
 The forked server runs as ESM even though the extension client remains CommonJS. Bundled CommonJS

@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vite-plus/test";
 
@@ -41,6 +43,29 @@ test("validates parsed models without changing them", () => {
 
   expect(entries).toHaveLength(1);
   expect(validateCssDocModel(entries)).toBe(entries);
+});
+
+test("rejects non-finite model numbers even when ArkType allows infinity globally", () => {
+  const schema = new URL("../src/schema.ts", import.meta.url).href;
+  const parser = new URL("../src/parse.ts", import.meta.url).href;
+  const script = `
+    import { strict as assert } from "node:assert";
+    import { configure } from "arktype/config";
+    configure({ numberAllowsInfinity: true });
+    const { ArkErrors, validateCssDocModel } = await import(${JSON.stringify(schema)});
+    const { parseCssDocs } = await import(${JSON.stringify(parser)});
+    const [entry] = parseCssDocs("/** @component card */ .card {}");
+    for (const value of [Infinity, -Infinity, NaN]) {
+      assert.ok(validateCssDocModel([{ ...entry, source: { line: value } }]) instanceof ArkErrors);
+    }
+    assert.ok(!(validateCssDocModel([{ ...entry, source: { line: 42 } }]) instanceof ArkErrors));
+  `;
+
+  expect(() =>
+    execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+      cwd: fileURLToPath(new URL("../../..", import.meta.url)),
+    }),
+  ).not.toThrow();
 });
 
 test("rejects removed legacy record fields while preserving named remark prose", () => {
