@@ -90,10 +90,15 @@ export function checkChangesets(root: string, base: string): void {
       ".changeset",
     ).split("\0"),
   );
+  if (![...added].some((file) => file.endsWith(".md"))) {
+    throw new Error(
+      `Add a nonempty Changeset for: ${required.join(", ")}. Run vp run changeset; existing or empty notes don't count.`,
+    );
+  }
   const directory = mkdtempDisposableSync(join(tmpdir(), "cssdoc-changeset-policy-"));
   try {
     const output = join(directory.path, "status.json");
-    execFileSync(process.execPath, [cli, "status", "--output", output], {
+    execFileSync(process.execPath, [cli, "status", "--since", ref, "--output", output], {
       cwd: root,
       stdio: "inherit",
     });
