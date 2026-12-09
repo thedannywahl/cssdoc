@@ -387,6 +387,11 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
       expect(result?.fatalErrorCount, `Invalid syntax: ${file}`).toBe(1);
     }),
   );
+});
+
+test("JSON lint ignores transient workspace fixtures but retains committed fixtures", async () => {
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const eslint = new ESLint({ cwd: root });
 
   await expect(eslint.isPathIgnored(join(root, "scripts/update-zed-registry.mts"))).resolves.toBe(
     true,
@@ -397,16 +402,33 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
   await expect(
     eslint.isPathIgnored(join(root, ".coverage-reports/.tmp/coverage.json")),
   ).resolves.toBe(true);
+  await expect(eslint.isPathIgnored(join(root, ".test-tmp/fixture/data.json"))).resolves.toBe(true);
+  await expect(
+    eslint.isPathIgnored(
+      join(root, "packages/config/tests/.declaration-check-probe/tsconfig.json"),
+    ),
+  ).resolves.toBe(true);
+  await expect(
+    eslint.isPathIgnored(join(root, "packages/config/tests/model-shape-probe/tsconfig.json")),
+  ).resolves.toBe(true);
+  await expect(eslint.isPathIgnored(join(root, "docs/.vue-check-probe/data.json"))).resolves.toBe(
+    true,
+  );
+  await expect(
+    eslint.isPathIgnored(join(root, "packages/config/tests/fixtures/cssdoc.json")),
+  ).resolves.toBe(false);
 });
 
 test("JSON task and staged gate fail on unsafe data without linting JavaScript", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "json-lint-check-");
+  const directory = mkdtempSync(join(root, "json-lint-check-"));
+  const ignored = createRootFixture(root, "json-ignored-check-");
   try {
     const file = join(directory, "unsafe.json");
     const javascript = join(directory, "ignored.mjs");
     writeFileSync(file, '{"key":1,"key":2,"limit":9007199254740993}');
     writeFileSync(javascript, "not JavaScript!");
+    writeFileSync(join(ignored, "unsafe.json"), '{"key":1,"key":2}');
     const failed = spawnSync("vp", ["run", "lint:json"], { cwd: root, encoding: "utf8" });
 
     expect(failed.status, `${failed.stdout}\n${failed.stderr}`).toBe(1);
@@ -442,6 +464,7 @@ test("JSON task and staged gate fail on unsafe data without linting JavaScript",
     expect(accepted.status, `${accepted.stdout}\n${accepted.stderr}`).toBe(0);
   } finally {
     rmSync(directory, { recursive: true, force: true });
+    rmSync(ignored, { recursive: true, force: true });
   }
 }, 120_000);
 
@@ -754,7 +777,11 @@ test("merged Vite configs retain package-specific pack settings and tasks", () =
   });
   expect(grammarConfig).toMatchObject({
     pack: { deps: { resolveDepSubpath: true }, dts: true, exports: false },
-    run: { tasks: { generate: { command: "node scripts/generate.mts", cache: false } } },
+    run: {
+      tasks: {
+        generate: { command: "vp run -t build && node scripts/generate.mts", cache: false },
+      },
+    },
   });
   expect(codemirrorConfig).toMatchObject({
     pack: { deps: { resolveDepSubpath: true }, dts: true, exports: false },
@@ -794,5 +821,61 @@ test("merged configs retain required artifact and publishing boundaries", () => 
   expect(vscodeConfig.run?.tasks?.package).toMatchObject({ cache: false });
   expect(vscodeConfig.run?.tasks?.["package:preview"]).toMatchObject({ cache: false });
   expect(benchmarkConfig.test?.experimental).toMatchObject({ viteModuleRunner: false });
+  expect(benchmarkConfig.test?.benchmark?.exclude).toEqual(rootConfig.test?.exclude);
   expect(benchmarkConfig.test?.coverage).toEqual(rootConfig.test?.coverage);
+});
+
+function taskPlanSteps(task: string, key: string): unknown[] {
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const result = spawnSync("vp", ["run", "--dry-run", "--json", task], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (result.status !== 0) {
+    throw new Error(result.stderr || `Task plan exited ${String(result.status)}`);
+  }
+  const output: unknown = JSON.parse(result.stdout);
+  if (!isObject(output) || !isObject(output.plan)) throw new TypeError("Missing task plan");
+  const entry = output.plan[key];
+  if (!isObject(entry) || !Array.isArray(entry.steps)) {
+    throw new TypeError(`Missing task steps for ${task}`);
+  }
+  return entry.steps as unknown[];
+}
+
+test.each([
+  ["@cssdoc/tmlanguage", "syntaxes/cssdoc/tmlanguage", ["packages/regex", "packages/spec"]],
+  ["@cssdoc/grammarkdown-tmlanguage", "syntaxes/grammarkdown/tmlanguage", ["packages/regex"]],
+])("%s generation builds its workspace dependencies first", (name, path, dependencies) => {
+  const [build, script] = taskPlanSteps(`${name}#generate`, `${path}#generate`);
+  if (!isObject(build) || !isObject(build.plan) || !isObject(script)) {
+    throw new TypeError("Missing generation build or script");
+  }
+  const ownBuild = build.plan[`${path}#build`];
+  if (!isObject(ownBuild)) throw new TypeError("Missing grammar build");
+
+  expect(ownBuild.dependsOn).toEqual(
+    expect.arrayContaining(dependencies.map((dep) => `${dep}#build`)),
+  );
+  expect(script.args).toContain("scripts/generate.mts");
+});
+
+test.each([
+  ["bench", ["vp run build"], "scripts/prepare-benchmark-results.mts"],
+  [
+    "fallow:health:measured",
+    ["vp run test:coverage", "vp run coverage:ratchet"],
+    "scripts/check-fallow-health-inputs.mts",
+  ],
+])("%s expands prerequisites before its shell command", (task, prerequisites, shellEntry) => {
+  const steps = taskPlanSteps(task, task);
+
+  expect(
+    steps.slice(0, -1).map((step) => (isObject(step) ? step.expandedFrom : undefined)),
+  ).toEqual(prerequisites);
+
+  const shell = steps.at(-1);
+  if (!isObject(shell) || !Array.isArray(shell.args)) throw new TypeError("Missing shell command");
+
+  expect(shell.args.at(-1)).toContain(shellEntry);
 });

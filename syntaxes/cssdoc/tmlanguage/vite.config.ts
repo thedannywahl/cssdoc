@@ -15,7 +15,7 @@ const config: UserConfig = mergeConfig(
         "type-check": "tsc --noEmit",
         publint: "publint",
         attw: "node ../../../scripts/check-package-types.mts",
-        generate: { command: "node scripts/generate.mts", cache: false },
+        generate: { command: "vp run -t build && node scripts/generate.mts", cache: false },
       },
     },
     pack: {

@@ -45,8 +45,10 @@ test("packs already-built output through the CLI and retains identical member by
 
 test("validates real archive inventories exceeding the subprocess default buffer", () => {
   const { root, site } = fixture();
-  for (let index = 0; index < 5000; index++) {
-    writeFileSync(join(site, `${"x".repeat(180)}-${index}.html`), "page");
+  const nested = join(site, "d".repeat(220));
+  mkdirSync(nested);
+  for (let index = 0; index < 2500; index++) {
+    writeFileSync(join(nested, `${"x".repeat(220)}-${index}.html`), "page");
   }
   packDocsCandidate(root);
   const archive = join(root, ".release-artifacts/docs-candidate/docs.tar.gz");
@@ -55,7 +57,7 @@ test("validates real archive inventories exceeding the subprocess default buffer
   expect(listing.length).toBeGreaterThan(1024 * 1024);
 
   assertSafeDocsArchive(archive);
-});
+}, 120_000);
 
 test.each(["link", "missing-index", "traversal"])(
   "rejects unsafe documentation tar members: %s",

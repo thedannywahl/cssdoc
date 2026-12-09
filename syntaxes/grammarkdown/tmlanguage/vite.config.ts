@@ -16,7 +16,8 @@ const config: UserConfig = mergeConfig(
         publint: "publint",
         attw: "node ../../../scripts/check-package-types.mts",
         generate: {
-          command: "node scripts/generate.mts && vp fmt grammarkdown.tmLanguage.json",
+          command:
+            "vp run -t build && node scripts/generate.mts && vp fmt grammarkdown.tmLanguage.json",
           cache: false,
         },
       },

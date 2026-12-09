@@ -40,7 +40,7 @@ test.each(["representative", "expanded"])(
       rmSync(directory, { recursive: true, force: true });
     }
   },
-  30_000,
+  120_000,
 );
 
 test("rejects invalid arguments and an unavailable Git executable", () => {

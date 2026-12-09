@@ -6,7 +6,10 @@ import rootConfig from "./vite.config.ts";
 const config: UserConfig = mergeConfig(
   rootConfig,
   defineConfig({
-    test: { experimental: { viteModuleRunner: false } },
+    test: {
+      experimental: { viteModuleRunner: false },
+      benchmark: { exclude: rootConfig.test?.exclude },
+    },
   }),
 );
 

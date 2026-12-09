@@ -295,13 +295,18 @@ const config: UserConfig = mergeConfig(
         },
         "fallow:health:measured": {
           cache: false,
-          command:
-            "vp run test:coverage && vp run coverage:ratchet && node scripts/check-fallow-health-inputs.mts && vp exec fallow health --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured-production.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --complexity --no-cache",
+          command: [
+            "vp run test:coverage",
+            "vp run coverage:ratchet",
+            "node scripts/check-fallow-health-inputs.mts && vp exec fallow health --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --format json --quiet --no-cache > .coverage-reports/fallow-measured-production.json && vp exec fallow health --production --report-only --coverage .coverage-reports/coverage-final.json --complexity --no-cache",
+          ],
         },
         bench: {
           cache: false,
-          command:
-            'vp run build && CSSDOC_BENCH_REPORT_DIR="$(node scripts/prepare-benchmark-results.mts)" && export CSSDOC_BENCH_REPORT_DIR && vp test bench --run --no-file-parallelism --config vite.bench.config.ts --reporter=json --outputFile="$CSSDOC_BENCH_REPORT_DIR/vitest.json" && node scripts/benchmark-metadata.mts',
+          command: [
+            "vp run build",
+            'CSSDOC_BENCH_REPORT_DIR="$(node scripts/prepare-benchmark-results.mts)" && export CSSDOC_BENCH_REPORT_DIR && vp test bench --run --no-file-parallelism --config vite.bench.config.ts --reporter=json --outputFile="$CSSDOC_BENCH_REPORT_DIR/vitest.json" && node scripts/benchmark-metadata.mts',
+          ],
         },
         "bench:docker": { cache: false, command: "sh benchmarks/docker/run.sh" },
         "bench:docker:dirty": {
