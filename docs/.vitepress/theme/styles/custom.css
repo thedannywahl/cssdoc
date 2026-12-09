@@ -74,11 +74,7 @@
   isolation: isolate;
 }
 
-.editor-download-cta::before {
-  border-radius: 0.5rem;
-  mask-image: linear-gradient(to left, black, transparent 66.666667%);
-}
-
+/* Keep shared declarations before the CTA override; production minification otherwise drops the home selector. */
 .editor-download-cta::before,
 :root:has(.VPHome)::before {
   content: "";
@@ -91,6 +87,11 @@
   background-repeat: repeat;
   background-position: right top;
   mask-composite: intersect;
+}
+
+.editor-download-cta::before {
+  border-radius: 0.5rem;
+  mask-image: linear-gradient(to left, black, transparent 66.666667%);
 }
 
 :root:has(.VPHome) {
