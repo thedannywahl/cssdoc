@@ -650,7 +650,7 @@ test.each([
   },
   {
     title: "unsupported preview revision",
-    model: { modelSchemaVersion: "1.0.0-preview.1", entries: [] },
+    model: { modelSchemaVersion: "1.0.0-preview.16", entries: [] },
     message: "unsupported modelSchemaVersion",
   },
 ])("resolveProviders rejects a $title with regeneration guidance", ({ model, message }) => {

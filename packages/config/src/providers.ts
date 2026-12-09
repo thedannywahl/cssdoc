@@ -103,11 +103,11 @@ function loadModel(file: string): CssDocEntry[] {
   }
   const result = validateCssDocModelSnapshot(data);
   if (result instanceof ArkErrors) {
-    const errors = result.map((error) => {
+    const errors = result.issues.map((error) => {
       const path = error.path
         .map((key) => String(key).replaceAll("~", "~0").replaceAll("/", "~1"))
         .join("/");
-      return `${path ? `/${path}` : "/"}: ${error.problem}`;
+      return `${path ? `/${path}` : "/"}: ${error.message}`;
     });
     throw new TypeError(`Invalid provider model: ${errors.join("; ")}`);
   }

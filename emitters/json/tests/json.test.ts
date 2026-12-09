@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { CSSDOC_MODEL_SCHEMA_VERSION, type CssDocEntry, parseCssDocs, toJson } from "@cssdoc/core";
-import { ArkErrors, validateCssDocModel } from "@cssdoc/core/schema";
+import { ArkErrors, createModelJsonSchemas, validateCssDocModel } from "@cssdoc/core/schema";
 import type { CssDocModelSnapshot } from "@cssdoc/core/schema";
 import { createIndex } from "@cssdoc/index";
 import { Ajv } from "ajv";
@@ -432,11 +432,13 @@ test("both generated draft-07 schemas validate recursive records independently",
     ],
   };
   const validateEntry = new Ajv({ allErrors: true }).compile(cssDocEntrySchema);
+  const validateRuntimeEntry = new Ajv({ allErrors: true }).compile(createModelJsonSchemas().entry);
 
   expect(cssDocSchema.$schema).toBe("http://json-schema.org/draft-07/schema#");
   expect(cssDocEntrySchema.$schema).toBe("http://json-schema.org/draft-07/schema#");
   expect(validateModel(snapshot([entry]))).toBe(true);
   expect(validateEntry(entry)).toBe(true);
+  expect(validateRuntimeEntry(entry)).toBe(true);
 
   const input = [entry];
 
@@ -448,8 +450,50 @@ test("both generated draft-07 schemas validate recursive records independently",
   };
 
   expect(validateEntry(invalid)).toBe(false);
+  expect(validateRuntimeEntry(invalid)).toBe(false);
   expect(validateModel(snapshot([invalid]))).toBe(false);
   expect(validateCssDocModel([invalid])).toBeInstanceOf(ArkErrors);
+});
+
+test("ArkType 3 model schema retains RC.1 validation behavior across the revision change", () => {
+  const previousSchema: unknown = JSON.parse(
+    readFileSync(
+      new URL("../../../docs/releases/1.0.0-rc.1/snapshot/model.schema.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  if (
+    typeof previousSchema !== "object" ||
+    previousSchema === null ||
+    Array.isArray(previousSchema)
+  ) {
+    throw new TypeError("Expected the published RC.1 schema object");
+  }
+  const previous = new Ajv({ allErrors: true }).compile(previousSchema);
+  const [entry] = parseModel(renderJson(parseCssDocs(CSS)));
+  const cases = [
+    entry,
+    { ...entry, kind: "invalid" },
+    { ...entry, examples: [{ text: "Example", labels: ["docs", "docs"] }] },
+    { ...entry, examples: [{ text: "Example", labels: ["Docs"] }] },
+    { ...entry, parts: [{ name: "icon", extra: true }] },
+    {
+      ...entry,
+      structure: [{ selector: ".button", children: [{ selector: false, children: [] }] }],
+    },
+    { ...entry, structure: [{ selector: ".button", children: [], cardinality: "max-03" }] },
+  ];
+
+  for (const candidate of cases) {
+    const before = previous({ modelSchemaVersion: "1.0.0-preview.16", entries: [candidate] });
+    const after = validateModel({
+      modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION,
+      entries: [candidate],
+    });
+
+    expect(after).toBe(before);
+    expect(validateCssDocModel([candidate]) instanceof ArkErrors).toBe(!after);
+  }
 });
 
 test.each([

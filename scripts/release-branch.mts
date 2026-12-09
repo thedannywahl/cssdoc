@@ -9,7 +9,8 @@ const positiveInteger = /^[1-9]\d*$/;
 
 /** Shared release-line boundary for preparation, publication, and generated PRs. */
 export const ReleaseBranch: type.instantiate<"string"> = type("string").narrow(
-  (value, ctx) => releaseBranch.test(value) || ctx.reject("a release/<major>.<minor> branch"),
+  (value, ctx) =>
+    releaseBranch.test(value) || ctx.reject({ expected: "a release/<major>.<minor> branch" }),
 );
 /** Main produces deployable docs, but never authorizes release publication. */
 export const CandidateBranch: type.instantiate<"string"> = ReleaseBranch.or("'main'");
@@ -17,7 +18,7 @@ export const CandidateBranch: type.instantiate<"string"> = ReleaseBranch.or("'ma
 export const ReleaseRef: type.instantiate<"string"> = type("string").narrow(
   (value, ctx) =>
     (value.startsWith("refs/heads/") && ReleaseBranch.allows(value.slice("refs/heads/".length))) ||
-    ctx.reject("a refs/heads/release/<major>.<minor> ref"),
+    ctx.reject({ expected: "a refs/heads/release/<major>.<minor> ref" }),
 );
 /** Reject workflow identifiers outside JavaScript's exact integer range. */
 const WorkflowNumbers = type({ runId: "number.safe > 0", runAttempt: "number.safe > 0" });

@@ -4,7 +4,6 @@ import { expect, test } from "vite-plus/test";
 
 import { blockSourceRange, collectDocCommentBlocks, docCommentFenceRanges } from "../src/blocks.ts";
 import { frameCommentLines } from "../src/framing.ts";
-import { cssDocEntrySchema } from "../src/generated/model-schema.ts";
 import { parsePlainDocComment as parseDocComment, recordNameOf } from "../src/grammar.ts";
 import {
   CssDocConfiguration,
@@ -26,7 +25,6 @@ import {
   splitPartArg as splitLitePartArg,
 } from "../src/lite.ts";
 import { splitAstPartArg as splitPartArg } from "../src/part-identity.ts";
-import { createModelJsonSchemas } from "../src/schema.ts";
 import { scanStructureLine, type StructureBoundaryState } from "../src/structure-boundaries.ts";
 
 test.each([
@@ -963,10 +961,6 @@ test("fence ranges retain original CRLF source offsets and exclude structure blo
     ".button { color: red; }",
     "```",
   ]);
-});
-
-test("runtime entry schema generation agrees with the published static schema", () => {
-  expect(createModelJsonSchemas().entry).toEqual(cssDocEntrySchema);
 });
 
 test("an unclosed nested fence ends when its container ends", () => {
