@@ -118,6 +118,7 @@ test("requires new nonempty notes for shipped changes, not old notes or spoofed 
     commit();
     const base = git("rev-parse", "HEAD");
     git("switch", "-qc", "changeset-release/main");
+    git("branch", "-D", "main");
     writeFileSync(join(root, "packages/core/src/index.ts"), 'export const value = "after";');
     commit();
 
