@@ -64,6 +64,23 @@ test("migrates config before source and safely resumes the completed run", () =>
   });
 });
 
+test("runs only the explicitly selected phase", () => {
+  withProject('{ "rules": {} }\n', (root) => {
+    const result = migrateCombined({ ...options(root), sources: [] }, runners);
+
+    expect(result.report.status).toBe("completed");
+    expect(result.report.config.status).toBe("completed");
+    expect(result.report.source.status).toBe("not-selected");
+  });
+  withProject('{"configVersion":1}\n', (root) => {
+    const result = migrateCombined({ ...options(root), configs: [] }, runners);
+
+    expect(result.report.status).toBe("completed");
+    expect(result.report.config.status).toBe("not-selected");
+    expect(result.report.source.status).toBe("completed");
+  });
+});
+
 test("blocks source for config review and resumes after recording its resolution", () => {
   withProject('{ "render": { "sectionOrder": ["demo"] } }\n', (root) => {
     const before = readFileSync(join(root, "entry.css"), "utf8");
@@ -178,5 +195,27 @@ test("validates all saved phases before allowing config writes", () => {
     ).toThrow("JSON");
     expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toBe(before);
     expect(existsSync(join(root, MIGRATION_STATE_PATHS.configJournal))).toBe(false);
+  });
+});
+
+test("rejects changed resume selections and stale source state before config writes", () => {
+  withProject('{ "rules": {} }\n', (root) => {
+    const first = migrateCombined(options(root), runners);
+
+    expect(first.report.status).toBe("completed");
+
+    writeFileSync(join(root, "other.css"), ".other {}");
+
+    expect(() => migrateCombined({ ...options(root), resume: true }, runners)).toThrow(
+      "Resume selections do not match",
+    );
+
+    const config = readFileSync(join(root, "cssdoc.json"), "utf8");
+    writeFileSync(join(root, "entry.css"), ".changed {}");
+
+    expect(() =>
+      migrateCombined({ ...options(root), configs: [], sources: [], resume: true }, runners),
+    ).toThrow("changed since phase state");
+    expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toBe(config);
   });
 });
