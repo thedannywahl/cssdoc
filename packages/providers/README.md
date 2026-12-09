@@ -5,4 +5,4 @@ Lint adapters and the language server expose these providers in their hosts.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/guide/setup/providers)

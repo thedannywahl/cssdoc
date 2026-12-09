@@ -10,4 +10,4 @@ push changed settings in configuration-change notifications, which apply on top 
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/reference/project/language-server)

@@ -5,4 +5,4 @@ index and public projection for publication.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/guide/publish/emitters)

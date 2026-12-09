@@ -7,4 +7,4 @@ It supports TypeDoc 0.28.20 and later in the 0.28.x line.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/guide/publish/publish-with-typedoc)

@@ -5,4 +5,4 @@ CodeMirror syntax packages share this dependency-free specification.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/reference/specification/grammar)

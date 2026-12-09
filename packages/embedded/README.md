@@ -7,4 +7,4 @@ Browser consumers need a runtime with `RegExp.escape`; cssdoc doesn't include a 
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/guide/write/embedded-css)

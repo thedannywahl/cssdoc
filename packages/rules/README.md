@@ -11,4 +11,4 @@ for the contributor workflow.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/reference/project/lint)

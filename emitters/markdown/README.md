@@ -5,4 +5,4 @@ uses it to publish CSS pages alongside TypeDoc output.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/guide/publish/emitters)

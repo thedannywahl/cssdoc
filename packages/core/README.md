@@ -8,4 +8,4 @@ include a polyfill.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/api/packages/@cssdoc/core/)

@@ -5,4 +5,4 @@ A TextMate grammar and Shiki language for grammarkdown, the notation used by `@c
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/guide/setup/syntax-highlighting)

@@ -5,4 +5,4 @@ editor tooling can use these parsers to read documentation from those dialects.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/reference/project/config-parsing)

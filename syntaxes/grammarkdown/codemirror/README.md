@@ -7,4 +7,4 @@ extension uses the editor's CodeMirror instances.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/guide/setup/syntax-highlighting)

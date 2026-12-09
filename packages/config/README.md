@@ -5,4 +5,4 @@ Loads and validates cssdoc project configuration, sources, and providers. It bui
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/guide/setup/config)

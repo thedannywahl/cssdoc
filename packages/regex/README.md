@@ -5,7 +5,7 @@ and test fixtures. The parser, providers, and syntax tooling share these pattern
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/reference/specification/patterns)
 
 ## Usage
 

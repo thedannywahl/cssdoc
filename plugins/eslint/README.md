@@ -8,4 +8,4 @@ It supports ESLint 10.16 and later in the 10.x line. The optional CSS and HTML p
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/guide/setup/linting)

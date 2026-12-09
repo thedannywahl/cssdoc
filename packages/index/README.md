@@ -5,4 +5,4 @@ usage abstraction. Providers, lint adapters, emitters, and editor tooling use it
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/next/api/packages/@cssdoc/index/)
