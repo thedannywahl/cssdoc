@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/embedded",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "description": "Extract cssdoc-annotated CSS embedded in JS/TS tagged templates, HTML-like <style> blocks, and Markdown code fences.",
   "keywords": [
     "css",

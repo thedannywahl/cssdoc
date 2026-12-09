@@ -1,6 +1,6 @@
 {
   "name": "cssdoc",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "private": true,
   "description": "A documentation toolchain for plain CSS — TSDoc, for CSS.",
   "homepage": "https://cssdoc.dev",
