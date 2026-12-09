@@ -23,7 +23,6 @@ export {
   type CssDocHostConfigMigrationOptions,
 } from "./migration/report.ts";
 export {
-  MigrationStateError,
   migrateCssDocDirectiveFiles,
   migrateCssDocHostConfigFiles,
   migrateConfigFiles,
@@ -34,3 +33,4 @@ export {
   type MigrateCssDocHostConfigFilesOptions,
   type RecordMigrationResolutionOptions,
 } from "./migration-runner.ts";
+export { MigrationStateError } from "./migration/state-io.ts";
