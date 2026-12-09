@@ -798,15 +798,13 @@ test("merged configs retain required artifact and publishing boundaries", () => 
   expect(vscodeConfig.run?.tasks?.package).toMatchObject({ cache: false });
   expect(vscodeConfig.run?.tasks?.["package:preview"]).toMatchObject({ cache: false });
   expect(benchmarkConfig.test?.experimental).toMatchObject({ viteModuleRunner: false });
+  expect(benchmarkConfig.test?.benchmark?.exclude).toEqual(rootConfig.test?.exclude);
   expect(benchmarkConfig.test?.coverage).toEqual(rootConfig.test?.coverage);
 });
 
-test.each([
-  ["@cssdoc/tmlanguage", "syntaxes/cssdoc/tmlanguage", ["packages/regex", "packages/spec"]],
-  ["@cssdoc/grammarkdown-tmlanguage", "syntaxes/grammarkdown/tmlanguage", ["packages/regex"]],
-])("%s generation builds its workspace dependencies first", (name, path, dependencies) => {
+function taskPlanSteps(task: string, key: string): unknown[] {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const result = spawnSync("vp", ["run", "--dry-run", "--json", `${name}#generate`], {
+  const result = spawnSync("vp", ["run", "--dry-run", "--json", task], {
     cwd: root,
     encoding: "utf8",
   });
@@ -815,11 +813,18 @@ test.each([
   }
   const output: unknown = JSON.parse(result.stdout);
   if (!isObject(output) || !isObject(output.plan)) throw new TypeError("Missing task plan");
-  const generate = output.plan[`${path}#generate`];
-  if (!isObject(generate) || !Array.isArray(generate.steps)) {
-    throw new TypeError("Missing generation steps");
+  const entry = output.plan[key];
+  if (!isObject(entry) || !Array.isArray(entry.steps)) {
+    throw new TypeError(`Missing task steps for ${task}`);
   }
-  const [build, script] = generate.steps as unknown[];
+  return entry.steps as unknown[];
+}
+
+test.each([
+  ["@cssdoc/tmlanguage", "syntaxes/cssdoc/tmlanguage", ["packages/regex", "packages/spec"]],
+  ["@cssdoc/grammarkdown-tmlanguage", "syntaxes/grammarkdown/tmlanguage", ["packages/regex"]],
+])("%s generation builds its workspace dependencies first", (name, path, dependencies) => {
+  const [build, script] = taskPlanSteps(`${name}#generate`, `${path}#generate`);
   if (!isObject(build) || !isObject(build.plan) || !isObject(script)) {
     throw new TypeError("Missing generation build or script");
   }
@@ -830,4 +835,24 @@ test.each([
     expect.arrayContaining(dependencies.map((dep) => `${dep}#build`)),
   );
   expect(script.args).toContain("scripts/generate.mts");
+});
+
+test.each([
+  ["bench", ["vp run build"], "scripts/prepare-benchmark-results.mts"],
+  [
+    "fallow:health:measured",
+    ["vp run test:coverage", "vp run coverage:ratchet"],
+    "scripts/check-fallow-health-inputs.mts",
+  ],
+])("%s expands prerequisites before its shell command", (task, prerequisites, shellEntry) => {
+  const steps = taskPlanSteps(task, task);
+
+  expect(
+    steps.slice(0, -1).map((step) => (isObject(step) ? step.expandedFrom : undefined)),
+  ).toEqual(prerequisites);
+
+  const shell = steps.at(-1);
+  if (!isObject(shell) || !Array.isArray(shell.args)) throw new TypeError("Missing shell command");
+
+  expect(shell.args.at(-1)).toContain(shellEntry);
 });
