@@ -74,11 +74,7 @@
   isolation: isolate;
 }
 
-.editor-download-cta::before {
-  border-radius: 0.5rem;
-  mask-image: linear-gradient(to left, black, transparent 66.666667%);
-}
-
+/* Keep shared declarations before the CTA override; production minification otherwise drops the home selector. */
 .editor-download-cta::before,
 :root:has(.VPHome)::before {
   content: "";
@@ -91,6 +87,11 @@
   background-repeat: repeat;
   background-position: right top;
   mask-composite: intersect;
+}
+
+.editor-download-cta::before {
+  border-radius: 0.5rem;
+  mask-image: linear-gradient(to left, black, transparent 66.666667%);
 }
 
 :root:has(.VPHome) {
@@ -116,6 +117,19 @@
 
 .VPNavBar.home {
   background-color: var(--vp-nav-bg-color);
+}
+
+.VPHome .VPHero .VPButton[href$="/next/guide/migrating-to-1"] {
+  gap: 0.5rem;
+}
+
+.VPHome .VPHero .VPButton[href$="/next/guide/migrating-to-1"]::before {
+  content: "";
+  width: 1.25em;
+  height: 1.25em;
+  flex: 0 0 auto;
+  background-color: currentColor;
+  mask: url("./circle-fading-arrow-up.svg") center / contain no-repeat;
 }
 
 .VPButton:is(.pantoken-vscode, .pantoken-vscodium, .pantoken-zed)::before {

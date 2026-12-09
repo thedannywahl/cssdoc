@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 
 import { installVersionFallback } from "@viteplus/versions/fallback";
+import { parse } from "postcss";
 import { expect, test, vi } from "vite-plus/test";
 import { createApp } from "vue";
 
 import theme from "../../.vitepress/theme/index.ts";
+
+import customCss from "../../.vitepress/theme/styles/custom.css?raw";
 
 vi.mock(import("@viteplus/versions/fallback"), () => ({ installVersionFallback: vi.fn() }));
 vi.mock(import("vitepress/theme"), () => ({ default: {} }));
@@ -43,4 +46,34 @@ test("installs the version fallback only when router and site data are available
   theme.enhanceApp?.({ app: createApp({}), router, siteData });
 
   expect(installVersionFallback).toHaveBeenCalledWith(router, siteData);
+});
+
+test("the migration icon is limited to the preview home action", () => {
+  const styles = parse(customCss);
+  const icons = [];
+  styles.walkRules((rule) => {
+    if (rule.selector.endsWith("::before") && rule.toString().includes("circle-fading-arrow-up")) {
+      icons.push(rule);
+    }
+  });
+
+  expect(icons).toHaveLength(1);
+
+  const preview = globalThis.document.createElement("div");
+  preview.innerHTML = `
+    <div class="VPHome"><div class="VPHero">
+      <a class="VPButton" href="/next/guide/migrating-to-1">Migrate to 1.0</a>
+      <a class="VPButton" href="/cssdoc/next/guide/migrating-to-1">Migrate to 1.0</a>
+      <a class="VPButton" href="/guide/migrating-to-1">Stable</a>
+      <a class="VPButton" href="/next/playground">Try it</a>
+    </div></div>
+    <a class="VPButton" href="/next/guide/migrating-to-1">Other link</a>
+  `;
+  const matches = preview.querySelectorAll(icons[0].selector.replace("::before", ""));
+
+  expect([...matches].map((link) => link.textContent)).toEqual([
+    "Migrate to 1.0",
+    "Migrate to 1.0",
+  ]);
+  expect(icons[0].toString()).toContain("background-color: currentColor");
 });

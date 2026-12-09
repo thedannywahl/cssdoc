@@ -161,6 +161,59 @@ describe("Pantoken theme pruning", () => {
   });
 });
 
+describe("Pantoken production styles", () => {
+  test("production minification retains both home and editor pattern pseudo-elements", async () => {
+    const source = readFileSync(
+      new URL("../../.vitepress/theme/styles/custom.css", import.meta.url),
+      "utf8",
+    );
+    const css = parsePostcss(source);
+    css.walkAtRules("import", (rule) => {
+      rule.remove();
+    });
+    const fixture: Plugin = {
+      name: "test-home-css",
+      resolveId: (id) =>
+        id === "virtual:entry" || id === "virtual:theme.css" ? `\0${id}` : undefined,
+      load: (id) => {
+        if (id === "\0virtual:entry") return 'import "virtual:theme.css"';
+        if (id === "\0virtual:theme.css") return css.toString();
+        return undefined;
+      },
+    };
+    const result = await build({
+      configFile: false,
+      logLevel: "silent",
+      css: { postcss: { plugins: [expandTheme()] } },
+      plugins: [fixture, pruneThemeBundle()],
+      build: { write: false, cssCodeSplit: false, rolldownOptions: { input: "virtual:entry" } },
+    });
+    if (Array.isArray(result) || !("output" in result)) {
+      throw new TypeError("Expected build output");
+    }
+    const style = result.output.find(
+      (output) => output.type === "asset" && output.fileName.endsWith(".css"),
+    );
+    if (style?.type !== "asset") throw new TypeError("Expected CSS asset");
+    const compiled = parsePostcss(style.source.toString());
+    for (const selector of [":root:has(.VPHome):before", ".editor-download-cta:before"]) {
+      const declarations = new Map<string, string>();
+      compiled.walkRules((rule) => {
+        if (rule.selectors.includes(selector)) {
+          rule.walkDecls((declaration) => {
+            declarations.set(declaration.prop, declaration.value);
+          });
+        }
+      });
+
+      expect(declarations.get("content")).toBe('""');
+      expect(declarations.get("background-image")).toBe("var(--vp-home-pattern-image)");
+      expect(declarations.get("position")).toBe("absolute");
+      expect(declarations.get("mask-image")).toContain("linear-gradient");
+    }
+  });
+});
+
 describe("Pantoken bundle pruning", () => {
   test("the build plugin prunes the composed CSS asset", async () => {
     const fixture: Plugin = {
