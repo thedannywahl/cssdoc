@@ -83,14 +83,30 @@ test("does not create an editor after an immediate unmount", async () => {
   expect(wrapper.find(".cm-editor").exists()).toBe(false);
 });
 
-test.each(["next", "0.20"] as const)("loads the %s CSS highlighter", async (version) => {
+test.each(["next", undefined, "0.20"] as const)("loads the %s CSS highlighter", async (version) => {
   const wrapper = mount(CodeEditor, {
     props: { lang: "css", modelValue: "/** @component button */\n.button {}", version },
+    attachTo: document.body,
   });
   try {
     await vi.waitFor(() => expect(wrapper.find(".cm-editor").exists()).toBe(true));
 
-    expect(wrapper.find(".cm-content").text()).toContain("@component");
+    const tag = wrapper.get(".cm-cssdoc-tag").element;
+    const inner = tag.querySelector("span");
+    if (!inner) throw new Error("Expected a CSS syntax span inside the cssdoc tag");
+
+    expect(tag.textContent).toBe("@component");
+
+    const inheritsColor = [...document.styleSheets].some((sheet) =>
+      [...sheet.cssRules].some(
+        (rule) =>
+          rule instanceof CSSStyleRule &&
+          inner.matches(rule.selectorText) &&
+          rule.style.color === "inherit",
+      ),
+    );
+
+    expect(inheritsColor).toBe(version !== "0.20");
   } finally {
     wrapper.unmount();
   }
