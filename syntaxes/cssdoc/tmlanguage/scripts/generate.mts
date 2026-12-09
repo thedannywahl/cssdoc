@@ -1,6 +1,6 @@
 // Regenerate cssdoc.injection.tmLanguage.json from the built grammar builder. VS Code's
 // contributes.grammars needs a physical file, so we emit one from @cssdoc/spec's vocabulary; the
-// tests assert the committed file stays in sync. Run after building: `pnpm --filter @cssdoc/tmlanguage build && … generate`.
+// tests assert the committed file stays in sync. Run `vp run @cssdoc/tmlanguage#generate`.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 

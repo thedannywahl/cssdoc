@@ -754,7 +754,11 @@ test("merged Vite configs retain package-specific pack settings and tasks", () =
   });
   expect(grammarConfig).toMatchObject({
     pack: { deps: { resolveDepSubpath: true }, dts: true, exports: false },
-    run: { tasks: { generate: { command: "node scripts/generate.mts", cache: false } } },
+    run: {
+      tasks: {
+        generate: { command: "vp run -t build && node scripts/generate.mts", cache: false },
+      },
+    },
   });
   expect(codemirrorConfig).toMatchObject({
     pack: { deps: { resolveDepSubpath: true }, dts: true, exports: false },
@@ -795,4 +799,35 @@ test("merged configs retain required artifact and publishing boundaries", () => 
   expect(vscodeConfig.run?.tasks?.["package:preview"]).toMatchObject({ cache: false });
   expect(benchmarkConfig.test?.experimental).toMatchObject({ viteModuleRunner: false });
   expect(benchmarkConfig.test?.coverage).toEqual(rootConfig.test?.coverage);
+});
+
+test.each([
+  ["@cssdoc/tmlanguage", "syntaxes/cssdoc/tmlanguage", ["packages/regex", "packages/spec"]],
+  ["@cssdoc/grammarkdown-tmlanguage", "syntaxes/grammarkdown/tmlanguage", ["packages/regex"]],
+])("%s generation builds its workspace dependencies first", (name, path, dependencies) => {
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const result = spawnSync("vp", ["run", "--dry-run", "--json", `${name}#generate`], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (result.status !== 0) {
+    throw new Error(result.stderr || `Task plan exited ${String(result.status)}`);
+  }
+  const output: unknown = JSON.parse(result.stdout);
+  if (!isObject(output) || !isObject(output.plan)) throw new TypeError("Missing task plan");
+  const generate = output.plan[`${path}#generate`];
+  if (!isObject(generate) || !Array.isArray(generate.steps)) {
+    throw new TypeError("Missing generation steps");
+  }
+  const [build, script] = generate.steps as unknown[];
+  if (!isObject(build) || !isObject(build.plan) || !isObject(script)) {
+    throw new TypeError("Missing generation build or script");
+  }
+  const ownBuild = build.plan[`${path}#build`];
+  if (!isObject(ownBuild)) throw new TypeError("Missing grammar build");
+
+  expect(ownBuild.dependsOn).toEqual(
+    expect.arrayContaining(dependencies.map((dep) => `${dep}#build`)),
+  );
+  expect(script.args).toContain("scripts/generate.mts");
 });
