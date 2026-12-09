@@ -24,11 +24,16 @@ export interface InspectMigrationPhaseOptions {
 }
 
 /** Check current files against the hashes authorized by the authoritative phase state. */
-function validateFileHashes(root: string, files: readonly CssDocConfigMigrationFile[]): void {
+function validateFileHashes(
+  root: string,
+  files: readonly CssDocConfigMigrationFile[],
+  pending: boolean,
+): void {
   for (const file of files) {
     const path = resolveProjectPath(root, file.path);
     const current = hash(readUtf8File(path.absolute));
-    if (current !== file.beforeSha256 && current !== file.afterSha256) {
+    const allowBefore = pending || file.status === "needs-review";
+    if (current !== file.afterSha256 && (!allowBefore || current !== file.beforeSha256)) {
       throw new Error(`Migration input changed since phase state was saved: ${file.path}.`);
     }
   }
@@ -87,7 +92,8 @@ export function inspectMigrationPhaseState(options: InspectMigrationPhaseOptions
     validateFileHashes(
       root,
       journal.files.map(({ file }) => file),
+      true,
     );
-  } else if (report !== undefined) validateFileHashes(root, report.files);
+  } else if (report !== undefined) validateFileHashes(root, report.files, false);
   return { hasReport, hasJournal };
 }

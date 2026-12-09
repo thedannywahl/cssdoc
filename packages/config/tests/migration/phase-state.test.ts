@@ -35,6 +35,10 @@ test("inspects report selection, version, and hashes without modifying input", (
       "source version",
     );
 
+    writeFileSync(join(root, "cssdoc.json"), source);
+
+    expect(() => inspectMigrationPhaseState(options)).toThrow("changed since phase state");
+
     writeFileSync(join(root, "cssdoc.json"), `${migrated}// changed\n`);
 
     expect(() => inspectMigrationPhaseState(options)).toThrow("changed since phase state");
