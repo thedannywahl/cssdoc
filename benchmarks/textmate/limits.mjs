@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 export function validateLimits(cpuMax, memoryMax, expectedCpus, expectedBytes) {
   const [quota, period] = cpuMax.trim().split(" ").map(Number);
@@ -10,7 +11,7 @@ export function validateLimits(cpuMax, memoryMax, expectedCpus, expectedBytes) {
   }
 }
 
-if (process.argv[1]?.endsWith("/limits.mjs")) {
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   const expectedCpus = Number(process.argv[2]);
   const expectedBytes = Number(process.argv[3]);
   if (

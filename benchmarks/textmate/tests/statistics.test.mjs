@@ -40,3 +40,12 @@ test("does not summarize incomplete evidence as a speedup", () => {
     successfulPairs: 1,
   });
 });
+
+test("rejects invalid measurements instead of reporting a speedup", () => {
+  const report = {
+    complete: true,
+    trials: Array.from({ length: 5 }, () => ({ runs: [run("fork", 0), run("wasm", 1)] })),
+  };
+
+  expect(() => summarize(report)).toThrow("Invalid wallMs sample");
+});

@@ -28,3 +28,25 @@ test.each([0, 7])("records the command result when it exits %i", (status) => {
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("records a failure to start the timed command", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-timing-"));
+  const output = join(directory, "timing.json");
+  try {
+    const result = spawnSync(process.execPath, [timer, output, join(directory, "missing")]);
+    const timing = JSON.parse(readFileSync(output, "utf8"));
+
+    expect(result.status).toBe(1);
+    expect(timing.status).toBeNull();
+    expect(timing.error).toContain("ENOENT");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("requires a command and output path", () => {
+  const result = spawnSync(process.execPath, [timer], { encoding: "utf8" });
+
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain("Provide an output path and command");
+});
