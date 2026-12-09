@@ -1,0 +1,105 @@
+name: TextMate benchmark
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/benchmark-textmate.yml"
+      - "benchmarks/textmate/**"
+      - "syntaxes/**"
+      - "pnpm-lock.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [native, cpu2-memory2g, cpu1-memory1g]
+        allocation: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version: "26.14.0"
+          cache: false
+      - name: Build prerequisites
+        run: vp run build
+      - name: Record hosted runner
+        run: |
+          mkdir -p "$RUNNER_TEMP/textmate-results"
+          test "$(node --version)" = v26.14.0
+          test -z "$(git status --porcelain)"
+          {
+            echo "image=$ImageOS $ImageVersion"
+            echo "runner=$RUNNER_OS $RUNNER_ARCH"
+            uname -a
+            lscpu
+            free -b
+            node --version
+            vp --version
+            git rev-parse HEAD
+            git status --short
+          } > "$RUNNER_TEMP/textmate-results/host.txt"
+      - name: Pull pinned container
+        if: matrix.profile != 'native'
+        run: docker pull node:26.14.0-bookworm@sha256:9f86aa4ebc43c4d83c6c53ed61ec5b969a5204c6c59af9ff36a1d566b9b6218f
+      - name: Measure native runner
+        if: matrix.profile == 'native'
+        run: |
+          status=0
+          for corpus in representative expanded; do
+            node benchmarks/textmate/run.mjs "$RUNNER_TEMP/textmate-results/$corpus.json" "$corpus" || status=1
+          done
+          node benchmarks/textmate/timed.mjs "$RUNNER_TEMP/textmate-results/grammar-test.json" \
+            vp test --run syntaxes/cssdoc/tmlanguage/tests/grammar.test.ts \
+            syntaxes/grammarkdown/tmlanguage/tests/grammar.test.ts || status=1
+          exit "$status"
+      - name: Measure constrained runner
+        if: matrix.profile != 'native'
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          if [ "$PROFILE" = cpu2-memory2g ]; then
+            cpus=2; memory=2g; bytes=2147483648
+          else
+            cpus=1; memory=1g; bytes=1073741824
+          fi
+          id=$(docker create --cpus "$cpus" --memory "$memory" --memory-swap "$memory" \
+            --volume "$GITHUB_WORKSPACE:/work" \
+            --volume "$RUNNER_TEMP/textmate-results:/results" --workdir /work \
+            node:26.14.0-bookworm@sha256:9f86aa4ebc43c4d83c6c53ed61ec5b969a5204c6c59af9ff36a1d566b9b6218f \
+            /bin/sh -c '
+              git config --global --add safe.directory /work || exit 1
+              node benchmarks/textmate/limits.mjs "$1" "$2" || exit 1
+              status=0
+              for corpus in representative expanded; do
+                node benchmarks/textmate/run.mjs "/results/$corpus.json" "$corpus" || status=1
+              done
+              node benchmarks/textmate/timed.mjs /results/grammar-test.json \
+                ./node_modules/.bin/vp test --run syntaxes/cssdoc/tmlanguage/tests/grammar.test.ts \
+                syntaxes/grammarkdown/tmlanguage/tests/grammar.test.ts || status=1
+              for metric in cpu.max memory.max memory.peak memory.events; do
+                cat "/sys/fs/cgroup/$metric" > "/results/$metric" || status=1
+              done
+              exit "$status"
+            ' sh "$cpus" "$bytes")
+          status=0
+          docker start --attach "$id" || status=$?
+          docker inspect "$id" > "$RUNNER_TEMP/textmate-results/container.json"
+          docker rm "$id"
+          exit "$status"
+      - name: Retain raw samples
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: textmate-${{ matrix.profile }}-${{ matrix.allocation }}
+          path: ${{ runner.temp }}/textmate-results/
+          if-no-files-found: warn
+          retention-days: 30
