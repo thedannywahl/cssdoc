@@ -11,6 +11,35 @@ import { load } from "../src/index.ts";
 
 const tsconfig = fileURLToPath(new URL("../../../docs/tsconfig.typedoc.json", import.meta.url));
 
+test("the render event discovers a config or skips CSS output when none exists", async () => {
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-discovery-"));
+  const app = await Application.bootstrap({ plugin: [], tsconfig });
+  const cwd = vi.spyOn(process, "cwd").mockReturnValue(out);
+  try {
+    load(app);
+    const error = vi.spyOn(app.logger, "error").mockReturnValue(undefined);
+    const event = new RendererEvent(
+      out,
+      new ProjectReflection("fixture", new ValidatingFileRegistry()),
+      [],
+    );
+    app.renderer.trigger(RendererEvent.END, event);
+
+    expect(error).not.toHaveBeenCalled();
+    expect(existsSync(join(out, "css"))).toBe(false);
+
+    writeFileSync(join(out, "cssdoc.json"), '{"configVersion": 1, "sources": ["input.css"]}');
+    writeFileSync(join(out, "input.css"), "/** @component button - Discovered. */ .button {}");
+    app.renderer.trigger(RendererEvent.END, event);
+
+    expect(readFileSync(join(out, "css", "button.md"), "utf8")).toContain("Discovered.");
+    expect(error).not.toHaveBeenCalled();
+  } finally {
+    cwd.mockRestore();
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test("the render event emits configured CSS pages and sidebar entries", async () => {
   const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-plugin-"));
   try {

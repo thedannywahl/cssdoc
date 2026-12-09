@@ -257,8 +257,8 @@ export function assertCreatedPr(
   }
 }
 
-/** Create a generated release PR using the verified branch and actor identity. */
-export function createGeneratedPr(root: string, input: GeneratedPrInput): string {
+/** Create and request protected auto-merge for a verified generated release PR. */
+export function createAutoMergeGeneratedPr(root: string, input: GeneratedPrInput): string {
   const { repository, actor, branch, base, title, body, existsError } = input;
   if (run("git", ["ls-remote", "--heads", "origin", `refs/heads/${branch}`], { cwd: root })) {
     throw new Error(existsError);
@@ -304,5 +304,6 @@ export function createGeneratedPr(root: string, input: GeneratedPrInput): string
     { cwd: root },
   );
   assertCreatedPr(root, url, repository, actor, branch, base);
+  run("gh", ["pr", "merge", url, "--repo", repository, "--auto", "--squash"], { cwd: root });
   return url;
 }

@@ -3,13 +3,13 @@
 cssdoc has several independent version numbers. Don't substitute a package version for a schema
 revision or put an index manifest into a provider model slot.
 
-| Version              | Current value      | Meaning                                        |
-| -------------------- | ------------------ | ---------------------------------------------- |
-| npm packages         | 1.0                | Installed implementation release line          |
-| `configVersion`      | `1`                | Authored project configuration format          |
-| `modelSchemaVersion` | `1.0.0-preview.17` | Current serialized documentation model         |
-| `reportVersion`      | `1`                | Persisted migration report format              |
-| JSON Schema draft    | draft-07           | Schema notation, independent of cssdoc formats |
+| Version              | Current value | Meaning                                        |
+| -------------------- | ------------- | ---------------------------------------------- |
+| npm packages         | 1.0           | Installed implementation release line          |
+| `configVersion`      | `1`           | Authored project configuration format          |
+| `modelSchemaVersion` | `1.0.0`       | Current serialized documentation model         |
+| `reportVersion`      | `1`           | Persisted migration report format              |
+| JSON Schema draft    | draft-07      | Schema notation, independent of cssdoc formats |
 
 ## Snapshot envelope
 
@@ -19,10 +19,9 @@ emitter's optional `index.json` is a separate list of name/kind/class/summary/pa
 are relative to that index. It isn't itself a provider model.
 
 The loader accepts explicitly supported revisions and validates entries. Regenerate unsupported
-preview, legacy, or unversioned files with the current producer. Stable `1.0.0` is reserved for stable
-promotion; a stable release cannot ship while the producer still declares a preview model.
-ArkType 3 changes the generated draft-07 schema representation in preview.17. Regenerate
-preview.16 provider snapshots before using them with this release.
+preview, legacy, or unversioned files with the current producer. Stable `1.0.0` is the published
+model contract. Regenerate provider snapshots from RC.2 or earlier before using them with this
+release.
 
 ## Authoring and public views
 

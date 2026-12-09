@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import type { assertBranchProtection, assertReleaseActor } from "./github-pr.mts";
-import { api, createGeneratedPr, run } from "./github-pr.mts";
+import { api, createAutoMergeGeneratedPr } from "./github-pr.mts";
 import { readCandidate, validateCandidate } from "./version-candidate.mts";
 import { writeVersionPr } from "./write-version-pr.mts";
 
@@ -9,8 +9,7 @@ vi.mock(import("./github-pr.mts"), () => ({
   api: vi.fn<typeof api>(),
   assertBranchProtection: vi.fn<typeof assertBranchProtection>(),
   assertReleaseActor: vi.fn<typeof assertReleaseActor>(),
-  createGeneratedPr: vi.fn<typeof createGeneratedPr>(),
-  run: vi.fn<typeof run>(),
+  createAutoMergeGeneratedPr: vi.fn<typeof createAutoMergeGeneratedPr>(),
 }));
 vi.mock(import("./version-candidate.mts"), () => ({
   readCandidate: vi.fn<typeof readCandidate>(),
@@ -37,7 +36,7 @@ test("checks source and candidate before creating and auto-merging the version P
   const patch = Buffer.from("patch");
   vi.mocked(api).mockReturnValue({ object: { sha: source } });
   vi.mocked(readCandidate).mockReturnValue({ metadata, patch });
-  vi.mocked(createGeneratedPr).mockReturnValue("local-pr");
+  vi.mocked(createAutoMergeGeneratedPr).mockReturnValue("local-pr");
 
   expect(writeVersionPr("checkout", input)).toBe("local-pr");
   expect(validateCandidate).toHaveBeenCalledWith(
@@ -48,17 +47,12 @@ test("checks source and candidate before creating and auto-merging the version P
     input.tree,
     input.hash,
   );
-  expect(createGeneratedPr).toHaveBeenCalledWith(
+  expect(createAutoMergeGeneratedPr).toHaveBeenCalledWith(
     "checkout",
     expect.objectContaining({
       branch: "changeset-release/release-1.0-123-2",
       base: "release/1.0",
     }),
-  );
-  expect(run).toHaveBeenCalledWith(
-    "gh",
-    ["pr", "merge", "local-pr", "--repo", input.repository, "--auto", "--squash"],
-    { cwd: "checkout" },
   );
 });
 
@@ -70,5 +64,5 @@ test("stops before opening a PR if the source moved or identity is invalid", () 
   expect(() => writeVersionPr("checkout", { ...input, runId: "0" })).toThrow(
     "valid release workflow identity",
   );
-  expect(createGeneratedPr).not.toHaveBeenCalled();
+  expect(createAutoMergeGeneratedPr).not.toHaveBeenCalled();
 });

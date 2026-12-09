@@ -1078,6 +1078,9 @@ test.each(["refs/heads/release/1.0", "refs/heads/main"])(
       };
 
       assertSyncWriterFailures(writer, input);
+
+      expect(readFileSync(join(f.root, ".fake-gh.log"), "utf8")).not.toContain("pr merge");
+
       execFileSync(process.execPath, [resolve("scripts/release/write-reconciliation-pr.mts")], {
         cwd: runner,
         env: {
@@ -1099,7 +1102,9 @@ test.each(["refs/heads/release/1.0", "refs/heads/main"])(
       expect(
         f.git("--git-dir", origin, "rev-parse", "refs/heads/reconcile/release-1.0-123-2^{tree}"),
       ).toBe(result.tree);
-      expect(readFileSync(join(f.root, ".fake-gh.log"), "utf8")).not.toContain("pr merge");
+      expect(readFileSync(join(f.root, ".fake-gh.log"), "utf8")).toContain(
+        "pr merge https://github.com/thedannywahl/cssdoc/pull/42 --repo thedannywahl/cssdoc --auto --squash",
+      );
 
       const retry = join(outside, "retry");
       f.git("clone", "-q", origin, retry);

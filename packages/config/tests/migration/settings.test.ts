@@ -233,6 +233,25 @@ test("reports conflicting scoped legacy rule settings without choosing a severit
   );
 });
 
+test("deduplicates equivalent scoped settings and fills missing scopes", () => {
+  const result = migrateConfigText(
+    `{
+  "rules": { "name-not-in-css": "warn" },
+  "ruleSeveritiesByTag": { "part": { "surface-not-found": "warn" } }
+}`,
+    migrationOptions,
+  );
+
+  expect(parse(result.content)).toMatchObject({
+    ruleSeveritiesByTag: {
+      part: { "surface-not-found": "warn" },
+      modifier: { "surface-not-found": "warn" },
+    },
+  });
+  expect(result.content).not.toContain("name-not-in-css");
+  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
+});
+
 test("keeps removed alias rule settings and flags them for review", () => {
   const source = `{
   "rules": { "alias-requires-canonical": "error" },

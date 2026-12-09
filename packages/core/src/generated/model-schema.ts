@@ -9,7 +9,7 @@ const definitions = {
       },
       "modelSchemaVersion": {
         "type": "string",
-        "const": "1.0.0-preview.17"
+        "const": "1.0.0"
       }
     },
     "required": [

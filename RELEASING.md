@@ -164,7 +164,9 @@ dispatcher rechecks CI, branch head, merged PR identity, and its original prepar
 dispatching Release. Docs-only changes use the independent docs path; mixed or unknown changes
 don't deploy ahead of package publication.
 
-Publication requests a reconciliation PR into `main` only after npm and the GitHub Release succeed.
+Publication opens a reconciliation PR into `main` and requests squash auto-merge only after npm and
+the GitHub Release succeed. Required reviews and checks still apply; failure to request auto-merge
+fails the reconciliation writer.
 Reconciliation preserves unconsumed development Changesets, newer preview versions/registry entries,
 and authored preview docs. By default it carries release bookkeeping, not arbitrary release-line
 source changes. It authenticates the original generated version merge even when publication runs

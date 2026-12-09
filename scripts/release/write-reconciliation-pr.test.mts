@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import type { assertBranchProtection, assertReleaseActor } from "./github-pr.mts";
-import { api, createGeneratedPr } from "./github-pr.mts";
+import { api, createAutoMergeGeneratedPr } from "./github-pr.mts";
 import { applyCandidate } from "./version-candidate.mts";
 import { writeReconciliationPr } from "./write-reconciliation-pr.mts";
 
@@ -13,7 +13,7 @@ vi.mock(import("./github-pr.mts"), () => ({
   api: vi.fn<typeof api>(),
   assertBranchProtection: vi.fn<typeof assertBranchProtection>(),
   assertReleaseActor: vi.fn<typeof assertReleaseActor>(),
-  createGeneratedPr: vi.fn<typeof createGeneratedPr>(),
+  createAutoMergeGeneratedPr: vi.fn<typeof createAutoMergeGeneratedPr>(),
 }));
 vi.mock(import("./version-candidate.mts"), () => ({
   applyCandidate: vi.fn<typeof applyCandidate>(),
@@ -46,7 +46,7 @@ test("binds both remote heads and the exact candidate before opening a main PR",
     vi.mocked(api).mockImplementation((path) => ({
       object: { sha: path.endsWith("/main") ? main : release },
     }));
-    vi.mocked(createGeneratedPr).mockReturnValue("local-pr");
+    vi.mocked(createAutoMergeGeneratedPr).mockReturnValue("local-pr");
 
     expect(writeReconciliationPr("checkout", candidate)).toBe("local-pr");
     expect(applyCandidate).toHaveBeenCalledWith(
@@ -57,7 +57,7 @@ test("binds both remote heads and the exact candidate before opening a main PR",
       input.tree,
       input.hash,
     );
-    expect(createGeneratedPr).toHaveBeenCalledWith(
+    expect(createAutoMergeGeneratedPr).toHaveBeenCalledWith(
       "checkout",
       expect.objectContaining({
         branch: "reconcile/release-1.0-123-2",
@@ -65,9 +65,18 @@ test("binds both remote heads and the exact candidate before opening a main PR",
       }),
     );
 
+    vi.mocked(createAutoMergeGeneratedPr).mockImplementationOnce(() => {
+      throw new Error("Auto-merge unavailable");
+    });
+
+    expect(() => writeReconciliationPr("checkout", candidate)).toThrow("Auto-merge unavailable");
+
+    vi.mocked(createAutoMergeGeneratedPr).mockClear();
+
     writeFileSync(join(directory, "extra"), "unexpected");
 
     expect(() => writeReconciliationPr("checkout", candidate)).toThrow("inventory");
+    expect(createAutoMergeGeneratedPr).not.toHaveBeenCalled();
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -78,5 +87,5 @@ test("rejects advanced heads before reading the candidate", () => {
 
   expect(() => writeReconciliationPr("checkout", input)).toThrow("advanced");
   expect(applyCandidate).not.toHaveBeenCalled();
-  expect(createGeneratedPr).not.toHaveBeenCalled();
+  expect(createAutoMergeGeneratedPr).not.toHaveBeenCalled();
 });

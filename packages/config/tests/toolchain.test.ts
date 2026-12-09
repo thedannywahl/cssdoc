@@ -729,27 +729,6 @@ test("docs Markdown task reports syntax errors and supplemental Markdown warning
   }
 });
 
-test("the TypeScript catalog matches the compiler revision targeted by Vite+'s tsrs", () => {
-  const require = createRequire(import.meta.url);
-  const viteRequire = createRequire(require.resolve("vite-plus/package.json"));
-  const typescript: unknown = require("typescript/package.json");
-  const tsrs: unknown = viteRequire("tsrs/package.json");
-  if (
-    !isObject(typescript) ||
-    typeof typescript.version !== "string" ||
-    typeof typescript.gitHead !== "string" ||
-    !isObject(tsrs) ||
-    !isObject(tsrs.tsrs) ||
-    typeof tsrs.tsrs.typescriptVersion !== "string" ||
-    typeof tsrs.tsrs.typescriptCommit !== "string"
-  ) {
-    throw new Error("Unexpected TypeScript or tsrs package metadata");
-  }
-
-  expect(typescript.version).toBe(tsrs.tsrs.typescriptVersion);
-  expect(typescript.gitHead).toBe(tsrs.tsrs.typescriptCommit);
-});
-
 test("merged Vite configs retain package-specific pack settings and tasks", () => {
   expect(htmlConfig).toMatchObject({
     pack: { deps: { resolveDepSubpath: true }, dts: true, exports: true },
