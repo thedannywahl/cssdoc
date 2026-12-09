@@ -4,6 +4,32 @@ All notable changes to the cssdoc packages are recorded here. New entries are ge
 [Changesets](https://github.com/changesets/changesets) at release time (`vp run release`).
 Public npm packages share one version; historical entries retain their original format.
 
+## v1.0.0-rc.2
+
+### Features
+
+- Upgrade model validation to ArkType 3. Validation errors now expose `issues` and issue `message`
+  instead of the array-like error API and `problem`. The generated model schema uses the new
+  `1.0.0-preview.17` format revision; regenerate older provider snapshots before loading them.
+
+- Add a combined migration command with explicit inputs, config-first execution, and phase-aware resume.
+
+### Fixes
+
+- Update the shared model-schema build input for the ArkType 3 model validation upgrade.
+
+- Update the Less parser to version 8.
+
+- Expose migration path, inherited-config coverage and fingerprints, and phase-state validation for callers that need to
+  preflight inputs before writing. Coordinators can require saved state to match a frozen selection.
+
+- Build the TextMate grammar packages and their workspace dependencies before regenerating grammar JSON.
+
+- Update shared build and generation tooling paths after grouping workspace scripts by domain and
+  converting JavaScript tooling to TypeScript. Public APIs and generated model schemas are unchanged.
+
+- Update the HTML serializer dependency to 9.0.7.
+
 ## v1.0.0-rc.1
 
 ### Fixes
