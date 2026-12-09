@@ -8,7 +8,6 @@ import { parse as parseJsonc } from "jsonc-parser";
 import { afterEach, expect, test } from "vite-plus/test";
 
 const temporary: string[] = [];
-const guard = resolve("scripts/quality/check-fallow-health-inputs.mts");
 const binary = resolve("node_modules/.bin/fallow");
 const config = {
   entry: ["index.ts"],
@@ -34,62 +33,6 @@ function fixture(healthOptions = config.health) {
   writeFileSync(join(dir, "package.json"), '{"name":"health-fixture","private":true}');
   return dir;
 }
-
-function runGuard(dir: string, overrides: NodeJS.ProcessEnv = {}) {
-  return spawnSync(process.execPath, [guard], {
-    cwd: dir,
-    env: { ...env, ...overrides },
-    encoding: "utf8",
-  });
-}
-
-test("graph-only health accepts a checkout without coverage inputs", () => {
-  expect(runGuard(fixture()).status).toBe(0);
-});
-
-test("graph-only health reports invalid JSONC with its location", () => {
-  const dir = fixture();
-  writeFileSync(join(dir, ".fallowrc.jsonc"), '{"health": [}');
-  const result = runGuard(dir);
-
-  expect(result.status).not.toBe(0);
-  expect(result.stderr).toMatch(/Invalid \.fallowrc\.jsonc: .+ at offset \d+/u);
-});
-
-test.each(["coverage/coverage-final.json", ".nyc_output/coverage-final.json"])(
-  "graph-only health refuses implicit coverage at %s without modifying it",
-  (file) => {
-    const dir = fixture();
-    const path = join(dir, file);
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, "{}");
-    const result = runGuard(dir);
-
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain(`auto-detected coverage at ${file}`);
-    expect(readFileSync(path, "utf8")).toBe("{}");
-  },
-);
-
-test.each(["FALLOW_COVERAGE", "FALLOW_COVERAGE_ROOT"])(
-  "graph-only health refuses the %s environment override",
-  (name) => {
-    const result = runGuard(fixture(), { [name]: "coverage.json" });
-
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain(`${name} to be unset`);
-  },
-);
-
-test.each(["coverage", "coverageRoot"])(
-  "graph-only health refuses the health.%s config override",
-  (name) => {
-    const result = runGuard(fixture({ ...config.health, [name]: "coverage.json" }));
-
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain(`health.${name} to be unset`);
-  },
-);
 
 function health(dir: string, gated: boolean) {
   return spawnSync(

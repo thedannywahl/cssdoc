@@ -4,13 +4,13 @@ import { join } from "node:path";
 
 import { expect, test } from "vite-plus/test";
 
+import { PATTERN_DEFINITIONS } from "../../packages/regex/src/index.ts";
 import {
   localCaptureMaps,
   localCaptureNames,
   validateSharedCaptureAssertions,
-} from "../../../scripts/generation/regex-local.mts";
-import { syncRegex } from "../../../scripts/generation/sync-regex.mts";
-import { PATTERN_DEFINITIONS } from "../src/definitions/patterns.ts";
+} from "./regex-local.mts";
+import { syncRegex } from "./sync-regex.mts";
 
 test("local discovery unwraps assertions and satisfies without executing consumer modules", () => {
   const source = `

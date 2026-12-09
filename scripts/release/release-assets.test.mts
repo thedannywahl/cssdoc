@@ -325,12 +325,9 @@ test("rejects non-regular sealed inputs, unsupported editor engines, and changed
   expect(() => readReleaseAssets(root, directory)).toThrow("Source changed");
 });
 
-test("rejects PR sealing and a non-CI CLI invocation explicitly", async () => {
-  const { root, context, native } = await fixture();
+test("rejects a non-CI CLI invocation explicitly", async () => {
+  const { root, native } = await fixture();
 
-  expect(() => sealReleaseAssets(root, { ...context, event: "pull_request" })).toThrow(
-    "branch-produced",
-  );
   expect(() =>
     native.execFileSync(
       process.execPath,

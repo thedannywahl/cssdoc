@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { downloadVerifiedNpmCandidates } from "./download-npm-candidates.mts";
+import { downloadVerifiedReleaseAssets } from "./download-release-assets.mts";
 import { sealedCheckout } from "./fixtures/sealed-checkout.mts";
 
 vi.mock(import("node:child_process"), async (original) => ({
@@ -122,6 +123,21 @@ test("downloads server-bound bytes and revalidates CI on every retry without rep
   expect(vi.mocked(execFileSync).mock.calls.some(([command]) => command === "vp")).toBe(false);
 });
 
+test("returns the full authorized release manifest and removes extracted files on disposal", async () => {
+  const { root, context, sourceSha, output, manifest } = await fixture();
+  const assets = downloadVerifiedReleaseAssets(root, context, sourceSha);
+  const { directory } = assets;
+
+  expect(assets.manifest.npm).toEqual(manifest);
+  expect(readFileSync(join(directory, "cssdoc.vsix"))).toEqual(
+    readFileSync(join(output, "cssdoc.vsix")),
+  );
+
+  assets.remove();
+
+  expect(() => readFileSync(join(directory, "cssdoc.vsix"))).toThrow("ENOENT");
+});
+
 test.each([
   [{ artifact: { expired: true } }, "expired"],
   [{ duplicates: true }, "duplicate run-attempt"],
@@ -158,5 +174,5 @@ test.each([
 ])("rejects incorrect evidence or bytes: %j", async (change, message) => {
   const { root, context, sourceSha } = await fixture(change);
 
-  expect(() => downloadVerifiedNpmCandidates(root, context, sourceSha)).toThrow(message);
+  expect(() => downloadVerifiedReleaseAssets(root, context, sourceSha)).toThrow(message);
 });

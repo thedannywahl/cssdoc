@@ -2,14 +2,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { PROPERTY_SYNTAX_COMPONENT_NAMES } from "@cssdoc/spec";
 import { expect, test, vi } from "vite-plus/test";
 
-import {
-  generateWebref,
-  syncWebref,
-  type WebrefInput,
-} from "../../../scripts/generation/sync-webref.mts";
+import { PROPERTY_SYNTAX_COMPONENT_NAMES } from "../../packages/spec/src/index.ts";
+import { generateWebref, syncWebref, type WebrefInput } from "./sync-webref.mts";
 
 test("generates a deterministic reachable closure and resolves scoped definitions", () => {
   const input: WebrefInput = {

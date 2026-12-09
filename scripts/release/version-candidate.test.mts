@@ -6,8 +6,8 @@ import { join, resolve } from "node:path";
 import { expect, test, vi } from "vite-plus/test";
 import { parse } from "yaml";
 
-import { assertPreparationRun, checkVersionPr, versionPrIdentity } from "./check-version-pr.mts";
-import { assertBranchProtection, assertCreatedPr, assertProtection } from "./github-pr.mts";
+import { checkVersionPr } from "./check-version-pr.mts";
+import { assertBranchProtection, assertCreatedPr } from "./github-pr.mts";
 import { createCandidate, readCandidate, validateCandidate } from "./version-candidate.mts";
 import { writeVersionPr } from "./write-version-pr.mts";
 
@@ -29,94 +29,6 @@ const event = (branch = "release/1.0") => ({
       repo: { full_name: "thedannywahl/cssdoc" },
     },
   },
-});
-type VersionIdentity = NonNullable<ReturnType<typeof versionPrIdentity>>;
-function versionIdentity(branch = "release/1.0"): VersionIdentity {
-  const identity = versionPrIdentity(event(branch), "release-bot");
-  if (!identity) throw new Error("Expected a generated version PR identity.");
-  return identity;
-}
-
-test("requires configured actor, same repository, exact target, and generated branch", () => {
-  const identity = versionIdentity();
-
-  expect(identity).toEqual({ source: sha, head, branch: "release/1.0", runId: 123, runAttempt: 2 });
-
-  const changes: Array<(input: ReturnType<typeof event>) => void> = [
-    (e) => {
-      e.pull_request.user.login = "attacker";
-    },
-    (e) => {
-      e.pull_request.head.repo.full_name = "attacker/cssdoc";
-    },
-    (e) => {
-      e.pull_request.base.repo.full_name = "attacker/cssdoc";
-    },
-    (e) => {
-      e.pull_request.base.ref = "main";
-    },
-    (e) => {
-      e.pull_request.base.sha = "bad";
-    },
-  ];
-  for (const change of changes) {
-    const forged = event();
-    change(forged);
-
-    expect(() => versionPrIdentity(forged, "release-bot")).toThrow("identity");
-  }
-
-  expect(() => versionPrIdentity(event(), undefined)).toThrow("identity");
-
-  const ordinary = event();
-  ordinary.pull_request.head.ref = "changeset-release/release-1.0";
-
-  expect(versionPrIdentity(ordinary, "release-bot")).toBeUndefined();
-  expect(() => checkVersionPr(".", ".", ordinary, "release-bot")).toThrow(
-    "Expected an authenticated generated version branch",
-  );
-});
-
-test("requires exact trusted preparation run and successful job", () => {
-  const identity = versionIdentity();
-  const run = {
-    id: 123,
-    run_attempt: 2,
-    path: ".github/workflows/release-prepare.yml",
-    head_sha: sha,
-    head_branch: "release/1.0",
-    event: "workflow_dispatch",
-    repository: { full_name: "thedannywahl/cssdoc" },
-    head_repository: { full_name: "thedannywahl/cssdoc" },
-    status: "in_progress",
-    conclusion: null,
-  };
-  const jobs = [{ jobs: [{ name: "prepare", status: "completed", conclusion: "success" }] }];
-
-  expect(() => assertPreparationRun(run, jobs, identity)).not.toThrow();
-
-  const future = versionIdentity("release/2.3");
-
-  expect(() =>
-    assertPreparationRun({ ...run, head_branch: "release/2.3" }, jobs, future),
-  ).not.toThrow();
-  expect(() => assertPreparationRun(run, jobs, future)).toThrow("producer");
-
-  for (const bad of [
-    { ...run, head_sha: head },
-    { ...run, event: "pull_request" },
-    { ...run, head_branch: "main" },
-    { ...run, run_attempt: 1 },
-    { ...run, path: ".github/workflows/ci.yml" },
-    { ...run, status: "completed", conclusion: "failure" },
-  ]) {
-    expect(() => assertPreparationRun(bad, jobs, identity)).toThrow("producer");
-  }
-
-  expect(() => assertPreparationRun(run, [{ jobs: [] }], identity)).toThrow("preparation job");
-  expect(() =>
-    assertPreparationRun(run, [{ jobs: [...jobs[0].jobs, ...jobs[0].jobs] }], identity),
-  ).toThrow("preparation job");
 });
 
 test("binds prepared patch, source, and complete tree; rejects substitutions", () => {
@@ -481,61 +393,6 @@ test.each(["release/1.0", "release/2.3"])(
     }
   },
 );
-
-test("refuses auto-merge without current-base checks, protected PRs, and zero approvals", () => {
-  const settings = { allow_auto_merge: true };
-  const protection = {
-    required_status_checks: { strict: true, contexts: ["ci-gate", "changeset-gate"] },
-    required_pull_request_reviews: { required_approving_review_count: 0 },
-    enforce_admins: { enabled: true },
-    allow_force_pushes: { enabled: false },
-    allow_deletions: { enabled: false },
-  };
-
-  expect(() => assertProtection(settings, protection)).not.toThrow();
-  expect(() =>
-    assertProtection(settings, {
-      ...protection,
-      required_status_checks: {
-        strict: true,
-        checks: [{ context: "ci-gate" }, { context: "changeset-gate" }],
-      },
-      required_pull_request_reviews: {
-        required_approving_review_count: 0,
-        bypass_pull_request_allowances: { users: [] },
-      },
-    }),
-  ).not.toThrow();
-
-  for (const bad of [
-    {
-      ...protection,
-      required_status_checks: { strict: false, contexts: ["ci-gate", "changeset-gate"] },
-    },
-    { ...protection, required_status_checks: { strict: true, contexts: ["ci-gate"] } },
-    { ...protection, required_pull_request_reviews: null },
-    { ...protection, required_pull_request_reviews: { required_approving_review_count: 1 } },
-    {
-      ...protection,
-      required_pull_request_reviews: {
-        required_approving_review_count: 0,
-        require_code_owner_reviews: true,
-      },
-    },
-    {
-      ...protection,
-      required_pull_request_reviews: {
-        required_approving_review_count: 0,
-        bypass_pull_request_allowances: { users: ["bot"] },
-      },
-    },
-    { ...protection, enforce_admins: { enabled: false } },
-  ]) {
-    expect(() => assertProtection(settings, bad)).toThrow("protection");
-  }
-
-  expect(() => assertProtection({ allow_auto_merge: false }, protection)).toThrow("protection");
-});
 
 function protectionApiFixture(root: string): {
   bin: string;

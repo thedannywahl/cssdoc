@@ -1,17 +1,16 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { expect, test } from "vite-plus/test";
 
+import { CSSDOC_PART_NAME, PATTERN_DEFINITIONS } from "../../packages/regex/src/index.ts";
 import {
   formatCaptureMap,
   generateCaptureNames,
   syncRegex as syncFormattedRegex,
-} from "../../../scripts/generation/sync-regex.mts";
-import { PATTERN_DEFINITIONS } from "../src/definitions/patterns.ts";
-import { CSSDOC_PART_NAME } from "../src/index.ts";
+} from "./sync-regex.mts";
 
 const DUPLICATE_BRANCHES = [/(?<same>a)/, /(?<same>b)/];
 
@@ -158,7 +157,7 @@ test.each(["CSSDOC_MODIFIER_NAME", "CSS_DIMENSION", "CSS_PROPERTY_NAME", "CSSDOC
 );
 
 test("CLI formatting matches the checked-in capture map", () => {
-  const target = join(import.meta.dirname, "../src/generated/capture-names.ts");
+  const target = resolve("packages/regex/src/generated/capture-names.ts");
 
   expect(formatCaptureMap(generateCaptureNames(), target)).toBe(readFileSync(target, "utf8"));
 });
@@ -187,7 +186,7 @@ test("read-only checks reject missing and stale maps; repeated regeneration is b
 });
 
 test("Oxlint's actual regex plugin still inspects asserted native literals", () => {
-  const directory = mkdtempSync(join(import.meta.dirname, ".capture-lint-"));
+  const directory = mkdtempSync(resolve("packages/regex/tests/.capture-lint-"));
   const target = join(directory, "asserted.ts");
   try {
     writeFileSync(
