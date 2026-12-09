@@ -58,3 +58,16 @@ export function selectMigrationSources(root: string, inputs: readonly string[]):
   }
   return [...selected].toSorted();
 }
+
+/** Validate, normalize, and deduplicate explicit config paths before any migration begins. */
+export function selectMigrationConfigs(root: string, inputs: readonly string[]): string[] {
+  const selected = new Set<string>();
+  for (const input of inputs) {
+    const path = resolveMigrationProjectPath(root, input.replaceAll("\\", "/"));
+    if (!statSync(path.absolute).isFile()) {
+      throw new TypeError(`Config input isn't a regular file: ${input}.`);
+    }
+    selected.add(path.relative);
+  }
+  return [...selected].toSorted();
+}

@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { expect, test } from "vite-plus/test";
 
-import { selectMigrationSources } from "../../src/migration/selection.ts";
+import { selectMigrationConfigs, selectMigrationSources } from "../../src/migration/selection.ts";
 
 function withProject(run: (root: string) => void): void {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-migration-selection-"));
@@ -41,6 +41,19 @@ test("rejects escaping, absolute, and ambiguous source patterns", () => {
     }
 
     expect(() => selectMigrationSources(root, ["{..,src}/*.css"])).toThrow("Ambiguous traversal");
+  });
+});
+
+test("validates and deduplicates selected config files before migration", () => {
+  withProject((root) => {
+    writeFileSync(join(root, "src", "cssdoc.json"), "{}");
+
+    expect(
+      selectMigrationConfigs(root, [String.raw`src\cssdoc.json`, "src/./cssdoc.json"]),
+    ).toEqual(["src/cssdoc.json"]);
+    expect(() => selectMigrationConfigs(root, ["src"])).toThrow("isn't a regular file");
+    expect(() => selectMigrationConfigs(root, ["../cssdoc.json"])).toThrow("project-relative");
+    expect(() => selectMigrationConfigs(root, ["missing.json"])).toThrow("ENOENT");
   });
 });
 
