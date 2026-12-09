@@ -653,6 +653,11 @@ test.each([
     model: { modelSchemaVersion: "1.0.0-preview.16", entries: [] },
     message: "unsupported modelSchemaVersion",
   },
+  {
+    title: "RC.2 provider model",
+    model: { modelSchemaVersion: "1.0.0-preview.17", entries: [] },
+    message: "unsupported modelSchemaVersion",
+  },
 ])("resolveProviders rejects a $title with regeneration guidance", ({ model, message }) => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-version-"));
   try {
