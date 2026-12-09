@@ -18,7 +18,8 @@ test("both tokenizer workers return comparable per-line results", () => {
   });
 
   expect(results[0].corpusHash).toBe(results[1].corpusHash);
-  expect(results[0].missing).toEqual(results[1].missing);
+  expect(results[0].missing).toEqual([]);
+  expect(results[1].missing).toEqual([]);
   expect(results[0].scopes).toEqual(results[1].scopes);
   expect(results[0].binary).toEqual(results[1].binary);
 

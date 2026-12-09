@@ -23,6 +23,7 @@ for (const language of ["css", "scss", "less", "html", "tsx"]) {
 for (const file of [
   "../../syntaxes/cssdoc/tmlanguage/cssdoc.injection.tmLanguage.json",
   "../../syntaxes/grammarkdown/tmlanguage/grammarkdown.tmLanguage.json",
+  "./grammars/sassdoc.tmLanguage.json",
 ]) {
   const grammar = JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
   grammars.set(grammar.scopeName, grammar);

@@ -34,6 +34,7 @@ const metadata = {
     [
       "../../syntaxes/cssdoc/tmlanguage/cssdoc.injection.tmLanguage.json",
       "../../syntaxes/grammarkdown/tmlanguage/grammarkdown.tmLanguage.json",
+      "./grammars/sassdoc.tmLanguage.json",
     ].map((file) => [file, hash(new URL(file, import.meta.url))]),
   ),
   wasmHash: hash(
