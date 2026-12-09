@@ -337,6 +337,7 @@ const model = scope(
     exactOptionalPropertyTypes: false,
     toJsonSchema: {
       target: "draft-07",
+      useRefs: true,
       fallback: {
         unit: (context) => {
           // undefined union branches accept no JSON values; optional omission remains valid.

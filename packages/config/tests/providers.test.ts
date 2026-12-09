@@ -30,6 +30,26 @@ function modelSnapshot(entries: ReturnType<typeof parseCssDocs>) {
   return { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
 }
 
+test("reports ArkType 3 provider validation issues with JSON pointer paths", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const [entry] = parseCssDocs("/** @component button */ .button {}");
+  writeFileSync(
+    join(dir, "model.json"),
+    JSON.stringify({
+      modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION,
+      entries: [{ ...entry, kind: "bad" }],
+    }),
+  );
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual([
+    expect.stringContaining('/entries/0/kind: must be "component", "declaration" or "utility"'),
+  ]);
+});
+
 test("cached provider files refresh on source, config-chain, and glob changes", () => {
   const { dir, config } = fixture([{ id: "ui", path: "./vendor/*.css" }]);
   const vendor = join(dir, "vendor");

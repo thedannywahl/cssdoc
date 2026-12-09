@@ -7,7 +7,7 @@ revision or put an index manifest into a provider model slot.
 | -------------------- | ------------------ | ---------------------------------------------- |
 | npm packages         | 1.0                | Installed implementation release line          |
 | `configVersion`      | `1`                | Authored project configuration format          |
-| `modelSchemaVersion` | `1.0.0-preview.16` | Current serialized documentation model         |
+| `modelSchemaVersion` | `1.0.0-preview.17` | Current serialized documentation model         |
 | `reportVersion`      | `1`                | Persisted migration report format              |
 | JSON Schema draft    | draft-07           | Schema notation, independent of cssdoc formats |
 
@@ -21,6 +21,8 @@ are relative to that index. It isn't itself a provider model.
 The loader accepts explicitly supported revisions and validates entries. Regenerate unsupported
 preview, legacy, or unversioned files with the current producer. Stable `1.0.0` is reserved for stable
 promotion; a stable release cannot ship while the producer still declares a preview model.
+ArkType 3 changes the generated draft-07 schema representation in preview.17. Regenerate
+preview.16 provider snapshots before using them with this release.
 
 ## Authoring and public views
 
@@ -51,3 +53,6 @@ Alias same-named schema imports when using both configuration and model schemas 
 `toJson` alone isn't a substitute for source-aware project projection. See
 [JSON and other outputs](/reference/project/outputs) and
 [the generated runtime schema API](/api/packages/@cssdoc/core/schema/).
+
+Model validation errors are ArkType 3 `ArkErrors` objects. Read individual errors from `issues`
+and their descriptions from `message`; the former array-like API and `problem` field aren't available.

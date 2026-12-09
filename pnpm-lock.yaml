@@ -238,8 +238,8 @@ catalogs:
       specifier: ^8.20.0
       version: 8.20.0
     arktype:
-      specifier: ^2.2.10
-      version: 2.2.10
+      specifier: ^3.0.5
+      version: 3.0.5
     clsx:
       specifier: ^2.1.1
       version: 2.1.1
@@ -584,7 +584,7 @@ importers:
         version: 2.9.2
       arktype:
         specifier: 'catalog:'
-        version: 2.2.10
+        version: 3.0.5
       css-tree:
         specifier: 'catalog:'
         version: 3.2.1
@@ -783,7 +783,7 @@ importers:
         version: 8.20.0
       arktype:
         specifier: 'catalog:'
-        version: 2.2.10
+        version: 3.0.5
       codemirror:
         specifier: catalog:docs
         version: 6.0.2
@@ -1133,7 +1133,7 @@ importers:
         version: 8.20.0
       arktype:
         specifier: 'catalog:'
-        version: 2.2.10
+        version: 3.0.5
       jsonc-parser:
         specifier: 'catalog:'
         version: 3.3.1
@@ -1200,7 +1200,7 @@ importers:
         version: link:../spec
       arktype:
         specifier: 'catalog:'
-        version: 2.2.10
+        version: 3.0.5
       css-tree:
         specifier: 'catalog:'
         version: 3.2.1
@@ -4802,6 +4802,10 @@ packages:
 
   arktype@2.2.10:
     resolution: {integrity: sha512-xfum3++1RGjULFBeeXph3XrejEhAfswZlpH/V5m324j8aZ/53tHUd8OPCXE1v5iU/2UEkn/ZDFUT0Exkjv96xA==}
+
+  arktype@3.0.5:
+    resolution: {integrity: sha512-AnLCiAfDCSBMyQOkei1Zjd7zjICLjZ/0WVCJPiImuriQbW+l8Rd4sCZrdLxoMugKENH/h7Zlm3/G1s3CKIk4CQ==}
+    hasBin: true
 
   assertion-error@2.0.1:
     resolution: {integrity: sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==}
@@ -10127,6 +10131,8 @@ snapshots:
       '@ark/schema': 0.56.9
       '@ark/util': 0.56.9
       arkregex: 0.0.15
+
+  arktype@3.0.5: {}
 
   assertion-error@2.0.1: {}
 
