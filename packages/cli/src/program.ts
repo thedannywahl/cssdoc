@@ -26,6 +26,7 @@ import {
   type LintCliOptions,
   type LintCliResult,
 } from "./index.ts";
+import { registerCombinedMigrationCommand } from "./migration/command.ts";
 
 const { version } = packageMetadata;
 /** Matches signed integer input for the warning-count option. */
@@ -434,6 +435,9 @@ export function createCssDocProgram(runtime: CliRuntime = defaultRuntime): Comma
     await runGuidedLint(runtime);
   });
   registerLintCommand(program, runtime);
+  registerCombinedMigrationCommand(program, runtime, (error) =>
+    reportMigrationFailure(runtime, error),
+  );
   for (const kind of ["config", "source", "host"] as const) {
     registerMigrationCommand(program, runtime, kind);
   }

@@ -8,6 +8,7 @@ import {
   migrateConfigFiles,
   migrateConfigText,
   recordMigrationResolution,
+  resolveMigrationProjectPath,
 } from "../../src/migrate.ts";
 import { parseJournal, resolveProjectPath } from "../../src/migration/state-io.ts";
 import { withProject } from "./project.ts";
@@ -206,12 +207,27 @@ test("rejects paths outside the project before creating migration state", () => 
   });
 });
 
+test("resolves migration preflight paths without allowing traversal", () => {
+  withProject((root) => {
+    writeFileSync(join(root, "safe.css"), ".safe {}");
+
+    expect(resolveMigrationProjectPath(root, "safe.css")).toMatchObject({ relative: "safe.css" });
+    expect(() => resolveMigrationProjectPath(root, "../outside.css")).toThrow("project-relative");
+    expect(() => resolveMigrationProjectPath(root, "missing/child.css")).toThrow(
+      "Parent directory does not exist",
+    );
+  });
+});
+
 test.skipIf(process.platform === "win32")("refuses symlinks in migration paths", () => {
   withProject((root) => {
     writeFileSync(join(root, "regular"), "data");
     symlinkSync("regular", join(root, "link"));
 
     expect(() => resolveProjectPath(root, "link")).toThrow("Symbolic links are not allowed");
+    expect(() => resolveMigrationProjectPath(root, "link")).toThrow(
+      "Symbolic links are not allowed",
+    );
   });
 });
 
