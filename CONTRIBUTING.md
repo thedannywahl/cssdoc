@@ -652,8 +652,9 @@ that a pattern is safe.
 For pattern definitions, generated captures, and test commands, see
 [regex patterns](.agents/regex-patterns.md).
 
-The TypeScript catalog is pinned to the upstream revision targeted by Vite+'s tsrs checker; a test
-checks that they stay aligned. TypeDoc uses TypeScript 6 separately because of its peer dependency;
+The TypeScript catalog currently differs from the upstream revision targeted by Vite+'s tsrs
+checker. The TSDoc lint plugins' typescript-eslint dependencies also declare peer ranges that don't
+include the catalog version. TypeDoc uses TypeScript 6 separately because of its peer dependency;
 the docs and TypeDoc plugin type-check tasks use the root TypeScript compiler instead.
 
 The root `tsdoc.json` defines cssdoc tags for TSDoc linting. Its definitions are checked against the
