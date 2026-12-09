@@ -210,6 +210,9 @@ catalogs:
     '@resvg/resvg-js':
       specifier: ^2.6.2
       version: 2.6.2
+    '@shikijs/vscode-textmate':
+      specifier: 10.1.0
+      version: 10.1.0
     '@types/css-tree':
       specifier: ^3.2.0
       version: 3.2.0
@@ -333,6 +336,9 @@ catalogs:
     vscode-languageserver-textdocument:
       specifier: ^1.0.16
       version: 1.0.16
+    vscode-textmate:
+      specifier: 9.4.1
+      version: 9.4.1
     vue:
       specifier: ^3.5.45
       version: 3.5.47
@@ -549,6 +555,9 @@ importers:
       '@manypkg/get-packages':
         specifier: catalog:root
         version: 3.1.0
+      '@shikijs/vscode-textmate':
+        specifier: 'catalog:'
+        version: 10.1.0
       '@types/css-tree':
         specifier: 'catalog:'
         version: 3.2.0
@@ -627,6 +636,9 @@ importers:
       publint:
         specifier: 'catalog:'
         version: 0.3.25
+      shiki:
+        specifier: 'catalog:'
+        version: 4.6.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.0-beta
@@ -639,6 +651,9 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.11)(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.0(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(tsrs@7.1.0-beta.tsrs7)(typescript@7.1.0-beta)(yaml@2.9.1))(happy-dom@21.0.4)
+      vscode-textmate:
+        specifier: 'catalog:'
+        version: 9.4.1
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -7211,6 +7226,9 @@ packages:
     resolution: {integrity: sha512-H9kpIzliLfhF+zWpixEQErHqcLzu2dC4iWL4Wdvls0WVWRfsEABntsAInZvJ8eikmftjIeQiASWgR9Gt/2eGuQ==}
     hasBin: true
 
+  vscode-textmate@9.4.1:
+    resolution: {integrity: sha512-E783VjU3LhOf9CPCZno+lL/zLtLJzFCBaCXobHiOW1Z6PdWeW0RQy3StXtuEUWyklSbXj2e623EOe7utDmQGOg==}
+
   vue-component-type-helpers@3.3.14:
     resolution: {integrity: sha512-Pq3+OnbCiPCHk0R7KSZrx+j/XXaUn2kSQ1epxq60w8CPbByLjC1EJgV51n4WY851sTXUVzsNMuitywdkdVyKjA==}
 
@@ -13220,6 +13238,8 @@ snapshots:
   vscode-languageserver@11.0.2:
     dependencies:
       vscode-languageserver-protocol: 3.18.7
+
+  vscode-textmate@9.4.1: {}
 
   vue-component-type-helpers@3.3.14: {}
 
