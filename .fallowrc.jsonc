@@ -139,7 +139,7 @@
     "scripts/editor/sync-zed-version.mts",
     "scripts/docs/sync-docs-version.mts",
     "scripts/release/publish-release.mts",
-    "scripts/editor/update-zed-registry.mts",
+    "scripts/editor/update-zed-registry-version.mts",
     "scripts/package/check-package-types.mts",
     "scripts/package/smoke-consumer.mts",
     "vite.bench.config.ts",

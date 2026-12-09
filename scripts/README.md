@@ -42,3 +42,6 @@ Keep tests beside their owning modules. Nested regex discovery excludes tests, f
 declarations, and generated files, and uses domain-qualified keys in the shared capture map.
 Release-impact checks retain both historical and current shared-build paths so rename diffs
 don't bypass Changesets policy.
+
+The Zed registry shell entry point orchestrates release verification, Git updates, and the registry
+pull request. It calls `editor/update-zed-registry-version.mts` to edit the version in `extensions.toml`.

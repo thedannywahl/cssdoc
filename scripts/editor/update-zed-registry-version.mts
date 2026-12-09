@@ -51,7 +51,7 @@ export function updateRegistryVersion(content: string, version: string): string 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   const [file, version] = process.argv.slice(2);
   if (!file || !version) {
-    throw new Error("Usage: node update-zed-registry.mts <extensions.toml> <version>");
+    throw new Error("Usage: node update-zed-registry-version.mts <extensions.toml> <version>");
   }
   const content = readFileSync(file, "utf8");
   writeFileSync(file, updateRegistryVersion(content, version));

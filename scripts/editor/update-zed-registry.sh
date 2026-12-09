@@ -40,7 +40,7 @@ if [[ -z "$upstream_sha" ]]; then
   echo "Zed registry entry is missing; the initial submission must be merged first" >&2
   exit 1
 fi
-node "$root/scripts/editor/update-zed-registry.mts" extensions.toml "$version"
+node "$root/scripts/editor/update-zed-registry-version.mts" extensions.toml "$version"
 
 check_not_newer() {
   local existing="$1"

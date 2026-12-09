@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vite-plus/test";
 
-import { updateRegistryVersion } from "./update-zed-registry.mts";
+import { updateRegistryVersion } from "./update-zed-registry-version.mts";
 
 const registry = `[another]
 version = "1.0.0"
@@ -65,7 +65,7 @@ test("the command updates a supplied registry and rejects missing arguments", ()
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-registry-"));
   try {
     const file = join(directory, "extensions.toml");
-    const script = fileURLToPath(new URL("./update-zed-registry.mts", import.meta.url));
+    const script = fileURLToPath(new URL("./update-zed-registry-version.mts", import.meta.url));
     writeFileSync(file, registry);
     const result = spawnSync(process.execPath, [script, file, "1.0.0"], { encoding: "utf8" });
 
@@ -75,7 +75,7 @@ test("the command updates a supplied registry and rejects missing arguments", ()
     const invalid = spawnSync(process.execPath, [script, file], { encoding: "utf8" });
 
     expect(invalid.status).not.toBe(0);
-    expect(invalid.stderr).toContain("Usage: node update-zed-registry.mts");
+    expect(invalid.stderr).toContain("Usage: node update-zed-registry-version.mts");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
