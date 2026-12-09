@@ -31,10 +31,10 @@ test("release links follow the preview or stable line and skip private packages"
     syncReadmeLinks(root, "1.0.0");
 
     expect(readFileSync(readme, "utf8")).toContain(
-      "<!-- cssdoc-docs-link -->\n\n[Documentation](https://cssdoc.dev/1.0/api/packages/@cssdoc/managed/)",
+      "<!-- cssdoc-docs-link -->\n\n[API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/managed/)",
     );
     expect(readFileSync(join(cli, "README.md"), "utf8")).toContain(
-      "[Documentation](https://cssdoc.dev/1.0/reference/project/cli)",
+      "[Documentation](https://cssdoc.dev/1.0/reference/project/cli) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/cli/)",
     );
     expect(readFileSync(join(legacy, "README.md"), "utf8")).toBe("# Legacy\n");
 
@@ -54,12 +54,13 @@ test("release links follow the preview or stable line and skip private packages"
     const once = readFileSync(join(cli, "README.md"), "utf8");
 
     expect(once).toBe(
-      "# Managed\n\n<!-- cssdoc-docs-link -->\n\n[Documentation](https://cssdoc.dev/next/reference/project/cli)\n",
+      "# Managed\n\n<!-- cssdoc-docs-link -->\n\n[Documentation](https://cssdoc.dev/next/reference/project/cli) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/cli/)\n",
     );
 
     syncReadmeLinks(root, "1.1.0-beta.1");
 
     expect(readFileSync(join(cli, "README.md"), "utf8")).toBe(once);
+    expect(readFileSync(readme, "utf8")).not.toContain("[Documentation]");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -136,23 +137,23 @@ test("published READMEs keep managed links to existing package-specific document
     syncReadmeLinks(fixture, "1.0.0");
     for (const { path: readme, name } of readmes) {
       const text = readFileSync(join(fixture, relative(root, readme)), "utf8");
-      const link = text.split("\n").find((line) => line.startsWith("[Documentation]("));
-      if (!link) throw new Error(`Missing documentation link in ${readme}`);
-      const url = new URL(link.slice("[Documentation](".length, -1));
-      const route = url.pathname.slice("/1.0/".length);
-      const target =
-        route === `api/packages/${name}/`
-          ? join(dirname(readme), "src/index.ts")
-          : join(root, "docs/next", `${route}.md`);
 
-      expect(url.origin).toBe("https://cssdoc.dev");
-      expect(url.pathname.startsWith("/1.0/")).toBe(true);
-      expect(route).not.toBe("api/");
-      expect({ readme, target, exists: existsSync(target) }).toEqual({
-        readme,
-        target,
-        exists: true,
-      });
+      expect(text).toContain(`[API Reference](https://cssdoc.dev/1.0/api/packages/${name}/)`);
+      expect(existsSync(join(dirname(readme), "src/index.ts"))).toBe(true);
+
+      const links = text.split("\n").find((line) => line.startsWith("[Documentation]("));
+      for (const link of links?.split(" | ").slice(0, 1) ?? []) {
+        const url = new URL(link.slice("[Documentation](".length, -1));
+        const target = join(root, "docs/next", `${url.pathname.slice("/1.0/".length)}.md`);
+
+        expect(url.origin).toBe("https://cssdoc.dev");
+        expect(url.pathname.startsWith("/1.0/")).toBe(true);
+        expect({ readme, target, exists: existsSync(target) }).toEqual({
+          readme,
+          target,
+          exists: true,
+        });
+      }
     }
   } finally {
     rmSync(fixture, { recursive: true, force: true });

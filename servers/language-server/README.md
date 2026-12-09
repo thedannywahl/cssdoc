@@ -1,13 +1,12 @@
 # @cssdoc/language-server
 
 The cssdoc language server exposes diagnostics, completions, hover, definitions, and other editor
-features through LSP. It uses `@cssdoc/providers` and serves the VS Code and Zed extensions.
+features through LSP, using [`@cssdoc/providers`](https://www.npmjs.com/package/@cssdoc/providers).
 
-The server reads editor settings through `workspace/configuration`, scoped to each workspace folder.
-Clients that support dynamic registration send configuration-change notifications so the server can
-refresh those settings. Clients without configuration requests can pass initialization options and
-push changed settings in configuration-change notifications, which apply on top of those options.
+For VS Code and compatible editors, install the bundled extension from
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=cssdoc.cssdoc-vscode)
+or [Open VSX](https://open-vsx.org/extension/cssdoc/cssdoc-vscode).
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/reference/project/language-server)
+[Documentation](https://cssdoc.dev/next/reference/project/language-server) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/language-server/)

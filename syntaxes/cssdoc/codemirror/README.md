@@ -1,10 +1,11 @@
 # @cssdoc/codemirror
 
-A CodeMirror 6 highlighter for cssdoc comments. It shares the tag vocabulary from `@cssdoc/spec`
-and semantic highlights from `@cssdoc/providers` with the editor tooling.
-Install `@codemirror/language`, `@codemirror/state`, and `@codemirror/view` at version 6 as peer
-dependencies, so the extension uses the editor's CodeMirror instances.
+A CodeMirror 6 highlighter for cssdoc comments, sharing vocabulary from
+[`@cssdoc/spec`](https://www.npmjs.com/package/@cssdoc/spec) and semantic highlights from
+[`@cssdoc/providers`](https://www.npmjs.com/package/@cssdoc/providers).
+
+For Shiki or TextMate hosts, use [`@cssdoc/tmlanguage`](https://www.npmjs.com/package/@cssdoc/tmlanguage).
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/guide/setup/syntax-highlighting)
+[Documentation](https://cssdoc.dev/next/guide/setup/syntax-highlighting) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/codemirror/)

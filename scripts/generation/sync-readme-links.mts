@@ -18,6 +18,7 @@ const WORKSPACE_MANIFESTS = [
 /** Authored documentation entry points; other packages link to their generated API. */
 const DOCUMENTATION_ROUTES: Readonly<Record<string, string>> = {
   "@cssdoc/cssdoc": "guide/getting-started",
+  "@cssdoc/core": "guide/getting-started",
   "@cssdoc/cli": "reference/project/cli",
   "@cssdoc/config": "guide/setup/config",
   "@cssdoc/dialects": "reference/project/config-parsing",
@@ -57,10 +58,13 @@ export function syncReadmeLinks(root: string, version: string): void {
   for (const update of updates) writeFileSync(update.path, update.text);
 }
 
-/** Selects an authored or generated entry point without changing the legacy docs layout. */
-function documentationRoute(name: string, legacy: boolean): string {
-  if (legacy) return "guide/packages";
-  return DOCUMENTATION_ROUTES[name] ?? `api/packages/${name}/`;
+/** Links prose and API documentation independently, retaining the legacy docs layout. */
+function documentationLinks(name: string, base: string, legacy: boolean): string {
+  if (legacy) return `[Documentation](${base}guide/packages)`;
+  const links = [`[API Reference](${base}api/packages/${name}/)`];
+  const route = DOCUMENTATION_ROUTES[name];
+  if (route) links.unshift(`[Documentation](${base}${route})`);
+  return links.join(" | ");
 }
 
 /** Plans one managed link update without writing before the other inputs are checked. */
@@ -89,12 +93,14 @@ function readmeLinkUpdate(
   while (lines[linkIndex] === "") linkIndex++;
   if (
     lines.lastIndexOf(MARKER) !== index ||
-    !lines[linkIndex]?.startsWith("[Documentation](https://cssdoc.dev/") ||
+    !["Documentation", "API Reference"].some((label) =>
+      lines[linkIndex]?.startsWith(`[${label}](https://cssdoc.dev/`),
+    ) ||
     !lines[linkIndex]?.endsWith(")")
   ) {
     throw new Error(`Invalid managed documentation link in ${readme}`);
   }
-  lines[linkIndex] = `[Documentation](${base}${documentationRoute(data.name, legacy)})`;
+  lines[linkIndex] = documentationLinks(data.name, base, legacy);
   const updated = lines.join("\n");
   return updated === text ? undefined : { path: readme, text: updated };
 }

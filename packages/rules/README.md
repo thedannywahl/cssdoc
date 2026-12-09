@@ -1,14 +1,11 @@
 # @cssdoc/rules
 
-The shared catalog of cssdoc diagnostic rules. The package has no runtime dependencies.
-`@cssdoc/core` and `@cssdoc/core/lite` re-export the catalog for existing consumers.
+The dependency-free catalog of cssdoc diagnostic rules, with a separate `@cssdoc/rules/docs`
+entry point for explanations, categories, fixtures, and reference links.
 
-Import `@cssdoc/rules` for the lightweight catalog and rule types. Import `@cssdoc/rules/docs`
-for category descriptions, rule descriptions, and version-aware reference links. Keep inline
-Markdown descriptions safe for VitePress: don't put raw `<tag>` or `{{` outside code spans.
-See [Adding a lint rule](https://github.com/thedannywahl/cssdoc/blob/main/CONTRIBUTING.md#adding-a-lint-rule)
-for the contributor workflow.
+[`@cssdoc/core`](https://www.npmjs.com/package/@cssdoc/core) also re-exports the catalog;
+[`@cssdoc/providers`](https://www.npmjs.com/package/@cssdoc/providers) implements the diagnostics.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/reference/project/lint)
+[Documentation](https://cssdoc.dev/next/reference/project/lint) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/rules/)
