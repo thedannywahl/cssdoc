@@ -47,6 +47,18 @@ test("rejects corrupt, noncanonical, and conflicting saved state", () => {
 
     expect(() => readMigrationManifest(root, "0.20.x")).toThrow("state paths");
 
+    writeFileSync(path, JSON.stringify({ ...manifest, sources: "entry.css" }));
+
+    expect(() => readMigrationManifest(root, "0.20.x")).toThrow("Invalid source paths");
+
+    writeFileSync(path, JSON.stringify({ ...manifest, configs: [], sources: [] }));
+
+    expect(() => readMigrationManifest(root, "0.20.x")).toThrow("no selected inputs");
+
+    writeFileSync(path, JSON.stringify({ ...manifest, manifestVersion: 2 }));
+
+    expect(() => readMigrationManifest(root, "0.20.x")).toThrow("Invalid migration coordinator");
+
     writeFileSync(path, JSON.stringify({ ...manifest, rootInode: "wrong" }));
 
     expect(() => readMigrationManifest(root, "0.20.x")).toThrow("root or source version");
