@@ -22,6 +22,8 @@ test.each(["representative", "expanded"])(
 
       expect(report.metadata.corpusKind).toBe(kind);
       expect(report.complete).toBe(true);
+      expect(report.summary.complete).toBe(true);
+      expect(report.summary.successfulPairs).toBe(5);
       expect(report.trials).toHaveLength(5);
       expect(report.trials.map(({ order }) => order)).toEqual([
         ["fork", "wasm"],

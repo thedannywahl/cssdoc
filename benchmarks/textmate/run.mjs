@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { compareWorkers } from "./comparison.mjs";
 import { corpusHash, textmateCorpus } from "./corpus.mjs";
+import { summarize } from "./statistics.mjs";
 
 const output = process.argv[2];
 const corpusKind = process.argv[3] ?? "expanded";
@@ -108,7 +109,8 @@ const cgroup = Object.fromEntries(
     .filter(([, path]) => existsSync(path))
     .map(([name, path]) => [name, readFileSync(path, "utf8").trim()]),
 );
-writeFileSync(output, `${JSON.stringify({ metadata, cgroup, complete, trials }, null, 2)}\n`, {
+const report = { metadata, cgroup, complete, trials };
+writeFileSync(output, `${JSON.stringify({ ...report, summary: summarize(report) }, null, 2)}\n`, {
   flag: "wx",
 });
 if (!complete) process.exitCode = 1;
