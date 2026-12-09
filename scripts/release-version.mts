@@ -7,7 +7,8 @@ import type { parseDocsVersions } from "../docs/.vitepress/versions/version-regi
 /** Release versions supported by npm and the synchronized Zed manifests. */
 const ReleaseVersion = type("string.semver").narrow(
   (value, context) =>
-    !value.includes("+") || context.reject("a release version without build metadata"),
+    !value.includes("+") ||
+    context.reject({ expected: "a release version without build metadata" }),
 );
 /** npm channel names accepted by the release command. */
 const NPM_TAG = /^[a-z][a-z0-9-]*$/u;

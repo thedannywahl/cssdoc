@@ -124,8 +124,40 @@ test.each([
     "Both model schemas must provide definition maps",
   ],
   [
-    { entry: { definitions: { Record: { type: "string" } } }, model: { definitions: {} } },
-    "The model schema must retain the entry definition Record",
+    { entry: { definitions: {} }, model: { definitions: {} } },
+    "The generated model schemas must contain an entry dialect and entries property",
+  ],
+  [
+    {
+      entry: { $schema: "draft-07", type: "object", definitions: {} },
+      model: { properties: { entries: { items: { type: "string" } } }, definitions: {} },
+    },
+    "The model entries schema must match the standalone entry schema",
+  ],
+  [
+    {
+      entry: { $schema: "draft-07", $ref: "#/definitions/missing", definitions: {} },
+      model: { properties: { entries: { items: { type: "object" } } }, definitions: {} },
+    },
+    "The generated schema contains an unsupported reference",
+  ],
+  [
+    {
+      entry: {
+        $schema: "draft-07",
+        $ref: "#/definitions/Node",
+        definitions: { Node: { properties: { child: { $ref: "#/definitions/Node" } } } },
+      },
+      model: {
+        properties: { entries: { items: { $ref: "#/definitions/Node" } } },
+        definitions: {
+          Node: {
+            properties: { child: { $ref: "#/definitions/Node" }, value: { type: "string" } },
+          },
+        },
+      },
+    },
+    "The model entries schema must match the standalone entry schema",
   ],
 ])("rejects inconsistent generated model definitions", async (schemas, message) => {
   vi.resetModules();
