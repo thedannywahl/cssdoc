@@ -16,10 +16,15 @@ import {
 
 /** Phase inputs and reserved state locations to inspect without mutating files. */
 export interface InspectMigrationPhaseOptions {
+  /** Project directory containing the migration state. */
   root: string;
+  /** Frozen project-relative paths selected for this phase. */
   files: readonly string[];
+  /** Legacy version expected in saved state. */
   sourceVersion: CssDocConfigSourceVersion;
+  /** Project-relative report path. */
   reportPath: string;
+  /** Project-relative pending journal path. */
   journalPath: string;
 }
 

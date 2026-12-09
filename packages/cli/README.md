@@ -10,11 +10,8 @@ the error is a JSON object with `code` and `message` fields.
 Migration commands accept slash or backslash path separators. `resolve-migration` uses the config
 migration report and journal paths by default; pass `--report` and `--journal` for other runs.
 
-Run config and source migration together with explicit selections:
-
-```sh
-cssdoc migrate --source-version 0.20.x --config cssdoc.json --source 'src/**/*.css'
-```
+Run config and source migration together with explicit selections, for example
+`cssdoc migrate --source-version 0.20.x --config cssdoc.json --source 'src/**/*.css'`.
 
 Repeat `--config` for each legacy config in the `extends` chain and `--source` for more globs.
 Omit either option to run just the other phase. The command stops before source migration when
