@@ -59,6 +59,23 @@ export function selectMigrationSources(root: string, inputs: readonly string[]):
   return [...selected].toSorted();
 }
 
+/** Revalidate frozen source paths without interpreting file names as glob patterns. */
+export function validateFrozenMigrationSources(root: string, inputs: readonly string[]): string[] {
+  const selected = new Set<string>();
+  for (const input of inputs) {
+    const path = resolveMigrationProjectPath(root, input);
+    if (
+      excluded(path.relative) ||
+      !path.relative.endsWith(".css") ||
+      !statSync(path.absolute).isFile()
+    ) {
+      throw new TypeError(`Invalid saved source input: ${input}.`);
+    }
+    selected.add(path.relative);
+  }
+  return [...selected].toSorted();
+}
+
 /** Validate, normalize, and deduplicate explicit config paths before any migration begins. */
 export function selectMigrationConfigs(root: string, inputs: readonly string[]): string[] {
   const selected = new Set<string>();

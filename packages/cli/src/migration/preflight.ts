@@ -14,14 +14,17 @@ export const MIGRATION_STATE_PATHS = {
 } as const;
 
 /** Frozen inputs for a combined migration. */
-interface MigrationSelection {
+export interface MigrationSelection {
   root: string;
   configs: string[];
   sources: string[];
 }
 
 /** Check reserved paths before either runner can overwrite input or prior state. */
-function validateStatePaths(selection: MigrationSelection): void {
+export function validateMigrationStatePaths(
+  selection: MigrationSelection,
+  allowExisting = false,
+): void {
   const { root, configs, sources } = selection;
   const selected = new Set([...configs, ...sources]);
   if (selected.size !== configs.length + sources.length) {
@@ -41,7 +44,7 @@ function validateStatePaths(selection: MigrationSelection): void {
     if (selected.has(resolved.relative)) {
       throw new Error(`Migration input collides with reserved state path: ${path}.`);
     }
-    if (required.has(path) && existsSync(resolved.absolute)) {
+    if (!allowExisting && required.has(path) && existsSync(resolved.absolute)) {
       throw new Error(`Migration state already exists: ${path}. Resume or choose a clean project.`);
     }
   }
@@ -63,7 +66,7 @@ export function preflightMigration(
   }
 
   const selection = { root: resolvedRoot, configs, sources };
-  validateStatePaths(selection);
+  validateMigrationStatePaths(selection);
 
   const missing = findUnselectedLegacyConfigs(resolvedRoot, configs, sources);
   if (missing.length > 0) {
