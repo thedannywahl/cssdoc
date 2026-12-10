@@ -32,6 +32,28 @@ test("the docs build checks dead links", () => {
   expect(config.ignoreDeadLinks).toBe(false);
 });
 
+test.each([
+  `${latest}/api/packages/@cssdoc/core/functions/parseCssDocs.md`,
+  "next/api/packages/@cssdoc/core/interfaces/ParseOptions.md",
+  "0.20/reference/@cssdoc/core/functions/parseCssDocs.md",
+])("generated TypeDoc pages limit their outline to H2: %s", async (relativePath) => {
+  const page = { relativePath, frontmatter: { title: "API page" } };
+  await config.transformPageData(page);
+
+  expect(page.frontmatter).toEqual({ title: "API page", outline: 2 });
+});
+
+test.each([
+  [`${latest}/guide/getting-started.md`, {}],
+  [`${latest}/reference/specification/model-format.md`, { outline: "deep" }],
+  [`${latest}/api/index.md`, { outline: false }],
+])("authored pages keep their outline settings: %s", async (relativePath, frontmatter) => {
+  const page = { relativePath, frontmatter: { ...frontmatter } };
+  await config.transformPageData(page);
+
+  expect(page.frontmatter).toEqual(frontmatter);
+});
+
 test("the completed build enforces the site budget and reports large pages", async () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-site-config-"));
   const largeOutDir = mkdtempSync(join(tmpdir(), "cssdoc-site-budget-"));
