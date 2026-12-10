@@ -67,7 +67,7 @@ const ruleSeveritiesByTag: Record<string, unknown> = {
 /** The JSON Schema (draft-07) describing a valid `cssdoc.json`. */
 export const cssDocSchema: Record<string, unknown> = {
   $schema: "http://json-schema.org/draft-07/schema#",
-  $id: "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
+  $id: "https://cssdoc.dev/schemas/1.0/cssdoc.schema.json",
   title: "cssdoc.json",
   description: "Configuration for cssdoc: custom tags, lint rules, and markdown render options.",
   type: "object",

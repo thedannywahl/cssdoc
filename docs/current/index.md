@@ -11,13 +11,16 @@ hero:
       link: /guide/getting-started
     - theme: alt
       text: Try it
-      link: /guide/playground
+      link: /playground
+    - theme: alt
+      text: Migrate to 1.0
+      link: /guide/migrating-to-1
 features:
   - icon:
       light: /edit-light.svg
       dark: /edit-dark.svg
     title: Author with a grammar
-    details: A small comment vocabulary — <code>@component</code>, <code>@modifier</code>, <code>@cssproperty</code> and more — with the machine facts derived from the selectors.
+    details: A small comment vocabulary — <code>@component</code>, <code>@modifier</code>, <code>@property</code> and more — with the machine facts derived from the selectors.
   - icon:
       light: /send-light.svg
       dark: /send-dark.svg
@@ -27,7 +30,7 @@ features:
       light: /search-light.svg
       dark: /search-dark.svg
     title: Catch drift and misuse
-    details: Linter rules flag undocumented or drifted docs, and validate the classes and modifiers your HTML or JSX actually applies with confiurable rules.
+    details: Linter rules flag undocumented or drifted docs, and validate the classes and modifiers your HTML or JSX actually applies with configurable rules.
   - icon:
       light: /brain-light.svg
       dark: /brain-dark.svg

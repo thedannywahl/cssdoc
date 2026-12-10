@@ -8,4 +8,4 @@ For Shiki or TextMate hosts, use [`@cssdoc/tmlanguage`](https://www.npmjs.com/pa
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/guide/setup/syntax-highlighting) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/codemirror/)
+[Documentation](https://cssdoc.dev/1.0/guide/setup/syntax-highlighting) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/codemirror/)

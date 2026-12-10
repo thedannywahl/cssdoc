@@ -12,4 +12,4 @@ For a Stylelint host, use
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/guide/setup/linting) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/eslint-plugin/)
+[Documentation](https://cssdoc.dev/1.0/guide/setup/linting) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/eslint-plugin/)

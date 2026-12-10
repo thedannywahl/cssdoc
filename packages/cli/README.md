@@ -9,4 +9,4 @@ For a programmatic integration, use
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/reference/project/cli) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/cli/)
+[Documentation](https://cssdoc.dev/1.0/reference/project/cli) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/cli/)

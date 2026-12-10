@@ -24,7 +24,7 @@ export type {
 } from "./types.ts";
 
 /** Base URL for the release's lint reference. Updated by the release process. */
-export const RULE_DOCS_BASE_URL = "https://cssdoc.dev/next/reference/project/lint";
+export const RULE_DOCS_BASE_URL = "https://cssdoc.dev/1.0/reference/project/lint";
 
 /**
  * Build the version-managed reference URL for one diagnostic rule.

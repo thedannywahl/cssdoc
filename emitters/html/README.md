@@ -5,4 +5,4 @@ self-contained HTML pages and an index, using shared project resolution and publ
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/guide/publish/emitters) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/html/)
+[Documentation](https://cssdoc.dev/1.0/guide/publish/emitters) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/html/)
