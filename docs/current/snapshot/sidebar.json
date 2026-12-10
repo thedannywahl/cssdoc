@@ -318,6 +318,10 @@
       "text": "Specification",
       "items": [
         {
+          "text": "Configuration format",
+          "link": "/reference/specification/config-format"
+        },
+        {
           "text": "Model format",
           "link": "/reference/specification/model-format"
         },
