@@ -79,4 +79,5 @@ prefix rewriting, supported model revisions, and completeness.
 
 ## Complete JSON Schema
 
-<<< @/../schemas/cssdoc.schema.json{json}
+See the [configuration format specification](/reference/specification/config-format#json-schema)
+for the complete JSON Schema and its download link.
