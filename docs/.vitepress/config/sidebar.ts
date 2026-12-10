@@ -79,6 +79,7 @@ const reference: SidebarItem[] = [
   {
     text: "Specification",
     items: [
+      { text: "Configuration format", link: "/reference/specification/config-format" },
       { text: "Model format", link: "/reference/specification/model-format" },
       { text: "Formal grammar", link: "/reference/specification/grammar" },
       { text: "Regex patterns", link: "/reference/specification/patterns" },

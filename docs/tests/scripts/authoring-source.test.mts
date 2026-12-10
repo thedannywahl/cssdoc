@@ -57,6 +57,20 @@ test("seeds preview sources from stable without generated API or frozen output",
   expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Preview edits\n");
 });
 
+test("empty or generated-only preview directories do not hide stable authoring sources", async () => {
+  const root = await fixture();
+  mkdirSync(join(root, "docs/next"));
+
+  expect(docsAuthoringSource(root)).toBe("stable");
+
+  mkdirSync(join(root, "docs/next/api/packages"), { recursive: true });
+  writeFileSync(join(root, "docs/next/api/packages/index.md"), "# Generated\n");
+
+  expect(docsAuthoringSource(root)).toBe("stable");
+  expect(() => startDocsPreview(root)).toThrow("already exists");
+  expect(readFileSync(join(root, "docs/next/api/packages/index.md"), "utf8")).toBe("# Generated\n");
+});
+
 test("stable promotion retains reusable preview sources and retires next", async () => {
   const root = await fixture();
   startDocsPreview(root);

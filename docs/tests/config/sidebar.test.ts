@@ -200,6 +200,7 @@ describe("createSidebars reference navigation", () => {
     ]);
     expect(find(reference, "Language server")?.link).toBe("/reference/project/language-server");
     expect(find(reference, "Specification")?.items).toEqual([
+      { text: "Configuration format", link: "/reference/specification/config-format" },
       { text: "Model format", link: "/reference/specification/model-format" },
       { text: "Formal grammar", link: "/reference/specification/grammar" },
       { text: "Regex patterns", link: "/reference/specification/patterns" },

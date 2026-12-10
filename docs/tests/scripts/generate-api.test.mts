@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -34,6 +34,7 @@ test("generates stable APIs without resurrecting next, then targets explicit pre
   expect(() => generateApi(root, "next")).toThrow("docs/next");
 
   mkdirSync(join(root, "docs/next"));
+  writeFileSync(join(root, "docs/next/index.md"), "# Preview\n");
   generateApi(root);
 
   expect(execFileSync).toHaveBeenLastCalledWith(

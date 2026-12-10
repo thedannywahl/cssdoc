@@ -119,7 +119,9 @@ exercise configuration schemas, first-run parsing, single-source/project Markdow
 HTML/JSON/digest/generator output. Preserve old page anchors when splitting topics.
 
 Run `vpr docs:dev` (or `vp run docs:dev`) to preview `stable/` sources under the current version's
-normal URLs, without a synthetic preview version. To begin the next preview, run
+normal URLs, without a synthetic preview version. Preview detection requires `next/index.md`;
+empty directories and leftover generated API files don't activate a preview. Restart the dev server
+after changing the active authoring tree. To begin the next preview, run
 `vp run docs:preview:start`, then restart the dev server and open `/next/`. The command copies
 editable stable sources, not frozen published pages or generated API output, and refuses to replace
 an existing preview. An unpublished preview uses `Next (local)` in the switcher; a registered
@@ -130,6 +132,10 @@ The ordinary site build intentionally omits `next/` until release tooling regist
 not manually promote the registry or rewrite historical snapshots to author content. Registry
 availability of beta install commands remains a publication-time check; local tests use built
 workspace packages.
+
+Documentation-only updates don't require a package release. Edit and preview `stable/`, then refresh
+the published snapshot on `release/<line>` with `vp run docs:snapshot`. Follow the docs-only workflow
+in [`RELEASING.md`](../RELEASING.md) to commit, integrate, and deploy that snapshot.
 
 The local-search build adapter splits large serialized indexes into separate data chunks and
 reconstructs the exact original string before MiniSearch loads it. It preserves every indexed page,
