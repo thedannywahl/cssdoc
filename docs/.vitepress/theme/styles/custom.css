@@ -119,11 +119,11 @@
   background-color: var(--vp-nav-bg-color);
 }
 
-.VPHome .VPHero .VPButton[href$="/next/guide/migrating-to-1"] {
+.VPHome .VPHero .VPButton[href$="/guide/migrating-to-1"] {
   gap: 0.5rem;
 }
 
-.VPHome .VPHero .VPButton[href$="/next/guide/migrating-to-1"]::before {
+.VPHome .VPHero .VPButton[href$="/guide/migrating-to-1"]::before {
   content: "";
   width: 1.25em;
   height: 1.25em;

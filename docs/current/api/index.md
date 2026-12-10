@@ -25,8 +25,7 @@ providers.
 
 ### Public entry points
 
-These docs describe cssdoc 1.0, which requires Node.js 26 or later. Install packages from `@next`
-and keep their installed versions aligned. `@next` is a moving channel, not an immutable version pin.
+These docs describe cssdoc 1.0, which requires Node.js 26 or later.
 
 | Entry                          | Use                                                                         |
 | ------------------------------ | --------------------------------------------------------------------------- |

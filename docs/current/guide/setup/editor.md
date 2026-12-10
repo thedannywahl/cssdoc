@@ -67,7 +67,7 @@ Install the language server in your project and make its executable available to
 example, with Vite+:
 
 ```sh
-vp add -D @cssdoc/language-server@next
+vp add -D @cssdoc/language-server
 export PATH="$PWD/node_modules/.bin:$PATH"
 ```
 

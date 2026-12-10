@@ -28,7 +28,7 @@ x-toggle::part(label) {
 ```
 
 ```sh
-npm install -D @cssdoc/index@next @cssdoc/cem@next
+npm install -D @cssdoc/index @cssdoc/cem
 ```
 
 Save this as `export-manifest.mjs` next to the stylesheet:
