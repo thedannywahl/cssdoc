@@ -249,6 +249,10 @@ function prepareSync(
 ): { tree: string; hash: string; main: string } {
   const context = Context.assert(input);
   assertRecovery(context);
+  const integrateSource = type("'true' | 'false'").assert(env.INTEGRATE_RELEASE_SOURCE ?? "false");
+  if (integrateSource === "true" && context.GITHUB_REF !== "refs/heads/main") {
+    throw new Error("Source integration is available only for reconciliation recovery on main.");
+  }
   const publication = publicationIdentity(context);
   const { branch } = publication;
   const event: unknown = JSON.parse(
@@ -277,7 +281,7 @@ function prepareSync(
     context.RELEASE_SOURCE,
     hotfixes,
     join(root, ".release-artifacts", "sync-candidate"),
-    { versionMerge: merge, publication },
+    { versionMerge: merge, publication, integrateSource: integrateSource === "true" },
   );
   assertBranch("main", main);
   assertBranch(branch, context.RELEASE_SOURCE);

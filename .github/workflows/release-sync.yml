@@ -23,6 +23,11 @@ on:
         description: Reviewed release-line hotfix PRs to reconcile (comma-separated)
         required: false
         type: string
+      integrate-source:
+        description: Integrate the published version's release-line source as well as bookkeeping
+        required: false
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       source-sha:
@@ -112,6 +117,7 @@ jobs:
           RELEASE_ACTOR: ${{ vars.RELEASE_ACTOR }}
           RELEASE_SOURCE: ${{ inputs.source-sha }}
           HOTFIX_PRS: ${{ inputs.hotfix-prs }}
+          INTEGRATE_RELEASE_SOURCE: ${{ inputs.integrate-source || false }}
         working-directory: release-work
         run: node ../scripts/release/sync-authorization.mts prepare
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -161,3 +167,21 @@ jobs:
             exit 1
           fi
           vp run release:write-sync-pr
+      - name: Enable reconciliation auto-merge
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          INTEGRATE_RELEASE_SOURCE: ${{ inputs.integrate-source || false }}
+          RELEASE_SOURCE: ${{ inputs.source-sha }}
+        run: |
+          branch="reconcile/release-${RELEASE_BRANCH#release/}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          if [ "$INTEGRATE_RELEASE_SOURCE" = "true" ]; then
+            gh pr edit "$branch" --repo "$GITHUB_REPOSITORY" \
+              --title "chore(release): integrate published source and bookkeeping" \
+              --body "Integrate published release $RELEASE_SOURCE and its bookkeeping into main."
+          fi
+          auto_merge="$(gh pr view "$branch" --repo "$GITHUB_REPOSITORY" --json autoMergeRequest --jq '.autoMergeRequest != null')"
+          case "$auto_merge" in
+            false) gh pr merge "$branch" --repo "$GITHUB_REPOSITORY" --auto --squash ;;
+            true) ;;
+            *) echo "::error::Couldn't verify reconciliation auto-merge."; exit 1 ;;
+          esac

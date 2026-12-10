@@ -50,7 +50,7 @@ function git(root: string, ...args: string[]): string {
 }
 
 /** Merge release registry entries without replacing a newer main preview or dropping entries. */
-export function mergeReleaseRegistry(main: Registry, release: Registry): Registry {
+export function mergeReleaseRegistry(main: Registry, release: Registry, base?: Registry): Registry {
   const versions = { ...main.versions };
   for (const [key, incoming] of Object.entries(release.versions)) {
     const current = versions[key];
@@ -66,8 +66,26 @@ export function mergeReleaseRegistry(main: Registry, release: Registry): Registr
     compareReleases(versions[release.latest].release, versions[main.latest].release) > 0
       ? release.latest
       : main.latest;
-  const next = main.next ?? release.next;
-  return { ...main, latest, ...(next ? { next } : {}), versions };
+  const consumed = consumedPreview(main, release, base, latest);
+  if (consumed) delete versions[consumed];
+  const { next: mainNext, ...rest } = main;
+  const next = consumed ? undefined : (mainNext ?? release.next);
+  return { ...rest, latest, ...(next ? { next } : {}), versions };
+}
+
+/** A stable release removes only a preview unchanged since the release source. */
+function consumedPreview(
+  main: Registry,
+  release: Registry,
+  base: Registry | undefined,
+  latest: string,
+): string | undefined {
+  const next = base?.next;
+  if (!base || !next || main.next !== next || latest === next || release.next) return undefined;
+  if (Object.hasOwn(release.versions, next)) return undefined;
+  return JSON.stringify(main.versions[next]) === JSON.stringify(base.versions[next])
+    ? next
+    : undefined;
 }
 
 /** Reject registry pointers that do not name a merged entry. */
@@ -211,7 +229,36 @@ function formatRegistry(registry: Registry): string {
   });
 }
 
-/** Reconcile only the proven version commit and independently authenticated hotfix diffs. */
+/** Integrate source against its common ancestor without consuming newer main notes. */
+function integratePublishedSource(
+  root: string,
+  main: string,
+  base: string,
+  release: string,
+  proof: { publication: PublicationIdentity; integrateSource?: boolean } | undefined,
+): { sourceBase?: string; notesCurrent: string } {
+  if (!proof?.integrateSource) return { notesCurrent: main };
+  const { publication } = proof;
+  if (!publication.completed || publication.source !== release) {
+    throw new Error("Source integration requires the exact completed publication.");
+  }
+  const mergeBases = git(root, "merge-base", "--all", main, base).split("\n");
+  if (mergeBases.length !== 1) throw new Error("Source integration requires one merge base.");
+  const sourceBase = mergeBases[0];
+  applyPatch(
+    root,
+    diff(root, sourceBase, base, [
+      ".",
+      ":(exclude).changeset/*.md",
+      ":(exclude).changeset/pre/*.md",
+      `:(exclude)${registryPath}`,
+    ]),
+  );
+  reconcileNotes(root, sourceBase, base, main);
+  return { sourceBase, notesCurrent: git(root, "write-tree") };
+}
+
+/** Reconcile the proven version commit and optionally its published source ancestry. */
 export function prepareReconciliation(
   root: string,
   main: string,
@@ -219,12 +266,17 @@ export function prepareReconciliation(
   release: string,
   hotfixes: Array<{ parent: string; commit: string; paths: string[] }>,
   directory: string,
-  proof?: { versionMerge: string; publication: PublicationIdentity },
+  proof?: {
+    versionMerge: string;
+    publication: PublicationIdentity;
+    integrateSource?: boolean;
+  },
 ): { tree: string; hash: string } {
   const version = proof?.versionMerge ?? release;
   if (git(root, "rev-parse", "HEAD") !== main || git(root, "status", "--porcelain")) {
     throw new Error("Reconciliation requires a clean exact-main checkout.");
   }
+  const source = integratePublishedSource(root, main, base, release, proof);
   for (const hotfix of hotfixes) {
     applyPatch(root, diff(root, hotfix.parent, hotfix.commit, hotfixSourcePaths(hotfix.paths)));
   }
@@ -241,12 +293,16 @@ export function prepareReconciliation(
     ":(exclude)docs/next/**",
   ];
   applyPatch(root, diff(root, base, version, excluded));
-  reconcileNotes(root, base, version, main);
+  reconcileNotes(root, base, version, source.notesCurrent);
   const registry = (ref: string): Registry =>
     parseDocsVersions(
       execFileSync("git", ["show", `${ref}:${registryPath}`], { cwd: root, encoding: "utf8" }),
     );
-  const merged = mergeReleaseRegistry(registry(main), registry(version));
+  const merged = mergeReleaseRegistry(
+    registry(main),
+    registry(version),
+    source.sourceBase ? registry(base) : undefined,
+  );
   const contents = formatRegistry(merged);
   const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], {
     cwd: root,
@@ -271,6 +327,7 @@ export function prepareReconciliation(
       tree,
       hash,
       ...(proof && { publication: proof.publication }),
+      ...(source.sourceBase && { integrateSource: true, sourceBase: source.sourceBase }),
     }),
     {
       flag: "wx",
