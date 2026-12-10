@@ -815,7 +815,7 @@ test("writeJson writes the model, per-record files, an index, and the schema", (
 
   const schema: unknown = JSON.parse(readFileSync(result.schemaPath!, "utf8"));
 
-  expect(schema).toHaveProperty("$id", "https://cssdoc.dev/schemas/next/model.schema.json");
+  expect(schema).toEqual(cssDocSchema);
 });
 
 test("per-record output preflights collisions and supports nested destinations", () => {

@@ -186,11 +186,23 @@ test("rejects malformed release schemas instead of publishing them", async () =>
 test("publishes registered schemas when the releases directory is absent", async () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-schemas-no-releases-"));
   const releases = fileURLToPath(new URL("../../releases", import.meta.url));
+  const { release } = docsVersions.versions[docsVersions.latest];
+  const schemas = Object.fromEntries(
+    ["cssdoc", "model"].map((name) => [
+      name,
+      readFileSync(join(releases, release, "snapshot", `${name}.schema.json`), "utf8"),
+    ]),
+  );
+  const currentSnapshot = fileURLToPath(new URL("../../current/snapshot", import.meta.url));
   vi.resetModules();
   vi.doMock(import("../../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
     const { docsVersions: versions } = await importOriginal();
-    const { next: _next, ...stable } = versions.versions;
-    return { docsVersions: { latest: versions.latest, versions: stable } };
+    return {
+      docsVersions: {
+        latest: versions.latest,
+        versions: { [versions.latest]: versions.versions[versions.latest] },
+      },
+    };
   });
   vi.doMock(import("node:fs"), async (importOriginal) => {
     const original = await importOriginal();
@@ -200,13 +212,27 @@ test("publishes registered schemas when the releases directory is absent", async
         String(path) === releases || String(path).startsWith(`${releases}/`)
           ? false
           : original.existsSync(path),
+      readFileSync: (path, ...args) => {
+        for (const [name, content] of Object.entries(schemas)) {
+          if (String(path) === join(currentSnapshot, `${name}.schema.json`)) return content;
+        }
+        return original.readFileSync(path, ...args);
+      },
     };
   });
   try {
     const { publishSchemas: publish } = await import("../../scripts/copy-schema.mts");
     publish(directory);
 
-    expect(existsSync(join(directory, "schemas/0.20.1/model.schema.json"))).toBe(true);
+    for (const name of ["cssdoc", "model"]) {
+      const actual = JSON.parse(
+        readFileSync(join(directory, "schemas", release, `${name}.schema.json`)),
+      );
+      const expected = JSON.parse(schemas[name]);
+      expected.$id = `https://cssdoc.dev/schemas/${release}/${name}.schema.json`;
+
+      expect(actual).toEqual(expected);
+    }
   } finally {
     vi.doUnmock("node:fs");
     vi.doUnmock("../../.vitepress/versions/versions-node.ts");
