@@ -58,13 +58,6 @@ export const themeConfig: ThemeInterface & { banner: BannerConfig } = {
         color: "warning",
         link: { href: "/", text: "View the current release." },
       },
-      {
-        id: "current-preview",
-        label: "Preview",
-        message: "cssdoc 1.0 is in preview.",
-        color: "brand",
-        link: { href: "/next/guide/migrating-to-1", text: "Read the migration guide." },
-      },
     ],
   },
   footer: {
