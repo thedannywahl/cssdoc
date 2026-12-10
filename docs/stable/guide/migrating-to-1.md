@@ -6,7 +6,7 @@ safe cases and reports decisions that need your review. Use Node.js 26 or later.
 ## Install the CLI
 
 ```sh
-npm install -D @cssdoc/cli@next
+npm install -D @cssdoc/cli
 ```
 
 Keep all installed @cssdoc packages on matching versions. cssdoc 1.0 uses record-header descriptions,

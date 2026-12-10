@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import type { DefaultTheme, SiteData } from "vitepress";
 import { shallowRef } from "vue";
 
@@ -6,6 +6,14 @@ import { frozenSidebars } from "../../.vitepress/config/versions.ts";
 import { createApiSidebarLoader } from "../../.vitepress/theme/api-sidebar.ts";
 
 type Item = DefaultTheme.SidebarItem;
+
+beforeEach(() => {
+  vi.stubEnv("DEV", false);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const generated: Item[] = [
   {
@@ -102,11 +110,27 @@ test("keeps guides and the API overview shallow without loading symbol data", as
   const load = createApiSidebarLoader(site, {
     "../../current/api/packages/typedoc-sidebar.json": loader,
   });
+
   await load("1.0/guide/getting-started.md", "1.0");
   await load("1.0/api/index.md", "1.0");
 
   expect(loader).not.toHaveBeenCalled();
   expect(site.value).toBe(original);
+});
+
+test("development loads the current version's API from stable authoring sources", async () => {
+  vi.stubEnv("DEV", true);
+  const site = fixture();
+  const loader = vi.fn<() => Promise<Item[]>>(() => Promise.resolve(generated));
+  const load = createApiSidebarLoader(site, {
+    "../../stable/api/packages/typedoc-sidebar.json": loader,
+  });
+  await load("1.0/api/packages/@cssdoc/core/index.md", "1.0");
+
+  expect(loader).toHaveBeenCalledOnce();
+  expect(
+    find(itemsAt(site.value, "1.0", "/1.0/api/packages/@cssdoc/core/"), "parseCssDocs"),
+  ).toBeDefined();
 });
 
 test("does not apply an older request after navigating to a guide", async () => {

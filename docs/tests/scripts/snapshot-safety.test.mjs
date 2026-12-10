@@ -33,7 +33,7 @@ test("release snapshots reject unsafe generated sidebar links and symlinks", asy
     await expect(snapshotDocs(root, output, { key: "1.0", version: "1.0.0" })).rejects.toThrow(
       "Release snapshots cannot contain symbolic links",
     );
-    expect(execFileSync).toHaveBeenCalledWith("vp", ["run", "@cssdoc/docs#docs:api"], {
+    expect(execFileSync).toHaveBeenCalledWith("vp", ["run", "@cssdoc/docs#docs:api", "next"], {
       cwd: root,
       stdio: "inherit",
     });

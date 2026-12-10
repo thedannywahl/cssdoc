@@ -182,6 +182,64 @@ test("reconciles release bookkeeping and selected hotfix while preserving new no
   }
 });
 
+test.each(["unchanged", "edited", "newer"] as const)(
+  "stable source reconciliation retires only consumed previews: %s",
+  (preview) => {
+    const f = fixture();
+    try {
+      f.git("switch", "-q", "release");
+      f.write("package.json", '{\n  "version": "1.0.0"\n}\n');
+      f.write("docs/stable/guide.md", "reusable stable sources\n");
+      rmSync(join(f.root, "docs/next/guide.md"));
+      f.write(
+        "docs/.vitepress/versions/versions.jsonc",
+        JSON.stringify({
+          latest: "1.0",
+          versions: {
+            "0.20": { release: "0.20.1", label: "0.20" },
+            "1.0": { release: "1.0.0", label: "1.0" },
+          },
+        }),
+      );
+      const release = f.commit("promote stable sources");
+      f.git("switch", "-q", "main");
+      f.write(
+        "docs/next/guide.md",
+        preview === "edited" ? "unpublished changes\n" : "base preview\n",
+      );
+      rmSync(join(f.root, "docs/next/new.md"));
+      f.write(
+        "docs/.vitepress/versions/versions.jsonc",
+        versionRegistry(preview === "newer" ? "1.1.0-beta.1" : "1.0.0-beta.2"),
+      );
+      const main = f.commit("prepare main source state");
+      prepareReconciliation(f.root, main, f.hotfix, release, [], join(f.root, ".artifact"));
+
+      expect(f.git("show", ":docs/stable/guide.md")).toBe("reusable stable sources");
+      expect(f.git("ls-files", "docs/next")).toBe(
+        preview === "unchanged" ? "" : "docs/next/guide.md",
+      );
+
+      const source = preview === "unchanged" ? undefined : f.git("show", ":docs/next/guide.md");
+
+      expect(source).toBe(
+        preview === "unchanged"
+          ? undefined
+          : preview === "edited"
+            ? "unpublished changes"
+            : "base preview",
+      );
+
+      const registry = parseDocsVersions(f.git("show", ":docs/.vitepress/versions/versions.jsonc"));
+
+      expect(registry.latest).toBe("1.0");
+      expect(registry.next).toBe(preview === "newer" ? "next" : undefined);
+    } finally {
+      rmSync(f.root, { recursive: true, force: true });
+    }
+  },
+);
+
 test("fails closed on overlapping main bookkeeping instead of discarding changes", () => {
   const f = fixture();
   try {

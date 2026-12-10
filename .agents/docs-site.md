@@ -8,13 +8,14 @@ Paths in the layout and commands below are relative to `docs/` unless stated oth
 
 ## Layout
 
-- `next/` contains the authored documentation and workspace API output. It appears in local dev before the first preview is published, and on the built site only
-  while a published preview is active.
+- `stable/` contains the editable stable documentation and workspace API output. `next/` exists
+  only during preview authoring, seeded from `stable/` with `vp run docs:preview:start`.
+  The built site includes `next/` only while a published preview is active and never serves `stable/`.
   - `guide/` groups task-oriented pages under `write/`, `publish/`, and `setup/`.
   - `reference/` groups authoring, project behavior, and specification references.
   - `api/` contains the package directory, an old highlighting-route redirect, and generated `packages/` API. TypeDoc
-    writes `packages/` at build time, and Git ignores it.
-  - `playground.md` hosts the preview playground.
+    writes `packages/` into the active authoring tree, and Git ignores it.
+  - `playground.md` hosts the workspace playground.
 - `current/` contains the frozen latest stable docs. `archive/<line>/` contains older stable lines.
   Each frozen tree keeps its release-owned navigation and data in `snapshot/`, including
   `sidebar.json` and `nav.json`.
@@ -48,6 +49,7 @@ Run these from the repository root:
 
 ```sh
 vp run docs:dev
+vp run docs:preview:start
 vp run docs:build
 vp run docs:preview
 vp run @cssdoc/docs#docs:api
@@ -59,9 +61,10 @@ vp run docs:lint
 You don't need `cd docs &&` first. Put dev-server flags right after the task name, as in
 `vp run docs:dev --host 127.0.0.1 --port 4173`. Don't add `--` before them: `vp run` passes a
 literal `--` through, and VitePress then ignores the flags without an error.
-Every build publishes schemas: `scripts/copy-schema.mts` writes schema aliases to `public/`. Only
-the TypeDoc step depends on an active preview. It writes generated API pages to
-`next/api/packages/`. `scripts/gen-og.mts` regenerates committed social images when branding changes.
+Every build publishes schemas: `scripts/copy-schema.mts` writes schema aliases to `public/`.
+Production builds regenerate TypeDoc only for a registered preview. Dev and `docs:api` generate
+into the active authoring tree's `api/packages/`, without recreating a retired `next/` tree.
+`scripts/gen-og.mts` regenerates committed social images when branding changes.
 VitePress writes its ignored build output to `.vitepress/dist/`.
 After building, `test:search` checks each version's results and loaded index in Chromium. The docs
 workflow runs it before deploying. Install
@@ -71,12 +74,13 @@ source that requires bundler-style module resolution.
 
 ## Editing and releasing
 
-Add pages under `next/` and add their links to `.vitepress/config/sidebar.ts` and, when needed,
+Add pages under `stable/` (or `next/` during preview authoring) and add their links to `.vitepress/config/sidebar.ts` and, when needed,
 `.vitepress/config/theme.ts`. Put whole example projects in [`examples/`](../examples/) and include
 them with VitePress snippets. Release snapshots inline those snippets and freeze data loaders.
 The build checks local links.
 
-Releases freeze `next/` into `current/` and move superseded lines to `archive/`. Don't hand-edit
+Releases freeze the active authoring tree into `current/` and move superseded lines to `archive/`.
+A stable release also promotes reusable `next/` sources into `stable/` and removes the consumed preview tree. Don't hand-edit
 the release-owned trees or registry. For live-doc fixes and release steps, see
 [RELEASING.md](../RELEASING.md).
 
@@ -114,11 +118,12 @@ The 1.0 rewrite covers 16 task guides and focused authoring/project/specificatio
 exercise configuration schemas, first-run parsing, single-source/project Markdown builds, and
 HTML/JSON/digest/generator output. Preserve old page anchors when splitting topics.
 
-Run `vpr docs:dev` (or `vp run docs:dev`) and open `/next/` to author an unpublished first preview.
-The dev server adds a local preview to its in-memory version metadata, using the workspace package
-version and a `(local)` switcher label. Guides, generated API, reference pages, and the workspace
-playground are available immediately. An already registered preview keeps its published metadata.
-The stable docs remain available at `/`.
+Run `vpr docs:dev` (or `vp run docs:dev`) to preview `stable/` sources under the current version's
+normal URLs, without a synthetic preview version. To begin the next preview, run
+`vp run docs:preview:start`, then restart the dev server and open `/next/`. The command copies
+editable stable sources, not frozen published pages or generated API output, and refuses to replace
+an existing preview. An unpublished preview uses `Next (local)` in the switcher; a registered
+preview keeps its published metadata. Other versions keep their frozen published content.
 
 This dev-only overlay does not edit `versions.jsonc`, freeze a release, or publish packages/schemas.
 The ordinary site build intentionally omits `next/` until release tooling registers a preview. Do

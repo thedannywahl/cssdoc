@@ -144,7 +144,7 @@ test("published READMEs keep managed links to existing package-specific document
       const links = text.split("\n").find((line) => line.startsWith("[Documentation]("));
       for (const link of links?.split(" | ").slice(0, 1) ?? []) {
         const url = new URL(link.slice("[Documentation](".length, -1));
-        const target = join(root, "docs/next", `${url.pathname.slice("/1.0/".length)}.md`);
+        const target = join(root, "docs/stable", `${url.pathname.slice("/1.0/".length)}.md`);
 
         expect(url.origin).toBe("https://cssdoc.dev");
         expect(url.pathname.startsWith("/1.0/")).toBe(true);

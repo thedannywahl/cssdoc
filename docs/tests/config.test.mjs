@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import { expect, test, vi } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
@@ -130,11 +130,27 @@ test("an active preview uses the next route", async () => {
       },
     };
   });
+  vi.doMock(import("../.vitepress/config/versions.ts"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      versionsConfig: {
+        ...original.versionsConfig,
+        versions: {
+          ...original.versionsConfig.versions,
+          next: {
+            label: "Preview",
+            path: relative(process.cwd(), join(import.meta.dirname, "../stable")),
+          },
+        },
+      },
+    };
+  });
   try {
     const { default: resolveConfig } = await import("../.vitepress/config.ts");
     const preview = resolveConfig({ command: "build", mode: "production" });
 
-    expect(preview.rewrites("docs/next/playground.md")).toBe("next/playground.md");
+    expect(preview.rewrites("docs/stable/playground.md")).toBe("next/playground.md");
     expect(preview.themeConfig.versioning.versions).toContain("next");
     expect(preview.srcExclude).not.toContain("next/**");
     expect(preview.locales.next.themeConfig.nav).toContainEqual({
@@ -146,6 +162,7 @@ test("an active preview uses the next route", async () => {
     );
   } finally {
     vi.doUnmock("../.vitepress/versions/versions-node.ts");
+    vi.doUnmock("../.vitepress/config/versions.ts");
     vi.resetModules();
   }
 });
@@ -488,8 +505,7 @@ test("the site ignores non-directory archive entries and missing generated API n
     return {
       ...original,
       existsSync: (path) =>
-        !String(path).endsWith("/next/api/packages/typedoc-sidebar.json") &&
-        original.existsSync(path),
+        !String(path).endsWith("/api/packages/typedoc-sidebar.json") && original.existsSync(path),
       readdirSync: (path, ...args) =>
         String(path).endsWith("/docs/archive")
           ? [{ name: "README.md", isDirectory: () => false }]

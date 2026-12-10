@@ -14,7 +14,7 @@ has changed.
 Use `button.css` from [Getting started](/guide/getting-started):
 
 ```sh
-npm install -D @cssdoc/cli@next
+npm install -D @cssdoc/cli
 npx cssdoc lint button.css
 ```
 
@@ -46,7 +46,7 @@ supported shells are `zsh`, `bash`, `fish`, and `powershell`.
 Install `stylelint` and `@cssdoc/stylelint-plugin`:
 
 ```sh
-npm install -D stylelint @cssdoc/stylelint-plugin@next
+npm install -D stylelint @cssdoc/stylelint-plugin
 ```
 
 Add the plugin and rule to your Stylelint config.
@@ -62,7 +62,7 @@ Run `npx stylelint button.css`. For Vue files or tagged templates, see
 Install `eslint`, `@eslint/css`, and `@cssdoc/eslint-plugin`:
 
 ```sh
-npm install -D eslint @eslint/css @cssdoc/eslint-plugin@next
+npm install -D eslint @eslint/css @cssdoc/eslint-plugin
 ```
 
 Add the recommended config to your ESLint config, or save this as `eslint.config.mjs`:

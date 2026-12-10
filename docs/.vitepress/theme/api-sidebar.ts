@@ -17,6 +17,7 @@ export const apiSidebarKey: InjectionKey<SidebarLoader> = Symbol("api-sidebar");
 const sources = import.meta.glob<SidebarItem[]>(
   [
     "../../next/api/packages/typedoc-sidebar.json",
+    "../../stable/api/packages/typedoc-sidebar.json",
     "../../current/api/packages/typedoc-sidebar.json",
     "../../archive/*/reference/typedoc-sidebar.json",
   ],
@@ -49,6 +50,8 @@ export function createApiSidebarLoader(
   loaders: Record<string, () => Promise<SidebarItem[]>> = sources,
 ): SidebarLoader {
   const original = siteData.value;
+  const currentDirectory =
+    import.meta.env.DEV && siteDocsVersions.next === undefined ? "stable" : "current";
   let request = 0;
   return async (relativePath, locale) => {
     const currentRequest = ++request;
@@ -58,7 +61,8 @@ export function createApiSidebarLoader(
     const api = directory.startsWith("archive/") ? "reference/" : "api/packages/";
     const path = `/${segments.join("/")}`;
     if (!path.startsWith(`/${api}`)) return;
-    const load = loaders[`../../${directory}/${api}typedoc-sidebar.json`];
+    const source = directory === "current" ? currentDirectory : directory;
+    const load = loaders[`../../${source}/${api}typedoc-sidebar.json`];
     if (load === undefined) throw new Error(`Missing TypeDoc sidebar for ${version}`);
     const generated = await load();
     if (currentRequest !== request) return;

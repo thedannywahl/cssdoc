@@ -7,7 +7,7 @@ export default defineConfig([
   ...jsonConfig,
   {
     basePath: import.meta.dirname,
-    ignores: ["releases/**", "current/**", "archive/**", "next/api/packages/**"],
+    ignores: ["releases/**", "current/**", "archive/**", "{next,stable}/api/packages/**"],
   },
   {
     basePath: import.meta.dirname,
@@ -42,16 +42,19 @@ export default defineConfig([
   {
     basePath: import.meta.dirname,
     // These anchors are rendered by the grammar include and Vue rule-reference data.
-    files: ["next/reference/specification/grammar.md", "next/reference/project/lint.md"],
+    files: [
+      "{next,stable}/reference/specification/grammar.md",
+      "{next,stable}/reference/project/lint.md",
+    ],
     rules: { "markdown/no-missing-link-fragments": "off" },
   },
   {
     basePath: import.meta.dirname,
     // VitePress snippet tab labels look like references to the Markdown parser.
     files: [
-      "next/guide/setup/config.md",
-      "next/reference/project/lint.md",
-      "next/reference/project/embedded-css-support.md",
+      "{next,stable}/guide/setup/config.md",
+      "{next,stable}/reference/project/lint.md",
+      "{next,stable}/reference/project/embedded-css-support.md",
     ],
     rules: { "markdown/no-missing-label-refs": "off" },
   },

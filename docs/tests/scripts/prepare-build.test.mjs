@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,9 +6,10 @@ import { fileURLToPath } from "node:url";
 import { expect, test, vi } from "vite-plus/test";
 
 import { docsVersions } from "../../.vitepress/versions/versions-node.ts";
+import { generateApi } from "../../scripts/generate-api.mts";
 import { prepareBuild } from "../../scripts/prepare-build.mts";
 
-vi.mock(import("node:child_process"), () => ({ execFileSync: vi.fn() }));
+vi.mock(import("../../scripts/generate-api.mts"), () => ({ generateApi: vi.fn() }));
 
 test("generates preview API only when a preview is active", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-prepare-build-"));
@@ -19,19 +19,18 @@ test("generates preview API only when a preview is active", () => {
     docsVersions.next = "1.0.0";
     prepareBuild(directory);
 
-    expect(execFileSync).toHaveBeenCalledWith(
-      "vp",
-      ["exec", "typedoc"],
-      expect.objectContaining({ stdio: "inherit" }),
+    expect(generateApi).toHaveBeenCalledWith(
+      fileURLToPath(new URL("../../../", import.meta.url)),
+      "next",
     );
     expect(existsSync(join(directory, "schemas/next/cssdoc.schema.json"))).toBe(true);
 
-    vi.mocked(execFileSync).mockClear();
+    vi.mocked(generateApi).mockClear();
     delete docsVersions.next;
     delete docsVersions.versions.next;
     prepareBuild(directory);
 
-    expect(execFileSync).not.toHaveBeenCalled();
+    expect(generateApi).not.toHaveBeenCalled();
     expect(existsSync(join(directory, "schemas/next/cssdoc.schema.json"))).toBe(false);
     expect(existsSync(join(directory, "schemas/0.20/cssdoc.schema.json"))).toBe(true);
   } finally {

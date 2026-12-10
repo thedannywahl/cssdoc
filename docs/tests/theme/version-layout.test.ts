@@ -1,9 +1,11 @@
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vite-plus/test";
 
 import { themeConfig } from "../../.vitepress/config/theme.ts";
 import { versionBannerKind } from "../../.vitepress/theme/version-layout.ts";
+import { docsAuthoringSource } from "../../.vitepress/versions/authoring-source.ts";
 
 const versioning = {
   versions: ["preview", "stable", "old"],
@@ -38,7 +40,7 @@ test("announces the preview only on current home pages", () => {
   expect(versionBannerKind("old/index.md", versioning, "preview", true)).toBe("archive");
 });
 
-test("the preview banner links to a page that exists in the next tree", () => {
+test("the preview banner targets a page in the reusable authoring sources", () => {
   const rule = themeConfig.banner.rules.find((candidate) => candidate.id === "current-preview");
 
   expect(rule?.enabled).not.toBe(false);
@@ -47,7 +49,9 @@ test("the preview banner links to a page that exists in the next tree", () => {
 
   expect(href.startsWith("/next/")).toBe(true);
 
-  const page = new URL(`../../${href.slice(1)}.md`, import.meta.url);
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const source = docsAuthoringSource(root);
+  const page = new URL(`../../${source}/${href.slice("/next/".length)}.md`, import.meta.url);
 
   expect(existsSync(page)).toBe(true);
 });

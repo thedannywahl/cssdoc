@@ -11,6 +11,7 @@ import { markdown } from "../.vitepress/config/markdown.ts";
 import { createSidebars } from "../.vitepress/config/sidebar.ts";
 import { releaseNav } from "../.vitepress/config/theme.ts";
 import { docsBundleBudget } from "../.vitepress/plugins/bundle-budget/index.ts";
+import { docsAuthoringSource } from "../.vitepress/versions/authoring-source.ts";
 import { createDataFreezer } from "./freeze-data.mts";
 import { assertSnippetsFrozen, freezeSnippets } from "./freeze-snippets.mts";
 
@@ -40,22 +41,24 @@ export async function snapshotDocs(
   root: string,
   output: string,
   release: { key: string; version: string },
+  authoring: "stable" | "next" = docsAuthoringSource(root),
 ): Promise<void> {
   const docs = join(root, "docs");
-  execFileSync("vp", ["run", "@cssdoc/docs#docs:api"], { cwd: root, stdio: "inherit" });
-  cpSync(join(docs, "next"), output, { recursive: true });
+  const source = join(docs, authoring);
+  execFileSync("vp", ["run", "@cssdoc/docs#docs:api", authoring], { cwd: root, stdio: "inherit" });
+  cpSync(source, output, { recursive: true });
   const data = join(output, "snapshot");
   mkdirSync(data, { recursive: true });
   writeFileSync(
     join(data, "sidebar.json"),
     `${JSON.stringify(
-      createSidebars(generatedSidebar(join(docs, "next/api/packages/typedoc-sidebar.json"))),
+      createSidebars(generatedSidebar(join(source, "api/packages/typedoc-sidebar.json"))),
       null,
       2,
     )}\n`,
   );
   writeFileSync(join(data, "nav.json"), `${JSON.stringify(releaseNav, null, 2)}\n`);
-  await freezeMarkdown(root, output, release);
+  await freezeMarkdown(root, source, output, release);
 }
 
 /** Freezes the documentation and builds the release-owned browser runtime. */
@@ -64,9 +67,10 @@ export async function snapshotRelease(
   target: string,
   release: { key: string; version: string },
   output: string,
+  authoring: "stable" | "next" = docsAuthoringSource(root),
 ): Promise<void> {
   const docs = join(root, "docs");
-  await snapshotDocs(root, output, release);
+  await snapshotDocs(root, output, release, authoring);
   const outDir = join(target, "playground/dist");
   await build({
     configFile: false,
@@ -119,6 +123,7 @@ function forSnapshotFiles(directory: string, visit: (file: string) => void): voi
 /** Replaces working-tree references with release-local data and immutable snippets. */
 async function freezeMarkdown(
   root: string,
+  source: string,
   directory: string,
   release: { key: string; version: string },
 ): Promise<void> {
@@ -133,7 +138,7 @@ async function freezeMarkdown(
   });
   /* oxlint-disable eslint/no-await-in-loop -- Loaders and the shared Markdown renderer run in a stable order. */
   for (const file of modules) {
-    const sourceFile = join(root, "docs/next", relative(directory, file));
+    const sourceFile = join(source, relative(directory, file));
     writeFileSync(file, await freezer.freezeModule(sourceFile, file, readFileSync(file, "utf8")));
   }
   for (const file of files) {
@@ -143,7 +148,7 @@ async function freezeMarkdown(
         "https://github.com/thedannywahl/cssdoc/blob/main/",
         `https://github.com/thedannywahl/cssdoc/blob/v${release.version}/`,
       );
-    const sourceFile = join(root, "docs/next", relative(directory, file));
+    const sourceFile = join(source, relative(directory, file));
     content = await freezer.freeze(sourceFile, file, content);
     content = freezeSnippets(renderer, sourceFile, content);
     content = content.replaceAll(

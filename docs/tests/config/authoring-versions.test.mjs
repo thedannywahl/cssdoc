@@ -18,13 +18,14 @@ afterEach(() => {
 
 test("first-preview authoring creates an isolated registry and retains stable metadata", () => {
   const before = structuredClone(published);
-  const local = authoringVersions(published, version, true);
+  const local = authoringVersions(published, version, true, true);
 
   expect(local.next).toBe("next");
-  expect(local.versions.next).toEqual({ release: version, label: `${version} (local)` });
+  expect(local.versions.next).toEqual({ release: version, label: "Next (local)" });
   expect(local.versions["0.20"]).toEqual(published.versions["0.20"]);
   expect(published).toEqual(before);
-  expect(authoringVersions(published, version, false)).toBe(published);
+  expect(authoringVersions(published, version, false, true)).toBe(published);
+  expect(authoringVersions(published, version, true, false)).toBe(published);
 });
 
 test("a published preview is never replaced by a local release", () => {
@@ -34,7 +35,7 @@ test("a published preview is never replaced by a local release", () => {
     versions: { ...published.versions, next: { release: "1.0.0-beta.2", label: "1.0 (next)" } },
   };
 
-  expect(authoringVersions(preview, version, true)).toBe(preview);
+  expect(authoringVersions(preview, version, true, true)).toBe(preview);
 });
 
 test("the local overlay refuses to replace an existing published key", () => {
@@ -43,11 +44,12 @@ test("the local overlay refuses to replace an existing published key", () => {
       { ...published, versions: { next: published.versions["0.20"] } },
       version,
       true,
+      true,
     ),
   ).toThrow("already a published version");
 });
 
-test("dev serves next with matching browser metadata and builds retain published versions", async () => {
+test("dev serves stable authoring sources without inventing a preview; builds stay frozen", async () => {
   vi.doMock(import("../../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
     const { docsVersions } = await importOriginal();
     const { next: _next, ...versions } = docsVersions.versions;
@@ -59,12 +61,14 @@ test("dev serves next with matching browser metadata and builds retain published
   const dev = resolveSite({ command: "serve", mode: "development" });
   const client = JSON.parse(String(dev.vite?.define?.cssdocSiteVersions));
 
-  expect(dev.srcExclude).not.toContain("next/**");
-  expect(dev.themeConfig.versioning.versions).toContain("next");
-  expect(dev.rewrites("docs/next/guide/getting-started.md")).toBe("next/guide/getting-started.md");
-  expect(dev.locales.next.themeConfig.nav).toContainEqual({ text: "Guides", link: "/next/guide/" });
-  expect(client.next).toBe("next");
-  expect(client.versions.next.release).toBe(version);
+  expect(dev.srcExclude).toContain("next/**");
+  expect(dev.srcExclude).toContain("current/**");
+  expect(dev.srcExclude).not.toContain("stable/**");
+  expect(dev.themeConfig.versioning.versions).not.toContain("next");
+  expect(dev.rewrites("docs/stable/guide/getting-started.md")).toBe(
+    `${docsVersions.latest}/guide/getting-started.md`,
+  );
+  expect(client).toEqual(before);
 
   vi.stubGlobal("cssdocSiteVersions", client);
   const browser = await import("../../.vitepress/versions/versions.ts");
@@ -74,6 +78,8 @@ test("dev serves next with matching browser metadata and builds retain published
   const build = resolveSite({ command: "build", mode: "development" });
 
   expect(build.srcExclude).toContain("next/**");
+  expect(build.srcExclude).toContain("stable/**");
+  expect(build.srcExclude).not.toContain("current/**");
   expect(build.themeConfig.versioning.versions).not.toContain("next");
   expect(JSON.parse(String(build.vite?.define?.cssdocSiteVersions))).toEqual(before);
   expect(docsVersions).toEqual(before);
@@ -81,6 +87,6 @@ test("dev serves next with matching browser metadata and builds retain published
   // VitePress 2's alpha CLI forwards parsed options in place of the serve command.
   const cliDev = resolveSite({ command: { _: ["dev"], port: 4175 }, mode: "development" });
 
-  expect(cliDev.srcExclude).not.toContain("next/**");
-  expect(cliDev.themeConfig.versioning.versions).toContain("next");
+  expect(cliDev.srcExclude).toContain("current/**");
+  expect(cliDev.themeConfig.versioning.versions).not.toContain("next");
 });

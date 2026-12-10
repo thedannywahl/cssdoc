@@ -144,6 +144,7 @@
     "scripts/package/smoke-consumer.mts",
     "vite.bench.config.ts",
     "docs/scripts/copy-schema.mts",
+    "docs/scripts/authoring-source.mts",
     "docs/scripts/check-search.mts",
     "docs/scripts/gen-og.mts",
     "servers/vscode/scripts/build.mts",

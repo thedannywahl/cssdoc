@@ -9,6 +9,7 @@
     "**/.claude/worktrees/**",
     ".markdown-coverage-check-*/**",
     "next/api/packages/**",
+    "stable/api/packages/**",
     "releases/**",
     "current/**",
     "archive/**"

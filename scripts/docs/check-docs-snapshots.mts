@@ -88,7 +88,7 @@ export function checkDocsSnapshots(root: string, base: string, head = "HEAD"): v
   }
   if (hashSnapshotFiles(files) !== provenance.hash) {
     throw new Error(
-      `Current docs don't match the snapshot recorded from ${provenance.source}; edit docs/next and ${REFRESH}`,
+      `Current docs don't match the snapshot recorded from ${provenance.source}; edit docs/stable and ${REFRESH}`,
     );
   }
 }

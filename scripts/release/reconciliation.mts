@@ -185,9 +185,31 @@ function managedReleasePath(path: string): boolean {
     managedFiles.has(path) ||
     managedWorkspaceFile.test(path) ||
     changesetPath.test(path) ||
-    ["docs/releases/", "docs/current/", "docs/archive/", "docs/next/"].some((prefix) =>
-      path.startsWith(prefix),
+    ["docs/releases/", "docs/current/", "docs/archive/", "docs/next/", "docs/stable/"].some(
+      (prefix) => path.startsWith(prefix),
     )
+  );
+}
+
+/** Retire consumed preview sources only when main has no newer or edited authoring work. */
+function consumedPreviewSources(
+  root: string,
+  main: string,
+  base: string,
+  version: string,
+): boolean {
+  const before = entries(root, base);
+  const current = entries(root, main);
+  const released = entries(root, version);
+  if ([...released.keys()].some((path) => path.startsWith("docs/next/"))) return false;
+  if (![...released.keys()].some((path) => path.startsWith("docs/stable/"))) return false;
+  const paths = new Set(
+    [...before.keys(), ...current.keys()].filter((path) => path.startsWith("docs/next/")),
+  );
+  return [...paths].every(
+    (path) =>
+      before.get(path)?.oid === current.get(path)?.oid &&
+      before.get(path)?.mode === current.get(path)?.mode,
   );
 }
 
@@ -285,24 +307,22 @@ export function prepareReconciliation(
     .filter(Boolean);
   const unexpected = releasePaths.filter((path) => !managedReleasePath(path));
   if (unexpected.length > 0) throw new Error(`Unexpected version output: ${unexpected.join(", ")}`);
+  const registry = (ref: string): Registry =>
+    parseDocsVersions(
+      execFileSync("git", ["show", `${ref}:${registryPath}`], { cwd: root, encoding: "utf8" }),
+    );
+  const merged = mergeReleaseRegistry(registry(main), registry(version), registry(base));
+  const retirePreview =
+    merged.next === undefined && consumedPreviewSources(root, main, base, version);
   const excluded = [
     ".",
     ":(exclude).changeset/*.md",
     ":(exclude).changeset/pre/*.md",
     `:(exclude)${registryPath}`,
-    ":(exclude)docs/next/**",
+    ...(retirePreview ? [] : [":(exclude)docs/next/**"]),
   ];
   applyPatch(root, diff(root, base, version, excluded));
   reconcileNotes(root, base, version, source.notesCurrent);
-  const registry = (ref: string): Registry =>
-    parseDocsVersions(
-      execFileSync("git", ["show", `${ref}:${registryPath}`], { cwd: root, encoding: "utf8" }),
-    );
-  const merged = mergeReleaseRegistry(
-    registry(main),
-    registry(version),
-    source.sourceBase ? registry(base) : undefined,
-  );
   const contents = formatRegistry(merged);
   const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], {
     cwd: root,
