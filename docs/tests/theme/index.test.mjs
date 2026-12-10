@@ -48,7 +48,7 @@ test("installs the version fallback only when router and site data are available
   expect(installVersionFallback).toHaveBeenCalledWith(router, siteData);
 });
 
-test("the migration icon is limited to the preview home action", () => {
+test("the migration icon follows the home action across documentation versions and base paths", () => {
   const styles = parse(customCss);
   const icons = [];
   styles.walkRules((rule) => {
@@ -59,21 +59,27 @@ test("the migration icon is limited to the preview home action", () => {
 
   expect(icons).toHaveLength(1);
 
-  const preview = globalThis.document.createElement("div");
-  preview.innerHTML = `
+  const homepage = globalThis.document.createElement("div");
+  homepage.innerHTML = `
     <div class="VPHome"><div class="VPHero">
       <a class="VPButton" href="/next/guide/migrating-to-1">Migrate to 1.0</a>
       <a class="VPButton" href="/cssdoc/next/guide/migrating-to-1">Migrate to 1.0</a>
-      <a class="VPButton" href="/guide/migrating-to-1">Stable</a>
+      <a class="VPButton" href="/1.0/guide/migrating-to-1">Migrate to 1.0</a>
+      <a class="VPButton" href="/cssdoc/1.0/guide/migrating-to-1">Migrate to 1.0</a>
+      <a class="VPButton" href="/guide/migrating-to-1">Migrate to 1.0</a>
       <a class="VPButton" href="/next/playground">Try it</a>
+      <a class="VPButton" href="/1.0/guide/getting-started">Get started</a>
     </div></div>
     <a class="VPButton" href="/next/guide/migrating-to-1">Other link</a>
   `;
-  const matches = preview.querySelectorAll(icons[0].selector.replace("::before", ""));
+  const matches = homepage.querySelectorAll(icons[0].selector.replace("::before", ""));
 
-  expect([...matches].map((link) => link.textContent)).toEqual([
-    "Migrate to 1.0",
-    "Migrate to 1.0",
+  expect([...matches].map((link) => link.getAttribute("href"))).toEqual([
+    "/next/guide/migrating-to-1",
+    "/cssdoc/next/guide/migrating-to-1",
+    "/1.0/guide/migrating-to-1",
+    "/cssdoc/1.0/guide/migrating-to-1",
+    "/guide/migrating-to-1",
   ]);
   expect(icons[0].toString()).toContain("background-color: currentColor");
 });
