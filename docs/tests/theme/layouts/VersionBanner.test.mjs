@@ -4,6 +4,7 @@ import { mount } from "@vue/test-utils";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import { computed, nextTick, reactive, ref } from "vue";
 
+import { apiSidebarKey } from "../../../.vitepress/theme/api-sidebar.ts";
 import siteTheme from "../../../.vitepress/theme/index.ts";
 import VersionBanner from "../../../.vitepress/theme/layouts/VersionBanner.vue";
 
@@ -147,7 +148,10 @@ test("expired preview paths show a current-docs link, but unrelated 404s do not"
     "current",
   );
   wrapper.unmount();
-  const layout = mount(siteTheme.Layout, { attachTo: globalThis.document.body });
+  const layout = mount(siteTheme.Layout, {
+    attachTo: globalThis.document.body,
+    global: { provide: { [apiSidebarKey]: undefined } },
+  });
   wrappers.push(layout);
   await settle();
 
@@ -174,7 +178,9 @@ test("the expired preview link respects the site base", async () => {
     "current",
   );
   wrapper.unmount();
-  const layout = mount(siteTheme.Layout);
+  const layout = mount(siteTheme.Layout, {
+    global: { provide: { [apiSidebarKey]: undefined } },
+  });
   wrappers.push(layout);
   await settle();
 
@@ -250,7 +256,9 @@ test("the versioned layout works when banners are disabled", async () => {
   );
   wrapper.unmount();
   theme.value.banner = false;
-  const layout = mount(siteTheme.Layout);
+  const layout = mount(siteTheme.Layout, {
+    global: { provide: { [apiSidebarKey]: undefined } },
+  });
   wrappers.push(layout);
   await settle();
 
