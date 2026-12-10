@@ -1,3 +1,5 @@
+/// <reference types="vite-plus/client" />
+
 // VitePress theme styles and raw imports.
 declare module "*.css";
 

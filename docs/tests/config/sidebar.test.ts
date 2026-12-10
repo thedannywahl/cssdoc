@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vite-plus/test";
 import type { DefaultTheme } from "vitepress";
 
-import { createSidebars } from "../../.vitepress/config/sidebar.js";
+import { createSidebars, withPackageSidebar } from "../../.vitepress/config/sidebar.js";
 
 type Item = DefaultTheme.SidebarItem;
 
@@ -253,12 +253,21 @@ describe("createSidebars package navigation", () => {
       ),
     ).toBe(true);
   });
+});
 
-  test("groups packages without repeating symbol trees", () => {
-    const routes = createSidebars(generated);
+describe("active package navigation", () => {
+  test("shows symbols only for the active package and keeps its categories collapsible", () => {
+    const routes = withPackageSidebar(
+      createSidebars(generated),
+      generated,
+      "/api/packages/@cssdoc/core/",
+    );
     const overview = sidebarFor(routes, "/api/index.html");
     const core = sidebarFor(routes, "/api/packages/@cssdoc/core/functions/parseCssDocs.html");
-    const regex = sidebarFor(routes, "/api/packages/@cssdoc/regex/variables/ALPHA.html");
+    const regex = sidebarFor(
+      withPackageSidebar(createSidebars(generated), generated, "/api/packages/@cssdoc/regex/"),
+      "/api/packages/@cssdoc/regex/variables/ALPHA.html",
+    );
 
     expect(find(overview, "Model and providers")?.items).toEqual([
       { text: "@cssdoc/core", link: "/api/packages/@cssdoc/core/" },
@@ -266,10 +275,17 @@ describe("createSidebars package navigation", () => {
     ]);
     expect(find(overview, "@cssdoc/core")?.items).toBeUndefined();
     expect(find(core, "@cssdoc/core")?.link).toBe("/api/packages/@cssdoc/core/");
-    expect(find(core, "parseCssDocs")).toBeUndefined();
+    expect(find(core, "@cssdoc/core")?.collapsed).toBe(false);
+    expect(find(core, "Functions")?.collapsed).toBe(true);
+    expect(find(core, "parseCssDocs")?.link).toBe(
+      "/api/packages/@cssdoc/core/functions/parseCssDocs.md",
+    );
+    expect(sidebarFor(routes, "/api/packages/@cssdoc/core/")).toBe(core);
+    expect(sidebarFor(routes, "/api/packages/@cssdoc/core/index.html")).toBe(core);
     expect(find(core, "buildHtml")).toBeUndefined();
     expect(find(regex, "@cssdoc/regex")?.link).toBe("/api/packages/@cssdoc/regex/");
-    expect(find(regex, "ALPHA")).toBeUndefined();
+    expect(find(regex, "ALPHA")?.link).toBe("/api/packages/@cssdoc/regex/variables/ALPHA.md");
+    expect(find(regex, "parseCssDocs")).toBeUndefined();
     expect(find(overview, "Syntax highlighting guide")).toBeUndefined();
     expect(find(sidebarFor(routes, "/guide/"), "Set up syntax highlighting")?.link).toBe(
       "/guide/setup/syntax-highlighting",
@@ -279,13 +295,59 @@ describe("createSidebars package navigation", () => {
     );
     expect(
       find(
-        sidebarFor(routes, "/api/packages/@cssdoc/codemirror/functions/highlight.html"),
+        sidebarFor(
+          withPackageSidebar(
+            createSidebars(generated),
+            generated,
+            "/api/packages/@cssdoc/codemirror/",
+          ),
+          "/api/packages/@cssdoc/codemirror/functions/highlight.html",
+        ),
         "cssdocHighlight",
-      ),
-    ).toBeUndefined();
+      )?.link,
+    ).toBe("/highlight.md");
     expect(find(overview, "Other")?.items).toEqual([
       { text: "@cssdoc/new-package", link: "/api/packages/@cssdoc/new-package/" },
     ]);
+  });
+});
+
+describe("package subpaths and empty navigation", () => {
+  test("selects subpath navigation without leaking its parent package's symbols", () => {
+    const nested: Item[] = [
+      {
+        text: "Packages",
+        items: [
+          ...generated,
+          {
+            text: "@cssdoc/core/lite",
+            link: "/api/packages/@cssdoc/core/lite/",
+            items: [
+              {
+                text: "Functions",
+                items: [
+                  {
+                    text: "parseLite",
+                    link: "/api/packages/@cssdoc/core/lite/functions/parseLite.md",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    const routes = withPackageSidebar(
+      createSidebars(nested),
+      nested,
+      "/api/packages/@cssdoc/core/lite/functions/parseLite.html",
+    );
+    const lite = sidebarFor(routes, "/api/packages/@cssdoc/core/lite/functions/parseLite.html");
+
+    expect(find(lite, "@cssdoc/core/lite")?.collapsed).toBe(false);
+    expect(find(lite, "parseLite")).toBeDefined();
+    expect(find(lite, "parseCssDocs")).toBeUndefined();
+    expect(find(lite, "@cssdoc/core")?.items).toBeUndefined();
   });
 
   test("works without generated TypeDoc data and does not mutate it", () => {

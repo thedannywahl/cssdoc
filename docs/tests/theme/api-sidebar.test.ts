@@ -1,0 +1,134 @@
+import { expect, test, vi } from "vite-plus/test";
+import type { DefaultTheme, SiteData } from "vitepress";
+import { shallowRef } from "vue";
+
+import { frozenSidebars } from "../../.vitepress/config/versions.ts";
+import { createApiSidebarLoader } from "../../.vitepress/theme/api-sidebar.ts";
+
+type Item = DefaultTheme.SidebarItem;
+
+const generated: Item[] = [
+  {
+    text: "@cssdoc/core",
+    link: "/api/packages/@cssdoc/core/",
+    items: [
+      {
+        text: "Functions",
+        items: [
+          { text: "parseCssDocs", link: "/api/packages/@cssdoc/core/functions/parseCssDocs.md" },
+        ],
+      },
+    ],
+  },
+];
+
+function fixture() {
+  const sidebars = frozenSidebars();
+  return shallowRef<SiteData<DefaultTheme.Config>>({
+    base: "/custom-base/",
+    lang: "en",
+    dir: "ltr",
+    title: "cssdoc",
+    description: "",
+    head: [],
+    appearance: true,
+    router: { prefetchLinks: true },
+    themeConfig: {},
+    locales: Object.fromEntries(
+      ["1.0", "0.20", "0.19", "0.18"].map((version) => [
+        version,
+        {
+          label: version,
+          themeConfig: {
+            logoLink: `/${version}/`,
+            sidebar: Object.fromEntries(
+              Object.entries(sidebars)
+                .filter(([route]) => route.startsWith(`/${version}/`))
+                .map(([route, items]) => [
+                  route.slice(1),
+                  items.map((item) => ({ ...item, base: `/${version}/` })),
+                ]),
+            ),
+          },
+        },
+      ]),
+    ),
+  });
+}
+
+function find(items: Item[], text: string): Item | undefined {
+  for (const item of items) {
+    if (item.text === text) return item;
+    const child = find(item.items ?? [], text);
+    if (child) return child;
+  }
+  return undefined;
+}
+
+function itemsAt(site: SiteData<DefaultTheme.Config>, version: string, route: string): Item[] {
+  const sidebar = site.locales[version].themeConfig?.sidebar;
+  if (!sidebar || Array.isArray(sidebar)) throw new Error("Missing sidebar routes");
+  const items = sidebar[route];
+  if (!Array.isArray(items)) throw new TypeError(`Missing sidebar items at ${route}`);
+  return items;
+}
+
+test.each([
+  ["1.0", "api/packages"],
+  ["0.20", "reference"],
+  ["0.19", "reference"],
+  ["0.18", "reference"],
+])("loads %s package categories from that version's frozen TypeDoc data", async (version, api) => {
+  const site = fixture();
+  const original = site.value;
+  const load = createApiSidebarLoader(site);
+  const root = `/${version}/${api}/@cssdoc/cssdoc/`;
+  await load(`${root.slice(1)}index.md`, version);
+  const active = itemsAt(site.value, version, root);
+
+  expect(find(active, "@cssdoc/cssdoc")?.collapsed).toBe(false);
+  expect(find(active, "Functions")?.collapsed).toBe(true);
+  expect(find(active, "Completion")?.link).toBe(`/${api}/@cssdoc/cssdoc/interfaces/Completion.md`);
+  expect(find(active, "@cssdoc/html")?.items).toBeUndefined();
+  expect(active[0].base).toBe(`/${version}/`);
+  expect(site.value.locales[version].themeConfig?.logoLink).toBe(`/${version}/`);
+  expect(original.locales[version].themeConfig?.sidebar).not.toHaveProperty(root);
+});
+
+test("keeps guides and the API overview shallow without loading symbol data", async () => {
+  const site = fixture();
+  const original = site.value;
+  const loader = vi.fn<() => Promise<Item[]>>(() => Promise.resolve(generated));
+  const load = createApiSidebarLoader(site, {
+    "../../current/api/packages/typedoc-sidebar.json": loader,
+  });
+  await load("1.0/guide/getting-started.md", "1.0");
+  await load("1.0/api/index.md", "1.0");
+
+  expect(loader).not.toHaveBeenCalled();
+  expect(site.value).toBe(original);
+});
+
+test("does not apply an older request after navigating to a guide", async () => {
+  const site = fixture();
+  const original = site.value;
+  const pending = Promise.withResolvers<Item[]>();
+  const load = createApiSidebarLoader(site, {
+    "../../current/api/packages/typedoc-sidebar.json": () => pending.promise,
+  });
+  const first = load("1.0/api/packages/@cssdoc/core/index.md", "1.0");
+  await load("1.0/guide/getting-started.md", "1.0");
+  pending.resolve(generated);
+  await first;
+
+  expect(site.value).toBe(original);
+});
+
+test("surfaces navigation-data loading failures", async () => {
+  const site = fixture();
+  const load = createApiSidebarLoader(site, {
+    "../../current/api/packages/typedoc-sidebar.json": () => Promise.reject(new Error("network")),
+  });
+
+  await expect(load("1.0/api/packages/@cssdoc/core/index.md", "1.0")).rejects.toThrow("network");
+});

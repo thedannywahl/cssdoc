@@ -18,6 +18,9 @@ Paths in the layout and commands below are relative to `docs/` unless stated oth
 - `current/` contains the frozen latest stable docs. `archive/<line>/` contains older stable lines.
   Each frozen tree keeps its release-owned navigation and data in `snapshot/`, including
   `sidebar.json` and `nav.json`.
+  API navigation keeps the package catalog shallow and loads the active version's TypeDoc sidebar
+  after hydration. Only the active package expands, with collapsible symbol categories. Frozen
+  versions use their own generated TypeDoc data without rewriting the snapshot.
 - `releases/<version>/` holds exact-release schemas. Only the current stable line also has a
   `playground/dist/` bundle; archiving a line retires its playground.
 - `public/` contains static assets. Schema publication also writes ignored generated files here.

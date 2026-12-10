@@ -165,6 +165,40 @@ const compactPackage = (item: SidebarItem): SidebarItem => {
   return entry;
 };
 
+/** Keeps symbol categories and their nested groups independently collapsible. */
+const collapseSymbols = (item: SidebarItem): SidebarItem =>
+  item.items ? { ...item, collapsed: true, items: item.items.map(collapseSymbols) } : { ...item };
+
+/** Expands only the selected package within the existing navigation layout. */
+const expandPackage = (items: SidebarItem[], active: SidebarItem): SidebarItem[] =>
+  items.map((item) => {
+    if (item.link === active.link) {
+      return {
+        ...item,
+        collapsed: false,
+        items: active.items?.map(collapseSymbols),
+      };
+    }
+    return item.items ? { ...item, items: expandPackage(item.items, active) } : item;
+  });
+
+/** Adds package-specific navigation without changing the catalog or release-owned sections. */
+export function withPackageSidebar(
+  sidebars: SidebarRoutes,
+  generated: SidebarItem[],
+  path: string,
+): SidebarRoutes {
+  const entry = packageEntries(generated)
+    .filter((item) => item.link !== undefined && path.startsWith(item.link))
+    .sort((a, b) => (b.link?.length ?? 0) - (a.link?.length ?? 0))[0];
+  if (!entry?.link || !entry.items?.length) return sidebars;
+  const prefix = Object.keys(sidebars)
+    .sort((a, b) => b.length - a.length)
+    .find((candidate) => entry.link?.startsWith(candidate));
+  if (prefix === undefined) throw new Error(`Missing API sidebar for ${entry.link}`);
+  return { ...sidebars, [entry.link]: expandPackage(sidebars[prefix], entry) };
+}
+
 /** Groups package links by category and collects any unlisted packages. */
 const groupedPackages = (packages: SidebarItem[]): SidebarItem[] => {
   const known = new Set(apiGroups.flatMap((group) => group.packages));
