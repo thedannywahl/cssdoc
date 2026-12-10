@@ -77,6 +77,15 @@ const config: Omit<VitepressConfigInterface, "themeConfig"> & {
   markdown,
   head: siteHead(base, hostname, description),
   transformHead: pageMetadata(hostname),
+  transformPageData(pageData) {
+    const [, section, directory] = pageData.relativePath.split("/");
+    if (
+      (section === "api" && directory === "packages") ||
+      (section === "reference" && directory === "@cssdoc")
+    ) {
+      pageData.frontmatter.outline = 2;
+    }
+  },
   buildEnd(siteConfig) {
     const docsRoot = fileURLToPath(new URL("../", import.meta.url));
     writeGuideRedirects(
