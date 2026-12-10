@@ -7,6 +7,7 @@
     "**/.vitepress/cache/**",
     "**/.worktrees/**",
     "**/.claude/worktrees/**",
+    ".markdown-coverage-check-*/**",
     "next/api/packages/**",
     "releases/**",
     "current/**",

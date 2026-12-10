@@ -5,16 +5,16 @@ import { env } from "node:process";
 
 import { type } from "arktype";
 
+import { checkVersionPr, versionPrIdentity } from "./check-version-pr.mts";
+import { api, git, Repo, repository, WorkflowRun } from "./github-proof.mts";
+import { assertPublishedRun, type PublicationIdentity } from "./publication-proof.mts";
+import { prepareReconciliation } from "./reconciliation.mts";
 import {
   CandidateBranch,
   ReleaseBranch,
   ReleaseRef,
   releaseBranchFromRef,
-} from "../release-branch.mts";
-import { checkVersionPr, versionPrIdentity } from "./check-version-pr.mts";
-import { api, git, Repo, repository, WorkflowRun } from "./github-proof.mts";
-import { assertPublishedRun, type PublicationIdentity } from "./publication-proof.mts";
-import { prepareReconciliation } from "./reconciliation.mts";
+} from "./release-branch.mts";
 
 /** Fields that prove a PR was actually merged on the release branch. */
 const Pull = type({

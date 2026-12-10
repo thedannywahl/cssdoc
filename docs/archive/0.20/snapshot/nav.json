@@ -1,0 +1,18 @@
+[
+  {
+    "text": "Guides",
+    "link": "/guide/introduction"
+  },
+  {
+    "text": "API",
+    "link": "/api/"
+  },
+  {
+    "text": "Reference",
+    "link": "/guide/reference"
+  },
+  {
+    "text": "Playground",
+    "link": "/guide/playground"
+  }
+]

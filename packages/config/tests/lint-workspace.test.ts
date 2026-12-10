@@ -1189,7 +1189,7 @@ test("the package type check fails on missing declarations and cleans its tarbal
     );
     writeFileSync(join(packageDir, "index.js"), "export const example = 1;\n");
     const script = fileURLToPath(
-      new URL("../../../scripts/check-package-types.mts", import.meta.url),
+      new URL("../../../scripts/package/check-package-types.mts", import.meta.url),
     );
     const result = spawnSync(process.execPath, [script], {
       cwd: packageDir,

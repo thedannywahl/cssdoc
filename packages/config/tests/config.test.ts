@@ -12,7 +12,7 @@ import {
 import { RULE_CATALOG } from "@cssdoc/core/lite";
 import { expect, test } from "vite-plus/test";
 
-import { findSchemaDrift } from "../../../scripts/sync-schema.mts";
+import { findSchemaDrift } from "../../../scripts/generation/sync-schema.mts";
 import { CssDocConfigFile, resolveProviders } from "../src/index.ts";
 
 const fixture = (name: string): string =>
@@ -458,7 +458,7 @@ test("an invalid modifierConvention value is a collected schema error", () => {
 });
 
 test("every cssdoc.schema.json mirror is byte-identical to the source schema (no drift)", () => {
-  // `cssDocSchema` is the single source of truth; scripts/sync-schema.mts writes it, byte-for-byte, to
+  // `cssDocSchema` is the single source of truth; scripts/generation/sync-schema.mts writes it, byte-for-byte, to
   // four locations (npm tarball, docs site, VS Code extension, repo root). This asserts none has
   // drifted — run `vp run sync:schema` to regenerate them all. Mirrored by `vp run check`.
   expect(findSchemaDrift()).toEqual([]);
@@ -651,6 +651,11 @@ test.each([
   {
     title: "unsupported preview revision",
     model: { modelSchemaVersion: "1.0.0-preview.16", entries: [] },
+    message: "unsupported modelSchemaVersion",
+  },
+  {
+    title: "RC.2 provider model",
+    model: { modelSchemaVersion: "1.0.0-preview.17", entries: [] },
     message: "unsupported modelSchemaVersion",
   },
 ])("resolveProviders rejects a $title with regeneration guidance", ({ model, message }) => {

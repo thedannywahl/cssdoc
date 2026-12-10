@@ -70,7 +70,7 @@ jobs:
           vp run artifacts:authorize
           vp run artifacts:consume
       - name: Check model release version
-        run: node scripts/check-model-release.mts
+        run: node scripts/release/check-model-release.mts
       - name: Reject a release tag from another source
         run: vp run artifacts:check-tag
 
@@ -99,7 +99,7 @@ jobs:
       - name: Read prepared release channel
         id: release
         run: |
-          node scripts/publish-release.mts --metadata >> "$GITHUB_OUTPUT"
+          node scripts/release/publish-release.mts --metadata >> "$GITHUB_OUTPUT"
           node -p "'version=' + require('./package.json').version" >> "$GITHUB_OUTPUT"
       - name: Reverify exact assets for release attachment
         env:
@@ -233,4 +233,4 @@ jobs:
           CSSDOC_RELEASE_TAG: v${{ needs.publish.outputs.version }}
         run: |
           gh auth setup-git
-          bash scripts/update-zed-registry.sh
+          bash scripts/editor/update-zed-registry.sh

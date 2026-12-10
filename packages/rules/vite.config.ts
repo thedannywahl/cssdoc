@@ -15,7 +15,7 @@ const config: UserConfig = mergeConfig(
         test: "vp test",
         check: "vp check",
         publint: "publint",
-        attw: "node ../../scripts/check-package-types.mts",
+        attw: "node ../../scripts/package/check-package-types.mts",
         "type-check": "tsc --noEmit",
       },
     },

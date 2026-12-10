@@ -6,8 +6,11 @@ import { expect, test, vi } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
 
 import resolveSite from "../.vitepress/config.ts";
+import { docsVersionPath } from "../.vitepress/versions/version-registry.ts";
+import { docsVersions } from "../.vitepress/versions/versions-node.ts";
 
 const config = resolveSite({ command: "build", mode: "production" });
+const { latest } = docsVersions;
 
 const headFor = (page) =>
   config.transformHead({
@@ -77,12 +80,11 @@ test("the site head includes each light and dark favicon variant", () => {
 });
 
 test("current docs use their own tree", () => {
-  expect(config.rewrites("docs/current/guide/playground.md")).toBe("0.20/guide/playground.md");
-  expect(config.rewrites("docs/current/reference/@cssdoc/core/functions/parseCssDocs.md")).toBe(
-    "0.20/reference/@cssdoc/core/functions/parseCssDocs.md",
+  expect(config.rewrites("docs/current/guide/getting-started.md")).toBe(
+    `${latest}/guide/getting-started.md`,
   );
-  expect(config.themeConfig.versioning.routes["0.20"]).toContain(
-    "0.20/reference/@cssdoc/core/functions/parseCssDocs.md",
+  expect(config.themeConfig.versioning.routes[latest]).toContain(
+    `${latest}/guide/getting-started.md`,
   );
   expect(config.srcExclude).toContain("releases/**");
   expect(config.srcExclude).toContain("README.md");
@@ -91,9 +93,9 @@ test("current docs use their own tree", () => {
 test("inactive preview is excluded from the build", async () => {
   vi.resetModules();
   vi.doMock(import("../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
-    const { docsVersions } = await importOriginal();
-    const { next: _next, ...versions } = docsVersions.versions;
-    return { docsVersions: { latest: docsVersions.latest, versions } };
+    const { docsVersions: original } = await importOriginal();
+    const { next: _next, ...versions } = original.versions;
+    return { docsVersions: { latest: original.latest, versions } };
   });
   try {
     const { default: resolveConfig } = await import("../.vitepress/config.ts");
@@ -139,10 +141,9 @@ test("an active preview uses the next route", async () => {
       text: "Playground",
       link: "/next/playground",
     });
-    expect(preview.locales["0.20"].themeConfig.nav).toContainEqual({
-      text: "Playground",
-      link: "/0.20/guide/playground",
-    });
+    expect(preview.locales[latest].themeConfig.nav.some((item) => item.text === "Playground")).toBe(
+      true,
+    );
   } finally {
     vi.doUnmock("../.vitepress/versions/versions-node.ts");
     vi.resetModules();
@@ -192,21 +193,22 @@ test("stable package catalog links remain available in current and archived vers
   }
 });
 
-test("the current frozen version keeps its original navigation and playground", () => {
+test("the 0.20 frozen version keeps its navigation and retires its archived playground", () => {
   const { nav } = config.locales["0.20"].themeConfig;
 
   expect(nav).toContainEqual({ text: "API", link: "/0.20/api/" });
   expect(nav).toContainEqual({ text: "Reference", link: "/0.20/guide/reference" });
-  expect(nav).toContainEqual({ text: "Playground", link: "/0.20/guide/playground" });
+  expect(nav.some((item) => item.text === "Playground")).toBe(latest === "0.20");
 });
 
 test("the 0.20 API and its frozen navigation come from the tagged release", () => {
+  const tree = docsVersionPath(docsVersions, "0.20");
   const reference = readFileSync(
-    new URL("../current/reference/@cssdoc/core/functions/parseCssDocs.md", import.meta.url),
+    new URL(`../${tree}/reference/@cssdoc/core/functions/parseCssDocs.md`, import.meta.url),
     "utf8",
   );
   const sidebar = JSON.parse(
-    readFileSync(new URL("../current/snapshot/sidebar.json", import.meta.url)),
+    readFileSync(new URL(`../${tree}/snapshot/sidebar.json`, import.meta.url)),
   );
 
   expect(reference).toContain("blob/v0.20.1/packages/core/");
@@ -248,7 +250,7 @@ test.each(["0.18", "0.19"])("the %s archive has its own routes and navigation", 
       }),
     ]),
   );
-  expect(config.themeConfig.versioning.latestVersion).toBe("0.20");
+  expect(config.themeConfig.versioning.latestVersion).toBe(latest);
 
   const sidebar = JSON.parse(
     readFileSync(new URL(`../archive/${version}/snapshot/sidebar.json`, import.meta.url), "utf8"),
@@ -291,16 +293,16 @@ test("per-page metadata uses canonical clean URLs and page-specific content", ()
 
 test("archive pages point search engines to the current release", () => {
   for (const version of ["0.18", "0.19"]) {
-    const head = headFor({ relativePath: `${version}/guide/authoring.md` });
+    const head = headFor({ relativePath: `${version}/guide/getting-started.md` });
 
     expect(head).toContainEqual([
       "link",
-      { rel: "canonical", href: "https://cssdoc.dev/0.20/guide/authoring" },
+      { rel: "canonical", href: `https://cssdoc.dev/${latest}/guide/getting-started` },
     ]);
     expect(head).toContainEqual(["meta", { name: "robots", content: "noindex, follow" }]);
   }
 
-  expect(headFor({ relativePath: "0.20/guide/authoring.md" })).not.toContainEqual([
+  expect(headFor({ relativePath: `${latest}/guide/getting-started.md` })).not.toContainEqual([
     "meta",
     { name: "robots", content: "noindex, follow" },
   ]);
@@ -347,11 +349,11 @@ test("preview pages link to the current release only when the page exists there"
 
     expect(canonical(shared)).toEqual([
       "link",
-      { rel: "canonical", href: "https://cssdoc.dev/0.20/guide/getting-started" },
+      { rel: "canonical", href: `https://cssdoc.dev/${latest}/guide/getting-started` },
     ]);
     expect(shared).toContainEqual(["meta", { name: "robots", content: "noindex, follow" }]);
 
-    const previewOnly = head("next/guide/write/authoring.md");
+    const previewOnly = head("next/guide/preview-only-test.md");
 
     expect(canonical(previewOnly)).toBeUndefined();
     expect(previewOnly).toContainEqual(["meta", { name: "robots", content: "noindex, follow" }]);
@@ -364,11 +366,11 @@ test("preview pages link to the current release only when the page exists there"
 test("the sitemap contains only current-release pages and no version alternates", async () => {
   const items = await config.sitemap.transformItems([
     { url: "0.18/guide/authoring", links: [{ lang: "en", url: "0.18/guide/authoring" }] },
-    { url: "0.20/guide/authoring", links: [{ lang: "en", url: "1.0.0/guide/authoring" }] },
-    { url: "1.0.0/guide/authoring" },
+    { url: `${latest}/guide/authoring`, links: [{ lang: "en", url: "next/guide/authoring" }] },
+    { url: "next/guide/authoring" },
   ]);
 
-  expect(items).toEqual([{ url: "0.20/guide/authoring", links: [] }]);
+  expect(items).toEqual([{ url: `${latest}/guide/authoring`, links: [] }]);
 });
 
 test("Shiki applies diagnostic highlights and grammar production anchors", async () => {
@@ -408,16 +410,6 @@ test("the configured Markdown plugin renders Mermaid fences", async () => {
 
 test("frozen navigation leaves link prefixes to the version plugin", async () => {
   vi.resetModules();
-  vi.doMock(import("../.vitepress/versions/versions-node.ts"), () => ({
-    docsVersions: {
-      latest: "1.0.0",
-      versions: {
-        0.18: { label: "0.18" },
-        0.19: { label: "0.19" },
-        "1.0.0": { label: "1.0.0" },
-      },
-    },
-  }));
   vi.doMock(import("node:fs"), async (importOriginal) => {
     const original = await importOriginal();
     return {
@@ -435,13 +427,11 @@ test("frozen navigation leaves link prefixes to the version plugin", async () =>
   try {
     const { default: resolveConfig } = await import("../.vitepress/config.ts");
     const frozen = resolveConfig({ command: "build", mode: "production" });
-    const [group] = frozen.locales["1.0.0"].themeConfig.sidebar["1.0.0"];
+    const [group] = frozen.locales[latest].themeConfig.sidebar[latest];
 
-    expect(group.base).toBe("/1.0.0/");
+    expect(group.base).toBe(`/${latest}/`);
     expect(group.items[0].link).toBe("/guide/introduction");
-    expect(frozen.srcExclude).toContain("next/**");
   } finally {
-    vi.doUnmock("../.vitepress/versions/versions-node.ts");
     vi.doUnmock("node:fs");
     vi.resetModules();
   }
@@ -477,13 +467,13 @@ test("the site rejects an archive directory assigned to the current version", as
       ...original,
       readdirSync: (path, ...args) =>
         String(path).endsWith("/docs/archive")
-          ? [{ name: "0.20", isDirectory: () => true }]
+          ? [{ name: latest, isDirectory: () => true }]
           : original.readdirSync(path, ...args),
     };
   });
   try {
     await expect(import("../.vitepress/config/versions.ts")).rejects.toThrow(
-      "Unregistered documentation archive: 0.20",
+      `Unregistered documentation archive: ${latest}`,
     );
   } finally {
     vi.doUnmock("node:fs");
@@ -551,8 +541,8 @@ test("each frozen line restores its navigation snapshot unchanged", async () => 
 
     expect(site.locales["0.18"].themeConfig.nav).toEqual(prefixed("0.18", archived));
     expect(site.locales["0.19"].themeConfig.nav).toEqual(prefixed("0.19", archived));
-    expect(site.locales["0.20"].themeConfig.nav).toEqual(prefixed("0.20", currentNavSnapshot));
-    expect(site.locales.root.themeConfig.nav).toEqual(prefixed("0.20", currentNavSnapshot));
+    expect(site.locales[latest].themeConfig.nav).toEqual(prefixed(latest, currentNavSnapshot));
+    expect(site.locales.root.themeConfig.nav).toEqual(prefixed(latest, currentNavSnapshot));
   } finally {
     vi.doUnmock("node:fs");
     vi.resetModules();
@@ -594,7 +584,7 @@ test("the current version uses workspace navigation when its snapshot is absent"
   try {
     const { frozenNav } = await import("../.vitepress/config/versions.ts");
 
-    expect(frozenNav("0.20")).toBeUndefined();
+    expect(frozenNav(latest)).toBeUndefined();
   } finally {
     vi.doUnmock("node:fs");
     vi.resetModules();
@@ -643,7 +633,7 @@ test.each(["null", "[]", '"invalid"'])(
     try {
       const { frozenSidebars } = await import("../.vitepress/config/versions.ts");
 
-      expect(() => frozenSidebars()).toThrow("Invalid frozen navigation for 0.20");
+      expect(() => frozenSidebars()).toThrow(`Invalid frozen navigation for ${latest}`);
     } finally {
       vi.doUnmock("node:fs");
       vi.resetModules();

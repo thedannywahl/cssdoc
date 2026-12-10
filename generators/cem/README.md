@@ -1,8 +1,9 @@
 # @cssdoc/cem
 
-Generates a Custom Elements Manifest from the cssdoc model. It uses `@cssdoc/index` and shared
-project resolution to publish documented CSS surfaces.
+Generates a Custom Elements Manifest from the cssdoc model, using
+[`@cssdoc/index`](https://www.npmjs.com/package/@cssdoc/index) and shared project resolution
+to publish documented CSS surfaces.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/1.0/guide/publish/generators) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/cem/)

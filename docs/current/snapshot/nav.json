@@ -1,7 +1,7 @@
 [
   {
     "text": "Guides",
-    "link": "/guide/introduction"
+    "link": "/guide/"
   },
   {
     "text": "API",
@@ -9,10 +9,10 @@
   },
   {
     "text": "Reference",
-    "link": "/guide/reference"
+    "link": "/reference/"
   },
   {
     "text": "Playground",
-    "link": "/guide/playground"
+    "link": "/playground"
   }
 ]
