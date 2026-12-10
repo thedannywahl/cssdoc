@@ -183,6 +183,13 @@ publication independently, retains the original generated version proof, and ope
 protected PR. It doesn't republish packages, redeploy docs, publish extensions, or move tags.
 Both `main` and the release branch must still match their authenticated source commits.
 
+If published source hasn't reached `main`, recovery's explicit `integrate-source` option also
+applies the release source preceding the proven version merge, relative to its unique common
+ancestor with the exact main base. This includes source, tooling, workflows, manifests, and authored
+docs. Review the generated PR's complete diff. Three-way conflicts stop preparation; they aren't
+resolved by replacing newer main work. Changesets and the version registry remain separately
+reconciled. This option is available only for completed-publication recovery and doesn't publish.
+
 Explicit hotfix selections may carry package source/tests, release scripts and their tests,
 `RELEASING.md`, and the exact `.github/actions/pull-request-target.json` policy file. They can't
 carry workflow files or arbitrary manifests. Conflicts stop preparation instead of overwriting
