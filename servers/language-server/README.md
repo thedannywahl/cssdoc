@@ -9,4 +9,4 @@ or [Open VSX](https://open-vsx.org/extension/cssdoc/cssdoc-vscode).
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/reference/project/language-server) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/language-server/)
+[Documentation](https://cssdoc.dev/1.0/reference/project/language-server) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/language-server/)

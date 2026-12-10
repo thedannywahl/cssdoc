@@ -4,6 +4,49 @@ All notable changes to the cssdoc packages are recorded here. New entries are ge
 [Changesets](https://github.com/changesets/changesets) at release time (`vp run release`).
 Public npm packages share one version; historical entries retain their original format.
 
+## v1.0.0
+
+### Breaking changes
+
+- Promote the serialized model format to stable `1.0.0`. Regenerate provider models created by RC.2
+  or earlier before loading them with this release.
+
+### Features
+
+- Upgrade model validation to ArkType 3. Validation errors now expose `issues` and issue `message`
+  instead of the array-like error API and `problem`. The generated model schema uses the new
+  `1.0.0-preview.17` format revision; regenerate older provider snapshots before loading them.
+
+- Add a combined migration command with explicit inputs, config-first execution, and phase-aware resume.
+
+### Fixes
+
+- Update transitive runtime dependencies: `fast-wrap-ansi` for the CLI and
+  `mdast-util-to-markdown` for the HTML emitter.
+
+- Update the shared model-schema build input for the ArkType 3 model validation upgrade.
+
+- Update the Less parser to version 8.
+
+- Expose migration path, inherited-config coverage and fingerprints, and phase-state validation for callers that need to
+  preflight inputs before writing. Coordinators can require saved state to match a frozen selection.
+
+- Start the 1.0 release-candidate series with source-verified distribution artifacts. npm packages,
+  the installed-editor-verified VSIX, the Zed archive, and documentation reuse the exact files checked
+  by CI instead of rebuilding during publication.
+  
+  The CSSDoc grammar and core runtime APIs remain unchanged from 1.0.0-beta.2.
+
+- Build the TextMate grammar packages and their workspace dependencies before regenerating grammar JSON.
+
+- Update shared build and generation tooling paths after grouping workspace scripts by domain and
+  converting JavaScript tooling to TypeScript. Public APIs and generated model schemas are unchanged.
+
+- Exclude selected directories from automatic editor configuration discovery and wait for workspace
+  settings before the initial scan. Configs governing open documents or indexed files still apply.
+
+- Update the HTML serializer dependency to 9.0.7.
+
 ## v1.0.0-rc.2
 
 ### Features

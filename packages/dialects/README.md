@@ -6,4 +6,4 @@ Used by [`@cssdoc/core`](https://www.npmjs.com/package/@cssdoc/core) and
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/reference/project/config-parsing) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/dialects/)
+[Documentation](https://cssdoc.dev/1.0/reference/project/config-parsing) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/dialects/)

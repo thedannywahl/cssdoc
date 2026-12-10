@@ -1,0 +1,29 @@
+# Syntax highlighting reference
+
+Use [the setup guide](/guide/setup/syntax-highlighting) for a CodeMirror/Shiki example.
+The shared vocabulary comes from @cssdoc/spec; highlighters don't replace parsing or diagnostics.
+
+## CodeMirror
+
+cssdocHighlight scans comment nodes after the CSS language extension. Pass CssDocConfiguration for
+custom/disabled tags. The `cm-cssdoc-*` classes correspond to the exported token kinds. The extension
+requires CodeMirror 6 peers; its state belongs to the editor view. Grammarkdown uses
+`cm-grammarkdown-*` classes and can tokenize text without an editor via tokenizeGrammarkdown.
+Install `@codemirror/language`, `@codemirror/state`, and `@codemirror/view` at version 6 for cssdoc;
+the grammarkdown extension needs the state and view peers. Sharing the host editor's instances
+avoids loading a second CodeMirror runtime.
+
+## TextMate and Shiki
+
+The main @cssdoc/tmlanguage export is a Shiki-compatible doc-comment injection with scope
+text.cssdoc. Its raw asset is cssdoc.injection.tmLanguage.json. The legacy cssdocAtRules export and
+cssdoc.atrules.injection.tmLanguage.json remain compatibility registrations; they no longer mark
+ordinary CSS/SCSS/Less at-rules as documentation tags outside comments.
+
+Protected code isn't interpreted as block tags. Nested structure at-rules retain structure ownership.
+Line-by-line TextMate tokenization can still be ambiguous when a top-level CSS-named tag's opening
+brace occurs on a later line; parsing remains the authority for syntax and semantic results.
+
+@cssdoc/grammarkdown-tmlanguage exports a Shiki language plus grammarkdown.tmLanguage.json with
+scope source.grammarkdown. See [the syntax package APIs](/api/) for token kinds and functions.
+Browser consumers of lite/embedded features require RegExp.escape; cssdoc doesn't bundle a polyfill.

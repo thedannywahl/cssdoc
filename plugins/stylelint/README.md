@@ -10,4 +10,4 @@ For ESLint and consumer-side JSX/HTML class checks, use
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/guide/setup/linting) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/stylelint-plugin/)
+[Documentation](https://cssdoc.dev/1.0/guide/setup/linting) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/stylelint-plugin/)

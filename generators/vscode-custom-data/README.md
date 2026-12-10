@@ -8,4 +8,4 @@ For live diagnostics, hover, and navigation, use the
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/guide/publish/generators) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/vscode-custom-data/)
+[Documentation](https://cssdoc.dev/1.0/guide/publish/generators) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/vscode-custom-data/)

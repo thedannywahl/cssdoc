@@ -9,4 +9,4 @@ index, and provider API.
 
 <!-- cssdoc-docs-link -->
 
-[API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/index/)
+[API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/index/)

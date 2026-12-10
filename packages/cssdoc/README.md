@@ -27,7 +27,7 @@ that matches the documentation below; Node.js integrations require Node.js 26 or
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/guide/getting-started) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/cssdoc/)
+[Documentation](https://cssdoc.dev/1.0/guide/getting-started) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/cssdoc/)
 
 ## Go further
 

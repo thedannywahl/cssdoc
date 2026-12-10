@@ -15,4 +15,4 @@ include a polyfill.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/guide/getting-started) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/core/)
+[Documentation](https://cssdoc.dev/1.0/guide/getting-started) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/core/)

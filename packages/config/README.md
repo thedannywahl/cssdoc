@@ -8,4 +8,4 @@ programmatic integration needs to load `cssdoc.json` files.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/guide/setup/config) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/config/)
+[Documentation](https://cssdoc.dev/1.0/guide/setup/config) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/config/)

@@ -1513,7 +1513,7 @@ export const cssDocSchema: Readonly<Record<string, unknown>> = {
   "$ref": "#/definitions/intersection",
   "title": "cssdoc model",
   "description": "A versioned @cssdoc/core documentation model snapshot: one entry per documented CSS record.",
-  "$id": "https://cssdoc.dev/schemas/next/model.schema.json"
+  "$id": "https://cssdoc.dev/schemas/1.0/model.schema.json"
 },
   definitions,
 };

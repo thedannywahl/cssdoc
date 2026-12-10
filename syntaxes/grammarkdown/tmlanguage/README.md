@@ -8,4 +8,4 @@ For CodeMirror 6, use
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/guide/setup/syntax-highlighting) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/grammarkdown-tmlanguage/)
+[Documentation](https://cssdoc.dev/1.0/guide/setup/syntax-highlighting) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/grammarkdown-tmlanguage/)
