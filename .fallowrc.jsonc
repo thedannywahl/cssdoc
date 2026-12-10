@@ -45,6 +45,10 @@
       "exports": ["prepareBuild"],
     },
     {
+      "file": "docs/scripts/generate-api.mts",
+      "exports": ["generateApiCli"],
+    },
+    {
       "file": "docs/scripts/snapshot-release.mts",
       "exports": ["snapshotDocs", "snapshotRelease"],
     },

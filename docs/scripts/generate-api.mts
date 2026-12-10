@@ -20,12 +20,16 @@ export function generateApi(
   });
 }
 
-if (import.meta.main) {
-  const root = fileURLToPath(new URL("../../", import.meta.url));
-  if (process.argv.includes("--dev")) publishSchemas(join(root, "docs/public"));
-  const source = process.argv[2];
+/** Runs API generation and publishes working schemas only for development previews. */
+export function generateApiCli(root: string, args: readonly string[]): void {
+  if (args.includes("--dev")) publishSchemas(join(root, "docs/public"));
+  const source = args[0];
   if (source !== undefined && source !== "--dev" && source !== "stable" && source !== "next") {
     throw new Error(`Unknown documentation source: ${source}`);
   }
   generateApi(root, source === "--dev" ? undefined : source);
+}
+
+if (import.meta.main) {
+  generateApiCli(fileURLToPath(new URL("../../", import.meta.url)), process.argv.slice(2));
 }

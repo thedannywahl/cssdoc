@@ -5,8 +5,12 @@ import { join } from "node:path";
 
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-import { generateApi } from "../../scripts/generate-api.mts";
+import { publishSchemas } from "../../scripts/copy-schema.mts";
+import { generateApi, generateApiCli } from "../../scripts/generate-api.mts";
 
+vi.mock(import("../../scripts/copy-schema.mts"), () => ({
+  publishSchemas: vi.fn<typeof publishSchemas>(),
+}));
 vi.mock(import("node:child_process"), async (importOriginal) => {
   const original = { ...(await importOriginal()) };
   Object.defineProperty(original, "execFileSync", { value: vi.fn<typeof execFileSync>() });
@@ -50,4 +54,35 @@ test("generates stable APIs without resurrecting next, then targets explicit pre
     ["exec", "typedoc", "--out", "stable/api/packages", "--docsRoot", "stable"],
     { cwd: join(root, "docs"), stdio: "inherit" },
   );
+});
+
+test.each([
+  { args: [], source: "stable", development: false },
+  { args: ["stable"], source: "stable", development: false },
+  { args: ["next"], source: "next", development: false },
+  { args: ["--dev"], source: "stable", development: true },
+  { args: ["next", "--dev"], source: "next", development: true },
+])("CLI selects $source with arguments $args", ({ args, source, development }) => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-api-cli-"));
+  directories.push(root);
+  mkdirSync(join(root, "docs/stable"), { recursive: true });
+  mkdirSync(join(root, "docs/next"));
+  generateApiCli(root, args);
+
+  expect(execFileSync).toHaveBeenCalledWith(
+    "vp",
+    ["exec", "typedoc", "--out", `${source}/api/packages`, "--docsRoot", source],
+    { cwd: join(root, "docs"), stdio: "inherit" },
+  );
+  expect(vi.mocked(publishSchemas).mock.calls).toEqual(
+    development ? [[join(root, "docs/public")]] : [],
+  );
+});
+
+test("CLI rejects an unknown documentation source without generating APIs", () => {
+  expect(() => generateApiCli("/unused", ["archive"])).toThrow(
+    "Unknown documentation source: archive",
+  );
+  expect(execFileSync).not.toHaveBeenCalled();
+  expect(publishSchemas).not.toHaveBeenCalled();
 });

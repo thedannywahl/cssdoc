@@ -132,3 +132,45 @@ test("missing authoring sources fail before creating a preview", async () => {
   expect(() => startDocsPreview(root)).toThrow("Missing stable authoring sources");
   expect(existsSync(join(root, "docs/next"))).toBe(false);
 });
+
+test("promotion without preview sources commits without replacing stable authoring", async () => {
+  const root = await fixture();
+  const commit = vi.fn<() => void>();
+  promoteDocsAuthoring(root, commit);
+
+  expect(commit).toHaveBeenCalledOnce();
+  expect(readFileSync(join(root, "docs/stable/index.md"), "utf8")).toContain("# Stable");
+  expect(readdirSync(join(root, "docs"))).toEqual(["stable"]);
+});
+
+test("promotion can initialize stable authoring from an existing preview", async () => {
+  const root = await fixture();
+  startDocsPreview(root);
+  rmSync(join(root, "docs/stable"), { recursive: true });
+  const commit = vi.fn<() => void>();
+  promoteDocsAuthoring(root, commit);
+
+  expect(commit).toHaveBeenCalledOnce();
+  expect(readFileSync(join(root, "docs/stable/index.md"), "utf8")).toContain("# Stable");
+  expect(readdirSync(join(root, "docs"))).toEqual(["stable"]);
+});
+
+test("a failed preview move restores stable authoring and preserves the preview", async () => {
+  const root = await fixture();
+  startDocsPreview(root);
+  writeFileSync(join(root, "docs/next/index.md"), "# Preview edits\n");
+  const actual = await vi.importActual<typeof FS>("node:fs");
+  vi.mocked(renameSync)
+    .mockImplementationOnce(actual.renameSync)
+    .mockImplementationOnce(() => {
+      throw new Error("preview move failed");
+    })
+    .mockImplementation(actual.renameSync);
+  const commit = vi.fn<() => void>();
+
+  expect(() => promoteDocsAuthoring(root, commit)).toThrow("preview move failed");
+  expect(commit).not.toHaveBeenCalled();
+  expect(readFileSync(join(root, "docs/stable/index.md"), "utf8")).toContain("# Stable");
+  expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Preview edits\n");
+  expect(readdirSync(join(root, "docs")).sort()).toEqual(["next", "stable"]);
+});

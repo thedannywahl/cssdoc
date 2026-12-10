@@ -156,3 +156,83 @@ test("surfaces navigation-data loading failures", async () => {
 
   await expect(load("1.0/api/packages/@cssdoc/core/index.md", "1.0")).rejects.toThrow("network");
 });
+
+test("ignores unregistered versions and reports missing data for registered versions", async () => {
+  const site = fixture();
+  const original = site.value;
+  const load = createApiSidebarLoader(site, {});
+  await load("unknown/api/packages/@cssdoc/core/index.md", "unknown");
+
+  expect(site.value).toBe(original);
+  await expect(load("1.0/api/packages/@cssdoc/core/index.md", "1.0")).rejects.toThrow(
+    "Missing TypeDoc sidebar for 1.0",
+  );
+});
+
+test("expands grouped sidebar routes while preserving inherited and explicit bases", async () => {
+  const site = fixture();
+  site.value.locales["1.0"].themeConfig = {
+    sidebar: {
+      "/0.20/api/": [],
+      "/1.0/api/": {
+        base: "/1.0/",
+        items: [
+          { text: "@cssdoc/core", link: "/api/packages/@cssdoc/core/" },
+          { text: "Other", link: "/other", base: "/external/" },
+        ],
+      },
+      "/1.0/empty/": {},
+    },
+  };
+  const load = createApiSidebarLoader(site, {
+    "../../current/api/packages/typedoc-sidebar.json": () => Promise.resolve(generated),
+  });
+  await load("1.0/api/packages/@cssdoc/core/index.md", "1.0");
+  const active = itemsAt(site.value, "1.0", "/1.0/api/packages/@cssdoc/core/");
+
+  expect(find(active, "parseCssDocs")).toBeDefined();
+  expect(active[0].base).toBe("/1.0/");
+  expect(active[1].base).toBe("/external/");
+  expect(itemsAt(site.value, "1.0", "/1.0/empty/")).toEqual([]);
+});
+
+test("falls back to site-wide routes when the locale has no theme configuration", async () => {
+  const site = fixture();
+  site.value.themeConfig.sidebar = {
+    "/1.0/api/": [{ text: "@cssdoc/core", link: "/api/packages/@cssdoc/core/" }],
+  };
+  delete site.value.locales["1.0"];
+  const load = createApiSidebarLoader(site, {
+    "../../current/api/packages/typedoc-sidebar.json": () => Promise.resolve(generated),
+  });
+  await load("1.0/api/packages/@cssdoc/core/index.md", "1.0");
+
+  expect(
+    find(itemsAt(site.value, "1.0", "/1.0/api/packages/@cssdoc/core/"), "parseCssDocs"),
+  ).toBeDefined();
+});
+
+test("reports invalid route maps instead of silently publishing incomplete navigation", async () => {
+  const site = fixture();
+  site.value.locales["1.0"].themeConfig = { sidebar: [] };
+  const original = site.value;
+  const load = createApiSidebarLoader(site, {
+    "../../current/api/packages/typedoc-sidebar.json": () => Promise.resolve(generated),
+  });
+
+  await expect(load("1.0/api/packages/@cssdoc/core/index.md", "1.0")).rejects.toThrow(
+    "Missing sidebar routes for 1.0",
+  );
+  expect(site.value).toBe(original);
+});
+
+test("leaves navigation unchanged for packages missing from the generated symbol tree", async () => {
+  const site = fixture();
+  const original = site.value;
+  const load = createApiSidebarLoader(site, {
+    "../../current/api/packages/typedoc-sidebar.json": () => Promise.resolve(generated),
+  });
+  await load("1.0/api/packages/@cssdoc/unknown/index.md", "1.0");
+
+  expect(site.value).toBe(original);
+});
