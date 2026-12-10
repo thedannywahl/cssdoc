@@ -114,8 +114,8 @@ function prepareAuthoringSource(
   return docsAuthoringSource(root);
 }
 
-/** Refreshes current docs from the matching stable release branch without changing artifacts. */
-export async function refreshCurrentDocs(root: string): Promise<void> {
+/** Refreshes current docs from matching stable sources without changing release artifacts. */
+export async function refreshCurrentDocs(root: string, allowTopic = false): Promise<void> {
   const registry = join(root, "docs/.vitepress/versions/versions.jsonc");
   const state = parseDocsVersions(readFileSync(registry, "utf8"));
   if (!Object.hasOwn(state.versions, state.latest)) {
@@ -130,9 +130,19 @@ export async function refreshCurrentDocs(root: string): Promise<void> {
     encoding: "utf8",
   }).trim();
   if (branch !== `release/${state.latest}`) {
-    throw new Error(
-      `Refresh current docs on release/${state.latest}, not ${branch || "detached HEAD"}`,
+    if (!allowTopic || !branch || branch === "main" || branch.startsWith("release/")) {
+      throw new Error(
+        `Refresh current docs on release/${state.latest}, not ${branch || "detached HEAD"}; use --allow-topic on a matching stable topic branch`,
+      );
+    }
+    const { version } = type({ version: "string.semver" }).assert(
+      JSON.parse(readFileSync(join(root, "package.json"), "utf8")),
     );
+    if (version !== release.release) {
+      throw new Error(
+        `Topic snapshot requires workspace version ${release.release}, not ${version}; use release/${state.latest}`,
+      );
+    }
   }
   const changes = execFileSync(
     "git",
@@ -433,7 +443,10 @@ function verifySnapshot(target: string, schemas: Record<string, string>, stable:
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   const root = fileURLToPath(new URL("../..", import.meta.url));
   if (process.argv[2] === "--snapshot") {
-    await refreshCurrentDocs(root);
+    if (process.argv[3] !== undefined && process.argv[3] !== "--allow-topic") {
+      throw new Error("Usage: vp run docs:snapshot [--allow-topic]");
+    }
+    await refreshCurrentDocs(root, process.argv[3] === "--allow-topic");
   } else {
     await checkPreparedRelease(root, process.argv[2]);
   }

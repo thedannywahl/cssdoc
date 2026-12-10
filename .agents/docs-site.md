@@ -134,8 +134,12 @@ availability of beta install commands remains a publication-time check; local te
 workspace packages.
 
 Documentation-only updates don't require a package release. Edit and preview `stable/`, then refresh
-the published snapshot on `release/<line>` with `vp run docs:snapshot`. Follow the docs-only workflow
-in [`RELEASING.md`](../RELEASING.md) to commit, integrate, and deploy that snapshot.
+the published snapshot on `release/<line>` with `vp run docs:snapshot`, or use
+`vp run docs:snapshot --allow-topic` on a topic branch matching the exact current stable package
+version. Review and commit `current/` with the authored changes. After merge, successful exact-source
+CI dispatches the docs deployment even when the merge also changes tooling or packages without
+bumping the version. Stable source edits alone aren't published. Follow the docs-only workflow in
+[`RELEASING.md`](../RELEASING.md) to commit, integrate, and deploy that snapshot.
 
 The local-search build adapter splits large serialized indexes into separate data chunks and
 reconstructs the exact original string before MiniSearch loads it. It preserves every indexed page,

@@ -47,7 +47,7 @@ jobs:
           cache: true
           run-install: |
             args: [--ignore-scripts]
-      - name: Classify docs-only or authenticated version merge
+      - name: Classify documentation changes or authenticated version merge
         id: plan
         env:
           RELEASE_ACTOR: ${{ vars.RELEASE_ACTOR }}

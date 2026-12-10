@@ -569,6 +569,57 @@ test("rejects a docs refresh on the wrong branch or with current edits", async (
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
 });
 
+test("explicit topic refresh uses matching stable sources without changing release metadata", async () => {
+  const { root, registry } = fixture();
+  const before = readFileSync(registry, "utf8");
+  setPackageVersion(root, "0.20.1");
+  vi.mocked(execFileSync).mockReturnValueOnce("docs/fix-guide\n").mockReturnValueOnce("");
+  await refreshCurrentDocs(root, true);
+  const { snapshotDocs } = await import("../../docs/scripts/snapshot-release.mts");
+
+  expect(vi.mocked(snapshotDocs).mock.calls.at(-1)?.[3]).toBe("stable");
+  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Frozen current\n");
+  expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
+  expect(readFileSync(registry, "utf8")).toBe(before);
+  expect(existsSync(join(root, "docs/releases"))).toBe(false);
+});
+
+test.each(["main", "release/1.0", ""])(
+  "topic opt-in does not authorize snapshotting on %j",
+  async (branch) => {
+    const { root } = fixture();
+    vi.mocked(execFileSync).mockReturnValueOnce(branch);
+
+    await expect(refreshCurrentDocs(root, true)).rejects.toThrow("release/0.20");
+    expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+  },
+);
+
+test.each(["0.21.0-beta.1", "0.20.2"])(
+  "rejects a topic snapshot built from a different workspace release %s",
+  async (version) => {
+    const { root } = fixture();
+    setPackageVersion(root, version);
+    vi.mocked(execFileSync).mockReturnValueOnce("docs/fix-guide\n");
+
+    await expect(refreshCurrentDocs(root, true)).rejects.toThrow(
+      "requires workspace version 0.20.1",
+    );
+    expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+  },
+);
+
+test("topic opt-in still refuses to overwrite uncommitted current docs", async () => {
+  const { root } = fixture();
+  setPackageVersion(root, "0.20.1");
+  vi.mocked(execFileSync)
+    .mockReturnValueOnce("docs/fix-guide\n")
+    .mockReturnValueOnce(" M docs/current/index.md\n");
+
+  await expect(refreshCurrentDocs(root, true)).rejects.toThrow("before refreshing");
+  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+});
+
 test("keeps current docs when a docs-only snapshot fails", async () => {
   const { root } = fixture();
   const { snapshotDocs } = await import("../../docs/scripts/snapshot-release.mts");

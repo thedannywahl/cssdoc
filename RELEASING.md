@@ -161,8 +161,11 @@ artifact, opens a generated version PR, and requests ordinary squash auto-merge.
 an admin bypass. The Changeset exemption rechecks authoritative preparation identity and output.
 After the squash merge, fresh branch CI validates the actual integration SHA. The read-only
 dispatcher rechecks CI, branch head, merged PR identity, and its original prepared tree before
-dispatching Release. Docs-only changes use the independent docs path; mixed or unknown changes
-don't deploy ahead of package publication.
+dispatching Release. When the package version hasn't changed, merges touching documentation inputs
+use the independent docs path, even alongside package or tooling changes. That path deploys only the
+exact CI-built and search-verified site; it doesn't publish packages or regenerate current snapshots.
+Commits without documentation inputs don't trigger deployment. Version changes still follow the
+release-publication path rather than triggering a second docs deployment from `main`.
 
 Publication opens a reconciliation PR into `main` and requests squash auto-merge only after npm and
 the GitHub Release succeed. Required reviews and checks still apply; failure to request auto-merge
@@ -327,10 +330,17 @@ stable sources without generated API output and refuses to replace existing prev
 Preview release preparation also initializes the source tree when needed.
 Stable patches replace `docs/current/` without adding another archive entry. The current and archive
 trees are release-owned snapshots; formatting, linting, and type checks target their authored sources.
-For a docs-only fix, edit `docs/stable/` or `examples/` on `release/<line>`, run
-`vp run docs:snapshot`, and commit the refreshed `docs/current/` as `docs(snapshot): <description>`.
-Cherry-pick that commit to `main` and port the source fix to `main`'s active preview when it still
-applies. The command refuses to overwrite uncommitted current-doc changes.
+For a docs-only fix, edit `docs/stable/` or `examples/` and preview with `vp run docs:dev`.
+On `release/<line>`, refresh the published tree with `vp run docs:snapshot`. On a topic branch whose
+workspace version exactly matches the current stable release, use
+`vp run docs:snapshot --allow-topic` instead. The opt-in doesn't authorize `main`, detached checkouts,
+or a different release branch, and it refuses newer or prerelease workspace versions.
+Review and commit the refreshed `docs/current/` with the source fix as
+`docs(snapshot): <description>`, then merge the PR into `main`. Fresh post-merge CI automatically
+dispatches Deploy docs using its verified site artifact; no package release is required.
+Carry release-branch fixes to `main` and port them to an active preview when they still apply.
+The command refuses to overwrite uncommitted current-doc changes. Stable authoring edits alone
+don't change the published site; include the reviewed snapshot in the PR.
 Promotion and `docs:snapshot` write `docs/current/snapshot/provenance.json` with the source commit
 and a SHA-256 hash of every other file in `docs/current/`. The `check` and `ready` gates reject
 uncommitted current-doc changes and recompute that hash from the committed tree, so a hand edit

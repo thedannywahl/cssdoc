@@ -16,7 +16,7 @@ import { CandidateBranch } from "./release-branch.mts";
 /** Require valid committed versions before choosing a privileged consumer. */
 const PackageVersion = type({ version: "string.semver" });
 
-/** Only explicit docs inputs qualify; mixed or unknown changes wait for release publication. */
+/** Deploy verified docs inputs even in mixed commits, without bypassing version publication. */
 export function dispatchKind(
   files: readonly string[],
   before: string,
@@ -25,13 +25,12 @@ export function dispatchKind(
 ): "release" | "docs" | "none" {
   CandidateBranch.assert(branch);
   if (before !== after) return branch === "main" ? "none" : "release";
-  return files.length > 0 &&
-    files.every(
-      (file) =>
-        file.startsWith("docs/") ||
-        file.startsWith("examples/") ||
-        ["README.md", "CONTRIBUTING.md", "RELEASING.md"].includes(file),
-    )
+  return files.some(
+    (file) =>
+      file.startsWith("docs/") ||
+      file.startsWith("examples/") ||
+      ["README.md", "CONTRIBUTING.md", "RELEASING.md"].includes(file),
+  )
     ? "docs"
     : "none";
 }

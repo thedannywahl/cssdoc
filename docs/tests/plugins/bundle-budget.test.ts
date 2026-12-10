@@ -69,6 +69,25 @@ test("enforces raw and transfer limits even for a recognized vendor payload", ()
   ).toThrow("gzip bytes");
 });
 
+test("the configuration specification retains the schema budget without covering ordinary code", () => {
+  const chunk = {
+    fileName: "config-format.js",
+    moduleIds: ["/docs/current/reference/specification/config-format.md"],
+    code: "x".repeat(737_176),
+  };
+
+  expect(() => assertDocsChunkBudget(chunk)).not.toThrow();
+  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(750_001) })).toThrow(
+    "750001/750000 bytes",
+  );
+  expect(() =>
+    assertDocsChunkBudget({
+      ...chunk,
+      moduleIds: [...chunk.moduleIds, "/docs/.vitepress/theme/index.ts"],
+    }),
+  ).toThrow("ordinary code");
+});
+
 test("enforces the local search index's raw budget at its boundary", () => {
   const chunk = { fileName: "search.js", moduleIds: ["/@localSearchIndex1.0.0"] };
 
