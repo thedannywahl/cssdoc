@@ -57,7 +57,7 @@
       "exports": ["default"],
     },
     {
-      "file": "scripts/oxlint-tsdoc-internal.mjs",
+      "file": "scripts/quality/oxlint-tsdoc-internal.mts",
       "exports": ["default"],
     },
     // Loaded by commitlint's CI command for the frozen historical range.
@@ -67,7 +67,7 @@
     },
     // Loaded by Vitest's root-configuration coverage pass.
     {
-      "file": "scripts/vitest.root-coverage.config.ts",
+      "file": "scripts/coverage/vitest.root-coverage.config.ts",
       "exports": ["default"],
     },
     {
@@ -120,28 +120,28 @@
   ],
   "supportEntry": [
     "packages/regex/vite.mutation.config.ts",
-    "scripts/fallow-runtime.mts",
-    "scripts/fallow-audit.mts",
-    "scripts/check-fallow-health-inputs.mts",
-    "scripts/file-line-policy.mts",
-    "scripts/check-file-lines.mts",
-    "scripts/check-coverage-ratchet.mts",
-    "scripts/check-diff-coverage.mts",
-    "scripts/collect-coverage.mts",
-    "scripts/summarize-coverage.mts",
-    "scripts/vitest.root-coverage.config.ts",
-    "scripts/benchmark-metadata.mts",
-    "scripts/prepare-benchmark-results.mts",
-    "scripts/sync-model-schema.mts",
-    "scripts/sync-regex.mts",
-    "scripts/sync-schema.mts",
-    "scripts/oxlint-tsdoc-internal.mjs",
-    "scripts/sync-zed-version.mts",
-    "scripts/sync-docs-version.mts",
-    "scripts/publish-release.mts",
-    "scripts/update-zed-registry.mts",
-    "scripts/check-package-types.mts",
-    "scripts/smoke-consumer.mts",
+    "scripts/quality/fallow-runtime.mts",
+    "scripts/quality/fallow-audit.mts",
+    "scripts/quality/check-fallow-health-inputs.mts",
+    "scripts/quality/file-line-policy.mts",
+    "scripts/quality/check-file-lines.mts",
+    "scripts/coverage/check-coverage-ratchet.mts",
+    "scripts/coverage/check-diff-coverage.mts",
+    "scripts/coverage/collect-coverage.mts",
+    "scripts/coverage/summarize-coverage.mts",
+    "scripts/coverage/vitest.root-coverage.config.ts",
+    "scripts/benchmark/benchmark-metadata.mts",
+    "scripts/benchmark/prepare-benchmark-results.mts",
+    "scripts/generation/sync-model-schema.mts",
+    "scripts/generation/sync-regex.mts",
+    "scripts/generation/sync-schema.mts",
+    "scripts/quality/oxlint-tsdoc-internal.mts",
+    "scripts/editor/sync-zed-version.mts",
+    "scripts/docs/sync-docs-version.mts",
+    "scripts/release/publish-release.mts",
+    "scripts/editor/update-zed-registry-version.mts",
+    "scripts/package/check-package-types.mts",
+    "scripts/package/smoke-consumer.mts",
     "vite.bench.config.ts",
     "docs/scripts/copy-schema.mts",
     "docs/scripts/check-search.mts",
@@ -152,10 +152,12 @@
     "syntaxes/grammarkdown/tmlanguage/scripts/generate.mts",
   ],
   "ignorePatterns": [
+    // This is authored tooling, not a coverage report directory.
+    "!scripts/coverage/**",
     "servers/zed",
     "**/.worktrees/**",
     "**/.claude/worktrees/**",
-    "scripts/sync-schema.d.ts",
+    "scripts/generation/sync-schema.d.ts",
     "plugins/stylelint/src/index.d.ts",
     "fixtures/consumers/**",
     "fixtures/migration/0.19/runtime.js",
@@ -218,7 +220,7 @@
       "dup:2407f8e1:2",
       // emitters/llms/src/index.ts and emitters/markdown/src/render.ts: shared public projection options.
       "dup:8d53edf7:2",
-      // scripts/benchmark-metadata.mts and scripts/summarize-coverage.mts: short local tool-version reads.
+      // scripts/benchmark/benchmark-metadata.mts and scripts/coverage/summarize-coverage.mts: short local tool-version reads.
       "dup:529310ca:2",
       // emitters/markdown/src/render.ts: section coordinators preserve different output ordering.
       "dup:c1f330d2:2",
@@ -840,7 +842,7 @@
   "production": {
     "ignore": [
       "scripts/**",
-      // Release tooling imported only by scripts/sync-docs-version.mts.
+      // Release tooling imported only by scripts/docs/sync-docs-version.mts.
       "docs/scripts/retire-archived-playground.mts",
       "benchmarks/**",
       "docs/.vitepress/plugins/bundle-budget/index.ts",

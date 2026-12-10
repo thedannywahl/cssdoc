@@ -1,8 +1,11 @@
 # @cssdoc/spec
 
-The canonical cssdoc tag vocabulary and formal grammar. `@cssdoc/core` and the TextMate and
-CodeMirror syntax packages share this dependency-free specification.
+The canonical cssdoc tag vocabulary and formal grammar. The parser and syntax highlighters share
+this dependency-free specification.
+
+Use [`@cssdoc/core`](https://www.npmjs.com/package/@cssdoc/core) to parse documented CSS, rather
+than interpreting the vocabulary yourself.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/)
+[Documentation](https://cssdoc.dev/1.0/reference/specification/grammar) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/spec/)

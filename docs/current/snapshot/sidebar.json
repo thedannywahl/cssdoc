@@ -4,154 +4,191 @@
       "items": [
         {
           "text": "Guides",
-          "link": "/guide/introduction"
+          "link": "/guide/"
         }
       ]
     },
     {
-      "text": "API",
       "items": [
         {
-          "text": "Overview",
+          "text": "API",
           "link": "/api/"
+        }
+      ]
+    },
+    {
+      "text": "Model and providers",
+      "collapsed": false,
+      "items": [
+        {
+          "text": "@cssdoc/cssdoc",
+          "link": "/api/packages/@cssdoc/cssdoc/"
         },
         {
-          "text": "Packages",
-          "link": "/guide/packages"
+          "text": "@cssdoc/core",
+          "link": "/api/packages/@cssdoc/core/"
         },
         {
-          "text": "Model and providers",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/cssdoc",
-              "link": "/reference/@cssdoc/cssdoc/"
-            },
-            {
-              "text": "@cssdoc/core",
-              "link": "/reference/@cssdoc/core/"
-            },
-            {
-              "text": "@cssdoc/spec",
-              "link": "/reference/@cssdoc/spec/"
-            },
-            {
-              "text": "@cssdoc/regex",
-              "link": "/reference/packages/regex/src/"
-            },
-            {
-              "text": "@cssdoc/config",
-              "link": "/reference/@cssdoc/config/"
-            },
-            {
-              "text": "@cssdoc/index",
-              "link": "/reference/@cssdoc/index/"
-            },
-            {
-              "text": "@cssdoc/providers",
-              "link": "/reference/@cssdoc/providers/"
-            },
-            {
-              "text": "@cssdoc/lint-core",
-              "link": "/reference/@cssdoc/lint-core/"
-            },
-            {
-              "text": "@cssdoc/embedded",
-              "link": "/reference/@cssdoc/embedded/"
-            },
-            {
-              "text": "@cssdoc/dialects",
-              "link": "/reference/@cssdoc/dialects/"
-            }
-          ]
+          "text": "@cssdoc/spec",
+          "link": "/api/packages/@cssdoc/spec/"
         },
         {
-          "text": "Emitters",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/markdown",
-              "link": "/reference/@cssdoc/markdown/"
-            },
-            {
-              "text": "@cssdoc/html",
-              "link": "/reference/@cssdoc/html/"
-            },
-            {
-              "text": "@cssdoc/json",
-              "link": "/reference/@cssdoc/json/"
-            },
-            {
-              "text": "@cssdoc/llms",
-              "link": "/reference/@cssdoc/llms/"
-            }
-          ]
+          "text": "@cssdoc/regex",
+          "link": "/api/packages/@cssdoc/regex/"
         },
         {
-          "text": "Standard formats",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/cem",
-              "link": "/reference/@cssdoc/cem/"
-            },
-            {
-              "text": "@cssdoc/dtcg",
-              "link": "/reference/@cssdoc/dtcg/"
-            },
-            {
-              "text": "@cssdoc/vscode-custom-data",
-              "link": "/reference/@cssdoc/vscode-custom-data/"
-            }
-          ]
+          "text": "@cssdoc/rules",
+          "link": "/api/packages/@cssdoc/rules/"
         },
         {
-          "text": "Syntax highlighting",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/codemirror",
-              "link": "/reference/@cssdoc/codemirror/"
-            },
-            {
-              "text": "@cssdoc/tmlanguage",
-              "link": "/reference/@cssdoc/tmlanguage/"
-            },
-            {
-              "text": "@cssdoc/grammarkdown-codemirror",
-              "link": "/reference/@cssdoc/grammarkdown-codemirror/"
-            },
-            {
-              "text": "@cssdoc/grammarkdown-tmlanguage",
-              "link": "/reference/@cssdoc/grammarkdown-tmlanguage/"
-            }
-          ]
+          "text": "@cssdoc/config",
+          "link": "/api/packages/@cssdoc/config/"
         },
         {
-          "text": "Integrations",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/cli",
-              "link": "/reference/@cssdoc/cli/"
-            },
-            {
-              "text": "@cssdoc/eslint-plugin",
-              "link": "/reference/@cssdoc/eslint-plugin/"
-            },
-            {
-              "text": "@cssdoc/stylelint-plugin",
-              "link": "/reference/@cssdoc/stylelint-plugin/"
-            },
-            {
-              "text": "@cssdoc/typedoc",
-              "link": "/reference/@cssdoc/typedoc/"
-            },
-            {
-              "text": "@cssdoc/language-server",
-              "link": "/reference/@cssdoc/language-server/"
-            }
-          ]
+          "text": "@cssdoc/index",
+          "link": "/api/packages/@cssdoc/index/"
+        },
+        {
+          "text": "@cssdoc/providers",
+          "link": "/api/packages/@cssdoc/providers/"
+        },
+        {
+          "text": "@cssdoc/lint-core",
+          "link": "/api/packages/@cssdoc/lint-core/"
+        },
+        {
+          "text": "@cssdoc/embedded",
+          "link": "/api/packages/@cssdoc/embedded/"
+        },
+        {
+          "text": "@cssdoc/dialects",
+          "link": "/api/packages/@cssdoc/dialects/"
+        }
+      ]
+    },
+    {
+      "text": "Emitters",
+      "collapsed": false,
+      "items": [
+        {
+          "text": "@cssdoc/markdown",
+          "link": "/api/packages/@cssdoc/markdown/"
+        },
+        {
+          "text": "@cssdoc/html",
+          "link": "/api/packages/@cssdoc/html/"
+        },
+        {
+          "text": "@cssdoc/json",
+          "link": "/api/packages/@cssdoc/json/"
+        },
+        {
+          "text": "@cssdoc/llms",
+          "link": "/api/packages/@cssdoc/llms/"
+        }
+      ]
+    },
+    {
+      "text": "Standard formats",
+      "collapsed": false,
+      "items": [
+        {
+          "text": "@cssdoc/cem",
+          "link": "/api/packages/@cssdoc/cem/"
+        },
+        {
+          "text": "@cssdoc/dtcg",
+          "link": "/api/packages/@cssdoc/dtcg/"
+        },
+        {
+          "text": "@cssdoc/vscode-custom-data",
+          "link": "/api/packages/@cssdoc/vscode-custom-data/"
+        }
+      ]
+    },
+    {
+      "text": "Syntax highlighting",
+      "collapsed": false,
+      "items": [
+        {
+          "text": "@cssdoc/codemirror",
+          "link": "/api/packages/@cssdoc/codemirror/"
+        },
+        {
+          "text": "@cssdoc/tmlanguage",
+          "link": "/api/packages/@cssdoc/tmlanguage/"
+        },
+        {
+          "text": "@cssdoc/grammarkdown-codemirror",
+          "link": "/api/packages/@cssdoc/grammarkdown-codemirror/"
+        },
+        {
+          "text": "@cssdoc/grammarkdown-tmlanguage",
+          "link": "/api/packages/@cssdoc/grammarkdown-tmlanguage/"
+        }
+      ]
+    },
+    {
+      "text": "Integrations",
+      "collapsed": false,
+      "items": [
+        {
+          "text": "@cssdoc/cli",
+          "link": "/api/packages/@cssdoc/cli/"
+        },
+        {
+          "text": "@cssdoc/eslint-plugin",
+          "link": "/api/packages/@cssdoc/eslint-plugin/"
+        },
+        {
+          "text": "@cssdoc/stylelint-plugin",
+          "link": "/api/packages/@cssdoc/stylelint-plugin/"
+        },
+        {
+          "text": "@cssdoc/typedoc",
+          "link": "/api/packages/@cssdoc/typedoc/"
+        },
+        {
+          "text": "@cssdoc/language-server",
+          "link": "/api/packages/@cssdoc/language-server/"
+        }
+      ]
+    },
+    {
+      "text": "Other",
+      "collapsed": false,
+      "items": [
+        {
+          "text": "@cssdoc/config/migrate",
+          "link": "/api/packages/@cssdoc/config/migrate/"
+        },
+        {
+          "text": "@cssdoc/core/lite",
+          "link": "/api/packages/@cssdoc/core/lite/"
+        },
+        {
+          "text": "@cssdoc/core/prose",
+          "link": "/api/packages/@cssdoc/core/prose/"
+        },
+        {
+          "text": "@cssdoc/core/schema",
+          "link": "/api/packages/@cssdoc/core/schema/"
+        },
+        {
+          "text": "@cssdoc/core/selectors",
+          "link": "/api/packages/@cssdoc/core/selectors/"
+        },
+        {
+          "text": "@cssdoc/index/output",
+          "link": "/api/packages/@cssdoc/index/output/"
+        },
+        {
+          "text": "@cssdoc/providers/highlighting",
+          "link": "/api/packages/@cssdoc/providers/highlighting/"
+        },
+        {
+          "text": "@cssdoc/rules/docs",
+          "link": "/api/packages/@cssdoc/rules/docs/"
         }
       ]
     },
@@ -159,7 +196,7 @@
       "items": [
         {
           "text": "Reference",
-          "link": "/guide/reference"
+          "link": "/reference/"
         }
       ]
     }
@@ -169,1056 +206,229 @@
       "items": [
         {
           "text": "Guides",
-          "link": "/guide/introduction"
+          "link": "/guide/"
         }
       ]
     },
     {
-      "text": "API",
       "items": [
         {
-          "text": "Overview",
+          "text": "API",
           "link": "/api/"
+        }
+      ]
+    },
+    {
+      "items": [
+        {
+          "text": "Reference",
+          "link": "/reference/"
+        }
+      ]
+    },
+    {
+      "text": "Authoring",
+      "items": [
+        {
+          "text": "Doc-comment tags",
+          "link": "/reference/authoring/doc-comment-tags"
         },
         {
-          "text": "Packages",
-          "link": "/guide/packages"
+          "text": "Selectors and structure",
+          "link": "/reference/authoring/selectors-and-structure"
         },
         {
-          "text": "Model and providers",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/cssdoc",
-              "link": "/reference/@cssdoc/cssdoc/"
-            },
-            {
-              "text": "@cssdoc/core",
-              "link": "/reference/@cssdoc/core/"
-            },
-            {
-              "text": "@cssdoc/spec",
-              "link": "/reference/@cssdoc/spec/"
-            },
-            {
-              "text": "@cssdoc/regex",
-              "link": "/reference/packages/regex/src/"
-            },
-            {
-              "text": "@cssdoc/config",
-              "link": "/reference/@cssdoc/config/"
-            },
-            {
-              "text": "@cssdoc/index",
-              "link": "/reference/@cssdoc/index/"
-            },
-            {
-              "text": "@cssdoc/providers",
-              "link": "/reference/@cssdoc/providers/"
-            },
-            {
-              "text": "@cssdoc/lint-core",
-              "link": "/reference/@cssdoc/lint-core/"
-            },
-            {
-              "text": "@cssdoc/embedded",
-              "link": "/reference/@cssdoc/embedded/"
-            },
-            {
-              "text": "@cssdoc/dialects",
-              "link": "/reference/@cssdoc/dialects/"
-            }
-          ]
+          "text": "Prose and examples",
+          "link": "/reference/authoring/prose-and-examples"
         },
         {
-          "text": "Emitters",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/markdown",
-              "link": "/reference/@cssdoc/markdown/"
-            },
-            {
-              "text": "@cssdoc/html",
-              "link": "/reference/@cssdoc/html/"
-            },
-            {
-              "text": "@cssdoc/json",
-              "link": "/reference/@cssdoc/json/"
-            },
-            {
-              "text": "@cssdoc/llms",
-              "link": "/reference/@cssdoc/llms/"
-            }
-          ]
+          "text": "References and links",
+          "link": "/reference/authoring/references"
         },
         {
-          "text": "Standard formats",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/cem",
-              "link": "/reference/@cssdoc/cem/"
-            },
-            {
-              "text": "@cssdoc/dtcg",
-              "link": "/reference/@cssdoc/dtcg/"
-            },
-            {
-              "text": "@cssdoc/vscode-custom-data",
-              "link": "/reference/@cssdoc/vscode-custom-data/"
-            }
-          ]
+          "text": "Inheritance and membership",
+          "link": "/reference/authoring/relationships"
         },
         {
-          "text": "Syntax highlighting",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/codemirror",
-              "link": "/reference/@cssdoc/codemirror/"
-            },
-            {
-              "text": "@cssdoc/tmlanguage",
-              "link": "/reference/@cssdoc/tmlanguage/"
-            },
-            {
-              "text": "@cssdoc/grammarkdown-codemirror",
-              "link": "/reference/@cssdoc/grammarkdown-codemirror/"
-            },
-            {
-              "text": "@cssdoc/grammarkdown-tmlanguage",
-              "link": "/reference/@cssdoc/grammarkdown-tmlanguage/"
-            }
-          ]
+          "text": "Properties and tokens",
+          "link": "/reference/authoring/properties-and-tokens"
+        }
+      ],
+      "collapsed": false
+    },
+    {
+      "text": "Project behavior",
+      "items": [
+        {
+          "text": "Configuration",
+          "link": "/reference/project/config"
+        },
+        {
+          "text": "Parsing settings",
+          "link": "/reference/project/config-parsing"
+        },
+        {
+          "text": "Lint settings",
+          "link": "/reference/project/config-lint"
+        },
+        {
+          "text": "Render settings",
+          "link": "/reference/project/config-render"
+        },
+        {
+          "text": "Sources and providers",
+          "link": "/reference/project/sources-and-providers"
+        },
+        {
+          "text": "Command line",
+          "link": "/reference/project/cli"
+        },
+        {
+          "text": "Migration and recovery",
+          "link": "/reference/project/migration"
+        },
+        {
+          "text": "Outputs",
+          "link": "/reference/project/outputs"
         },
         {
           "text": "Integrations",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/cli",
-              "link": "/reference/@cssdoc/cli/"
-            },
-            {
-              "text": "@cssdoc/eslint-plugin",
-              "link": "/reference/@cssdoc/eslint-plugin/"
-            },
-            {
-              "text": "@cssdoc/stylelint-plugin",
-              "link": "/reference/@cssdoc/stylelint-plugin/"
-            },
-            {
-              "text": "@cssdoc/typedoc",
-              "link": "/reference/@cssdoc/typedoc/"
-            },
-            {
-              "text": "@cssdoc/language-server",
-              "link": "/reference/@cssdoc/language-server/"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "Reference",
-          "link": "/guide/reference"
-        }
-      ]
-    }
-  ],
-  "/guide/reference": [
-    {
-      "items": [
-        {
-          "text": "Guides",
-          "link": "/guide/introduction"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "API",
-          "link": "/api/"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "Reference",
-          "link": "/guide/reference"
-        }
-      ]
-    },
-    {
-      "text": "Authoring",
-      "items": [
-        {
-          "text": "Doc-comment tags",
-          "link": "/guide/doc-comment-tags"
-        },
-        {
-          "text": "Selectors and structure",
-          "link": "/guide/selectors-and-structure"
-        }
-      ]
-    },
-    {
-      "text": "Project behavior",
-      "items": [
-        {
-          "text": "Configuration",
-          "link": "/guide/config-reference"
-        },
-        {
-          "text": "Lint rules and diagnostics",
-          "link": "/guide/lint-reference"
-        },
-        {
-          "text": "Language server",
-          "link": "/guide/language-server-reference"
-        },
-        {
-          "text": "Embedded CSS support",
-          "link": "/guide/embedded-css-support"
-        }
-      ]
-    },
-    {
-      "text": "Specification",
-      "items": [
-        {
-          "text": "Formal grammar",
-          "link": "/guide/grammar"
-        },
-        {
-          "text": "Regex patterns",
-          "link": "/guide/patterns"
-        }
-      ]
-    }
-  ],
-  "/guide/packages": [
-    {
-      "items": [
-        {
-          "text": "Guides",
-          "link": "/guide/introduction"
-        }
-      ]
-    },
-    {
-      "text": "API",
-      "items": [
-        {
-          "text": "Overview",
-          "link": "/api/"
-        },
-        {
-          "text": "Packages",
-          "link": "/guide/packages"
-        },
-        {
-          "text": "Model and providers",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/cssdoc",
-              "link": "/reference/@cssdoc/cssdoc/"
-            },
-            {
-              "text": "@cssdoc/core",
-              "link": "/reference/@cssdoc/core/"
-            },
-            {
-              "text": "@cssdoc/spec",
-              "link": "/reference/@cssdoc/spec/"
-            },
-            {
-              "text": "@cssdoc/regex",
-              "link": "/reference/packages/regex/src/"
-            },
-            {
-              "text": "@cssdoc/config",
-              "link": "/reference/@cssdoc/config/"
-            },
-            {
-              "text": "@cssdoc/index",
-              "link": "/reference/@cssdoc/index/"
-            },
-            {
-              "text": "@cssdoc/providers",
-              "link": "/reference/@cssdoc/providers/"
-            },
-            {
-              "text": "@cssdoc/lint-core",
-              "link": "/reference/@cssdoc/lint-core/"
-            },
-            {
-              "text": "@cssdoc/embedded",
-              "link": "/reference/@cssdoc/embedded/"
-            },
-            {
-              "text": "@cssdoc/dialects",
-              "link": "/reference/@cssdoc/dialects/"
-            }
-          ]
-        },
-        {
-          "text": "Emitters",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/markdown",
-              "link": "/reference/@cssdoc/markdown/"
-            },
-            {
-              "text": "@cssdoc/html",
-              "link": "/reference/@cssdoc/html/"
-            },
-            {
-              "text": "@cssdoc/json",
-              "link": "/reference/@cssdoc/json/"
-            },
-            {
-              "text": "@cssdoc/llms",
-              "link": "/reference/@cssdoc/llms/"
-            }
-          ]
-        },
-        {
-          "text": "Standard formats",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/cem",
-              "link": "/reference/@cssdoc/cem/"
-            },
-            {
-              "text": "@cssdoc/dtcg",
-              "link": "/reference/@cssdoc/dtcg/"
-            },
-            {
-              "text": "@cssdoc/vscode-custom-data",
-              "link": "/reference/@cssdoc/vscode-custom-data/"
-            }
-          ]
+          "link": "/reference/project/integrations"
         },
         {
           "text": "Syntax highlighting",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/codemirror",
-              "link": "/reference/@cssdoc/codemirror/"
-            },
-            {
-              "text": "@cssdoc/tmlanguage",
-              "link": "/reference/@cssdoc/tmlanguage/"
-            },
-            {
-              "text": "@cssdoc/grammarkdown-codemirror",
-              "link": "/reference/@cssdoc/grammarkdown-codemirror/"
-            },
-            {
-              "text": "@cssdoc/grammarkdown-tmlanguage",
-              "link": "/reference/@cssdoc/grammarkdown-tmlanguage/"
-            }
-          ]
-        },
-        {
-          "text": "Integrations",
-          "collapsed": true,
-          "items": [
-            {
-              "text": "@cssdoc/cli",
-              "link": "/reference/@cssdoc/cli/"
-            },
-            {
-              "text": "@cssdoc/eslint-plugin",
-              "link": "/reference/@cssdoc/eslint-plugin/"
-            },
-            {
-              "text": "@cssdoc/stylelint-plugin",
-              "link": "/reference/@cssdoc/stylelint-plugin/"
-            },
-            {
-              "text": "@cssdoc/typedoc",
-              "link": "/reference/@cssdoc/typedoc/"
-            },
-            {
-              "text": "@cssdoc/language-server",
-              "link": "/reference/@cssdoc/language-server/"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "Reference",
-          "link": "/guide/reference"
-        }
-      ]
-    }
-  ],
-  "/guide/doc-comment-tags": [
-    {
-      "items": [
-        {
-          "text": "Guides",
-          "link": "/guide/introduction"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "API",
-          "link": "/api/"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "Reference",
-          "link": "/guide/reference"
-        }
-      ]
-    },
-    {
-      "text": "Authoring",
-      "items": [
-        {
-          "text": "Doc-comment tags",
-          "link": "/guide/doc-comment-tags"
-        },
-        {
-          "text": "Selectors and structure",
-          "link": "/guide/selectors-and-structure"
-        }
-      ]
-    },
-    {
-      "text": "Project behavior",
-      "items": [
-        {
-          "text": "Configuration",
-          "link": "/guide/config-reference"
+          "link": "/reference/project/syntax-highlighting"
         },
         {
           "text": "Lint rules and diagnostics",
-          "link": "/guide/lint-reference"
+          "link": "/reference/project/lint"
         },
         {
           "text": "Language server",
-          "link": "/guide/language-server-reference"
+          "link": "/reference/project/language-server"
         },
         {
           "text": "Embedded CSS support",
-          "link": "/guide/embedded-css-support"
+          "link": "/reference/project/embedded-css-support"
         }
-      ]
+      ],
+      "collapsed": false
     },
     {
       "text": "Specification",
       "items": [
         {
+          "text": "Model format",
+          "link": "/reference/specification/model-format"
+        },
+        {
           "text": "Formal grammar",
-          "link": "/guide/grammar"
+          "link": "/reference/specification/grammar"
         },
         {
           "text": "Regex patterns",
-          "link": "/guide/patterns"
+          "link": "/reference/specification/patterns"
         }
-      ]
-    }
-  ],
-  "/guide/selectors-and-structure": [
-    {
-      "items": [
-        {
-          "text": "Guides",
-          "link": "/guide/introduction"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "API",
-          "link": "/api/"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "Reference",
-          "link": "/guide/reference"
-        }
-      ]
-    },
-    {
-      "text": "Authoring",
-      "items": [
-        {
-          "text": "Doc-comment tags",
-          "link": "/guide/doc-comment-tags"
-        },
-        {
-          "text": "Selectors and structure",
-          "link": "/guide/selectors-and-structure"
-        }
-      ]
-    },
-    {
-      "text": "Project behavior",
-      "items": [
-        {
-          "text": "Configuration",
-          "link": "/guide/config-reference"
-        },
-        {
-          "text": "Lint rules and diagnostics",
-          "link": "/guide/lint-reference"
-        },
-        {
-          "text": "Language server",
-          "link": "/guide/language-server-reference"
-        },
-        {
-          "text": "Embedded CSS support",
-          "link": "/guide/embedded-css-support"
-        }
-      ]
-    },
-    {
-      "text": "Specification",
-      "items": [
-        {
-          "text": "Formal grammar",
-          "link": "/guide/grammar"
-        },
-        {
-          "text": "Regex patterns",
-          "link": "/guide/patterns"
-        }
-      ]
-    }
-  ],
-  "/guide/config-reference": [
-    {
-      "items": [
-        {
-          "text": "Guides",
-          "link": "/guide/introduction"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "API",
-          "link": "/api/"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "Reference",
-          "link": "/guide/reference"
-        }
-      ]
-    },
-    {
-      "text": "Authoring",
-      "items": [
-        {
-          "text": "Doc-comment tags",
-          "link": "/guide/doc-comment-tags"
-        },
-        {
-          "text": "Selectors and structure",
-          "link": "/guide/selectors-and-structure"
-        }
-      ]
-    },
-    {
-      "text": "Project behavior",
-      "items": [
-        {
-          "text": "Configuration",
-          "link": "/guide/config-reference"
-        },
-        {
-          "text": "Lint rules and diagnostics",
-          "link": "/guide/lint-reference"
-        },
-        {
-          "text": "Language server",
-          "link": "/guide/language-server-reference"
-        },
-        {
-          "text": "Embedded CSS support",
-          "link": "/guide/embedded-css-support"
-        }
-      ]
-    },
-    {
-      "text": "Specification",
-      "items": [
-        {
-          "text": "Formal grammar",
-          "link": "/guide/grammar"
-        },
-        {
-          "text": "Regex patterns",
-          "link": "/guide/patterns"
-        }
-      ]
-    }
-  ],
-  "/guide/lint-reference": [
-    {
-      "items": [
-        {
-          "text": "Guides",
-          "link": "/guide/introduction"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "API",
-          "link": "/api/"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "Reference",
-          "link": "/guide/reference"
-        }
-      ]
-    },
-    {
-      "text": "Authoring",
-      "items": [
-        {
-          "text": "Doc-comment tags",
-          "link": "/guide/doc-comment-tags"
-        },
-        {
-          "text": "Selectors and structure",
-          "link": "/guide/selectors-and-structure"
-        }
-      ]
-    },
-    {
-      "text": "Project behavior",
-      "items": [
-        {
-          "text": "Configuration",
-          "link": "/guide/config-reference"
-        },
-        {
-          "text": "Lint rules and diagnostics",
-          "link": "/guide/lint-reference"
-        },
-        {
-          "text": "Language server",
-          "link": "/guide/language-server-reference"
-        },
-        {
-          "text": "Embedded CSS support",
-          "link": "/guide/embedded-css-support"
-        }
-      ]
-    },
-    {
-      "text": "Specification",
-      "items": [
-        {
-          "text": "Formal grammar",
-          "link": "/guide/grammar"
-        },
-        {
-          "text": "Regex patterns",
-          "link": "/guide/patterns"
-        }
-      ]
-    }
-  ],
-  "/guide/language-server-reference": [
-    {
-      "items": [
-        {
-          "text": "Guides",
-          "link": "/guide/introduction"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "API",
-          "link": "/api/"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "Reference",
-          "link": "/guide/reference"
-        }
-      ]
-    },
-    {
-      "text": "Authoring",
-      "items": [
-        {
-          "text": "Doc-comment tags",
-          "link": "/guide/doc-comment-tags"
-        },
-        {
-          "text": "Selectors and structure",
-          "link": "/guide/selectors-and-structure"
-        }
-      ]
-    },
-    {
-      "text": "Project behavior",
-      "items": [
-        {
-          "text": "Configuration",
-          "link": "/guide/config-reference"
-        },
-        {
-          "text": "Lint rules and diagnostics",
-          "link": "/guide/lint-reference"
-        },
-        {
-          "text": "Language server",
-          "link": "/guide/language-server-reference"
-        },
-        {
-          "text": "Embedded CSS support",
-          "link": "/guide/embedded-css-support"
-        }
-      ]
-    },
-    {
-      "text": "Specification",
-      "items": [
-        {
-          "text": "Formal grammar",
-          "link": "/guide/grammar"
-        },
-        {
-          "text": "Regex patterns",
-          "link": "/guide/patterns"
-        }
-      ]
-    }
-  ],
-  "/guide/embedded-css-support": [
-    {
-      "items": [
-        {
-          "text": "Guides",
-          "link": "/guide/introduction"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "API",
-          "link": "/api/"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "Reference",
-          "link": "/guide/reference"
-        }
-      ]
-    },
-    {
-      "text": "Authoring",
-      "items": [
-        {
-          "text": "Doc-comment tags",
-          "link": "/guide/doc-comment-tags"
-        },
-        {
-          "text": "Selectors and structure",
-          "link": "/guide/selectors-and-structure"
-        }
-      ]
-    },
-    {
-      "text": "Project behavior",
-      "items": [
-        {
-          "text": "Configuration",
-          "link": "/guide/config-reference"
-        },
-        {
-          "text": "Lint rules and diagnostics",
-          "link": "/guide/lint-reference"
-        },
-        {
-          "text": "Language server",
-          "link": "/guide/language-server-reference"
-        },
-        {
-          "text": "Embedded CSS support",
-          "link": "/guide/embedded-css-support"
-        }
-      ]
-    },
-    {
-      "text": "Specification",
-      "items": [
-        {
-          "text": "Formal grammar",
-          "link": "/guide/grammar"
-        },
-        {
-          "text": "Regex patterns",
-          "link": "/guide/patterns"
-        }
-      ]
-    }
-  ],
-  "/guide/grammar": [
-    {
-      "items": [
-        {
-          "text": "Guides",
-          "link": "/guide/introduction"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "API",
-          "link": "/api/"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "Reference",
-          "link": "/guide/reference"
-        }
-      ]
-    },
-    {
-      "text": "Authoring",
-      "items": [
-        {
-          "text": "Doc-comment tags",
-          "link": "/guide/doc-comment-tags"
-        },
-        {
-          "text": "Selectors and structure",
-          "link": "/guide/selectors-and-structure"
-        }
-      ]
-    },
-    {
-      "text": "Project behavior",
-      "items": [
-        {
-          "text": "Configuration",
-          "link": "/guide/config-reference"
-        },
-        {
-          "text": "Lint rules and diagnostics",
-          "link": "/guide/lint-reference"
-        },
-        {
-          "text": "Language server",
-          "link": "/guide/language-server-reference"
-        },
-        {
-          "text": "Embedded CSS support",
-          "link": "/guide/embedded-css-support"
-        }
-      ]
-    },
-    {
-      "text": "Specification",
-      "items": [
-        {
-          "text": "Formal grammar",
-          "link": "/guide/grammar"
-        },
-        {
-          "text": "Regex patterns",
-          "link": "/guide/patterns"
-        }
-      ]
-    }
-  ],
-  "/guide/patterns": [
-    {
-      "items": [
-        {
-          "text": "Guides",
-          "link": "/guide/introduction"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "API",
-          "link": "/api/"
-        }
-      ]
-    },
-    {
-      "items": [
-        {
-          "text": "Reference",
-          "link": "/guide/reference"
-        }
-      ]
-    },
-    {
-      "text": "Authoring",
-      "items": [
-        {
-          "text": "Doc-comment tags",
-          "link": "/guide/doc-comment-tags"
-        },
-        {
-          "text": "Selectors and structure",
-          "link": "/guide/selectors-and-structure"
-        }
-      ]
-    },
-    {
-      "text": "Project behavior",
-      "items": [
-        {
-          "text": "Configuration",
-          "link": "/guide/config-reference"
-        },
-        {
-          "text": "Lint rules and diagnostics",
-          "link": "/guide/lint-reference"
-        },
-        {
-          "text": "Language server",
-          "link": "/guide/language-server-reference"
-        },
-        {
-          "text": "Embedded CSS support",
-          "link": "/guide/embedded-css-support"
-        }
-      ]
-    },
-    {
-      "text": "Specification",
-      "items": [
-        {
-          "text": "Formal grammar",
-          "link": "/guide/grammar"
-        },
-        {
-          "text": "Regex patterns",
-          "link": "/guide/patterns"
-        }
-      ]
+      ],
+      "collapsed": false
     }
   ],
   "/guide/": [
+    {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/"
+        }
+      ]
+    },
     {
       "text": "Overview",
       "items": [
         {
           "text": "What is cssdoc?",
-          "link": "/guide/introduction"
+          "link": "/guide/"
         },
         {
           "text": "Getting started",
           "link": "/guide/getting-started"
+        },
+        {
+          "text": "Migrate to 1.0",
+          "link": "/guide/migrating-to-1"
         }
-      ]
+      ],
+      "collapsed": false
     },
     {
       "text": "Write CSS docs",
       "items": [
         {
           "text": "Document a component",
-          "link": "/guide/authoring"
+          "link": "/guide/write/authoring"
         },
         {
           "text": "Describe variants and states",
-          "link": "/guide/variants-and-states"
+          "link": "/guide/write/variants-and-states"
         },
         {
           "text": "Document composition",
-          "link": "/guide/layouts"
+          "link": "/guide/write/layouts"
         },
         {
           "text": "Document embedded CSS",
-          "link": "/guide/embedded-css"
+          "link": "/guide/write/embedded-css"
+        },
+        {
+          "text": "Add examples and guidance",
+          "link": "/guide/write/examples-and-remarks"
         }
-      ]
+      ],
+      "collapsed": false
     },
     {
       "text": "Publish and export",
       "items": [
         {
           "text": "Generate documentation",
-          "link": "/guide/emitters"
+          "link": "/guide/publish/emitters"
         },
         {
           "text": "Publish alongside TypeDoc",
-          "link": "/guide/publish-with-typedoc"
+          "link": "/guide/publish/publish-with-typedoc"
         },
         {
           "text": "Export to other tools",
-          "link": "/guide/generators"
+          "link": "/guide/publish/generators"
         }
-      ]
+      ],
+      "collapsed": false
     },
     {
       "text": "Set up your project",
       "items": [
         {
           "text": "Configure cssdoc",
-          "link": "/guide/config"
+          "link": "/guide/setup/config"
         },
         {
           "text": "Set up linting",
-          "link": "/guide/linting"
+          "link": "/guide/setup/linting"
         },
         {
           "text": "Set up your editor",
-          "link": "/guide/editor"
+          "link": "/guide/setup/editor"
+        },
+        {
+          "text": "Use upstream docs",
+          "link": "/guide/setup/providers"
+        },
+        {
+          "text": "Set up syntax highlighting",
+          "link": "/guide/setup/syntax-highlighting"
         }
-      ]
+      ],
+      "collapsed": false
     },
     {
       "items": [
@@ -1232,79 +442,107 @@
       "items": [
         {
           "text": "Reference",
-          "link": "/guide/reference"
+          "link": "/reference/"
         }
       ]
     }
   ],
   "/": [
     {
+      "items": [
+        {
+          "text": "Guides",
+          "link": "/guide/"
+        }
+      ]
+    },
+    {
       "text": "Overview",
       "items": [
         {
           "text": "What is cssdoc?",
-          "link": "/guide/introduction"
+          "link": "/guide/"
         },
         {
           "text": "Getting started",
           "link": "/guide/getting-started"
+        },
+        {
+          "text": "Migrate to 1.0",
+          "link": "/guide/migrating-to-1"
         }
-      ]
+      ],
+      "collapsed": false
     },
     {
       "text": "Write CSS docs",
       "items": [
         {
           "text": "Document a component",
-          "link": "/guide/authoring"
+          "link": "/guide/write/authoring"
         },
         {
           "text": "Describe variants and states",
-          "link": "/guide/variants-and-states"
+          "link": "/guide/write/variants-and-states"
         },
         {
           "text": "Document composition",
-          "link": "/guide/layouts"
+          "link": "/guide/write/layouts"
         },
         {
           "text": "Document embedded CSS",
-          "link": "/guide/embedded-css"
+          "link": "/guide/write/embedded-css"
+        },
+        {
+          "text": "Add examples and guidance",
+          "link": "/guide/write/examples-and-remarks"
         }
-      ]
+      ],
+      "collapsed": false
     },
     {
       "text": "Publish and export",
       "items": [
         {
           "text": "Generate documentation",
-          "link": "/guide/emitters"
+          "link": "/guide/publish/emitters"
         },
         {
           "text": "Publish alongside TypeDoc",
-          "link": "/guide/publish-with-typedoc"
+          "link": "/guide/publish/publish-with-typedoc"
         },
         {
           "text": "Export to other tools",
-          "link": "/guide/generators"
+          "link": "/guide/publish/generators"
         }
-      ]
+      ],
+      "collapsed": false
     },
     {
       "text": "Set up your project",
       "items": [
         {
           "text": "Configure cssdoc",
-          "link": "/guide/config"
+          "link": "/guide/setup/config"
         },
         {
           "text": "Set up linting",
-          "link": "/guide/linting"
+          "link": "/guide/setup/linting"
         },
         {
           "text": "Set up your editor",
-          "link": "/guide/editor"
+          "link": "/guide/setup/editor"
+        },
+        {
+          "text": "Use upstream docs",
+          "link": "/guide/setup/providers"
+        },
+        {
+          "text": "Set up syntax highlighting",
+          "link": "/guide/setup/syntax-highlighting"
         }
-      ]
+      ],
+      "collapsed": false
     },
     {
       "items": [
@@ -1318,7 +556,7 @@
       "items": [
         {
           "text": "Reference",
-          "link": "/guide/reference"
+          "link": "/reference/"
         }
       ]
     }

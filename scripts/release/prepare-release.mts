@@ -6,16 +6,16 @@ import { join } from "node:path";
 import { type } from "arktype";
 
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "../../packages/core/src/model-version.ts";
-import { assertReleaseModelVersion } from "../check-model-release.mts";
-import { assertReleaseBranchVersion, preparationBranch } from "../release-branch.mts";
-import { writeReleaseChannel } from "../release-channel.mts";
-import { syncReadmeLinks } from "../sync-readme-links.mts";
-import { syncRuleDocsUrl } from "../sync-rule-docs-url.mts";
-import { syncSchemaId } from "../sync-schema.mts";
-import { syncVsCodeVersion } from "../sync-vscode-version.mts";
-import { syncZedVersion } from "../sync-zed-version.mts";
-import { ReleasePreparationMode, versionWithChangesets } from "../version-changesets.mts";
+import { syncVsCodeVersion } from "../editor/sync-vscode-version.mts";
+import { syncZedVersion } from "../editor/sync-zed-version.mts";
+import { syncReadmeLinks } from "../generation/sync-readme-links.mts";
+import { syncRuleDocsUrl } from "../generation/sync-rule-docs-url.mts";
+import { syncSchemaId } from "../generation/sync-schema.mts";
+import { assertReleaseModelVersion } from "./check-model-release.mts";
+import { assertReleaseBranchVersion, preparationBranch } from "./release-branch.mts";
+import { writeReleaseChannel } from "./release-channel.mts";
 import { renderReleaseNotes, writeRootReleaseNotes } from "./release-notes.mts";
+import { ReleasePreparationMode, versionWithChangesets } from "./version-changesets.mts";
 
 /** Local recovery state contains no credentials and isn't a publication manifest. */
 const PreparationState = type({
@@ -28,7 +28,7 @@ const PreparationState = type({
 
 /** Run Git with argument arrays and preserve failures. */
 function git(root: string, args: string[]): string {
-  return execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  return execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 100 * 1024 * 1024 });
 }
 
 /** Keep recovery metadata in a regular repository-owned output directory. */
@@ -84,13 +84,13 @@ function completedPreparation(
 async function synchronizeRelease(root: string, version: string): Promise<void> {
   syncRuleDocsUrl(root, version);
   syncSchemaId(root, version);
-  execFileSync(process.execPath, [join(root, "scripts/sync-model-schema.mts")], {
+  execFileSync(process.execPath, [join(root, "scripts/generation/sync-model-schema.mts")], {
     cwd: root,
     stdio: "inherit",
   });
   syncZedVersion(root, true);
   writeReleaseChannel(root, version);
-  const { syncDocsVersion } = await import("../sync-docs-version.mts");
+  const { syncDocsVersion } = await import("../docs/sync-docs-version.mts");
   await syncDocsVersion(root, version);
   syncReadmeLinks(root, version);
   syncVsCodeVersion(root);

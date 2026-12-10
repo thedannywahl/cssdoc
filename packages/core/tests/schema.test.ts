@@ -1,8 +1,11 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vite-plus/test";
 
+import { rootPackageVersion, schemaId } from "../../../scripts/release/schema-release.mts";
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "../src/model-version.ts";
 import { parseCssDocs } from "../src/parse.ts";
 import { ArkErrors, validateCssDocModel, validateCssDocModelSnapshot } from "../src/schema.ts";
@@ -22,12 +25,23 @@ test("keeps the published model schema immutable for each format version", () =>
     "1.0.0-preview.15": "ec2d3b92890508e92f1a556fa6ce3a153c9cc714d62fc45aea5ce130352ea506",
     "1.0.0-preview.16": "8ca43a397beb61a4f473abe6ba1d94cf295ad5895e5eccdb40b048883e9cd58a",
     "1.0.0-preview.17": "773f18e1871e9ae66d7c167944eff49fa4def9c52de12c411082f353228918ff",
+    "1.0.0": "95f75db8d01c533e414c249499f85a7677ef345e4041a5171938b854eedb7f9f",
   };
+  const root = fileURLToPath(new URL("../../..", import.meta.url));
+  const id = schemaId(rootPackageVersion(root)).replace(
+    "/cssdoc.schema.json",
+    "/model.schema.json",
+  );
   const schema = readFileSync(
     new URL("../src/generated/model-schema.ts", import.meta.url),
     "utf8",
   ).replaceAll("\r\n", "\n");
-  const hash = createHash("sha256").update(schema).digest("hex");
+
+  expect(schema.split(`"$id": "${id}"`)).toHaveLength(2);
+
+  // The format is immutable, but the release line controls the published schema ID.
+  const normalized = schema.replace(id, "https://cssdoc.dev/schemas/next/model.schema.json");
+  const hash = createHash("sha256").update(normalized).digest("hex");
 
   expect(hashes[CSSDOC_MODEL_SCHEMA_VERSION], "Add a fingerprint for each new model version").toBe(
     hash,
@@ -41,6 +55,29 @@ test("validates parsed models without changing them", () => {
 
   expect(entries).toHaveLength(1);
   expect(validateCssDocModel(entries)).toBe(entries);
+});
+
+test("rejects non-finite model numbers even when ArkType allows infinity globally", () => {
+  const schema = new URL("../src/schema.ts", import.meta.url).href;
+  const parser = new URL("../src/parse.ts", import.meta.url).href;
+  const script = `
+    import { strict as assert } from "node:assert";
+    import { configure } from "arktype/config";
+    configure({ numberAllowsInfinity: true });
+    const { ArkErrors, validateCssDocModel } = await import(${JSON.stringify(schema)});
+    const { parseCssDocs } = await import(${JSON.stringify(parser)});
+    const [entry] = parseCssDocs("/** @component card */ .card {}");
+    for (const value of [Infinity, -Infinity, NaN]) {
+      assert.ok(validateCssDocModel([{ ...entry, source: { line: value } }]) instanceof ArkErrors);
+    }
+    assert.ok(!(validateCssDocModel([{ ...entry, source: { line: 42 } }]) instanceof ArkErrors));
+  `;
+
+  expect(() =>
+    execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+      cwd: fileURLToPath(new URL("../../..", import.meta.url)),
+    }),
+  ).not.toThrow();
 });
 
 test("rejects removed legacy record fields while preserving named remark prose", () => {

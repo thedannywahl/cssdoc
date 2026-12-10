@@ -164,7 +164,9 @@ dispatcher rechecks CI, branch head, merged PR identity, and its original prepar
 dispatching Release. Docs-only changes use the independent docs path; mixed or unknown changes
 don't deploy ahead of package publication.
 
-Publication requests a reconciliation PR into `main` only after npm and the GitHub Release succeed.
+Publication opens a reconciliation PR into `main` and requests squash auto-merge only after npm and
+the GitHub Release succeed. Required reviews and checks still apply; failure to request auto-merge
+fails the reconciliation writer.
 Reconciliation preserves unconsumed development Changesets, newer preview versions/registry entries,
 and authored preview docs. By default it carries release bookkeeping, not arbitrary release-line
 source changes. It authenticates the original generated version merge even when publication runs
@@ -295,7 +297,7 @@ Staging directories from an interrupted run (`docs/.snapshot-*`, `docs/.promotio
 that can't restore the archived playground keeps its backup in `docs/.promotion-*` and names it in
 the error.
 If publication succeeds but tag synchronization fails, rerun
-`node scripts/publish-release.mts --sync-tags` in the release workflow environment. It checks for
+`node scripts/release/publish-release.mts --sync-tags` in the release workflow environment. It checks for
 newer `next` versions before making changes and verifies each package afterward.
 
 `docs/releases/<release>/snapshot/` retains every exact release schema, including prereleases.
@@ -306,7 +308,7 @@ depend on installing an npm alias that doesn't exist yet. Vue and VitePress stay
 Examples are inlined into the guides and bundled into the playground rather than copied separately.
 The generated version PR includes these snapshots; lint and format their sources instead.
 Release versions can't be reused. To verify an already prepared release, run
-`node scripts/sync-docs-version.mts --resume` at its tagged commit; it checks the saved schemas
+`node scripts/docs/sync-docs-version.mts --resume` at its tagged commit; it checks the saved schemas
 without changing the registry or release artifacts.
 Package versions can sit at an untagged prerelease, a prepared preview, before the registry has a
 `next` entry. The `check` gate accepts that state when the version is a valid next release and its
@@ -340,7 +342,7 @@ Pin an exact-release URL for reproducible validation. Historical npm packages re
 shipped with. The release hook pins the packaged `cssdoc.schema.json` `$id` (and its source in
 `packages/config/src/schema.ts`) to `https://cssdoc.dev/schemas/<line>/cssdoc.schema.json` for a
 stable release and to `/schemas/next/` for a prerelease, before capturing the release snapshot.
-`node scripts/sync-schema.mts --check` requires the `$id` to match the root package version. The
+`node scripts/generation/sync-schema.mts --check` requires the `$id` to match the root package version. The
 repository examples keep `/schemas/next/`; snapshots rewrite them. Schema format versions don't change just because the package version changes.
 Before preparing or publishing a stable release, promote the model schema version from its preview
 revision to the stable contract version. The release hook and release workflow reject stable

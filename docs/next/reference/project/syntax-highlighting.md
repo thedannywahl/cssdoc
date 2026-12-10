@@ -9,6 +9,9 @@ cssdocHighlight scans comment nodes after the CSS language extension. Pass CssDo
 custom/disabled tags. The `cm-cssdoc-*` classes correspond to the exported token kinds. The extension
 requires CodeMirror 6 peers; its state belongs to the editor view. Grammarkdown uses
 `cm-grammarkdown-*` classes and can tokenize text without an editor via tokenizeGrammarkdown.
+Install `@codemirror/language`, `@codemirror/state`, and `@codemirror/view` at version 6 for cssdoc;
+the grammarkdown extension needs the state and view peers. Sharing the host editor's instances
+avoids loading a second CodeMirror runtime.
 
 ## TextMate and Shiki
 

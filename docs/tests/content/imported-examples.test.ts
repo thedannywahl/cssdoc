@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import { writeCem } from "@cssdoc/cem";
 import { cssDocSchema } from "@cssdoc/config";
+import { CSSDOC_MODEL_SCHEMA_VERSION } from "@cssdoc/core";
 import { ArkErrors, validateCssDocModelSnapshot } from "@cssdoc/core/schema";
 import { writeDtcg } from "@cssdoc/dtcg";
 import { parseCssDocsFromSource } from "@cssdoc/embedded";
@@ -134,7 +135,7 @@ test("other output surfaces and generators accept the documented keyed source or
     if (model instanceof ArkErrors) throw new TypeError(model.summary);
 
     expect(model.entries).toHaveLength(1);
-    expect(model.modelSchemaVersion).toMatch(/^1\.0\.0-preview\.\d+$/u);
+    expect(model.modelSchemaVersion).toBe(CSSDOC_MODEL_SCHEMA_VERSION);
 
     writeLlms({ css, sourceKey: "toggle.css", outFile: join(directory, "llms.txt") });
 

@@ -2,9 +2,9 @@
 
 /** Named captures from this owner's local native declarations. */
 export interface CaptureNames {
-  "sync-webref.FUNCTION_NAME": "name";
-  "sync-zed-version.ZED_CARGO_VERSION": "prefix" | "suffix" | "version";
-  "sync-zed-version.ZED_EXTENSION_VERSION": "prefix" | "suffix" | "version";
-  "sync-zed-version.ZED_LOCK_VERSION": "prefix" | "suffix" | "version";
-  "sync-zed-version.ZED_RUST_VERSION": "prefix" | "suffix" | "version";
+  "editor/sync-zed-version.ZED_CARGO_VERSION": "prefix" | "suffix" | "version";
+  "editor/sync-zed-version.ZED_EXTENSION_VERSION": "prefix" | "suffix" | "version";
+  "editor/sync-zed-version.ZED_LOCK_VERSION": "prefix" | "suffix" | "version";
+  "editor/sync-zed-version.ZED_RUST_VERSION": "prefix" | "suffix" | "version";
+  "generation/sync-webref.FUNCTION_NAME": "name";
 }

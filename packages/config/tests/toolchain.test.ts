@@ -14,7 +14,7 @@ import docsConfig from "../../../docs/vite.config.ts";
 import htmlConfig from "../../../emitters/html/vite.config.ts";
 import stylelintConfig from "../../../plugins/stylelint/vite.config.ts";
 import typedocConfig from "../../../plugins/typedoc/vite.config.ts";
-import rootCoverageConfig from "../../../scripts/vitest.root-coverage.config.ts";
+import rootCoverageConfig from "../../../scripts/coverage/vitest.root-coverage.config.ts";
 import vscodeConfig from "../../../servers/vscode/vite.config.ts";
 import codemirrorConfig from "../../../syntaxes/cssdoc/codemirror/vite.config.ts";
 import grammarConfig from "../../../syntaxes/cssdoc/tmlanguage/vite.config.ts";
@@ -24,12 +24,12 @@ import rootConfig from "../../../vite.config.ts";
 import coverageConfig from "../../../vite.coverage.config.ts";
 import { baseConfig } from "../../../vite.shared.ts";
 import cliConfig from "../../cli/vite.config.ts";
-import configConfig from "../../config/vite.config.ts";
 import coreConfig from "../../core/vite.config.ts";
 import indexConfig from "../../index/vite.config.ts";
 import providersConfig from "../../providers/vite.config.ts";
 import regexConfig from "../../regex/vite.config.ts";
 import rulesConfig from "../../rules/vite.config.ts";
+import configConfig from "../vite.config.ts";
 import { createRootFixture, isObject, parseLintOutput } from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -387,26 +387,48 @@ test("JSON lint preserves dialects and detects duplicate keys and unsafe interch
       expect(result?.fatalErrorCount, `Invalid syntax: ${file}`).toBe(1);
     }),
   );
+});
 
-  await expect(eslint.isPathIgnored(join(root, "scripts/update-zed-registry.mts"))).resolves.toBe(
-    true,
-  );
+test("JSON lint ignores transient workspace fixtures but retains committed fixtures", async () => {
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const eslint = new ESLint({ cwd: root });
+
+  await expect(
+    eslint.isPathIgnored(join(root, "scripts/editor/update-zed-registry.mts")),
+  ).resolves.toBe(true);
   await expect(
     eslint.isPathIgnored(join(root, "servers/zed/target/.rustc_info.json")),
   ).resolves.toBe(true);
   await expect(
     eslint.isPathIgnored(join(root, ".coverage-reports/.tmp/coverage.json")),
   ).resolves.toBe(true);
+  await expect(eslint.isPathIgnored(join(root, ".test-tmp/fixture/data.json"))).resolves.toBe(true);
+  await expect(
+    eslint.isPathIgnored(
+      join(root, "packages/config/tests/.declaration-check-probe/tsconfig.json"),
+    ),
+  ).resolves.toBe(true);
+  await expect(
+    eslint.isPathIgnored(join(root, "packages/config/tests/model-shape-probe/tsconfig.json")),
+  ).resolves.toBe(true);
+  await expect(eslint.isPathIgnored(join(root, "docs/.vue-check-probe/data.json"))).resolves.toBe(
+    true,
+  );
+  await expect(
+    eslint.isPathIgnored(join(root, "packages/config/tests/fixtures/cssdoc.json")),
+  ).resolves.toBe(false);
 });
 
 test("JSON task and staged gate fail on unsafe data without linting JavaScript", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "json-lint-check-");
+  const directory = mkdtempSync(join(root, "json-lint-check-"));
+  const ignored = createRootFixture(root, "json-ignored-check-");
   try {
     const file = join(directory, "unsafe.json");
     const javascript = join(directory, "ignored.mjs");
     writeFileSync(file, '{"key":1,"key":2,"limit":9007199254740993}');
     writeFileSync(javascript, "not JavaScript!");
+    writeFileSync(join(ignored, "unsafe.json"), '{"key":1,"key":2}');
     const failed = spawnSync("vp", ["run", "lint:json"], { cwd: root, encoding: "utf8" });
 
     expect(failed.status, `${failed.stdout}\n${failed.stderr}`).toBe(1);
@@ -442,6 +464,7 @@ test("JSON task and staged gate fail on unsafe data without linting JavaScript",
     expect(accepted.status, `${accepted.stdout}\n${accepted.stderr}`).toBe(0);
   } finally {
     rmSync(directory, { recursive: true, force: true });
+    rmSync(ignored, { recursive: true, force: true });
   }
 }, 120_000);
 
@@ -717,7 +740,7 @@ test("merged Vite configs retain package-specific pack settings and tasks", () =
         check: "vp check",
         "type-check": "tsc --noEmit",
         publint: "publint",
-        attw: "node ../../scripts/check-package-types.mts",
+        attw: "node ../../scripts/package/check-package-types.mts",
       },
     },
   });
@@ -733,11 +756,15 @@ test("merged Vite configs retain package-specific pack settings and tasks", () =
   });
   expect(grammarConfig).toMatchObject({
     pack: { deps: { resolveDepSubpath: true }, dts: true, exports: false },
-    run: { tasks: { generate: { command: "node scripts/generate.mts", cache: false } } },
+    run: {
+      tasks: {
+        generate: { command: "vp run -t build && node scripts/generate.mts", cache: false },
+      },
+    },
   });
   expect(codemirrorConfig).toMatchObject({
     pack: { deps: { resolveDepSubpath: true }, dts: true, exports: false },
-    run: { tasks: { attw: "node ../../../scripts/check-package-types.mts" } },
+    run: { tasks: { attw: "node ../../../scripts/package/check-package-types.mts" } },
   });
   expect(regexConfig.pack).toEqual({ entry: "src/index.ts", dts: true });
   expect(docsConfig).not.toHaveProperty("pack");
@@ -773,5 +800,61 @@ test("merged configs retain required artifact and publishing boundaries", () => 
   expect(vscodeConfig.run?.tasks?.package).toMatchObject({ cache: false });
   expect(vscodeConfig.run?.tasks?.["package:preview"]).toMatchObject({ cache: false });
   expect(benchmarkConfig.test?.experimental).toMatchObject({ viteModuleRunner: false });
+  expect(benchmarkConfig.test?.benchmark?.exclude).toEqual(rootConfig.test?.exclude);
   expect(benchmarkConfig.test?.coverage).toEqual(rootConfig.test?.coverage);
+});
+
+function taskPlanSteps(task: string, key: string): unknown[] {
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const result = spawnSync("vp", ["run", "--dry-run", "--json", task], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (result.status !== 0) {
+    throw new Error(result.stderr || `Task plan exited ${String(result.status)}`);
+  }
+  const output: unknown = JSON.parse(result.stdout);
+  if (!isObject(output) || !isObject(output.plan)) throw new TypeError("Missing task plan");
+  const entry = output.plan[key];
+  if (!isObject(entry) || !Array.isArray(entry.steps)) {
+    throw new TypeError(`Missing task steps for ${task}`);
+  }
+  return entry.steps as unknown[];
+}
+
+test.each([
+  ["@cssdoc/tmlanguage", "syntaxes/cssdoc/tmlanguage", ["packages/regex", "packages/spec"]],
+  ["@cssdoc/grammarkdown-tmlanguage", "syntaxes/grammarkdown/tmlanguage", ["packages/regex"]],
+])("%s generation builds its workspace dependencies first", (name, path, dependencies) => {
+  const [build, script] = taskPlanSteps(`${name}#generate`, `${path}#generate`);
+  if (!isObject(build) || !isObject(build.plan) || !isObject(script)) {
+    throw new TypeError("Missing generation build or script");
+  }
+  const ownBuild = build.plan[`${path}#build`];
+  if (!isObject(ownBuild)) throw new TypeError("Missing grammar build");
+
+  expect(ownBuild.dependsOn).toEqual(
+    expect.arrayContaining(dependencies.map((dep) => `${dep}#build`)),
+  );
+  expect(script.args).toContain("scripts/generate.mts");
+});
+
+test.each([
+  ["bench", ["vp run build"], "scripts/benchmark/prepare-benchmark-results.mts"],
+  [
+    "fallow:health:measured",
+    ["vp run test:coverage", "vp run coverage:ratchet"],
+    "scripts/quality/check-fallow-health-inputs.mts",
+  ],
+])("%s expands prerequisites before its shell command", (task, prerequisites, shellEntry) => {
+  const steps = taskPlanSteps(task, task);
+
+  expect(
+    steps.slice(0, -1).map((step) => (isObject(step) ? step.expandedFrom : undefined)),
+  ).toEqual(prerequisites);
+
+  const shell = steps.at(-1);
+  if (!isObject(shell) || !Array.isArray(shell.args)) throw new TypeError("Missing shell command");
+
+  expect(shell.args.at(-1)).toContain(shellEntry);
 });

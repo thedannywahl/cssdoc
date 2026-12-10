@@ -4,8 +4,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { parseDocsVersions } from "../../docs/.vitepress/versions/version-registry.ts";
-import { compareReleases } from "../release-version.mts";
 import type { PublicationIdentity } from "./publication-proof.mts";
+import { compareReleases } from "./release-version.mts";
 
 /** Git tree entries needed for safe Changeset reconciliation. */
 type Entry = { mode: string; oid: string };

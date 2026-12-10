@@ -1,61 +1,57 @@
-# [![cssdoc: TSDoc, for CSS](https://cssdoc.dev/og.png)](https://cssdoc.dev)
+# cssdoc for VS Code
 
-## cssdoc
+![cssdoc: TSDoc, for CSS](https://cssdoc.dev/og.png)
 
-Document plain CSS with structured comments — parse them plus the CSS AST into a model, then emit docs, catch drift and misuse, and get editor IntelliSense.
+TSDoc, for CSS. Keep documentation beside your styles, then see it where you work: completion,
+hover, navigation, diagnostics, and deprecation quick fixes in VS Code and compatible editors.
+The extension bundles the cssdoc language server.
 
-### Author with a grammar
+## Why cssdoc?
 
-A small comment vocabulary — `@component`, `@modifier`, `@property` and more — with the machine facts derived from the selectors.
+- **Keep documentation with the CSS.** Describe components, modifiers, parts, and custom properties
+  in structured comments.
+- **Trust the selectors.** The CSS AST supplies the machine facts, so documentation checks can
+  flag missing descriptions and drift.
+- **Find the right style.** Explore documented classes and properties without leaving the editor,
+  and replace deprecated variants with their canonical alternatives.
 
-### Emit anywhere
+## See it in action
 
-One model, many outputs — Markdown, standalone HTML, JSON schema, llms.txt — or extend with your own formats.
+### Complete documented styles
 
-### Catch drift and misuse
+![Autocomplete demo](https://cssdoc.dev/autocomplete.gif)
 
-Linter rules flag undocumented or drifted styles, and validate the classes and modifiers your code actually applies with configurable rules.
+### Read documentation on hover
 
-### Editor IntelliSense
+![Hover demo](https://cssdoc.dev/hover.gif)
 
-A language server brings completion, hover, go-to-definition, and deprecation quick-fixes to any LSP editor — with a VS Code extension included.
+### Jump to the CSS definition
 
-## Setup
+![Go-to-definition demo](https://cssdoc.dev/click-to-def.gif)
 
-Requires VS Code 1.125.0 or newer. Both extension bundles target its bundled Node.js 24 runtime.
+### Fix deprecated variants
 
-**Zero-config by default.** The extension auto-detects the CSS in your workspace and reads its doc comments — no setting required.
+![Quick-fix demo](https://cssdoc.dev/quick-fix.gif)
 
-- Add a `cssdoc.json` file to customize your configuration for a workspace.
-- Adjust the cssdoc settings in VS Code to customize your editor.
+## Get started
 
-### Completion
+Install from [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=cssdoc.cssdoc-vscode)
+or [Open VSX](https://open-vsx.org/extension/cssdoc/cssdoc-vscode), then open a project with
+documented CSS. No separate language-server installation is needed.
 
-Authoring autocomplete suggestions for a component's modifiers or css var statements.
+Requires VS Code 1.125.0 or newer; the bundled server targets its Node.js 24 runtime.
+CSS discovery works without configuration. Add `cssdoc.json` to select sources and adjust project
+behavior, or use the cssdoc editor settings for presentation.
 
-![autocomplete demo](https://cssdoc.dev/autocomplete.gif)
+## Go further
 
-### Hover
+- [Guides, reference, and editor settings](https://cssdoc.dev)
+- Build your own integration with [`@cssdoc/cssdoc`](https://www.npmjs.com/package/@cssdoc/cssdoc).
+- Use another LSP editor with
+  [`@cssdoc/language-server`](https://www.npmjs.com/package/@cssdoc/language-server).
 
-See the documentation for a modifier or custom property.
-
-![hover demo](https://cssdoc.dev/hover.gif)
-
-### Go to definition
-
-Jump to the CSS rule that defines a class or property.
-
-![click to definition demo](https://cssdoc.dev/click-to-def.gif)
-
-### Diagnostics + quick fix
-
-Unknown and deprecated modifiers, with a one-click replace-with-canonical fix.
-
-![quick fix demo](https://cssdoc.dev/quick-fix.gif)
-
-## Documentation
-
-Full guides, the tag vocabulary, API reference, and editor settings are available at **[cssdoc.dev](https://cssdoc.dev)**.
+The programmatic API and documentation emitters are separate packages; the extension supplies
+the editor experience.
 
 ## License
 

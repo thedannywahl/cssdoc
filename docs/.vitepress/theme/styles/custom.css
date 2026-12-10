@@ -132,6 +132,10 @@
   mask: url("./circle-fading-arrow-up.svg") center / contain no-repeat;
 }
 
+.playground .VPDoc:not(.has-sidebar) .content {
+  max-width: 100%;
+}
+
 .VPButton:is(.pantoken-vscode, .pantoken-vscodium, .pantoken-zed)::before {
   content: "";
   display: inline-block;

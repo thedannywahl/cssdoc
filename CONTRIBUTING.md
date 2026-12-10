@@ -2,9 +2,10 @@
 
 ## Develop
 
-After changing the grammarkdown TextMate grammar, run
-`vp run @cssdoc/grammarkdown-tmlanguage#generate` to regenerate its committed JSON snapshot.
-The package tests check that the snapshot matches the grammar builder.
+After changing a TextMate grammar or its dependencies, run `vp run @cssdoc/tmlanguage#generate`
+for CSSDoc or `vp run @cssdoc/grammarkdown-tmlanguage#generate` for Grammarkdown. Each task builds
+the grammar and its workspace dependencies before regenerating its committed JSON snapshots. The
+package tests check that the snapshots match their grammar builders.
 
 ```sh
 vp install        # install dependencies
@@ -83,6 +84,13 @@ dependencies, never publishes, and removes its temporary installations on succes
 Tarballs, checksums, logs, and a versioned result remain under `.consumer-smoke-reports/run-*/`.
 CI uploads that directory on success or failure. This doesn't test packaged VS Code activation.
 
+### Working in a subsystem
+
+- [Documentation site development and content ownership](.agents/docs-site.md)
+- [Workspace tooling ownership and execution contracts](.agents/workspace-tooling.md)
+- [VS Code development examples](.agents/editor-examples.md)
+- [TextMate benchmark methodology and evidence](.agents/textmate-benchmark.md)
+
 ### Coverage and benchmarks
 
 ```sh
@@ -143,7 +151,7 @@ records the actual checkout state so only clean runs can serve as commit baselin
 Use the same host and architecture for comparisons where possible. The image pins the software
 environment, and timings still vary across CPUs and runners. Record each environment under its
 own Bencher testbed. For a local comparison of repeated runs, pass at least two run directories per
-side to `node scripts/compare-benchmarks.mts` using repeated `--base <directory>` and
+side to `node scripts/benchmark/compare-benchmarks.mts` using repeated `--base <directory>` and
 `--head <directory>` arguments.
 
 #### Local Bencher dashboard
@@ -644,8 +652,9 @@ that a pattern is safe.
 For pattern definitions, generated captures, and test commands, see
 [regex patterns](.agents/regex-patterns.md).
 
-The TypeScript catalog is pinned to the upstream revision targeted by Vite+'s tsrs checker; a test
-checks that they stay aligned. TypeDoc uses TypeScript 6 separately because of its peer dependency;
+The TypeScript catalog currently differs from the upstream revision targeted by Vite+'s tsrs
+checker. The TSDoc lint plugins' typescript-eslint dependencies also declare peer ranges that don't
+include the catalog version. TypeDoc uses TypeScript 6 separately because of its peer dependency;
 the docs and TypeDoc plugin type-check tasks use the root TypeScript compiler instead.
 
 The root `tsdoc.json` defines cssdoc tags for TSDoc linting. Its definitions are checked against the

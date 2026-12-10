@@ -144,15 +144,12 @@ const sectionSidebar = (
   active: "guides" | "api" | "reference",
   apiItems: SidebarItem[] = [],
 ): SidebarItem[] => [
-  ...(active === "guides" ? guides : [sectionLink("Guides", "/guide/")]),
-  active === "api"
-    ? {
-        text: "API",
-        items: [{ text: "Packages", link: "/api/" }, ...apiItems],
-      }
-    : sectionLink("API", "/api/"),
+  sectionLink("Guides", "/guide/"),
+  ...(active === "guides" ? guides.map((group) => ({ ...group, collapsed: false })) : []),
+  sectionLink("API", "/api/"),
+  ...(active === "api" ? apiItems : []),
   sectionLink("Reference", referenceHome),
-  ...(active === "reference" ? reference : []),
+  ...(active === "reference" ? reference.map((group) => ({ ...group, collapsed: false })) : []),
 ];
 
 /** Flattens TypeDoc's nested sidebar to package-level links. */
@@ -173,7 +170,7 @@ const groupedPackages = (packages: SidebarItem[]): SidebarItem[] => {
   const known = new Set(apiGroups.flatMap((group) => group.packages));
   const groups = apiGroups.map((group) => ({
     text: group.text,
-    collapsed: true,
+    collapsed: false,
     items: group.packages.flatMap((name) =>
       packages.filter((item) => item.text === name).map((item) => compactPackage(item)),
     ),
@@ -182,7 +179,7 @@ const groupedPackages = (packages: SidebarItem[]): SidebarItem[] => {
   if (other.length > 0) {
     groups.push({
       text: "Other",
-      collapsed: true,
+      collapsed: false,
       items: other.map((item) => compactPackage(item)),
     });
   }
