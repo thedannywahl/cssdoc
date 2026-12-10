@@ -8,4 +8,4 @@ entry point for explanations, categories, fixtures, and reference links.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/reference/project/lint) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/rules/)
+[Documentation](https://cssdoc.dev/1.0/reference/project/lint) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/rules/)

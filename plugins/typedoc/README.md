@@ -9,4 +9,4 @@ It supports TypeDoc 0.28.20 and later in the 0.28.x line.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/guide/publish/publish-with-typedoc) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/typedoc/)
+[Documentation](https://cssdoc.dev/1.0/guide/publish/publish-with-typedoc) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/typedoc/)

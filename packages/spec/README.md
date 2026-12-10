@@ -8,4 +8,4 @@ than interpreting the vocabulary yourself.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/reference/specification/grammar) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/spec/)
+[Documentation](https://cssdoc.dev/1.0/reference/specification/grammar) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/spec/)

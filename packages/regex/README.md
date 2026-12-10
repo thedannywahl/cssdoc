@@ -8,4 +8,4 @@ For complete CSS documentation parsing, use
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/reference/specification/patterns) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/regex/)
+[Documentation](https://cssdoc.dev/1.0/reference/specification/patterns) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/regex/)

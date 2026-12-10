@@ -9,4 +9,4 @@ For command-line linting without a host linter, use
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/reference/project/lint) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/lint-core/)
+[Documentation](https://cssdoc.dev/1.0/reference/project/lint) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/lint-core/)

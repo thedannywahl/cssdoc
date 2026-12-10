@@ -9,4 +9,4 @@ and providers together.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/next/guide/setup/providers) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/providers/)
+[Documentation](https://cssdoc.dev/1.0/guide/setup/providers) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/providers/)
