@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { type } from "arktype";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
+import { rootPackageVersion } from "../release/schema-release.mts";
 import { schemaId, syncSchema, syncSchemaId } from "./sync-schema.mts";
 
 const repository = fileURLToPath(new URL("../..", import.meta.url));
@@ -122,7 +123,8 @@ test("writes mirrors and rejects schema content or version drift", () => {
   const log = vi.spyOn(console, "log").mockReturnValue(undefined);
   const error = vi.spyOn(console, "error").mockReturnValue(undefined);
   try {
-    writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.0.0-beta.1" }));
+    const version = rootPackageVersion(repository);
+    writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
 
     expect(syncSchema(false, root)).toBe(true);
     expect(syncSchema(true, root)).toBe(true);
@@ -134,11 +136,12 @@ test("writes mirrors and rejects schema content or version drift", () => {
       "cssdoc.schema.json is out of sync — run `vp run sync:schema`:",
     );
 
-    writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.0.0" }));
+    const mismatchedVersion = schemaId(version).includes("/next/") ? "1.0.0" : "1.0.0-beta.1";
+    writeFileSync(join(root, "package.json"), JSON.stringify({ version: mismatchedVersion }));
 
     expect(syncSchema(true, root)).toBe(false);
     expect(error).toHaveBeenCalledWith(
-      "cssdoc.schema.json $id must be https://cssdoc.dev/schemas/1.0/cssdoc.schema.json for the package version",
+      `cssdoc.schema.json $id must be ${schemaId(mismatchedVersion)} for the package version`,
     );
 
     writeFileSync(join(root, "package.json"), "{}");

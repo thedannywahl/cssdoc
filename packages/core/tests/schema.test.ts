@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vite-plus/test";
 
+import { rootPackageVersion, schemaId } from "../../../scripts/release/schema-release.mts";
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "../src/model-version.ts";
 import { parseCssDocs } from "../src/parse.ts";
 import { ArkErrors, validateCssDocModel, validateCssDocModelSnapshot } from "../src/schema.ts";
@@ -26,11 +27,21 @@ test("keeps the published model schema immutable for each format version", () =>
     "1.0.0-preview.17": "773f18e1871e9ae66d7c167944eff49fa4def9c52de12c411082f353228918ff",
     "1.0.0": "95f75db8d01c533e414c249499f85a7677ef345e4041a5171938b854eedb7f9f",
   };
+  const root = fileURLToPath(new URL("../../..", import.meta.url));
+  const id = schemaId(rootPackageVersion(root)).replace(
+    "/cssdoc.schema.json",
+    "/model.schema.json",
+  );
   const schema = readFileSync(
     new URL("../src/generated/model-schema.ts", import.meta.url),
     "utf8",
   ).replaceAll("\r\n", "\n");
-  const hash = createHash("sha256").update(schema).digest("hex");
+
+  expect(schema.split(`"$id": "${id}"`)).toHaveLength(2);
+
+  // The format is immutable, but the release line controls the published schema ID.
+  const normalized = schema.replace(id, "https://cssdoc.dev/schemas/next/model.schema.json");
+  const hash = createHash("sha256").update(normalized).digest("hex");
 
   expect(hashes[CSSDOC_MODEL_SCHEMA_VERSION], "Add a fingerprint for each new model version").toBe(
     hash,

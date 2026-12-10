@@ -2,7 +2,6 @@ import { execFileSync } from "node:child_process";
 import type * as ChildProcess from "node:child_process";
 import type { ExecFileSyncOptions } from "node:child_process";
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -116,16 +115,17 @@ function fixture() {
 }
 
 function addLegacyPlayground(root: string) {
-  const source = fileURLToPath(new URL("../../docs/current/", import.meta.url));
   const current = join(root, "docs/current");
   mkdirSync(join(current, "guide"), { recursive: true });
-  for (const file of [
-    "index.md",
-    "guide/introduction.md",
-    "guide/getting-started.md",
-    "guide/playground.md",
-  ]) {
-    cpSync(join(source, file), join(current, file));
+  const files = {
+    "index.md": "---\nhero:\n  actions:\n    - text: Try it\n      link: /guide/playground\n---\n",
+    "guide/introduction.md":
+      "[Document your first component](/guide/getting-started) or [try the Playground](/guide/playground).\n",
+    "guide/getting-started.md": "[Try the Playground](/guide/playground).\n",
+    "guide/playground.md": "# Playground\n",
+  };
+  for (const [file, content] of Object.entries(files)) {
+    writeFileSync(join(current, file), content);
   }
 }
 
