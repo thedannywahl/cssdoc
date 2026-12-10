@@ -2,4 +2,12 @@
 
 docs/archive/** linguist-generated=true
 docs/current/** linguist-generated=true
+
+# Show authored pages, including frozen copies, in GitHub diffs.
+docs/**/*.md -linguist-generated
+
+# Keep generated API pages and release artifacts collapsed.
+docs/**/api/packages/** linguist-generated=true
+docs/archive/*/reference/packages/** linguist-generated=true
+docs/archive/*/reference/@cssdoc/** linguist-generated=true
 docs/releases/** linguist-generated=true
