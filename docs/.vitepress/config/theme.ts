@@ -58,13 +58,6 @@ export const themeConfig: ThemeInterface & { banner: BannerConfig } = {
         color: "warning",
         link: { href: "/", text: "View the current release." },
       },
-      {
-        id: "current-preview",
-        label: "Preview",
-        message: "cssdoc 1.0 is in preview.",
-        color: "brand",
-        link: { href: "/next/guide/migrating-to-1", text: "Read the migration guide." },
-      },
     ],
   },
   footer: {
@@ -93,3 +86,18 @@ export const themeConfig: ThemeInterface & { banner: BannerConfig } = {
     { icon: "github", link: "https://github.com/thedannywahl/cssdoc" },
   ],
 };
+
+/** Uses workspace navigation for stable authoring while keeping archives frozen. */
+export function stableAuthoringTheme(): typeof themeConfig {
+  const { nav } = themeConfig;
+  if (!nav || Array.isArray(nav)) throw new Error("Missing versioned theme navigation");
+  return {
+    ...themeConfig,
+    nav: { ...nav, [docsVersions.latest]: nav.root },
+    sidebar: Object.fromEntries(
+      Object.entries(themeConfig.sidebar ?? {}).filter(
+        ([route]) => !route.startsWith(`/${docsVersions.latest}/`),
+      ),
+    ),
+  };
+}

@@ -2,13 +2,14 @@ import type { VersioningPluginInterface } from "@viteplus/versions/components/ve
 import VersionSwitcher from "@viteplus/versions/components/version-switcher.component.vue";
 import { installVersionFallback } from "@viteplus/versions/fallback";
 import { defineClientComponent, useData, useRoute, withBase } from "vitepress";
-import type { Theme } from "vitepress";
+import type { DefaultTheme as ThemeConfig, EnhanceAppContext, SiteData, Theme } from "vitepress";
 import type { BannerThemeConfig } from "vitepress-plugin-banner";
 import DefaultTheme from "vitepress/theme";
-import { h } from "vue";
+import { h, inject, onMounted, watch, type Ref } from "vue";
 
 import VitePressMermaid from "../plugins/mermaid/index.vue";
 import { siteDocsVersions as docsVersions } from "../versions/versions.ts";
+import { apiSidebarKey, createApiSidebarLoader } from "./api-sidebar.ts";
 import PreviewNotFound from "./layouts/PreviewNotFound.vue";
 import VersionBanner from "./layouts/VersionBanner.vue";
 import { versionBannerKind } from "./version-layout.ts";
@@ -18,12 +19,22 @@ import "./styles/custom.css";
 /** Selects version-specific banners while retaining VitePress's page layout. */
 const VersionedLayout = {
   setup() {
-    const { page, theme } = useData<
+    const { page, theme, localeIndex } = useData<
       BannerThemeConfig & {
         versioning: VersioningPluginInterface;
       }
     >();
     const route = useRoute();
+    const loadSidebar = inject(apiSidebarKey);
+    onMounted(() => {
+      if (loadSidebar) {
+        watch(
+          () => [page.value.relativePath, localeIndex.value] as const,
+          ([path, locale]) => loadSidebar(path, locale),
+          { immediate: true },
+        );
+      }
+    });
     return () => {
       const { banner } = theme.value;
       const kind = versionBannerKind(
@@ -55,8 +66,15 @@ const VersionedLayout = {
 const theme: Theme = {
   extends: DefaultTheme,
   Layout: VersionedLayout,
-  enhanceApp({ app, router, siteData }): void {
+  enhanceApp({
+    app,
+    router,
+    siteData,
+  }: Omit<EnhanceAppContext, "siteData"> & {
+    siteData: Ref<SiteData<ThemeConfig.Config>>;
+  }): void {
     app.component("VersionSwitcher", VersionSwitcher);
+    if (siteData !== undefined) app.provide(apiSidebarKey, createApiSidebarLoader(siteData));
     if (router !== undefined && siteData !== undefined) installVersionFallback(router, siteData);
     // Renders ```mermaid fences (rewritten to <vitepress-mermaid> by the markdown-it plugin).
     app.component("vitepress-mermaid", VitePressMermaid);

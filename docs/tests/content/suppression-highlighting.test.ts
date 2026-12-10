@@ -1,7 +1,10 @@
+import { join } from "node:path";
+
 import { expect, test } from "vite-plus/test";
 import { createMarkdownRenderer, disposeMdItInstance } from "vitepress";
 
 import cssdocGrammar from "../../../syntaxes/cssdoc/tmlanguage/src/index.ts";
+import { docsAuthoringSource } from "../../.vitepress/versions/authoring-source.ts";
 
 test("highlights suppression directives and rules without highlighting reasons or prose", async () => {
   const markdown = await createMarkdownRenderer(process.cwd(), { languages: [cssdocGrammar] });
@@ -36,7 +39,8 @@ test("renders imported lint examples with the site's diagnostic decorations", as
   const { fileURLToPath } = await import("node:url");
   const { markdown: options } = await import("../../.vitepress/config/markdown.ts");
   const docs = fileURLToPath(new URL("../../", import.meta.url));
-  const file = fileURLToPath(new URL("../../next/reference/project/lint.md", import.meta.url));
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const file = join(docs, docsAuthoringSource(root), "reference/project/lint.md");
   disposeMdItInstance();
   const renderer = await createMarkdownRenderer(docs, options);
   const html = await renderer.renderAsync(readFileSync(file, "utf8"), { path: file });

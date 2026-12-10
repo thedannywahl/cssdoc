@@ -12,7 +12,7 @@ Save this as `Button.vue`:
 To inspect what cssdoc found, install the embedded CSS parser:
 
 ```sh
-npm install -D @cssdoc/embedded@next
+npm install -D @cssdoc/embedded
 ```
 
 Save this as `inspect-vue.mjs` beside the Vue file:

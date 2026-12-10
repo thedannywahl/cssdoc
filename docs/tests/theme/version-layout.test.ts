@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-
 import { expect, test } from "vite-plus/test";
 
 import { themeConfig } from "../../.vitepress/config/theme.ts";
@@ -38,16 +36,13 @@ test("announces the preview only on current home pages", () => {
   expect(versionBannerKind("old/index.md", versioning, "preview", true)).toBe("archive");
 });
 
-test("the preview banner links to a page that exists in the next tree", () => {
-  const rule = themeConfig.banner.rules.find((candidate) => candidate.id === "current-preview");
+test.each(["stable/index.md", "index.md", "de/stable/index.md"])(
+  "released homepage %s stays banner-free even when another preview exists",
+  (path) => {
+    const enabled = themeConfig.banner.rules.some(
+      (rule) => rule.id === "current-preview" && rule.enabled !== false,
+    );
 
-  expect(rule?.enabled).not.toBe(false);
-
-  const href = rule?.link?.href ?? "";
-
-  expect(href.startsWith("/next/")).toBe(true);
-
-  const page = new URL(`../../${href.slice(1)}.md`, import.meta.url);
-
-  expect(existsSync(page)).toBe(true);
-});
+    expect(versionBannerKind(path, versioning, "preview", enabled)).toBe("current");
+  },
+);

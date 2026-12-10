@@ -161,14 +161,19 @@ artifact, opens a generated version PR, and requests ordinary squash auto-merge.
 an admin bypass. The Changeset exemption rechecks authoritative preparation identity and output.
 After the squash merge, fresh branch CI validates the actual integration SHA. The read-only
 dispatcher rechecks CI, branch head, merged PR identity, and its original prepared tree before
-dispatching Release. Docs-only changes use the independent docs path; mixed or unknown changes
-don't deploy ahead of package publication.
+dispatching Release. When the package version hasn't changed, merges touching documentation inputs
+use the independent docs path, even alongside package or tooling changes. That path deploys only the
+exact CI-built and search-verified site; it doesn't publish packages or regenerate current snapshots.
+Commits without documentation inputs don't trigger deployment. Version changes still follow the
+release-publication path rather than triggering a second docs deployment from `main`.
 
 Publication opens a reconciliation PR into `main` and requests squash auto-merge only after npm and
 the GitHub Release succeed. Required reviews and checks still apply; failure to request auto-merge
 fails the reconciliation writer.
 Reconciliation preserves unconsumed development Changesets, newer preview versions/registry entries,
-and authored preview docs. By default it carries release bookkeeping, not arbitrary release-line
+and newer authored preview docs. Stable promotion reconciles the reusable `docs/stable/` sources
+and removes consumed `docs/next/` sources only when main has no newer or edited preview.
+By default it carries release bookkeeping, not arbitrary release-line
 source changes. It authenticates the original generated version merge even when publication runs
 from a later release-line tooling fix. For hotfixes, supply reviewed, merged release-line PR numbers through Release's
 optional `hotfix-prs` input. A verified Release retry can add that selection after publication.
@@ -278,7 +283,7 @@ doesn't infer them again or accidentally publish a
 prerelease to `latest`. Native rc preparation uses `rc`; stable releases require `latest`.
 Releases must move forward from current. A stable patch on the current line may precede a newer
 preview; other releases must also move forward from next. Cut stable patches from the current
-release branch with its matching code and `docs/next/` authoring sources, and carry the newer
+release branch with its matching code and `docs/stable/` authoring sources, and carry the newer
 registry entry forward without merging its preview sources into the release branch.
 VS Code preview versions use the major/minor of the latest stable tag that sorts below the preview
 and existed before it, with a patch starting at 1000. The patch counts every earlier preview tag on
@@ -318,12 +323,24 @@ An untagged preview already listed in the registry can be cut at that same versi
 hook verifies that neither the local repository nor `origin` has its tag, then refreshes its schema
 snapshot without allocating another Marketplace version. If `origin` can't be checked, it stops.
 Promotion moves the staged release docs into `docs/current/` and archives the previous current tree.
+It also promotes reusable `docs/next/` authoring sources into `docs/stable/` and retires the preview
+tree. Between previews, edit `docs/stable/`; `vp run docs:dev` previews those sources without
+inventing a local release. Start a fresh preview with `vp run docs:preview:start`, which copies
+stable sources without generated API output and refuses to replace existing preview work.
+Preview release preparation also initializes the source tree when needed.
 Stable patches replace `docs/current/` without adding another archive entry. The current and archive
 trees are release-owned snapshots; formatting, linting, and type checks target their authored sources.
-For a docs-only fix, edit `docs/next/` or `examples/` on `release/<line>`, run
-`vp run docs:snapshot`, and commit the refreshed `docs/current/` as `docs(snapshot): <description>`.
-Cherry-pick that commit to `main` and port the source fix to `main`'s `docs/next/` when it still
-applies. The command refuses to overwrite uncommitted current-doc changes.
+For a docs-only fix, edit `docs/stable/` or `examples/` and preview with `vp run docs:dev`.
+On `release/<line>`, refresh the published tree with `vp run docs:snapshot`. On a topic branch whose
+workspace version exactly matches the current stable release, use
+`vp run docs:snapshot --allow-topic` instead. The opt-in doesn't authorize `main`, detached checkouts,
+or a different release branch, and it refuses newer or prerelease workspace versions.
+Review and commit the refreshed `docs/current/` with the source fix as
+`docs(snapshot): <description>`, then merge the PR into `main`. Fresh post-merge CI automatically
+dispatches Deploy docs using its verified site artifact; no package release is required.
+Carry release-branch fixes to `main` and port them to an active preview when they still apply.
+The command refuses to overwrite uncommitted current-doc changes. Stable authoring edits alone
+don't change the published site; include the reviewed snapshot in the PR.
 Promotion and `docs:snapshot` write `docs/current/snapshot/provenance.json` with the source commit
 and a SHA-256 hash of every other file in `docs/current/`. The `check` and `ready` gates reject
 uncommitted current-doc changes and recompute that hash from the committed tree, so a hand edit

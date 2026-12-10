@@ -15,7 +15,7 @@ For example, put this in `toggle.css` to document a shadow part that consumers c
 <<< ../../../../examples/x-toggle/toggle.css#component{css}
 
 ```sh
-npm install -D @cssdoc/index@next @cssdoc/cem@next
+npm install -D @cssdoc/index @cssdoc/cem
 ```
 
 Save this as `export-manifest.mjs` next to the stylesheet:

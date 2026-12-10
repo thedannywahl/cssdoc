@@ -1,7 +1,7 @@
 # Maintaining regex patterns
 
 This is the contributor workflow for `@cssdoc/regex`. For what the package exports and how to use
-it, see the [patterns reference](../docs/next/reference/specification/patterns.md).
+it, see the [patterns reference](../docs/stable/reference/specification/patterns.md).
 
 ## Pattern tiers
 
@@ -160,6 +160,6 @@ vp test packages/regex/tests/definitions.test.ts
 - [W3C CSS Specification](https://www.w3.org/TR/CSS2/)
 - [HTML custom element names](https://html.spec.whatwg.org/multipage/custom-elements.html#valid-custom-element-name)
 - [DOM element local names](https://dom.spec.whatwg.org/#valid-element-local-name)
-- [cssdoc grammar](../docs/next/reference/specification/grammar.md)
+- [cssdoc grammar](../docs/stable/reference/specification/grammar.md)
 - [MDN CSS Data](https://github.com/mdn/data)
 - [OWASP ReDoS Prevention](https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS)

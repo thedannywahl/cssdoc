@@ -51,6 +51,7 @@ const payloadBudgets = [
     matches: matchesAny(
       "/guide/config-reference.md",
       "/reference/project/config.md",
+      "/reference/specification/config-format.md",
       "/.vitepress/theme/playground/components/CssdocPlayground.vue",
       "guide_config-reference.md",
     ),

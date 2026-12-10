@@ -14,7 +14,9 @@ import { fileURLToPath } from "node:url";
 
 import { type } from "arktype";
 
+import { docsAuthoringSource } from "../../docs/.vitepress/versions/authoring-source.ts";
 import { parseDocsVersions } from "../../docs/.vitepress/versions/version-registry.ts";
+import { promoteDocsAuthoring, startDocsPreview } from "../../docs/scripts/authoring-source.mts";
 import {
   restoreArchivedPlayground,
   retireArchivedPlayground,
@@ -69,11 +71,22 @@ export async function syncDocsVersion(
   const writeRegistry = () => {
     const file = join(docsStaging, "versions.jsonc");
     writeFileSync(file, registrySource);
-    renameSync(file, registry);
+    if (stable && next.next === undefined) {
+      promoteDocsAuthoring(root, () => renameSync(file, registry));
+    } else renameSync(file, registry);
     registryCommitted = true;
   };
   try {
-    await captureSnapshot(root, version, key, schemas, stable, preparedPreview, stagedDocs);
+    await captureSnapshot(
+      root,
+      version,
+      key,
+      schemas,
+      stable,
+      preparedPreview,
+      stagedDocs,
+      prepareAuthoringSource(root, stable, next.next !== undefined),
+    );
     capturedStable = stable;
     const archiveKey = state.latest === next.latest ? undefined : state.latest;
     if (stagedDocs) {
@@ -90,8 +103,19 @@ export async function syncDocsVersion(
   }
 }
 
-/** Refreshes current docs from the matching stable release branch without changing artifacts. */
-export async function refreshCurrentDocs(root: string): Promise<void> {
+/** A stable patch must not snapshot a newer preview's sources. */
+function prepareAuthoringSource(
+  root: string,
+  stable: boolean,
+  previewRetained: boolean,
+): "stable" | "next" {
+  if (stable && previewRetained) return "stable";
+  if (!stable && !existsSync(join(root, "docs/next"))) startDocsPreview(root);
+  return docsAuthoringSource(root);
+}
+
+/** Refreshes current docs from matching stable sources without changing release artifacts. */
+export async function refreshCurrentDocs(root: string, allowTopic = false): Promise<void> {
   const registry = join(root, "docs/.vitepress/versions/versions.jsonc");
   const state = parseDocsVersions(readFileSync(registry, "utf8"));
   if (!Object.hasOwn(state.versions, state.latest)) {
@@ -106,9 +130,19 @@ export async function refreshCurrentDocs(root: string): Promise<void> {
     encoding: "utf8",
   }).trim();
   if (branch !== `release/${state.latest}`) {
-    throw new Error(
-      `Refresh current docs on release/${state.latest}, not ${branch || "detached HEAD"}`,
+    if (!allowTopic || !branch || branch === "main" || branch.startsWith("release/")) {
+      throw new Error(
+        `Refresh current docs on release/${state.latest}, not ${branch || "detached HEAD"}; use --allow-topic on a matching stable topic branch`,
+      );
+    }
+    const { version } = type({ version: "string.semver" }).assert(
+      JSON.parse(readFileSync(join(root, "package.json"), "utf8")),
     );
+    if (version !== release.release) {
+      throw new Error(
+        `Topic snapshot requires workspace version ${release.release}, not ${version}; use release/${state.latest}`,
+      );
+    }
   }
   const changes = execFileSync(
     "git",
@@ -123,7 +157,7 @@ export async function refreshCurrentDocs(root: string): Promise<void> {
   try {
     const snapshot = join(staging, "current");
     const { snapshotDocs } = await import("../../docs/scripts/snapshot-release.mts");
-    await snapshotDocs(root, snapshot, { key: state.latest, version: release.release });
+    await snapshotDocs(root, snapshot, { key: state.latest, version: release.release }, "stable");
     writeSnapshotProvenance(snapshot, sourceCommit(root));
     promoteDocs(root, snapshot, undefined);
   } finally {
@@ -187,6 +221,7 @@ async function captureSnapshot(
   stable: boolean,
   preparedPreview: boolean,
   stagedDocs: string | undefined,
+  source: "stable" | "next",
 ): Promise<void> {
   const releases = join(root, "docs/releases");
   const target = join(releases, version);
@@ -206,7 +241,7 @@ async function captureSnapshot(
     if (stable) {
       if (!stagedDocs) throw new Error("Missing staged documentation path");
       const { snapshotRelease } = await import("../../docs/scripts/snapshot-release.mts");
-      await snapshotRelease(root, staging, { key, version }, stagedDocs);
+      await snapshotRelease(root, staging, { key, version }, stagedDocs, source);
     }
     renameSync(staging, target);
   } finally {
@@ -408,7 +443,10 @@ function verifySnapshot(target: string, schemas: Record<string, string>, stable:
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   const root = fileURLToPath(new URL("../..", import.meta.url));
   if (process.argv[2] === "--snapshot") {
-    await refreshCurrentDocs(root);
+    if (process.argv[3] !== undefined && process.argv[3] !== "--allow-topic") {
+      throw new Error("Usage: vp run docs:snapshot [--allow-topic]");
+    }
+    await refreshCurrentDocs(root, process.argv[3] === "--allow-topic");
   } else {
     await checkPreparedRelease(root, process.argv[2]);
   }

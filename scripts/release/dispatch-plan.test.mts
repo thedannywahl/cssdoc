@@ -69,16 +69,26 @@ function ciResponses(source: string, branch: string): Record<string, { json: str
   };
 }
 
-test("deploys explicit docs-only changes, but not empty, unknown, or mixed package changes", () => {
+test("deploys verified docs inputs even alongside tooling or package changes", () => {
   expect(
     dispatchKind(["docs/next/guide.md", "examples/button.css"], "1.0.0", "1.0.0", "main"),
   ).toBe("docs");
 
   for (const files of [
+    [".gitattributes", "docs/.vitepress/theme/styles/custom.css", "docs/current/index.md"],
+    ["docs/stable/guide.md", "packages/core/src/parse.ts"],
+    ["docs/current/index.md", "vite.config.ts", "scripts/docs/sync-docs-version.mts"],
+  ]) {
+    expect(dispatchKind(files, "1.0.0", "1.0.0", "main")).toBe("docs");
+  }
+});
+
+test("does not deploy empty changes or changes without documentation inputs", () => {
+  for (const files of [
     [],
     ["scripts/release/script.mts"],
-    ["docs/next/guide.md", "packages/core/src/parse.ts"],
-    ["docs/next/guide.md", "vite.config.ts"],
+    ["packages/core/src/parse.ts"],
+    [".gitattributes", "vite.config.ts"],
   ]) {
     expect(dispatchKind(files, "1.0.0", "1.0.0", "main")).toBe("none");
   }
@@ -101,6 +111,7 @@ test("version changes require release-line publication, never a second docs-only
 test("classifies the committed integration tree rather than uncommitted version metadata", () => {
   const { root, git } = checkout("cssdoc-dispatch-");
   writeFileSync(join(root, "README.md"), "Docs-only fix\n");
+  writeFileSync(join(root, ".gitattributes"), "*.md linguist-generated=false\n");
   git("add", ".");
   git("commit", "-m", "docs: update readme");
   writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.0.0-rc.1" }));

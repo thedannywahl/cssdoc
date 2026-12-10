@@ -98,8 +98,10 @@ function fixture() {
   mkdirSync(dirname(schema), { recursive: true });
   mkdirSync(join(root, "docs/current"));
   mkdirSync(join(root, "docs/next"));
+  mkdirSync(join(root, "docs/stable"));
   writeFileSync(join(root, "docs/current/index.md"), "# Existing current\n");
   writeFileSync(join(root, "docs/next/index.md"), "# Working preview\n");
+  writeFileSync(join(root, "docs/stable/index.md"), "# Stable sources\n");
   writeFileSync(schema, '{"$schema":"http://json-schema.org/draft-07/schema#","type":"object"}\n');
   writeFileSync(
     registry,
@@ -363,7 +365,8 @@ test("captures every exact prerelease schema and promotes a frozen stable snapsh
     "# Existing current\n",
   );
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Frozen current\n");
-  expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
+  expect(readFileSync(join(root, "docs/stable/index.md"), "utf8")).toBe("# Working preview\n");
+  expect(existsSync(join(root, "docs/next"))).toBe(false);
   expect(
     readFileSync(join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json"), "utf8"),
   ).toBe(first);
@@ -374,6 +377,17 @@ test("captures every exact prerelease schema and promotes a frozen stable snapsh
   expect(existsSync(join(root, "docs/releases/1.0.0/playground/dist/playground.js"))).toBe(true);
 
   await syncDocsVersion(root, "1.0.0", undefined, true);
+});
+
+test("starts the next published preview from reusable stable sources after promotion", async () => {
+  const { root, registry } = fixture();
+  await syncDocsVersion(root, "1.0.0");
+  writeFileSync(join(root, "docs/stable/index.md"), "# Updated stable sources\n");
+  await syncDocsVersion(root, "1.1.0-beta.1");
+
+  expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Updated stable sources\n");
+  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Frozen current\n");
+  expect(parseDocsVersions(readFileSync(registry, "utf8")).next).toBe("next");
 });
 
 test("rejects schema replacement and leaves the release registry unchanged", async () => {
@@ -516,15 +530,17 @@ test("failed stable snapshots don't promote docs or leave partial artifacts", as
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
 });
 
-test("stable patches replace current without archiving its line or changing preview sources", async () => {
+test("stable patches use stable sources without archiving their line or inventing a preview", async () => {
   const { root, registry } = fixture();
+  rmSync(join(root, "docs/next"), { recursive: true });
   await syncDocsVersion(root, "0.20.2");
 
   expect(parseDocsVersions(readFileSync(registry, "utf8")).latest).toBe("0.20");
   expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
   expect(existsSync(join(root, "docs/releases/1.0.0"))).toBe(false);
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Frozen current\n");
-  expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
+  expect(readFileSync(join(root, "docs/stable/index.md"), "utf8")).toBe("# Stable sources\n");
+  expect(existsSync(join(root, "docs/next"))).toBe(false);
 });
 
 test("refreshes current docs only on its clean release branch without changing artifacts", async () => {
@@ -553,6 +569,57 @@ test("rejects a docs refresh on the wrong branch or with current edits", async (
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
 });
 
+test("explicit topic refresh uses matching stable sources without changing release metadata", async () => {
+  const { root, registry } = fixture();
+  const before = readFileSync(registry, "utf8");
+  setPackageVersion(root, "0.20.1");
+  vi.mocked(execFileSync).mockReturnValueOnce("docs/fix-guide\n").mockReturnValueOnce("");
+  await refreshCurrentDocs(root, true);
+  const { snapshotDocs } = await import("../../docs/scripts/snapshot-release.mts");
+
+  expect(vi.mocked(snapshotDocs).mock.calls.at(-1)?.[3]).toBe("stable");
+  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Frozen current\n");
+  expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
+  expect(readFileSync(registry, "utf8")).toBe(before);
+  expect(existsSync(join(root, "docs/releases"))).toBe(false);
+});
+
+test.each(["main", "release/1.0", ""])(
+  "topic opt-in does not authorize snapshotting on %j",
+  async (branch) => {
+    const { root } = fixture();
+    vi.mocked(execFileSync).mockReturnValueOnce(branch);
+
+    await expect(refreshCurrentDocs(root, true)).rejects.toThrow("release/0.20");
+    expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+  },
+);
+
+test.each(["0.21.0-beta.1", "0.20.2"])(
+  "rejects a topic snapshot built from a different workspace release %s",
+  async (version) => {
+    const { root } = fixture();
+    setPackageVersion(root, version);
+    vi.mocked(execFileSync).mockReturnValueOnce("docs/fix-guide\n");
+
+    await expect(refreshCurrentDocs(root, true)).rejects.toThrow(
+      "requires workspace version 0.20.1",
+    );
+    expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+  },
+);
+
+test("topic opt-in still refuses to overwrite uncommitted current docs", async () => {
+  const { root } = fixture();
+  setPackageVersion(root, "0.20.1");
+  vi.mocked(execFileSync)
+    .mockReturnValueOnce("docs/fix-guide\n")
+    .mockReturnValueOnce(" M docs/current/index.md\n");
+
+  await expect(refreshCurrentDocs(root, true)).rejects.toThrow("before refreshing");
+  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+});
+
 test("keeps current docs when a docs-only snapshot fails", async () => {
   const { root } = fixture();
   const { snapshotDocs } = await import("../../docs/scripts/snapshot-release.mts");
@@ -576,6 +643,11 @@ test("stable patches retain a newer preview and can resume the stable release", 
   expect(patched.versions[patched.latest].release).toBe("0.20.2");
   expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Frozen current\n");
   expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
+
+  const { snapshotRelease } = await import("../../docs/scripts/snapshot-release.mts");
+
+  expect(vi.mocked(snapshotRelease).mock.calls.at(-1)?.[4]).toBe("stable");
+  expect(readFileSync(join(root, "docs/stable/index.md"), "utf8")).toBe("# Stable sources\n");
   expect(existsSync(join(root, "docs/releases/0.20.2/playground/dist/playground.js"))).toBe(true);
 
   await syncDocsVersion(root, "0.20.2", undefined, true);
@@ -630,6 +702,27 @@ test("a registry write failure restores the previous current tree and removes th
     expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
   } finally {
     vi.mocked(writeFileSync).mockImplementation(original);
+  }
+});
+
+test("a registry rename failure restores both authoring trees along with frozen docs", async () => {
+  const { root, registry } = fixture();
+  const before = readFileSync(registry, "utf8");
+  const rename = vi.mocked(renameSync).getMockImplementation();
+  if (!rename) throw new Error("Missing file renamer");
+  vi.mocked(renameSync).mockImplementation((from, to) => {
+    if (String(to) === registry) throw new Error("registry rename failed");
+    rename(from, to);
+  });
+  try {
+    await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("registry rename failed");
+    expect(readFileSync(registry, "utf8")).toBe(before);
+    expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+    expect(readFileSync(join(root, "docs/stable/index.md"), "utf8")).toBe("# Stable sources\n");
+    expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
+    expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
+  } finally {
+    vi.mocked(renameSync).mockImplementation(rename);
   }
 });
 

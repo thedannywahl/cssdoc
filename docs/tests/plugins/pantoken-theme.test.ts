@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { byTheme } from "@pantoken/tokens";
 import { VITEPRESS_TO_INSTUI } from "@pantoken/vitepress";
@@ -12,6 +13,7 @@ import {
   pruneThemeBundle,
   themeCss,
 } from "../../.vitepress/plugins/pantoken-theme/index.js";
+import { docsAuthoringSource } from "../../.vitepress/versions/authoring-source.ts";
 
 const SVG_DATA = /data:image\/svg\+xml,(?<data>[^"]+)/gu;
 const CUSTOM_PROPERTY_REFERENCE = /var\((?<dependency>[^)]+)\)/gu;
@@ -80,8 +82,12 @@ describe("Pantoken theme expansion", () => {
   });
 
   test("keeps both themes' Pantoken colors for passing and failing fixtures", async () => {
+    const root = fileURLToPath(new URL("../../../", import.meta.url));
     const page = readFileSync(
-      new URL("../../next/reference/specification/patterns.md", import.meta.url),
+      new URL(
+        `../../${docsAuthoringSource(root)}/reference/specification/patterns.md`,
+        import.meta.url,
+      ),
       "utf8",
     );
     const styles = page.split("<style module>")[1].split("</style>")[0];

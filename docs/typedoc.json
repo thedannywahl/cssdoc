@@ -19,8 +19,8 @@
     "../packages/rules/src/docs.ts"
   ],
   "tsconfig": "tsconfig.typedoc.json",
-  "out": "next/api/packages",
-  "docsRoot": "./next",
+  "out": "stable/api/packages",
+  "docsRoot": "./stable",
   "readme": "none",
   "githubPages": false,
   "basePath": "..",

@@ -15,12 +15,13 @@ import { siteHead } from "./config/head.ts";
 import { markdown } from "./config/markdown.ts";
 import { writeGuideRedirects } from "./config/redirects.ts";
 import { currentSitemap, pageMetadata } from "./config/seo.ts";
-import { themeConfig } from "./config/theme.ts";
+import { stableAuthoringTheme, themeConfig } from "./config/theme.ts";
 import { latestDocsDir, versionsConfig } from "./config/versions.ts";
 import { docsBundleBudget } from "./plugins/bundle-budget/index.ts";
 import { splitLocalSearchIndex } from "./plugins/local-search/index.ts";
 import { expandTheme, pruneThemeBundle } from "./plugins/pantoken-theme/index.ts";
 import { checkSiteBudget, oversizedPagesWarning, SITE_LIMIT } from "./plugins/site-budget/index.ts";
+import { docsAuthoringSource } from "./versions/authoring-source.ts";
 import { authoringVersions } from "./versions/authoring.ts";
 import { docsVersionPath } from "./versions/version-registry.ts";
 import { docsVersions } from "./versions/versions-node.ts";
@@ -57,7 +58,7 @@ const config: Omit<VitepressConfigInterface, "themeConfig"> & {
   description,
   cleanUrls: true,
   sitemap: { hostname, transformItems: currentSitemap },
-  srcExclude: ["README.md", "releases/**", ...(docsVersions.next ? [] : ["next/**"])],
+  srcExclude: ["README.md", "releases/**", "stable/**", ...(docsVersions.next ? [] : ["next/**"])],
   vite: {
     css: { postcss: { plugins: [expandTheme()] } },
     build: { cssCodeSplit: false },
@@ -102,14 +103,32 @@ const config: Omit<VitepressConfigInterface, "themeConfig"> & {
  */
 export default function resolveSite({ command }: ConfigEnv): UserConfig<DefaultTheme.Config> {
   // The VitePress alpha CLI passes its options object as command in dev; builds pass "build".
-  const versions = authoringVersions(docsVersions, workspace.version, command !== "build");
+  const development = command !== "build";
+  const root = fileURLToPath(new URL("../../", import.meta.url));
+  const source = docsAuthoringSource(root);
+  const versions = authoringVersions(
+    docsVersions,
+    workspace.version,
+    development,
+    source === "next",
+  );
   const preview = versions.next;
   const localPreview = preview !== undefined && docsVersions.next === undefined;
+  const stableAuthoring = development && preview === undefined;
   const siteConfig = {
     ...config,
-    srcExclude: ["README.md", "releases/**", ...(preview ? [] : ["next/**"])],
+    themeConfig: stableAuthoring ? stableAuthoringTheme() : themeConfig,
+    srcExclude: [
+      "README.md",
+      "releases/**",
+      stableAuthoring ? "current/**" : "stable/**",
+      ...(preview ? [] : ["next/**"]),
+    ],
     versionsConfig: {
       ...versionsConfig,
+      sources: stableAuthoring
+        ? relative(process.cwd(), join(root, "docs/stable"))
+        : versionsConfig.sources,
       versions: localPreview
         ? {
             [preview]: {

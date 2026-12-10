@@ -1,3 +1,7 @@
+---
+aside: false
+---
+
 # Published model format
 
 cssdoc has several independent version numbers. Don't substitute a package version for a schema
@@ -20,8 +24,7 @@ are relative to that index. It isn't itself a provider model.
 
 The loader accepts explicitly supported revisions and validates entries. Regenerate unsupported
 preview, legacy, or unversioned files with the current producer. Stable `1.0.0` is the published
-model contract. Regenerate provider snapshots from RC.2 or earlier before using them with this
-release.
+model contract.
 
 ## Authoring and public views
 
@@ -55,3 +58,12 @@ Alias same-named schema imports when using both configuration and model schemas 
 
 Model validation errors are ArkType 3 `ArkErrors` objects. Read individual errors from `issues`
 and their descriptions from `message`; the former array-like API and `problem` field aren't available.
+
+## JSON Schema
+
+[Download schema](https://cssdoc.dev/schemas/1.0.0/model.schema.json)
+
+The draft-07 JSON Schema below validates published model snapshots from cssdoc 1.0.0, including
+the versioned envelope and its entries.
+
+<<< @/releases/1.0.0/snapshot/model.schema.json{json}

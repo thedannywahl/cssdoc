@@ -24,9 +24,9 @@ change at a time, and restore the example after checking the result.
 | [cssdoc.jsonc](../servers/vscode/examples/cssdoc.jsonc)                                               | Project configuration and annotated settings                                 |
 
 Use the examples themselves for copyable syntax. The
-[authoring guide](../docs/next/guide/write/authoring.md),
-[variants and states guide](../docs/next/guide/write/variants-and-states.md), and
-[examples guide](../docs/next/guide/write/examples-and-remarks.md) own the user-facing explanations.
+[authoring guide](../docs/stable/guide/write/authoring.md),
+[variants and states guide](../docs/stable/guide/write/variants-and-states.md), and
+[examples guide](../docs/stable/guide/write/examples-and-remarks.md) own the user-facing explanations.
 
 ## Exercise language features
 
@@ -42,7 +42,7 @@ Use the examples themselves for copyable syntax. The
   `missing-summary`, `undocumented-surface`, and `empty-prose`. Point a structure selector at an
   undefined member to exercise `structure-unknown-selector`.
 
-The [lint reference](../docs/next/reference/project/lint.md) owns rule behavior; don't duplicate
+The [lint reference](../docs/stable/reference/project/lint.md) owns rule behavior; don't duplicate
 the rule catalog here.
 
 ## Explore configuration
@@ -56,7 +56,7 @@ the matching convention when testing it in isolation. Chained selectors can cont
 one modifier, and property/value splitting changes their presentation rather than their source.
 
 For complete settings and supported hosts, use the
-[configuration reference](../docs/next/reference/project/config.md),
-[embedded CSS reference](../docs/next/reference/project/embedded-css-support.md), and
-[language server reference](../docs/next/reference/project/language-server.md).
+[configuration reference](../docs/stable/reference/project/config.md),
+[embedded CSS reference](../docs/stable/reference/project/embedded-css-support.md), and
+[language server reference](../docs/stable/reference/project/language-server.md).
 Only `/**` blocks are record candidates; plain `TRY` comments don't become documentation records.

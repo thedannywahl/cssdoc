@@ -89,6 +89,7 @@ const config: UserConfig = mergeConfig(
         "docs/current/**",
         "docs/archive/**",
         "docs/next/api/packages/**",
+        "docs/stable/api/packages/**",
         "fixtures/migration/0.19/runtime.js",
         "**/cssdoc.schema.json",
         "packages/core/src/generated/model-schema.ts",
@@ -121,6 +122,7 @@ const config: UserConfig = mergeConfig(
         "docs/current/**",
         "docs/archive/**",
         "docs/next/api/packages/**",
+        "docs/stable/api/packages/**",
         ...WORKTREE_IGNORE,
       ],
       jsPlugins: [
@@ -388,6 +390,10 @@ const config: UserConfig = mergeConfig(
             "vp run build && vp run check && vp run fallow:health:measured && vp run artifacts:npm && vp run check:publish && vp run smoke:consumer:prepacked && vp run docs:build",
         },
         "docs:dev": { cache: false, command: "vp run @cssdoc/docs#docs:dev" },
+        "docs:preview:start": {
+          cache: false,
+          command: "node docs/scripts/authoring-source.mts",
+        },
         "docs:lint": { cache: false, command: "vp run @cssdoc/docs#lint:markdown" },
         "docs:build": { cache: false, command: "vp run @cssdoc/docs#docs:build" },
         "docs:snapshot": {

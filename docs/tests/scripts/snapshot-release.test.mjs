@@ -59,6 +59,24 @@ function assertFrozenExampleLinks(target) {
   }
 }
 
+function assertFrozenNavigation(read) {
+  const sidebar = JSON.parse(read("docs/snapshot/sidebar.json"));
+  const links = (items) =>
+    items.flatMap((item) => [...(item.link ? [item.link] : []), ...links(item.items ?? [])]);
+  const all = Object.values(sidebar).flatMap((items) => links(items));
+
+  expect(all.filter((link) => link.startsWith("/next/"))).toEqual([]);
+  expect(all).toContain("/api/packages/@cssdoc/core/");
+  expect(all).toContain("/api/packages/@cssdoc/regex/");
+  expect(all.filter((link) => link.includes("packages/packages/"))).toEqual([]);
+  expect(JSON.parse(read("docs/snapshot/nav.json"))).toEqual([
+    { text: "Guides", link: "/guide/" },
+    { text: "API", link: "/api/" },
+    { text: "Reference", link: "/reference/" },
+    { text: "Playground", link: "/playground" },
+  ]);
+}
+
 test("snapshot link check rejects links to example directories", () => {
   const target = mkdtempSync(join(tmpdir(), "cssdoc-snapshot-links-"));
   try {
@@ -81,12 +99,24 @@ test("builds a self-contained release playground and freezes API, reference data
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const target = mkdtempSync(join(tmpdir(), "cssdoc-snapshot-"));
   try {
-    await snapshotRelease(root, target, { key: "1.0", version: "1.0.3" }, join(target, "docs"));
+    await snapshotRelease(
+      root,
+      target,
+      { key: "1.0", version: "1.0.3" },
+      join(target, "docs"),
+      "stable",
+    );
     assertFrozenExampleLinks(target);
     const read = (file) => readFileSync(join(target, file), "utf8");
 
     expect(read("docs/playground.md")).toContain('<CssdocPlayground version="1.0" />');
     expect(read("docs/reference/specification/grammar.md")).not.toContain("<<<");
+    expect(read("docs/reference/specification/model-format.md")).toContain(
+      readFileSync(join(root, "docs/releases/1.0.0/snapshot/model.schema.json"), "utf8").trimEnd(),
+    );
+    expect(read("docs/reference/specification/config-format.md")).toContain(
+      readFileSync(join(root, "docs/releases/1.0.0/snapshot/cssdoc.schema.json"), "utf8").trimEnd(),
+    );
 
     const example = readFileSync(join(root, "examples/button/button.css"), "utf8")
       .split("/* #region component */\n")[1]
@@ -134,21 +164,8 @@ test("builds a self-contained release playground and freezes API, reference data
     expect(existsSync(join(target, "examples"))).toBe(false);
     expect(existsSync(join(target, "docs/api/packages/typedoc-sidebar.json"))).toBe(true);
 
-    const sidebar = JSON.parse(read("docs/snapshot/sidebar.json"));
-    const links = (items) =>
-      items.flatMap((item) => [...(item.link ? [item.link] : []), ...links(item.items ?? [])]);
-    const all = Object.values(sidebar).flatMap((items) => links(items));
+    assertFrozenNavigation(read);
 
-    expect(all.filter((link) => link.startsWith("/next/"))).toEqual([]);
-    expect(all).toContain("/api/packages/@cssdoc/core/");
-    expect(all).toContain("/api/packages/@cssdoc/regex/");
-    expect(all.filter((link) => link.includes("packages/packages/"))).toEqual([]);
-    expect(JSON.parse(read("docs/snapshot/nav.json"))).toEqual([
-      { text: "Guides", link: "/guide/" },
-      { text: "API", link: "/api/" },
-      { text: "Reference", link: "/reference/" },
-      { text: "Playground", link: "/playground" },
-    ]);
     expect(read("playground/dist/playground.js")).toContain('import "./playground.css";');
     expect(read("playground/dist/playground.css")).toContain(".code-editor");
 

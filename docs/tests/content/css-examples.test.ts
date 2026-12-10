@@ -11,9 +11,11 @@ import { parse } from "postcss";
 import { expect, test } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
 
+import { docsAuthoringSource } from "../../.vitepress/versions/authoring-source.ts";
 import { freezeSnippets } from "../../scripts/freeze-snippets.mts";
 
-const root = fileURLToPath(new URL("../../next/", import.meta.url));
+const repo = fileURLToPath(new URL("../../../", import.meta.url));
+const root = join(repo, "docs", docsAuthoringSource(repo));
 const authorRules = new Set<string>(AUTHOR_RULE_NAMES);
 const markdown = new MarkdownExit();
 const snippets = createMarkdownRenderer(fileURLToPath(new URL("../../", import.meta.url)));
