@@ -1,4 +1,4 @@
-import type { AtRule, Node } from "postcss";
+import type { AtRule, Node, Rule } from "postcss";
 
 import type { CssInterpolationRange } from "./model.ts";
 
@@ -56,6 +56,18 @@ export function hasDynamicAtRulePrelude(
     params.length +
     (node.raws.between ?? "").length;
   return overlapsDynamicRange(start, end, ranges);
+}
+
+/** Whether a rule's selector overlaps a dynamic host interpolation. */
+export function hasDynamicRuleSelector(
+  node: Rule,
+  ranges: readonly CssInterpolationRange[] | undefined,
+): boolean {
+  if (!ranges?.length) return false;
+  const start = node.source?.start?.offset;
+  if (start === undefined) return missingSourceOffsets(ranges);
+  const selector = node.raws.selector?.raw ?? node.selector;
+  return overlapsDynamicRange(start, start + selector.length, ranges);
 }
 
 /** Checks a source interval against the sorted dynamic ranges. */

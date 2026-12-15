@@ -516,6 +516,22 @@ test("dynamic property registration names do not become fabricated properties", 
   );
 });
 
+test("dynamic selector names are not used to infer a record's base class", () => {
+  const source =
+    "/** @component card */\nconst style = css`" +
+    ".card--${size} { color: red; } .other { color: ${color}; }`;";
+
+  expect(parseCssDocsFromSource(source, { host: "js" })[0].className).toBe(".other");
+
+  const noStaticBase = "/** @component card */\nconst style = css`.card--${size} {}`;";
+
+  expect(parseCssDocsFromSource(noStaticBase, { host: "js" })[0].className).toBe(".card");
+
+  const staticBase = "/** @component card */\nconst style = css`.card { color: ${color}; }`;";
+
+  expect(parseCssDocsFromSource(staticBase, { host: "js" })[0].className).toBe(".card");
+});
+
 test("interpolations inside CSS functions and strings stay masked as values", () => {
   const source = 'const style = css`.card { color: fn(; ${value}); content: ";${text}"; }`;';
   const projection = projectCss(source, { host: "js" });

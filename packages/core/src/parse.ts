@@ -30,7 +30,11 @@ import {
 } from "./grammar.ts";
 import { recordNameOfBlocks } from "./grammar/record.ts";
 import { resolveDocumentationInheritance } from "./inheritance.ts";
-import { hasDynamicAtRulePrelude, validateInterpolationRanges } from "./interpolation.ts";
+import {
+  hasDynamicAtRulePrelude,
+  hasDynamicRuleSelector,
+  validateInterpolationRanges,
+} from "./interpolation.ts";
 import type {
   CssDocEntry,
   CssElementConstraints,
@@ -189,7 +193,7 @@ function buildEntry(
   source?: CssSource,
   interpolations?: ParseOptions["interpolations"],
 ): { entry: CssDocEntry; partNames: readonly string[] } {
-  const className = inferEntryClass(name, doc, nodes);
+  const className = inferEntryClass(name, doc, nodes, interpolations);
   const acc = createCollected(className);
   const baseNoDot = className.replace(LEADING_DOT, "");
   const prefixNoDot = className.endsWith(name)
@@ -579,10 +583,15 @@ function assembleEntry(
 }
 
 /** Infers a record's base class from its name and top-level rules. */
-function inferEntryClass(name: string, doc: ParsedDoc, nodes: ChildNode[]): string {
+function inferEntryClass(
+  name: string,
+  doc: ParsedDoc,
+  nodes: ChildNode[],
+  interpolations?: ParseOptions["interpolations"],
+): string {
   let className = doc.className ?? "";
   if (!className) {
-    const bare = bareSelectors(nodes);
+    const bare = bareSelectors(nodes, interpolations);
     const nameEsc = RegExp.escape(name);
     const endsWithName: RegExp = new RegExp(`(?:^|${DASH.source})${nameEsc}$`, "u");
     // A masked `${p}` prefix abuts the name with no `-` (`.aaaabadge`), so the boundary match above
@@ -602,13 +611,17 @@ function inferEntryClass(name: string, doc: ParsedDoc, nodes: ChildNode[]): stri
 }
 
 /** Finds bare style rules, including those nested in at-rules. */
-function bareSelectors(nodes: readonly ChildNode[]): string[] {
+function bareSelectors(
+  nodes: readonly ChildNode[],
+  interpolations?: ParseOptions["interpolations"],
+): string[] {
   return nodes.flatMap((node) => {
     if (node.type === "rule") {
+      if (hasDynamicRuleSelector(node, interpolations)) return [];
       const selector = node.selector.trim();
       return SINGLE_CLASS.test(selector) ? [selector] : [];
     }
-    return node.type === "atrule" && node.nodes ? bareSelectors(node.nodes) : [];
+    return node.type === "atrule" && node.nodes ? bareSelectors(node.nodes, interpolations) : [];
   });
 }
 
