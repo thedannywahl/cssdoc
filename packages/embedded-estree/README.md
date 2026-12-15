@@ -9,6 +9,9 @@ the `resolveInterpolations` option when parsing embedded source.
 
 The resolver recognizes lexical string literals and interpolation-free template literals.
 It leaves bindings dynamic when it finds a possible write, shadowing declaration, or dynamic scope.
+`findEstreeTemplateSymbols` reports named, scanner-recognized `styled` and `css` template bindings,
+their source ranges, and whether the module exports them. These syntactic facts don't link records
+or evaluate JavaScript.
 
 For callers that don't already have an AST, the optional `@cssdoc/embedded-estree/babel` and
 `@cssdoc/embedded-estree/oxc` subpaths parse the host source when the resolver runs. Install the

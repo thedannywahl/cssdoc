@@ -8,10 +8,16 @@ import type { InterpolationResolver } from "@cssdoc/embedded";
 
 import { recordBindingEvidence, type BindingEvidence } from "./binding-evidence.ts";
 import { nodeRange, walkEstree, type EstreeNode, type EstreeProgram } from "./estree.ts";
-import { templateInterpolations, type InterpolationUse } from "./interpolations.ts";
+import {
+  javascriptRegionKeys,
+  templateInterpolations,
+  type InterpolationUse,
+} from "./interpolations.ts";
 import { literalBindings } from "./literal-bindings.ts";
 
 export type { EstreeProgram } from "./estree.ts";
+export { findEstreeTemplateSymbols } from "./template-symbols.ts";
+export type { EstreeTemplateSymbol } from "./template-symbols.ts";
 
 /** Indexes direct identifier interpolations by binding name. */
 function collectUses(
@@ -75,11 +81,7 @@ export function createEstreeInterpolationResolver(program: EstreeProgram): Inter
       dynamicScope: false,
     };
     const uses = new Map<string, InterpolationUse[]>();
-    const regions = new Set(
-      projection.regions
-        ?.filter(({ host }) => host === "js")
-        .map(({ start, end }) => `${start}:${end}`),
-    );
+    const regions = javascriptRegionKeys(projection);
     walkEstree(program, (node) => {
       recordBindingEvidence(evidence, node);
       collectUses(uses, templateInterpolations(node, projection, regions));

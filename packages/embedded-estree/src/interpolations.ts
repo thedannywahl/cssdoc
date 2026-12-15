@@ -2,6 +2,15 @@ import type { CssProjection } from "@cssdoc/embedded";
 
 import { isEstreeNode, nodeRange, type EstreeNode } from "./estree.ts";
 
+/** Indexes scanner-recognized JavaScript CSS content ranges. */
+export function javascriptRegionKeys(projection: CssProjection): Set<string> {
+  return new Set(
+    projection.regions
+      ?.filter(({ host }) => host === "js")
+      .map(({ start, end }) => `${start}:${end}`),
+  );
+}
+
 /** A scanner-owned interpolation and its direct expression. */
 export interface InterpolationUse {
   expression: EstreeNode;
