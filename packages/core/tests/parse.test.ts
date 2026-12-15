@@ -640,6 +640,22 @@ test("the default convention is BEM (suffix --), and parts never overlap modifie
   expect(card.parts.map((p) => p.name)).toEqual(["title"]);
 });
 
+test("scoped parts come from classes in the final selector compound, not attribute values", () => {
+  const [card] = parseCssDocs(
+    `/** @component card */\n.card {}\n` +
+      `@scope (.card) {\n` +
+      `  :scope .ancestor > [data-label=".not-a-part"].la\\62 el {}\n` +
+      `  :scope > .face:not(.excluded) {}\n` +
+      `  :scope > .item\\.label {}\n` +
+      `}`,
+  );
+
+  expect(card.parts.map((part) => part.name).sort()).toEqual(["face", "item.label", "label"]);
+  expect(card.parts.find((part) => part.name === "item.label")?.selector).toBe(
+    String.raw`.item\.label`,
+  );
+});
+
 test("bare/OOCSS convention: any chained class is a modifier, distinct from descendant parts", () => {
   const card = parseCssDocs(CONVENTION_FIXTURE, { modifierConvention: "bare" }).find(
     (e) => e.name === "card",

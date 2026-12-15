@@ -158,8 +158,8 @@ export interface CssPart extends CssDescribedSurface {
   /** The part's derived name without leading punctuation, e.g. `item` or `data-layout`. */
   name: string;
   /**
-   * The original CSS selector when the part isn't a plain class, e.g. `[data-layout="x"]`, `#foo`,
-   * `:host`. Absent for class parts (the selector is `.${name}`).
+   * The CSS selector when the part isn't a plain class or its class name needs escaping, e.g.
+   * `[data-layout="x"]`, `#foo`, `:host`, or `.item\\.label`. Otherwise the selector is `.${name}`.
    */
   selector?: string;
   /** Prose from a `@part` doc tag, when authored. */

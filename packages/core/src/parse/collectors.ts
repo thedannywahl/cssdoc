@@ -1,10 +1,8 @@
 import {
-  CSSDOC_BASE_CLASS_REFERENCE,
   CSSDOC_ATTRIBUTE_SELECTOR,
   CSSDOC_ATTRIBUTE_STATE_SELECTOR,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
   CSSDOC_CUSTOM_STATE_SELECTOR,
-  CSSDOC_FINAL_COMPOUND,
   CSSDOC_SCANNED_PSEUDO_SELECTOR,
   CSSDOC_SHADOW_PART_SELECTOR,
   WHITESPACE_RUN,
@@ -14,6 +12,7 @@ import {
   PAREN_OPEN_CHAR,
   type NamedRegExp,
 } from "@cssdoc/regex";
+import { ident } from "css-tree";
 import type { ChildNode, Comment } from "postcss";
 
 import type { InlineCommentMode } from "../configuration.ts";
@@ -34,6 +33,7 @@ import type {
   CssState,
 } from "../model.ts";
 import type { ModifierMatcher } from "../modifier.ts";
+import { selectorPartClassNames } from "../part-identity.ts";
 import { parseCssDocPropertyName } from "../property-name.ts";
 import {
   ampStaysAtScope,
@@ -69,8 +69,6 @@ const TODO_PREFIX: RegExp = /^@todo\b[:\s]*/u;
 const CSSDOC_DIRECTIVE: RegExp = /^\s*cssdoc-/u;
 /** Parses a true value in a CSS property descriptor. */
 const TRUE: RegExp = /^true$/iu;
-/** Reuses the shared final-compound selector pattern. */
-const FINAL_COMPOUND: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
 /** Removes complete attribute selectors before matching chained state classes. */
 const ATTRIBUTE_SELECTOR = new RegExp(CSSDOC_ATTRIBUTE_SELECTOR, "gu");
 /* oxlint-enable typescript/no-unsafe-type-assertion */
@@ -534,12 +532,6 @@ function collectSelectorElements(
   }
 }
 
-/** Return the final compound selector, leaving ancestor compounds as scope only. */
-function finalCompoundSelector(selector: string): string {
-  const match = FINAL_COMPOUND.exec(selector);
-  return match ? requiredCapture(match.groups.selector) : selector;
-}
-
 /** Add a scoped class as a part only when it isn't a modifier, base, or configured prefix. */
 function recordScopedPart(
   name: string,
@@ -550,7 +542,14 @@ function recordScopedPart(
 ): void {
   if (modNames.has(name) || name === context.baseNoDot) return;
   if (context.prefixNoDot && name.startsWith(context.prefixNoDot)) return;
-  if (!acc.parts.has(name)) acc.parts.set(name, { name, description });
+  if (!acc.parts.has(name)) {
+    const encoded = ident.encode(name);
+    acc.parts.set(name, {
+      name,
+      description,
+      ...(encoded === name ? {} : { selector: `.${encoded}` }),
+    });
+  }
 }
 
 /** Collect class parts from only the final compound of a scoped selector. */
@@ -561,16 +560,8 @@ function collectScopedParts(
   context: CollectionContext,
   description?: string,
 ): void {
-  // Ancestor compounds provide scope, not parts.
-  const finalBare = finalCompoundSelector(selector);
-  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
-  const CLASS_REF = new RegExp(
-    CSSDOC_BASE_CLASS_REFERENCE,
-    "gu",
-  ) as typeof CSSDOC_BASE_CLASS_REFERENCE;
-  /* oxlint-enable typescript/no-unsafe-type-assertion */
-  for (let match = CLASS_REF.exec(finalBare); match; match = CLASS_REF.exec(finalBare)) {
-    recordScopedPart(requiredCapture(match.groups.name), modNames, acc, context, description);
+  for (const name of selectorPartClassNames(selector)) {
+    recordScopedPart(name, modNames, acc, context, description);
   }
 }
 
@@ -616,7 +607,7 @@ function collectSelector(
       acc.states.set(state.name, { name: state.name, kind: "class" });
     }
   }
-  if (context.inScope) collectScopedParts(bare, modNames, acc, context, pending.description);
+  if (context.inScope) collectScopedParts(selector, modNames, acc, context, pending.description);
 }
 
 /** Processes a CSS rule and traverses its children with updated scope. */
