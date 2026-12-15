@@ -1,3 +1,4 @@
+import type { CssInterpolationRange } from "@cssdoc/core";
 import { dialectForFilename, resolveParser, type CssParse } from "@cssdoc/dialects";
 import { createIndex, type CssDocIndex } from "@cssdoc/index";
 import { definitionForClass, definitionForCustomProperty } from "@cssdoc/providers";
@@ -38,6 +39,7 @@ export function authoringDefinition(
   path: string | undefined,
   parse: CssParse | undefined,
   scopeForPath: (path?: string) => ConfigScope,
+  interpolations?: readonly CssInterpolationRange[],
 ): LspLocation | undefined {
   let index: CssDocIndex;
   try {
@@ -45,6 +47,7 @@ export function authoringDefinition(
       file: path,
       configuration: scopeForPath(path).configuration,
       parse: parse ?? resolveParser(dialectForFilename(path)),
+      interpolations,
     });
   } catch {
     return undefined;

@@ -20,6 +20,18 @@ export function safeCreateIndex(
   }
 }
 
+/** Returns no authoring index when an incomplete document can't be parsed. */
+export function tryCreateAuthoringIndex(
+  text: string,
+  options: Parameters<typeof createIndex>[1],
+): CssDocIndex | undefined {
+  try {
+    return createIndex(text, options);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Cache embedded source indexes only for explicitly open documents.
  *
  * A text-only change outside CSS may reuse the index if the projection and dialect parser key

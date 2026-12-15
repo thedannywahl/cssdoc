@@ -51,7 +51,11 @@ import {
   hostForLanguageId,
   stylesheetDialect,
 } from "./service/embedded-authoring.ts";
-import { EmbeddedIndexCache, safeCreateIndex } from "./service/embedded-index.ts";
+import {
+  EmbeddedIndexCache,
+  safeCreateIndex,
+  tryCreateAuthoringIndex,
+} from "./service/embedded-index.ts";
 import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service/hover.ts";
 import { propertyInlayHints } from "./service/inlay.ts";
 import { offsetAt, positionMapper } from "./service/position.ts";
@@ -429,6 +433,7 @@ export class CssDocLanguageService {
         project,
         siblings,
         exampleFilter,
+        embedded.interpolations,
       );
       if (h) return h;
     }
@@ -515,19 +520,16 @@ export class CssDocLanguageService {
     project?: CssDocIndex,
     siblings?: CssDocIndex,
     exampleFilter?: ExampleFilter | null,
+    interpolations?: readonly CssInterpolationRange[],
   ): LspHover | undefined {
-    let index: CssDocIndex;
-    try {
-      const scope = this.scopeForPath(path);
-      index = createIndex(text, {
-        configuration: scope.configuration,
-        modifierConvention:
-          scope.configuration?.modifierConvention ?? scope.index.matcher.convention,
-        parse: parse ?? resolveParser(dialectForFilename(path)),
-      });
-    } catch {
-      return undefined;
-    }
+    const scope = this.scopeForPath(path);
+    const index = tryCreateAuthoringIndex(text, {
+      configuration: scope.configuration,
+      modifierConvention: scope.configuration?.modifierConvention ?? scope.index.matcher.convention,
+      parse: parse ?? resolveParser(dialectForFilename(path)),
+      interpolations,
+    });
+    if (!index) return undefined;
     // Restore any `${…}` the projection masked (a no-op for a real stylesheet, where source === text).
     const card = (contents: string): LspHover => ({
       contents: unmaskContent(contents, text, source),
@@ -547,8 +549,6 @@ export class CssDocLanguageService {
       return h ? card(h.contents) : undefined;
     };
 
-    // A custom property (`var(--…)` or a `--x:` declaration): the card resolves the value chain against
-    // the project index, so `var(--a)` → `--a: var(--b)` → … reads through to a literal.
     const prop = propertyAt(text, offset);
     if (prop) {
       const h = hoverForCustomProperty(
@@ -643,8 +643,13 @@ export class CssDocLanguageService {
     }
     const embedded = embeddedAuthoring(text, path, languageId);
     if (embedded) {
-      const d = authoringDefinition(embedded.text, offset, path, embedded.parse, (file) =>
-        this.scopeForPath(file),
+      const d = authoringDefinition(
+        embedded.text,
+        offset,
+        path,
+        embedded.parse,
+        (file) => this.scopeForPath(file),
+        embedded.interpolations,
       );
       if (d) return d;
     }
@@ -701,10 +706,6 @@ export class CssDocLanguageService {
         ),
       );
     }
-    // Consumer usage: check against every scope's index — the workspace scopes plus the document's own
-    // embedded components (see `scopesFor`) — deduping identical diagnostics from any overlap. Use
-    // `siblingIndex` (providers merged in) so a `@global` modifier documented on a provider's record
-    // (e.g. a spacing utility) resolves against a component from this scope's own files.
     const seen = new Set<string>();
     for (const scope of this.scopesFor(text, path, languageId)) {
       out.push(...usageDiagnostics(text, scope, seen, severitiesForPath(scope, path)));

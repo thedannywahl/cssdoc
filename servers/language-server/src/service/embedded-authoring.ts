@@ -1,7 +1,8 @@
+import type { CssInterpolationRange } from "@cssdoc/core";
 import { dialectForFilename, type CssDialect, type CssParse } from "@cssdoc/dialects";
 import {
   detectEmbeddedHost,
-  projectCss,
+  projectCssWithInterpolations,
   projectionParser,
   recoverCssDocsFromSource,
   type EmbeddedRecoveryResult,
@@ -75,9 +76,13 @@ export function embeddedAuthoring(
   text: string,
   path?: string,
   languageId?: string,
-): { text: string; parse: CssParse } | undefined {
+): { text: string; parse: CssParse; interpolations: readonly CssInterpolationRange[] } | undefined {
   const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
   if (!host) return undefined;
-  const projection = projectCss(text, { host });
-  return { text: projection, parse: embeddedAuthoringParser(text, host, projection) };
+  const projection = projectCssWithInterpolations(text, { host });
+  return {
+    text: projection.css,
+    parse: embeddedAuthoringParser(text, host, projection.css),
+    interpolations: projection.interpolations,
+  };
 }

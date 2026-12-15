@@ -145,4 +145,5 @@ imported values. Dynamic declaration values don't supply inferred custom-propert
 validated CSS values. `cssValueSites` reports custom-property assignments with unresolved values in
 `dynamicAssignments` and all declarations with known property names and unresolved values in
 `dynamicDeclarations`, without exposing masked values. Interpolations without a stable class prefix
-don't produce a class family.
+don't produce a class family, so hover and definition can't resolve those selectors without
+additional host evidence.
