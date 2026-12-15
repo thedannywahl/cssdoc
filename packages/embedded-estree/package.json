@@ -24,6 +24,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
+    "./babel": "./dist/babel.mjs",
+    "./oxc": "./dist/oxc.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -37,12 +39,25 @@
     "@cssdoc/embedded": "workspace:*"
   },
   "devDependencies": {
+    "@babel/parser": "catalog:root",
     "@types/node": "catalog:",
     "oxc-parser": "catalog:root",
     "publint": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "@babel/parser": "^7.29.17",
+    "oxc-parser": "^0.161.0"
+  },
+  "peerDependenciesMeta": {
+    "@babel/parser": {
+      "optional": true
+    },
+    "oxc-parser": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=26.0.0"

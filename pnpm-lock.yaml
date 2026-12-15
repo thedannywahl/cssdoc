@@ -419,6 +419,9 @@ catalogs:
     '@arethetypeswrong/cli':
       specifier: ^0.18.5
       version: 0.18.5
+    '@babel/parser':
+      specifier: ^7.29.17
+      version: 7.29.18
     '@changesets/apply-release-plan':
       specifier: ^8.2.0
       version: 8.2.0
@@ -1350,6 +1353,9 @@ importers:
         specifier: workspace:*
         version: link:../embedded
     devDependencies:
+      '@babel/parser':
+        specifier: catalog:root
+        version: 7.29.18
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11

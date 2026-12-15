@@ -84,6 +84,7 @@ catalog:
 catalogs:
   root:
     "@arethetypeswrong/cli": ^0.18.5
+    "@babel/parser": ^7.29.17
     "@changesets/cli": ^3.1.0
     "@changesets/apply-release-plan": ^8.2.0
     "@changesets/changelog-github": ^2.0.1

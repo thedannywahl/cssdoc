@@ -63,7 +63,9 @@ conflicting literal values are rejected. The callback runs synchronously and its
 Source-based Markdown, HTML, JSON, LLM digest, and TypeDoc emitters also accept this option for
 embedded sources. Supply it when parsing source, not alongside parsed entries, a project, or an index.
 The optional `@cssdoc/embedded-estree` package provides a conservative resolver for direct uses of
-lexical string bindings; callers supply the ESTree program and its parser.
+lexical string bindings; callers supply the ESTree program and its parser. Its optional `/babel`
+and `/oxc` entry points provide parser adapters for callers without an existing AST. Install the
+corresponding parser peer and provide the host filename; parser errors propagate to the caller.
 When a host contains CSS, SCSS, and Less regions together, cssdoc parses each region with its
 declared dialect while preserving source locations.
 
