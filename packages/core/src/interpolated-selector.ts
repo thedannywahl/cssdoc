@@ -5,6 +5,7 @@ import { list, type Rule } from "postcss";
 import { firstDynamicOffset, hasDynamicRuleSelector } from "./interpolation.ts";
 import type { CssInterpolationRange } from "./model.ts";
 import type { ModifierHit, ModifierMatcher } from "./modifier.ts";
+import { selectorElements, selectorPartClassNames } from "./part-identity.ts";
 import { selectorBranches } from "./selector-classes.ts";
 import { selectorModifiers } from "./selector-modifiers.ts";
 
@@ -49,6 +50,40 @@ export function dynamicModifierFamilies(
   );
 }
 
+/** Finds class-based part families without treating element modifiers as parts. */
+export function dynamicPartFamilies(
+  node: Rule,
+  ranges: readonly CssInterpolationRange[] | undefined,
+  base: string,
+  matcher: ModifierMatcher,
+  inScope: boolean,
+  prefix: string,
+): string[] {
+  const analysis = interpolatedSelector(node, ranges);
+  if (!analysis?.replacements) return [];
+  const { selector, replacements } = analysis;
+  return replacements.flatMap((target) => {
+    const projection = projectCandidate(selector, replacements, target);
+    if (!projection || !target.classPrefix) return [];
+    const { candidate, projected } = projection;
+    const elements = selectorElements(projected, base, matcher);
+    const element = elements.some((part) => part.name === candidate);
+    const scoped =
+      inScope &&
+      candidate !== base &&
+      (!prefix || !candidate.startsWith(prefix)) &&
+      !elements.some((part) => part.modifiers.some((mod) => mod.name === candidate)) &&
+      list
+        .comma(projected)
+        .some(
+          (branch) =>
+            selectorPartClassNames(branch).includes(candidate) &&
+            !selectorModifiers(branch, base, matcher, true).some((mod) => mod.name === candidate),
+        );
+    return element || scoped ? [`${target.classPrefix}*`] : [];
+  });
+}
+
 /** Parses the selector only when it contains a dynamic interpolation. */
 function interpolatedSelector(
   node: Rule,
@@ -88,15 +123,9 @@ function modifierFamilyForNode(
   globalUtility: boolean,
 ): ModifierHit[] {
   const prefix = target.classPrefix;
-  if (!prefix || prefix.includes("*")) return [];
-  let candidate = `${prefix}cssdocinterpolation`;
-  while (selector.includes(ident.encode(candidate))) candidate += "x";
-  const projected = replaceSelectorNodes(
-    selector,
-    replacements.map((item) =>
-      item === target ? { ...item, text: `.${ident.encode(candidate)}` } : item,
-    ),
-  );
+  const projection = projectCandidate(selector, replacements, target);
+  if (!prefix || !projection) return [];
+  const { candidate, projected } = projection;
   const hits = [
     ...selectorModifiers(projected, base, matcher, allowScope),
     ...(globalUtility
@@ -106,6 +135,25 @@ function modifierFamilyForNode(
   if (!hits.some((hit) => hit.name === candidate)) return [];
   const name = `${prefix}*`;
   return [{ name, ...matcher.analyze(name), pattern: true }];
+}
+
+/** Replaces one dynamic class with a unique, valid test identity. */
+function projectCandidate(
+  selector: string,
+  replacements: readonly SelectorReplacement[],
+  target: SelectorReplacement,
+): { candidate: string; projected: string } | undefined {
+  const prefix = target.classPrefix;
+  if (!prefix || prefix.includes("*")) return undefined;
+  let candidate = `${prefix}cssdocinterpolation`;
+  while (selector.includes(ident.encode(candidate))) candidate += "x";
+  const projected = replaceSelectorNodes(
+    selector,
+    replacements.map((item) =>
+      item === target ? { ...item, text: `.${ident.encode(candidate)}` } : item,
+    ),
+  );
+  return { candidate, projected };
 }
 
 /** Finds the top-level selector nodes whose source overlaps dynamic text. */

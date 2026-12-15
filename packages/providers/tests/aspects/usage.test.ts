@@ -31,3 +31,17 @@ test("checks element, state, and part usages against a documented component", ()
     partUsage({ base: "missing", tokens: ["missing__part"], token: "missing__part" }, index),
   ).toEqual([]);
 });
+
+test("accepts concrete part usages covered by dynamic families", () => {
+  const css = "/** @component card */ .card {} .card__item-aaaa {}";
+  const start = css.indexOf("aaaa");
+  const index = createIndex(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+  const usage = { base: "card", token: "card__item-small", tokens: ["card__item-small"] };
+
+  expect(partUsage(usage, index)).toEqual([]);
+  expect(partUsage({ ...usage, token: "card__other" }, index)).toMatchObject([
+    { rule: "unknown-part" },
+  ]);
+});

@@ -67,6 +67,7 @@ export function checkPartUsage(usage: ClassUsage, index: CssDocIndex): Diagnosti
   const known = entry.parts.some(
     (p) =>
       (p.selector ? splitPartArg(p.selector).name : p.name) === name ||
+      (p.pattern && index.matcher.matchesModifier(p.name, name)) ||
       p.modifiers?.some((m) => m.name === name),
   );
   if (known) return [];

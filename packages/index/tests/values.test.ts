@@ -114,11 +114,12 @@ test("dynamic selector nodes do not produce indexed member spans", () => {
   const keys = [...index.records[0].memberSpans.keys()];
 
   expect(index.entries[0].modifiers.map(({ name }) => name)).toEqual(["card--*", "card--large"]);
-  expect(index.entries[0].parts.map(({ name }) => name)).toEqual(["card__panel"]);
+  expect(index.entries[0].parts.map(({ name }) => name)).toEqual(["card__*", "card__panel"]);
   expect(index.entries[0].states.map(({ name }) => name)).toEqual(["disabled"]);
   expect(keys).toContain("modifier:card--large");
   expect(keys).toContain("modifier:card--*");
   expect(keys).toContain("part:card__panel");
+  expect(keys).toContain("part:card__*");
   expect(keys.some((key) => ["aaaa", "bbbb", "cccc"].some((value) => key.includes(value)))).toBe(
     false,
   );

@@ -3,6 +3,7 @@ import {
   CssDocConfiguration,
   containsStyleRule,
   dynamicModifierFamilies,
+  dynamicPartFamilies,
   hasDynamicAtRulePrelude,
   hasDynamicInterpolation,
   docCommentPreludeRange,
@@ -343,6 +344,19 @@ function scanRule(
   const selectors = list.comma(selectorText);
   scanSelector(node, selectorText, selectors, build, base, matcher, ampBase);
   scanDynamicModifierSpans(node, build, base, matcher, ampBase, inStyleRule, inScope);
+  const prefix = base.endsWith(build.entry.name)
+    ? base.slice(1, base.length - build.entry.name.length)
+    : "";
+  for (const name of dynamicPartFamilies(
+    node,
+    build.interpolations,
+    stripDot(base),
+    matcher,
+    inScope,
+    prefix,
+  )) {
+    setMemberSpan(build, memberKey("part", name), node);
+  }
   if (!inStyleRule && !inScope) scanStandaloneModifiers(node, selectors, build, matcher);
   scanDeclarations(node, build);
   if (node.nodes === undefined) return;

@@ -573,7 +573,7 @@ test("dynamic selector nodes do not invent concrete facts beside static selector
     "card--small",
   ]);
   expect(card.modifiers.find(({ name }) => name === "card--*")?.pattern).toBe(true);
-  expect(card.parts.map(({ name }) => name)).toEqual(["card__panel"]);
+  expect(card.parts).toMatchObject([{ name: "card__*", pattern: true }, { name: "card__panel" }]);
   expect(card.states.map(({ name }) => name)).toEqual(["disabled"]);
 });
 
@@ -590,6 +590,26 @@ test("dynamic chained modifiers keep only proven class prefixes", () => {
   const [card] = parseCssDocsFromSource(source, { host: "js", modifierConvention: "rscss" });
 
   expect(card.modifiers).toMatchObject([{ name: "-size-*", prop: "size", pattern: true }]);
+});
+
+test("dynamic part families use stable prefixes and exclude element modifiers", () => {
+  const source = [
+    "/** @component card */",
+    "const style = css`",
+    ".card {}",
+    ".card__${part} {}",
+    ".card__panel--${variant} {}",
+    ".card__\\31${unstable} {}",
+    "@scope (.card) { .item-${item}, .static {} }",
+    "`;",
+  ].join("\n");
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.parts.map(({ name, pattern }) => ({ name, pattern }))).toEqual([
+    { name: "card__*", pattern: true },
+    { name: "item-*", pattern: true },
+    { name: "static", pattern: undefined },
+  ]);
 });
 
 test("dynamic standalone utility modifiers retain comma-separated branches", () => {

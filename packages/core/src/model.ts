@@ -157,6 +157,8 @@ export interface CssModifier extends CssDescribedSurface {
 export interface CssPart extends CssDescribedSurface {
   /** The part's derived name without leading punctuation, e.g. `item` or `data-layout`. */
   name: string;
+  /** Set when the name represents a wildcard family derived from a dynamic class. */
+  pattern?: boolean;
   /**
    * The CSS selector when the part isn't a plain class or its class name needs escaping, e.g.
    * `[data-layout="x"]`, `#foo`, `:host`, or `.item\\.label`. Otherwise the selector is `.${name}`.

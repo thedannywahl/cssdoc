@@ -80,7 +80,13 @@ const model = scope(
       "deprecated?": "ModifierDeprecation",
       "alias?": "ModifierLink",
     },
-    Part: { "...": "Named", "+": "reject", "selector?": "string", "modifiers?": "Modifier[]" },
+    Part: {
+      "...": "Named",
+      "+": "reject",
+      "pattern?": "boolean",
+      "selector?": "string",
+      "modifiers?": "Modifier[]",
+    },
     Property: {
       "...": "Named",
       "+": "reject",

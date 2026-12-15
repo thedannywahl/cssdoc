@@ -20,7 +20,11 @@ import type { InlineCommentMode } from "../configuration.ts";
 import { parseCssString } from "../css-string.ts";
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
 import { stripCommentFraming } from "../grammar.ts";
-import { dynamicModifierFamilies, staticSelectorForRule } from "../interpolated-selector.ts";
+import {
+  dynamicModifierFamilies,
+  dynamicPartFamilies,
+  staticSelectorForRule,
+} from "../interpolated-selector.ts";
 import { hasDynamicAtRulePrelude, hasDynamicInterpolation } from "../interpolation.ts";
 import type {
   CssAnimation,
@@ -688,6 +692,7 @@ function collectRule(
   const selectors = list.comma(selectorText);
   for (const selector of selectors) collectSelector(selector, acc, context, pending);
   collectDynamicModifiers(node, acc, context, pending);
+  collectDynamicParts(node, acc, context, pending);
   for (const child of node.nodes ?? []) {
     if (child.type === "decl") collectDeclaration(child, acc, context);
   }
@@ -702,6 +707,27 @@ function collectRule(
       : undefined;
     const ampBase = context.ownScopeEligible ? surfaceAmpBase : undefined;
     collect(node.nodes, acc, { ...context, ampBase, surfaceAmpBase, inStyleRule: true });
+  }
+}
+
+/** Adds wildcard parts derived from dynamic class nodes. */
+function collectDynamicParts(
+  node: Extract<ChildNode, { type: "rule" }>,
+  acc: Collected,
+  context: CollectionContext,
+  pending: PendingMemberDocumentation,
+): void {
+  for (const name of dynamicPartFamilies(
+    node,
+    context.interpolations,
+    context.baseNoDot,
+    context.matcher,
+    context.inScope,
+    context.prefixNoDot,
+  )) {
+    const part = acc.parts.get(name) ?? { name, pattern: true };
+    if (pending.description && !part.description) part.description = pending.description;
+    acc.parts.set(name, part);
   }
 }
 

@@ -26,6 +26,7 @@ test("keeps the published model schema immutable for each format version", () =>
     "1.0.0-preview.16": "8ca43a397beb61a4f473abe6ba1d94cf295ad5895e5eccdb40b048883e9cd58a",
     "1.0.0-preview.17": "773f18e1871e9ae66d7c167944eff49fa4def9c52de12c411082f353228918ff",
     "1.0.0": "95f75db8d01c533e414c249499f85a7677ef345e4041a5171938b854eedb7f9f",
+    "1.1.0": "dfc312f1ee1fbdeb10cf89c205931f3be345674378b1754aeee56da1218664d2",
   };
   const root = fileURLToPath(new URL("../../..", import.meta.url));
   const id = schemaId(rootPackageVersion(root)).replace(
@@ -55,6 +56,17 @@ test("validates parsed models without changing them", () => {
 
   expect(entries).toHaveLength(1);
   expect(validateCssDocModel(entries)).toBe(entries);
+});
+
+test("validates part-family metadata", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+
+  expect(
+    validateCssDocModel([{ ...entry, parts: [{ name: "card__*", pattern: true }] }]),
+  ).not.toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModel([{ ...entry, parts: [{ name: "card__*", pattern: "yes" }] }]),
+  ).toBeInstanceOf(ArkErrors);
 });
 
 test("rejects non-finite model numbers even when ArkType allows infinity globally", () => {

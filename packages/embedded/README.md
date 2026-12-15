@@ -10,8 +10,8 @@ Browser consumers need a runtime with `RegExp.escape`; cssdoc doesn't include a 
 JavaScript interpolations. Statement-position ranges are distinguished from other dynamic ranges;
 this metadata doesn't resolve interpolation values.
 Embedded parsing and linting don't infer custom-property references or validate values from
-declarations containing dynamic interpolations. A modifier class with a static prefix and dynamic
-suffix is represented as a wildcard family; other selector interpolations remain unresolved.
+declarations containing dynamic interpolations. A modifier or part class with a stable static prefix
+and dynamic suffix is represented as a wildcard family; other selector interpolations remain unresolved.
 Caller-supplied interpolation ranges extend the scanner's ranges. Exact matches are combined, but
 partial overlaps are rejected.
 

@@ -9,7 +9,7 @@ const definitions = {
       },
       "modelSchemaVersion": {
         "type": "string",
-        "const": "1.0.0"
+        "const": "1.1.0"
       }
     },
     "required": [
@@ -934,6 +934,9 @@ const definitions = {
       },
       "modifiers": {
         "$ref": "#/definitions/intersection34"
+      },
+      "pattern": {
+        "type": "boolean"
       },
       "selector": {
         "type": "string"
