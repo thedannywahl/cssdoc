@@ -7,6 +7,7 @@ import {
   templateInterpolations,
   type InterpolationUse,
 } from "./interpolations.ts";
+import { bindingContainsUse, type LexicalBinding } from "./lexical-bindings.ts";
 
 /** Binding evidence and scanner-owned uses indexed by identifier. */
 interface BindingAnalysis {
@@ -22,6 +23,18 @@ export function isUnambiguousBinding(
 ): boolean {
   const declarations = evidence.declarations.get(name);
   return !evidence.writes.has(name) && declarations?.size === 1 && declarations.has(node);
+}
+
+/** Returns uses within an unambiguous binding's initialized lexical scope. */
+export function lexicalBindingUses(
+  binding: LexicalBinding,
+  evidence: BindingEvidence,
+  uses: ReadonlyMap<string, InterpolationUse[]>,
+): InterpolationUse[] {
+  if (!isUnambiguousBinding(evidence, binding.name, binding.declaration)) return [];
+  return (uses.get(binding.name) ?? []).filter(({ expression }) =>
+    bindingContainsUse(binding, expression),
+  );
 }
 
 /** Collects binding hazards and identifier uses in scanner-recognized templates. */

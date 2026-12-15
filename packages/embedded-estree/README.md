@@ -14,6 +14,8 @@ their source ranges, and whether the module exports them. These syntactic facts 
 or evaluate JavaScript.
 `findEstreeImportReferences` identifies direct interpolations of unambiguous named or default
 value imports. It reports the authored module specifier and imported name without resolving it.
+`findEstreeLocalReferences` connects unambiguous direct interpolations to named templates in the
+same file. It reports template bindings, not linked documentation records.
 
 For callers that don't already have an AST, the optional `@cssdoc/embedded-estree/babel` and
 `@cssdoc/embedded-estree/oxc` subpaths parse the host source when the resolver runs. Install the

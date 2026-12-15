@@ -6,15 +6,17 @@
 import type { CssInterpolationRange } from "@cssdoc/core";
 import type { InterpolationResolver } from "@cssdoc/embedded";
 
-import { analyzeBindings, isUnambiguousBinding } from "./binding-analysis.ts";
+import { analyzeBindings, lexicalBindingUses } from "./binding-analysis.ts";
 import type { BindingEvidence } from "./binding-evidence.ts";
-import { nodeRange, type EstreeProgram } from "./estree.ts";
+import type { EstreeProgram } from "./estree.ts";
 import type { InterpolationUse } from "./interpolations.ts";
 import { literalBindings } from "./literal-bindings.ts";
 
 export type { EstreeProgram } from "./estree.ts";
 export { findEstreeImportReferences } from "./import-references.ts";
 export type { EstreeImportReference } from "./import-references.ts";
+export { findEstreeLocalReferences } from "./local-references.ts";
+export type { EstreeLocalReference } from "./local-references.ts";
 export { findEstreeTemplateSymbols } from "./template-symbols.ts";
 export type { EstreeTemplateSymbol } from "./template-symbols.ts";
 
@@ -26,18 +28,8 @@ function resolveBindings(
 ): CssInterpolationRange[] {
   const results: CssInterpolationRange[] = [];
   for (const binding of literalBindings(program)) {
-    const matching = uses.get(binding.name) ?? [];
-    if (!isUnambiguousBinding(evidence, binding.name, binding.declaration)) continue;
-    for (const use of matching) {
-      const span = nodeRange(use.expression);
-      if (
-        span &&
-        span.start >= binding.initializedAt &&
-        span.start >= binding.scope.start &&
-        span.end <= binding.scope.end
-      ) {
-        results.push({ start: use.start, end: use.end, kind: "literal", value: binding.value });
-      }
+    for (const use of lexicalBindingUses(binding, evidence, uses)) {
+      results.push({ start: use.start, end: use.end, kind: "literal", value: binding.value });
     }
   }
   return results.sort((a, b) => a.start - b.start);
