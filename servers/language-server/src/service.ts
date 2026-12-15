@@ -8,7 +8,7 @@
  */
 import { isAbsolute, relative, sep } from "node:path";
 
-import { CssDocConfiguration, type ExampleFilter } from "@cssdoc/core";
+import { CssDocConfiguration, type CssInterpolationRange, type ExampleFilter } from "@cssdoc/core";
 import {
   type CssDialect,
   type CssParse,
@@ -18,6 +18,7 @@ import {
 import {
   detectEmbeddedHost,
   projectCss,
+  projectCssWithInterpolations,
   projectionDialect,
   projectionParser,
   projectionParserKey,
@@ -50,7 +51,7 @@ import {
   hostForLanguageId,
   stylesheetDialect,
 } from "./service/embedded-authoring.ts";
-import { EmbeddedIndexCache } from "./service/embedded-index.ts";
+import { EmbeddedIndexCache, safeCreateIndex } from "./service/embedded-index.ts";
 import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service/hover.ts";
 import { propertyInlayHints } from "./service/inlay.ts";
 import { offsetAt, positionMapper } from "./service/position.ts";
@@ -106,15 +107,6 @@ const COMPLETION_VAR = /var\(\s*(?<name>--[\w-]*)$/u as NamedRegExp<
   LocalCaptureNames["service.COMPLETION_VAR"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
-/** Builds a CSS index and falls back to an empty index on parse failure. */
-function safeCreateIndex(text: string, options: Parameters<typeof createIndex>[1]): CssDocIndex {
-  try {
-    return createIndex(text, options);
-  } catch {
-    return createIndex("", options);
-  }
-}
-
 /** Editor service over shared providers. Pair openDocument/closeDocument to release live caches. */
 export class CssDocLanguageService {
   private scopes: ConfigScope[];
@@ -168,17 +160,18 @@ export class CssDocLanguageService {
     configuration: CssDocConfiguration | undefined,
     parse: CssParse,
     cacheKey: string,
+    interpolations?: readonly CssInterpolationRange[],
   ): { index: CssDocIndex; valueSites: CssValueSites } {
     const cached = path === undefined ? undefined : this.documentIndexes.get(path);
-    const key = JSON.stringify([text, dialect, cacheKey]);
+    const key = JSON.stringify([text, dialect, cacheKey, interpolations]);
     if (cached?.key === key && cached.configuration === configuration) {
       return cached;
     }
     let root: ReturnType<CssParse> | undefined;
     const parseOnce: CssParse = (input) =>
       input === text ? (root ??= parse(input)) : parse(input);
-    const index = createIndex(text, { configuration, parse: parseOnce });
-    const valueSites = cssValueSites(text, { parse: parseOnce });
+    const index = createIndex(text, { configuration, parse: parseOnce, interpolations });
+    const valueSites = cssValueSites(text, { parse: parseOnce, interpolations });
     if (path !== undefined && this.documentIndexes.has(path)) {
       this.documentIndexes.set(path, { key, configuration, index, valueSites });
     }
@@ -692,10 +685,11 @@ export class CssDocLanguageService {
     const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
     if (host) {
       const dialect = projectionDialect(text, { host });
+      const projection = projectCssWithInterpolations(text, { host });
       // Pass the original text as `source` so masked interpolations are restored in messages.
       out.push(
         ...cssDiagnostics(
-          projectCss(text, { host }),
+          projection.css,
           path,
           dialect,
           text,
@@ -703,6 +697,7 @@ export class CssDocLanguageService {
           (...args) => this.documentIndex(...args),
           () => projectionParser(text, { host }),
           projectionParserKey(text, { host }),
+          projection.interpolations,
         ),
       );
     }
@@ -770,10 +765,12 @@ export class CssDocLanguageService {
   private indexForInlayHints(text: string, path?: string, languageId?: string): CssDocIndex {
     const scope = this.scopeForPath(path);
     const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
+    const projection = host ? projectCssWithInterpolations(text, { host }) : undefined;
     return scope.perFileOnly
-      ? safeCreateIndex(host ? projectCss(text, { host }) : text, {
+      ? safeCreateIndex(projection?.css ?? text, {
           file: path,
           configuration: scope.configuration,
+          interpolations: projection?.interpolations,
           parse: host
             ? projectionParser(text, { host })
             : resolveParser(stylesheetDialect(path, languageId)),

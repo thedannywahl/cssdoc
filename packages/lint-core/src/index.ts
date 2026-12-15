@@ -157,6 +157,28 @@ const INCOMPLETE_PROVIDER_SCOPE_RULES: ReadonlySet<string> = new Set([
   "reference-not-found",
 ]);
 
+/** An unknown structure selector cannot be decided when its name contains an interpolation. */
+function hasDynamicStructureName(
+  diagnostic: Diagnostic,
+  css: string,
+  interpolations: readonly CssInterpolationRange[] | undefined,
+): boolean {
+  if (diagnostic.rule !== "structure-unknown-selector") return false;
+  const name = diagnostic.data?.maskedName;
+  if (!name || !interpolations?.length) return false;
+  let start = css.indexOf(name);
+  while (start !== -1) {
+    const position = start;
+    if (
+      interpolations.some((range) => range.start < position + name.length && range.end > position)
+    ) {
+      return true;
+    }
+    start = css.indexOf(name, start + 1);
+  }
+  return false;
+}
+
 /**
  * Run the shared authoring diagnostics and directives against an existing source index.
  *
@@ -178,10 +200,12 @@ export function lintIndexedCssDocs(css: string, options: IndexedLintOptions): Di
     options.ruleSeveritiesByTag,
     options.referenceLookup,
   );
-  const scopedModel =
-    options.providerScopeComplete === false
-      ? model.filter(({ rule }) => !INCOMPLETE_PROVIDER_SCOPE_RULES.has(rule))
-      : model;
+  const scopedModel = model.filter(
+    (diagnostic) =>
+      (options.providerScopeComplete !== false ||
+        !INCOMPLETE_PROVIDER_SCOPE_RULES.has(diagnostic.rule)) &&
+      !hasDynamicStructureName(diagnostic, css, options.interpolations),
+  );
   return applyDirectives(
     [
       ...scopedModel,

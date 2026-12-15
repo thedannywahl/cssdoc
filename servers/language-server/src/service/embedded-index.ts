@@ -1,8 +1,24 @@
 import type { CssDocConfiguration } from "@cssdoc/core";
-import { projectCss, projectionParserKey, type EmbeddedHost } from "@cssdoc/embedded";
-import type { CssDocIndex, createIndex } from "@cssdoc/index";
+import {
+  projectCssWithInterpolations,
+  projectionParserKey,
+  type EmbeddedHost,
+} from "@cssdoc/embedded";
+import { createIndex, type CssDocIndex } from "@cssdoc/index";
 
 import { embeddedAuthoringParser } from "./embedded-authoring.ts";
+
+/** Builds a CSS index and falls back to an empty index on parse failure. */
+export function safeCreateIndex(
+  text: string,
+  options: Parameters<typeof createIndex>[1],
+): CssDocIndex {
+  try {
+    return createIndex(text, options);
+  } catch {
+    return createIndex("", { ...options, interpolations: undefined });
+  }
+}
 
 /** Cache embedded source indexes only for explicitly open documents.
  *
@@ -52,18 +68,29 @@ export class EmbeddedIndexCache {
     if (cached?.text === text) {
       return cached.index;
     }
-    const projection = projectCss(text, { host });
-    const parserKey = projectionParserKey(text, { host });
+    const projection = projectCssWithInterpolations(text, { host });
+    const parserKey = JSON.stringify([
+      projectionParserKey(text, { host }),
+      projection.interpolations,
+    ]);
     const index =
-      cached?.projection === projection && cached.parserKey === parserKey
+      cached?.projection === projection.css && cached.parserKey === parserKey
         ? cached.index
-        : this.build(projection, {
+        : this.build(projection.css, {
             file: path,
             configuration,
-            parse: embeddedAuthoringParser(text, host, projection),
+            parse: embeddedAuthoringParser(text, host, projection.css),
+            interpolations: projection.interpolations,
           });
     if (path !== undefined && this.documents.has(path)) {
-      this.documents.set(path, { text, host, configuration, projection, parserKey, index });
+      this.documents.set(path, {
+        text,
+        host,
+        configuration,
+        projection: projection.css,
+        parserKey,
+        index,
+      });
     }
     return index;
   }

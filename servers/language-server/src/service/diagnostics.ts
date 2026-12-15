@@ -1,4 +1,4 @@
-import type { CssDocConfiguration } from "@cssdoc/core";
+import type { CssDocConfiguration, CssInterpolationRange } from "@cssdoc/core";
 import { resolveParser, type CssDialect, type CssParse } from "@cssdoc/dialects";
 import type { CssDocIndex, CssValueSites, SourceSpan } from "@cssdoc/index";
 import { lintIndexedCssDocs } from "@cssdoc/lint-core";
@@ -109,9 +109,11 @@ export function cssDiagnostics(
     configuration: CssDocConfiguration | undefined,
     parse: CssParse,
     cacheKey: string,
+    interpolations?: readonly CssInterpolationRange[],
   ) => { index: CssDocIndex; valueSites: CssValueSites },
   parseOverride?: () => CssParse,
   cacheKey = "",
+  interpolations?: readonly CssInterpolationRange[],
 ): LspDiagnostic[] {
   try {
     const scope = scopeForPath(path);
@@ -127,6 +129,7 @@ export function cssDiagnostics(
       scope.configuration,
       parse,
       cacheKey,
+      interpolations,
     );
     const context = scope.lintContext?.(path, source, index);
     const diags = lintIndexedCssDocs(text, {
@@ -140,6 +143,7 @@ export function cssDiagnostics(
       ruleOptions: policy.ruleOptions,
       ruleSeveritiesByTag: tagSeveritiesForPath(scope, path),
       providerScopeComplete: context?.complete ?? scope.providerScopeComplete,
+      interpolations,
       valueSites,
     });
     return diags.map((diagnostic) => authoringDiagnostic(diagnostic, text, source));

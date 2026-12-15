@@ -5,6 +5,18 @@ import { expect, test, vi } from "vite-plus/test";
 import { CssDocLanguageService } from "../../src/service.ts";
 import { EmbeddedIndexCache } from "../../src/service/embedded-index.ts";
 
+test("embedded diagnostics recognize dynamic part families", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const source =
+    "const style = css`/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-${size} {}`;";
+
+  expect(
+    service
+      .diagnostics(source, "typescript", "/app/card.ts")
+      .filter(({ code }) => code === "surface-not-found"),
+  ).toEqual([]);
+});
+
 test("reuses the embedded parser analysis for unchanged diagnostics", () => {
   const source = `<template>A</template>
 <style lang="scss">/** @component scss */ .scss { $color: red; }</style>
