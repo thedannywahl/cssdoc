@@ -479,7 +479,11 @@
       {
         "name": "embedded-estree",
         "patterns": ["packages/embedded-estree/src/**"],
-        "publicFiles": ["packages/embedded-estree/src/index.ts"],
+        "publicFiles": [
+          "packages/embedded-estree/src/index.ts",
+          "packages/embedded-estree/src/babel.ts",
+          "packages/embedded-estree/src/oxc.ts",
+        ],
       },
       {
         "name": "lint-core",
@@ -684,7 +688,10 @@
           "spec",
         ],
       },
-      { "from": "cli", "allow": ["config", "index", "dialects", "embedded", "lint-core"] },
+      {
+        "from": "cli",
+        "allow": ["config", "index", "dialects", "embedded", "embedded-estree", "lint-core"],
+      },
       {
         "from": "markdown",
         "allow": [
@@ -893,6 +900,10 @@
           "@cssdoc/providers-018",
           "@cssdoc/providers-020",
         ],
+      },
+      "packages/cli": {
+        // The CLI lazily loads the ESTree adapters and supplies their parser peer dependencies.
+        "ignoreDependencies": ["@cssdoc/embedded-estree", "@babel/parser", "oxc-parser"],
       },
       "plugins/stylelint": {
         "ignoreDependencies": ["postcss-html", "postcss-styled-syntax"],

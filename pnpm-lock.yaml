@@ -1073,6 +1073,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@babel/parser':
+        specifier: catalog:root
+        version: 7.29.18
       '@bomb.sh/tab':
         specifier: 'catalog:'
         version: 0.0.23(cac@7.1.1)(commander@15.1.0)
@@ -1091,12 +1094,18 @@ importers:
       '@cssdoc/embedded':
         specifier: workspace:*
         version: link:../embedded
+      '@cssdoc/embedded-estree':
+        specifier: workspace:*
+        version: link:../embedded-estree
       '@cssdoc/lint-core':
         specifier: workspace:*
         version: link:../lint-core
       commander:
         specifier: 'catalog:'
         version: 15.1.0
+      oxc-parser:
+        specifier: catalog:root
+        version: 0.161.0
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

@@ -123,6 +123,55 @@ test("lintFiles matches documented dynamic part families in embedded CSS", () =>
   }
 });
 
+test("lintFiles resolves local interpolation literals and supports opting out", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-literals-"));
+  try {
+    writeFileSync(
+      join(dir, "card.ts"),
+      "const size = 'wide'; const style = css`/** @component card\n * @modifier .card--wide - Wide.\n */ .card {} .card--${size} {}`;",
+    );
+    const [resolved] = lintFiles(["card.ts"], dir);
+    const [unresolved] = lintFiles(["card.ts"], dir, { resolveInterpolations: false });
+
+    expect(resolved.violations.some(({ rule }) => rule === "surface-not-found")).toBe(false);
+    expect(unresolved.violations.some(({ rule }) => rule === "surface-not-found")).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("lintFiles surfaces JavaScript parse errors unless resolution is disabled", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-invalid-host-"));
+  try {
+    writeFileSync(
+      join(dir, "card.ts"),
+      "const = ; const style = css`/** @component card */ .card {}`;",
+    );
+
+    expect(() => lintFiles(["card.ts"], dir)).toThrow(SyntaxError);
+    expect(() => lintFiles(["card.ts"], dir, { resolveInterpolations: false })).not.toThrow();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("project loading uses the same parser opt-out for sibling sources", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-project-host-"));
+  try {
+    writeFileSync(join(dir, "cssdoc.json"), configJson({ sources: ["card.css", "sibling.ts"] }));
+    writeFileSync(join(dir, "card.css"), "/** @component card */ .card {}");
+    writeFileSync(
+      join(dir, "sibling.ts"),
+      "const = ; const style = css`/** @component sibling */ .sibling {}`;",
+    );
+
+    expect(() => lintFiles(["card.css"], dir)).toThrow(/sibling\.ts/);
+    expect(() => lintFiles(["card.css"], dir, { resolveInterpolations: false })).not.toThrow();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("lintFiles keeps records within their embedded template", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-template-boundary-"));
   try {
