@@ -20,7 +20,7 @@ import type { InlineCommentMode } from "../configuration.ts";
 import { parseCssString } from "../css-string.ts";
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
 import { stripCommentFraming } from "../grammar.ts";
-import { staticSelectorForRule } from "../interpolated-selector.ts";
+import { dynamicModifierFamilies, staticSelectorForRule } from "../interpolated-selector.ts";
 import { hasDynamicAtRulePrelude, hasDynamicInterpolation } from "../interpolation.ts";
 import type {
   CssAnimation,
@@ -545,11 +545,21 @@ function collectSelectorModifiers(
       : []),
   ];
   for (const mod of mods) {
-    const entry = acc.modifiers.get(mod.name) ?? createModifierEntry(mod, context.matcher);
-    applyPendingModifierDocumentation(entry, pending);
-    acc.modifiers.set(mod.name, entry);
+    recordSelectorModifier(mod, acc, context.matcher, pending);
   }
   return new Set(mods.map((mod) => mod.name));
+}
+
+/** Merges selector evidence and pending documentation into one modifier. */
+function recordSelectorModifier(
+  mod: CssModifier,
+  acc: Collected,
+  matcher: ModifierMatcher,
+  pending: PendingMemberDocumentation,
+): void {
+  const entry = acc.modifiers.get(mod.name) ?? createModifierEntry(mod, matcher);
+  applyPendingModifierDocumentation(entry, pending);
+  acc.modifiers.set(mod.name, entry);
 }
 
 /** Applies the inline CSS comment that immediately precedes a modifier. */
@@ -677,6 +687,7 @@ function collectRule(
   acc.selectors.push(selectorText);
   const selectors = list.comma(selectorText);
   for (const selector of selectors) collectSelector(selector, acc, context, pending);
+  collectDynamicModifiers(node, acc, context, pending);
   for (const child of node.nodes ?? []) {
     if (child.type === "decl") collectDeclaration(child, acc, context);
   }
@@ -691,6 +702,25 @@ function collectRule(
       : undefined;
     const ampBase = context.ownScopeEligible ? surfaceAmpBase : undefined;
     collect(node.nodes, acc, { ...context, ampBase, surfaceAmpBase, inStyleRule: true });
+  }
+}
+
+/** Adds wildcard modifiers derived from dynamic class nodes. */
+function collectDynamicModifiers(
+  node: Extract<ChildNode, { type: "rule" }>,
+  acc: Collected,
+  context: CollectionContext,
+  pending: PendingMemberDocumentation,
+): void {
+  for (const mod of dynamicModifierFamilies(
+    node,
+    context.interpolations,
+    context.baseNoDot,
+    context.matcher,
+    context.ampBase === context.baseNoDot,
+    context.globalUtility && !context.inStyleRule && !context.inScope,
+  )) {
+    recordSelectorModifier(mod, acc, context.matcher, pending);
   }
 }
 

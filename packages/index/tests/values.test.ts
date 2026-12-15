@@ -113,14 +113,29 @@ test("dynamic selector nodes do not produce indexed member spans", () => {
   const index = createIndex(css, { interpolations });
   const keys = [...index.records[0].memberSpans.keys()];
 
-  expect(index.entries[0].modifiers.map(({ name }) => name)).toEqual(["card--large"]);
+  expect(index.entries[0].modifiers.map(({ name }) => name)).toEqual(["card--*", "card--large"]);
   expect(index.entries[0].parts.map(({ name }) => name)).toEqual(["card__panel"]);
   expect(index.entries[0].states.map(({ name }) => name)).toEqual(["disabled"]);
   expect(keys).toContain("modifier:card--large");
+  expect(keys).toContain("modifier:card--*");
   expect(keys).toContain("part:card__panel");
   expect(keys.some((key) => ["aaaa", "bbbb", "cccc"].some((value) => key.includes(value)))).toBe(
     false,
   );
+});
+
+test("concrete modifiers match an interpolated family", () => {
+  const css = "/** @component card */ .card {} .card--aaaa {} .card--small {}";
+  const start = css.indexOf("aaaa");
+  const index = createIndex(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(index.isModifier(".card", "card--small")).toBe(true);
+  expect(index.modifierFor(".card", "card--small")?.name).toBe("card--small");
+  expect(index.modifierFor(".card", "card--large")?.name).toBe("card--*");
+  expect(index.isModifier(".card", "other--small")).toBe(false);
+  expect(index.records[0].memberSpans.get("modifier:card--*")?.start.line).toBe(1);
 });
 
 test("unknown selector compounds do not invent configured pseudo-class states", () => {

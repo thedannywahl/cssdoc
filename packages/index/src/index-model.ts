@@ -50,6 +50,42 @@ import {
 } from "./reference.ts";
 import { resolveValue } from "./values.ts";
 
+/** Returns the CSS identity of a modifier, including authored selector aliases. */
+function modifierIdentity(modifier: CssModifier, matcher: ModifierMatcher): string {
+  const name = modifier.selector ? splitModifierArg(modifier.selector).name : modifier.name;
+  return matcher.normalizeMember(name);
+}
+
+/** Prefers a concrete modifier over a matching wildcard within one record. */
+function findModifier(
+  modifiers: readonly CssModifier[],
+  wanted: string,
+  matcher: ModifierMatcher,
+): CssModifier | undefined {
+  return (
+    modifiers.find((modifier) => modifierIdentity(modifier, matcher) === wanted) ??
+    modifiers.find((modifier) =>
+      matcher.matchesModifier(modifierIdentity(modifier, matcher), wanted),
+    )
+  );
+}
+
+/** Finds the best modifier among global records in source order. */
+function findGlobalModifier(
+  records: readonly RecordInfo[],
+  wanted: string,
+  matcher: ModifierMatcher,
+): CssModifier | undefined {
+  let family: CssModifier | undefined;
+  for (const record of records) {
+    if (!record.entry.global) continue;
+    const match = findModifier(record.entry.modifiers, wanted, matcher);
+    if (match && modifierIdentity(match, matcher) === wanted) return match;
+    family ??= match;
+  }
+  return family;
+}
+
 /**
  * A queryable view over parsed records and, when available, their source spans.
  *
@@ -211,17 +247,12 @@ export class CssDocIndex {
    */
   modifierFor(base: string, wanted: string): CssModifier | undefined {
     const normalized = this.matcher.normalizeMember(wanted);
-    const matches = (modifier: CssModifier): boolean => {
-      const name = modifier.selector ? splitModifierArg(modifier.selector).name : modifier.name;
-      return this.matcher.matchesModifier(this.matcher.normalizeMember(name), normalized);
-    };
-    const baseModifier = this.byClass.get(stripDot(base))?.entry.modifiers.find(matches);
-    let globalModifier: CssModifier | undefined;
-    for (const record of this.records) {
-      if (!record.entry.global) continue;
-      globalModifier = record.entry.modifiers.find(matches);
-      if (globalModifier) break;
-    }
+    const baseModifier = findModifier(
+      this.byClass.get(stripDot(base))?.entry.modifiers ?? [],
+      normalized,
+      this.matcher,
+    );
+    const globalModifier = findGlobalModifier(this.records, normalized, this.matcher);
     return this.globalPrecedence === "global"
       ? (globalModifier ?? baseModifier)
       : (baseModifier ?? globalModifier);

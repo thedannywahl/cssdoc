@@ -59,7 +59,7 @@ export {
   hasDynamicInterpolation,
   validateInterpolationRanges,
 } from "./interpolation.ts";
-export { staticSelectorForRule } from "./interpolated-selector.ts";
+export { dynamicModifierFamilies, staticSelectorForRule } from "./interpolated-selector.ts";
 export {
   isStandalonePartUnion,
   selectorElements,

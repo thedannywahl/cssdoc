@@ -847,6 +847,29 @@ test("hover and definition resolve a modifier to its docs and its rule location"
   expect(def?.span.start.line).toBe(8); // the .button.-color-secondary rule
 });
 
+test("modifier hovers and definitions prefer exact names and fall back to dynamic families", () => {
+  const css = [
+    "/**",
+    " * @component card",
+    " * @modifier card--* - Size family.",
+    " * @modifier card--small - Small size.",
+    " */",
+    ".card {}",
+    ".card--aaaa {}",
+    ".card--small {}",
+  ].join("\n");
+  const start = css.indexOf("aaaa");
+  const idx = createIndex(css, {
+    file: "card.css",
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(hoverForClass("card", "card--small", idx)?.contents).toContain("Small size.");
+  expect(hoverForClass("card", "card--large", idx)?.contents).toContain("Size family.");
+  expect(definitionForClass("card", "card--small", idx)?.span.start.line).toBe(8);
+  expect(definitionForClass("card", "card--large", idx)?.span.start.line).toBe(7);
+});
+
 test("var(--…) completions include declared custom properties", () => {
   const props = completeCustomProperties(index).map((c) => c.label);
 

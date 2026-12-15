@@ -83,13 +83,18 @@ function overlapsDynamicRange(
   return false;
 }
 
-/** Returns whether an absolute source interval overlaps a dynamic interpolation. */
-export function hasDynamicInRange(
+/** Finds the first dynamic source position within an interval. */
+export function firstDynamicOffset(
   start: number,
   end: number,
   ranges: readonly CssInterpolationRange[],
-): boolean {
-  return overlapsDynamicRange(start, end, ranges);
+): number | undefined {
+  for (let index = firstRangeEndingAfter(ranges, start); index < ranges.length; index++) {
+    const range = ranges[index];
+    if (range.start >= end) break;
+    if (range.kind === "dynamic") return Math.max(start, range.start);
+  }
+  return undefined;
 }
 
 /** Requires source offsets when dynamic ranges need to be matched. */

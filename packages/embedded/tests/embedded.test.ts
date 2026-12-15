@@ -567,9 +567,76 @@ test("dynamic selector nodes do not invent concrete facts beside static selector
   ].join("\n");
   const [card] = parseCssDocsFromSource(source, { host: "js" });
 
-  expect(card.modifiers.map(({ name }) => name).sort()).toEqual(["card--large", "card--small"]);
+  expect(card.modifiers.map(({ name }) => name).sort()).toEqual([
+    "card--*",
+    "card--large",
+    "card--small",
+  ]);
+  expect(card.modifiers.find(({ name }) => name === "card--*")?.pattern).toBe(true);
   expect(card.parts.map(({ name }) => name)).toEqual(["card__panel"]);
   expect(card.states.map(({ name }) => name)).toEqual(["disabled"]);
+});
+
+test("dynamic chained modifiers keep only proven class prefixes", () => {
+  const source = [
+    "/** @component card */",
+    "const style = css`",
+    ".card {}",
+    ".card.-size-${size} {}",
+    ".other.-foreign-${value} {}",
+    ".card.${unknown} {}",
+    "`;",
+  ].join("\n");
+  const [card] = parseCssDocsFromSource(source, { host: "js", modifierConvention: "rscss" });
+
+  expect(card.modifiers).toMatchObject([{ name: "-size-*", prop: "size", pattern: true }]);
+});
+
+test("dynamic standalone utility modifiers retain comma-separated branches", () => {
+  const source = [
+    "/** @utility layout",
+    " * @global",
+    " */",
+    "const style = css`.-gap-${size}, .-static {}`;",
+  ].join("\n");
+  const [layout] = parseCssDocsFromSource(source, { host: "js", modifierConvention: "rscss" });
+
+  expect(layout.modifiers.map(({ name }) => name).sort()).toEqual(["-gap-*", "-static"]);
+});
+
+test("dynamic modifier families only use stable escaped prefixes", () => {
+  const source = [
+    "/** @component card */",
+    "const style = css`",
+    ".card {}",
+    ".card--\\31${unstable} {}",
+    ".card--\\000032${stable} {}",
+    ".card--wide-${size}-trailing {}",
+    "`;",
+  ].join("\n");
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.modifiers.map(({ name }) => name).sort()).toEqual(["card--2*", "card--wide-*"]);
+});
+
+test("authored modifier families describe interpolated members", () => {
+  const source = [
+    "/**",
+    " * @component card",
+    " * @modifier card--* - Size variants.",
+    " */",
+    "const style = css`.card {} .card--${size} {}`;",
+  ].join("\n");
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.modifiers).toMatchObject([
+    { name: "card--*", pattern: true, description: "Size variants." },
+  ]);
+  expect(
+    lintCssDocsFromSource(source, { host: "js" }).filter(
+      ({ rule }) => rule === "surface-not-found" || rule === "undocumented-surface",
+    ),
+  ).toEqual([]);
 });
 
 test("interpolations inside CSS functions and strings stay masked as values", () => {

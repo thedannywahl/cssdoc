@@ -2,6 +2,7 @@ import {
   type ModifierMatcher,
   CssDocConfiguration,
   containsStyleRule,
+  dynamicModifierFamilies,
   hasDynamicAtRulePrelude,
   hasDynamicInterpolation,
   docCommentPreludeRange,
@@ -341,6 +342,7 @@ function scanRule(
   const selectorText = staticSelectorForRule(node, build.interpolations);
   const selectors = list.comma(selectorText);
   scanSelector(node, selectorText, selectors, build, base, matcher, ampBase);
+  scanDynamicModifierSpans(node, build, base, matcher, ampBase, inStyleRule, inScope);
   if (!inStyleRule && !inScope) scanStandaloneModifiers(node, selectors, build, matcher);
   scanDeclarations(node, build);
   if (node.nodes === undefined) return;
@@ -354,6 +356,28 @@ function scanRule(
       ? stripDot(base)
       : undefined;
   scanNodes(node.nodes, build, base, matcher, true, nextBase, inScope);
+}
+
+/** Records source spans for wildcard modifiers derived from dynamic class nodes. */
+function scanDynamicModifierSpans(
+  node: Rule,
+  build: Build,
+  base: string,
+  matcher: ModifierMatcher,
+  ampBase: string | undefined,
+  inStyleRule: boolean,
+  inScope: boolean,
+): void {
+  for (const modifier of dynamicModifierFamilies(
+    node,
+    build.interpolations,
+    stripDot(base),
+    matcher,
+    ampBase === stripDot(base),
+    build.entry.kind === "utility" && build.entry.global === true && !inStyleRule && !inScope,
+  )) {
+    setMemberSpan(build, memberKey("modifier", modifier.name), node);
+  }
 }
 
 /** A foreign scope doesn't lend its nesting root to the current record. */
