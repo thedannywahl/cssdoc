@@ -33,6 +33,28 @@ const CSS = `
 
 const validateModel = new Ajv({ allErrors: true }).compile<CssDocModelSnapshot>(cssDocSchema);
 
+test("serializes only publicly resolvable selector contexts", () => {
+  const [owner, visible, hidden] = parseCssDocs(
+    `/** @component card */ .card {}
+/** @component button */ .button {}
+/** @component secret {@private} */ .secret {}`,
+    { fileName: "components.css" },
+  );
+  owner.selectorContexts = ["button", "secret"].map((name) => ({
+    target: { name, kind: "component", sourceKey: "components.css" },
+    start: 5,
+    end: 14,
+  }));
+  const model: unknown = JSON.parse(renderJson([owner, visible, hidden]));
+
+  expect(validateModel(model)).toBe(true);
+
+  if (!validateModel(model)) throw new Error("Generated model failed validation.");
+
+  expect(model.entries[0].selectorContexts?.map(({ target }) => target.name)).toEqual(["button"]);
+  expect(JSON.stringify(model)).not.toContain("secret");
+});
+
 test("removes stale generated record files and optional indexes without touching authored files", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-stale-"));
   try {

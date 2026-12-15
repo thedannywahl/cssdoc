@@ -501,6 +501,25 @@ export interface CssDocText {
   inheritedFrom?: NonNullable<CssDocEntry["inheritedFrom"]>;
 }
 
+/** A CSS selector context derived from a resolved host interpolation. */
+export interface CssSelectorContext {
+  /** Source-qualified identity of the referenced record. */
+  target: {
+    /** Canonical record name. */
+    name: string;
+    /** Record kind. */
+    kind: CssRecordKind;
+    /** Portable key of the source containing the target. */
+    sourceKey: string;
+    /** Provider containing the target, when applicable. */
+    providerId?: string;
+  };
+  /** Inclusive UTF-16 interpolation offset in this record's source. */
+  start: number;
+  /** Exclusive UTF-16 interpolation offset in this record's source. */
+  end: number;
+}
+
 /** One documented CSS record: its base class plus everything derived from the CSS + doc comments. */
 export interface CssDocEntry {
   /** The canonical record name from a record-opening tag, e.g. `button`. */
@@ -622,6 +641,8 @@ export interface CssDocEntry {
   decorators: CssDecorator[];
   /** Related components from `@related`. */
   related: CssRelated[];
+  /** CSS-derived selector contexts, independent of authored `@related` declarations. */
+  selectorContexts?: CssSelectorContext[];
   /**
    * Declared family membership from `@memberOf` — this record is a member of another named record,
    * optionally `private` (must only ever appear inside that parent). Absent when not authored.

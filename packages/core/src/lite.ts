@@ -15,6 +15,7 @@
 import { projectPublicEntry, redactSurfaceOrigins } from "./examples.ts";
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
 import type { CssDocEntry } from "./model.ts";
+import { isPortableSourceKey } from "./reference.ts";
 
 export { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
 export { maskLeadingBom } from "./source.ts";
@@ -147,6 +148,7 @@ export type {
   CssVisibility,
   CssSlot,
   CssSource,
+  CssSelectorContext,
   CssState,
   CssTokenConsumed,
   ParseOptions,
@@ -174,6 +176,19 @@ export function toJson(model: CssDocEntry[], options: { includePrivate?: boolean
           );
           return matches.length === 1 && matches[0].visibility !== "internal";
         });
+        const contexts = entry.selectorContexts?.filter(({ target }) => {
+          if (target.providerId !== undefined || !isPortableSourceKey(target.sourceKey)) {
+            return false;
+          }
+          const matches = model.filter(
+            (candidate) =>
+              candidate.name === target.name &&
+              candidate.kind === target.kind &&
+              candidate.source?.file === target.sourceKey,
+          );
+          return matches.length === 1 && matches[0].visibility !== "internal";
+        });
+        if (contexts?.length) projected.selectorContexts = contexts;
         const { membership } = projected;
         if (membership?.status !== "resolved") return projected;
         const { parent } = membership;

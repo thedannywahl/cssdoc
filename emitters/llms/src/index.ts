@@ -283,6 +283,11 @@ function appendDigestFacets(
 ): void {
   appendDigestCommonFacets(e, lines, targeted, references);
   appendDigestCssFacets(e, lines, references);
+  appendDigestFacet(
+    lines,
+    "Selector contexts",
+    e.selectorContexts?.map(({ target }) => literalMarkdownText(target.name)) ?? [],
+  );
   lines.push("");
 }
 

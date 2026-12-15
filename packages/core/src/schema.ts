@@ -22,6 +22,13 @@ function uniqueItems(items: readonly unknown[]): boolean {
   return new Set(items).size === items.length;
 }
 
+/** Checks a half-open source range without rounding unsafe integers. */
+function validSelectorContextRange(value: { start: number; end: number }): boolean {
+  return (
+    Number.isSafeInteger(value.start) && Number.isSafeInteger(value.end) && value.end > value.start
+  );
+}
+
 /** Narrows a string to a supported serialized structure cardinality. */
 function isCardinality(value: string): value is NonNullable<StructureNode["cardinality"]> {
   return STORED_CARDINALITY.test(value);
@@ -253,6 +260,22 @@ const model = scope(
       "private?": "boolean",
       "inheritedFrom?": "InheritedProseSource",
     },
+    SelectorContext: [
+      {
+        "+": "reject",
+        target: {
+          "+": "reject",
+          name: "string",
+          kind: "'component' | 'utility' | 'declaration'",
+          sourceKey: "string",
+          "providerId?": "string",
+        },
+        start: "NonnegativeInteger",
+        end: "NonnegativeInteger",
+      },
+      ":",
+      validSelectorContextRange,
+    ],
     Annotation: {
       "+": "reject",
       ref: "FiniteNumber | string",
@@ -309,6 +332,7 @@ const model = scope(
       refs: "(FiniteNumber | string | AnnotationReference)[]",
       decorators: "('readonly' | 'preventExtensions' | 'sealed' | 'frozen')[]",
       related: "Related[]",
+      "selectorContexts?": "SelectorContext[]",
       "summary?": "string",
       "remarks?": "string",
       "releaseStage?": "string",
@@ -360,6 +384,10 @@ const model = scope(
           }
           // JSON numbers are finite; this predicate doesn't add a JSON Schema constraint.
           if (predicate === Number.isFinite && "type" in base && base.type === "number") {
+            return base;
+          }
+          // Draft-07 cannot compare sibling properties or enforce safe integer precision.
+          if (predicate === validSelectorContextRange) {
             return base;
           }
           throw new TypeError("Cannot export an unrecognized model predicate to JSON Schema");

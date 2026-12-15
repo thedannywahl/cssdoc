@@ -22,6 +22,8 @@ without changing the records or their visibility.
 record. These authoring-side links still require CSS-context analysis and visibility projection.
 `findEstreeSelectorReferences` narrows those links to complete top-level selector nodes; it doesn't
 project private records or interpret nested pseudo-class arguments.
+`withEstreeSelectorContexts` attaches same-file component contexts to the authoring model when all
+records share a portable source key. Project the model before publishing it.
 
 For callers that don't already have an AST, the optional `@cssdoc/embedded-estree/babel` and
 `@cssdoc/embedded-estree/oxc` subpaths parse the host source when the resolver runs. Install the

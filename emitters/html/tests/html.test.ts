@@ -10,6 +10,16 @@ import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { renderProse } from "../src/prose.ts";
 import { CSS } from "./html-fixture.ts";
 
+test("renders selector contexts only from the selected projection", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.selectorContexts = [
+    { target: { name: "<button>", kind: "component", sourceKey: "card.ts" }, start: 5, end: 14 },
+  ];
+
+  expect(renderPage(entry)).not.toContain("Selector contexts");
+  expect(renderPage(entry, { includePrivate: true })).toContain("<li>&lt;button&gt;</li>");
+});
+
 test("resolves embedded interpolations before building HTML", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-interpolation-"));
   try {

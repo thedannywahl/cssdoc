@@ -4,6 +4,39 @@ import { expect, test } from "vite-plus/test";
 import { createIndex, projectPublicSnapshot, resolveEntryProseLinks } from "../src/index.ts";
 import { projectPublicModel } from "../src/public-model.ts";
 
+test("projects selector contexts only for uniquely resolved public targets", () => {
+  const [owner, visible, hidden] = parseCssDocs(
+    `/** @component card */ .card {}
+/** @component visible */ .visible {}
+/** @component secret {@private} */ .secret {}`,
+    { fileName: "components.css" },
+  );
+  owner.selectorContexts = ["visible", "secret", "missing"].map((name) => ({
+    target: { name, kind: "component", sourceKey: "components.css" },
+    start: 5,
+    end: 15,
+  }));
+  const [publicOwner] = projectPublicSnapshot([owner, visible, hidden]);
+
+  expect(publicOwner.selectorContexts?.map(({ target }) => target.name)).toEqual(["visible"]);
+  expect(JSON.stringify(publicOwner)).not.toContain("secret");
+  expect(
+    projectPublicSnapshot([owner, visible, hidden, visible])[0].selectorContexts,
+  ).toBeUndefined();
+  expect(
+    projectPublicSnapshot([owner, visible, hidden], { includePrivate: true })[0].selectorContexts,
+  ).toHaveLength(3);
+
+  owner.selectorContexts[0].target.sourceKey = "";
+
+  expect(projectPublicSnapshot([owner, visible, hidden])[0].selectorContexts).toBeUndefined();
+
+  owner.selectorContexts[0].target.sourceKey = "components.css";
+  owner.selectorContexts[0].target.providerId = "";
+
+  expect(projectPublicSnapshot([owner, visible, hidden])[0].selectorContexts).toBeUndefined();
+});
+
 test("reconciles membership for closed public snapshots", () => {
   const entries = parseCssDocs(`/** @component parent
  * @member child {@restricted}

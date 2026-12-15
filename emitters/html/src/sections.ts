@@ -200,5 +200,13 @@ export function relatedSection(
     const detail = related.description ? ` — ${description(related.description)}` : "";
     return `<li>${name}${detail}</li>`;
   });
-  return rows.length > 0 ? `<ul>${rows.join("")}</ul>` : "";
+  const contexts = entry.selectorContexts?.map(
+    ({ target }) => `<li>${escapeHtml(target.name)}</li>`,
+  );
+  return [
+    rows.length > 0 ? `<ul>${rows.join("")}</ul>` : "",
+    contexts?.length ? `<h3>Selector contexts</h3>\n<ul>${contexts.join("")}</ul>` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }

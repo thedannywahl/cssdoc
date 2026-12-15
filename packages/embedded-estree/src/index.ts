@@ -21,6 +21,7 @@ export { findEstreeRecordOwners } from "./record-owners.ts";
 export type { EstreeRecordOwner } from "./record-owners.ts";
 export { findEstreeRecordReferences, findEstreeSelectorReferences } from "./record-references.ts";
 export type { EstreeRecordReference } from "./record-references.ts";
+export { withEstreeSelectorContexts } from "./selector-contexts.ts";
 export { findEstreeTemplateSymbols } from "./template-symbols.ts";
 export type { EstreeTemplateSymbol } from "./template-symbols.ts";
 

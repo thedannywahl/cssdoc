@@ -509,17 +509,27 @@ function relatedSection(
   fragments: Fragments,
   references: MarkdownReferenceContext,
 ): void {
-  if (entry.related.length === 0) return;
+  if (entry.related.length === 0 && !entry.selectorContexts?.length) return;
   const baseHref = options.baseHref ?? references.baseHref;
-  fragments.related.push("## Related", "");
-  for (const [index, rel] of entry.related.entries()) {
-    const link = relatedLink(entry, rel, index, baseHref, references);
-    const description = rel.description
-      ? ` — ${linkedDescription(entry, rel.description, references)}`
-      : "";
-    fragments.related.push(`- ${link}${description}`);
+  if (entry.related.length > 0) {
+    fragments.related.push("## Related", "");
+    for (const [index, rel] of entry.related.entries()) {
+      const link = relatedLink(entry, rel, index, baseHref, references);
+      const description = rel.description
+        ? ` — ${linkedDescription(entry, rel.description, references)}`
+        : "";
+      fragments.related.push(`- ${link}${description}`);
+    }
+    fragments.related.push("");
   }
-  fragments.related.push("");
+  if (entry.selectorContexts?.length) {
+    fragments.related.push(
+      "## Selector contexts",
+      "",
+      ...entry.selectorContexts.map(({ target }) => `- ${literalMarkdownText(target.name)}`),
+      "",
+    );
+  }
 }
 
 /** Renders a related name with an available destination, or without a link. */

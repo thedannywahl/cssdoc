@@ -82,7 +82,9 @@ export function projectPublicExamples(entry: CssDocEntry): CssDocEntry {
  * @returns A non-mutating projection without private examples, prose, remarks, or to-dos.
  */
 export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
-  const projected = publicSurfaceDescriptions(projectPublicExamples(entry));
+  const { selectorContexts: _selectorContexts, ...copy } = entry;
+  const withoutContexts = entry.selectorContexts ? copy : entry;
+  const projected = publicSurfaceDescriptions(projectPublicExamples(withoutContexts));
   const privateFields = new Set([
     ...(entry.privateFields ?? []),
     ...(entry.prose?.flatMap((body) => (body.private && body.field ? [body.field] : [])) ?? []),

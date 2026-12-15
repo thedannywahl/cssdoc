@@ -66,6 +66,12 @@ The optional `@cssdoc/embedded-estree` package provides a conservative resolver 
 lexical string bindings; callers supply the ESTree program and its parser. Its optional `/babel`
 and `/oxc` entry points provide parser adapters for callers without an existing AST. Install the
 corresponding parser peer and provide the host filename; parser errors propagate to the caller.
+Callers with a parsed ESTree program can also use `withEstreeSelectorContexts` to attach same-file
+component references in standalone selector positions to parsed records. Parse the records with a
+portable `fileName`, then pass that same source key, the scanner projection, and the program to the
+function. Ambiguous templates and record identities stay unresolved. The returned authoring model
+can contain private targets; public projection removes contexts that don't resolve to a visible record.
+This opt-in path doesn't yet resolve imports, nested pseudo-class arguments, or composition contents.
 When a host contains CSS, SCSS, and Less regions together, cssdoc parses each region with its
 declared dialect while preserving source locations.
 

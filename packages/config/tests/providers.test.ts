@@ -220,6 +220,20 @@ test.each(["provider.css", "model.json"])(
   },
 );
 
+test("rejects non-portable selector context provenance in provider snapshots", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const [entry] = parseCssDocs("/** @component button */ .button {}");
+  entry.selectorContexts = [
+    { target: { name: "base", kind: "component", sourceKey: "../base.css" }, start: 0, end: 1 },
+  ];
+  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([entry])));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.messages.join("\n")).toContain("source keys must be portable");
+});
+
 test("rejects provider snapshots with non-portable source provenance", () => {
   const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
   const [entry] = parseCssDocs("/** @component button - Button. */ .button {}");
