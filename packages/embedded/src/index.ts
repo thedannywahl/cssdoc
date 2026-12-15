@@ -36,7 +36,6 @@ import {
   BRACE_OPEN_CHAR,
   CARRIAGE_RETURN_CHAR,
   DOLLAR_CHAR,
-  FILE_EXTENSION,
   FORWARD_SLASH_CHAR,
   JAVASCRIPT_TAGGED_TEMPLATE_BOUNDARY,
   JAVASCRIPT_TAGGED_TEMPLATE_CHAIN_SEGMENT,
@@ -46,6 +45,7 @@ import {
 } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import { detectEmbeddedHost } from "./host-detection.ts";
 import type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
 import { blankStatements, statementInterpolations } from "./interpolation-context.ts";
 import {
@@ -54,6 +54,7 @@ import {
   type CssProjection,
   type InterpolationResolver,
 } from "./interpolation-ranges.ts";
+import { validateJavaScriptCssScan, type JavaScriptCssScanner } from "./javascript-scanner.ts";
 import { skipInterpolation, skipString, skipTemplate } from "./js-lexemes.ts";
 import {
   hasModelSourceOptions,
@@ -72,7 +73,13 @@ export type {
 } from "./interpolation-ranges.ts";
 export { projectionRecordEnds } from "./interpolation-ranges.ts";
 export type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
+export { detectEmbeddedHost } from "./host-detection.ts";
 export type { EmbeddedRecoveryResult, EmbeddedSyntaxDiagnostic } from "./recovery.ts";
+export type {
+  JavaScriptCssScan,
+  JavaScriptCssScanner,
+  JavaScriptSourceRange,
+} from "./javascript-scanner.ts";
 export {
   hasModelSourceOptions,
   validateProjectModelInput,
@@ -98,6 +105,7 @@ export function resolveModelInput(input: ModelInput): CssDocEntry[] {
         fileName: input.sourceKey,
         parse,
         resolveInterpolations: input.resolveInterpolations,
+        scanJavaScript: input.scanJavaScript,
       })
     : parseCssDocs(css, { configuration: input.configuration, fileName: input.sourceKey, parse });
 }
@@ -160,6 +168,8 @@ export interface EmbeddedOptions {
   tags?: readonly string[];
   /** Resolve scanner-detected interpolations without changing projected CSS or source offsets. */
   resolveInterpolations?: InterpolationResolver;
+  /** Optional parser-backed scanner for a complete JavaScript host source. */
+  scanJavaScript?: JavaScriptCssScanner;
 }
 
 /** One embedded CSS region discovered in a host source. */
@@ -208,22 +218,6 @@ interface Mask {
 const dialectFromLang = (lang: string | undefined): CssDialect => {
   const l = lang?.toLowerCase();
   return l === "scss" || l === "sass" || l === "less" ? l : "css";
-};
-
-/**
- * Detect the embedded host for a filename, or `undefined` when it isn't one cssdoc extracts from
- * (including plain `.css`/`.scss`/`.less`, which callers should feed through as-is rather than project).
- */
-export const detectEmbeddedHost = (filename?: string): EmbeddedHost | undefined => {
-  const ext =
-    filename === undefined
-      ? undefined
-      : FILE_EXTENSION.exec(filename.toLowerCase())?.groups.extension;
-  if (!ext) return undefined;
-  if (["js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts"].includes(ext)) return "js";
-  if (["html", "htm", "vue", "svelte", "astro"].includes(ext)) return "html";
-  if (["md", "mdx", "markdown"].includes(ext)) return "markdown";
-  return undefined;
 };
 
 /** Skips a JavaScript regular-expression literal, returning undefined for division or an unclosed literal. */
@@ -589,6 +583,12 @@ function scan(
 ): { regions: Region[]; masks: Mask[]; comments: Mask[]; blanks: Mask[] } {
   const host = opts.host && opts.host !== "auto" ? opts.host : detectEmbeddedHost(opts.filename);
   const tags = opts.tags ?? DEFAULT_TAGS;
+  if (opts.scanJavaScript) {
+    if (host && host !== "js") throw new TypeError("JavaScript scanners require a JS host.");
+    const result = opts.scanJavaScript(source, tags);
+    validateJavaScriptCssScan(source, result);
+    return { ...result, blanks: [] };
+  }
   if (host === "js") return { ...scanJs(source, tags), blanks: [] };
   if (host === "html") {
     return { regions: scanHtml(source).regions, masks: [], comments: [], blanks: [] };

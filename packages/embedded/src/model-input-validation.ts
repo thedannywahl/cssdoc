@@ -3,6 +3,7 @@ import type { CssDialect } from "@cssdoc/dialects";
 
 import type { EmbeddedHost } from "./host-types.ts";
 import type { InterpolationResolver } from "./interpolation-ranges.ts";
+import type { JavaScriptCssScanner } from "./javascript-scanner.ts";
 
 /** A parsed model or source input shared by the output adapters. */
 export interface ModelInput {
@@ -20,10 +21,15 @@ export interface ModelInput {
   dialect?: CssDialect;
   /** Resolve scanner-detected interpolations when parsing embedded source. */
   resolveInterpolations?: InterpolationResolver;
+  /** Discover CSS templates using an injected JavaScript parser. */
+  scanJavaScript?: JavaScriptCssScanner;
 }
 
 /** Ensures a resolver has embedded source to operate on. */
 export function validateInterpolationResolverInput(input: ModelInput): void {
+  if (input.scanJavaScript && (input.entries || input.lang !== "js")) {
+    throw new TypeError("JavaScript scanning requires a JavaScript source, not parsed entries.");
+  }
   if (!input.resolveInterpolations) return;
   if (input.entries) {
     throw new TypeError("Interpolation resolution cannot be applied to parsed entries.");
@@ -40,7 +46,8 @@ export function hasModelSourceOptions(input: ModelInput): boolean {
     input.sourceKey !== undefined ||
     input.lang !== undefined ||
     input.dialect !== undefined ||
-    input.resolveInterpolations !== undefined
+    input.resolveInterpolations !== undefined ||
+    input.scanJavaScript !== undefined
   );
 }
 

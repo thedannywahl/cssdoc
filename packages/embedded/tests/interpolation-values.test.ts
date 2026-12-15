@@ -110,6 +110,25 @@ test("shared model input forwards interpolation resolution for embedded source",
   );
 });
 
+test("shared model input validates and forwards an injected JavaScript scanner", () => {
+  const css = "/** @component card */ const style = css`.card {}`;";
+  const start = css.indexOf("`") + 1;
+  const end = css.lastIndexOf("`");
+  const scanJavaScript = () => ({
+    regions: [{ start, end, host: "js" as const, dialect: "css" as const }],
+    masks: [],
+    comments: [{ start: 0, end: css.indexOf("*/") + 2 }],
+  });
+
+  expect(resolveModelInput({ css, lang: "js", scanJavaScript }).map(({ name }) => name)).toEqual([
+    "card",
+  ]);
+  expect(() => resolveModelInput({ css, scanJavaScript })).toThrow(/JavaScript source/u);
+  expect(() => resolveModelInput({ entries: [], lang: "js", scanJavaScript })).toThrow(
+    /parsed entries/u,
+  );
+});
+
 test("embedded projection exposes dynamic value sites without masked values", () => {
   const source = [
     "const styles = css`",

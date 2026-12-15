@@ -32,6 +32,14 @@ adapter can select its syntax:
 
 For example, `createOxcInterpolationResolver("component.tsx")` returns an Oxc-backed resolver.
 
+For parser-backed template discovery, pass the program and the parser's comment nodes to
+`createEstreeJavaScriptScanner(program, comments)`, then pass the returned function as
+`scanJavaScript` to an embedded-source API. Babel and Oxc also provide
+`createBabelJavaScriptScanner(filename)` and `createOxcJavaScriptScanner(filename)`. Scanner
+adapters cache their most recent source and throw on host syntax errors. When supplied, the
+scanner selects JavaScript templates only, including when host detection is otherwise automatic;
+it doesn't scan HTML or Markdown. The lexer remains the default when no scanner is supplied.
+
 Parsing errors are thrown rather than treated as unresolved interpolations. The base entry point
 remains parser-independent.
 

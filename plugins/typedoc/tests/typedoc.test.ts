@@ -54,6 +54,35 @@ test("emitCssApi forwards the embedded interpolation resolver", () => {
   }
 });
 
+test("emitCssApi forwards the JavaScript template scanner", () => {
+  const css = "/** @component card */ const style = css`.card {}`;";
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-scanner-"));
+  const start = css.indexOf("`") + 1;
+  const end = css.lastIndexOf("`");
+  let calls = 0;
+  try {
+    const result = emitCssApi({
+      outputDirectory: out,
+      css,
+      sourceKey: "card.js",
+      lang: "js",
+      scanJavaScript: () => {
+        calls++;
+        return {
+          regions: [{ start, end, host: "js", dialect: "css" }],
+          masks: [],
+          comments: [{ start: 0, end: css.indexOf("*/") + 2 }],
+        };
+      },
+    });
+
+    expect(calls).toBeGreaterThan(0);
+    expect(result.entries.map(({ name }) => name)).toEqual(["card"]);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test("TypeDoc validates the registered modifier precedence option", async () => {
   const app = await Application.bootstrap({ plugin: [], tsconfig });
   load(app);

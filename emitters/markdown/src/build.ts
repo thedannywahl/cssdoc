@@ -23,6 +23,7 @@ import {
   parseCssDocsFromSource,
   validateProjectModelInput,
   type InterpolationResolver,
+  type JavaScriptCssScanner,
 } from "@cssdoc/embedded";
 import {
   entriesForProject,
@@ -133,6 +134,8 @@ export interface BuildCssApiOptions extends RenderEntryOptions, RenderIndexOptio
   dialect?: CssDialect;
   /** Resolve scanner-detected interpolations in an embedded source. */
   resolveInterpolations?: InterpolationResolver;
+  /** Discover CSS templates using an injected JavaScript parser. */
+  scanJavaScript?: JavaScriptCssScanner;
   /** The sidebar file name (defaults to `css-sidebar.json`). */
   sidebarFileName?: string;
   /** Explicit portable output slugs keyed by record reference. */
@@ -322,9 +325,7 @@ function parseSourceInput(options: BuildCssApiOptions): CssDocEntry[] {
   if (!isPortableSourceKey(options.sourceKey)) {
     throw new TypeError("A portable sourceKey is required with CSS.");
   }
-  if (options.resolveInterpolations && (!options.lang || options.lang === "css")) {
-    throw new TypeError("Interpolation resolution requires an embedded source language.");
-  }
+  validateSourceParsers(options);
   const { css } = options;
   const parse =
     options.dialect && options.dialect !== "css" ? resolveParser(options.dialect) : undefined;
@@ -336,6 +337,7 @@ function parseSourceInput(options: BuildCssApiOptions): CssDocEntry[] {
           fileName: options.sourceKey,
           parse,
           resolveInterpolations: options.resolveInterpolations,
+          scanJavaScript: options.scanJavaScript,
         })
       : parseCssDocs(css, {
           configuration: options.configuration,
@@ -343,6 +345,16 @@ function parseSourceInput(options: BuildCssApiOptions): CssDocEntry[] {
           parse,
         });
   return parsed;
+}
+
+/** Rejects host-specific parser options when their source language is incompatible. */
+function validateSourceParsers(options: BuildCssApiOptions): void {
+  if (options.resolveInterpolations && (!options.lang || options.lang === "css")) {
+    throw new TypeError("Interpolation resolution requires an embedded source language.");
+  }
+  if (options.scanJavaScript && options.lang !== "js") {
+    throw new TypeError("JavaScript scanning requires a JavaScript source.");
+  }
 }
 
 /** Stores a component display name and its generated or provider page URL. */

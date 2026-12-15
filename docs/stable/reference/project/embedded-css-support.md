@@ -74,6 +74,9 @@ portable `fileName`, then pass that same source key, the scanner projection, and
 function. Ambiguous templates and record identities stay unresolved. The returned authoring model
 can contain private targets; public projection removes contexts that don't resolve to a visible record.
 This opt-in path doesn't yet resolve imports, nested pseudo-class arguments, or composition contents.
+For parser-backed JavaScript template discovery, pass `scanJavaScript` from
+`@cssdoc/embedded-estree`. Its Babel and Oxc subpaths provide scanners, or an existing ESTree
+program and its comment nodes can be supplied directly. Parser errors are reported to the caller.
 When a host contains CSS, SCSS, and Less regions together, cssdoc parses each region with its
 declared dialect while preserving source locations.
 

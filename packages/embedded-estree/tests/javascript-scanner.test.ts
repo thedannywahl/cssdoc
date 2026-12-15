@@ -1,0 +1,120 @@
+import { parse as parseBabel } from "@babel/parser";
+import {
+  parseCssDocsFromSource,
+  projectCssWithInterpolations,
+  type JavaScriptCssScan,
+} from "@cssdoc/embedded";
+import { parseSync } from "oxc-parser";
+import { expect, test } from "vite-plus/test";
+
+import { createBabelJavaScriptScanner } from "../src/babel.ts";
+import { createEstreeInterpolationResolver, createEstreeJavaScriptScanner } from "../src/index.ts";
+import { createOxcJavaScriptScanner } from "../src/oxc.ts";
+
+const parsers = [
+  {
+    name: "Babel",
+    parse: (source: string) => {
+      const { program, comments } = parseBabel(source, {
+        sourceType: "module",
+        plugins: ["estree", "typescript"],
+      });
+      return { program, comments: comments ?? [] };
+    },
+  },
+  {
+    name: "Oxc",
+    parse: (source: string) => {
+      const { program, comments, errors } = parseSync("fixture.ts", source, {
+        sourceType: "module",
+      });
+      if (errors.length > 0) throw new Error(errors.map(({ message }) => message).join("\n"));
+      return { program, comments };
+    },
+  },
+];
+
+test.each(parsers)("$name projects parser-backed templates and exact UTF-16 masks", ({ parse }) => {
+  const source = [
+    'const label = "😀"; const markup = "<style>.ghost {}</style>";',
+    'const size: string = "big";',
+    "/** @component card */",
+    "export const Card = styled.div`",
+    "  .card {} .card--${ size /* } */ } {}",
+    "  ${css`.not-a-separate-template {}`}",
+    "`;",
+    "const empty = css``;",
+  ].join("\r\n");
+  const { program, comments } = parse(source);
+  const scanJavaScript = createEstreeJavaScriptScanner(program, comments);
+  const projection = projectCssWithInterpolations(source, { scanJavaScript });
+  const entries = parseCssDocsFromSource(source, {
+    scanJavaScript,
+    resolveInterpolations: createEstreeInterpolationResolver(program),
+  });
+  const sizeStart = source.indexOf("${ size");
+  const nestedStart = source.indexOf("${css");
+
+  expect(projection.regions).toHaveLength(2);
+  expect(projection.css).not.toContain(".ghost");
+  expect(projection.css).not.toContain(".not-a-separate-template");
+  expect(projection.interpolations.map(({ start, end }) => source.slice(start, end))).toEqual([
+    "${ size /* } */ }",
+    "${css`.not-a-separate-template {}`}",
+  ]);
+  expect(projection.interpolations.map(({ start }) => start)).toEqual([sizeStart, nestedStart]);
+  expect(entries.map(({ name }) => name)).toEqual(["card"]);
+  expect(entries[0].modifiers.map(({ name }) => name)).toEqual(["card--big"]);
+});
+
+test.each(parsers)(
+  "$name honors configured tag names and rejects stale source offsets",
+  ({ parse }) => {
+    const source = "/** @component card */ const styles = design.css`.card {}`;";
+    const { program, comments } = parse(source);
+    const scanJavaScript = createEstreeJavaScriptScanner(program, comments);
+
+    expect(projectCssWithInterpolations(source, { scanJavaScript }).regions).toEqual([]);
+    expect(
+      projectCssWithInterpolations(source, { scanJavaScript, tags: ["design"] }).regions,
+    ).toHaveLength(1);
+    expect(() =>
+      projectCssWithInterpolations(`x${source}`, { scanJavaScript, tags: ["design"] }),
+    ).toThrow(/offsets/u);
+  },
+);
+
+test("rejects malformed or host-incompatible injected scans", () => {
+  const source = "const styles = css`.card {}`;";
+  const invalid: JavaScriptCssScan = {
+    regions: [{ start: 0, end: source.length, host: "js", dialect: "css" }],
+    masks: [],
+    comments: [],
+  };
+
+  expect(() => projectCssWithInterpolations(source, { scanJavaScript: () => invalid })).toThrow(
+    /invalid or overlapping/u,
+  );
+  expect(() =>
+    projectCssWithInterpolations(source, { host: "html", scanJavaScript: () => invalid }),
+  ).toThrow(/require a JS host/u);
+});
+
+test.each([
+  ["Babel", createBabelJavaScriptScanner],
+  ["Oxc", createOxcJavaScriptScanner],
+])("%s scanner adapter parses new sources and reports syntax errors", (_name, createScanner) => {
+  const scanJavaScript = createScanner("fixture.ts");
+  const first = "/** @component first */ const a = css`.first {}`;";
+  const second = "/** @component second */ const b = css`.second {}`;";
+
+  expect(parseCssDocsFromSource(first, { scanJavaScript }).map(({ name }) => name)).toEqual([
+    "first",
+  ]);
+  expect(parseCssDocsFromSource(second, { scanJavaScript }).map(({ name }) => name)).toEqual([
+    "second",
+  ]);
+  expect(() => projectCssWithInterpolations("const = ;", { scanJavaScript })).toThrow(
+    "Unexpected token",
+  );
+});
