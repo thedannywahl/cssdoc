@@ -45,7 +45,7 @@ adapters cache their most recent source and throw on host syntax errors. When su
 scanner selects JavaScript templates only, including when host detection is otherwise automatic;
 it doesn't scan HTML or Markdown. The lexer remains the default when no scanner is supplied.
 Use `createBabelEmbeddedOptions(filename)` or `createOxcEmbeddedOptions(filename)` to share one
-parsed source between scanning and interpolation resolution.
+parsed source between scanning, interpolation resolution, and `getProgram(source)` for host analysis.
 Node hosts can use `createNodeEmbeddedOptionsLoader()` from `@cssdoc/embedded-estree/node` to
 choose Oxc, falling back to Babel only if Oxc's native binding can't load. Install both peers.
 

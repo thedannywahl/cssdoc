@@ -4,13 +4,9 @@
  * @module \@cssdoc/embedded-estree/babel
  */
 import { parse, type ParserPlugin } from "@babel/parser";
-import type {
-  EmbeddedOptions,
-  InterpolationResolver,
-  JavaScriptCssScanner,
-} from "@cssdoc/embedded";
+import type { InterpolationResolver, JavaScriptCssScanner } from "@cssdoc/embedded";
 
-import { createHostAdapter } from "./host-adapter.ts";
+import { createHostAdapter, type EstreeHostOptions } from "./host-adapter.ts";
 
 /** Selects Babel plugins from the host filename. */
 function parserPlugins(filename: string): ParserPlugin[] {
@@ -48,9 +44,7 @@ export function createBabelJavaScriptScanner(filename: string): JavaScriptCssSca
  * @param filename - Host filename used to select Babel syntax.
  * @returns Parser-backed embedded source options.
  */
-export function createBabelEmbeddedOptions(
-  filename: string,
-): Required<Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations">> {
+export function createBabelEmbeddedOptions(filename: string): EstreeHostOptions {
   const plugins = parserPlugins(filename);
   return createHostAdapter((source) => {
     const { program, comments } = parse(source, {

@@ -10,18 +10,27 @@ interface ParsedHost {
   comments: readonly unknown[];
 }
 
+/** Parser-backed embedded options and access to their shared ESTree program. */
+export interface EstreeHostOptions extends Required<
+  Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations">
+> {
+  /** Parse this exact source or reuse its last successful program. */
+  getProgram: (source: string) => EstreeProgram;
+}
+
 /** Creates matching scanner and resolver callbacks with a one-source parser cache. */
-export function createHostAdapter(
-  parse: (source: string) => ParsedHost,
-): Required<Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations">> {
+export function createHostAdapter(parse: (source: string) => ParsedHost): EstreeHostOptions {
   let cachedSource: string | undefined;
   let cached:
-    | Required<Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations">>
+    | (Required<Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations">> & {
+        program: EstreeProgram;
+      })
     | undefined;
   const callbacks = (source: string) => {
     if (source !== cachedSource || !cached) {
       const { program, comments } = parse(source);
       cached = {
+        program,
         scanJavaScript: createEstreeJavaScriptScanner(program, comments),
         resolveInterpolations: createEstreeInterpolationResolver(program),
       };
@@ -30,6 +39,7 @@ export function createHostAdapter(
     return cached;
   };
   return {
+    getProgram: (source) => callbacks(source).program,
     scanJavaScript: (source, tags) => callbacks(source).scanJavaScript(source, tags),
     resolveInterpolations: (source, projection) =>
       callbacks(source).resolveInterpolations(source, projection),

@@ -102,4 +102,9 @@ test.each([
 
   expect(entry.name).toBe("card");
   expect(entry.modifiers.map(({ name }) => name)).toEqual(["card--big"]);
+
+  const program = options.getProgram(source);
+
+  expect(options.getProgram(source)).toBe(program);
+  expect(options.getProgram(`${source}\nconst other = 1;`)).not.toBe(program);
 });

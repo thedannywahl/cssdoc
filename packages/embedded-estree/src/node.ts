@@ -7,12 +7,15 @@ import { createRequire } from "node:module";
 
 import { detectEmbeddedHost, type EmbeddedOptions } from "@cssdoc/embedded";
 
+import type { EstreeHostOptions } from "./host-adapter.ts";
+
 /** Loads optional parser adapters synchronously for Node hosts. */
 const require = createRequire(import.meta.url);
 /** Creates the scanner and resolver for one JavaScript source. */
 type AdapterFactory = (
   filename: string,
-) => Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations">;
+) => Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations"> &
+  Partial<Pick<EstreeHostOptions, "getProgram">>;
 
 /** Checks a loaded module for its expected adapter factory. */
 function hasFactory(value: unknown, name: string): value is Record<string, AdapterFactory> {

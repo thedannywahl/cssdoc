@@ -3,14 +3,10 @@
  *
  * @module \@cssdoc/embedded-estree/oxc
  */
-import type {
-  EmbeddedOptions,
-  InterpolationResolver,
-  JavaScriptCssScanner,
-} from "@cssdoc/embedded";
+import type { InterpolationResolver, JavaScriptCssScanner } from "@cssdoc/embedded";
 import { parseSync } from "oxc-parser";
 
-import { createHostAdapter } from "./host-adapter.ts";
+import { createHostAdapter, type EstreeHostOptions } from "./host-adapter.ts";
 
 /** Parses one host source and rejects reported errors. */
 function parseSource(filename: string, source: string) {
@@ -47,8 +43,6 @@ export function createOxcJavaScriptScanner(filename: string): JavaScriptCssScann
  * @param filename - Host filename used to select the Oxc syntax.
  * @returns Parser-backed embedded source options.
  */
-export function createOxcEmbeddedOptions(
-  filename: string,
-): Required<Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations">> {
+export function createOxcEmbeddedOptions(filename: string): EstreeHostOptions {
   return createHostAdapter((source) => parseSource(filename, source));
 }
