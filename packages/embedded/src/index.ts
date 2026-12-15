@@ -55,7 +55,13 @@ import {
   type InterpolationResolver,
 } from "./interpolation-ranges.ts";
 import { validateJavaScriptCssScan, type JavaScriptCssScanner } from "./javascript-scanner.ts";
-import { skipInterpolation, skipString, skipTemplate } from "./js-lexemes.ts";
+import {
+  skipBlockComment,
+  skipInterpolation,
+  skipLineComment,
+  skipString,
+  skipTemplate,
+} from "./js-lexemes.ts";
 import {
   hasModelSourceOptions,
   validateInterpolationResolverInput,
@@ -298,14 +304,11 @@ function regexMayFollowKeyword(word: string): boolean {
 
 /** Skips a block comment and records doc-comment ranges. */
 function scanBlockComment(src: string, start: number, comments: Mask[]): number {
-  let end = start + 2;
-  while (end < src.length && !(src[end] === ASTERISK_CHAR && src[end + 1] === FORWARD_SLASH_CHAR)) {
-    end++;
-  }
+  const end = skipBlockComment(src, start);
   if (src[start + 2] === ASTERISK_CHAR) {
-    comments.push({ start, end: Math.min(end + 2, src.length), incomplete: end >= src.length });
+    comments.push({ start, end: Math.min(end + 1, src.length), incomplete: end >= src.length });
   }
-  return end + 1;
+  return end;
 }
 
 /** Scans a tagged CSS template and records interpolation masks. */
@@ -321,15 +324,6 @@ function scanCssTemplate(src: string, start: number, masks: Mask[]): Region {
     }
   }
   return { start, end, host: "js", dialect: "css" };
-}
-
-/** Returns the position at the end of a JavaScript line comment. */
-function skipLineComment(src: string, start: number): number {
-  let end = start;
-  while (end < src.length && src[end] !== LINE_FEED_CHAR && src[end] !== CARRIAGE_RETURN_CHAR) {
-    end++;
-  }
-  return end;
 }
 
 /** Skips JavaScript comments and quoted strings during template scanning. */

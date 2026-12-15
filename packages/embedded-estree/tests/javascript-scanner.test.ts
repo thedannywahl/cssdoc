@@ -34,6 +34,50 @@ const parsers = [
   },
 ];
 
+const sharedScannerFixtures = [
+  {
+    name: "multiple templates and attached comments",
+    source: [
+      "/** @component card - Card. */",
+      "const card = css`.card {} .card--${size} {}`;",
+      "/** @component badge - Badge. */",
+      "const badge = styled.span`.badge {} .badge__icon {}`;",
+    ].join("\n"),
+  },
+  {
+    name: "nested expressions, comments, and UTF-16 offsets",
+    source: [
+      'const label = "😀";',
+      "/** @component card */",
+      "const card = css`.card {} .card--${pick({ value: `wide${suffix}` /* } */ })} {}`;",
+    ].join("\r\n"),
+  },
+  {
+    name: "configured tag chains",
+    source:
+      "/** @component card */ const card = design.button.attrs({ role: 'button' })`.card {}`;",
+    tags: ["design"],
+  },
+];
+
+test.each(
+  parsers.flatMap((parser) => sharedScannerFixtures.map((fixture) => ({ parser, fixture }))),
+)("$parser.name matches the baseline scanner for $fixture.name", ({ parser, fixture }) => {
+  const { program, comments } = parser.parse(fixture.source);
+  const baselineOptions = { host: "js" as const, tags: fixture.tags };
+  const parserOptions = {
+    ...baselineOptions,
+    scanJavaScript: createEstreeJavaScriptScanner(program, comments),
+  };
+  const baseline = projectCssWithInterpolations(fixture.source, baselineOptions);
+  const parsed = projectCssWithInterpolations(fixture.source, parserOptions);
+
+  expect(parsed).toEqual(baseline);
+  expect(parseCssDocsFromSource(fixture.source, parserOptions)).toEqual(
+    parseCssDocsFromSource(fixture.source, baselineOptions),
+  );
+});
+
 test.each(parsers)("$name projects parser-backed templates and exact UTF-16 masks", ({ parse }) => {
   const source = [
     'const label = "😀"; const markup = "<style>.ghost {}</style>";',
