@@ -6,7 +6,7 @@ import type { CssDocConfiguration } from "./configuration.ts";
 import { deriveSelectorName, parsePartArg } from "./grammar/headers.ts";
 import type { ParsedDoc } from "./grammar/model.ts";
 import type { ModifierMatcher } from "./modifier.ts";
-import { selectorClassNames } from "./selector-classes.ts";
+import { selectorBranches, selectorClassNames } from "./selector-classes.ts";
 import { finalSelectorCompound } from "./structure-boundaries.ts";
 
 /** Reads classes after the last combinator without visiting nested selector functions. */
@@ -32,6 +32,17 @@ export function selectorPartClassNames(selector: string): string[] {
     if (error instanceof SyntaxError) return [];
     throw error;
   }
+}
+
+/** Reads an authored wildcard family consisting of one class and a trailing `*`. */
+export function selectorPartFamilyName(selector: string): string | undefined {
+  if (!selector.endsWith("*")) return undefined;
+  const prefix = selector.slice(0, -1);
+  if (!prefix.startsWith(".") || prefix.trimEnd() !== prefix) return undefined;
+  const branches = selectorBranches(prefix);
+  if (branches.length !== 1 || branches[0].children.size !== 1) return undefined;
+  const node = branches[0].children.first;
+  return node?.type === "ClassSelector" ? `${ident.decode(node.name)}*` : undefined;
 }
 
 /** Finds BEM parts from class selector nodes, not text inside attribute values. */
@@ -96,7 +107,11 @@ export function splitAstPartArg(
   configuration?: CssDocConfiguration,
 ): { selector: string; name: string; description?: string } {
   const { selector, explicitName, description } = parsePartArg(rest, configuration);
-  return { selector, name: explicitName ?? selectorPartName(selector), description };
+  return {
+    selector,
+    name: explicitName ?? selectorPartFamilyName(selector) ?? selectorPartName(selector),
+    description,
+  };
 }
 
 /** Rebuilds full-parser part declarations with AST-derived identities. */
@@ -105,7 +120,10 @@ export function resolvePartDeclarations(doc: ParsedDoc): void {
   doc.partSelectors.clear();
   for (const declaration of doc.surfaceDeclarations) {
     if (declaration.kind !== "part") continue;
-    declaration.name = declaration.explicitName ?? selectorPartName(declaration.selector);
+    declaration.name =
+      declaration.explicitName ??
+      selectorPartFamilyName(declaration.selector) ??
+      selectorPartName(declaration.selector);
     doc.parts.set(declaration.name, declaration.description);
     if (declaration.selector === `.${declaration.name}`) {
       doc.partSelectors.delete(declaration.name);

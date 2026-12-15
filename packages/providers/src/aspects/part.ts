@@ -1,4 +1,9 @@
-import { isStandalonePartUnion, selectorPartClassNames, splitAstPartArg } from "@cssdoc/core";
+import {
+  isStandalonePartUnion,
+  selectorPartClassNames,
+  selectorPartFamilyName,
+  splitAstPartArg,
+} from "@cssdoc/core";
 import { matchSelectorSubject } from "@cssdoc/core/selectors";
 import {
   memberKey,
@@ -98,10 +103,14 @@ function authoredPartDiagnostic(
   info: RecordInfo,
   { name, selector, span }: ReturnType<typeof authoredPartDeclarations>[number],
 ): Diagnostic | undefined {
+  const family = selectorPartFamilyName(selector);
+  if (family && info.entry.parts.some((part) => part.pattern && part.name === family)) {
+    return undefined;
+  }
   const subjectStatus = validateSelectorMemberSubject(selector, "part");
-  if (subjectStatus === "unsupported") return undefined;
+  if (subjectStatus === "unsupported" && !family) return undefined;
   const location = span ?? info.authoredPartLines.get(name) ?? info.span;
-  if (subjectStatus === "invalid" || isStandalonePartUnion(selector)) {
+  if ((subjectStatus === "invalid" && !family) || isStandalonePartUnion(selector)) {
     return warn({
       aspect: "part",
       rule: "invalid-surface-subject",
@@ -111,7 +120,9 @@ function authoredPartDiagnostic(
       span: location,
     });
   }
-  if (partSelectorDefined(info, selector)) return ambiguousPartDiagnostic(info, selector, location);
+  if (!family && partSelectorDefined(info, selector)) {
+    return ambiguousPartDiagnostic(info, selector, location);
+  }
   return warn({
     aspect: "part",
     rule: "surface-not-found",
@@ -141,7 +152,9 @@ function documentedPartDiagnostics(
       const diagnostic = undocumentedPartDiagnostic(info, documentedPart.name);
       if (diagnostic) result.push(diagnostic);
     }
-    const diagnostic = partNameDiagnostic(info, documentedPart.name, naming);
+    const diagnostic = documentedPart.pattern
+      ? undefined
+      : partNameDiagnostic(info, documentedPart.name, naming);
     if (diagnostic) result.push(diagnostic);
   }
   return result;

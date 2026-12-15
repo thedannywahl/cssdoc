@@ -102,3 +102,15 @@ test("validates legacy part metadata when authored tags aren't available", () =>
 
   expect(partModel(index).filter(({ rule }) => rule === "surface-not-found")).toEqual([]);
 });
+
+test("reports an authored part family without a matching dynamic family", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__item-* - Dynamic items.
+ */
+.card {}
+.card__item-small {}`);
+
+  expect(partModel(index)).toContainEqual(
+    expect.objectContaining({ rule: "surface-not-found", tag: "part" }),
+  );
+});

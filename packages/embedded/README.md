@@ -12,6 +12,7 @@ this metadata doesn't resolve interpolation values.
 Embedded parsing and linting don't infer custom-property references or validate values from
 declarations containing dynamic interpolations. A modifier or part class with a stable static prefix
 and dynamic suffix is represented as a wildcard family; other selector interpolations remain unresolved.
+Document a part family using a trailing wildcard, such as `@part .card__item-* - Items.`.
 Caller-supplied interpolation ranges extend the scanner's ranges. Exact matches are combined, but
 partial overlaps are rejected.
 

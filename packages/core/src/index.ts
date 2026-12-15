@@ -68,6 +68,7 @@ export {
   isStandalonePartUnion,
   selectorElements,
   selectorPartClassNames,
+  selectorPartFamilyName,
   splitAstPartArg,
 } from "./part-identity.ts";
 export { selectorClassNames } from "./selector-classes.ts";
