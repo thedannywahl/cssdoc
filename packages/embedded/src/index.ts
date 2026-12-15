@@ -14,7 +14,6 @@
  * @module \@cssdoc/embedded
  */
 import {
-  type CssDocConfiguration,
   type CssDocEntry,
   type CssInterpolationRange,
   type ParseOptions,
@@ -55,6 +54,11 @@ import {
   type InterpolationResolver,
 } from "./interpolation-ranges.ts";
 import { skipInterpolation, skipString, skipTemplate } from "./js-lexemes.ts";
+import {
+  hasModelSourceOptions,
+  validateInterpolationResolverInput,
+  type ModelInput,
+} from "./model-input-validation.ts";
 import { createDialectProjectionParser } from "./projection-parser.ts";
 import { writeProjectionRange } from "./projection-text.ts";
 import { nearestDocComment, recoverCssDocs, type EmbeddedRecoveryResult } from "./recovery.ts";
@@ -67,22 +71,11 @@ export type {
 } from "./interpolation-ranges.ts";
 export type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
 export type { EmbeddedRecoveryResult, EmbeddedSyntaxDiagnostic } from "./recovery.ts";
-
-/** A parsed model or source input shared by the output adapters. */
-export interface ModelInput {
-  /** Source strings to concatenate with newlines and parse; defaults to an empty string. */
-  css?: string | string[];
-  /** Parsed entries; when supplied, they take precedence over source and parser options. */
-  entries?: CssDocEntry[];
-  /** Tag configuration used when parsing CSS. */
-  configuration?: CssDocConfiguration;
-  /** Portable source key recorded on parsed entries. */
-  sourceKey?: string;
-  /** Non-CSS hosts extract embedded CSS first. Defaults to CSS. */
-  lang?: EmbeddedHost | "css";
-  /** Stylesheet dialect used to select the parser. Defaults to CSS. */
-  dialect?: ParserDialect;
-}
+export {
+  hasModelSourceOptions,
+  validateProjectModelInput,
+  type ModelInput,
+} from "./model-input-validation.ts";
 
 /**
  * Resolve source input to the documentation model without applying output projection.
@@ -91,6 +84,7 @@ export interface ModelInput {
  * @returns The supplied entries or the parsed model.
  */
 export function resolveModelInput(input: ModelInput): CssDocEntry[] {
+  validateInterpolationResolverInput(input);
   if (input.entries) return input.entries;
   validateModelSource(input);
   const css = Array.isArray(input.css) ? input.css.join("\n") : (input.css ?? "");
@@ -101,6 +95,7 @@ export function resolveModelInput(input: ModelInput): CssDocEntry[] {
         configuration: input.configuration,
         fileName: input.sourceKey,
         parse,
+        resolveInterpolations: input.resolveInterpolations,
       })
     : parseCssDocs(css, { configuration: input.configuration, fileName: input.sourceKey, parse });
 }
@@ -128,11 +123,7 @@ export function resolveProjectModelInput<T extends object>(
   if (
     input.project !== undefined &&
     input.project !== null &&
-    (input.css !== undefined ||
-      input.sourceKey !== undefined ||
-      input.entries !== undefined ||
-      input.lang !== undefined ||
-      input.dialect !== undefined)
+    (hasModelSourceOptions(input) || input.entries !== undefined)
   ) {
     throw new TypeError("Pass either a project or source entries and parser options, not both.");
   }

@@ -98,6 +98,26 @@ test("serializes and validates dynamic part-family metadata", () => {
   );
 });
 
+test("resolves embedded interpolations before writing the model", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-interpolation-"));
+  try {
+    const result = writeJson({
+      css: "/** @component card */ const style = css`.card {} .card--${size} {}`;",
+      sourceKey: "card.js",
+      lang: "js",
+      outDir,
+      resolveInterpolations: (_source, projection) =>
+        projection.interpolations.map((range) => ({ ...range, kind: "literal", value: "big" })),
+    });
+
+    expect(parseModel(readFileSync(result.modelPath, "utf8"))[0].modifiers).toMatchObject([
+      { name: "card--big" },
+    ]);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("public JSON doesn't expose private relationship targets or their prose headers", () => {
   const entries = parseCssDocs(`/** @component parent
  * @related secret - Secret relation.

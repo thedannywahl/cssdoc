@@ -60,6 +60,8 @@ The default scanner doesn't resolve expression values.
 For parsing, recovery, and linting, `resolveInterpolations` can receive the host source and scanner
 projection and return resolved ranges. Each returned range must exactly match a scanner mask;
 conflicting literal values are rejected. The callback runs synchronously and its errors propagate.
+Source-based Markdown, HTML, JSON, LLM digest, and TypeDoc emitters also accept this option for
+embedded sources. Supply it when parsing source, not alongside parsed entries, a project, or an index.
 When a host contains CSS, SCSS, and Less regions together, cssdoc parses each region with its
 declared dialect while preserving source locations.
 

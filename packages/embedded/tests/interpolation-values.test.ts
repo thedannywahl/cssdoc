@@ -6,7 +6,31 @@ import {
   parseCssDocsFromSource,
   projectCssWithInterpolations,
   recoverCssDocsFromSource,
+  resolveModelInput,
 } from "../src/index.ts";
+
+test("shared model input forwards interpolation resolution for embedded source", () => {
+  const css = "/** @component card */ const style = css`.card {} .card--${size} {}`;";
+  const resolveInterpolations = (
+    _source: string,
+    projection: ReturnType<typeof projectCssWithInterpolations>,
+  ) =>
+    projection.interpolations.map((range) => ({
+      ...range,
+      kind: "literal" as const,
+      value: "big",
+    }));
+
+  const [entry] = resolveModelInput({ css, lang: "js", resolveInterpolations });
+
+  expect(entry.modifiers.map(({ name }) => name)).toEqual(["card--big"]);
+  expect(() => resolveModelInput({ css, resolveInterpolations })).toThrow(
+    /embedded source language/u,
+  );
+  expect(() => resolveModelInput({ entries: [entry], resolveInterpolations })).toThrow(
+    /parsed entries/u,
+  );
+});
 
 test("embedded projection exposes dynamic value sites without masked values", () => {
   const source = [

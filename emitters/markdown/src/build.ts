@@ -18,7 +18,12 @@ import {
   type CssDocEntry,
 } from "@cssdoc/core";
 import { type CssDialect, resolveParser } from "@cssdoc/dialects";
-import { parseCssDocsFromSource } from "@cssdoc/embedded";
+import {
+  hasModelSourceOptions,
+  parseCssDocsFromSource,
+  validateProjectModelInput,
+  type InterpolationResolver,
+} from "@cssdoc/embedded";
 import {
   entriesForProject,
   projectRenderSnapshot,
@@ -126,6 +131,8 @@ export interface BuildCssApiOptions extends RenderEntryOptions, RenderIndexOptio
   lang?: "css" | "js" | "html" | "markdown";
   /** The stylesheet dialect of `css` (`scss`/`less` pick a dialect parser). Default `css`. */
   dialect?: CssDialect;
+  /** Resolve scanner-detected interpolations in an embedded source. */
+  resolveInterpolations?: InterpolationResolver;
   /** The sidebar file name (defaults to `css-sidebar.json`). */
   sidebarFileName?: string;
   /** Explicit portable output slugs keyed by record reference. */
@@ -289,7 +296,7 @@ function projectBuildEntries(options: BuildCssApiOptions): CssDocEntry[] {
 /** Selects project records or parses the legacy source input. */
 function entriesFromBuildInput(options: BuildCssApiOptions): CssDocEntry[] {
   if (options.project) {
-    validateProjectInput(options);
+    validateProjectModelInput(options);
     return entriesForProject(options.project);
   }
   if (options.index) {
@@ -301,12 +308,7 @@ function entriesFromBuildInput(options: BuildCssApiOptions): CssDocEntry[] {
 
 /** Rejects source inputs that would be ignored by a prebuilt index. */
 function validateIndexInput(options: BuildCssApiOptions): void {
-  if (
-    options.css !== undefined ||
-    options.sourceKey !== undefined ||
-    options.lang !== undefined ||
-    options.dialect !== undefined
-  ) {
+  if (hasModelSourceOptions(options)) {
     throw new TypeError("Pass either an index or CSS source and parser options, not both.");
   }
 }
@@ -320,6 +322,9 @@ function parseSourceInput(options: BuildCssApiOptions): CssDocEntry[] {
   if (!isPortableSourceKey(options.sourceKey)) {
     throw new TypeError("A portable sourceKey is required with CSS.");
   }
+  if (options.resolveInterpolations && (!options.lang || options.lang === "css")) {
+    throw new TypeError("Interpolation resolution requires an embedded source language.");
+  }
   const { css } = options;
   const parse =
     options.dialect && options.dialect !== "css" ? resolveParser(options.dialect) : undefined;
@@ -330,6 +335,7 @@ function parseSourceInput(options: BuildCssApiOptions): CssDocEntry[] {
           configuration: options.configuration,
           fileName: options.sourceKey,
           parse,
+          resolveInterpolations: options.resolveInterpolations,
         })
       : parseCssDocs(css, {
           configuration: options.configuration,
@@ -337,21 +343,6 @@ function parseSourceInput(options: BuildCssApiOptions): CssDocEntry[] {
           parse,
         });
   return parsed;
-}
-
-/** Rejects parser inputs that would be ignored when a resolved project is supplied. */
-function validateProjectInput(options: BuildCssApiOptions): void {
-  if (
-    options.css !== undefined ||
-    options.index !== undefined ||
-    options.sourceKey !== undefined ||
-    options.lookupFor !== undefined ||
-    options.configuration !== undefined ||
-    options.lang !== undefined ||
-    options.dialect !== undefined
-  ) {
-    throw new TypeError("Pass either a project or CSS and parser options, not both.");
-  }
 }
 
 /** Stores a component display name and its generated or provider page URL. */

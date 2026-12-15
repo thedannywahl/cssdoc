@@ -206,6 +206,8 @@
       "dup:759ad8aa:2",
       // emitters/html/src/index.ts and emitters/markdown/src/build.ts: format-owned assembly.
       "dup:a6e47571:2",
+      // HTML and Markdown select their own source modes before format-specific parsing.
+      "dup:262a5b79:2",
       // Format-specific build orchestration projects, sorts, and preflights its own pages.
       "dup:cb23876a:2",
       // packages/embedded/src/index.ts: parsing and linting project the same source into different results.

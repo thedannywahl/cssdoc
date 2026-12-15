@@ -16,7 +16,12 @@ import {
   selectExampleIndices,
   stateSelector,
 } from "@cssdoc/core";
-import { type ModelInput, resolveModelInput as resolveEntries } from "@cssdoc/embedded";
+import {
+  hasModelSourceOptions,
+  type ModelInput,
+  resolveModelInput as resolveEntries,
+  validateProjectModelInput,
+} from "@cssdoc/embedded";
 import {
   canonicalSectionKey,
   defaultSectionOrder,
@@ -737,7 +742,7 @@ function writePage(
 /** Selects project records or resolves the source input. */
 function entriesFromBuildInput(options: BuildHtmlOptions): CssDocEntry[] {
   if (options.project) {
-    validateProjectInput(options);
+    validateProjectModelInput(options);
     return entriesForProject(options.project);
   }
   if (options.index) {
@@ -764,31 +769,9 @@ function validateHtmlSourceInput(options: BuildHtmlOptions): void {
   }
 }
 
-/** Rejects source inputs that would be ignored by a resolved project. */
-function validateProjectInput(options: BuildHtmlOptions): void {
-  if (
-    options.css !== undefined ||
-    options.index !== undefined ||
-    options.sourceKey !== undefined ||
-    options.entries !== undefined ||
-    options.lookupFor !== undefined ||
-    options.configuration !== undefined ||
-    options.lang !== undefined ||
-    options.dialect !== undefined
-  ) {
-    throw new TypeError("Pass either a project or source entries and parser options, not both.");
-  }
-}
-
 /** Rejects source inputs that would be ignored by a prebuilt index. */
 function validateIndexInput(options: BuildHtmlOptions): void {
-  if (
-    options.entries !== undefined ||
-    options.css !== undefined ||
-    options.sourceKey !== undefined ||
-    options.lang !== undefined ||
-    options.dialect !== undefined
-  ) {
+  if (options.entries !== undefined || hasModelSourceOptions(options)) {
     throw new TypeError("Pass either an index or source entries and parser options, not both.");
   }
 }
