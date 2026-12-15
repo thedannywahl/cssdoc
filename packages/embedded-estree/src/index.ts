@@ -17,6 +17,8 @@ export { findEstreeImportReferences } from "./import-references.ts";
 export type { EstreeImportReference } from "./import-references.ts";
 export { findEstreeLocalReferences } from "./local-references.ts";
 export type { EstreeLocalReference } from "./local-references.ts";
+export { findEstreeRecordOwners } from "./record-owners.ts";
+export type { EstreeRecordOwner } from "./record-owners.ts";
 export { findEstreeTemplateSymbols } from "./template-symbols.ts";
 export type { EstreeTemplateSymbol } from "./template-symbols.ts";
 
