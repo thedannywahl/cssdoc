@@ -20,6 +20,8 @@ same file. It reports template bindings, not linked documentation records.
 without changing the records or their visibility.
 `findEstreeRecordExports` identifies exported names for uniquely documented, unambiguous templates;
 it retains private records and omits bindings that may have changed.
+`findEstreeRecordImports` associates direct imported interpolations with their documented owners
+without resolving the module or CSS context.
 `findEstreeRecordReferences` links local interpolations only when both templates have exactly one
 record. These authoring-side links still require CSS-context analysis and visibility projection.
 `findEstreeSelectorReferences` narrows those links to complete top-level selector nodes; it doesn't

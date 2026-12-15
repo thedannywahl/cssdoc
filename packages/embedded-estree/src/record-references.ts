@@ -4,12 +4,8 @@ import { projectionParser, type CssProjection, type EmbeddedOptions } from "@css
 
 import type { EstreeProgram } from "./estree.ts";
 import { findEstreeLocalReferences } from "./local-references.ts";
-import {
-  findEstreeRecordOwners,
-  lineStarts,
-  recordOffset,
-  type EstreeRecordOwner,
-} from "./record-owners.ts";
+import { findEstreeRecordOwners } from "./record-owners.ts";
+import { indexReferenceOwners } from "./reference-owners.ts";
 
 /** Syntactic evidence connecting two unambiguously documented same-file templates. */
 export interface EstreeRecordReference {
@@ -23,35 +19,6 @@ export interface EstreeRecordReference {
   target: CssDocEntry;
   /** Classification of the target host template. */
   kind: "component" | "composition";
-}
-
-/** Groups ownership evidence without choosing among multiple records in one template. */
-function recordsByTemplate(owners: readonly EstreeRecordOwner[]): Map<number, EstreeRecordOwner[]> {
-  const grouped = new Map<number, EstreeRecordOwner[]>();
-  for (const owner of owners) {
-    const { start } = owner.template;
-    const matches = grouped.get(start);
-    if (matches) matches.push(owner);
-    else grouped.set(start, [owner]);
-  }
-  return grouped;
-}
-
-/** Finds the last template starting no later than the interpolation. */
-function containingTemplate(
-  templates: readonly EstreeRecordOwner[],
-  start: number,
-  end: number,
-): EstreeRecordOwner | undefined {
-  let low = 0;
-  let high = templates.length;
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    if (templates[middle].template.start <= start) low = middle + 1;
-    else high = middle;
-  }
-  const owner = templates[low - 1];
-  return owner !== undefined && end <= owner.template.end ? owner : undefined;
 }
 
 /**
@@ -73,18 +40,14 @@ export function findEstreeRecordReferences(
   program: EstreeProgram,
   entries: readonly CssDocEntry[],
 ): EstreeRecordReference[] {
-  const grouped = recordsByTemplate(findEstreeRecordOwners(source, projection, program, entries));
-  const templates = [...grouped.values()]
-    .map(([owner]) => owner)
-    .sort((a, b) => a.template.start - b.template.start);
-  const starts = lineStarts(source);
+  const { grouped, ownerAt } = indexReferenceOwners(
+    source,
+    findEstreeRecordOwners(source, projection, program, entries),
+  );
   return findEstreeLocalReferences(program, projection).flatMap((reference) => {
-    const owner = containingTemplate(templates, reference.start, reference.end);
+    const owner = ownerAt(reference.start, reference.end);
     const targets = grouped.get(reference.target.start);
-    if (!owner || grouped.get(owner.template.start)?.length !== 1 || targets?.length !== 1) {
-      return [];
-    }
-    if (recordOffset(source, starts, owner.entry.source) > reference.start) return [];
+    if (!owner || targets?.length !== 1) return [];
 
     return [
       {

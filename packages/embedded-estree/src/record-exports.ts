@@ -5,6 +5,7 @@ import { analyzeBindings, isUnambiguousBinding } from "./binding-analysis.ts";
 import { nodeRange, type EstreeProgram } from "./estree.ts";
 import { lexicalBindings } from "./lexical-bindings.ts";
 import { findEstreeRecordOwners, type EstreeRecordOwner } from "./record-owners.ts";
+import { recordsByTemplate } from "./reference-owners.ts";
 
 /** An exported name associated with one unambiguously documented CSS template. */
 export interface EstreeRecordExport extends EstreeRecordOwner {
@@ -42,13 +43,9 @@ export function findEstreeRecordExports(
         : [];
     }),
   );
-  const counts = new Map<number, number>();
-  for (const owner of owners) {
-    const { start } = owner.template;
-    counts.set(start, (counts.get(start) ?? 0) + 1);
-  }
+  const grouped = recordsByTemplate(owners);
   return owners.flatMap((owner) =>
-    eligible.has(owner.template.nameStart) && counts.get(owner.template.start) === 1
+    eligible.has(owner.template.nameStart) && grouped.get(owner.template.start)?.length === 1
       ? owner.template.exportedNames.map((exportedName) => ({ ...owner, exportedName }))
       : [],
   );
