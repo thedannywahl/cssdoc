@@ -65,6 +65,7 @@ function standaloneCompound(selector: string): readonly CssNode[] | undefined {
 
 /** Reads escaped class names from selector branches without visiting nested selector functions. */
 function escapedSelectorClasses(selector: string): string[] {
+  if (!selector.includes("\\")) return [];
   try {
     const ast = parse(selector, {
       context: "selectorList",
