@@ -52,8 +52,8 @@ With an attribute modifier convention, `.card[data-variant="${variant}"]` produc
 `[data-variant="*"]` family. Document it with `@modifier [data-variant="*"]`. Only exact
 attribute comparisons with a stable attribute name and value prefix produce families;
 other interpolated attribute selectors stay unresolved.
-Each embedded stylesheet region bounds its own records, so an undocumented later template or style
-block doesn't add selectors or declarations to an earlier record.
+Each embedded stylesheet region bounds its own records and `@property` registrations, so another
+template or style block doesn't add selectors, declarations, or registration details to a record.
 Callers that have already resolved an interpolation to a string can supply its UTF-16 range and
 `{ kind: "literal", value }` through `interpolations`. cssdoc uses it for class selectors only
 when the reconstructed text is a single valid class; mixed or invalid interpolations remain

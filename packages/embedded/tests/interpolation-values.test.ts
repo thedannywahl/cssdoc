@@ -32,6 +32,35 @@ test("records and indexed member spans stop at their embedded region", () => {
   );
 });
 
+test("property registrations stay within their embedded stylesheet region", () => {
+  const source = [
+    "const first = css`@property --tone { syntax: '<color>'; }",
+    "/** @component card",
+    " * @property --tone - Tone.",
+    " * @property --other - Other.",
+    " */ .card {}`;",
+    "const second = css`/** @component badge",
+    " * @property --tone - Badge tone.",
+    " */ .badge {}",
+    "@property --tone { syntax: '<number>'; }",
+    "@property --other { inherits: false; }`;",
+  ].join("\n");
+
+  const [entry, badge] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(entry.cssPropertiesDeclared).toContainEqual(
+    expect.objectContaining({ name: "--tone", syntax: "<color>", syntaxSource: "css" }),
+  );
+
+  const other = entry.cssPropertiesDeclared.find(({ name }) => name === "--other");
+
+  expect(other).toMatchObject({ name: "--other", description: "Other." });
+  expect(other).not.toHaveProperty("inherits");
+  expect(badge.cssPropertiesDeclared).toContainEqual(
+    expect.objectContaining({ name: "--tone", syntax: "<number>", syntaxSource: "css" }),
+  );
+});
+
 test.each([
   {
     host: "js",

@@ -30,11 +30,7 @@ import {
 } from "./grammar.ts";
 import { recordNameOfBlocks } from "./grammar/record.ts";
 import { resolveDocumentationInheritance } from "./inheritance.ts";
-import {
-  hasDynamicAtRulePrelude,
-  hasDynamicRuleSelector,
-  validateInterpolationRanges,
-} from "./interpolation.ts";
+import { hasDynamicRuleSelector, validateInterpolationRanges } from "./interpolation.ts";
 import type {
   CssDocEntry,
   CssElementConstraints,
@@ -44,7 +40,8 @@ import type {
   ParseOptions,
 } from "./model.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
-import { collect, readCssPropertyRegistration, type Collected } from "./parse/collectors.ts";
+import { collect, type Collected } from "./parse/collectors.ts";
+import { registrationRegion, stylesheetRegistrations } from "./parse/registrations.ts";
 import {
   mergeAuthoredModifiers,
   mergeAuthoredRelationships,
@@ -677,6 +674,7 @@ interface CssDocRecord {
   doc: ParsedDoc;
   nodes: ChildNode[];
   source?: CssSource;
+  offset?: number;
 }
 
 /** Creates a record segment when a comment is a configured documentation boundary. */
@@ -724,7 +722,11 @@ function collectDocRecords(
       return record?.name;
     },
     options.recordEndOffsets,
-  ).map(({ comment, nodes }) => ({ ...records.get(comment)!, nodes }));
+  ).map(({ comment, nodes }) => ({
+    ...records.get(comment)!,
+    nodes,
+    offset: comment.source?.start?.offset,
+  }));
 }
 
 /**
@@ -764,20 +766,16 @@ export function parseCssDocsWithPartNames(
     resolveModifierConvention(options.modifierConvention ?? configuration.modifierConvention),
   );
   const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
-  const registrations = new Map<string, CssPropertyDeclared>();
-  root.walkAtRules("property", (node) => {
-    if (hasDynamicAtRulePrelude(node, options.interpolations)) return;
-    const property = readCssPropertyRegistration(node, options.interpolations);
-    registrations.set(property.name, property);
-  });
-  const records = collectDocRecords(css, root, configuration, options).map((record) =>
+  const segments = collectDocRecords(css, root, configuration, options);
+  const registrations = stylesheetRegistrations(root, options);
+  const records = segments.map((record) =>
     buildEntry(
       record.name,
       record.doc,
       record.nodes,
       matcher,
       configuration.inlineComments,
-      registrations,
+      registrations.get(registrationRegion(record.offset, options.recordEndOffsets)) ?? new Map(),
       record.source,
       options.interpolations,
     ),

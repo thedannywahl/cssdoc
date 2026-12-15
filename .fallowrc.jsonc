@@ -317,6 +317,7 @@
           "packages/core/src/parse.ts",
           "packages/core/src/parse/scope.ts",
           "packages/core/src/parse/collectors.ts",
+          "packages/core/src/parse/registrations.ts",
           "packages/core/src/parse/parts.ts",
           "packages/core/src/parse/surfaces.ts",
           "packages/core/src/inheritance.ts",
