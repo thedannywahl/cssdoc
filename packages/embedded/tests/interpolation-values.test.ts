@@ -6,7 +6,7 @@ import { parseCssDocsFromSource, projectCssWithInterpolations } from "../src/ind
 test("embedded projection exposes dynamic value sites without masked values", () => {
   const source = [
     "const styles = css`",
-    ".card { --gap: ${spacing}px; --${name}: 1px; --color: red; }",
+    ".card { --gap: ${spacing}px; --${name}: 1px; --color: red; color: ${tone}; }",
     "`;",
   ].join("\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
@@ -15,6 +15,8 @@ test("embedded projection exposes dynamic value sites without masked values", ()
   expect(sites.assignments.map(({ name }) => name)).toEqual(["--color"]);
   expect(sites.dynamicAssignments).toMatchObject([{ name: "--gap", loc: { start: { line: 2 } } }]);
   expect(sites.dynamicAssignments?.[0]).not.toHaveProperty("value");
+  expect(sites.dynamicDeclarations?.map(({ name }) => name)).toEqual(["--gap", "color"]);
+  expect(sites.dynamicDeclarations?.every((site) => !("value" in site))).toBe(true);
 });
 
 test("projection reports the original UTF-16 ranges of multiple embedded CSS regions", () => {
