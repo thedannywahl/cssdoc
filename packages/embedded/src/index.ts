@@ -48,12 +48,14 @@ import {
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { blankStatements, statementInterpolations } from "./interpolation-context.ts";
+import { mergeInterpolationRanges, type CssProjection } from "./interpolation-ranges.ts";
 import { skipInterpolation, skipString, skipTemplate } from "./js-lexemes.ts";
 import { createDialectProjectionParser } from "./projection-parser.ts";
 import { writeProjectionRange } from "./projection-text.ts";
 import { nearestDocComment, recoverCssDocs, type EmbeddedRecoveryResult } from "./recovery.ts";
 
 export { scanClassUsages, type ClassToken, type ClassUsageSite } from "./class-usage.ts";
+export type { CssProjection, InterpolationRange } from "./interpolation-ranges.ts";
 export type { EmbeddedRecoveryResult, EmbeddedSyntaxDiagnostic } from "./recovery.ts";
 
 /** A host language cssdoc can pull embedded CSS out of. */
@@ -178,17 +180,6 @@ export interface CssBlock {
     /** 0-based UTF-16 offset in the host source. */
     offset: number;
   };
-}
-
-/** An interpolation range in the original host source, in UTF-16 offsets. */
-export type InterpolationRange = CssInterpolationRange;
-
-/** CSS projection and the host ranges masked in it. */
-export interface CssProjection {
-  /** Projected CSS with the same length and line endings as the host source. */
-  css: string;
-  /** Interpolations in source order. */
-  interpolations: InterpolationRange[];
 }
 
 /** The default JS tags treated as CSS templates. */
@@ -746,9 +737,10 @@ function prepareEmbeddedSource<
 >(source: string, opts: T) {
   const parse = opts.parse ?? projectionParser(source, opts);
   const projection = projectCssWithInterpolations(source, opts);
+  const ranges = mergeInterpolationRanges(source, projection.interpolations, opts.interpolations);
   return {
     css: projection.css,
-    options: { ...opts, parse, interpolations: opts.interpolations ?? projection.interpolations },
+    options: { ...opts, parse, interpolations: ranges },
   };
 }
 
@@ -776,9 +768,10 @@ export function recoverCssDocsFromSource(
 ): EmbeddedRecoveryResult {
   const { regions, comments } = scan(source, opts);
   const projection = projectCssWithInterpolations(source, opts);
+  const ranges = mergeInterpolationRanges(source, projection.interpolations, opts.interpolations);
   return recoverCssDocs(source, projection.css, regions, comments, {
     ...opts,
-    interpolations: opts.interpolations ?? projection.interpolations,
+    interpolations: ranges,
   });
 }
 

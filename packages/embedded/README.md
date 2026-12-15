@@ -11,6 +11,8 @@ JavaScript interpolations. Statement-position ranges are distinguished from othe
 this metadata doesn't resolve interpolation values.
 Embedded parsing and linting don't infer custom-property references or validate values from
 declarations containing dynamic interpolations. Selector interpolations remain masked, not resolved.
+Caller-supplied interpolation ranges extend the scanner's ranges. Exact matches are combined, but
+partial overlaps are rejected.
 
 <!-- cssdoc-docs-link -->
 

@@ -419,6 +419,57 @@ test("dynamic declaration values do not produce fabricated consumed tokens", () 
   expect(recovered.entries[0].cssPropertiesConsumed.map(({ name }) => name)).toEqual(["--real"]);
 });
 
+test("caller ranges cannot discard scanner-detected interpolations", () => {
+  const source =
+    "/** @component card */\nconst style = css`" +
+    ".card { color: var(--${token}); background: var(--real); }`;";
+  const options = { host: "js" as const, interpolations: [] };
+
+  expect(
+    parseCssDocsFromSource(source, options)[0].cssPropertiesConsumed.map(({ name }) => name),
+  ).toEqual(["--real"]);
+  expect(recoverCssDocsFromSource(source, options).entries[0].cssPropertiesConsumed).toEqual(
+    parseCssDocsFromSource(source, options)[0].cssPropertiesConsumed,
+  );
+
+  const violations = lintCssDocsFromSource(source, {
+    ...options,
+    rules: { "unknown-custom-property": "warn" },
+    ruleOptions: { propertyNamespaces: ["real"] },
+  });
+
+  expect(violations.some(({ message }) => message.includes("--aaaa"))).toBe(false);
+});
+
+test("caller ranges can extend scanned ranges but cannot partially overlap them", () => {
+  const source =
+    "/** @component card */\nconst style = css`" +
+    ".card { color: var(--${token}); background: var(--real); }`;";
+  const start = source.indexOf("real");
+  const added = [{ start, end: start + 4, kind: "dynamic" as const }];
+  const options = { host: "js" as const, interpolations: added };
+
+  expect(parseCssDocsFromSource(source, options)[0].cssPropertiesConsumed).toEqual([]);
+  expect(recoverCssDocsFromSource(source, options).entries[0].cssPropertiesConsumed).toEqual([]);
+
+  const mask = projectCssWithInterpolations(source, options).interpolations[0];
+  const sameMask = [{ ...mask, kind: "statement" as const }];
+
+  expect(
+    parseCssDocsFromSource(source, {
+      host: "js",
+      interpolations: sameMask,
+    })[0].cssPropertiesConsumed.map(({ name }) => name),
+  ).toEqual(["--real"]);
+
+  const overlap = [{ start: mask.start + 1, end: mask.end, kind: "dynamic" as const }];
+  for (const parse of [parseCssDocsFromSource, recoverCssDocsFromSource, lintCssDocsFromSource]) {
+    expect(() => parse(source, { host: "js", interpolations: overlap })).toThrow(
+      /partially overlap/u,
+    );
+  }
+});
+
 test("lint ignores dynamic values while continuing to check static property references", () => {
   const source =
     "/** @component card */\nconst style = css`" +
