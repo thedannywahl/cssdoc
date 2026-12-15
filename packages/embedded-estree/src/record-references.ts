@@ -4,7 +4,12 @@ import { projectionParser, type CssProjection, type EmbeddedOptions } from "@css
 
 import type { EstreeProgram } from "./estree.ts";
 import { findEstreeLocalReferences } from "./local-references.ts";
-import { findEstreeRecordOwners, type EstreeRecordOwner } from "./record-owners.ts";
+import {
+  findEstreeRecordOwners,
+  lineStarts,
+  recordOffset,
+  type EstreeRecordOwner,
+} from "./record-owners.ts";
 
 /** Syntactic evidence connecting two unambiguously documented same-file templates. */
 export interface EstreeRecordReference {
@@ -72,12 +77,14 @@ export function findEstreeRecordReferences(
   const templates = [...grouped.values()]
     .map(([owner]) => owner)
     .sort((a, b) => a.template.start - b.template.start);
+  const starts = lineStarts(source);
   return findEstreeLocalReferences(program, projection).flatMap((reference) => {
     const owner = containingTemplate(templates, reference.start, reference.end);
     const targets = grouped.get(reference.target.start);
     if (!owner || grouped.get(owner.template.start)?.length !== 1 || targets?.length !== 1) {
       return [];
     }
+    if (recordOffset(source, starts, owner.entry.source) > reference.start) return [];
 
     return [
       {

@@ -53,6 +53,19 @@ test("does not choose an owner when the containing template has multiple records
   expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
 });
 
+test("does not attribute a reference to a later record in the same template", () => {
+  const source = [
+    "/** @component button */",
+    "const Button = styled.button`.button {}`;",
+    "const Card = styled.div`${Button}:hover .card {} /** @component card */ .card {}`;",
+  ].join("\n");
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+  const entries = parseCssDocsFromSource(source, { host: "js" });
+  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+
+  expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
+});
+
 test("does not choose between multiple records or infer missing target records", () => {
   const source = [
     "/** @component button */",

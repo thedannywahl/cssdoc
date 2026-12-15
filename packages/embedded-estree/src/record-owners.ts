@@ -13,7 +13,7 @@ export interface EstreeRecordOwner {
 }
 
 /** Records line starts in UTF-16 offsets, as used by the CSS parser. */
-function lineStarts(source: string): number[] {
+export function lineStarts(source: string): number[] {
   const starts = [0];
   for (let index = 0; index < source.length; index++) {
     if (source[index] === "\n") starts.push(index + 1);
@@ -22,7 +22,7 @@ function lineStarts(source: string): number[] {
 }
 
 /** Resolves a parser position and rejects missing or invalid record locations. */
-function recordOffset(
+export function recordOffset(
   source: string,
   starts: readonly number[],
   position: CssSource | undefined,
