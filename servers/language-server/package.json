@@ -40,16 +40,19 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
+    "@babel/parser": "catalog:root",
     "@cssdoc/config": "workspace:*",
     "@cssdoc/core": "workspace:*",
     "@cssdoc/dialects": "workspace:*",
     "@cssdoc/embedded": "workspace:*",
+    "@cssdoc/embedded-estree": "workspace:*",
     "@cssdoc/index": "workspace:*",
     "@cssdoc/lint-core": "workspace:*",
     "@cssdoc/providers": "workspace:*",
     "@cssdoc/regex": "workspace:*",
     "@cssdoc/rules": "workspace:*",
     "markdown-exit": "catalog:",
+    "oxc-parser": "catalog:root",
     "vscode-languageserver": "catalog:",
     "vscode-languageserver-textdocument": "catalog:"
   },

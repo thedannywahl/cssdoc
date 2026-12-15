@@ -1695,6 +1695,9 @@ importers:
 
   servers/language-server:
     dependencies:
+      '@babel/parser':
+        specifier: catalog:root
+        version: 7.29.18
       '@cssdoc/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -1707,6 +1710,9 @@ importers:
       '@cssdoc/embedded':
         specifier: workspace:*
         version: link:../../packages/embedded
+      '@cssdoc/embedded-estree':
+        specifier: workspace:*
+        version: link:../../packages/embedded-estree
       '@cssdoc/index':
         specifier: workspace:*
         version: link:../../packages/index
@@ -1725,6 +1731,9 @@ importers:
       markdown-exit:
         specifier: 'catalog:'
         version: 2.1.3
+      oxc-parser:
+        specifier: catalog:root
+        version: 0.161.0
       vscode-languageserver:
         specifier: 'catalog:'
         version: 11.0.2
@@ -1750,6 +1759,15 @@ importers:
 
   servers/vscode:
     dependencies:
+      '@babel/parser':
+        specifier: catalog:root
+        version: 7.29.18
+      '@cssdoc/embedded':
+        specifier: workspace:*
+        version: link:../../packages/embedded
+      '@cssdoc/embedded-estree':
+        specifier: workspace:*
+        version: link:../../packages/embedded-estree
       '@cssdoc/language-server':
         specifier: workspace:*
         version: link:../language-server

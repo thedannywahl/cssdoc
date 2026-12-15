@@ -47,6 +47,7 @@ import {
 } from "./server/watch-changes.ts";
 import { watcherPatterns } from "./server/watch-patterns.ts";
 import { type ConfigScope, CssDocLanguageService } from "./service.ts";
+import type { EmbeddedOptionsProvider } from "./service/embedded-options.ts";
 import {
   type ClientSettings,
   discoverConfigDirectories,
@@ -61,7 +62,7 @@ class LanguageServer {
 
   private readonly documents = new TextDocuments(TextDocument);
 
-  private readonly service = new CssDocLanguageService(createIndex(""));
+  private readonly service: CssDocLanguageService;
 
   private readonly hoverFilters = new Map<string, ExampleFilter | null>();
 
@@ -74,18 +75,9 @@ class LanguageServer {
     { sourcePaths: readonly string[]; complete: boolean }
   >();
 
-  private readonly loadProject = createProjectLoader();
+  private readonly loadProject: ReturnType<typeof createProjectLoader>;
 
-  private readonly scopeBuilder = new ScopeBuilder({
-    loadProject: this.loadProject,
-    documentOverrides: () => this.documentOverrides(),
-    reportProjectErrors: (path, messages) => this.reportProjectErrors(path, messages),
-    readIndexable: (path) => this.readIndexable(path),
-    optionsFor: (root) => this.optionsFor(root),
-    providerInputs: this.providerInputs,
-    reportConfigErrors: (config) => this.reportConfigErrors(config),
-    console: this.connection.console,
-  });
+  private readonly scopeBuilder: ScopeBuilder;
 
   private readonly reportedConfigErrors = new Map<string, string>();
 
@@ -136,6 +128,21 @@ class LanguageServer {
   private watcherGeneration = 0;
 
   private configurationGeneration = 0;
+
+  constructor(embedded?: EmbeddedOptionsProvider) {
+    this.service = new CssDocLanguageService(createIndex(""), undefined, embedded);
+    this.loadProject = createProjectLoader({ embedded });
+    this.scopeBuilder = new ScopeBuilder({
+      loadProject: this.loadProject,
+      documentOverrides: () => this.documentOverrides(),
+      reportProjectErrors: (path, messages) => this.reportProjectErrors(path, messages),
+      readIndexable: (path) => this.readIndexable(path),
+      optionsFor: (root) => this.optionsFor(root),
+      providerInputs: this.providerInputs,
+      reportConfigErrors: (config) => this.reportConfigErrors(config),
+      console: this.connection.console,
+    });
+  }
 
   private readonly rootFor = (path: string): string | undefined =>
     this.workspaceRoots
@@ -786,6 +793,6 @@ class LanguageServer {
 }
 
 /** Start the language server on the Node stdio connection. */
-export function startLanguageServer(): void {
-  new LanguageServer().listen();
+export function startLanguageServer(embedded?: EmbeddedOptionsProvider): void {
+  new LanguageServer(embedded).listen();
 }

@@ -16,6 +16,8 @@ import { expect, test } from "vite-plus/test";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const serverBundle = join(root, "dist", "server.mjs");
 const CONTENT_LENGTH = /Content-Length: (\d+)\r\n\r\n/;
+const INTERPOLATED_SOURCE =
+  'const size = "wide"; const style = css`/** @component card\n * @modifier .card--wide - Wide.\n */ .card {} .card--${size} {}`;';
 
 /** LSP framing: `Content-Length` header + JSON body. */
 const frame = (msg: unknown): string => {
@@ -188,8 +190,9 @@ function hoverText(value: unknown): string | undefined {
 
 function ipcServer(
   configuration?: (items: Array<{ scopeUri?: string; section: string }>) => unknown[],
+  entry = serverBundle,
 ) {
-  const server = fork(serverBundle, ["--node-ipc"], { silent: true });
+  const server = fork(entry, ["--node-ipc"], { silent: true });
   type Reply = { id: number; result?: unknown; method?: string; params?: unknown };
   const pending = new Map<number, (reply: Reply) => void>();
   let id = 0;
@@ -465,11 +468,71 @@ test("the bundled ESM server handles IPC, CSS syntax, and JSONC workspace config
       "invalid-default-value",
     );
 
+    const interpolated = await diagnosticsForDocument(
+      server,
+      pathToFileURL(join(fixture, "card.ts")).href,
+      "typescript",
+      INTERPOLATED_SOURCE,
+    );
+
+    expect(interpolated.map((diagnostic) => diagnostic.code)).not.toContain("surface-not-found");
+
+    const missingInterpolation = await diagnosticsForDocument(
+      server,
+      pathToFileURL(join(fixture, "missing-card.ts")).href,
+      "typescript",
+      INTERPOLATED_SOURCE.replace('"wide"', '"small"'),
+    );
+
+    expect(missingInterpolation.map((diagnostic) => diagnostic.code)).toContain(
+      "surface-not-found",
+    );
+
+    const incomplete = await diagnosticsForDocument(
+      server,
+      pathToFileURL(join(fixture, "incomplete.ts")).href,
+      "typescript",
+      "const = ; const style = css`/** @component card */ .card {}`;",
+    );
+
+    expect(incomplete.map((diagnostic) => diagnostic.code)).toContain("cssdoc-host-parser");
+
     await request("shutdown", null);
     server.send({ jsonrpc: "2.0", method: "exit" });
   } finally {
     if (server.exitCode === null) server.kill();
     rmSync(fixture, { recursive: true, force: true });
+  }
+}, 20_000);
+
+test("the standalone server resolves local host interpolations", async () => {
+  const entry = join(root, "../language-server/bin/cssdoc-language-server.mjs");
+  const { server, request } = ipcServer(undefined, entry);
+  try {
+    await request("initialize", { processId: process.pid, rootUri: null, capabilities: {} });
+    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    const diagnostics = await diagnosticsForDocument(
+      server,
+      "file:///standalone-card.ts",
+      "typescript",
+      INTERPOLATED_SOURCE,
+    );
+
+    expect(diagnostics.map(({ code }) => code)).not.toContain("surface-not-found");
+
+    const missing = await diagnosticsForDocument(
+      server,
+      "file:///standalone-missing.ts",
+      "typescript",
+      INTERPOLATED_SOURCE.replace('"wide"', '"small"'),
+    );
+
+    expect(missing.map(({ code }) => code)).toContain("surface-not-found");
+
+    await request("shutdown", null);
+    server.send({ jsonrpc: "2.0", method: "exit" });
+  } finally {
+    if (server.exitCode === null) server.kill();
   }
 }, 20_000);
 

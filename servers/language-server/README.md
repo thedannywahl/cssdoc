@@ -9,6 +9,9 @@ resolution. Pair `openDocument` and `closeDocument` to bound parser caches to op
 If the host source has a syntax error, analysis uses the baseline scanner and reports a
 `cssdoc-host-parser` diagnostic.
 
+The standalone server selects Oxc and falls back to Babel if its native binding is unavailable.
+The bundled VS Code server uses Babel so the extension doesn't need a native binary.
+
 For VS Code and compatible editors, install the bundled extension from
 [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=cssdoc.cssdoc-vscode)
 or [Open VSX](https://open-vsx.org/extension/cssdoc/cssdoc-vscode).

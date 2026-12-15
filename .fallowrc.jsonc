@@ -786,7 +786,7 @@
         ],
       },
       { "from": "vscode-client", "allow": ["regex"] },
-      { "from": "vscode-server", "allow": ["language-server"] },
+      { "from": "vscode-server", "allow": ["language-server", "embedded", "embedded-estree"] },
       {
         "from": "cssdoc-codemirror",
         "allow": ["core-lite", "core-shared", "core-full", "index", "providers", "regex", "spec"],
@@ -906,12 +906,16 @@
         // The CLI lazily loads the ESTree adapters and supplies their parser peer dependencies.
         "ignoreDependencies": ["@babel/parser", "oxc-parser"],
       },
+      "servers/language-server": {
+        // The Node executable loads the parser adapters and supplies their optional peers.
+        "ignoreDependencies": ["@babel/parser", "oxc-parser"],
+      },
       "plugins/stylelint": {
         "ignoreDependencies": ["postcss-html", "postcss-styled-syntax"],
       },
       "servers/vscode": {
         // The build uses createRequire; newer API types are resolved via tsconfig paths.
-        "ignoreDependencies": ["css-tree", "vscode-types-latest"],
+        "ignoreDependencies": ["@babel/parser", "css-tree", "vscode-types-latest"],
       },
     },
   },
