@@ -18,6 +18,7 @@ import {
   projectionDialect,
   projectionParser,
   projectionParserKey,
+  resolveInterpolationRanges,
 } from "@cssdoc/embedded";
 import { type CssDocIndex, createIndex } from "@cssdoc/index";
 import {
@@ -45,6 +46,7 @@ import { DocumentIndexCache } from "./service/document-index.ts";
 import {
   CSS_LANGUAGES,
   embeddedAuthoring,
+  embeddedSourceOptions,
   hostForLanguageId,
   stylesheetDialect,
 } from "./service/embedded-authoring.ts";
@@ -53,6 +55,11 @@ import {
   safeCreateIndex,
   tryCreateAuthoringIndex,
 } from "./service/embedded-index.ts";
+import {
+  EmbeddedOptionsCache,
+  hostParserDiagnostic,
+  type EmbeddedOptionsProvider,
+} from "./service/embedded-options.ts";
 import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service/hover.ts";
 import { propertyInlayHints } from "./service/inlay.ts";
 import { offsetAt, positionMapper } from "./service/position.ts";
@@ -111,8 +118,9 @@ const COMPLETION_VAR = /var\(\s*(?<name>--[\w-]*)$/u as NamedRegExp<
 /** Editor service over shared providers. Pair openDocument/closeDocument to release live caches. */
 export class CssDocLanguageService {
   private scopes: ConfigScope[];
-  private readonly embeddedIndexes = new EmbeddedIndexCache(safeCreateIndex);
+  private readonly embeddedIndexes: EmbeddedIndexCache;
   private readonly documentIndexes = new DocumentIndexCache();
+  private readonly embeddedOptions: EmbeddedOptionsCache;
   private readonly outsideWorkspace: ConfigScope = {
     dir: "",
     perFileOnly: true,
@@ -127,9 +135,18 @@ export class CssDocLanguageService {
   /** Section render order for the component hover card (`cssdoc.hover.sectionOrder`). */
   private hoverSectionOrder: HoverSectionOrder | undefined;
   private hoverPresentation: HoverPresentation = "vscode";
-  /** Initialize the current index and severity policy; project scope discovery belongs to the host. */
-  constructor(index: CssDocIndex, severities: RuleSeverities = DEFAULT_RULE_SEVERITIES) {
+  /**
+   * Initialize the current index and severity policy; project scope discovery belongs to the host.
+   * An optional provider supplies parser-backed options for open JavaScript documents.
+   */
+  constructor(
+    index: CssDocIndex,
+    severities: RuleSeverities = DEFAULT_RULE_SEVERITIES,
+    embedded?: EmbeddedOptionsProvider,
+  ) {
     this.scopes = [{ dir: "", index, severities, naming: {}, ruleOptions: undefined }];
+    this.embeddedOptions = new EmbeddedOptionsCache(embedded);
+    this.embeddedIndexes = new EmbeddedIndexCache(safeCreateIndex, this.embeddedOptions);
   }
 
   /** Enables document-index reuse while a document is open. */
@@ -140,8 +157,8 @@ export class CssDocLanguageService {
 
   /** Releases a closed document's index. */
   closeDocument(path: string): void {
-    this.documentIndexes.close(path);
     this.embeddedIndexes.close(path);
+    this.documentIndexes.close(path);
   }
 
   /** Set the component-hover detail level (`compact` | `full` | `custom`), section map, and order. */
@@ -230,7 +247,13 @@ export class CssDocLanguageService {
       ...scopes,
       {
         ...govern,
-        index: this.embeddedIndexes.index(text, path, host, govern.configuration),
+        index: this.embeddedIndexes.index(
+          text,
+          path,
+          host,
+          govern.configuration,
+          this.embeddedOptions.forSource(text, path, host).options,
+        ),
       },
     ];
   }
@@ -384,7 +407,7 @@ export class CssDocLanguageService {
     }
     // Authoring embedded CSS in a host document — run the same resolution over the projected CSS,
     // passing the original text so masked `${…}` interpolations are restored in the card.
-    const embedded = embeddedAuthoring(text, path, languageId);
+    const embedded = embeddedAuthoring(text, path, languageId, this.embeddedOptions);
     if (embedded) {
       const h = this.authoringHover(
         embedded.text,
@@ -606,7 +629,7 @@ export class CssDocLanguageService {
         (file) => this.scopeForPath(file),
       );
     }
-    const embedded = embeddedAuthoring(text, path, languageId);
+    const embedded = embeddedAuthoring(text, path, languageId, this.embeddedOptions);
     if (embedded) {
       const d = authoringDefinition(
         embedded.text,
@@ -655,8 +678,11 @@ export class CssDocLanguageService {
     // projecting to CSS first. The projection shares the source's offsets, so ranges land correctly.
     const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
     if (host) {
-      const dialect = projectionDialect(text, { host });
-      const projection = projectCssWithInterpolations(text, { host });
+      const selected = this.embeddedOptions.forSource(text, path, host);
+      const options = { ...selected.options, host };
+      if (selected.error) out.push(hostParserDiagnostic(selected.error));
+      const dialect = projectionDialect(text, options);
+      const projection = projectCssWithInterpolations(text, options);
       // Pass the original text as `source` so masked interpolations are restored in messages.
       out.push(
         ...cssDiagnostics(
@@ -666,9 +692,9 @@ export class CssDocLanguageService {
           text,
           (file) => this.scopeForPath(file),
           (...args) => this.documentIndexes.index(...args),
-          () => projectionParser(text, { host }),
-          projectionParserKey(text, { host }),
-          projection.interpolations,
+          () => projectionParser(text, options),
+          projectionParserKey(text, options),
+          resolveInterpolationRanges(text, projection, options),
           projectionRecordEnds(projection),
         ),
       );
@@ -701,7 +727,9 @@ export class CssDocLanguageService {
    */
   semanticTokens(text: string, path?: string, languageId?: string): LspSemanticToken[] {
     const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
-    const projected = host ? projectCss(text, { host }) : text;
+    const projected = host
+      ? projectCss(text, { ...this.embeddedOptions.forSource(text, path, host).options, host })
+      : text;
     const { configuration } = this.scopeForPath(path);
     const position = positionMapper(text);
     return [
@@ -714,10 +742,10 @@ export class CssDocLanguageService {
    * Shows property syntax, default values, and other metadata.
    */
   inlayHints(text: string, path?: string, range?: LspRange, languageId?: string): LspInlayHint[] {
-    const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
-    const projected = host ? projectCss(text, { host }) : text;
-    const dialect = host
-      ? projectionDialect(text, { host })
+    const options = embeddedSourceOptions(text, path, languageId, this.embeddedOptions);
+    const projected = options ? projectCss(text, options) : text;
+    const dialect = options
+      ? projectionDialect(text, options)
       : languageId === "scss" || languageId === "sass" || languageId === "less"
         ? languageId
         : stylesheetDialect(path, languageId);
@@ -732,16 +760,17 @@ export class CssDocLanguageService {
 
   private indexForInlayHints(text: string, path?: string, languageId?: string): CssDocIndex {
     const scope = this.scopeForPath(path);
-    const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
-    const projection = host ? projectCssWithInterpolations(text, { host }) : undefined;
+    const options = embeddedSourceOptions(text, path, languageId, this.embeddedOptions);
+    const projection = options ? projectCssWithInterpolations(text, options) : undefined;
     return scope.perFileOnly
       ? safeCreateIndex(projection?.css ?? text, {
           file: path,
           configuration: scope.configuration,
-          interpolations: projection?.interpolations,
+          interpolations:
+            projection && options && resolveInterpolationRanges(text, projection, options),
           recordEndOffsets: projection && projectionRecordEnds(projection),
-          parse: host
-            ? projectionParser(text, { host })
+          parse: options
+            ? projectionParser(text, options)
             : resolveParser(stylesheetDialect(path, languageId)),
         })
       : scope.index;

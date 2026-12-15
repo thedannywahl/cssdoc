@@ -6,9 +6,13 @@ import {
   projectionRecordEnds,
   projectionParser,
   recoverCssDocsFromSource,
+  resolveInterpolationRanges,
   type EmbeddedRecoveryResult,
   type EmbeddedHost,
+  type EmbeddedOptions,
 } from "@cssdoc/embedded";
+
+import type { EmbeddedOptionsCache } from "./embedded-options.ts";
 
 /** Language ids handled as CSS (the value/hygiene checks run on these). */
 export const CSS_LANGUAGES: ReadonlySet<string> = new Set([
@@ -49,13 +53,25 @@ export const hostForLanguageId = (languageId?: string): EmbeddedHost | undefined
   }
 };
 
+/** Selects cached parser options for an embedded editor source. */
+export function embeddedSourceOptions(
+  text: string,
+  path: string | undefined,
+  languageId: string | undefined,
+  cache: EmbeddedOptionsCache,
+): EmbeddedOptions | undefined {
+  const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
+  return host ? { ...cache.forSource(text, path, host).options, host } : undefined;
+}
+
 /** Keeps authoring available in valid regions while diagnostics report incomplete comments. */
 export function embeddedAuthoringParser(
   source: string,
   host: EmbeddedHost,
   projection: string,
+  options: EmbeddedOptions = {},
 ): CssParse {
-  const parse = projectionParser(source, { host });
+  const parse = projectionParser(source, { ...options, host });
   let recovered: EmbeddedRecoveryResult | undefined;
   return (css) => {
     if (css !== projection) return parse(css);
@@ -64,7 +80,7 @@ export function embeddedAuthoringParser(
       return parse(css);
     } catch (error) {
       if (!(error instanceof Error) || error.name !== "CssSyntaxError") throw error;
-      const result = recoverCssDocsFromSource(source, { host });
+      const result = recoverCssDocsFromSource(source, { ...options, host });
       if (result.diagnostics.length === 0) throw error;
       recovered = result;
       return recovered.parse(recovered.projection);
@@ -75,8 +91,9 @@ export function embeddedAuthoringParser(
 /** Projects embedded CSS and selects its parser for authoring requests. */
 export function embeddedAuthoring(
   text: string,
-  path?: string,
-  languageId?: string,
+  path: string | undefined,
+  languageId: string | undefined,
+  cache: EmbeddedOptionsCache,
 ):
   | {
       text: string;
@@ -87,11 +104,12 @@ export function embeddedAuthoring(
   | undefined {
   const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
   if (!host) return undefined;
-  const projection = projectCssWithInterpolations(text, { host });
+  const embeddedOptions = { ...cache.forSource(text, path, host).options, host };
+  const projection = projectCssWithInterpolations(text, embeddedOptions);
   return {
     text: projection.css,
-    parse: embeddedAuthoringParser(text, host, projection.css),
-    interpolations: projection.interpolations,
+    parse: embeddedAuthoringParser(text, host, projection.css, embeddedOptions),
+    interpolations: resolveInterpolationRanges(text, projection, embeddedOptions),
     recordEndOffsets: projectionRecordEnds(projection),
   };
 }

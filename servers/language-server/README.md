@@ -3,6 +3,12 @@
 The cssdoc language server exposes diagnostics, completions, hover, definitions, and other editor
 features through LSP, using [`@cssdoc/providers`](https://www.npmjs.com/package/@cssdoc/providers).
 
+Programmatic `CssDocLanguageService` hosts can supply an `EmbeddedOptionsProvider` as the third
+constructor argument to enable parser-backed JavaScript template scanning and interpolation
+resolution. Pair `openDocument` and `closeDocument` to bound parser caches to open documents.
+If the host source has a syntax error, analysis uses the baseline scanner and reports a
+`cssdoc-host-parser` diagnostic.
+
 For VS Code and compatible editors, install the bundled extension from
 [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=cssdoc.cssdoc-vscode)
 or [Open VSX](https://open-vsx.org/extension/cssdoc/cssdoc-vscode).

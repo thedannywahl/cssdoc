@@ -1,0 +1,78 @@
+import { createIndex } from "@cssdoc/index";
+import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
+import { expect, test, vi } from "vite-plus/test";
+
+import { CssDocLanguageService } from "../../src/service.ts";
+import type { EmbeddedOptionsProvider } from "../../src/service/embedded-options.ts";
+
+test("injected interpolation resolution is used for embedded diagnostics", () => {
+  const provider: EmbeddedOptionsProvider = () => ({
+    resolveInterpolations: (source, projection) =>
+      projection.interpolations.map(({ start, end }) => ({
+        start,
+        end,
+        kind: "literal",
+        value: source.includes('"wide"') ? "wide" : "small",
+      })),
+  });
+  const service = new CssDocLanguageService(createIndex(""), DEFAULT_RULE_SEVERITIES, provider);
+  const path = "/app/card.ts";
+  const text =
+    'const size = "wide"; const style = css`/** @component card\n * @modifier .card--wide - Wide.\n */ .card {} .card--${size} {}`;';
+  service.openDocument(path);
+
+  expect(
+    service.diagnostics(text, "typescript", path).some((item) => item.code === "surface-not-found"),
+  ).toBe(false);
+  expect(
+    new CssDocLanguageService(createIndex(""))
+      .diagnostics(text, "typescript", path)
+      .some((item) => item.code === "surface-not-found"),
+  ).toBe(true);
+  expect(
+    service
+      .diagnostics(text.replace('"wide"', '"small"'), "typescript", path)
+      .some((item) => item.code === "surface-not-found"),
+  ).toBe(true);
+});
+
+test("propagates unexpected scanner errors", () => {
+  const provider: EmbeddedOptionsProvider = () => ({
+    scanJavaScript: () => {
+      throw new TypeError("Bad scanner");
+    },
+  });
+  const service = new CssDocLanguageService(createIndex(""), DEFAULT_RULE_SEVERITIES, provider);
+
+  expect(() => service.diagnostics("const value = 1;", "typescript", "/app/card.ts")).toThrow(
+    "Bad scanner",
+  );
+});
+
+test("reports invalid host syntax and releases parser options on close", () => {
+  const provider = vi.fn<EmbeddedOptionsProvider>(() => ({
+    scanJavaScript: () => {
+      throw new SyntaxError("Incomplete host");
+    },
+  }));
+  const service = new CssDocLanguageService(createIndex(""), DEFAULT_RULE_SEVERITIES, provider);
+  const path = "/app/card.ts";
+  const text = "const style = css`/** @component card */ .card {}`;";
+  service.openDocument(path);
+
+  const diagnostic = service
+    .diagnostics(text, "typescript", path)
+    .find((item) => item.code === "cssdoc-host-parser");
+
+  expect(diagnostic?.message).toContain("Incomplete host");
+
+  service.diagnostics(text, "typescript", path);
+
+  expect(provider).toHaveBeenCalledOnce();
+
+  service.closeDocument(path);
+  service.openDocument(path);
+  service.diagnostics(text, "typescript", path);
+
+  expect(provider).toHaveBeenCalledTimes(2);
+});

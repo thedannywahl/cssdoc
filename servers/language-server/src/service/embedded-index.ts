@@ -3,12 +3,15 @@ import {
   projectCssWithInterpolations,
   projectionRecordEnds,
   projectionParserKey,
+  resolveInterpolationRanges,
   type EmbeddedHost,
+  type EmbeddedOptions,
 } from "@cssdoc/embedded";
 import { createIndex, type CssDocIndex } from "@cssdoc/index";
 
 import { DocumentCache } from "./document-cache.ts";
 import { embeddedAuthoringParser } from "./embedded-authoring.ts";
+import type { EmbeddedOptionsCache } from "./embedded-options.ts";
 
 /** Builds a CSS index and falls back to an empty index on parse failure. */
 export function safeCreateIndex(
@@ -47,10 +50,22 @@ interface EmbeddedDocumentAnalysis {
 /** Cache embedded indexes only for open documents, reusing unchanged projections and parser keys. */
 export class EmbeddedIndexCache extends DocumentCache<EmbeddedDocumentAnalysis> {
   private readonly build: typeof createIndex;
+  private readonly optionsCache?: EmbeddedOptionsCache;
 
-  constructor(build: typeof createIndex) {
+  constructor(build: typeof createIndex, optionsCache?: EmbeddedOptionsCache) {
     super();
     this.build = build;
+    this.optionsCache = optionsCache;
+  }
+
+  override open(path: string): void {
+    super.open(path);
+    this.optionsCache?.open(path);
+  }
+
+  override close(path: string): void {
+    this.optionsCache?.close(path);
+    super.close(path);
   }
 
   /** Builds or reuses the index for a host document. */
@@ -59,6 +74,7 @@ export class EmbeddedIndexCache extends DocumentCache<EmbeddedDocumentAnalysis> 
     path: string | undefined,
     host: EmbeddedHost,
     configuration: CssDocConfiguration | undefined,
+    options?: EmbeddedOptions,
   ): CssDocIndex {
     const previous = path === undefined ? undefined : this.documents.get(path);
     const cached =
@@ -66,11 +82,13 @@ export class EmbeddedIndexCache extends DocumentCache<EmbeddedDocumentAnalysis> 
     if (cached?.text === text) {
       return cached.index;
     }
-    const projection = projectCssWithInterpolations(text, { host });
+    const embeddedOptions = { ...options, host };
+    const projection = projectCssWithInterpolations(text, embeddedOptions);
+    const interpolations = resolveInterpolationRanges(text, projection, embeddedOptions);
     const recordEndOffsets = projectionRecordEnds(projection);
     const parserKey = JSON.stringify([
-      projectionParserKey(text, { host }),
-      projection.interpolations,
+      projectionParserKey(text, embeddedOptions),
+      interpolations,
       recordEndOffsets,
     ]);
     const index =
@@ -79,8 +97,8 @@ export class EmbeddedIndexCache extends DocumentCache<EmbeddedDocumentAnalysis> 
         : this.build(projection.css, {
             file: path,
             configuration,
-            parse: embeddedAuthoringParser(text, host, projection.css),
-            interpolations: projection.interpolations,
+            parse: embeddedAuthoringParser(text, host, projection.css, embeddedOptions),
+            interpolations,
             recordEndOffsets,
           });
     if (path !== undefined && this.documents.has(path)) {

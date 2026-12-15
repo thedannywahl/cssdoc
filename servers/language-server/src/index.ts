@@ -13,6 +13,7 @@
  * @module \@cssdoc/language-server
  */
 export { CssDocLanguageService } from "./service.ts";
+export type { EmbeddedOptionsProvider } from "./service/embedded-options.ts";
 export type {
   LspCodeAction,
   LspCompletion,
