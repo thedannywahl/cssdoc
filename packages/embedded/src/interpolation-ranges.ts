@@ -15,6 +15,38 @@ export interface CssProjection {
   regions?: EmbeddedCssRegion[];
 }
 
+/** Resolves interpolations using host information without changing source offsets. */
+export type InterpolationResolver = (
+  source: string,
+  projection: CssProjection,
+) => readonly CssInterpolationRange[];
+
+/** Merges scanner masks, resolver results, and caller-supplied ranges. */
+export function resolveInterpolationRanges(
+  source: string,
+  projection: CssProjection,
+  options: {
+    resolveInterpolations?: InterpolationResolver;
+    interpolations?: readonly CssInterpolationRange[];
+  },
+): CssInterpolationRange[] {
+  if (!options.resolveInterpolations) {
+    return mergeInterpolationRanges(source, projection.interpolations, options.interpolations);
+  }
+  const resolved = options.resolveInterpolations(source, projection);
+  validateInterpolationRanges(source, resolved);
+  const scannedRanges = new Set(
+    projection.interpolations.map(({ start, end }) => `${start}:${end}`),
+  );
+  for (const range of resolved) {
+    if (!scannedRanges.has(`${range.start}:${range.end}`)) {
+      throw new TypeError("Resolved interpolation ranges must match scanner ranges exactly.");
+    }
+  }
+  const detected = mergeInterpolationRanges(source, projection.interpolations, resolved);
+  return mergeInterpolationRanges(source, detected, options.interpolations);
+}
+
 /** More specific caller resolutions override scanner masks at the same range. */
 const INTERPOLATION_PRECEDENCE: Record<CssInterpolationRange["kind"], number> = {
   statement: 0,
@@ -23,7 +55,7 @@ const INTERPOLATION_PRECEDENCE: Record<CssInterpolationRange["kind"], number> = 
 };
 
 /** Retains scanner masks when callers add their own interpolation ranges. */
-export function mergeInterpolationRanges(
+function mergeInterpolationRanges(
   source: string,
   scanned: readonly CssInterpolationRange[],
   supplied: readonly CssInterpolationRange[] | undefined,
@@ -39,9 +71,20 @@ export function mergeInterpolationRanges(
     if (range.start !== previous.start || range.end !== previous.end) {
       throw new TypeError("Caller interpolation ranges must not partially overlap scanned ranges.");
     }
-    if (INTERPOLATION_PRECEDENCE[range.kind] > INTERPOLATION_PRECEDENCE[previous.kind]) {
-      merged[merged.length - 1] = { ...range };
-    }
+    merged[merged.length - 1] = preferredInterpolation(previous, range);
   }
   return merged;
+}
+
+/** Rejects contradictory literal resolutions before selecting the more specific range. */
+function preferredInterpolation(
+  previous: CssInterpolationRange,
+  next: CssInterpolationRange,
+): CssInterpolationRange {
+  if (previous.kind === "literal" && next.kind === "literal" && previous.value !== next.value) {
+    throw new TypeError("Conflicting literal interpolation values for the same source range.");
+  }
+  return INTERPOLATION_PRECEDENCE[next.kind] > INTERPOLATION_PRECEDENCE[previous.kind]
+    ? { ...next }
+    : previous;
 }

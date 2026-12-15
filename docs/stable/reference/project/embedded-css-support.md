@@ -53,6 +53,9 @@ Callers that have already resolved an interpolation to a string can supply its U
 when the reconstructed text is a single valid class; mixed or invalid interpolations remain
 conservative families. Declaration values and other interpolated syntax remain unresolved.
 The default scanner doesn't resolve expression values.
+For parsing, recovery, and linting, `resolveInterpolations` can receive the host source and scanner
+projection and return resolved ranges. Each returned range must exactly match a scanner mask;
+conflicting literal values are rejected. The callback runs synchronously and its errors propagate.
 When a host contains CSS, SCSS, and Less regions together, cssdoc parses each region with its
 declared dialect while preserving source locations.
 

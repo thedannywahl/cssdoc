@@ -1,7 +1,12 @@
 import { expect, test } from "vite-plus/test";
 
 import { cssValueSites } from "../../index/src/index.ts";
-import { parseCssDocsFromSource, projectCssWithInterpolations } from "../src/index.ts";
+import {
+  lintCssDocsFromSource,
+  parseCssDocsFromSource,
+  projectCssWithInterpolations,
+  recoverCssDocsFromSource,
+} from "../src/index.ts";
 
 test("embedded projection exposes dynamic value sites without masked values", () => {
   const source = [
@@ -63,4 +68,57 @@ test("uses a caller-supplied literal at the scanner's exact interpolation range"
   });
 
   expect(card.modifiers.map(({ name }) => name)).toEqual(["card--large-wide"]);
+});
+
+test("passes source and projection to a resolver for parse, recovery, and lint", () => {
+  const source = "/** @component card */ const style = css`.card {} .card--${size} {}`;";
+  let calls = 0;
+  const options = {
+    host: "js" as const,
+    resolveInterpolations: (
+      input: string,
+      projection: ReturnType<typeof projectCssWithInterpolations>,
+    ) => {
+      calls++;
+
+      expect(input).toBe(source);
+      expect(projection.regions?.[0].host).toBe("js");
+
+      return projection.interpolations.map((range) => ({
+        start: range.start,
+        end: range.end,
+        kind: "literal" as const,
+        value: "large",
+      }));
+    },
+  };
+
+  expect(parseCssDocsFromSource(source, options)[0].modifiers[0].name).toBe("card--large");
+  expect(recoverCssDocsFromSource(source, options).entries[0].modifiers[0].name).toBe(
+    "card--large",
+  );
+
+  lintCssDocsFromSource(source, options);
+
+  expect(calls).toBe(3);
+});
+
+test("rejects resolver ranges outside scanner masks and conflicting literal results", () => {
+  const source = "/** @component card */ const style = css`.card {} .card--${size} {}`;";
+  const start = source.indexOf("${size}");
+  const range = { start, end: start + "${size}".length, kind: "literal" as const, value: "large" };
+
+  expect(() =>
+    parseCssDocsFromSource(source, {
+      host: "js",
+      resolveInterpolations: () => [{ ...range, end: range.end - 1 }],
+    }),
+  ).toThrow(/match scanner ranges/u);
+  expect(() =>
+    parseCssDocsFromSource(source, {
+      host: "js",
+      resolveInterpolations: () => [range],
+      interpolations: [{ ...range, value: "small" }],
+    }),
+  ).toThrow(/Conflicting literal/u);
 });

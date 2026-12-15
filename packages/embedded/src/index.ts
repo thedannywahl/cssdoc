@@ -49,14 +49,22 @@ import {
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
 import { blankStatements, statementInterpolations } from "./interpolation-context.ts";
-import { mergeInterpolationRanges, type CssProjection } from "./interpolation-ranges.ts";
+import {
+  resolveInterpolationRanges,
+  type CssProjection,
+  type InterpolationResolver,
+} from "./interpolation-ranges.ts";
 import { skipInterpolation, skipString, skipTemplate } from "./js-lexemes.ts";
 import { createDialectProjectionParser } from "./projection-parser.ts";
 import { writeProjectionRange } from "./projection-text.ts";
 import { nearestDocComment, recoverCssDocs, type EmbeddedRecoveryResult } from "./recovery.ts";
 
 export { scanClassUsages, type ClassToken, type ClassUsageSite } from "./class-usage.ts";
-export type { CssProjection, InterpolationRange } from "./interpolation-ranges.ts";
+export type {
+  CssProjection,
+  InterpolationRange,
+  InterpolationResolver,
+} from "./interpolation-ranges.ts";
 export type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
 export type { EmbeddedRecoveryResult, EmbeddedSyntaxDiagnostic } from "./recovery.ts";
 
@@ -157,6 +165,8 @@ export interface EmbeddedOptions {
   filename?: string;
   /** JS tag identifiers that introduce a CSS template. Defaults to the common CSS-in-JS set. */
   tags?: readonly string[];
+  /** Resolve scanner-detected interpolations without changing projected CSS or source offsets. */
+  resolveInterpolations?: InterpolationResolver;
 }
 
 /** One embedded CSS region discovered in a host source. */
@@ -729,7 +739,7 @@ function prepareEmbeddedSource<
 >(source: string, opts: T) {
   const parse = opts.parse ?? projectionParser(source, opts);
   const projection = projectCssWithInterpolations(source, opts);
-  const ranges = mergeInterpolationRanges(source, projection.interpolations, opts.interpolations);
+  const ranges = resolveInterpolationRanges(source, projection, opts);
   return {
     css: projection.css,
     options: { ...opts, parse, interpolations: ranges },
@@ -760,7 +770,7 @@ export function recoverCssDocsFromSource(
 ): EmbeddedRecoveryResult {
   const { regions, comments } = scan(source, opts);
   const projection = projectCssWithInterpolations(source, opts);
-  const ranges = mergeInterpolationRanges(source, projection.interpolations, opts.interpolations);
+  const ranges = resolveInterpolationRanges(source, projection, opts);
   return recoverCssDocs(source, projection.css, regions, comments, {
     ...opts,
     interpolations: ranges,
