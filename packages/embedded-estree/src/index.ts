@@ -6,38 +6,17 @@
 import type { CssInterpolationRange } from "@cssdoc/core";
 import type { InterpolationResolver } from "@cssdoc/embedded";
 
-import { recordBindingEvidence, type BindingEvidence } from "./binding-evidence.ts";
-import { nodeRange, walkEstree, type EstreeNode, type EstreeProgram } from "./estree.ts";
-import {
-  javascriptRegionKeys,
-  templateInterpolations,
-  type InterpolationUse,
-} from "./interpolations.ts";
+import { analyzeBindings, isUnambiguousBinding } from "./binding-analysis.ts";
+import type { BindingEvidence } from "./binding-evidence.ts";
+import { nodeRange, type EstreeProgram } from "./estree.ts";
+import type { InterpolationUse } from "./interpolations.ts";
 import { literalBindings } from "./literal-bindings.ts";
 
 export type { EstreeProgram } from "./estree.ts";
+export { findEstreeImportReferences } from "./import-references.ts";
+export type { EstreeImportReference } from "./import-references.ts";
 export { findEstreeTemplateSymbols } from "./template-symbols.ts";
 export type { EstreeTemplateSymbol } from "./template-symbols.ts";
-
-/** Indexes direct identifier interpolations by binding name. */
-function collectUses(
-  target: Map<string, InterpolationUse[]>,
-  uses: readonly InterpolationUse[],
-): void {
-  for (const use of uses) {
-    const { expression } = use;
-    if (expression.type !== "Identifier" || typeof expression.name !== "string") continue;
-    const matching = target.get(expression.name) ?? [];
-    matching.push(use);
-    target.set(expression.name, matching);
-  }
-}
-
-/** Requires exactly the expected declaration and no potential writes. */
-function isUnambiguousBinding(evidence: BindingEvidence, name: string, node: EstreeNode): boolean {
-  const declarations = evidence.declarations.get(name);
-  return !evidence.writes.has(name) && declarations?.size === 1 && declarations.has(node);
-}
 
 /** Resolves bindings only when no potential write or shadowing declaration was found. */
 function resolveBindings(
@@ -75,17 +54,7 @@ function resolveBindings(
  */
 export function createEstreeInterpolationResolver(program: EstreeProgram): InterpolationResolver {
   return (_source, projection) => {
-    const evidence: BindingEvidence = {
-      declarations: new Map(),
-      writes: new Set(),
-      dynamicScope: false,
-    };
-    const uses = new Map<string, InterpolationUse[]>();
-    const regions = javascriptRegionKeys(projection);
-    walkEstree(program, (node) => {
-      recordBindingEvidence(evidence, node);
-      collectUses(uses, templateInterpolations(node, projection, regions));
-    });
+    const { evidence, uses } = analyzeBindings(program, projection);
     if (evidence.dynamicScope) return [];
     return resolveBindings(program, evidence, uses);
   };

@@ -12,6 +12,8 @@ It leaves bindings dynamic when it finds a possible write, shadowing declaration
 `findEstreeTemplateSymbols` reports named, scanner-recognized `styled` and `css` template bindings,
 their source ranges, and whether the module exports them. These syntactic facts don't link records
 or evaluate JavaScript.
+`findEstreeImportReferences` identifies direct interpolations of unambiguous named or default
+value imports. It reports the authored module specifier and imported name without resolving it.
 
 For callers that don't already have an AST, the optional `@cssdoc/embedded-estree/babel` and
 `@cssdoc/embedded-estree/oxc` subpaths parse the host source when the resolver runs. Install the
