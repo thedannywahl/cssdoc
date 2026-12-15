@@ -10,7 +10,11 @@ import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from
 
 import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
-import { detectEmbeddedHost, projectCss, projectionParser } from "@cssdoc/embedded";
+import {
+  detectEmbeddedHost,
+  projectCssWithInterpolations,
+  projectionParser,
+} from "@cssdoc/embedded";
 import { lintCssDocs, lintOptionsForFile, type Violation } from "@cssdoc/lint-core";
 
 /** One file's lint results. */
@@ -232,11 +236,16 @@ export function lintFiles(
     const lint = (text: string): Violation[] => {
       const host = detectEmbeddedHost(file);
       const embeddedOptions = { filename: file, host };
-      const css = host ? projectCss(text, embeddedOptions) : text;
+      const projection = host ? projectCssWithInterpolations(text, embeddedOptions) : undefined;
+      const css = projection?.css ?? text;
       const parse = host
         ? projectionParser(text, embeddedOptions)
         : resolveParser(dialectForFilename(file));
-      return lintCssDocs(css, { ...optionsForSource(), parse });
+      return lintCssDocs(css, {
+        ...optionsForSource(),
+        parse,
+        interpolations: projection?.interpolations,
+      });
     };
     let violations = lint(source);
     if (options.fix) {

@@ -108,6 +108,21 @@ test.each([
   }
 });
 
+test("lintFiles matches documented dynamic part families in embedded CSS", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-interpolation-"));
+  try {
+    writeFileSync(
+      join(dir, "card.ts"),
+      "const style = css`/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-${size} {}`;",
+    );
+    const [result] = lintFiles(["card.ts"], dir);
+
+    expect(result.violations.filter(({ rule }) => rule === "surface-not-found")).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("lintFiles checks each embedded stylesheet with its own dialect", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-mixed-"));
   try {
