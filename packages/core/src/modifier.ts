@@ -40,6 +40,7 @@ import parse from "css-tree/selector-parser";
 import { ident } from "css-tree/utils";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import { selectorClassNames } from "./selector-classes.ts";
 
 /** A neutral universal alternative doesn't constrain standalone utility ownership. */
 function isUniversalWhere(node: CssNode): boolean {
@@ -59,31 +60,6 @@ function standaloneCompound(selector: string): readonly CssNode[] | undefined {
     return ast.type === "Selector" ? ast.children.toArray() : undefined;
   } catch (error) {
     if (error instanceof SyntaxError) return undefined;
-    throw error;
-  }
-}
-
-/** Reads escaped class names from selector branches without visiting nested selector functions. */
-function escapedSelectorClasses(selector: string): string[] {
-  if (!selector.includes("\\")) return [];
-  try {
-    const ast = parse(selector, {
-      context: "selectorList",
-      onParseError(error) {
-        throw error;
-      },
-    });
-    if (ast.type !== "SelectorList") return [];
-    return ast.children.toArray().flatMap((branch) =>
-      branch.type === "Selector"
-        ? branch.children
-            .toArray()
-            .filter((node) => node.type === "ClassSelector" && node.name.includes("\\"))
-            .map((node) => (node.type === "ClassSelector" ? ident.decode(node.name) : ""))
-        : [],
-    );
-  } catch (error) {
-    if (error instanceof SyntaxError) return [];
     throw error;
   }
 }
@@ -367,7 +343,8 @@ export class ModifierMatcher {
     baseNoDot: string,
     push: (name: string) => void,
   ): void {
-    for (const name of escapedSelectorClasses(selector)) {
+    if (!selector.includes("\\")) return;
+    for (const name of selectorClassNames(selector)) {
       if (ident.encode(name) !== name) continue;
       if (
         this.separators.some((separator) => {
@@ -543,6 +520,24 @@ export class ModifierMatcher {
       byName.set(element, mods);
     }
     return [...byName].map(([name, modifiers]) => ({ name, modifiers }));
+  }
+
+  /** Classifies one decoded selector class as a BEM element and optional element modifier. */
+  elementForClass(
+    name: string,
+    baseNoDot: string,
+  ): { name: string; modifiers: ModifierHit[] } | undefined {
+    if (
+      this.convention.structure !== "suffix" ||
+      !this.elementSeparators.some((separator) => {
+        const prefix = baseNoDot + separator;
+        return name.startsWith(prefix) && name.length > prefix.length;
+      })
+    ) {
+      return undefined;
+    }
+    const { element, modifier } = this.splitElementModifier(name, baseNoDot);
+    return { name: element, modifiers: modifier ? [modifier] : [] };
   }
 
   /**

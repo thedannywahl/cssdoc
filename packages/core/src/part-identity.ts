@@ -5,6 +5,8 @@ import { ident } from "css-tree/utils";
 import type { CssDocConfiguration } from "./configuration.ts";
 import { deriveSelectorName, parsePartArg } from "./grammar/headers.ts";
 import type { ParsedDoc } from "./grammar/model.ts";
+import type { ModifierMatcher } from "./modifier.ts";
+import { selectorClassNames } from "./selector-classes.ts";
 import { finalSelectorCompound } from "./structure-boundaries.ts";
 
 /** Reads classes after the last combinator without visiting nested selector functions. */
@@ -30,6 +32,30 @@ export function selectorPartClassNames(selector: string): string[] {
     if (error instanceof SyntaxError) return [];
     throw error;
   }
+}
+
+/** Finds BEM parts from class selector nodes, not text inside attribute values. */
+export function selectorElements(
+  selector: string,
+  base: string,
+  matcher: ModifierMatcher,
+): ReturnType<ModifierMatcher["elementsIn"]> {
+  const elements = new Map<string, ReturnType<ModifierMatcher["elementsIn"]>[number]>();
+  for (const name of selectorClassNames(selector)) {
+    const element = matcher.elementForClass(name, base);
+    if (!element) continue;
+    const current = elements.get(element.name);
+    if (!current) {
+      elements.set(element.name, element);
+      continue;
+    }
+    for (const modifier of element.modifiers) {
+      if (!current.modifiers.some((item) => item.name === modifier.name)) {
+        current.modifiers.push(modifier);
+      }
+    }
+  }
+  return [...elements.values()];
 }
 
 /** Finds distinct CSS-derived part names in a selector's final compound. */

@@ -953,6 +953,22 @@ test("BEM elements (.block__element) are recorded as parts, distinct from modifi
   expect(tabs.parts.map((p) => p.name).sort()).toEqual(["tabs__list", "tabs__tab"]);
 });
 
+test("BEM elements come from class nodes, including escaped names, not attribute values", () => {
+  const [card] = parseCssDocs(
+    `/** @component card */\n.card {}\n` +
+      `.card[data-label=".card__fake"] {}\n` +
+      `.card\\5f \\5f title {}\n.card\\5f \\5f title--active {}\n.card__long\\.title {}`,
+  );
+
+  expect(card.parts.map((part) => part.name)).toEqual(["card__long.title", "card__title"]);
+  expect(
+    card.parts.find((part) => part.name === "card__title")?.modifiers?.map((m) => m.name),
+  ).toEqual(["card__title--active"]);
+  expect(card.parts.find((part) => part.name === "card__long.title")?.selector).toBe(
+    String.raw`.card__long\.title`,
+  );
+});
+
 test("a class attribute selector on the base derives a `*` family modifier (rscss)", () => {
   const [alert] = parseCssDocs(
     `/**\n * @component alert\n */\n.alert {}\n.alert[class*="-icon-"] { background: var(--g); }`,

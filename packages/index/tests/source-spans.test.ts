@@ -15,6 +15,15 @@ test("indexes scoped escaped part and modifier selectors at their source rules",
   expect(card.memberSpans.get("modifier:card--active")?.start.line).toBe(5);
 });
 
+test("indexes escaped BEM parts at their actual selector, not attribute text", () => {
+  const index = createIndex(
+    `/** @component card */\n.card {}\n` +
+      `.card[data-label=".card__title"] {}\n.card\\5f \\5f title {}`,
+  );
+
+  expect(index.location("card", memberKey("part", "card__title"))?.span.start.line).toBe(4);
+});
+
 test("root surface locations skip descendant occurrences and retain nested root spans", () => {
   const index = createIndex(`/** @component alert */
 .alert {}

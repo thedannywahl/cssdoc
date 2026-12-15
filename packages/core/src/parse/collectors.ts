@@ -34,7 +34,7 @@ import type {
   CssState,
 } from "../model.ts";
 import type { ModifierMatcher } from "../modifier.ts";
-import { selectorPartClassNames } from "../part-identity.ts";
+import { selectorElements, selectorPartClassNames } from "../part-identity.ts";
 import { parseCssDocPropertyName } from "../property-name.ts";
 import {
   ampStaysAtScope,
@@ -513,6 +513,12 @@ function applyPendingModifierDocumentation(
   if (pending.description && !entry.description) entry.description = pending.description;
 }
 
+/** Provides a valid selector for class names that need escaping. */
+function createClassPart(name: string): CssPart {
+  const encoded = ident.encode(name);
+  return { name, ...(encoded === name ? {} : { selector: `.${encoded}` }) };
+}
+
 /** Collects class-based parts and their modifier variants. */
 function collectSelectorElements(
   selector: string,
@@ -520,8 +526,8 @@ function collectSelectorElements(
   context: CollectionContext,
   description?: string,
 ): void {
-  for (const el of context.matcher.elementsIn(selector, context.baseNoDot)) {
-    const part = acc.parts.get(el.name) ?? { name: el.name };
+  for (const el of selectorElements(selector, context.baseNoDot, context.matcher)) {
+    const part = acc.parts.get(el.name) ?? createClassPart(el.name);
     if (description && !part.description) part.description = description;
     for (const m of el.modifiers) {
       part.modifiers ??= [];
@@ -545,12 +551,7 @@ function recordScopedPart(
   if (modNames.has(name) || name === context.baseNoDot) return;
   if (context.prefixNoDot && name.startsWith(context.prefixNoDot)) return;
   if (!acc.parts.has(name)) {
-    const encoded = ident.encode(name);
-    acc.parts.set(name, {
-      name,
-      description,
-      ...(encoded === name ? {} : { selector: `.${encoded}` }),
-    });
+    acc.parts.set(name, { ...createClassPart(name), description });
   }
 }
 

@@ -8,7 +8,8 @@ import {
   recordNameOf,
   readCssPropertyDescriptors,
   rootCompound,
-  selectorPartClassNames,
+  selectorClassNames,
+  selectorElements,
   ampStaysAtScope,
   scopeMatchesBase,
   scopePreludeBase,
@@ -18,7 +19,6 @@ import {
 import {
   CSSDOC_ATTRIBUTE_SELECTOR,
   CSSDOC_ATTRIBUTE_STATE_SELECTOR,
-  CSSDOC_BASE_CLASS_REFERENCE,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
   CSSDOC_CUSTOM_STATE_SELECTOR,
   CSSDOC_SCANNED_PSEUDO_SELECTOR,
@@ -40,16 +40,6 @@ import { spanOf } from "./source-spans.ts";
 
 /** Removes attributes before matching chained state classes. */
 const ATTRIBUTE_SELECTOR = new RegExp(CSSDOC_ATTRIBUTE_SELECTOR, "gu");
-/* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
-/**
- * Matches class references in selectors; the shared pattern accepts PascalCase names and excludes
- * modifier- and digit-led identifiers.
- */
-const CLASS_REF = new RegExp(
-  CSSDOC_BASE_CLASS_REFERENCE,
-  "gu",
-) as typeof CSSDOC_BASE_CLASS_REFERENCE;
-/* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Reuses the shared custom-function name pattern. */
 const CUSTOM_FUNCTION: typeof CSSDOC_CUSTOM_FUNCTION_PREFIX = CSSDOC_CUSTOM_FUNCTION_PREFIX;
 /** Recognizes reset-like CSS keywords in declaration values. */
@@ -196,14 +186,11 @@ function scanBareSelector(
     modNames.add(mod.name);
     set(memberKey("modifier", mod.name));
   }
-  for (const el of matcher.elementsIn(bare, base)) {
+  for (const el of selectorElements(bare, base, matcher)) {
     set(memberKey("part", el.name));
     for (const m of el.modifiers) set(memberKey("modifier", m.name));
   }
-  for (const p of bare.matchAll(CLASS_REF)) {
-    if (!modNames.has(p[1])) set(memberKey("part", p[1]));
-  }
-  for (const name of selectorPartClassNames(bare)) {
+  for (const name of selectorClassNames(bare)) {
     if (!modNames.has(name)) set(memberKey("part", name));
   }
 }
