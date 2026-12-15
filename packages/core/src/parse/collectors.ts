@@ -1,4 +1,5 @@
 import {
+  CSSDOC_BASE_CLASS_REFERENCE,
   CSSDOC_ATTRIBUTE_SELECTOR,
   CSSDOC_ATTRIBUTE_STATE_SELECTOR,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
@@ -540,6 +541,7 @@ function recordScopedPart(
   context: CollectionContext,
   description?: string,
 ): void {
+  if (CSSDOC_BASE_CLASS_REFERENCE.exec(`.${name}`)?.index !== 0) return;
   if (modNames.has(name) || name === context.baseNoDot) return;
   if (context.prefixNoDot && name.startsWith(context.prefixNoDot)) return;
   if (!acc.parts.has(name)) {
