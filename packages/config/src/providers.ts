@@ -26,6 +26,10 @@ import { DOT_CHAR } from "@cssdoc/regex";
 
 import { configFileVersion, createConfigLoader } from "./config/loader.ts";
 import { CssDocConfigFile, type ProviderRef } from "./CssDocConfigFile.ts";
+import {
+  LEGACY_PROVIDER_MODEL_VERSION,
+  normalizeLegacyProviderModel,
+} from "./legacy-provider-model.ts";
 import { readUtf8File } from "./read-utf8.ts";
 
 /** Options for provider resolution. */
@@ -96,12 +100,14 @@ function loadModel(file: string): CssDocEntry[] {
     );
   }
   const version: unknown = data.modelSchemaVersion;
-  if (version !== CSSDOC_MODEL_SCHEMA_VERSION) {
+  if (version !== CSSDOC_MODEL_SCHEMA_VERSION && version !== LEGACY_PROVIDER_MODEL_VERSION) {
     throw new TypeError(
-      `unsupported modelSchemaVersion ${JSON.stringify(version)}; expected ${CSSDOC_MODEL_SCHEMA_VERSION}. Regenerate the provider model with a compatible cssdoc release`,
+      `unsupported modelSchemaVersion ${JSON.stringify(version)}; expected ${LEGACY_PROVIDER_MODEL_VERSION} or ${CSSDOC_MODEL_SCHEMA_VERSION}. Regenerate the provider model with a compatible cssdoc release`,
     );
   }
-  const result = validateCssDocModelSnapshot(data);
+  const normalized =
+    version === LEGACY_PROVIDER_MODEL_VERSION ? normalizeLegacyProviderModel(data) : data;
+  const result = validateCssDocModelSnapshot(normalized);
   if (result instanceof ArkErrors) {
     const errors = result.issues.map((error) => {
       const path = error.path

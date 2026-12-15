@@ -50,6 +50,46 @@ test("reports ArkType 3 provider validation issues with JSON pointer paths", () 
   ]);
 });
 
+test("loads a 1.0 provider snapshot with the published model contract", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const entries = parseCssDocs("/** @component button - Starts an action. */ .button {}");
+  writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0", entries }));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(true);
+  expect(result.messages).toEqual([]);
+  expect(result.entries).toEqual(entries);
+});
+
+test("does not accept 1.1-only data under the 1.0 provider model version", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.parts = [{ name: "card__*", pattern: true }];
+  writeFileSync(
+    join(dir, "model.json"),
+    JSON.stringify({ modelSchemaVersion: "1.0.0", entries: [entry] }),
+  );
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual([expect.stringContaining("Invalid provider model:")]);
+});
+
+test("still rejects unsafe source keys in a 1.0 provider model", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const entries = parseCssDocs("/** @component card */ .card {}", { fileName: "../private.css" });
+  writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0", entries }));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual([expect.stringContaining("source keys must be portable")]);
+});
+
 test("cached provider files refresh on source, config-chain, and glob changes", () => {
   const { dir, config } = fixture([{ id: "ui", path: "./vendor/*.css" }]);
   const vendor = join(dir, "vendor");

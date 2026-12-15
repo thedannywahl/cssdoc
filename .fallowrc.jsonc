@@ -138,6 +138,7 @@
     "scripts/benchmark/benchmark-metadata.mts",
     "scripts/benchmark/prepare-benchmark-results.mts",
     "scripts/generation/sync-model-schema.mts",
+    "scripts/generation/sync-legacy-model-schema.mts",
     "scripts/generation/sync-regex.mts",
     "scripts/generation/sync-schema.mts",
     "scripts/quality/oxlint-tsdoc-internal.mts",

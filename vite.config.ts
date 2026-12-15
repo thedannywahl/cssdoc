@@ -80,6 +80,7 @@ const config: UserConfig = mergeConfig(
     //     (e.g. `⚠️  ` after a breaking-change entry) doesn't match oxfmt and would fail the release Gate.
     //   - **/cssdoc.schema.json — the JSON Schema mirrors written by scripts/generation/sync-schema.mts from the
     //     `cssDocSchema` source of truth; oxfmt would collapse arrays and break the byte-exact drift check.
+    //   - packages/config/src/generated/model-1.0.schema.json — a byte-exact frozen schema mirror.
     //   - scripts/generation/sync-schema.d.ts — unused, but tsgo's experimental type-aware lint pass re-emits it as a
     //     side effect of type-checking the config package test's relative import, ignoring `noEmit`.
     fmt: {
@@ -92,6 +93,7 @@ const config: UserConfig = mergeConfig(
         "docs/stable/api/packages/**",
         "fixtures/migration/0.19/runtime.js",
         "**/cssdoc.schema.json",
+        "packages/config/src/generated/model-1.0.schema.json",
         "packages/core/src/generated/model-schema.ts",
         "packages/providers/src/generated/css-syntax.ts",
         "packages/providers/src/generated/css-spec-links.ts",
@@ -198,7 +200,7 @@ const config: UserConfig = mergeConfig(
         check: {
           cache: false,
           command:
-            "node scripts/docs/check-docs-snapshots.mts && vp run sync:regex:check && vp run sync:webref:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && node scripts/generation/sync-model-schema.mts --check && vp run type-check && node scripts/generation/sync-schema.mts --check && node scripts/editor/sync-zed-version.mts --check && node scripts/docs/sync-docs-version.mts --check && node scripts/editor/sync-vscode-version.mts --check",
+            "node scripts/docs/check-docs-snapshots.mts && vp run sync:regex:check && vp run sync:webref:check && vp run check:fallow && vp check && vp run lint:json && vp run docs:lint && node scripts/generation/sync-model-schema.mts --check && node scripts/generation/sync-legacy-model-schema.mts --check && vp run type-check && node scripts/generation/sync-schema.mts --check && node scripts/editor/sync-zed-version.mts --check && node scripts/docs/sync-docs-version.mts --check && node scripts/editor/sync-vscode-version.mts --check",
         },
         "type-check": { cache: false, command: "tsc --noEmit && vp run --no-cache -r type-check" },
         "sync:schema": { cache: false, command: "node scripts/generation/sync-schema.mts" },
