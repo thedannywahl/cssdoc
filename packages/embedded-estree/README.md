@@ -10,8 +10,8 @@ the `resolveInterpolations` option when parsing embedded source.
 The resolver recognizes lexical string literals and interpolation-free template literals.
 It leaves bindings dynamic when it finds a possible write, shadowing declaration, or dynamic scope.
 `findEstreeTemplateSymbols` reports named, scanner-recognized `styled` and `css` template bindings,
-their source ranges, and whether the module exports them. These syntactic facts don't link records
-or evaluate JavaScript.
+their source ranges, and their module export names, including aliases and `default`. These syntactic
+facts don't link records, establish that a binding is unchanged, or evaluate JavaScript.
 `findEstreeImportReferences` identifies direct interpolations of unambiguous named or default
 value imports. It reports the authored module specifier and imported name without resolving it.
 `findEstreeLocalReferences` connects unambiguous direct interpolations to named templates in the

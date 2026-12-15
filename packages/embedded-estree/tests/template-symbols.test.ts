@@ -79,3 +79,33 @@ test("distinguishes default, type-only, and re-exported names", () => {
     ["Local", true],
   ]);
 });
+
+test("retains actual exported names without attributing exports to shadowed bindings", () => {
+  const source = [
+    "export const Card = styled.div`.card {}`;",
+    "export { Card as Button, Card as 'card-element' };",
+    "export default Card;",
+    "const Internal = css`.internal {}`;",
+    "export type { Internal as TypeOnly };",
+    "export { Remote as External } from './remote';",
+    "function render() { const Card = styled.div`.local {}`; }",
+  ].join("\n");
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
+  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
+
+  expect(oxc.errors).toEqual([]);
+
+  for (const program of [oxc.program, babel]) {
+    expect(
+      findEstreeTemplateSymbols(program, projection).map(({ name, exportedNames }) => [
+        name,
+        exportedNames,
+      ]),
+    ).toEqual([
+      ["Card", ["Card", "Button", "card-element", "default"]],
+      ["Internal", []],
+      ["Card", []],
+    ]);
+  }
+});

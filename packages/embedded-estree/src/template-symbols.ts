@@ -25,6 +25,8 @@ export interface EstreeTemplateSymbol {
   end: number;
   /** Whether the module exports this binding. */
   exported: boolean;
+  /** Names under which the module exports this binding, including `default`. */
+  exportedNames: readonly string[];
 }
 
 /** Returns the statically spelled identifier name, if present. */
@@ -53,11 +55,11 @@ function templateKind(tag: unknown): EstreeTemplateSymbol["kind"] | undefined {
 }
 
 /** Reads local value exports, excluding type exports and re-exports. */
-function localExports(node: unknown): string[] {
+function localExports(node: unknown): Array<{ local: string; exported: string }> {
   if (!isEstreeNode(node)) return [];
   if (node.type === "ExportDefaultDeclaration") {
     const local = identifier(node.declaration);
-    return local ? [local] : [];
+    return local ? [{ local, exported: "default" }] : [];
   }
   if (
     node.type !== "ExportNamedDeclaration" ||
@@ -70,14 +72,27 @@ function localExports(node: unknown): string[] {
   return node.specifiers.flatMap((specifier: unknown) => {
     if (!isEstreeNode(specifier) || specifier.exportKind === "type") return [];
     const local = identifier(specifier.local);
-    return local ? [local] : [];
+    const exported =
+      identifier(specifier.exported) ??
+      (isEstreeNode(specifier.exported) &&
+      specifier.exported.type === "Literal" &&
+      typeof specifier.exported.value === "string"
+        ? specifier.exported.value
+        : undefined);
+    return local && exported ? [{ local, exported }] : [];
   });
 }
 
 /** Collects exports from the module body, not nested scopes. */
-function exportedNames(program: EstreeProgram): Set<string> {
-  if (!isEstreeNode(program) || !Array.isArray(program.body)) return new Set();
-  return new Set(program.body.flatMap(localExports));
+function exportedNames(program: EstreeProgram): Map<string, string[]> {
+  const result = new Map<string, string[]>();
+  if (!isEstreeNode(program) || !Array.isArray(program.body)) return result;
+  for (const { local, exported } of program.body.flatMap(localExports)) {
+    const names = result.get(local);
+    if (names) names.push(exported);
+    else result.set(local, [exported]);
+  }
+  return result;
 }
 
 /** Finds a variable declaration's containing module declaration, if it has one. */
@@ -96,14 +111,15 @@ function moduleDeclaration(
 }
 
 /** A local export cannot mark a nested shadowing binding as exported. */
-function isExported(
+function exportsForSymbol(
   node: EstreeNode,
   parents: WeakMap<EstreeNode, EstreeNode>,
-  exports: ReadonlySet<string>,
+  exports: ReadonlyMap<string, readonly string[]>,
   name: string,
-): boolean {
+): string[] {
   const module = moduleDeclaration(node, parents);
-  return module !== undefined && (module.exported || exports.has(name));
+  if (!module) return [];
+  return [...(module.exported ? [name] : []), ...(exports.get(name) ?? [])];
 }
 
 /** Builds a symbol only when both the tag and scanner region match. */
@@ -111,7 +127,7 @@ function templateSymbol(
   node: EstreeNode,
   parents: WeakMap<EstreeNode, EstreeNode>,
   regions: ReadonlySet<string>,
-  exports: ReadonlySet<string>,
+  exports: ReadonlyMap<string, readonly string[]>,
 ): EstreeTemplateSymbol | undefined {
   if (node.type !== "VariableDeclarator" || !isEstreeNode(node.id)) return undefined;
   const name = identifier(node.id);
@@ -124,6 +140,7 @@ function templateSymbol(
   if (!kind || !isEstreeNode(init.quasi)) return undefined;
   const template = nodeRange(init.quasi);
   if (!template || !regions.has(`${template.start + 1}:${template.end - 1}`)) return undefined;
+  const names = exportsForSymbol(node, parents, exports, name);
   return {
     name,
     kind,
@@ -131,7 +148,8 @@ function templateSymbol(
     nameEnd: nameSpan.end,
     start: template.start + 1,
     end: template.end - 1,
-    exported: isExported(node, parents, exports, name),
+    exported: names.length > 0,
+    exportedNames: names,
   };
 }
 
