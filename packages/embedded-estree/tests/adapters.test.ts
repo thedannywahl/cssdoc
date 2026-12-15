@@ -1,7 +1,9 @@
-import { parseCssDocsFromSource } from "@cssdoc/embedded";
+import { parseCssDocsFromSource, projectCssWithInterpolations } from "@cssdoc/embedded";
+import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { createBabelInterpolationResolver } from "../src/babel.ts";
+import { createEstreeInterpolationResolver } from "../src/index.ts";
 import { createOxcInterpolationResolver } from "../src/oxc.ts";
 
 test.each([
@@ -55,4 +57,33 @@ test.each([
   });
 
   expect(entry.modifiers.map(({ name }) => name)).toEqual(["card--*"]);
+});
+
+test("adapters agree with an injected ESTree on values and exact UTF-16 ranges", () => {
+  const source = [
+    "export {};",
+    'const label = "é😀";',
+    'const size = "big";',
+    "let tone = `soft`;",
+    "/** @component card */",
+    "const styles = css`.card {} .card--${ size /* comment */ } {} .card--${tone} {}`;",
+  ].join("\n");
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+  const sizeStart = source.indexOf("${ size");
+  const toneStart = source.indexOf("${tone}");
+  const expected = [
+    { start: sizeStart, end: source.indexOf("}", sizeStart) + 1, kind: "literal", value: "big" },
+    { start: toneStart, end: toneStart + "${tone}".length, kind: "literal", value: "soft" },
+  ];
+  const parsed = parseSync("fixture.ts", source, { sourceType: "unambiguous" });
+
+  expect(parsed.errors).toEqual([]);
+
+  for (const resolver of [
+    createEstreeInterpolationResolver(parsed.program),
+    createBabelInterpolationResolver("fixture.ts"),
+    createOxcInterpolationResolver("fixture.ts"),
+  ]) {
+    expect(resolver(source, projection)).toEqual(expected);
+  }
 });
