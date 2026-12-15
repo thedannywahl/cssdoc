@@ -65,6 +65,7 @@ export function literalBindings(program: EstreeProgram): LiteralBinding[] {
         !isEstreeNode(candidate.id) ||
         candidate.id.type !== "Identifier" ||
         typeof candidate.id.name !== "string" ||
+        candidate.id.name === "arguments" ||
         !isEstreeNode(candidate.init)
       ) {
         return [];

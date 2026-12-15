@@ -47,7 +47,7 @@ function appendItems(items: unknown[], pending: unknown[]): void {
 }
 
 /** Walks parser nodes once, without following parent links or parser metadata. */
-export function walkEstree(root: EstreeProgram, visit: (node: EstreeNode) => void): void {
+export function walkEstree(root: unknown, visit: (node: EstreeNode) => void): void {
   const seen = new WeakSet<object>();
   const pending: unknown[] = [root];
   while (pending.length > 0) {

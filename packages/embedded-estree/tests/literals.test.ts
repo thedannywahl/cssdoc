@@ -48,14 +48,26 @@ test("resolves repeated uses across separate CSS templates", () => {
 
 test.each([
   ['let size = "big"; size = "small";', "${size}"],
+  ['let size = "big"; ({ size } = other);', "${size}"],
+  ['let size = "big"; for (size of values) {}', "${size}"],
   ['const size = "big"; function f(size) { return size; }', "${size}"],
-  ['const size = "big"; console.log(size);', "${size}"],
+  ['const size = "big"; function f() { enum size { Small } }', "${size}"],
   ['const size = "big"; eval("size = other");', "${size}"],
   ['const size = "big";', "${String(size)}"],
 ])("leaves ambiguous binding %s unresolved", (declarations, expression) => {
   const source = `${declarations}\n/** @component card */ const styles = css\`.card {} .card--${expression} {}\`;`;
 
   expect(modifiers(source)).toEqual(["card--*"]);
+});
+
+test("resolves bindings that have ordinary reads outside CSS", () => {
+  const source = [
+    'let size = "big";',
+    "console.log(size);",
+    "/** @component card */ const styles = css`.card {} .card--${size} {}`;",
+  ].join("\n");
+
+  expect(modifiers(source)).toEqual(["card--big"]);
 });
 
 test("does not resolve a binding before its initialization", () => {
@@ -70,6 +82,22 @@ test("does not resolve a binding before its initialization", () => {
 test("keeps script-global let bindings dynamic", () => {
   const source =
     'let size = "big"; /** @component card */ const styles = css`.card {} .card--${size} {}`;';
+  const { program } = parseSync("fixture.js", source, { sourceType: "script" });
+  const [entry] = parseCssDocsFromSource(source, {
+    host: "js",
+    resolveInterpolations: createEstreeInterpolationResolver(program),
+  });
+
+  expect(entry.modifiers.map(({ name }) => name)).toEqual(["card--*"]);
+});
+
+test("does not mistake a function's implicit arguments for a global binding", () => {
+  const source = [
+    'const arguments = "big";',
+    "function render() {",
+    "/** @component card */ const styles = css`.card {} .card--${arguments} {}`;",
+    "}",
+  ].join("\n");
   const { program } = parseSync("fixture.js", source, { sourceType: "script" });
   const [entry] = parseCssDocsFromSource(source, {
     host: "js",

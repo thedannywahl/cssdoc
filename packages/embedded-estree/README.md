@@ -12,6 +12,5 @@ const resolveInterpolations = createEstreeInterpolationResolver(program);
 const entries = parseCssDocsFromSource(source, { host: "js", resolveInterpolations });
 ```
 
-The initial resolver recognizes module-scope string literals and interpolation-free template
-literals only when all references are direct embedded CSS interpolations. It leaves other bindings
-dynamic, including shadowed, reassigned, and otherwise ambiguous names.
+The resolver recognizes module-scope string literals and interpolation-free template literals.
+It leaves bindings dynamic when it finds a possible write, shadowing declaration, or dynamic scope.

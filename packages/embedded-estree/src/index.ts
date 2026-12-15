@@ -6,13 +6,8 @@
 import type { CssInterpolationRange } from "@cssdoc/core";
 import type { InterpolationResolver } from "@cssdoc/embedded";
 
-import {
-  isEstreeNode,
-  nodeRange,
-  walkEstree,
-  type EstreeNode,
-  type EstreeProgram,
-} from "./estree.ts";
+import { recordBindingEvidence, type BindingEvidence } from "./binding-evidence.ts";
+import { nodeRange, walkEstree, type EstreeNode, type EstreeProgram } from "./estree.ts";
 import { templateInterpolations, type InterpolationUse } from "./interpolations.ts";
 import { literalBindings } from "./literal-bindings.ts";
 
@@ -32,17 +27,22 @@ function collectUses(
   }
 }
 
-/** Resolves bindings only when every identifier occurrence belongs to the proven uses. */
+/** Requires exactly the expected declaration and no potential writes. */
+function isUnambiguousBinding(evidence: BindingEvidence, name: string, node: EstreeNode): boolean {
+  const declarations = evidence.declarations.get(name);
+  return !evidence.writes.has(name) && declarations?.size === 1 && declarations.has(node);
+}
+
+/** Resolves bindings only when no potential write or shadowing declaration was found. */
 function resolveBindings(
   program: EstreeProgram,
-  identifiers: ReadonlyMap<string, EstreeNode[]>,
+  evidence: BindingEvidence,
   uses: ReadonlyMap<string, InterpolationUse[]>,
 ): CssInterpolationRange[] {
   const results: CssInterpolationRange[] = [];
   for (const binding of literalBindings(program)) {
     const matching = uses.get(binding.name) ?? [];
-    const allowed = new Set([binding.declaration, ...matching.map(({ expression }) => expression)]);
-    if (!identifiers.get(binding.name)?.every((node) => allowed.has(node))) continue;
+    if (!isUnambiguousBinding(evidence, binding.name, binding.declaration)) continue;
     for (const use of matching) {
       const span = nodeRange(use.expression);
       if (span && span.start >= binding.initializedAt) {
@@ -56,41 +56,30 @@ function resolveBindings(
 /**
  * Create a synchronous resolver from a parser-provided ESTree program.
  *
- * This first conservative pass resolves module-scope string bindings only when their identifiers
- * occur exclusively in their declaration and direct embedded-template interpolations. Other
- * bindings remain dynamic.
+ * Resolves module-scope string bindings when no writes, ambiguous declarations, or dynamic scope
+ * are present. Other bindings remain dynamic.
  *
  * @param program - A program parsed from the same host source passed to the resolver.
  * @returns A resolver suitable for `resolveInterpolations`.
  */
 export function createEstreeInterpolationResolver(program: EstreeProgram): InterpolationResolver {
   return (_source, projection) => {
-    const identifiers = new Map<string, EstreeNode[]>();
+    const evidence: BindingEvidence = {
+      declarations: new Map(),
+      writes: new Set(),
+      dynamicScope: false,
+    };
     const uses = new Map<string, InterpolationUse[]>();
     const regions = new Set(
       projection.regions
         ?.filter(({ host }) => host === "js")
         .map(({ start, end }) => `${start}:${end}`),
     );
-    let unsafeScope = false;
     walkEstree(program, (node) => {
-      if (node.type === "WithStatement") unsafeScope = true;
-      if (
-        node.type === "CallExpression" &&
-        isEstreeNode(node.callee) &&
-        node.callee.type === "Identifier" &&
-        node.callee.name === "eval"
-      ) {
-        unsafeScope = true;
-      }
-      if (node.type === "Identifier" && typeof node.name === "string") {
-        const nodes = identifiers.get(node.name) ?? [];
-        nodes.push(node);
-        identifiers.set(node.name, nodes);
-      }
+      recordBindingEvidence(evidence, node);
       collectUses(uses, templateInterpolations(node, projection, regions));
     });
-    if (unsafeScope) return [];
-    return resolveBindings(program, identifiers, uses);
+    if (evidence.dynamicScope) return [];
+    return resolveBindings(program, evidence, uses);
   };
 }
