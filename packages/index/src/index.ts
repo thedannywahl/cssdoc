@@ -182,3 +182,11 @@ export { relatedReferenceResolver } from "./related-reference.ts";
 export { resolveMembershipEntries, resolveMembershipGraph } from "./membership.ts";
 export type { MembershipClaim, MembershipPolicy, MembershipResolution } from "./membership.ts";
 export { resolvedMembers, structureComponents, unresolvedMemberNames } from "./subcomponents.ts";
+export { resolveTemplateImports } from "./template-imports.ts";
+export type {
+  TemplateImportResolution,
+  TemplateModuleExport,
+  TemplateModuleImport,
+  TemplateModuleResolver,
+  TemplateModuleSource,
+} from "./template-imports.ts";

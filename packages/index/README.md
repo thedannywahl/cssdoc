@@ -7,6 +7,11 @@ usage abstraction. Providers, lint adapters, emitters, and editor tooling use it
 Use [`@cssdoc/cssdoc`](https://www.npmjs.com/package/@cssdoc/cssdoc) for the combined parser,
 index, and provider API.
 
+`resolveTemplateImports` links host-supplied template imports and documented exports across a
+complete set of portable source keys. It resolves relative paths and supported host extensions
+without choosing between ambiguous matches; hosts can supply module resolution for aliases.
+Its results retain private authoring data and aren't a public model projection.
+
 <!-- cssdoc-docs-link -->
 
 [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/index/)

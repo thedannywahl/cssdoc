@@ -3,7 +3,8 @@ import { parseCssDocsFromSource, projectCssWithInterpolations } from "@cssdoc/em
 import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
-import { findEstreeRecordImports } from "../src/index.ts";
+import { resolveTemplateImports } from "../../index/src/index.ts";
+import { findEstreeRecordExports, findEstreeRecordImports } from "../src/index.ts";
 
 test("associates named and default imports with their containing records", () => {
   const source = [
@@ -47,4 +48,62 @@ test("omits references before the record or in a template with multiple records"
   const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
 
   expect(findEstreeRecordImports(source, projection, program, entries)).toEqual([]);
+});
+
+test("links parsed cross-file import evidence to a documented exported template", () => {
+  const targetText = [
+    "/** @component button */",
+    "const Button = styled.button`.button {}`;",
+    "export { Button as Action };",
+  ].join("\n");
+  const sourceText = [
+    'import { Action as Button } from "./button";',
+    "/** @component card */",
+    "const Card = styled.div`${Button}:hover .card {}`;",
+  ].join("\n");
+  const project = (text: string) => {
+    const projection = projectCssWithInterpolations(text, { host: "js" });
+    const entries = parseCssDocsFromSource(text, { host: "js" });
+    const { program } = parseSync("fixture.ts", text, { sourceType: "module" });
+    return { projection, entries, program };
+  };
+  const target = project(targetText);
+  const source = project(sourceText);
+  const exports = findEstreeRecordExports(
+    targetText,
+    target.projection,
+    target.program,
+    target.entries,
+  );
+  const imports = findEstreeRecordImports(
+    sourceText,
+    source.projection,
+    source.program,
+    source.entries,
+  );
+  const result = resolveTemplateImports(
+    [
+      { sourceKey: "ui/card.ts", imports, exports: [] },
+      {
+        sourceKey: "ui/button.ts",
+        imports: [],
+        exports: exports.map(({ exportedName, entry, template }) => ({
+          exportedName,
+          entry,
+          kind: template.kind,
+        })),
+      },
+    ],
+    { complete: true },
+  );
+
+  expect(result).toMatchObject([
+    {
+      status: "resolved",
+      sourceKey: "ui/card.ts",
+      targetSourceKey: "ui/button.ts",
+      reference: { owner: { name: "card" }, importedName: "Action" },
+      target: { entry: { name: "button" }, kind: "component" },
+    },
+  ]);
 });
