@@ -7,6 +7,8 @@ import {
   projectCssWithInterpolations,
   projectionRecordEnds,
   projectionParser,
+  resolveInterpolationRanges,
+  type EmbeddedOptions,
 } from "@cssdoc/embedded";
 import {
   createIndex,
@@ -34,6 +36,11 @@ export interface ProjectInputs extends ReferenceLookup {
   messages: readonly string[];
 }
 
+/** Selects parser-backed embedded options for one source path. */
+export type ProjectEmbeddedOptions = (
+  path: string,
+) => Pick<EmbeddedOptions, "resolveInterpolations" | "scanJavaScript">;
+
 /** Groups provider records by their original source key without guessing missing provenance. */
 function providerScope(provider: ResolvedProvider, baseHref?: string): ReferenceLookupScope {
   const groups = new Map<string | undefined, CssDocEntry[]>();
@@ -57,6 +64,7 @@ function providerScope(provider: ResolvedProvider, baseHref?: string): Reference
 function projectSourceParsing(
   path: string,
   text: string,
+  embedded?: ProjectEmbeddedOptions,
 ): {
   css: string;
   parse: CssParse;
@@ -64,14 +72,14 @@ function projectSourceParsing(
   recordEndOffsets?: number[];
 } {
   const host = detectEmbeddedHost(path);
-  const embeddedOptions = { filename: path, host };
+  const embeddedOptions = { filename: path, host, ...(host ? embedded?.(path) : {}) };
   const projection = host ? projectCssWithInterpolations(text, embeddedOptions) : undefined;
   return {
     css: projection?.css ?? text,
     parse: host ? projectionParser(text, embeddedOptions) : resolveParser(dialectForFilename(path)),
     ...(projection
       ? {
-          interpolations: projection.interpolations,
+          interpolations: resolveInterpolationRanges(text, projection, embeddedOptions),
           recordEndOffsets: projectionRecordEnds(projection),
         }
       : {}),
@@ -84,6 +92,7 @@ function indexProjectSource(
   root: string,
   configuration: ReturnType<CssDocConfigFile["toConfiguration"]>,
   text = readUtf8File(path),
+  embedded?: ProjectEmbeddedOptions,
 ): ReferenceSource {
   const sourceKey = relative(root, path).split(sep).join("/");
   const host = detectEmbeddedHost(path);
@@ -91,7 +100,11 @@ function indexProjectSource(
   if (!host && ![".css", ".scss", ".sass", ".less"].includes(extension)) {
     throw new TypeError(`Unsupported project source type: ${sourceKey}`);
   }
-  const { css, parse, interpolations, recordEndOffsets } = projectSourceParsing(path, text);
+  const { css, parse, interpolations, recordEndOffsets } = projectSourceParsing(
+    path,
+    text,
+    embedded,
+  );
   return {
     sourceKey,
     index: createIndex(css, {
@@ -161,8 +174,15 @@ function collectProjectInputs(
 export function loadProjectInputs(
   config: CssDocConfigFile,
   configuration: ReturnType<CssDocConfigFile["toConfiguration"]> = config.toConfiguration(),
+  embedded?: ProjectEmbeddedOptions,
 ): ProjectInputs {
-  return collectProjectInputs(config, undefined, resolveProviders, configuration);
+  return collectProjectInputs(
+    config,
+    (path, root, sourceConfiguration) =>
+      indexProjectSource(path, root, sourceConfiguration, undefined, embedded),
+    resolveProviders,
+    configuration,
+  );
 }
 
 /** Copies cached source facts so project consumers can't mutate the cache. */
@@ -188,7 +208,7 @@ interface ProjectInputLoader {
 }
 
 /** Caches successfully parsed sources while rechecking discovery and file versions on each call. */
-export function createProjectInputLoader(): ProjectInputLoader {
+export function createProjectInputLoader(embedded?: ProjectEmbeddedOptions): ProjectInputLoader {
   const loadProviders = createProviderResultLoader();
   const cache = new Map<
     string,
@@ -211,7 +231,7 @@ export function createProjectInputLoader(): ProjectInputLoader {
       live.set(path, cached);
       return copySource(cached.source);
     }
-    const source = indexProjectSource(path, root, configuration, text);
+    const source = indexProjectSource(path, root, configuration, text, embedded);
     live.set(path, { config, text, source });
     if (live.size > 256) live.delete(live.keys().next().value!);
     return copySource(source);
@@ -231,7 +251,7 @@ export function createProjectInputLoader(): ProjectInputLoader {
           cache.set(path, cached);
           return copySource(cached.source);
         }
-        const source = indexProjectSource(path, root, configuration);
+        const source = indexProjectSource(path, root, configuration, undefined, embedded);
         cache.set(path, { config, version, source });
         if (cache.size > 256) cache.delete(cache.keys().next().value!);
         return copySource(source);

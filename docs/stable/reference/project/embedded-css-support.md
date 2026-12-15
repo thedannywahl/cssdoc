@@ -77,6 +77,10 @@ This opt-in path doesn't yet resolve imports, nested pseudo-class arguments, or 
 For parser-backed JavaScript template discovery, pass `scanJavaScript` from
 `@cssdoc/embedded-estree`. Its Babel and Oxc subpaths provide scanners, or an existing ESTree
 program and its comment nodes can be supplied directly. Parser errors are reported to the caller.
+Project consumers can pass an `embedded` callback to `loadProject` or `createProjectLoader` to
+select the scanner and interpolation resolver for each host source. Cached loaders reuse those
+results until the source or configuration changes, so callbacks must give stable results for the
+same path and source.
 When a host contains CSS, SCSS, and Less regions together, cssdoc parses each region with its
 declared dialect while preserving source locations.
 

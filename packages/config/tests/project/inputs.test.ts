@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseReference } from "@cssdoc/core";
+import type { JavaScriptCssScanner } from "@cssdoc/embedded";
 import * as indexApi from "@cssdoc/index";
 import { projectPublicModel, resolveRecordReference } from "@cssdoc/index";
 import { expect, test, vi } from "vite-plus/test";
@@ -61,6 +62,74 @@ test("project input records do not absorb subsequent embedded templates", () => 
 
     expect(project.messages).toEqual([]);
     expect(project.workspace.sources[0].index.entries[0].modifiers).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("project loaders apply injected interpolation resolution to disk and live sources", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-resolver-"));
+  const file = join(root, "fixture.js");
+  const source = (size: string) =>
+    `const size = "${size}"; const style = css\`/** @component card */ .card {} .card--\${size} {}\`;`;
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["fixture.js"]}');
+    writeFileSync(file, source("big"));
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const scanJavaScript = vi.fn<JavaScriptCssScanner>((text) => {
+      const start = text.indexOf("`") + 1;
+      const end = text.lastIndexOf("`");
+      const mask = text.indexOf("${size}");
+      return {
+        regions: [{ start, end, host: "js" as const, dialect: "css" as const }],
+        masks: [{ start: mask, end: mask + "${size}".length }],
+        comments: [],
+      };
+    });
+    const embedded = () => ({
+      scanJavaScript,
+      resolveInterpolations: (
+        text: string,
+        projection: { interpolations: Array<{ start: number; end: number }> },
+      ) =>
+        projection.interpolations.map(({ start, end }) => ({
+          start,
+          end,
+          kind: "literal" as const,
+          value: text.includes('"small"') ? "small" : "big",
+        })),
+    });
+    const load = createProjectLoader({ embedded });
+    const disk = load(config);
+    const live = load(config, new Map([[file, source("small")]]));
+    const direct = loadProject(config, { embedded });
+
+    expect(disk.messages).toEqual([]);
+    expect(scanJavaScript).toHaveBeenCalledWith(source("big"), expect.arrayContaining(["css"]));
+    expect(disk.workspace.sources[0].index.entries[0].modifiers[0].name).toBe("card--big");
+    expect(live.workspace.sources[0].index.entries[0].modifiers[0].name).toBe("card--small");
+    expect(direct.workspace.sources[0].index.entries[0].modifiers[0].name).toBe("card--big");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("project loaders report invalid injected interpolation ranges", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-resolver-error-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["fixture.js"]}');
+    writeFileSync(join(root, "fixture.js"), "const style = css`/** @component card */ .card {}`;");
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const project = loadProject(config, {
+      embedded: () => ({
+        resolveInterpolations: () => [{ start: 0, end: 1, kind: "dynamic" }],
+      }),
+    });
+
+    expect(project.workspace.complete).toBe(false);
+    expect(project.messages).toEqual([
+      expect.stringContaining("Resolved interpolation ranges must match scanner ranges exactly"),
+    ]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -14,7 +14,18 @@ import {
 } from "@cssdoc/index";
 
 import type { CssDocConfigFile } from "../CssDocConfigFile.ts";
-import { createProjectInputLoader, loadProjectInputs, type ProjectInputs } from "./inputs.ts";
+import {
+  createProjectInputLoader,
+  loadProjectInputs,
+  type ProjectEmbeddedOptions,
+  type ProjectInputs,
+} from "./inputs.ts";
+
+/** Host-specific embedded parsing options for project sources. */
+export interface ProjectParsingOptions {
+  /** Select options for a source path; results must depend only on that path and source text. */
+  embedded?: ProjectEmbeddedOptions;
+}
 
 /** Project records, resolution outcomes, and the original source contexts for their prose. */
 export interface CssDocProject extends ProjectInputs {
@@ -126,13 +137,17 @@ function copySource(source: ReferenceSource, records: RecordInfo[]): ReferenceSo
  */
 export function loadProject(
   config: CssDocConfigFile,
-  options: { globalPrecedence?: "base" | "global" } = {},
+  options: ProjectParsingOptions & { globalPrecedence?: "base" | "global" } = {},
 ): CssDocProject {
   const configuration = config.toConfiguration();
   if (options.globalPrecedence !== undefined) {
     configuration.setGlobalPrecedence(options.globalPrecedence);
   }
-  return resolveProject(config, loadProjectInputs(config, configuration), configuration);
+  return resolveProject(
+    config,
+    loadProjectInputs(config, configuration, options.embedded),
+    configuration,
+  );
 }
 
 /**
@@ -145,8 +160,8 @@ export function loadProject(
  *
  * @returns A loader whose bounded cache is private to the caller.
  */
-export function createProjectLoader(): ProjectLoader {
-  const loadInputs = createProjectInputLoader();
+export function createProjectLoader(options: ProjectParsingOptions = {}): ProjectLoader {
+  const loadInputs = createProjectInputLoader(options.embedded);
   const load: ProjectLoader = (config, overrides) =>
     resolveProject(config, loadInputs(config, overrides));
   load.forgetOverride = loadInputs.forgetOverride;

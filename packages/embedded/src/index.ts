@@ -71,7 +71,7 @@ export type {
   InterpolationRange,
   InterpolationResolver,
 } from "./interpolation-ranges.ts";
-export { projectionRecordEnds } from "./interpolation-ranges.ts";
+export { projectionRecordEnds, resolveInterpolationRanges } from "./interpolation-ranges.ts";
 export type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
 export { detectEmbeddedHost } from "./host-detection.ts";
 export type { EmbeddedRecoveryResult, EmbeddedSyntaxDiagnostic } from "./recovery.ts";
