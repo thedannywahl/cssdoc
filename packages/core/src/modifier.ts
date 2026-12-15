@@ -40,6 +40,7 @@ import parse from "css-tree/selector-parser";
 import { ident } from "css-tree/utils";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import { matchesModifierPattern } from "./modifier-pattern.ts";
 import { selectorClassNames } from "./selector-classes.ts";
 
 /** A neutral universal alternative doesn't constrain standalone utility ownership. */
@@ -401,7 +402,8 @@ export class ModifierMatcher {
     const push = (name: string): void => {
       if (seen.has(name)) return;
       seen.add(name);
-      hits.push({ name, ...this.analyze(name), ...(name.includes("*") ? { pattern: true } : {}) });
+      const pattern = this.convention.structure !== "attribute" && name.includes("*");
+      hits.push({ name, ...this.analyze(name), ...(pattern ? { pattern: true } : {}) });
     };
 
     if (this.convention.structure === "suffix") {
@@ -699,8 +701,8 @@ export class ModifierMatcher {
     /** Value segment, when the convention splits the name into property and value. */
     value?: string;
   } {
-    if (name.includes(ASTERISK_CHAR)) return this.analyzeWildcard(name);
     if (this.convention.structure === "attribute") return this.analyzeAttribute(name);
+    if (name.includes(ASTERISK_CHAR)) return this.analyzeWildcard(name);
     return this.analyzePropValue(name);
   }
 
@@ -718,15 +720,13 @@ export class ModifierMatcher {
    */
   matchesModifier(name: string, used: string): boolean {
     if (name === used) return true;
-    if (!name.includes(ASTERISK_CHAR)) return false;
-    const MODIFIER: RegExp = new RegExp(
-      `^${name
-        .split(ASTERISK_CHAR)
-        .map((part) => RegExp.escape(part))
-        .join(`${ALPHANUMERIC_EXTENDED.source}*`)}$`,
-      "u",
-    );
-    return MODIFIER.test(used);
+    if (
+      this.convention.structure === "attribute" &&
+      !this.analyzeAttribute(name).value?.includes(ASTERISK_CHAR)
+    ) {
+      return false;
+    }
+    return matchesModifierPattern(name, used);
   }
 
   /** Normalize a member token/expression to its canonical `name` key (the inverse of authoring noise). */

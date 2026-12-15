@@ -2,6 +2,7 @@ import type { CssNode } from "css-tree";
 import { ident } from "css-tree/utils";
 import { list, type Rule } from "postcss";
 
+import { interpolatedAttributeCandidate } from "./interpolated-attribute.ts";
 import { hasDynamicRuleSelector, interpolationsInRange } from "./interpolation.ts";
 import { literalClassSelector } from "./literal-selector.ts";
 import type { CssInterpolationRange } from "./model.ts";
@@ -38,8 +39,33 @@ export function dynamicModifierFamilies(
   const analysis = interpolatedSelector(node, ranges);
   if (!analysis?.replacements) return [];
   const { selector, replacements } = analysis;
-  return replacements.flatMap((replacement) =>
-    modifierFamilyForNode(
+  return replacements.flatMap((replacement) => {
+    const attribute =
+      replacement.attribute &&
+      interpolatedAttributeCandidate(
+        replacement.attribute.node,
+        selector,
+        replacement.attribute.sourceStart,
+        replacement.attribute.ranges,
+        matcher,
+      );
+    if (attribute) {
+      const projected = replaceSelectorNodes(
+        selector,
+        replacements.map((item) =>
+          item === replacement ? { ...item, text: attribute.selector } : item,
+        ),
+      );
+      if (
+        selectorModifiers(projected, base, matcher, allowScope).some(
+          (hit) => hit.name === attribute.candidate,
+        )
+      ) {
+        const { prop } = matcher.analyze(attribute.family);
+        return [{ name: attribute.family, prop, pattern: true }];
+      }
+    }
+    return modifierFamilyForNode(
       selector,
       replacements,
       replacement,
@@ -47,8 +73,8 @@ export function dynamicModifierFamilies(
       matcher,
       allowScope,
       globalUtility,
-    ),
-  );
+    );
+  });
 }
 
 /** Finds class-based part families without treating element modifiers as parts. */
@@ -212,6 +238,7 @@ interface SelectorReplacement {
   end: number;
   text: string;
   classPrefix?: string;
+  attribute?: { node: CssNode; sourceStart: number; ranges: readonly CssInterpolationRange[] };
 }
 
 /** Removes dynamic nodes; a wholly unknown compound remains a universal selector. */
@@ -236,7 +263,16 @@ function dynamicCompoundNodes(
       const decoded = ident.decode(rawPrefix);
       const classPrefix =
         rawPrefix && ident.decode(`${rawPrefix}a`) === `${decoded}a` ? decoded : undefined;
-      return [{ start: from, end: to, ...(classPrefix ? { classPrefix } : {}) }];
+      return [
+        {
+          start: from,
+          end: to,
+          ...(classPrefix ? { classPrefix } : {}),
+          ...(item.type === "AttributeSelector"
+            ? { attribute: { node: item, sourceStart: start, ranges: overlaps } }
+            : {}),
+        },
+      ];
     },
   );
   return dynamic.map((item, index) => ({

@@ -557,6 +557,10 @@ function recordSelectorModifier(
   pending: PendingMemberDocumentation,
 ): void {
   const entry = acc.modifiers.get(mod.name) ?? createModifierEntry(mod, matcher);
+  if (matcher.convention.structure === "attribute" && mod.pattern) {
+    entry.pattern = true;
+    entry.value = mod.value;
+  }
   applyPendingModifierDocumentation(entry, pending);
   acc.modifiers.set(mod.name, entry);
 }

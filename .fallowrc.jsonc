@@ -358,6 +358,7 @@
           "packages/core/src/prose/url.ts",
           "packages/core/src/configuration.ts",
           "packages/core/src/modifier.ts",
+          "packages/core/src/modifier-pattern.ts",
           "packages/core/src/mermaid.ts",
           "packages/core/src/cardinality.ts",
           "packages/core/src/custom-media.ts",

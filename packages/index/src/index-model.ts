@@ -64,8 +64,10 @@ function findModifier(
 ): CssModifier | undefined {
   return (
     modifiers.find((modifier) => modifierIdentity(modifier, matcher) === wanted) ??
-    modifiers.find((modifier) =>
-      matcher.matchesModifier(modifierIdentity(modifier, matcher), wanted),
+    modifiers.find(
+      (modifier) =>
+        (matcher.convention.structure !== "attribute" || modifier.pattern === true) &&
+        matcher.matchesModifier(modifierIdentity(modifier, matcher), wanted),
     )
   );
 }
