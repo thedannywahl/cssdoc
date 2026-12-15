@@ -10,6 +10,7 @@ Project loaders accept an `embedded` callback for parser-backed scanning, interp
 resolution, and template analysis. When every JavaScript source supplies template evidence,
 the loader links relative imported component selectors across project records. Incomplete
 source sets and unsupported imports remain unlinked; public output still applies visibility.
+Adapters can also supply same-file selector contexts without requiring other project sources.
 
 <!-- cssdoc-docs-link -->
 

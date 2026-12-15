@@ -6,6 +6,7 @@ import { createEstreeInterpolationResolver } from "./index.ts";
 import { createEstreeJavaScriptScanner } from "./javascript-scanner.ts";
 import { findEstreeRecordExports } from "./record-exports.ts";
 import { findEstreeSelectorImports, type EstreeSelectorImport } from "./record-imports.ts";
+import { withEstreeSelectorContexts } from "./selector-contexts.ts";
 
 /** Template facts derived from one parsed host source, before module resolution. */
 export interface EstreeTemplateEvidence {
@@ -38,6 +39,14 @@ export interface EstreeHostOptions extends Required<
     entries: readonly CssDocEntry[],
     options: EmbeddedOptions,
   ) => EstreeTemplateEvidence;
+  /** Attach unambiguous same-file selector contexts to the supplied source records. */
+  applyLocalSelectorContexts: (
+    source: string,
+    projection: CssProjection,
+    entries: readonly CssDocEntry[],
+    sourceKey: string,
+    options: EmbeddedOptions,
+  ) => CssDocEntry[];
 }
 
 /** Creates matching scanner and resolver callbacks with a one-source parser cache. */
@@ -62,6 +71,15 @@ export function createHostAdapter(parse: (source: string) => ParsedHost): Estree
   };
   return {
     getProgram: (source) => callbacks(source).program,
+    applyLocalSelectorContexts: (source, projection, entries, sourceKey, options) =>
+      withEstreeSelectorContexts(
+        source,
+        projection,
+        callbacks(source).program,
+        entries,
+        sourceKey,
+        options,
+      ),
     analyzeTemplates: (source, projection, entries, options) => {
       const { program } = callbacks(source);
       return {

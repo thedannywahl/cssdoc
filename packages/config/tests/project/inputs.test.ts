@@ -189,6 +189,66 @@ test("project loaders link imported selector contexts and re-link live changes",
   }
 });
 
+test("project loaders retain same-file and imported selector contexts together", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-local-selectors-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+    writeFileSync(
+      join(root, "button.ts"),
+      "/** @component button */\nexport const Button = styled.button`.button {}`;",
+    );
+    writeFileSync(
+      join(root, "card.ts"),
+      [
+        'import { Button } from "./button";',
+        "/** @component icon */ const Icon = styled.div`.icon {}`;",
+        "/** @component card */ const Card = styled.div`${Icon}:hover ${Button} .card {}`;",
+      ].join("\n"),
+    );
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const load = createProjectLoader({ embedded: createOxcEmbeddedOptions });
+    const project = load(config);
+    const card = project.workspace.sources
+      .find(({ sourceKey }) => sourceKey === "card.ts")
+      ?.index.entries.find(({ name }) => name === "card");
+
+    expect(project.messages).toEqual([]);
+    expect(card?.selectorContexts?.map(({ target }) => [target.name, target.sourceKey])).toEqual([
+      ["icon", "card.ts"],
+      ["button", "button.ts"],
+    ]);
+    expect(
+      load(config)
+        .workspace.sources.find(({ sourceKey }) => sourceKey === "card.ts")
+        ?.index.entries.find(({ name }) => name === "card")?.selectorContexts,
+    ).toHaveLength(2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("project loaders report host selector analysis that changes record identities", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-local-selector-error-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["card.js"]}');
+    writeFileSync(join(root, "card.js"), "const Card = css`/** @component card */ .card {}`;");
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const project = loadProject(config, {
+      embedded: () => ({
+        applyLocalSelectorContexts: (_source, _projection, entries) =>
+          entries.map((entry) => ({ ...entry, name: "other" })),
+      }),
+    });
+
+    expect(project.workspace.complete).toBe(false);
+    expect(project.messages).toEqual([
+      expect.stringContaining("Host selector analysis must preserve record identities and order"),
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("project membership policy selects the same parent in model and generated pages", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-membership-"));
   try {

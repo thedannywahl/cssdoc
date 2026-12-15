@@ -15,7 +15,9 @@ const require = createRequire(import.meta.url);
 type AdapterFactory = (
   filename: string,
 ) => Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations"> &
-  Partial<Pick<EstreeHostOptions, "getProgram" | "analyzeTemplates">>;
+  Partial<
+    Pick<EstreeHostOptions, "getProgram" | "analyzeTemplates" | "applyLocalSelectorContexts">
+  >;
 
 /** Checks a loaded module for its expected adapter factory. */
 function hasFactory(value: unknown, name: string): value is Record<string, AdapterFactory> {

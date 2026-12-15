@@ -53,6 +53,14 @@ export type ProjectEmbeddedOptions = (path: string) => Pick<
     entries: readonly CssDocEntry[],
     options: EmbeddedOptions,
   ) => { imports: readonly TemplateModuleImport[]; exports: readonly TemplateModuleExport[] };
+  /** Optional same-file selector analysis. Entries must retain their order and identity fields. */
+  applyLocalSelectorContexts?: (
+    source: string,
+    projection: CssProjection,
+    entries: readonly CssDocEntry[],
+    sourceKey: string,
+    options: EmbeddedOptions,
+  ) => CssDocEntry[];
 };
 
 /** Source index and non-public host evidence, retained together in the parse cache. */
@@ -130,7 +138,7 @@ function indexProjectSource(
   }
   const { css, parse, interpolations, recordEndOffsets, projection, embeddedOptions } =
     projectSourceParsing(path, text, embedded);
-  const index = createIndex(css, {
+  const parsedIndex = createIndex(css, {
     file: sourceKey,
     configuration,
     parse,
@@ -138,6 +146,7 @@ function indexProjectSource(
     recordEndOffsets,
     deferInheritance: true,
   });
+  const index = withLocalContexts(parsedIndex, text, projection, sourceKey, embeddedOptions);
   const templates =
     host === "js" && projection && embeddedOptions.analyzeTemplates
       ? embeddedOptions.analyzeTemplates(text, projection, index.entries, embeddedOptions)
@@ -148,6 +157,59 @@ function indexProjectSource(
     templateEvidenceAvailable: host !== "js" || templates !== undefined,
     ...(templates ? { templates } : {}),
   };
+}
+
+/** Applies injected same-file analysis only to portable JavaScript sources. */
+function withLocalContexts(
+  index: CssDocIndex,
+  text: string,
+  projection: CssProjection | undefined,
+  sourceKey: string,
+  options: ReturnType<ProjectEmbeddedOptions> & EmbeddedOptions,
+): CssDocIndex {
+  if (
+    options.host !== "js" ||
+    !projection ||
+    !isPortableSourceKey(sourceKey) ||
+    !options.applyLocalSelectorContexts
+  ) {
+    return index;
+  }
+  const entries = options.applyLocalSelectorContexts(
+    text,
+    projection,
+    index.entries,
+    sourceKey,
+    options,
+  );
+  return replaceSourceEntries(index, entries);
+}
+
+/** Rebuilds an index after verifying that host analysis preserved record identity and order. */
+function replaceSourceEntries(index: CssDocIndex, entries: readonly CssDocEntry[]): CssDocIndex {
+  if (
+    entries.length !== index.records.length ||
+    entries.some((entry, position) => {
+      const original = index.records[position].entry;
+      return (
+        entry.name !== original.name ||
+        entry.kind !== original.kind ||
+        entry.source?.file !== original.source?.file ||
+        entry.source?.line !== original.source?.line ||
+        entry.source?.column !== original.source?.column
+      );
+    })
+  ) {
+    throw new TypeError("Host selector analysis must preserve record identities and order.");
+  }
+  return new CssDocIndex(
+    index.records.map((record, position) => ({ ...record, entry: entries[position] })),
+    index.file,
+    index.matcher,
+    index.customPropertyValues,
+    index.globalPrecedence,
+    [...index.releaseStages],
+  );
 }
 
 /** Indexes each discovered source, retaining successful files when others fail. */
@@ -198,21 +260,7 @@ function linkProjectTemplates(
   return sources.map(({ sourceKey, index }) => {
     const entries = linkedEntries.get(sourceKey);
     if (!entries) throw new Error(`Missing linked template source "${sourceKey}".`);
-    const records = index.records.map((record, position) => ({
-      ...record,
-      entry: entries[position],
-    }));
-    return {
-      sourceKey,
-      index: new CssDocIndex(
-        records,
-        index.file,
-        index.matcher,
-        index.customPropertyValues,
-        index.globalPrecedence,
-        [...index.releaseStages],
-      ),
-    };
+    return { sourceKey, index: replaceSourceEntries(index, entries) };
   });
 }
 
