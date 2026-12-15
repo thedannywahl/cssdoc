@@ -11,6 +11,8 @@ index, and provider API.
 complete set of portable source keys. It resolves relative paths and supported host extensions
 without choosing between ambiguous matches; hosts can supply module resolution for aliases.
 Its results retain private authoring data and aren't a public model projection.
+`withImportedSelectorContexts` can attach resolved, selector-classified component references
+after validating their source-local record identities. Project the result before publishing.
 
 <!-- cssdoc-docs-link -->
 

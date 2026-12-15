@@ -22,6 +22,7 @@ without changing the records or their visibility.
 it retains private records and omits bindings that may have changed.
 `findEstreeRecordImports` associates direct imported interpolations with their documented owners
 without resolving the module or CSS context.
+`findEstreeSelectorImports` narrows those imports to complete top-level selector nodes.
 `findEstreeRecordReferences` links local interpolations only when both templates have exactly one
 record. These authoring-side links still require CSS-context analysis and visibility projection.
 `findEstreeSelectorReferences` narrows those links to complete top-level selector nodes; it doesn't

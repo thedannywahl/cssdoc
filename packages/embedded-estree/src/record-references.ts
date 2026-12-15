@@ -1,11 +1,11 @@
 import type { CssDocEntry } from "@cssdoc/core";
-import { standaloneSelectorInterpolations } from "@cssdoc/core/selectors";
-import { projectionParser, type CssProjection, type EmbeddedOptions } from "@cssdoc/embedded";
+import type { CssProjection, EmbeddedOptions } from "@cssdoc/embedded";
 
 import type { EstreeProgram } from "./estree.ts";
 import { findEstreeLocalReferences } from "./local-references.ts";
 import { findEstreeRecordOwners } from "./record-owners.ts";
 import { indexReferenceOwners } from "./reference-owners.ts";
+import { standaloneReferences } from "./standalone-references.ts";
 
 /** Syntactic evidence connecting two unambiguously documented same-file templates. */
 export interface EstreeRecordReference {
@@ -80,8 +80,10 @@ export function findEstreeSelectorReferences(
   entries: readonly CssDocEntry[],
   options: EmbeddedOptions = {},
 ): EstreeRecordReference[] {
-  const references = findEstreeRecordReferences(source, projection, program, entries);
-  if (references.length === 0) return [];
-  const root = projectionParser(source, options)(projection.css);
-  return standaloneSelectorInterpolations(root, references);
+  return standaloneReferences(
+    source,
+    projection,
+    options,
+    findEstreeRecordReferences(source, projection, program, entries),
+  );
 }

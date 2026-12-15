@@ -22,6 +22,8 @@ export interface TemplateModuleImport {
   start: number;
   /** Exclusive UTF-16 interpolation offset. */
   end: number;
+  /** Set only after the host has verified a complete CSS selector node. */
+  context?: "selector";
 }
 
 /** Host-supplied template evidence for one portable source. */
