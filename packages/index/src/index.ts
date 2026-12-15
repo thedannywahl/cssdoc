@@ -94,6 +94,7 @@ export type {
   PropertyUsage,
   PropertyAssignment,
   DynamicPropertyAssignment,
+  DynamicDeclaration,
   CssValueSites,
   MemberKind,
   RecordInfo,

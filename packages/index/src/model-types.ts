@@ -156,12 +156,22 @@ export interface DynamicPropertyAssignment {
   loc?: SourceSpan;
 }
 
+/** A declaration with a known property name and an unresolved interpolated value. */
+export interface DynamicDeclaration {
+  /** Authored property name. */
+  name: string;
+  /** Source range of the declaration, when known. */
+  loc?: SourceSpan;
+}
+
 /** The value sites a stylesheet contains: custom-property assignments and `var(--…)` references. */
 export interface CssValueSites {
   /** Custom-property declarations found in the source. */
   assignments: PropertyAssignment[];
   /** Unresolved assignments, omitted when none are found; their masked values aren't exposed. */
   dynamicAssignments?: DynamicPropertyAssignment[];
+  /** Declarations with unresolved values, omitted when none are found. */
+  dynamicDeclarations?: DynamicDeclaration[];
   /** Custom-property references found in declaration values. */
   usages: PropertyUsage[];
 }

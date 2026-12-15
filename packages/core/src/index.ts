@@ -57,6 +57,7 @@ export { parseDocComment } from "./full-grammar.ts";
 export {
   hasDynamicAtRulePrelude,
   hasDynamicDeclarationName,
+  hasDynamicDeclarationValue,
   hasDynamicInterpolation,
   validateInterpolationRanges,
 } from "./interpolation.ts";

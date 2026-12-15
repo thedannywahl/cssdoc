@@ -39,6 +39,24 @@ test("dynamic ranges require source offsets from custom parsers", () => {
   ).toThrow(/node offsets/u);
 });
 
+test("dynamic values require declaration separators from custom parsers", () => {
+  const css = ".card { color: aaaa; }";
+  const start = css.indexOf("aaaa");
+
+  expect(() =>
+    cssValueSites(css, {
+      parse: (source) => {
+        const parsed = parse(source);
+        parsed.walkDecls((declaration) => {
+          delete declaration.raws.between;
+        });
+        return parsed;
+      },
+      interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+    }),
+  ).toThrow(/declaration separators/u);
+});
+
 test("dynamic declaration names and values are excluded from value sites", () => {
   const css = ".card { --aaaa: 1px; --good: 2px; color: var(--aaaa); }";
   const name = css.indexOf("aaaa");
@@ -65,7 +83,19 @@ test("tracks unresolved custom-property values without reporting masked names or
   expect(sites.assignments.map(({ name }) => name)).toEqual(["--color"]);
   expect(sites.dynamicAssignments).toMatchObject([{ name: "--gap", loc: { start: { line: 1 } } }]);
   expect(sites.dynamicAssignments?.[0]).not.toHaveProperty("value");
+  expect(sites.dynamicDeclarations?.map(({ name }) => name)).toEqual(["--gap", "color"]);
+  expect(sites.dynamicDeclarations?.every((site) => !("value" in site))).toBe(true);
   expect(sites.usages).toEqual([]);
+});
+
+test("does not report interpolation in declaration framing as a dynamic value", () => {
+  const css = ".card { color /* aaaa */: red; }";
+  const start = css.indexOf("aaaa");
+  const sites = cssValueSites(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(sites.dynamicDeclarations).toBeUndefined();
 });
 
 test("dynamic registration names do not create property facts or values", () => {

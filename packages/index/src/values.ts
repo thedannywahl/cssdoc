@@ -1,5 +1,6 @@
 import {
   hasDynamicDeclarationName,
+  hasDynamicDeclarationValue,
   hasDynamicInterpolation,
   validateInterpolationRanges,
   type CssInterpolationRange,
@@ -10,6 +11,7 @@ import valueParser from "postcss-value-parser";
 
 import type {
   CssValueSites,
+  DynamicDeclaration,
   DynamicPropertyAssignment,
   PropertyAssignment,
   PropertyUsage,
@@ -136,14 +138,16 @@ export function cssValueSites(
 ): CssValueSites {
   const assignments: PropertyAssignment[] = [];
   const dynamicAssignments: DynamicPropertyAssignment[] = [];
+  const dynamicDeclarations: DynamicDeclaration[] = [];
   const usages: PropertyUsage[] = [];
   validateInterpolationRanges(css, options.interpolations);
   const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
   root.walkDecls((decl) => {
     if (hasDynamicInterpolation(decl, options.interpolations)) {
-      if (decl.prop.startsWith("--") && !hasDynamicDeclarationName(decl, options.interpolations)) {
-        dynamicAssignments.push({ name: decl.prop, loc: spanOf(decl) });
-      }
+      if (hasDynamicDeclarationName(decl, options.interpolations)) return;
+      const site = { name: decl.prop, loc: spanOf(decl) };
+      if (hasDynamicDeclarationValue(decl, options.interpolations)) dynamicDeclarations.push(site);
+      if (decl.prop.startsWith("--")) dynamicAssignments.push({ ...site });
       return;
     }
     const loc = spanOf(decl);
@@ -162,5 +166,10 @@ export function cssValueSites(
       });
     }
   });
-  return { assignments, usages, ...(dynamicAssignments.length > 0 ? { dynamicAssignments } : {}) };
+  return {
+    assignments,
+    usages,
+    ...(dynamicAssignments.length > 0 ? { dynamicAssignments } : {}),
+    ...(dynamicDeclarations.length > 0 ? { dynamicDeclarations } : {}),
+  };
 }

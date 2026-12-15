@@ -33,12 +33,8 @@ export function hasDynamicInterpolation(
   ranges: readonly CssInterpolationRange[] | undefined,
 ): boolean {
   if (!ranges?.length) return false;
-  const start = node.source?.start?.offset;
-  const end = node.source?.end?.offset;
-  if (start === undefined || end === undefined) {
-    return missingSourceOffsets(ranges);
-  }
-  return overlapsDynamicRange(start, end, ranges);
+  const interval = sourceInterval(node, ranges);
+  return interval ? overlapsDynamicRange(interval.start, interval.end, ranges) : false;
 }
 
 /** Whether the authored property name overlaps a dynamic host interpolation. */
@@ -50,6 +46,35 @@ export function hasDynamicDeclarationName(
   const start = node.source?.start?.offset;
   if (start === undefined) return missingSourceOffsets(ranges);
   return overlapsDynamicRange(start, start + node.prop.length, ranges);
+}
+
+/** Whether the authored declaration value overlaps a host interpolation. */
+export function hasDynamicDeclarationValue(
+  node: Declaration,
+  ranges: readonly CssInterpolationRange[] | undefined,
+): boolean {
+  if (!ranges?.length) return false;
+  const interval = sourceInterval(node, ranges);
+  if (!interval) return false;
+  if (node.raws.between === undefined) {
+    throw new Error("The CSS parser must preserve declaration separators for interpolated input.");
+  }
+  const valueStart = interval.start + node.prop.length + node.raws.between.length;
+  return overlapsDynamicRange(valueStart, interval.end, ranges);
+}
+
+/** Reads source offsets or rejects parsers that cannot locate interpolations. */
+function sourceInterval(
+  node: Node,
+  ranges: readonly CssInterpolationRange[],
+): { start: number; end: number } | undefined {
+  const start = node.source?.start?.offset;
+  const end = node.source?.end?.offset;
+  if (start === undefined || end === undefined) {
+    missingSourceOffsets(ranges);
+    return undefined;
+  }
+  return { start, end };
 }
 
 /** Whether an at-rule's name or prelude overlaps a dynamic host interpolation. */
