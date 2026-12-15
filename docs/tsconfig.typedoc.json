@@ -52,6 +52,7 @@
     "../packages/core/src/schema.ts",
     "../packages/core/src/selectors.ts",
     "../packages/embedded-estree/src/babel.ts",
+    "../packages/embedded-estree/src/node.ts",
     "../packages/embedded-estree/src/oxc.ts",
     "../packages/index/src/output.ts",
     "../packages/providers/src/highlighting.ts",
