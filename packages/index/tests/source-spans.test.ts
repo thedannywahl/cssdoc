@@ -43,6 +43,25 @@ test("indexes classes preceding nested pseudo functions", () => {
   expect(index.location("card", memberKey("part", "card__title"))?.span.start.line).toBe(4);
 });
 
+test("indexes chained modifiers at class selectors, not attribute text", () => {
+  const index = createIndex(
+    `/** @component card */\n.card {}\n.card[data-label=".card.-wide"] {}\n.card.\\2d wide {}`,
+    { modifierConvention: "rscss" },
+  );
+
+  expect(index.location("card", memberKey("modifier", "-wide"))?.span.start.line).toBe(4);
+});
+
+test("indexes chained modifiers at the owning nested scope", () => {
+  const index = createIndex(
+    `/** @component card */\n.card {}\n` +
+      `@scope (.other) { &.-open {} }\n@scope (.card) { &.-open {} }`,
+    { modifierConvention: "rscss" },
+  );
+
+  expect(index.location("card", memberKey("modifier", "-open"))?.span.start.line).toBe(4);
+});
+
 test("root surface locations skip descendant occurrences and retain nested root spans", () => {
   const index = createIndex(`/** @component alert */
 .alert {}

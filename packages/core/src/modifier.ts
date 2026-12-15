@@ -424,6 +424,17 @@ export class ModifierMatcher {
     return matches ? { name, ...this.analyze(name) } : undefined;
   }
 
+  /** Classifies a decoded class chained to the component's base. */
+  chainedModifierForClass(name: string, includeStates = false): ModifierHit | undefined {
+    if (this.convention.structure !== "chained" || (!includeStates && this.isStateClass(name))) {
+      return undefined;
+    }
+    const matches = this.separators.some(
+      (separator) => name.startsWith(separator) && name.length > separator.length,
+    );
+    return matches ? { name, ...this.analyze(name) } : undefined;
+  }
+
   /** Classifies a class-attribute selector's operator and decoded value. */
   modifierForClassAttribute(operator: string, value: string): ModifierHit | undefined {
     const name = this.classAttrFamily(operator, value.trim());

@@ -102,6 +102,7 @@ function scanSelector(
         shadowPart,
       },
       selectedCompound(selector, build, base, matcher, ampBase),
+      ampBase === baseNoDot,
     );
   }
 }
@@ -142,6 +143,7 @@ function scanSelectorMembers(
     shadowPart: typeof CSSDOC_SHADOW_PART_SELECTOR;
   },
   subject = "",
+  allowScope = false,
 ): void {
   for (const state of subject.matchAll(patterns.customState)) {
     set(memberKey("state", state[1]));
@@ -162,7 +164,14 @@ function scanSelectorMembers(
   for (const pseudo of matcher.pseudoElementsIn(subject)) {
     set(memberKey("pseudo-element", pseudo.name));
   }
-  scanBareSelector(selector, selector.replaceAll(patterns.pseudo, ""), base, matcher, set);
+  scanBareSelector(
+    selector,
+    selector.replaceAll(patterns.pseudo, ""),
+    base,
+    matcher,
+    set,
+    allowScope,
+  );
 }
 
 /** Builds the normalized identity for a matched attribute state. */
@@ -182,10 +191,11 @@ function scanBareSelector(
   base: string,
   matcher: ModifierMatcher,
   set: (key: string) => void,
+  allowScope: boolean,
 ): void {
   const modNames = new Set<string>();
-  const modifierSelector = matcher.convention.structure === "suffix" ? selector : bare;
-  for (const mod of selectorModifiers(modifierSelector, base, matcher)) {
+  const modifierSelector = matcher.convention.structure === "attribute" ? bare : selector;
+  for (const mod of selectorModifiers(modifierSelector, base, matcher, allowScope)) {
     modNames.add(mod.name);
     set(memberKey("modifier", mod.name));
   }

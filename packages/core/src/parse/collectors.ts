@@ -479,7 +479,7 @@ function createModifierEntry(mod: CssModifier, matcher: ModifierMatcher): CssMod
     prop: mod.prop,
     value: mod.value,
     ...(mod.pattern ? { pattern: true } : {}),
-    ...(matcher.convention.structure === "suffix" && !mod.pattern && encoded !== mod.name
+    ...(matcher.convention.structure !== "attribute" && !mod.pattern && encoded !== mod.name
       ? { selector: `.${encoded}` }
       : {}),
   };
@@ -608,9 +608,9 @@ function collectSelector(
   }
   const bare = selector.replaceAll(new RegExp(CSSDOC_SCANNED_PSEUDO_SELECTOR, "gu"), "");
   const matchable = context.ampBase === context.baseNoDot ? bare : neutralizeAmp(bare);
-  const suffixSelector = context.ampBase === context.baseNoDot ? selector : neutralizeAmp(selector);
+  const classSelector = context.ampBase === context.baseNoDot ? selector : neutralizeAmp(selector);
   const modNames = collectSelectorModifiers(
-    context.matcher.convention.structure === "suffix" ? suffixSelector : matchable,
+    context.matcher.convention.structure === "attribute" ? matchable : classSelector,
     selector,
     acc,
     context,

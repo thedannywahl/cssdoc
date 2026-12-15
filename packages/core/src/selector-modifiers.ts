@@ -16,11 +16,12 @@ function attributeModifier(
 }
 
 /** Identifies the base token to which following attributes attach. */
-function isBaseAnchor(node: CssNode, base: string): boolean {
+function isBaseAnchor(node: CssNode, base: string, allowScope = true): boolean {
   return (
     (node.type === "ClassSelector" && ident.decode(node.name) === base) ||
-    node.type === "NestingSelector" ||
-    (node.type === "PseudoClassSelector" && node.name === "scope" && !node.children)
+    (allowScope &&
+      (node.type === "NestingSelector" ||
+        (node.type === "PseudoClassSelector" && node.name === "scope" && !node.children)))
   );
 }
 
@@ -29,35 +30,63 @@ function appendModifier(hits: ModifierHit[], hit: ModifierHit | undefined): void
   if (hit) hits.push(hit);
 }
 
-/** Reads suffix classes and class attributes in one selector branch. */
-function suffixBranchModifiers(
+/** Tracks the base token and the modifiers collected in one branch. */
+interface ClassBranchState {
+  attached: boolean;
+  chained: boolean;
+  hits: ModifierHit[];
+}
+
+/** Classifies a class node and updates its relationship to the base. */
+function collectClass(
+  node: Extract<CssNode, { type: "ClassSelector" }>,
+  base: string,
+  matcher: ModifierMatcher,
+  state: ClassBranchState,
+): void {
+  const name = ident.decode(node.name);
+  if (state.chained) appendModifier(state.hits, matcher.chainedModifierForClass(name));
+  appendModifier(state.hits, matcher.suffixModifierForClass(name, base));
+  state.attached = isBaseAnchor(node, base);
+  state.chained =
+    state.attached || (state.chained && matcher.chainedModifierForClass(name, true) !== undefined);
+}
+
+/** Reads class modifiers and class attributes in one selector branch. */
+function classBranchModifiers(
   branch: Extract<CssNode, { type: "Selector" }>,
   base: string,
   matcher: ModifierMatcher,
+  allowScope: boolean,
 ): ModifierHit[] {
-  const hits: ModifierHit[] = [];
-  let attached = false;
+  const state: ClassBranchState = { hits: [], attached: false, chained: false };
   for (const node of branch.children) {
-    if (node.type === "AttributeSelector" && attached) {
-      appendModifier(hits, attributeModifier(node, matcher));
+    if (node.type === "AttributeSelector" && state.attached) {
+      appendModifier(state.hits, attributeModifier(node, matcher));
+      state.chained = false;
       continue;
     }
-    attached = isBaseAnchor(node, base);
-    if (node.type !== "ClassSelector") continue;
-    appendModifier(hits, matcher.suffixModifierForClass(ident.decode(node.name), base));
+    if (node.type === "PseudoClassSelector" && node.name !== "scope") continue;
+    if (node.type === "ClassSelector") {
+      collectClass(node, base, matcher, state);
+      continue;
+    }
+    state.attached = isBaseAnchor(node, base, allowScope);
+    state.chained = state.attached;
   }
-  return hits;
+  return state.hits;
 }
 
-/** Extracts suffix modifiers from selector nodes and preserves other convention handling. */
+/** Extracts class modifiers from selector nodes and preserves attribute convention handling. */
 export function selectorModifiers(
   selector: string,
   base: string,
   matcher: ModifierMatcher,
+  allowScope = true,
 ): ModifierHit[] {
-  if (matcher.convention.structure !== "suffix") return matcher.modifiersIn(selector, base);
+  if (matcher.convention.structure === "attribute") return matcher.modifiersIn(selector, base);
   const hits = selectorBranches(selector).flatMap((branch) =>
-    suffixBranchModifiers(branch, base, matcher),
+    classBranchModifiers(branch, base, matcher, allowScope),
   );
   return [...new Map(hits.map((hit) => [hit.name, hit])).values()];
 }

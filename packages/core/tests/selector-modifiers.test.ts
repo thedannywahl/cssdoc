@@ -36,3 +36,42 @@ test("nested pseudo functions do not obscure a real modifier or part", () => {
   expect(card.modifiers.map((modifier) => modifier.name)).toEqual(["card--wide"]);
   expect(card.parts.map((part) => part.name)).toEqual(["card__title"]);
 });
+
+test("chained modifiers come from class nodes, not attribute text", () => {
+  const [card] = parseCssDocs(
+    `/** @component card */\n.card {}\n` +
+      `.card[data-label=".card.-fake"] {}\n` +
+      `.card.\\2d big {}\n.card.-long\\.name {}\n.card:hover.-small {}\n` +
+      `.card.other.-fake {}\n.card.-first.-second {}`,
+    { modifierConvention: "rscss" },
+  );
+
+  expect(card.modifiers.map((modifier) => modifier.name).sort()).toEqual([
+    "-big",
+    "-first",
+    "-long.name",
+    "-second",
+    "-small",
+  ]);
+  expect(card.modifiers.find((modifier) => modifier.name === "-long.name")?.selector).toBe(
+    String.raw`.-long\.name`,
+  );
+});
+
+test("chained modifiers retain scope, state, and class-attribute boundaries", () => {
+  const [card] = parseCssDocs(
+    `/** @component card */\n.card {}\n` +
+      `@scope (.card) { &.-open {} :scope.-closed {} }\n` +
+      `.card.is-active.-wide {}\n.card[class*="-size-"] {}\n` +
+      `.card .child.-not-root {}`,
+    { modifierConvention: { structure: "chained", separator: "", statePrefixes: ["is-"] } },
+  );
+
+  expect(card.modifiers.map((modifier) => modifier.name).sort()).toEqual([
+    "-closed",
+    "-open",
+    "-size-*",
+    "-wide",
+  ]);
+  expect(card.states.map((state) => state.name)).toContain("is-active");
+});
