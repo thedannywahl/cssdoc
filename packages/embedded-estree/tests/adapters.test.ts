@@ -2,9 +2,9 @@ import { parseCssDocsFromSource, projectCssWithInterpolations } from "@cssdoc/em
 import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
-import { createBabelInterpolationResolver } from "../src/babel.ts";
+import { createBabelEmbeddedOptions, createBabelInterpolationResolver } from "../src/babel.ts";
 import { createEstreeInterpolationResolver } from "../src/index.ts";
-import { createOxcInterpolationResolver } from "../src/oxc.ts";
+import { createOxcEmbeddedOptions, createOxcInterpolationResolver } from "../src/oxc.ts";
 
 test.each([
   ["Babel", createBabelInterpolationResolver],
@@ -86,4 +86,20 @@ test("adapters agree with an injected ESTree on values and exact UTF-16 ranges",
   ]) {
     expect(resolver(source, projection)).toEqual(expected);
   }
+});
+
+test.each([
+  ["Babel", createBabelEmbeddedOptions],
+  ["Oxc", createOxcEmbeddedOptions],
+])("%s combines parser-backed scanning and resolution", (_name, createOptions) => {
+  const options = createOptions("fixture.ts");
+  const source = [
+    'const html = "<style>.ghost {}</style>";',
+    'const size: string = "big";',
+    "/** @component card */ const style = css`.card {} .card--${size} {}`;",
+  ].join("\n");
+  const [entry] = parseCssDocsFromSource(source, options);
+
+  expect(entry.name).toBe("card");
+  expect(entry.modifiers.map(({ name }) => name)).toEqual(["card--big"]);
 });

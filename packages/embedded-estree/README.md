@@ -39,6 +39,8 @@ For parser-backed template discovery, pass the program and the parser's comment 
 adapters cache their most recent source and throw on host syntax errors. When supplied, the
 scanner selects JavaScript templates only, including when host detection is otherwise automatic;
 it doesn't scan HTML or Markdown. The lexer remains the default when no scanner is supplied.
+Use `createBabelEmbeddedOptions(filename)` or `createOxcEmbeddedOptions(filename)` to share one
+parsed source between scanning and interpolation resolution.
 
 Parsing errors are thrown rather than treated as unresolved interpolations. The base entry point
 remains parser-independent.

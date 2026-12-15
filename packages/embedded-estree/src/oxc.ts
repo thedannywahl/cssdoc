@@ -3,10 +3,14 @@
  *
  * @module \@cssdoc/embedded-estree/oxc
  */
-import type { InterpolationResolver, JavaScriptCssScanner } from "@cssdoc/embedded";
+import type {
+  EmbeddedOptions,
+  InterpolationResolver,
+  JavaScriptCssScanner,
+} from "@cssdoc/embedded";
 import { parseSync } from "oxc-parser";
 
-import { createEstreeInterpolationResolver, createEstreeJavaScriptScanner } from "./index.ts";
+import { createHostAdapter } from "./host-adapter.ts";
 
 /** Parses one host source and rejects reported errors. */
 function parseSource(filename: string, source: string) {
@@ -24,10 +28,7 @@ function parseSource(filename: string, source: string) {
  * @returns A resolver suitable for `resolveInterpolations`.
  */
 export function createOxcInterpolationResolver(filename: string): InterpolationResolver {
-  return (source, projection) => {
-    const result = parseSource(filename, source);
-    return createEstreeInterpolationResolver(result.program)(source, projection);
-  };
+  return createOxcEmbeddedOptions(filename).resolveInterpolations;
 }
 
 /**
@@ -37,14 +38,17 @@ export function createOxcInterpolationResolver(filename: string): InterpolationR
  * @returns A scanner suitable for `scanJavaScript`.
  */
 export function createOxcJavaScriptScanner(filename: string): JavaScriptCssScanner {
-  let cachedSource: string | undefined;
-  let cachedScanner: JavaScriptCssScanner | undefined;
-  return (source, tags) => {
-    if (source !== cachedSource || !cachedScanner) {
-      const { program, comments } = parseSource(filename, source);
-      cachedScanner = createEstreeJavaScriptScanner(program, comments);
-      cachedSource = source;
-    }
-    return cachedScanner(source, tags);
-  };
+  return createOxcEmbeddedOptions(filename).scanJavaScript;
+}
+
+/**
+ * Create matching scanner and resolver callbacks that share a parsed host source.
+ *
+ * @param filename - Host filename used to select the Oxc syntax.
+ * @returns Parser-backed embedded source options.
+ */
+export function createOxcEmbeddedOptions(
+  filename: string,
+): Required<Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations">> {
+  return createHostAdapter((source) => parseSource(filename, source));
 }
