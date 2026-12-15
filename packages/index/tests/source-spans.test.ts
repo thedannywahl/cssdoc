@@ -3,6 +3,18 @@ import { expect, test } from "vite-plus/test";
 
 import { createIndex, memberKey } from "../src/index.ts";
 
+test("indexes scoped escaped part and modifier selectors at their source rules", () => {
+  const index = createIndex(
+    `/** @component card */\n.card {}\n@scope (.card) {\n` +
+      `  .item\\.label {}\n  .card\\2d \\2d active {}\n}`,
+  );
+  const card = index.recordInfo("card")!;
+
+  expect(card.entry.parts.map((part) => part.name)).toContain("item.label");
+  expect(card.memberSpans.get("part:item.label")?.start.line).toBe(4);
+  expect(card.memberSpans.get("modifier:card--active")?.start.line).toBe(5);
+});
+
 test("root surface locations skip descendant occurrences and retain nested root spans", () => {
   const index = createIndex(`/** @component alert */
 .alert {}

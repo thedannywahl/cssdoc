@@ -656,6 +656,21 @@ test("scoped parts come from classes in the final selector compound, not attribu
   );
 });
 
+test("escaped scoped modifier classes are not mistaken for parts", () => {
+  const [card] = parseCssDocs(
+    `/** @component card */\n.card {}\n@scope (.card) { .card\\2d \\2d active {} }`,
+  );
+
+  expect(card.parts.map((part) => part.name)).not.toContain("card--active");
+  expect(card.modifiers.map((modifier) => modifier.name)).toContain("card--active");
+  expect(
+    new ModifierMatcher({ structure: "suffix", separator: "--" }).modifiersIn(
+      String.raw`.other\2d \2d active`,
+      "card",
+    ),
+  ).toEqual([]);
+});
+
 test("bare/OOCSS convention: any chained class is a modifier, distinct from descendant parts", () => {
   const card = parseCssDocs(CONVENTION_FIXTURE, { modifierConvention: "bare" }).find(
     (e) => e.name === "card",

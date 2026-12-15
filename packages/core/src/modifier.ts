@@ -63,6 +63,30 @@ function standaloneCompound(selector: string): readonly CssNode[] | undefined {
   }
 }
 
+/** Reads escaped class names from selector branches without visiting nested selector functions. */
+function escapedSelectorClasses(selector: string): string[] {
+  try {
+    const ast = parse(selector, {
+      context: "selectorList",
+      onParseError(error) {
+        throw error;
+      },
+    });
+    if (ast.type !== "SelectorList") return [];
+    return ast.children.toArray().flatMap((branch) =>
+      branch.type === "Selector"
+        ? branch.children
+            .toArray()
+            .filter((node) => node.type === "ClassSelector" && node.name.includes("\\"))
+            .map((node) => (node.type === "ClassSelector" ? ident.decode(node.name) : ""))
+        : [],
+    );
+  } catch (error) {
+    if (error instanceof SyntaxError) return [];
+    throw error;
+  }
+}
+
 /** Collects allowed pseudo-state names once each from a selector. */
 function selectedPseudoNames(
   selector: string,
@@ -326,13 +350,33 @@ export class ModifierMatcher {
     return this.statePrefixes.some((p) => name.startsWith(p));
   }
 
-  private suffixModifiers(selector: string, baseEsc: string, push: (name: string) => void): void {
+  private suffixModifiers(selector: string, baseNoDot: string, push: (name: string) => void): void {
+    const baseEsc = RegExp.escape(baseNoDot);
     const MODIFIER: RegExp = new RegExp(
       `${DOT.source}(${baseEsc}${this.sepAlt}${ALPHANUMERIC_EXTENDED.source}+)`,
       "gu",
     );
     for (const match of selector.matchAll(MODIFIER)) push(match[1]);
+    this.escapedSuffixModifiers(selector, baseNoDot, push);
     for (const name of this.classAttrFamilies(selector, baseEsc)) push(name);
+  }
+
+  private escapedSuffixModifiers(
+    selector: string,
+    baseNoDot: string,
+    push: (name: string) => void,
+  ): void {
+    for (const name of escapedSelectorClasses(selector)) {
+      if (ident.encode(name) !== name) continue;
+      if (
+        this.separators.some((separator) => {
+          const prefix = `${baseNoDot}${separator}`;
+          return name.startsWith(prefix) && name.length > prefix.length;
+        })
+      ) {
+        push(name);
+      }
+    }
   }
 
   private chainedModifiers(selector: string, baseEsc: string, push: (name: string) => void): void {
@@ -383,7 +427,7 @@ export class ModifierMatcher {
     };
 
     if (this.convention.structure === "suffix") {
-      this.suffixModifiers(selector, baseEsc, push);
+      this.suffixModifiers(selector, baseNoDot, push);
     } else if (this.convention.structure === "attribute") {
       this.attributeModifiers(selector, baseEsc, push);
     } else {

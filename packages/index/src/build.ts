@@ -8,6 +8,7 @@ import {
   recordNameOf,
   readCssPropertyDescriptors,
   rootCompound,
+  selectorPartClassNames,
   ampStaysAtScope,
   scopeMatchesBase,
   scopePreludeBase,
@@ -201,6 +202,9 @@ function scanBareSelector(
   }
   for (const p of bare.matchAll(CLASS_REF)) {
     if (!modNames.has(p[1])) set(memberKey("part", p[1]));
+  }
+  for (const name of selectorPartClassNames(bare)) {
+    if (!modNames.has(name)) set(memberKey("part", name));
   }
 }
 
