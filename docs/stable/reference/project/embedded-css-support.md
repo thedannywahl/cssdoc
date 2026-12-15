@@ -62,6 +62,8 @@ projection and return resolved ranges. Each returned range must exactly match a 
 conflicting literal values are rejected. The callback runs synchronously and its errors propagate.
 Source-based Markdown, HTML, JSON, LLM digest, and TypeDoc emitters also accept this option for
 embedded sources. Supply it when parsing source, not alongside parsed entries, a project, or an index.
+The optional `@cssdoc/embedded-estree` package provides a conservative resolver for direct uses of
+module-scope string bindings; callers supply the ESTree program and its parser.
 When a host contains CSS, SCSS, and Less regions together, cssdoc parses each region with its
 declared dialect while preserving source locations.
 

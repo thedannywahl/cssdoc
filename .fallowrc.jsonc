@@ -93,6 +93,7 @@
     "@cssdoc/dialects",
     "@cssdoc/dtcg",
     "@cssdoc/embedded",
+    "@cssdoc/embedded-estree",
     "@cssdoc/eslint-plugin",
     "@cssdoc/grammarkdown-codemirror",
     "@cssdoc/grammarkdown-tmlanguage",
@@ -474,6 +475,11 @@
         "publicFiles": ["packages/embedded/src/index.ts"],
       },
       {
+        "name": "embedded-estree",
+        "patterns": ["packages/embedded-estree/src/**"],
+        "publicFiles": ["packages/embedded-estree/src/index.ts"],
+      },
+      {
         "name": "lint-core",
         "patterns": ["packages/lint-core/src/**"],
         "publicFiles": ["packages/lint-core/src/index.ts"],
@@ -634,6 +640,7 @@
         "allow": ["core-lite", "core-shared", "core-full", "index", "regex", "rules", "spec"],
       },
       { "from": "dialects", "allow": ["core-lite", "core-shared", "core-full", "regex"] },
+      { "from": "embedded-estree", "allow": ["core-full", "embedded"] },
       {
         "from": "embedded",
         "allow": [

@@ -1,0 +1,80 @@
+import { parseCssDocsFromSource } from "@cssdoc/embedded";
+import { parseSync } from "oxc-parser";
+import { expect, test } from "vite-plus/test";
+
+import { createEstreeInterpolationResolver } from "../src/index.ts";
+
+function modifiers(source: string): string[] {
+  const parsed = parseSync("fixture.ts", source, { sourceType: "module" });
+  if (parsed.errors.length > 0) {
+    throw new Error(parsed.errors.map((error) => error.message).join("\n"));
+  }
+  const [entry] = parseCssDocsFromSource(source, {
+    host: "js",
+    resolveInterpolations: createEstreeInterpolationResolver(parsed.program),
+  });
+  return entry.modifiers.map(({ name }) => name).sort();
+}
+
+test("resolves direct string bindings without shifting embedded offsets", () => {
+  const source = [
+    'const label = "😀";',
+    'const size = "big";',
+    "let tone = `soft`;",
+    "/** @component card */",
+    "const styles = css`.card {} .card--${ size /* comment */ } {} .card--${tone} {}`;",
+  ].join("\n");
+
+  expect(modifiers(source)).toEqual(["card--big", "card--soft"]);
+});
+
+test("resolves repeated uses across separate CSS templates", () => {
+  const source = [
+    'const size = "big";',
+    "/** @component card */ const a = css`.card {} .card--${size} {}`;",
+    "/** @component box */ const b = css`.box {} .box--${size} {}`;",
+  ].join("\n");
+  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const entries = parseCssDocsFromSource(source, {
+    host: "js",
+    resolveInterpolations: createEstreeInterpolationResolver(program),
+  });
+
+  expect(entries.map((entry) => entry.modifiers.map(({ name }) => name))).toEqual([
+    ["card--big"],
+    ["box--big"],
+  ]);
+});
+
+test.each([
+  ['let size = "big"; size = "small";', "${size}"],
+  ['const size = "big"; function f(size) { return size; }', "${size}"],
+  ['const size = "big"; console.log(size);', "${size}"],
+  ['const size = "big"; eval("size = other");', "${size}"],
+  ['const size = "big";', "${String(size)}"],
+])("leaves ambiguous binding %s unresolved", (declarations, expression) => {
+  const source = `${declarations}\n/** @component card */ const styles = css\`.card {} .card--${expression} {}\`;`;
+
+  expect(modifiers(source)).toEqual(["card--*"]);
+});
+
+test("does not resolve a binding before its initialization", () => {
+  const source = [
+    "/** @component card */ const styles = css`.card {} .card--${size} {}`;",
+    'const size = "big";',
+  ].join("\n");
+
+  expect(modifiers(source)).toEqual(["card--*"]);
+});
+
+test("keeps script-global let bindings dynamic", () => {
+  const source =
+    'let size = "big"; /** @component card */ const styles = css`.card {} .card--${size} {}`;';
+  const { program } = parseSync("fixture.js", source, { sourceType: "script" });
+  const [entry] = parseCssDocsFromSource(source, {
+    host: "js",
+    resolveInterpolations: createEstreeInterpolationResolver(program),
+  });
+
+  expect(entry.modifiers.map(({ name }) => name)).toEqual(["card--*"]);
+});
