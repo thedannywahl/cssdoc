@@ -139,6 +139,20 @@ test("concrete modifiers match an interpolated family", () => {
   expect(index.records[0].memberSpans.get("modifier:card--*")?.start.line).toBe(1);
 });
 
+test("indexes a static part and its interpolated modifier family", () => {
+  const css = "/** @component card */ .card {} .card__panel--aaaa {}";
+  const start = css.indexOf("aaaa");
+  const index = createIndex(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(index.entries[0].parts).toMatchObject([
+    { name: "card__panel", modifiers: [{ name: "card__panel--*", pattern: true }] },
+  ]);
+  expect(index.records[0].memberSpans.has("part:card__panel")).toBe(true);
+  expect(index.records[0].memberSpans.has("modifier:card__panel--*")).toBe(true);
+});
+
 test("unknown selector compounds do not invent configured pseudo-class states", () => {
   const css = "/** @component card */ .card {} .card--aaaa {} .card[data-state=bbbb] {}";
   const interpolations = ["aaaa", "bbbb"].map((name) => {

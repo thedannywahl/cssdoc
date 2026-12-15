@@ -62,6 +62,7 @@ export {
 export {
   dynamicModifierFamilies,
   dynamicPartFamilies,
+  dynamicPartModifierFamilies,
   staticSelectorForRule,
 } from "./interpolated-selector.ts";
 export {

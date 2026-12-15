@@ -59,13 +59,7 @@ export function dynamicPartFamilies(
   inScope: boolean,
   prefix: string,
 ): string[] {
-  const analysis = interpolatedSelector(node, ranges);
-  if (!analysis?.replacements) return [];
-  const { selector, replacements } = analysis;
-  return replacements.flatMap((target) => {
-    const projection = projectCandidate(selector, replacements, target);
-    if (!projection || !target.classPrefix) return [];
-    const { candidate, projected } = projection;
+  return dynamicClassCandidates(node, ranges).flatMap(({ candidate, projected, prefix: name }) => {
     const elements = selectorElements(projected, base, matcher);
     const element = elements.some((part) => part.name === candidate);
     const scoped =
@@ -80,7 +74,38 @@ export function dynamicPartFamilies(
             selectorPartClassNames(branch).includes(candidate) &&
             !selectorModifiers(branch, base, matcher, true).some((mod) => mod.name === candidate),
         );
-    return element || scoped ? [`${target.classPrefix}*`] : [];
+    return element || scoped ? [`${name}*`] : [];
+  });
+}
+
+/** Finds dynamic modifier families attached to a statically named BEM part. */
+export function dynamicPartModifierFamilies(
+  node: Rule,
+  ranges: readonly CssInterpolationRange[] | undefined,
+  base: string,
+  matcher: ModifierMatcher,
+): Array<{ part: string; modifier: ModifierHit }> {
+  return dynamicClassCandidates(node, ranges).flatMap(({ candidate, projected, prefix }) => {
+    const name = `${prefix}*`;
+    return selectorElements(projected, base, matcher).flatMap((part) =>
+      part.modifiers.some((modifier) => modifier.name === candidate)
+        ? [{ part: part.name, modifier: { name, ...matcher.analyze(name), pattern: true } }]
+        : [],
+    );
+  });
+}
+
+/** Projects each dynamic class separately while retaining its proven prefix. */
+function dynamicClassCandidates(
+  node: Rule,
+  ranges: readonly CssInterpolationRange[] | undefined,
+): Array<{ prefix: string; candidate: string; projected: string }> {
+  const analysis = interpolatedSelector(node, ranges);
+  if (!analysis?.replacements) return [];
+  const { selector, replacements } = analysis;
+  return replacements.flatMap((target) => {
+    const projection = projectCandidate(selector, replacements, target);
+    return projection && target.classPrefix ? [{ ...projection, prefix: target.classPrefix }] : [];
   });
 }
 

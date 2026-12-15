@@ -4,6 +4,7 @@ import {
   containsStyleRule,
   dynamicModifierFamilies,
   dynamicPartFamilies,
+  dynamicPartModifierFamilies,
   hasDynamicAtRulePrelude,
   hasDynamicInterpolation,
   docCommentPreludeRange,
@@ -356,6 +357,15 @@ function scanRule(
     prefix,
   )) {
     setMemberSpan(build, memberKey("part", name), node);
+  }
+  for (const { part, modifier } of dynamicPartModifierFamilies(
+    node,
+    build.interpolations,
+    stripDot(base),
+    matcher,
+  )) {
+    setMemberSpan(build, memberKey("part", part), node);
+    setMemberSpan(build, memberKey("modifier", modifier.name), node);
   }
   if (!inStyleRule && !inScope) scanStandaloneModifiers(node, selectors, build, matcher);
   scanDeclarations(node, build);

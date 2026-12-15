@@ -45,6 +45,8 @@ Standalone JavaScript interpolations in statement positions are blanked so they 
 following CSS rule. A dynamic modifier or part class with a stable static prefix becomes a wildcard
 family: `.card--size-${size}` becomes `card--size-*`, and `.card__item-${name}` becomes
 `card__item-*`. Document those families with `@modifier card--size-*` and `@part .card__item-*`.
+For `.card__panel--${variant}`, the static `card__panel` part has the modifier family
+`card__panel--*`.
 Other interpolations remain masked; cssdoc doesn't resolve their values.
 When a host contains CSS, SCSS, and Less regions together, cssdoc parses each region with its
 declared dialect while preserving source locations.

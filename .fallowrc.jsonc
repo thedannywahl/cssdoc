@@ -313,6 +313,7 @@
           "packages/core/src/parse.ts",
           "packages/core/src/parse/scope.ts",
           "packages/core/src/parse/collectors.ts",
+          "packages/core/src/parse/parts.ts",
           "packages/core/src/parse/surfaces.ts",
           "packages/core/src/inheritance.ts",
           "packages/core/src/surface-inheritance.ts",

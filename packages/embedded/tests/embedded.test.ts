@@ -607,8 +607,12 @@ test("dynamic part families use stable prefixes and exclude element modifiers", 
 
   expect(card.parts.map(({ name, pattern }) => ({ name, pattern }))).toEqual([
     { name: "card__*", pattern: true },
+    { name: "card__panel", pattern: undefined },
     { name: "item-*", pattern: true },
     { name: "static", pattern: undefined },
+  ]);
+  expect(card.parts.find(({ name }) => name === "card__panel")?.modifiers).toMatchObject([
+    { name: "card__panel--*", pattern: true },
   ]);
 });
 

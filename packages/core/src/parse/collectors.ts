@@ -1,5 +1,4 @@
 import {
-  CSSDOC_BASE_CLASS_REFERENCE,
   CSSDOC_ATTRIBUTE_SELECTOR,
   CSSDOC_ATTRIBUTE_STATE_SELECTOR,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
@@ -20,11 +19,7 @@ import type { InlineCommentMode } from "../configuration.ts";
 import { parseCssString } from "../css-string.ts";
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
 import { stripCommentFraming } from "../grammar.ts";
-import {
-  dynamicModifierFamilies,
-  dynamicPartFamilies,
-  staticSelectorForRule,
-} from "../interpolated-selector.ts";
+import { dynamicModifierFamilies, staticSelectorForRule } from "../interpolated-selector.ts";
 import { hasDynamicAtRulePrelude, hasDynamicInterpolation } from "../interpolation.ts";
 import type {
   CssAnimation,
@@ -41,9 +36,9 @@ import type {
   ParseOptions,
 } from "../model.ts";
 import type { ModifierMatcher } from "../modifier.ts";
-import { selectorElements, selectorPartClassNames } from "../part-identity.ts";
 import { parseCssDocPropertyName } from "../property-name.ts";
 import { selectorModifiers } from "../selector-modifiers.ts";
+import { collectDynamicParts, collectScopedParts, collectSelectorElements } from "./parts.ts";
 import {
   ampStaysAtScope,
   rootCompound,
@@ -185,7 +180,7 @@ function collectFunction(
 }
 
 /** Holds traversal-local selector, scope, and inline-comment settings. */
-interface CollectionContext {
+export interface CollectionContext {
   matcher: ModifierMatcher;
   baseNoDot: string;
   typeRoot: boolean;
@@ -582,61 +577,6 @@ function applyPendingModifierDocumentation(
   if (pending.description && !entry.description) entry.description = pending.description;
 }
 
-/** Provides a valid selector for class names that need escaping. */
-function createClassPart(name: string): CssPart {
-  const encoded = ident.encode(name);
-  return { name, ...(encoded === name ? {} : { selector: `.${encoded}` }) };
-}
-
-/** Collects class-based parts and their modifier variants. */
-function collectSelectorElements(
-  selector: string,
-  acc: Collected,
-  context: CollectionContext,
-  description?: string,
-): void {
-  for (const el of selectorElements(selector, context.baseNoDot, context.matcher)) {
-    const part = acc.parts.get(el.name) ?? createClassPart(el.name);
-    if (description && !part.description) part.description = description;
-    for (const m of el.modifiers) {
-      part.modifiers ??= [];
-      if (!part.modifiers.some((x) => x.name === m.name)) {
-        part.modifiers.push({ name: m.name, prop: m.prop, value: m.value });
-      }
-    }
-    acc.parts.set(el.name, part);
-  }
-}
-
-/** Add a scoped class as a part only when it isn't a modifier, base, or configured prefix. */
-function recordScopedPart(
-  name: string,
-  modNames: Set<string>,
-  acc: Collected,
-  context: CollectionContext,
-  description?: string,
-): void {
-  if (CSSDOC_BASE_CLASS_REFERENCE.exec(`.${name}`)?.index !== 0) return;
-  if (modNames.has(name) || name === context.baseNoDot) return;
-  if (context.prefixNoDot && name.startsWith(context.prefixNoDot)) return;
-  if (!acc.parts.has(name)) {
-    acc.parts.set(name, { ...createClassPart(name), description });
-  }
-}
-
-/** Collect class parts from only the final compound of a scoped selector. */
-function collectScopedParts(
-  selector: string,
-  modNames: Set<string>,
-  acc: Collected,
-  context: CollectionContext,
-  description?: string,
-): void {
-  for (const name of selectorPartClassNames(selector)) {
-    recordScopedPart(name, modNames, acc, context, description);
-  }
-}
-
 /** Finds the record root or one of its suffix-modifier variants. */
 function selectedRootCompound(selector: string, context: CollectionContext): string | undefined {
   return rootCompound(
@@ -692,7 +632,7 @@ function collectRule(
   const selectors = list.comma(selectorText);
   for (const selector of selectors) collectSelector(selector, acc, context, pending);
   collectDynamicModifiers(node, acc, context, pending);
-  collectDynamicParts(node, acc, context, pending);
+  collectDynamicParts(node, acc, context, pending.description);
   for (const child of node.nodes ?? []) {
     if (child.type === "decl") collectDeclaration(child, acc, context);
   }
@@ -707,27 +647,6 @@ function collectRule(
       : undefined;
     const ampBase = context.ownScopeEligible ? surfaceAmpBase : undefined;
     collect(node.nodes, acc, { ...context, ampBase, surfaceAmpBase, inStyleRule: true });
-  }
-}
-
-/** Adds wildcard parts derived from dynamic class nodes. */
-function collectDynamicParts(
-  node: Extract<ChildNode, { type: "rule" }>,
-  acc: Collected,
-  context: CollectionContext,
-  pending: PendingMemberDocumentation,
-): void {
-  for (const name of dynamicPartFamilies(
-    node,
-    context.interpolations,
-    context.baseNoDot,
-    context.matcher,
-    context.inScope,
-    context.prefixNoDot,
-  )) {
-    const part = acc.parts.get(name) ?? { name, pattern: true };
-    if (pending.description && !part.description) part.description = pending.description;
-    acc.parts.set(name, part);
   }
 }
 
