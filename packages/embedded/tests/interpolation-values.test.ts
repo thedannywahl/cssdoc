@@ -16,3 +16,19 @@ test("embedded projection exposes dynamic value sites without masked values", ()
   expect(sites.dynamicAssignments).toMatchObject([{ name: "--gap", loc: { start: { line: 2 } } }]);
   expect(sites.dynamicAssignments?.[0]).not.toHaveProperty("value");
 });
+
+test("projection reports the original UTF-16 ranges of multiple embedded CSS regions", () => {
+  const source = "😀\nconst a = css`.a { color: ${tone}; }`;\nconst b = css`.b {}`;";
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+
+  expect(
+    projection.regions?.map(({ start, end, host, dialect }) => ({
+      text: source.slice(start, end),
+      host,
+      dialect,
+    })),
+  ).toEqual([
+    { text: ".a { color: ${tone}; }", host: "js", dialect: "css" },
+    { text: ".b {}", host: "js", dialect: "css" },
+  ]);
+});

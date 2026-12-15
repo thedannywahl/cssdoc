@@ -1,5 +1,7 @@
 import { type CssInterpolationRange, validateInterpolationRanges } from "@cssdoc/core";
 
+import type { EmbeddedCssRegion } from "./host-types.ts";
+
 /** A projected interpolation's host-source range. */
 export type InterpolationRange = CssInterpolationRange;
 
@@ -9,6 +11,8 @@ export interface CssProjection {
   css: string;
   /** Interpolations in source order. */
   interpolations: InterpolationRange[];
+  /** Embedded region ranges in scanner order, when supplied by the projection. */
+  regions?: EmbeddedCssRegion[];
 }
 
 /** Retains scanner masks when callers add their own interpolation ranges. */

@@ -38,6 +38,7 @@ and appear in the recovery diagnostics.
 
 `projectCss` preserves source length and line endings while masking non-CSS text and JavaScript
 interpolations, so diagnostics and source spans point back to the host file. For direct calls,
+`projectCssWithInterpolations` also reports embedded CSS region ranges in UTF-16 host offsets.
 `parseCssDocsFromSource` and `lintCssDocsFromSource` select a host from the filename unless you
 specify one. `resolveParser` and `dialectForFilename` from `@cssdoc/dialects` provide parsers for
 SCSS and Less; dialect-specific constructs such as mixins and variables don't become model facts.

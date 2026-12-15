@@ -47,6 +47,7 @@ import {
 } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
 import { blankStatements, statementInterpolations } from "./interpolation-context.ts";
 import { mergeInterpolationRanges, type CssProjection } from "./interpolation-ranges.ts";
 import { skipInterpolation, skipString, skipTemplate } from "./js-lexemes.ts";
@@ -56,13 +57,8 @@ import { nearestDocComment, recoverCssDocs, type EmbeddedRecoveryResult } from "
 
 export { scanClassUsages, type ClassToken, type ClassUsageSite } from "./class-usage.ts";
 export type { CssProjection, InterpolationRange } from "./interpolation-ranges.ts";
+export type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
 export type { EmbeddedRecoveryResult, EmbeddedSyntaxDiagnostic } from "./recovery.ts";
-
-/** A host language cssdoc can pull embedded CSS out of. */
-export type EmbeddedHost = "js" | "html" | "markdown";
-
-/** A stylesheet dialect identified in an embedded region. `sass` is parsed as SCSS syntax. */
-export type CssDialect = "css" | "scss" | "sass" | "less";
 
 /** A parsed model or source input shared by the output adapters. */
 export interface ModelInput {
@@ -197,12 +193,7 @@ const LANG_ATTRIBUTE = /\blang\s*=\s*["']?(?<language>[a-z]+)/iu as NamedRegExp<
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Stores the source range, host type, and dialect of an embedded CSS region. */
-interface Region {
-  start: number;
-  end: number;
-  host: EmbeddedHost;
-  dialect: CssDialect;
-}
+type Region = EmbeddedCssRegion;
 /** Stores a source range whose contents are masked during scanning or projection. */
 interface Mask {
   start: number;
@@ -651,6 +642,7 @@ export function projectCssWithInterpolations(
   for (const range of blanks) out.fill(" ", range.start, range.end);
   return {
     css: out.join(""),
+    regions: regions.map((region) => ({ ...region })),
     interpolations: masks.map((mask) => ({
       start: mask.start,
       end: mask.end,
