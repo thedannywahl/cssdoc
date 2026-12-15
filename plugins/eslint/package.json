@@ -37,6 +37,7 @@
     "@cssdoc/config": "workspace:*",
     "@cssdoc/core": "workspace:*",
     "@cssdoc/embedded": "workspace:*",
+    "@cssdoc/embedded-estree": "workspace:*",
     "@cssdoc/index": "workspace:*",
     "@cssdoc/lint-core": "workspace:*",
     "@cssdoc/providers": "workspace:*",
@@ -44,6 +45,8 @@
     "@cssdoc/rules": "workspace:*"
   },
   "devDependencies": {
+    "@babel/core": "catalog:",
+    "@babel/eslint-parser": "catalog:",
     "@eslint/css": "catalog:",
     "@html-eslint/parser": "catalog:",
     "@types/node": "catalog:",

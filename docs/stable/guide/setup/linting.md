@@ -80,6 +80,11 @@ The recommended preset maps cssdoc error and warning diagnostics to matching ESL
 Set individual cssdoc rule severities in `cssdoc.json`. If you configure
 `cssdoc/doc-errors` and `cssdoc/doc-warnings` manually, give both rules identical options.
 
+To lint doc comments in JavaScript CSS templates, add `...cssdoc.configs.embedded()` to the
+config. The preset reuses ESLint's JavaScript AST and resolves supported local string
+interpolations. Configure a TypeScript-capable ESLint parser for TypeScript files.
+`cssdoc.configs.full()` includes the embedded preset.
+
 ### Require component docs
 
 The optional ESLint-only `cssdoc/require-component-docs` rule reports component-like selectors that

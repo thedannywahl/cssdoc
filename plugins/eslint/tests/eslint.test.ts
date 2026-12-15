@@ -2,6 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import * as babelParser from "@babel/eslint-parser";
+import * as embedded from "@cssdoc/embedded";
 import * as lintCore from "@cssdoc/lint-core";
 import { Linter } from "eslint";
 import { expect, test, vi } from "vite-plus/test";
@@ -35,6 +37,75 @@ test("the recommended config reports doc-hygiene violations on a .css file", () 
       (m) => m.message.includes("undocumented-surface") && m.message.includes("button--size-sm"),
     ),
   ).toBe(true);
+});
+
+test("embedded preset lints CSS templates with the existing JavaScript AST", () => {
+  const source = [
+    'const label = "😀"; const size = "big";',
+    'const unrelated = "<style>.ghost {}</style>";',
+    "/** @component card - Card.",
+    " * @modifier card--big - Big.",
+    " */",
+    "const style = css`",
+    "  .card {} .card--${size} {}",
+    "  .card--missing {}",
+    "`;",
+  ].join("\n");
+  const messages = new Linter().verify(source, plugin.configs.embedded(), "test.js");
+  const undocumented = messages.find(
+    (message) =>
+      message.message.includes("undocumented-surface") && message.message.includes("missing"),
+  );
+
+  expect(undocumented).toMatchObject({ line: 8, column: 3 });
+  expect(messages.some((message) => message.message.includes("card--big"))).toBe(false);
+  expect(messages.some((message) => message.message.includes("ghost"))).toBe(false);
+});
+
+test("embedded severity rules share and release one lint pass", () => {
+  const spy = vi.spyOn(embedded, "lintCssDocsFromSource");
+  const source = "/** @component card - Card. */ const style = css`.card {}`;";
+  try {
+    const linter = new Linter();
+    linter.verify(source, plugin.configs.embedded(), "test.js");
+
+    expect(spy).toHaveBeenCalledOnce();
+
+    linter.verify(source, plugin.configs.embedded(), "test.js");
+
+    expect(spy).toHaveBeenCalledTimes(2);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test("embedded preset accepts the configured TypeScript ESLint parser", () => {
+  const source = [
+    'const size: string = "big";',
+    "/** @component card - Card.",
+    " * @modifier card--big - Big.",
+    " */",
+    "const style = css`.card {} .card--${size} {} .card--missing {}`;",
+    "const element = <div />;",
+  ].join("\n");
+  const config: Linter.Config[] = [
+    {
+      files: ["**/*.tsx"],
+      languageOptions: {
+        parser: babelParser,
+        parserOptions: {
+          requireConfigFile: false,
+          babelOptions: { parserOpts: { plugins: ["typescript", "jsx"] } },
+        },
+      },
+    },
+    ...plugin.configs.embedded(),
+  ];
+  const messages = new Linter().verify(source, config, "test.tsx");
+
+  expect(messages.some((message) => message.message.includes("card--missing"))).toBe(true);
+  expect(messages.some((message) => message.message.includes("card--big"))).toBe(false);
+  expect(messages.some((message) => message.fatal)).toBe(false);
 });
 
 test("a fully documented stylesheet produces no messages", () => {

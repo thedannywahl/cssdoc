@@ -754,6 +754,7 @@
           "config",
           "index",
           "embedded",
+          "embedded-estree",
           "lint-core",
           "providers",
           "regex",

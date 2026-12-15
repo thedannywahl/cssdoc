@@ -1,6 +1,12 @@
 import { dirname, extname, resolve } from "node:path";
 
 import { projectLintContext, type CssDocConfigFile } from "@cssdoc/config";
+import { lintCssDocsFromSource } from "@cssdoc/embedded";
+import {
+  createEstreeInterpolationResolver,
+  createEstreeJavaScriptScanner,
+  type EstreeProgram,
+} from "@cssdoc/embedded-estree";
 import {
   lintCssDocs,
   lintOptionsForFile,
@@ -41,6 +47,7 @@ function docViolations(
   context: RuleContext,
   configFile: CssDocConfigFile,
   options: DocCommentsOptions,
+  program?: EstreeProgram,
 ): ReturnType<typeof lintCssDocs> {
   const optionsKey = docOptionsKey(options);
   let cached = docLintCache.get(context.sourceCode);
@@ -49,7 +56,7 @@ function docViolations(
     throw new Error("cssdoc/doc-errors and cssdoc/doc-warnings must use identical options.");
   }
   if (!cached) {
-    cached = { optionsKey, violations: lintDocSource(context, configFile, options) };
+    cached = { optionsKey, violations: lintDocSource(context, configFile, options, program) };
     docLintCache.set(context.sourceCode, cached);
   }
   return cached.violations;
@@ -60,6 +67,7 @@ function lintDocSource(
   context: RuleContext,
   configFile: CssDocConfigFile,
   options: DocCommentsOptions,
+  program?: EstreeProgram,
 ): ReturnType<typeof lintCssDocs> {
   const file = context.filename;
   const completeSource = file !== undefined && extname(file).toLowerCase() === ".css";
@@ -70,28 +78,52 @@ function lintDocSource(
         completeSource ? new Map([[resolve(file), context.sourceCode.text]]) : undefined,
       );
   if (project && project.messages.length > 0) throw new Error(project.messages.join("\n"));
-  return lintCssDocs(
-    context.sourceCode.text,
-    lintOptionsForFile(configFile, context.filename, {
-      ...options,
-      ...(project
-        ? projectLintContext(project, configFile, file, completeSource)
-        : { referenceScopeComplete: false }),
-    }),
-  );
+  const lintOptions = lintOptionsForFile(configFile, context.filename, {
+    ...options,
+    ...(project
+      ? projectLintContext(project, configFile, file, completeSource)
+      : { referenceScopeComplete: false }),
+  });
+  if (!program) return lintCssDocs(context.sourceCode.text, lintOptions);
+  return lintCssDocsFromSource(context.sourceCode.text, {
+    ...lintOptions,
+    host: "js",
+    scanJavaScript: createEstreeJavaScriptScanner(program, sourceComments(context)),
+    resolveInterpolations: createEstreeInterpolationResolver(program),
+  });
 }
 
-/** Reports one diagnostic using the CSS language's one-based source positions. */
+/** Reads parser-provided JavaScript comments without reparsing the source. */
+function sourceComments(context: RuleContext): readonly unknown[] {
+  const source = context.sourceCode;
+  if (!("getAllComments" in source) || typeof source.getAllComments !== "function") {
+    throw new TypeError("JavaScript doc linting requires parser comments.");
+  }
+  const comments: unknown = Reflect.apply(source.getAllComments, source, []);
+  if (!Array.isArray(comments)) throw new TypeError("JavaScript parser comments must be an array.");
+  return comments;
+}
+
+/** Narrows an ESLint visitor node to an ESTree program. */
+function isEstreeProgram(value: unknown): value is EstreeProgram {
+  return isRecord(value) && value.type === "Program";
+}
+
+/** Reports a diagnostic using the active ESLint language's column convention. */
 function reportDocViolation(
   context: RuleContext,
   violation: ReturnType<typeof lintCssDocs>[number],
+  javascript = false,
 ): void {
   const loc = violation.span
     ? {
-        start: violation.span.start,
-        end: violation.span.end,
+        start: {
+          ...violation.span.start,
+          column: violation.span.start.column - (javascript ? 1 : 0),
+        },
+        end: { ...violation.span.end, column: violation.span.end.column - (javascript ? 1 : 0) },
       }
-    : { line: violation.line, column: 1 };
+    : { line: violation.line, column: javascript ? 0 : 1 };
   context.report({ loc, message: `[${violation.rule}] ${violation.message}` });
 }
 
@@ -122,13 +154,25 @@ export function docCommentsRule(severity: "error" | "warning"): RuleModule {
       // Load the nearest `cssdoc.json` (from the linted file's folder) as the config base; inline options
       // override it. `toConfiguration()` also carries custom tags to the parser.
       const configFile = loadDocConfig(dirname(context.filename ?? context.cwd ?? process.cwd()));
-      return {
-        StyleSheet(): void {
-          for (const violation of docViolations(context, configFile, options)) {
-            if (violation.severity === severity) reportDocViolation(context, violation);
+      const report = (program?: EstreeProgram): void => {
+        for (const violation of docViolations(context, configFile, options, program)) {
+          if (violation.severity === severity) {
+            reportDocViolation(context, violation, Boolean(program));
           }
+        }
+      };
+      return {
+        StyleSheet: () => report(),
+        Program(node): void {
+          if (!isEstreeProgram(node)) {
+            throw new TypeError("JavaScript linting requires an ESTree program.");
+          }
+          report(node);
         },
         "StyleSheet:exit"(): void {
+          docLintCache.delete(context.sourceCode);
+        },
+        "Program:exit"(): void {
           docLintCache.delete(context.sourceCode);
         },
       };
