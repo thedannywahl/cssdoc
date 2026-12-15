@@ -48,7 +48,11 @@ family: `.card--size-${size}` becomes `card--size-*`, and `.card__item-${name}` 
 `card__item-*`. Document those families with `@modifier card--size-*` and `@part .card__item-*`.
 For `.card__panel--${variant}`, the static `card__panel` part has the modifier family
 `card__panel--*`.
-Other interpolations remain masked; cssdoc doesn't resolve their values.
+Callers that have already resolved an interpolation to a string can supply its UTF-16 range and
+`{ kind: "literal", value }` through `interpolations`. cssdoc uses it for class selectors only
+when the reconstructed text is a single valid class; mixed or invalid interpolations remain
+conservative families. Declaration values and other interpolated syntax remain unresolved.
+The default scanner doesn't resolve expression values.
 When a host contains CSS, SCSS, and Less regions together, cssdoc parses each region with its
 declared dialect while preserving source locations.
 

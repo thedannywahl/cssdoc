@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 
 import { cssValueSites } from "../../index/src/index.ts";
-import { projectCssWithInterpolations } from "../src/index.ts";
+import { parseCssDocsFromSource, projectCssWithInterpolations } from "../src/index.ts";
 
 test("embedded projection exposes dynamic value sites without masked values", () => {
   const source = [
@@ -50,4 +50,15 @@ test.each([
 
   expect(region).toMatchObject({ host, dialect });
   expect(source.slice(region.start, region.end).trim()).toBe(".card { color: red; }");
+});
+
+test("uses a caller-supplied literal at the scanner's exact interpolation range", () => {
+  const source = "/** @component card */ const style = css`.card {} .card--${size}-wide {}`;";
+  const start = source.indexOf("${size}");
+  const [card] = parseCssDocsFromSource(source, {
+    host: "js",
+    interpolations: [{ start, end: start + "${size}".length, kind: "literal", value: "large" }],
+  });
+
+  expect(card.modifiers.map(({ name }) => name)).toEqual(["card--large-wide"]);
 });

@@ -15,6 +15,13 @@ export interface CssProjection {
   regions?: EmbeddedCssRegion[];
 }
 
+/** More specific caller resolutions override scanner masks at the same range. */
+const INTERPOLATION_PRECEDENCE: Record<CssInterpolationRange["kind"], number> = {
+  statement: 0,
+  dynamic: 1,
+  literal: 2,
+};
+
 /** Retains scanner masks when callers add their own interpolation ranges. */
 export function mergeInterpolationRanges(
   source: string,
@@ -32,7 +39,9 @@ export function mergeInterpolationRanges(
     if (range.start !== previous.start || range.end !== previous.end) {
       throw new TypeError("Caller interpolation ranges must not partially overlap scanned ranges.");
     }
-    if (range.kind === "dynamic") previous.kind = "dynamic";
+    if (INTERPOLATION_PRECEDENCE[range.kind] > INTERPOLATION_PRECEDENCE[previous.kind]) {
+      merged[merged.length - 1] = { ...range };
+    }
   }
   return merged;
 }

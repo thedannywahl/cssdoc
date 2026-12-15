@@ -15,7 +15,9 @@ export function validateInterpolationRanges(
       range.start < previousEnd ||
       range.end <= range.start ||
       range.end > css.length ||
-      (range.kind !== "dynamic" && range.kind !== "statement")
+      (range.kind !== "dynamic" &&
+        range.kind !== "statement" &&
+        (range.kind !== "literal" || typeof range.value !== "string"))
     ) {
       throw new TypeError(
         "Interpolation ranges must be ordered, non-overlapping UTF-16 ranges within the input.",
@@ -89,28 +91,29 @@ function overlapsDynamicRange(
 ): boolean {
   for (let index = firstRangeEndingAfter(ranges, start); index < ranges.length; index++) {
     if (ranges[index].start >= end) break;
-    if (ranges[index].kind === "dynamic") return true;
+    if (ranges[index].kind !== "statement") return true;
   }
   return false;
 }
 
-/** Finds the first dynamic source position within an interval. */
-export function firstDynamicOffset(
+/** Finds non-statement interpolations overlapping an interval. */
+export function interpolationsInRange(
   start: number,
   end: number,
   ranges: readonly CssInterpolationRange[],
-): number | undefined {
+): CssInterpolationRange[] {
+  const found: CssInterpolationRange[] = [];
   for (let index = firstRangeEndingAfter(ranges, start); index < ranges.length; index++) {
     const range = ranges[index];
     if (range.start >= end) break;
-    if (range.kind === "dynamic") return Math.max(start, range.start);
+    if (range.kind !== "statement") found.push(range);
   }
-  return undefined;
+  return found;
 }
 
 /** Requires source offsets when dynamic ranges need to be matched. */
 function missingSourceOffsets(ranges: readonly CssInterpolationRange[]): false {
-  if (ranges.some((range) => range.kind === "dynamic")) {
+  if (ranges.some((range) => range.kind !== "statement")) {
     throw new Error("The CSS parser must provide node offsets for interpolated input.");
   }
   return false;

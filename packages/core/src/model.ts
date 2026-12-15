@@ -649,15 +649,24 @@ export interface CssDocEntry {
 /** A PostCSS parse function — turns a source string into a Root. Inject one to read a non-CSS dialect. */
 export type CssParse = (css: string) => Root;
 
-/** A dynamic or standalone interpolation in the input, using UTF-16 offsets. */
-export interface CssInterpolationRange {
+/** A host interpolation in the input, using UTF-16 offsets. */
+export type CssInterpolationRange = {
   /** Inclusive source offset. */
   start: number;
   /** Exclusive source offset. */
   end: number;
-  /** How the projection treats the interpolation. */
-  kind: "dynamic" | "statement";
-}
+} & (
+  | {
+      /** An unresolved expression or a standalone interpolation. */
+      kind: "dynamic" | "statement";
+    }
+  | {
+      /** A host expression resolved to a string literal. */
+      kind: "literal";
+      /** The actual runtime string, not the masked projection. */
+      value: string;
+    }
+);
 
 /** Options for {@link parseCssDocs}. */
 export interface ParseOptions {

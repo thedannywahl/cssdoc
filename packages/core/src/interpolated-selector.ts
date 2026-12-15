@@ -2,7 +2,8 @@ import type { CssNode } from "css-tree";
 import { ident } from "css-tree/utils";
 import { list, type Rule } from "postcss";
 
-import { firstDynamicOffset, hasDynamicRuleSelector } from "./interpolation.ts";
+import { hasDynamicRuleSelector, interpolationsInRange } from "./interpolation.ts";
+import { literalClassSelector } from "./literal-selector.ts";
 import type { CssInterpolationRange } from "./model.ts";
 import type { ModifierHit, ModifierMatcher } from "./modifier.ts";
 import { selectorElements, selectorPartClassNames } from "./part-identity.ts";
@@ -220,21 +221,26 @@ function dynamicCompoundNodes(
   start: number,
   ranges: readonly CssInterpolationRange[],
 ): SelectorReplacement[] {
-  const dynamic = compound.flatMap((item) => {
-    if (!item.loc) return [];
-    const from = item.loc.start.offset;
-    const to = item.loc.end.offset;
-    const dynamicOffset = firstDynamicOffset(start + from, start + to, ranges);
-    if (dynamicOffset === undefined) return [];
-    const rawPrefix =
-      item.type === "ClassSelector" ? selector.slice(from + 1, dynamicOffset - start) : "";
-    const decoded = ident.decode(rawPrefix);
-    const classPrefix =
-      rawPrefix && ident.decode(`${rawPrefix}a`) === `${decoded}a` ? decoded : undefined;
-    return [{ start: from, end: to, ...(classPrefix ? { classPrefix } : {}) }];
-  });
+  const dynamic = compound.flatMap<Omit<SelectorReplacement, "text"> & { literal?: string }>(
+    (item) => {
+      if (!item.loc) return [];
+      const from = item.loc.start.offset;
+      const to = item.loc.end.offset;
+      const overlaps = interpolationsInRange(start + from, start + to, ranges);
+      if (overlaps.length === 0) return [];
+      const dynamicOffset = Math.max(start + from, overlaps[0].start);
+      const literal = literalClassSelector(item, selector, start, overlaps);
+      if (literal !== undefined) return [{ start: from, end: to, literal }];
+      const rawPrefix =
+        item.type === "ClassSelector" ? selector.slice(from + 1, dynamicOffset - start) : "";
+      const decoded = ident.decode(rawPrefix);
+      const classPrefix =
+        rawPrefix && ident.decode(`${rawPrefix}a`) === `${decoded}a` ? decoded : undefined;
+      return [{ start: from, end: to, ...(classPrefix ? { classPrefix } : {}) }];
+    },
+  );
   return dynamic.map((item, index) => ({
     ...item,
-    text: dynamic.length === compound.length && index === 0 ? "*" : "",
+    text: item.literal ?? (dynamic.length === compound.length && index === 0 ? "*" : ""),
   }));
 }
