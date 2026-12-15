@@ -49,6 +49,7 @@ import type { CaptureNames as LocalCaptureNames } from "./generated/regex-captur
 import { blankStatements, statementInterpolations } from "./interpolation-context.ts";
 import { skipInterpolation, skipString, skipTemplate } from "./js-lexemes.ts";
 import { createDialectProjectionParser } from "./projection-parser.ts";
+import { writeProjectionRange } from "./projection-text.ts";
 import { nearestDocComment, recoverCssDocs, type EmbeddedRecoveryResult } from "./recovery.ts";
 
 export { scanClassUsages, type ClassToken, type ClassUsageSite } from "./class-usage.ts";
@@ -176,6 +177,24 @@ export interface CssBlock {
     /** 0-based UTF-16 offset in the host source. */
     offset: number;
   };
+}
+
+/** An interpolation range in the original host source, in UTF-16 offsets. */
+export interface InterpolationRange {
+  /** Inclusive source offset. */
+  start: number;
+  /** Exclusive source offset. */
+  end: number;
+  /** Whether the interpolation occupies a CSS statement position. */
+  kind: "dynamic" | "statement";
+}
+
+/** CSS projection and the host ranges masked in it. */
+export interface CssProjection {
+  /** Projected CSS with the same length and line endings as the host source. */
+  css: string;
+  /** Interpolations in source order. */
+  interpolations: InterpolationRange[];
 }
 
 /** The default JS tags treated as CSS templates. */
@@ -323,7 +342,7 @@ function scanCssTemplate(src: string, start: number, masks: Mask[]): Region {
     if (src[end] === BACKSLASH_CHAR) end++;
     else if (src[end] === BACKTICK_CHAR) break;
     else if (src[end] === DOLLAR_CHAR && src[end + 1] === BRACE_OPEN_CHAR) {
-      const next = skipInterpolation(src, end);
+      const next = Math.min(skipInterpolation(src, end), src.length);
       masks.push({ start: end, end: next });
       end = next - 1;
     }
@@ -609,48 +628,6 @@ function scan(
   };
 }
 
-/** Copies or masks a source range, decoding template backticks without changing offsets. */
-function writeProjectionRange(
-  out: string[],
-  source: string,
-  range: Mask,
-  mask: boolean,
-  decodeTemplateBackticks = false,
-): void {
-  for (let i = range.start; i < range.end && i < source.length; i++) {
-    const char = source[i];
-    if (decodeTemplateBackticks && isEscapedTemplateBacktick(source, i, range.end)) {
-      i = writeEscapedTemplateBacktickRun(out, source, i, range.end) - 1;
-      continue;
-    }
-    out[i] = mask && char !== LINE_FEED_CHAR && char !== CARRIAGE_RETURN_CHAR ? "a" : char;
-  }
-}
-
-/** Returns whether an escaped backtick starts within the projection range. */
-function isEscapedTemplateBacktick(source: string, index: number, limit: number): boolean {
-  return (
-    source[index] === BACKSLASH_CHAR && source[index + 1] === BACKTICK_CHAR && index + 1 < limit
-  );
-}
-
-/** Compacts a source run of escaped backticks while padding to keep later offsets unchanged. */
-function writeEscapedTemplateBacktickRun(
-  out: string[],
-  source: string,
-  start: number,
-  limit: number,
-): number {
-  let end = start;
-  while (source[end] === BACKSLASH_CHAR && source[end + 1] === BACKTICK_CHAR && end + 1 < limit) {
-    end += 2;
-  }
-  const count = (end - start) / 2;
-  for (let offset = 0; offset < count; offset++) out[start + offset] = BACKTICK_CHAR;
-  for (let offset = count; offset < count * 2; offset++) out[start + offset] = " ";
-  return end;
-}
-
 /**
  * Project a host source down to a CSS string: same length and line structure, with embedded-CSS
  * regions and outer `/** … *\/` doc comments kept in place, everything else blanked, and JS `${…}`
@@ -658,9 +635,12 @@ function writeEscapedTemplateBacktickRun(
  *
  * @param source - The complete host-language source.
  * @param opts - Host detection and CSS template tag options.
- * @returns The projected CSS, with source offsets and line breaks preserved.
+ * @returns The projected CSS and interpolation ranges in host-source offsets.
  */
-export function projectCss(source: string, opts: EmbeddedOptions = {}): string {
+export function projectCssWithInterpolations(
+  source: string,
+  opts: EmbeddedOptions = {},
+): CssProjection {
   const { regions, masks, comments, blanks } = scan(source, opts);
   const statements = statementInterpolations(
     source,
@@ -684,7 +664,19 @@ export function projectCss(source: string, opts: EmbeddedOptions = {}): string {
   for (const range of masks) writeProjectionRange(out, source, range, true);
   blankStatements(out, source, statements);
   for (const range of blanks) out.fill(" ", range.start, range.end);
-  return out.join("");
+  return {
+    css: out.join(""),
+    interpolations: masks.map((mask) => ({
+      start: mask.start,
+      end: mask.end,
+      kind: statements.has(mask) ? "statement" : "dynamic",
+    })),
+  };
+}
+
+/** Project embedded CSS while preserving the host source's offsets and line endings. */
+export function projectCss(source: string, opts: EmbeddedOptions = {}): string {
+  return projectCssWithInterpolations(source, opts).css;
 }
 
 /**

@@ -17,6 +17,7 @@ import {
   lintCssDocsFromSource,
   parseCssDocsFromSource,
   projectCss,
+  projectCssWithInterpolations,
   projectionDialect,
   recoverCssDocsFromSource,
   resolveModelInput,
@@ -368,6 +369,41 @@ test("standalone interpolations do not join the following CSS rule", () => {
     "a".repeat(7),
   );
   expect(card.modifiers.map((modifier) => modifier.name)).toEqual(["card--wide"]);
+});
+
+test("projection retains UTF-16 interpolation ranges and statement classifications", () => {
+  const source =
+    "😀\r\nconst one = css`${shared}\r\n.card--${size} { color: ${value}; }`;\r\n" +
+    "const two = css`.other { content: '${text}'; }`;";
+  const result = projectCssWithInterpolations(source, { host: "js" });
+  const expressions = ["${shared}", "${size}", "${value}", "${text}"];
+
+  expect(result.css).toBe(projectCss(source, { host: "js" }));
+  expect(result.interpolations).toEqual(
+    expressions.map((expression, index) => ({
+      start: source.indexOf(expression),
+      end: source.indexOf(expression) + expression.length,
+      kind: index === 0 ? "statement" : "dynamic",
+    })),
+  );
+  expect(result.interpolations.map(({ start, end }) => source.slice(start, end))).toEqual(
+    expressions,
+  );
+});
+
+test("projection reports no interpolations in non-JavaScript regions", () => {
+  const source = "<style>.card { content: '${notJavaScript}'; }</style>";
+
+  expect(projectCssWithInterpolations(source, { host: "html" }).interpolations).toEqual([]);
+});
+
+test("unfinished interpolation ranges end at the host source boundary", () => {
+  const source = 'const style = css`.card { color: ${"unfinished\\';
+  const { interpolations } = projectCssWithInterpolations(source, { host: "js" });
+
+  expect(interpolations).toEqual([
+    { start: source.indexOf("${"), end: source.length, kind: "dynamic" },
+  ]);
 });
 
 test("interpolations inside CSS functions and strings stay masked as values", () => {
