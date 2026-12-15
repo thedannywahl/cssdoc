@@ -1,3 +1,8 @@
+import {
+  hasDynamicInterpolation,
+  validateInterpolationRanges,
+  type CssInterpolationRange,
+} from "@cssdoc/core";
 import { maskLeadingBom } from "@cssdoc/core/lite";
 import { parse as parsePostcss } from "postcss";
 import valueParser from "postcss-value-parser";
@@ -118,12 +123,17 @@ export function normalizeCssPropertyValue(value: string): string {
  */
 export function cssValueSites(
   css: string,
-  options: { parse?: (css: string) => ReturnType<typeof parsePostcss> } = {},
+  options: {
+    parse?: (css: string) => ReturnType<typeof parsePostcss>;
+    interpolations?: readonly CssInterpolationRange[];
+  } = {},
 ): CssValueSites {
   const assignments: PropertyAssignment[] = [];
   const usages: PropertyUsage[] = [];
+  validateInterpolationRanges(css, options.interpolations);
   const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
   root.walkDecls((decl) => {
+    if (hasDynamicInterpolation(decl, options.interpolations)) return;
     const loc = spanOf(decl);
     if (decl.prop.startsWith("--")) {
       assignments.push({ name: decl.prop, value: decl.value, loc });

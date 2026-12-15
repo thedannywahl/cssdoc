@@ -30,6 +30,7 @@ import {
 } from "./grammar.ts";
 import { recordNameOfBlocks } from "./grammar/record.ts";
 import { resolveDocumentationInheritance } from "./inheritance.ts";
+import { validateInterpolationRanges } from "./interpolation.ts";
 import type {
   CssDocEntry,
   CssElementConstraints,
@@ -186,6 +187,7 @@ function buildEntry(
   inlineMode: InlineCommentMode,
   registrations: ReadonlyMap<string, CssPropertyDeclared>,
   source?: CssSource,
+  interpolations?: ParseOptions["interpolations"],
 ): { entry: CssDocEntry; partNames: readonly string[] } {
   const className = inferEntryClass(name, doc, nodes);
   const acc = createCollected(className);
@@ -211,6 +213,7 @@ function buildEntry(
     inlineMode,
     ownScopeEligible,
     globalUtility: doc.kind === "utility" && doc.global === true,
+    interpolations,
   });
   const partNames = [...acc.parts.keys()];
   const matchSurface = createSelectorSubjectMatcher(acc.selectors);
@@ -738,6 +741,7 @@ export function parseCssDocsWithPartNames(
   css: string,
   options: ParseOptions = {},
 ): { entries: CssDocEntry[]; partNames: ReadonlyArray<readonly string[]> } {
+  validateInterpolationRanges(css, options.interpolations);
   const configuration = options.configuration ?? new CssDocConfiguration();
   const matcher = new ModifierMatcher(
     resolveModifierConvention(options.modifierConvention ?? configuration.modifierConvention),
@@ -745,7 +749,7 @@ export function parseCssDocsWithPartNames(
   const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
   const registrations = new Map<string, CssPropertyDeclared>();
   root.walkAtRules("property", (node) => {
-    const property = readCssPropertyRegistration(node);
+    const property = readCssPropertyRegistration(node, options.interpolations);
     registrations.set(property.name, property);
   });
   const records = collectDocRecords(css, root, configuration, options).map((record) =>
@@ -757,6 +761,7 @@ export function parseCssDocsWithPartNames(
       configuration.inlineComments,
       registrations,
       record.source,
+      options.interpolations,
     ),
   );
   const entries = records.map((record) => record.entry);

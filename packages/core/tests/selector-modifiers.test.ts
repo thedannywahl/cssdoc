@@ -90,3 +90,19 @@ test("attribute modifiers come from attributes attached to the record base", () 
     'data-variant="real"',
   ]);
 });
+
+test("rejects interpolation ranges outside the parsed source", () => {
+  const css = "/** @component card */ .card {}";
+
+  expect(() =>
+    parseCssDocs(css, { interpolations: [{ start: 0, end: css.length + 1, kind: "dynamic" }] }),
+  ).toThrow(/Interpolation ranges/u);
+  expect(() =>
+    parseCssDocs(css, {
+      interpolations: [
+        { start: 2, end: 4, kind: "dynamic" },
+        { start: 3, end: 5, kind: "dynamic" },
+      ],
+    }),
+  ).toThrow(/non-overlapping/u);
+});

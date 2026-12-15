@@ -4,6 +4,7 @@ import {
   type CssCondition,
   type CssDocReference,
   type CssDocEntry,
+  type CssInterpolationRange,
   type CssFunction,
   type CssModifier,
   type CssPart,
@@ -16,6 +17,7 @@ import {
   DEFAULT_MODIFIER_CONVENTION,
   ModifierMatcher,
   maskLeadingBom,
+  hasDynamicInterpolation,
   parseCssDocsWithPartNames,
   parseCssDocPropertyName,
   readCssPropertyDescriptors,
@@ -367,6 +369,8 @@ export function createIndex(
     parse?: (css: string) => ReturnType<typeof parsePostcss>;
     /** Leave documentation inheritance unresolved for a project-wide pass. */
     deferInheritance?: boolean;
+    /** Dynamic ranges in the source projection. */
+    interpolations?: readonly CssInterpolationRange[];
   } = {},
 ): CssDocIndex {
   const modifierConvention =
@@ -378,10 +382,21 @@ export function createIndex(
     parse: options.parse,
     fileName: options.file,
     deferInheritance: options.deferInheritance,
+    interpolations: options.interpolations,
   });
   const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
-  const builds = collectBuilds(root, css, entries, matcher, options.configuration);
-  const stylesheetPropertyRegistrations = collectStylesheetRegistrations(root);
+  const builds = collectBuilds(
+    root,
+    css,
+    entries,
+    matcher,
+    options.configuration,
+    options.interpolations,
+  );
+  const stylesheetPropertyRegistrations = collectStylesheetRegistrations(
+    root,
+    options.interpolations,
+  );
 
   const records = entries.map((entry, index) => ({
     ...recordFromBuild(entry, builds.get(entry), Boolean(options.parse)),
@@ -389,19 +404,7 @@ export function createIndex(
     cssPartNames: partNames[index],
   }));
 
-  // The custom-property value graph, for dev-tools-style `var()` resolution: seed each `@property`'s
-  // `initial-value`, then let plain `--x: value` declarations (the actual assignments) win.
-  const customPropertyValues = new Map<string, string>();
-  root.walkAtRules("property", (at) => {
-    const name = at.params.trim();
-    at.walkDecls("initial-value", (d) => {
-      customPropertyValues.set(name, d.value);
-    });
-  });
-  root.walkDecls((d) => {
-    if (d.prop.startsWith("--")) customPropertyValues.set(d.prop, d.value);
-  });
-
+  const customPropertyValues = collectCustomPropertyValues(root, options.interpolations);
   const globalPrecedence = options.configuration?.globalPrecedence ?? ("base" as const);
 
   const index = new CssDocIndex(
@@ -416,9 +419,30 @@ export function createIndex(
   return index;
 }
 
+/** Collects static defaults and assignments for custom-property value resolution. */
+function collectCustomPropertyValues(
+  root: ReturnType<typeof parsePostcss>,
+  interpolations?: readonly CssInterpolationRange[],
+): Map<string, string> {
+  const values = new Map<string, string>();
+  root.walkAtRules("property", (at) => {
+    const name = at.params.trim();
+    at.walkDecls("initial-value", (d) => {
+      if (hasDynamicInterpolation(d, interpolations)) return;
+      values.set(name, d.value);
+    });
+  });
+  root.walkDecls((d) => {
+    if (hasDynamicInterpolation(d, interpolations)) return;
+    if (d.prop.startsWith("--")) values.set(d.prop, d.value);
+  });
+  return values;
+}
+
 /** Collects property descriptors independently of record ownership. */
 function collectStylesheetRegistrations(
   root: ReturnType<typeof parsePostcss>,
+  interpolations?: readonly CssInterpolationRange[],
 ): NonNullable<RecordInfo["stylesheetPropertyRegistrations"]> {
   const registrations: NonNullable<RecordInfo["stylesheetPropertyRegistrations"]> = new Map();
   root.walkAtRules("property", (node) => {
@@ -428,7 +452,7 @@ function collectStylesheetRegistrations(
       parsedName?.prefixed && parsedName.authoredName === rawName
         ? parsedName.canonicalName
         : rawName;
-    registrations.set(name, readCssPropertyDescriptors(node));
+    registrations.set(name, readCssPropertyDescriptors(node, interpolations));
   });
   return registrations;
 }

@@ -1,0 +1,64 @@
+import type { Node } from "postcss";
+
+import type { CssInterpolationRange } from "./model.ts";
+
+/** Rejects invalid source ranges before processing a projected stylesheet. */
+export function validateInterpolationRanges(
+  css: string,
+  ranges: readonly CssInterpolationRange[] | undefined,
+): void {
+  let previousEnd = 0;
+  for (const range of ranges ?? []) {
+    if (
+      !Number.isSafeInteger(range.start) ||
+      !Number.isSafeInteger(range.end) ||
+      range.start < previousEnd ||
+      range.end <= range.start ||
+      range.end > css.length ||
+      (range.kind !== "dynamic" && range.kind !== "statement")
+    ) {
+      throw new TypeError(
+        "Interpolation ranges must be ordered, non-overlapping UTF-16 ranges within the input.",
+      );
+    }
+    previousEnd = range.end;
+  }
+}
+
+/** Whether a CSS node overlaps a dynamic host interpolation. */
+export function hasDynamicInterpolation(
+  node: Node,
+  ranges: readonly CssInterpolationRange[] | undefined,
+): boolean {
+  if (!ranges?.length) return false;
+  const start = node.source?.start?.offset;
+  const end = node.source?.end?.offset;
+  if (start === undefined || end === undefined) {
+    return missingSourceOffsets(ranges);
+  }
+  for (let index = firstRangeEndingAfter(ranges, start); index < ranges.length; index++) {
+    if (ranges[index].start >= end) break;
+    if (ranges[index].kind === "dynamic") return true;
+  }
+  return false;
+}
+
+/** Requires source offsets when dynamic ranges need to be matched. */
+function missingSourceOffsets(ranges: readonly CssInterpolationRange[]): false {
+  if (ranges.some((range) => range.kind === "dynamic")) {
+    throw new Error("The CSS parser must provide node offsets for interpolated input.");
+  }
+  return false;
+}
+
+/** Finds the first ordered range whose end is after the supplied offset. */
+function firstRangeEndingAfter(ranges: readonly CssInterpolationRange[], start: number): number {
+  let low = 0;
+  let high = ranges.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (ranges[middle].end <= start) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}

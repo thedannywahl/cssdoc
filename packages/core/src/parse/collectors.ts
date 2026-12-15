@@ -20,6 +20,7 @@ import type { InlineCommentMode } from "../configuration.ts";
 import { parseCssString } from "../css-string.ts";
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
 import { stripCommentFraming } from "../grammar.ts";
+import { hasDynamicInterpolation } from "../interpolation.ts";
 import type {
   CssAnimation,
   CssCondition,
@@ -32,6 +33,7 @@ import type {
   CssScope,
   CssSourceSpan,
   CssState,
+  ParseOptions,
 } from "../model.ts";
 import type { ModifierMatcher } from "../modifier.ts";
 import { selectorElements, selectorPartClassNames } from "../part-identity.ts";
@@ -184,6 +186,7 @@ interface CollectionContext {
   // Descendant @selector compounds must not borrow their parent's truncated base.
   ownScopeEligible: boolean;
   globalUtility: boolean;
+  interpolations?: ParseOptions["interpolations"];
 }
 
 /** Holds prose and deprecation data until the next CSS rule consumes it. */
@@ -243,20 +246,35 @@ function collectConsumedTokens(value: string, acc: Collected): void {
   }
 }
 
+/** Avoids inferring token references from a declaration containing dynamic source. */
+function collectDeclaration(
+  node: Extract<ChildNode, { type: "decl" }>,
+  acc: Collected,
+  context: CollectionContext,
+): void {
+  if (hasDynamicInterpolation(node, context.interpolations)) return;
+  collectConsumedTokens(node.value, acc);
+}
+
 /** Decodes CSS string escapes in a registered syntax descriptor. */
 function decodePropertySyntax(syntax: string | undefined): string | undefined {
   return syntax === undefined ? undefined : (parseCssString(syntax) ?? unquote(syntax));
 }
 
 /** Collects the descriptors declared by an `@property` rule. */
-function collectProperty(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
-  const property = readCssPropertyRegistration(node);
+function collectProperty(
+  node: Extract<ChildNode, { type: "atrule" }>,
+  acc: Collected,
+  interpolations?: ParseOptions["interpolations"],
+): void {
+  const property = readCssPropertyRegistration(node, interpolations);
   acc.declared.set(property.name, property);
 }
 
 /** Converts CSS registration descriptors into model fields. */
 export function readCssPropertyRegistration(
   node: Extract<ChildNode, { type: "atrule" }>,
+  interpolations?: ParseOptions["interpolations"],
 ): CssPropertyDeclared {
   const rawName = node.params.trim();
   const parsedName = parseCssDocPropertyName(rawName);
@@ -264,7 +282,11 @@ export function readCssPropertyRegistration(
     parsedName?.prefixed && parsedName.authoredName === rawName
       ? parsedName.canonicalName
       : rawName;
-  const { inherits, initialValue: initial, syntax } = readCssPropertyDescriptors(node);
+  const {
+    inherits,
+    initialValue: initial,
+    syntax,
+  } = readCssPropertyDescriptors(node, interpolations);
   return {
     name,
     syntax: decodePropertySyntax(syntax),
@@ -280,16 +302,20 @@ export function readCssPropertyRegistration(
  * Read the authored descriptor values from a CSS property registration.
  *
  * @param node - Parsed property at-rule.
+ * @param interpolations - Dynamic source ranges excluded from descriptor values.
  * @returns Raw syntax, inheritance, and initial-value descriptors without model normalization.
  */
-export function readCssPropertyDescriptors(node: Extract<ChildNode, { type: "atrule" }>): {
+export function readCssPropertyDescriptors(
+  node: Extract<ChildNode, { type: "atrule" }>,
+  interpolations?: ParseOptions["interpolations"],
+): {
   syntax: string | undefined;
   inherits: string | undefined;
   initialValue: string | undefined;
 } {
   const decl = (prop: string): string | undefined => {
     const d = node.nodes?.find((n) => n.type === "decl" && n.prop === prop);
-    return d && "value" in d ? d.value : undefined;
+    return d && "value" in d && !hasDynamicInterpolation(d, interpolations) ? d.value : undefined;
   };
   return {
     syntax: decl("syntax"),
@@ -317,6 +343,7 @@ function collectAtRule(
   node: Extract<ChildNode, { type: "atrule" }>,
   acc: Collected,
   inStyleRule: boolean,
+  interpolations?: ParseOptions["interpolations"],
 ): void {
   if (
     node.name.toLowerCase() === "scope" &&
@@ -327,7 +354,7 @@ function collectAtRule(
   }
   switch (node.name) {
     case "property":
-      collectProperty(node, acc);
+      collectProperty(node, acc, interpolations);
       break;
     case "function":
       collectFunction(node, acc);
@@ -636,7 +663,7 @@ function collectRule(
   const { selectors } = node;
   for (const selector of selectors) collectSelector(selector, acc, context, pending);
   for (const child of node.nodes ?? []) {
-    if (child.type === "decl") collectConsumedTokens(child.value, acc);
+    if (child.type === "decl") collectDeclaration(child, acc, context);
   }
   if (node.nodes !== undefined) {
     // Every branch must keep the same root; a descendant compound changes what nested & means.
@@ -661,10 +688,10 @@ export function collect(nodes: ChildNode[], acc: Collected, context: CollectionC
         collectComment(node, acc, context, pending);
         break;
       case "decl":
-        collectConsumedTokens(node.value, acc);
+        collectDeclaration(node, acc, context);
         break;
       case "atrule":
-        collectAtRule(node, acc, context.inStyleRule);
+        collectAtRule(node, acc, context.inStyleRule, context.interpolations);
         if (node.nodes) collect(node.nodes, acc, atRuleContext(node, context));
         break;
       case "rule":

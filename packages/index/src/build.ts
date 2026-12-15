@@ -2,6 +2,7 @@ import {
   type ModifierMatcher,
   CssDocConfiguration,
   containsStyleRule,
+  hasDynamicInterpolation,
   docCommentPreludeRange,
   isCssDocComment,
   parseDocComment,
@@ -16,6 +17,7 @@ import {
   scopePreludeBase,
   segmentCssDocRecords,
   type CssDocEntry,
+  type CssInterpolationRange,
 } from "@cssdoc/core";
 import {
   CSSDOC_ATTRIBUTE_SELECTOR,
@@ -48,6 +50,7 @@ const RESET_VALUE = /\b(?:unset|initial|inherit|revert|revert-layer)\b/u;
 
 /** Holds mutable source facts collected for one record. */
 interface Build extends RecordInfo {
+  interpolations?: readonly CssInterpolationRange[];
   rootSelector?: string;
   ownScopeEligible: boolean;
   selectorSources: string[];
@@ -208,7 +211,7 @@ function setMemberSpan(build: Build, key: string, node: ChildNode): void {
 /** Collects property values and reset-like declaration usage spans. */
 function scanDeclarations(node: Rule, build: Build): void {
   for (const child of node.nodes ?? []) {
-    if (child.type !== "decl") continue;
+    if (child.type !== "decl" || hasDynamicInterpolation(child, build.interpolations)) continue;
     const property = child.prop.trim();
     const value = child.value.trim();
     const values = build.propertyValues.get(property) ?? new Set<string>();
@@ -268,7 +271,7 @@ function scanAtRuleMember(node: AtRule, build: Build): void {
     );
     const syntaxSpan = declaration && spanOf(declaration);
     build.cssPropertyRegistrations.set(node.params.trim(), {
-      ...readCssPropertyDescriptors(node),
+      ...readCssPropertyDescriptors(node, build.interpolations),
       ...(syntaxSpan ? { syntaxSpan } : {}),
     });
   }
@@ -495,6 +498,7 @@ export function collectBuilds(
   entries: CssDocEntry[],
   matcher: ModifierMatcher,
   configuration?: CssDocConfiguration,
+  interpolations?: readonly CssInterpolationRange[],
 ): Map<CssDocEntry, Build> {
   const queues = entryQueues(entries);
   const builds = new Map<CssDocEntry, Build>();
@@ -503,7 +507,10 @@ export function collectBuilds(
   );
   for (const segment of segments) {
     const build = buildForComment(segment.comment, css, queues, builds, configuration);
-    if (build) scanNodes(segment.nodes, build, build.entry.className, matcher);
+    if (build) {
+      build.interpolations = interpolations;
+      scanNodes(segment.nodes, build, build.entry.className, matcher);
+    }
   }
   return builds;
 }

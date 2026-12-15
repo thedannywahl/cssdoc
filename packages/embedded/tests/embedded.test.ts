@@ -406,6 +406,53 @@ test("unfinished interpolation ranges end at the host source boundary", () => {
   ]);
 });
 
+test("dynamic declaration values do not produce fabricated consumed tokens", () => {
+  const source =
+    "😀\n/** @component card */\nconst style = css`" +
+    ".card { color: var(--${token}); background: var(--real); }`;";
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.cssPropertiesConsumed.map(({ name }) => name)).toEqual(["--real"]);
+
+  const recovered = recoverCssDocsFromSource(source, { host: "js" });
+
+  expect(recovered.entries[0].cssPropertiesConsumed.map(({ name }) => name)).toEqual(["--real"]);
+});
+
+test("lint ignores dynamic values while continuing to check static property references", () => {
+  const source =
+    "/** @component card */\nconst style = css`" +
+    ".card { color: var(--acme-${token}); background: var(--acme-real); }`;";
+  const violations = lintCssDocsFromSource(source, {
+    host: "js",
+    rules: { "unknown-custom-property": "warn" },
+    ruleOptions: { propertyNamespaces: ["acme"] },
+  }).filter((violation) => violation.rule === "unknown-custom-property");
+
+  expect(violations.map(({ message }) => message)).toEqual([
+    "`--acme-real` is not a documented custom property.",
+  ]);
+});
+
+test("dynamic custom-property values do not become defaults or value diagnostics", () => {
+  const source =
+    '/** @component card */\nconst style = css`@property --size { syntax: "<length>"; ' +
+    "inherits: false; initial-value: ${initial}px; } " +
+    ".card { --size: ${size}px; --size: red; }`;";
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+  const values = lintCssDocsFromSource(source, { host: "js" }).filter((violation) =>
+    ["invalid-default-value", "invalid-property-value"].includes(violation.rule),
+  );
+
+  expect(card.cssPropertiesDeclared.find(({ name }) => name === "--size")).toMatchObject({
+    syntax: "<length>",
+    inherits: false,
+    initialValue: undefined,
+  });
+  expect(values.map(({ rule }) => rule)).toEqual(["invalid-property-value"]);
+  expect(values[0].message).toContain("red");
+});
+
 test("interpolations inside CSS functions and strings stay masked as values", () => {
   const source = 'const style = css`.card { color: fn(; ${value}); content: ";${text}"; }`;';
   const projection = projectCss(source, { host: "js" });

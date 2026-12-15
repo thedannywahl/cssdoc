@@ -647,6 +647,16 @@ export interface CssDocEntry {
 /** A PostCSS parse function — turns a source string into a Root. Inject one to read a non-CSS dialect. */
 export type CssParse = (css: string) => Root;
 
+/** A dynamic or standalone interpolation in the input, using UTF-16 offsets. */
+export interface CssInterpolationRange {
+  /** Inclusive source offset. */
+  start: number;
+  /** Exclusive source offset. */
+  end: number;
+  /** How the projection treats the interpolation. */
+  kind: "dynamic" | "statement";
+}
+
 /** Options for {@link parseCssDocs}. */
 export interface ParseOptions {
   /**
@@ -677,6 +687,8 @@ export interface ParseOptions {
    * always records line/column; supply this to also record the file.
    */
   fileName?: string;
+  /** Nonempty, non-overlapping interpolation ranges in source order within the input projection. */
+  interpolations?: readonly CssInterpolationRange[];
   /** Leave inherited documentation unresolved for a later project-wide resolution pass. */
   deferInheritance?: boolean;
 }

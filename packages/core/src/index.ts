@@ -54,6 +54,7 @@
 // Consumers who never parse should use the lite entry to keep PostCSS out of their bundle.
 export * from "./lite.ts";
 export { parseDocComment } from "./full-grammar.ts";
+export { hasDynamicInterpolation, validateInterpolationRanges } from "./interpolation.ts";
 export {
   isStandalonePartUnion,
   selectorElements,

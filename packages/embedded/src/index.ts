@@ -16,6 +16,7 @@
 import {
   type CssDocConfiguration,
   type CssDocEntry,
+  type CssInterpolationRange,
   type ParseOptions,
   isPortableSourceKey,
   parseCssDocs,
@@ -180,14 +181,7 @@ export interface CssBlock {
 }
 
 /** An interpolation range in the original host source, in UTF-16 offsets. */
-export interface InterpolationRange {
-  /** Inclusive source offset. */
-  start: number;
-  /** Exclusive source offset. */
-  end: number;
-  /** Whether the interpolation occupies a CSS statement position. */
-  kind: "dynamic" | "statement";
-}
+export type InterpolationRange = CssInterpolationRange;
 
 /** CSS projection and the host ranges masked in it. */
 export interface CssProjection {
@@ -743,6 +737,21 @@ export function projectionParser(source: string, opts: EmbeddedOptions = {}): Cs
   return createDialectProjectionParser(projection, regions, projectionDialect(source, opts));
 }
 
+/** Prepares a projection and its parser for embedded parsing or linting. */
+function prepareEmbeddedSource<
+  T extends EmbeddedOptions & {
+    parse?: CssParse;
+    interpolations?: readonly CssInterpolationRange[];
+  },
+>(source: string, opts: T) {
+  const parse = opts.parse ?? projectionParser(source, opts);
+  const projection = projectCssWithInterpolations(source, opts);
+  return {
+    css: projection.css,
+    options: { ...opts, parse, interpolations: opts.interpolations ?? projection.interpolations },
+  };
+}
+
 /**
  * Project a host source and parse its cssdoc records. Unless `opts.parse` is provided, the parser is
  * selected independently for each detected dialect.
@@ -756,8 +765,8 @@ export function parseCssDocsFromSource(
   source: string,
   opts: EmbeddedOptions & ParseOptions = {},
 ): CssDocEntry[] {
-  const parse = opts.parse ?? projectionParser(source, opts);
-  return parseCssDocs(projectCss(source, opts), { ...opts, parse });
+  const { css, options } = prepareEmbeddedSource(source, opts);
+  return parseCssDocs(css, options);
 }
 
 /** Parse embedded CSS while reporting and recovering unfinished block comments. */
@@ -766,7 +775,11 @@ export function recoverCssDocsFromSource(
   opts: EmbeddedOptions & ParseOptions = {},
 ): EmbeddedRecoveryResult {
   const { regions, comments } = scan(source, opts);
-  return recoverCssDocs(source, projectCss(source, opts), regions, comments, opts);
+  const projection = projectCssWithInterpolations(source, opts);
+  return recoverCssDocs(source, projection.css, regions, comments, {
+    ...opts,
+    interpolations: opts.interpolations ?? projection.interpolations,
+  });
 }
 
 /**
@@ -782,6 +795,6 @@ export function lintCssDocsFromSource(
   source: string,
   opts: EmbeddedOptions & LintOptions = {},
 ): Violation[] {
-  const parse = opts.parse ?? projectionParser(source, opts);
-  return lintCssDocs(projectCss(source, opts), { ...opts, parse });
+  const { css, options } = prepareEmbeddedSource(source, opts);
+  return lintCssDocs(css, options);
 }

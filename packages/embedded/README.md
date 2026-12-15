@@ -9,6 +9,8 @@ Browser consumers need a runtime with `RegExp.escape`; cssdoc doesn't include a 
 `projectCssWithInterpolations` returns the projected CSS alongside UTF-16 source ranges for masked
 JavaScript interpolations. Statement-position ranges are distinguished from other dynamic ranges;
 this metadata doesn't resolve interpolation values.
+Embedded parsing and linting don't infer custom-property references or validate values from
+declarations containing dynamic interpolations. Selector interpolations remain masked, not resolved.
 
 <!-- cssdoc-docs-link -->
 

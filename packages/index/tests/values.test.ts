@@ -28,6 +28,32 @@ test("custom parsers can return declarations without source locations", () => {
   expect(sites.usages).toEqual([{ name: "--theme", fallback: "red" }]);
 });
 
+test("dynamic ranges require source offsets from custom parsers", () => {
+  const parsed = root({ nodes: [decl({ prop: "--color", value: "var(--theme)" })] });
+
+  expect(() =>
+    cssValueSites("x", {
+      parse: () => parsed,
+      interpolations: [{ start: 0, end: 1, kind: "dynamic" }],
+    }),
+  ).toThrow(/node offsets/u);
+});
+
+test("dynamic declaration names and values are excluded from value sites", () => {
+  const css = ".card { --aaaa: 1px; --good: 2px; color: var(--aaaa); }";
+  const name = css.indexOf("aaaa");
+  const value = css.lastIndexOf("aaaa");
+  const sites = cssValueSites(css, {
+    interpolations: [
+      { start: name, end: name + 4, kind: "dynamic" },
+      { start: value, end: value + 4, kind: "dynamic" },
+    ],
+  });
+
+  expect(sites.assignments.map(({ name: property }) => property)).toEqual(["--good"]);
+  expect(sites.usages).toEqual([]);
+});
+
 test("a custom parser's incomplete source span ends at its start", () => {
   const parsed = parse(".card { --gap: 1rem; }");
   parsed.walkDecls((node) => {

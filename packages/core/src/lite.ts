@@ -134,6 +134,7 @@ export type {
   CssElementProfile,
   CssFunction,
   CssInheritedDescription,
+  CssInterpolationRange,
   CssLayer,
   CssMembership,
   CssModifier,

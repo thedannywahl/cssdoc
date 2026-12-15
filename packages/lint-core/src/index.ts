@@ -10,6 +10,7 @@ import type {
   AuthorRuleId,
   CssDocConfiguration,
   CssDocEntry,
+  CssInterpolationRange,
   CssParse,
   ModifierConventionInput,
 } from "@cssdoc/core";
@@ -115,6 +116,8 @@ export interface LintOptions {
   referenceScopeComplete?: boolean;
   /** The PostCSS parser (inject a dialect parser for `.scss`/`.less`; default `postcss.parse`). */
   parse?: CssParse;
+  /** Dynamic ranges in the source projection. */
+  interpolations?: readonly CssInterpolationRange[];
 }
 
 /** Inputs for linting an already indexed source with resolved host policy. */
@@ -141,6 +144,8 @@ export interface IndexedLintOptions {
   providerScopeComplete?: boolean;
   /** Parser used for the indexed CSS. */
   parse?: CssParse;
+  /** Dynamic ranges in the indexed source projection. */
+  interpolations?: readonly CssInterpolationRange[];
   /** Precomputed value sites for the same source and parser as the index. */
   valueSites?: CssValueSites;
 }
@@ -161,7 +166,8 @@ const INCOMPLETE_PROVIDER_SCOPE_RULES: ReadonlySet<string> = new Set([
  */
 export function lintIndexedCssDocs(css: string, options: IndexedLintOptions): Diagnostic[] {
   const { index, siblingIndex, severities, naming, parse } = options;
-  const { assignments, usages } = options.valueSites ?? cssValueSites(css, { parse });
+  const { assignments, usages } =
+    options.valueSites ?? cssValueSites(css, { parse, interpolations: options.interpolations });
   const model = lintModel(
     index,
     severities,
@@ -349,6 +355,7 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
     configuration: options.configuration,
     modifierConvention: options.modifierConvention,
     parse: options.parse,
+    interpolations: options.interpolations,
   });
   const severities = resolveRuleSeverities(options.rules);
   const naming = resolveNaming(options.naming);
@@ -371,6 +378,7 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
     ruleSeveritiesByTag: options.ruleSeveritiesByTag,
     referenceLookup: currentReferenceLookup(index, options),
     parse: options.parse,
+    interpolations: options.interpolations,
   });
   return diagnostics.map((d) => {
     const rule = RULE_NAMES.find((name) => name === d.rule);
