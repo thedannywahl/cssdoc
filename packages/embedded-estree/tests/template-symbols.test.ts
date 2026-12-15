@@ -12,6 +12,7 @@ test("discovers scanner-owned host bindings and their exports across parsers", (
     "const shared = css`.shared { color: blue }`;",
     "export { shared as styles };",
     "const Box = styled(Card)`.box {}`;",
+    'const Form = styled("form").attrs({ role: "form" })`.form {}`;',
     "function render() { const Card = styled.div`.local {}`; }",
     "const other = html`.not-css {}`;",
   ].join("\n");
@@ -25,6 +26,7 @@ test("discovers scanner-owned host bindings and their exports across parsers", (
     ["Card", "component", true, ".card { color: red }"],
     ["shared", "composition", true, ".shared { color: blue }"],
     ["Box", "component", false, ".box {}"],
+    ["Form", "component", false, ".form {}"],
     ["Card", "component", false, ".local {}"],
   ];
   for (const program of [babel, oxc.program]) {

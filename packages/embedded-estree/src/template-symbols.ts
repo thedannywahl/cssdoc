@@ -34,20 +34,22 @@ function identifier(value: unknown): string | undefined {
     : undefined;
 }
 
+/** Follows statically named calls and properties back to the styled identifier. */
+function isStyledTag(tag: unknown): boolean {
+  if (!isEstreeNode(tag)) return false;
+  if (identifier(tag) === "styled") return true;
+  if (tag.type === "CallExpression") return isStyledTag(tag.callee);
+  if (tag.type === "MemberExpression" && tag.computed === false && identifier(tag.property)) {
+    return isStyledTag(tag.object);
+  }
+  if (tag.type === "TSInstantiationExpression") return isStyledTag(tag.expression);
+  return false;
+}
+
 /** Classifies only the explicitly supported tag shapes. */
 function templateKind(tag: unknown): EstreeTemplateSymbol["kind"] | undefined {
-  if (!isEstreeNode(tag)) return undefined;
   if (identifier(tag) === "css") return "composition";
-  if (tag.type === "CallExpression" && identifier(tag.callee) === "styled") return "component";
-  if (
-    tag.type === "MemberExpression" &&
-    tag.computed === false &&
-    identifier(tag.object) === "styled" &&
-    identifier(tag.property)
-  ) {
-    return "component";
-  }
-  return undefined;
+  return isStyledTag(tag) ? "component" : undefined;
 }
 
 /** Reads local value exports, excluding type exports and re-exports. */
