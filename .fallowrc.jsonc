@@ -482,6 +482,7 @@
         "publicFiles": [
           "packages/embedded-estree/src/index.ts",
           "packages/embedded-estree/src/babel.ts",
+          "packages/embedded-estree/src/node.ts",
           "packages/embedded-estree/src/oxc.ts",
         ],
       },
@@ -903,7 +904,7 @@
       },
       "packages/cli": {
         // The CLI lazily loads the ESTree adapters and supplies their parser peer dependencies.
-        "ignoreDependencies": ["@cssdoc/embedded-estree", "@babel/parser", "oxc-parser"],
+        "ignoreDependencies": ["@babel/parser", "oxc-parser"],
       },
       "plugins/stylelint": {
         "ignoreDependencies": ["postcss-html", "postcss-styled-syntax"],

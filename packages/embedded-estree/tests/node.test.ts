@@ -1,11 +1,11 @@
 import { expect, test, vi } from "vite-plus/test";
 
-import { createEmbeddedOptionsLoader } from "../src/embedded-parser.ts";
+import { createNodeEmbeddedOptionsLoader } from "../src/node.ts";
 
 test("loads Oxc lazily and reuses its adapter factory", () => {
   const createOxcEmbeddedOptions = vi.fn<(filename: string) => object>(() => ({}));
   const load = vi.fn<(id: string) => unknown>(() => ({ createOxcEmbeddedOptions }));
-  const embedded = createEmbeddedOptionsLoader(load);
+  const embedded = createNodeEmbeddedOptionsLoader(load);
 
   expect(embedded("card.css")).toEqual({});
   expect(load).not.toHaveBeenCalled();
@@ -25,7 +25,7 @@ test("falls back to Babel only when Oxc's native binding cannot load", () => {
     }
     return { createBabelEmbeddedOptions };
   });
-  const embedded = createEmbeddedOptionsLoader(load);
+  const embedded = createNodeEmbeddedOptionsLoader(load);
 
   embedded("card.ts");
   embedded("other.ts");
@@ -38,7 +38,7 @@ test("does not hide adapter load or host parse errors", () => {
   const loadError = new Error("Unexpected adapter error");
 
   expect(() =>
-    createEmbeddedOptionsLoader(() => {
+    createNodeEmbeddedOptionsLoader(() => {
       throw loadError;
     })("card.ts"),
   ).toThrow(loadError);
@@ -50,6 +50,6 @@ test("does not hide adapter load or host parse errors", () => {
     },
   }));
 
-  expect(() => createEmbeddedOptionsLoader(load)("card.ts")).toThrow(parseError);
+  expect(() => createNodeEmbeddedOptionsLoader(load)("card.ts")).toThrow(parseError);
   expect(load).toHaveBeenCalledOnce();
 });

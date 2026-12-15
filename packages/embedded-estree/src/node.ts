@@ -1,12 +1,18 @@
+/**
+ * Node.js parser selection for embedded CSS host sources.
+ *
+ * @module \@cssdoc/embedded-estree/node
+ */
 import { createRequire } from "node:module";
 
-import type { ProjectEmbeddedOptions } from "@cssdoc/config";
-import { detectEmbeddedHost } from "@cssdoc/embedded";
+import { detectEmbeddedHost, type EmbeddedOptions } from "@cssdoc/embedded";
 
-/** Loads optional parser adapters synchronously for the CLI's synchronous API. */
+/** Loads optional parser adapters synchronously for Node hosts. */
 const require = createRequire(import.meta.url);
 /** Creates the scanner and resolver for one JavaScript source. */
-type AdapterFactory = (filename: string) => ReturnType<ProjectEmbeddedOptions>;
+type AdapterFactory = (
+  filename: string,
+) => Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations">;
 
 /** Checks a loaded module for its expected adapter factory. */
 function hasFactory(value: unknown, name: string): value is Record<string, AdapterFactory> {
@@ -23,7 +29,7 @@ function adapterFactory(module: unknown, name: string): AdapterFactory {
   return module[name];
 }
 
-/** Recognizes the native loader's binding-specific failures, not ordinary parse errors. */
+/** Recognizes native binding failures, not ordinary adapter or parse errors. */
 function nativeBindingUnavailable(error: unknown): boolean {
   return (
     error instanceof Error &&
@@ -32,10 +38,17 @@ function nativeBindingUnavailable(error: unknown): boolean {
   );
 }
 
-/** Loads Oxc once, falling back only when its native binding is unavailable. */
-export function createEmbeddedOptionsLoader(
+/**
+ * Select Oxc lazily, falling back to Babel only when its native binding is unavailable.
+ *
+ * Install both optional peers to enable fallback. Parse errors are propagated to the caller.
+ *
+ * @param loadModule - Optional synchronous module loader, primarily for host integration tests.
+ * @returns A source-path callback suitable for project embedded options.
+ */
+export function createNodeEmbeddedOptionsLoader(
   loadModule: (id: string) => unknown = require,
-): ProjectEmbeddedOptions {
+): AdapterFactory {
   let factory: AdapterFactory | undefined;
   return (filename) => {
     if (detectEmbeddedHost(filename) !== "js") return {};

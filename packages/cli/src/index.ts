@@ -17,9 +17,8 @@ import {
   projectionParser,
   resolveInterpolationRanges,
 } from "@cssdoc/embedded";
+import { createNodeEmbeddedOptionsLoader } from "@cssdoc/embedded-estree/node";
 import { lintCssDocs, lintOptionsForFile, type Violation } from "@cssdoc/lint-core";
-
-import { createEmbeddedOptionsLoader } from "./embedded-parser.ts";
 
 /** One file's lint results. */
 export interface FileResult {
@@ -221,7 +220,7 @@ export function lintFiles(
   options: Pick<LintCliOptions, "fix" | "resolveInterpolations"> = {},
 ): FileResult[] {
   const embedded =
-    options.resolveInterpolations === false ? undefined : createEmbeddedOptionsLoader();
+    options.resolveInterpolations === false ? undefined : createNodeEmbeddedOptionsLoader();
   const loadProject = createProjectLoader({ embedded });
   const projects = new Map<string, ReturnType<typeof loadProject>>();
   return resolveFiles(globs, cwd).map((file) => {

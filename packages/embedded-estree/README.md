@@ -1,8 +1,8 @@
 # @cssdoc/embedded-estree
 
 Resolve supported embedded CSS interpolations using an ESTree program supplied by the caller.
-The program must come from the same source passed to the resolver and use UTF-16 offsets. This
-package doesn't choose or load a JavaScript parser.
+The program must come from the same source passed to the resolver and use UTF-16 offsets. The
+base entry point doesn't choose or load a JavaScript parser.
 
 Pass a program to `createEstreeInterpolationResolver(program)` and supply the returned resolver as
 the `resolveInterpolations` option when parsing embedded source.
@@ -41,6 +41,8 @@ scanner selects JavaScript templates only, including when host detection is othe
 it doesn't scan HTML or Markdown. The lexer remains the default when no scanner is supplied.
 Use `createBabelEmbeddedOptions(filename)` or `createOxcEmbeddedOptions(filename)` to share one
 parsed source between scanning and interpolation resolution.
+Node hosts can use `createNodeEmbeddedOptionsLoader()` from `@cssdoc/embedded-estree/node` to
+choose Oxc, falling back to Babel only if Oxc's native binding can't load. Install both peers.
 
 Parsing errors are thrown rather than treated as unresolved interpolations. The base entry point
 remains parser-independent.

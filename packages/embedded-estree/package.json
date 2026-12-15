@@ -25,6 +25,7 @@
   "exports": {
     ".": "./dist/index.mjs",
     "./babel": "./dist/babel.mjs",
+    "./node": "./dist/node.mjs",
     "./oxc": "./dist/oxc.mjs",
     "./package.json": "./package.json"
   },
