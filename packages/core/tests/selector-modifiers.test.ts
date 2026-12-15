@@ -75,3 +75,18 @@ test("chained modifiers retain scope, state, and class-attribute boundaries", ()
   ]);
   expect(card.states.map((state) => state.name)).toContain("is-active");
 });
+
+test("attribute modifiers come from attributes attached to the record base", () => {
+  const [card] = parseCssDocs(
+    `/** @component card */\n.card {}\n` +
+      `.card[title='.card[data-variant="fake"]'] {}\n` +
+      `.card:not(:is(.other))[data-variant="real"] {}\n` +
+      `.c\\61 rd[data-loading] {}`,
+    { modifierConvention: { structure: "attribute", separator: "data-" } },
+  );
+
+  expect(card.modifiers.map((modifier) => modifier.name).sort()).toEqual([
+    "data-loading",
+    'data-variant="real"',
+  ]);
+});

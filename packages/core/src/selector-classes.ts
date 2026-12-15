@@ -3,10 +3,14 @@ import parse from "css-tree/selector-parser";
 import { ident } from "css-tree/utils";
 
 /** Parses the top-level branches of a selector list. */
-export function selectorBranches(selector: string): Array<Extract<CssNode, { type: "Selector" }>> {
+export function selectorBranches(
+  selector: string,
+  positions = false,
+): Array<Extract<CssNode, { type: "Selector" }>> {
   try {
     const ast = parse(selector, {
       context: "selectorList",
+      positions,
       onParseError(error) {
         throw error;
       },

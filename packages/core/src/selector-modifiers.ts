@@ -8,7 +8,14 @@ import { selectorBranches } from "./selector-classes.ts";
 function attributeModifier(
   node: Extract<CssNode, { type: "AttributeSelector" }>,
   matcher: ModifierMatcher,
+  selector: string,
 ): ModifierHit | undefined {
+  if (matcher.convention.structure === "attribute") {
+    if (!node.loc) throw new Error("Attribute selector source positions are missing.");
+    const token = selector.slice(node.loc.start.offset, node.loc.end.offset);
+    const name = matcher.normalizeMember(token);
+    return matcher.looksLikeUsage(name) ? { name, ...matcher.analyze(name) } : undefined;
+  }
   if (node.name.name !== "class" || !node.matcher || !node.value) return undefined;
   const value =
     node.value.type === "String" ? string.decode(node.value.value) : ident.decode(node.value.name);
@@ -58,11 +65,12 @@ function classBranchModifiers(
   base: string,
   matcher: ModifierMatcher,
   allowScope: boolean,
+  selector: string,
 ): ModifierHit[] {
   const state: ClassBranchState = { hits: [], attached: false, chained: false };
   for (const node of branch.children) {
     if (node.type === "AttributeSelector" && state.attached) {
-      appendModifier(state.hits, attributeModifier(node, matcher));
+      appendModifier(state.hits, attributeModifier(node, matcher, selector));
       state.chained = false;
       continue;
     }
@@ -77,16 +85,15 @@ function classBranchModifiers(
   return state.hits;
 }
 
-/** Extracts class modifiers from selector nodes and preserves attribute convention handling. */
+/** Extracts modifier selectors from selector nodes. */
 export function selectorModifiers(
   selector: string,
   base: string,
   matcher: ModifierMatcher,
   allowScope = true,
 ): ModifierHit[] {
-  if (matcher.convention.structure === "attribute") return matcher.modifiersIn(selector, base);
-  const hits = selectorBranches(selector).flatMap((branch) =>
-    classBranchModifiers(branch, base, matcher, allowScope),
+  const hits = selectorBranches(selector, matcher.convention.structure === "attribute").flatMap(
+    (branch) => classBranchModifiers(branch, base, matcher, allowScope, selector),
   );
   return [...new Map(hits.map((hit) => [hit.name, hit])).values()];
 }

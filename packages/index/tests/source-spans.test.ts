@@ -62,6 +62,20 @@ test("indexes chained modifiers at the owning nested scope", () => {
   expect(index.location("card", memberKey("modifier", "-open"))?.span.start.line).toBe(4);
 });
 
+test("indexes attribute modifiers at real, owned attributes", () => {
+  const index = createIndex(
+    `/** @component card */\n.card {}\n` +
+      `.card[title='.card[data-variant="real"]'] {}\n` +
+      `@scope (.other) { &[data-variant="real"] {} }\n` +
+      `@scope (.card) { &[data-variant="real"] {} }`,
+    { modifierConvention: { structure: "attribute", separator: "data-" } },
+  );
+
+  expect(
+    index.location("card", memberKey("modifier", 'data-variant="real"'))?.span.start.line,
+  ).toBe(5);
+});
+
 test("root surface locations skip descendant occurrences and retain nested root spans", () => {
   const index = createIndex(`/** @component alert */
 .alert {}

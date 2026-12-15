@@ -39,7 +39,6 @@ import { parseCssDocPropertyName } from "../property-name.ts";
 import { selectorModifiers } from "../selector-modifiers.ts";
 import {
   ampStaysAtScope,
-  neutralizeAmp,
   rootCompound,
   scopeMatchesBase,
   scopePreludeBase,
@@ -494,7 +493,12 @@ function collectSelectorModifiers(
   pending: PendingMemberDocumentation,
 ): Set<string> {
   const mods = [
-    ...selectorModifiers(selector, context.baseNoDot, context.matcher),
+    ...selectorModifiers(
+      selector,
+      context.baseNoDot,
+      context.matcher,
+      context.ampBase === context.baseNoDot,
+    ),
     ...(context.globalUtility && !context.inStyleRule && !context.inScope
       ? context.matcher.standaloneModifiersIn(originalSelector)
       : []),
@@ -606,16 +610,7 @@ function collectSelector(
     collectSelectorStates(root, acc, context.matcher);
     collectSelectorPseudos(root, acc, context.matcher, pending.description);
   }
-  const bare = selector.replaceAll(new RegExp(CSSDOC_SCANNED_PSEUDO_SELECTOR, "gu"), "");
-  const matchable = context.ampBase === context.baseNoDot ? bare : neutralizeAmp(bare);
-  const classSelector = context.ampBase === context.baseNoDot ? selector : neutralizeAmp(selector);
-  const modNames = collectSelectorModifiers(
-    context.matcher.convention.structure === "attribute" ? matchable : classSelector,
-    selector,
-    acc,
-    context,
-    pending,
-  );
+  const modNames = collectSelectorModifiers(selector, selector, acc, context, pending);
   collectSelectorElements(selector, acc, context, pending.description);
   for (const state of context.matcher.statesIn(
     (root ?? "")

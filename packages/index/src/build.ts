@@ -164,14 +164,7 @@ function scanSelectorMembers(
   for (const pseudo of matcher.pseudoElementsIn(subject)) {
     set(memberKey("pseudo-element", pseudo.name));
   }
-  scanBareSelector(
-    selector,
-    selector.replaceAll(patterns.pseudo, ""),
-    base,
-    matcher,
-    set,
-    allowScope,
-  );
+  scanBareSelector(selector, base, matcher, set, allowScope);
 }
 
 /** Builds the normalized identity for a matched attribute state. */
@@ -187,15 +180,13 @@ function attributeStateName(match: RegExpMatchArray): string {
 /** Collects modifier, part, and state spans from a pseudo-stripped selector. */
 function scanBareSelector(
   selector: string,
-  bare: string,
   base: string,
   matcher: ModifierMatcher,
   set: (key: string) => void,
   allowScope: boolean,
 ): void {
   const modNames = new Set<string>();
-  const modifierSelector = matcher.convention.structure === "attribute" ? bare : selector;
-  for (const mod of selectorModifiers(modifierSelector, base, matcher, allowScope)) {
+  for (const mod of selectorModifiers(selector, base, matcher, allowScope)) {
     modNames.add(mod.name);
     set(memberKey("modifier", mod.name));
   }
