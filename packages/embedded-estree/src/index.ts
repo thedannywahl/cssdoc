@@ -13,7 +13,7 @@ import type { InterpolationUse } from "./interpolations.ts";
 import { literalBindings } from "./literal-bindings.ts";
 
 export type { EstreeProgram } from "./estree.ts";
-export type { EstreeHostOptions } from "./host-adapter.ts";
+export type { EstreeHostOptions, EstreeTemplateEvidence } from "./host-adapter.ts";
 export { findEstreeImportReferences } from "./import-references.ts";
 export type { EstreeImportReference } from "./import-references.ts";
 export { findEstreeLocalReferences } from "./local-references.ts";

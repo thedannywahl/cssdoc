@@ -46,6 +46,8 @@ scanner selects JavaScript templates only, including when host detection is othe
 it doesn't scan HTML or Markdown. The lexer remains the default when no scanner is supplied.
 Use `createBabelEmbeddedOptions(filename)` or `createOxcEmbeddedOptions(filename)` to share one
 parsed source between scanning, interpolation resolution, and `getProgram(source)` for host analysis.
+Their `analyzeTemplates` callback derives selector imports and documented exports for project linking
+without parsing the host source again.
 Node hosts can use `createNodeEmbeddedOptionsLoader()` from `@cssdoc/embedded-estree/node` to
 choose Oxc, falling back to Babel only if Oxc's native binding can't load. Install both peers.
 

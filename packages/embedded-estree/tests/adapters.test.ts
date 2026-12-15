@@ -108,3 +108,27 @@ test.each([
   expect(options.getProgram(source)).toBe(program);
   expect(options.getProgram(`${source}\nconst other = 1;`)).not.toBe(program);
 });
+
+test.each([
+  ["Babel", createBabelEmbeddedOptions],
+  ["Oxc", createOxcEmbeddedOptions],
+])("%s supplies template evidence through its shared host parse", (_name, createOptions) => {
+  const options = createOptions("fixture.ts");
+  const source = [
+    'import Button from "./button";',
+    "/** @component card */",
+    "export const Card = styled.div`${Button}:hover .card {}`;",
+  ].join("\n");
+  const projection = projectCssWithInterpolations(source, options);
+  const entries = parseCssDocsFromSource(source, { ...options, fileName: "fixture.ts" });
+  const program = options.getProgram(source);
+  const evidence = options.analyzeTemplates(source, projection, entries, options);
+
+  expect(options.getProgram(source)).toBe(program);
+  expect(evidence.imports).toMatchObject([
+    { importedName: "default", owner: { name: "card" }, context: "selector" },
+  ]);
+  expect(evidence.exports).toMatchObject([
+    { exportedName: "Card", entry: { name: "card" }, kind: "component" },
+  ]);
+});

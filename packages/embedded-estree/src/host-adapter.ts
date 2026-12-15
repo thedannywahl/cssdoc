@@ -1,8 +1,23 @@
-import type { EmbeddedOptions } from "@cssdoc/embedded";
+import type { CssDocEntry } from "@cssdoc/core";
+import type { CssProjection, EmbeddedOptions } from "@cssdoc/embedded";
 
 import type { EstreeProgram } from "./estree.ts";
 import { createEstreeInterpolationResolver } from "./index.ts";
 import { createEstreeJavaScriptScanner } from "./javascript-scanner.ts";
+import { findEstreeRecordExports } from "./record-exports.ts";
+import { findEstreeSelectorImports, type EstreeSelectorImport } from "./record-imports.ts";
+
+/** Template facts derived from one parsed host source, before module resolution. */
+export interface EstreeTemplateEvidence {
+  /** Imported selectors attributed to their records. */
+  imports: EstreeSelectorImport[];
+  /** Names and records exported by documented templates. */
+  exports: Array<{
+    exportedName: string;
+    entry: CssDocEntry;
+    kind: "component" | "composition";
+  }>;
+}
 
 /** Parser result needed for template scanning and interpolation resolution. */
 interface ParsedHost {
@@ -16,6 +31,13 @@ export interface EstreeHostOptions extends Required<
 > {
   /** Parse this exact source or reuse its last successful program. */
   getProgram: (source: string) => EstreeProgram;
+  /** Derive unresolved template facts from this source and its parsed records. */
+  analyzeTemplates: (
+    source: string,
+    projection: CssProjection,
+    entries: readonly CssDocEntry[],
+    options: EmbeddedOptions,
+  ) => EstreeTemplateEvidence;
 }
 
 /** Creates matching scanner and resolver callbacks with a one-source parser cache. */
@@ -40,6 +62,15 @@ export function createHostAdapter(parse: (source: string) => ParsedHost): Estree
   };
   return {
     getProgram: (source) => callbacks(source).program,
+    analyzeTemplates: (source, projection, entries, options) => {
+      const { program } = callbacks(source);
+      return {
+        imports: findEstreeSelectorImports(source, projection, program, entries, options),
+        exports: findEstreeRecordExports(source, projection, program, entries).map(
+          ({ exportedName, entry, template }) => ({ exportedName, entry, kind: template.kind }),
+        ),
+      };
+    },
     scanJavaScript: (source, tags) => callbacks(source).scanJavaScript(source, tags),
     resolveInterpolations: (source, projection) =>
       callbacks(source).resolveInterpolations(source, projection),
