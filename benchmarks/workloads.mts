@@ -28,6 +28,8 @@ export const BENCHMARK_WORKLOADS = {
   corpusHtml: "corpus-html",
   corpusParseMarkdown: "corpus-parse-markdown",
   scenarioProjectLoad: "scenario-project-load",
+  templateLink100: "template-link-100",
+  templateLink1000: "template-link-1000",
   cliLint300Files: "cli-lint-300-files",
   semanticTokens1000Records: "semantic-tokens-1000-records",
   inlayHints1000Properties: "inlay-hints-1000-properties",

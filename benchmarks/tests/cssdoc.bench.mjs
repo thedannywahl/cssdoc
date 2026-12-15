@@ -23,7 +23,12 @@ import {
   CssDocConfiguration,
   parseDocComment as parseLiteDocComment,
 } from "../../packages/core/dist/lite.mjs";
-import { createIndex, indexFromEntries } from "../../packages/index/dist/index.mjs";
+import {
+  createIndex,
+  indexFromEntries,
+  resolveTemplateImports,
+  withImportedSelectorContextsBySource,
+} from "../../packages/index/dist/index.mjs";
 import { lintCssDocs } from "../../packages/lint-core/dist/index.mjs";
 import { highlightDocComment } from "../../packages/providers/dist/index.mjs";
 import { CssDocLanguageService } from "../../servers/language-server/dist/index.mjs";
@@ -123,6 +128,56 @@ function lookupBatch(index, count) {
   }
   return checksum;
 }
+
+function templateLinkFixture(count) {
+  const [base] = parseCssDocs("/** @component base */ .base {}");
+  return Array.from({ length: count }, (_, index) => {
+    const sourceKey = `components/item-${index}.ts`;
+    const entry = {
+      ...base,
+      name: `item-${index}`,
+      source: { file: sourceKey, line: 1, column: 1 },
+    };
+    return {
+      sourceKey,
+      entries: [entry],
+      exports: [{ exportedName: "Item", entry, kind: "component" }],
+      imports:
+        index === 0
+          ? []
+          : [
+              {
+                owner: entry,
+                importedName: "Item",
+                specifier: `./item-${index - 1}`,
+                start: 5,
+                end: 12,
+                context: "selector",
+              },
+            ],
+    };
+  });
+}
+
+function linkTemplateFixture(sources) {
+  const resolutions = resolveTemplateImports(sources, { complete: true });
+  return withImportedSelectorContextsBySource(sources, resolutions);
+}
+
+test("template linking scales across project sources", async ({ bench }) => {
+  const small = templateLinkFixture(100);
+  const large = templateLinkFixture(1000);
+
+  expect(linkTemplateFixture(small).get("components/item-99.ts")[0].selectorContexts).toHaveLength(
+    1,
+  );
+  expect(linkTemplateFixture(large).get("components/item-999.ts")[0].selectorContexts).toHaveLength(
+    1,
+  );
+
+  await bench(workloads.templateLink100, () => linkTemplateFixture(small)).run(BENCHMARK_SAMPLING);
+  await bench(workloads.templateLink1000, () => linkTemplateFixture(large)).run(BENCHMARK_SAMPLING);
+});
 
 test("full and lite core parse equivalent plain comments", async ({ bench }) => {
   const full = parseFullDocComment(plainComment, plainConfiguration);
