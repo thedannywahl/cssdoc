@@ -54,6 +54,20 @@ test("dynamic declaration names and values are excluded from value sites", () =>
   expect(sites.usages).toEqual([]);
 });
 
+test("tracks unresolved custom-property values without reporting masked names or values", () => {
+  const css = ".card { --gap: aaaa; --bbbb: 1px; --color: red; color: cccc; }";
+  const interpolations = ["aaaa", "bbbb", "cccc"].map((value) => {
+    const start = css.indexOf(value);
+    return { start, end: start + value.length, kind: "dynamic" as const };
+  });
+  const sites = cssValueSites(css, { interpolations });
+
+  expect(sites.assignments.map(({ name }) => name)).toEqual(["--color"]);
+  expect(sites.dynamicAssignments).toMatchObject([{ name: "--gap", loc: { start: { line: 1 } } }]);
+  expect(sites.dynamicAssignments?.[0]).not.toHaveProperty("value");
+  expect(sites.usages).toEqual([]);
+});
+
 test("dynamic registration names do not create property facts or values", () => {
   const css = [
     '@property /* prelude */ --aaaa { syntax: "<length>"; initial-value: 1px; }',

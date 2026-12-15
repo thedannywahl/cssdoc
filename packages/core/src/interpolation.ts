@@ -1,4 +1,4 @@
-import type { AtRule, Node, Rule } from "postcss";
+import type { AtRule, Declaration, Node, Rule } from "postcss";
 
 import type { CssInterpolationRange } from "./model.ts";
 
@@ -37,6 +37,17 @@ export function hasDynamicInterpolation(
     return missingSourceOffsets(ranges);
   }
   return overlapsDynamicRange(start, end, ranges);
+}
+
+/** Whether the authored property name overlaps a dynamic host interpolation. */
+export function hasDynamicDeclarationName(
+  node: Declaration,
+  ranges: readonly CssInterpolationRange[] | undefined,
+): boolean {
+  if (!ranges?.length) return false;
+  const start = node.source?.start?.offset;
+  if (start === undefined) return missingSourceOffsets(ranges);
+  return overlapsDynamicRange(start, start + node.prop.length, ranges);
 }
 
 /** Whether an at-rule's name or prelude overlaps a dynamic host interpolation. */

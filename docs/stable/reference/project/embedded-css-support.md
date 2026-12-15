@@ -118,4 +118,6 @@ inside common dynamic bindings, but skips computed class names. See
 
 The default scanner doesn't evaluate JavaScript expressions, computed names, props functions, or
 imported values. Dynamic declaration values don't supply inferred custom-property references or
-validated CSS values. Interpolations without a stable class prefix don't produce a class family.
+validated CSS values. `cssValueSites` reports custom-property assignments with unresolved values in
+`dynamicAssignments`, without exposing the masked value. Interpolations without a stable class prefix
+don't produce a class family.
