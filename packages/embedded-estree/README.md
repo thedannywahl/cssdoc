@@ -18,6 +18,8 @@ value imports. It reports the authored module specifier and imported name withou
 same file. It reports template bindings, not linked documentation records.
 `findEstreeRecordOwners` associates records parsed from the same source with named host templates
 without changing the records or their visibility.
+`findEstreeRecordExports` identifies exported names for uniquely documented, unambiguous templates;
+it retains private records and omits bindings that may have changed.
 `findEstreeRecordReferences` links local interpolations only when both templates have exactly one
 record. These authoring-side links still require CSS-context analysis and visibility projection.
 `findEstreeSelectorReferences` narrows those links to complete top-level selector nodes; it doesn't
