@@ -70,6 +70,26 @@ test("resolves bindings that have ordinary reads outside CSS", () => {
   expect(modifiers(source)).toEqual(["card--big"]);
 });
 
+test("resolves lexical bindings within a function or block", () => {
+  const source = [
+    "function render() {",
+    '  const size = "big";',
+    "  /** @component card */ return css`.card {} .card--${size} {}`;",
+    "}",
+  ].join("\n");
+
+  expect(modifiers(source)).toEqual(["card--big"]);
+});
+
+test("does not resolve a binding outside its lexical scope", () => {
+  const source = [
+    '{ const size = "big"; }',
+    "/** @component card */ const styles = css`.card {} .card--${size} {}`;",
+  ].join("\n");
+
+  expect(modifiers(source)).toEqual(["card--*"]);
+});
+
 test("does not resolve a binding before its initialization", () => {
   const source = [
     "/** @component card */ const styles = css`.card {} .card--${size} {}`;",

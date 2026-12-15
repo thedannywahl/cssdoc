@@ -45,7 +45,12 @@ function resolveBindings(
     if (!isUnambiguousBinding(evidence, binding.name, binding.declaration)) continue;
     for (const use of matching) {
       const span = nodeRange(use.expression);
-      if (span && span.start >= binding.initializedAt) {
+      if (
+        span &&
+        span.start >= binding.initializedAt &&
+        span.start >= binding.scope.start &&
+        span.end <= binding.scope.end
+      ) {
         results.push({ start: use.start, end: use.end, kind: "literal", value: binding.value });
       }
     }
@@ -56,7 +61,7 @@ function resolveBindings(
 /**
  * Create a synchronous resolver from a parser-provided ESTree program.
  *
- * Resolves module-scope string bindings when no writes, ambiguous declarations, or dynamic scope
+ * Resolves lexical string bindings when no writes, ambiguous declarations, or dynamic scope
  * are present. Other bindings remain dynamic.
  *
  * @param program - A program parsed from the same host source passed to the resolver.

@@ -12,5 +12,5 @@ const resolveInterpolations = createEstreeInterpolationResolver(program);
 const entries = parseCssDocsFromSource(source, { host: "js", resolveInterpolations });
 ```
 
-The resolver recognizes module-scope string literals and interpolation-free template literals.
+The resolver recognizes lexical string literals and interpolation-free template literals.
 It leaves bindings dynamic when it finds a possible write, shadowing declaration, or dynamic scope.

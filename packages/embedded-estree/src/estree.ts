@@ -34,31 +34,46 @@ export function nodeRange(node: EstreeNode): { start: number; end: number } | un
   return undefined;
 }
 
+/** A pending parser value and its nearest node parent. */
+interface PendingNode {
+  value: unknown;
+  parent?: EstreeNode;
+}
+
 /** Queues child values without following parent links. */
-function appendChildren(value: EstreeNode, pending: unknown[]): void {
+function appendChildren(value: EstreeNode, pending: PendingNode[]): void {
   for (const [key, child] of Object.entries(value)) {
-    if (key !== "parent") pending.push(child);
+    if (key !== "parent") pending.push({ value: child, parent: value });
   }
 }
 
 /** Adds array elements without relying on an argument-count limit. */
-function appendItems(items: unknown[], pending: unknown[]): void {
-  for (const item of items) pending.push(item);
+function appendItems(
+  items: unknown[],
+  parent: EstreeNode | undefined,
+  pending: PendingNode[],
+): void {
+  for (const item of items) pending.push({ value: item, parent });
 }
 
 /** Walks parser nodes once, without following parent links or parser metadata. */
-export function walkEstree(root: unknown, visit: (node: EstreeNode) => void): void {
+export function walkEstree(
+  root: unknown,
+  visit: (node: EstreeNode, parent?: EstreeNode) => void,
+): void {
   const seen = new WeakSet<object>();
-  const pending: unknown[] = [root];
+  const pending: PendingNode[] = [{ value: root }];
   while (pending.length > 0) {
-    const value = pending.pop();
+    const item = pending.pop();
+    if (!item) break;
+    const { value, parent } = item;
     if (Array.isArray(value)) {
-      appendItems(value, pending);
+      appendItems(value, parent, pending);
       continue;
     }
     if (!isEstreeNode(value) || seen.has(value)) continue;
     seen.add(value);
-    visit(value);
+    visit(value, parent);
     appendChildren(value, pending);
   }
 }
