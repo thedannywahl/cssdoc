@@ -26,6 +26,29 @@ import { loadProjectInputs } from "../../src/project/inputs.ts";
 import { createProjectLoader, loadProject } from "../../src/project/load.ts";
 import * as utf8 from "../../src/read-utf8.ts";
 
+test("project inputs retain dynamic selector boundaries", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-interpolation-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["fixture.ts"]}');
+    writeFileSync(
+      join(root, "fixture.ts"),
+      "const style = css`/** @component button */ .button {} .button--${size} { color: ${color}; }`;",
+    );
+    const project = loadProjectInputs(CssDocConfigFile.loadFile(join(root, "cssdoc.json")));
+
+    expect(project.messages).toEqual([]);
+
+    const entry = project.workspace.sources[0].index.entries[0];
+
+    expect(entry.name).toBe("button");
+    expect(entry.modifiers).toEqual([
+      expect.objectContaining({ name: "button--*", pattern: true }),
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("project membership policy selects the same parent in model and generated pages", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-membership-"));
   try {

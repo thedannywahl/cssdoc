@@ -2,7 +2,11 @@ import { dirname, extname, relative, sep } from "node:path";
 
 import { ModifierMatcher, type CssDocEntry } from "@cssdoc/core";
 import { dialectForFilename, resolveParser, type CssParse } from "@cssdoc/dialects";
-import { detectEmbeddedHost, projectCss, projectionParser } from "@cssdoc/embedded";
+import {
+  detectEmbeddedHost,
+  projectCssWithInterpolations,
+  projectionParser,
+} from "@cssdoc/embedded";
 import {
   createIndex,
   CssDocIndex,
@@ -49,12 +53,21 @@ function providerScope(provider: ResolvedProvider, baseHref?: string): Reference
 }
 
 /** Projects embedded styles and selects the parser used for a project source. */
-function projectSourceParsing(path: string, text: string): { css: string; parse: CssParse } {
+function projectSourceParsing(
+  path: string,
+  text: string,
+): {
+  css: string;
+  parse: CssParse;
+  interpolations?: ReturnType<typeof projectCssWithInterpolations>["interpolations"];
+} {
   const host = detectEmbeddedHost(path);
   const embeddedOptions = { filename: path, host };
+  const projection = host ? projectCssWithInterpolations(text, embeddedOptions) : undefined;
   return {
-    css: host ? projectCss(text, embeddedOptions) : text,
+    css: projection?.css ?? text,
     parse: host ? projectionParser(text, embeddedOptions) : resolveParser(dialectForFilename(path)),
+    ...(projection ? { interpolations: projection.interpolations } : {}),
   };
 }
 
@@ -71,13 +84,14 @@ function indexProjectSource(
   if (!host && ![".css", ".scss", ".sass", ".less"].includes(extension)) {
     throw new TypeError(`Unsupported project source type: ${sourceKey}`);
   }
-  const { css, parse } = projectSourceParsing(path, text);
+  const { css, parse, interpolations } = projectSourceParsing(path, text);
   return {
     sourceKey,
     index: createIndex(css, {
       file: sourceKey,
       configuration,
       parse,
+      interpolations,
       deferInheritance: true,
     }),
   };
