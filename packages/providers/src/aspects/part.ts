@@ -20,12 +20,23 @@ import { matchesSelectorDefinition } from "./selector-matching.ts";
 // ── part ────────────────────────────────────────────────────────────────────────────────────────
 
 /** Reports a part with no description or authored selector coverage. */
-function undocumentedPartDiagnostic(info: RecordInfo, name: string): Diagnostic | undefined {
+function undocumentedPartDiagnostic(
+  info: RecordInfo,
+  name: string,
+  index: CssDocIndex,
+): Diagnostic | undefined {
   const selector = `${DOT_CHAR}${name}`;
   const covered = [...info.authoredParts.values()].some(
     (authored) => matchSelectorSubject(selector, [authored], "part") === "found",
   );
-  if (covered) return undefined;
+  const coveredByFamily = info.entry.parts.some(
+    (part) =>
+      part.pattern &&
+      part.name !== name &&
+      (part.description?.trim().length ?? 0) > 0 &&
+      index.matcher.matchesModifier(part.name, name),
+  );
+  if (covered || coveredByFamily) return undefined;
   return warn({
     aspect: "part",
     rule: "undocumented-surface",
@@ -145,11 +156,12 @@ function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
 function documentedPartDiagnostics(
   info: RecordInfo,
   naming: ResolvedNaming | undefined,
+  index: CssDocIndex,
 ): Diagnostic[] {
   const result: Diagnostic[] = [];
   for (const documentedPart of info.entry.parts) {
     if (!documentedPart.description?.trim()) {
-      const diagnostic = undocumentedPartDiagnostic(info, documentedPart.name);
+      const diagnostic = undocumentedPartDiagnostic(info, documentedPart.name, index);
       if (diagnostic) result.push(diagnostic);
     }
     const diagnostic = documentedPart.pattern
@@ -164,7 +176,7 @@ function documentedPartDiagnostics(
 export function partModel(index: CssDocIndex, naming?: ResolvedNaming): Diagnostic[] {
   const out: Diagnostic[] = [];
   for (const info of index.records) {
-    out.push(...documentedPartDiagnostics(info, naming), ...authoredPartDiagnostics(info));
+    out.push(...documentedPartDiagnostics(info, naming, index), ...authoredPartDiagnostics(info));
   }
   return out;
 }

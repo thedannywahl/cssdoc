@@ -618,17 +618,18 @@ test("authored part family prose describes a dynamic part class", () => {
     " * @component card",
     " * @part .card__item-* - Dynamic items.",
     " */",
-    "const style = css`.card {} .card__item-${name} {}`;",
+    "const style = css`.card {} .card__item-${name} {} .card__item-small {}`;",
   ].join("\n");
   const [card] = parseCssDocsFromSource(source, { host: "js" });
 
-  expect(card.parts).toMatchObject([
-    { name: "card__item-*", pattern: true, description: "Dynamic items." },
-  ]);
+  expect(card.parts).toContainEqual(
+    expect.objectContaining({ name: "card__item-*", pattern: true, description: "Dynamic items." }),
+  );
   expect(
     lintCssDocsFromSource(source, { host: "js" }).filter(
       ({ tag, rule }) =>
-        tag === "part" && ["invalid-surface-subject", "surface-not-found"].includes(rule),
+        tag === "part" &&
+        ["invalid-surface-subject", "surface-not-found", "undocumented-surface"].includes(rule),
     ),
   ).toEqual([]);
 });
