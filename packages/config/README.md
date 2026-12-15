@@ -11,6 +11,7 @@ resolution, and template analysis. When every JavaScript source supplies templat
 the loader links relative imported component selectors across project records. Incomplete
 source sets and unsupported imports remain unlinked; public output still applies visibility.
 Adapters can also supply same-file selector contexts without requiring other project sources.
+Set `resolveTemplateModule` on project loading options to resolve aliases to portable source keys.
 
 <!-- cssdoc-docs-link -->
 

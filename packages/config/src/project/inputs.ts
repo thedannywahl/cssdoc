@@ -22,6 +22,7 @@ import {
   type ReferenceSource,
   type TemplateModuleExport,
   type TemplateModuleImport,
+  type TemplateModuleResolver,
 } from "@cssdoc/index";
 
 import { configFileVersion } from "../config/loader.ts";
@@ -236,6 +237,7 @@ function indexProjectSources(
 function linkProjectTemplates(
   sources: readonly ProjectSource[],
   complete: boolean,
+  resolveModule?: TemplateModuleResolver,
 ): ReferenceSource[] {
   if (
     !complete ||
@@ -255,7 +257,7 @@ function linkProjectTemplates(
     imports: templates?.imports ?? [],
     exports: templates?.exports ?? [],
   }));
-  const resolutions = resolveTemplateImports(modules, { complete: true });
+  const resolutions = resolveTemplateImports(modules, { complete: true, resolveModule });
   const linkedEntries = withImportedSelectorContextsBySource(contextSources, resolutions);
   return sources.map(({ sourceKey, index }) => {
     const entries = linkedEntries.get(sourceKey);
@@ -270,6 +272,7 @@ function collectProjectInputs(
   load?: typeof indexProjectSource,
   loadProviders = resolveProviders,
   configuration = config.toConfiguration(),
+  resolveModule?: TemplateModuleResolver,
 ): ProjectInputs {
   if (config.fileNotFound || config.hasErrors) {
     return {
@@ -286,7 +289,7 @@ function collectProjectInputs(
   const messages: string[] = [];
   const sources = indexProjectSources(config, root, messages, load, configuration);
   const complete = messages.length === 0;
-  const workspace = { sources: linkProjectTemplates(sources, complete), complete };
+  const workspace = { sources: linkProjectTemplates(sources, complete, resolveModule), complete };
   const resolvedProviders = loadProviders(config);
   const providers = new Map<string, ReferenceLookupScope>();
   for (const [id, provider] of resolvedProviders.byId) {
@@ -297,11 +300,12 @@ function collectProjectInputs(
   return { workspace, providers, messages };
 }
 
-/** Load the configured sources and providers without resolving inheritance or cross-source links. */
+/** Load source/provider indexes and template contexts before inheritance and prose resolution. */
 export function loadProjectInputs(
   config: CssDocConfigFile,
   configuration: ReturnType<CssDocConfigFile["toConfiguration"]> = config.toConfiguration(),
   embedded?: ProjectEmbeddedOptions,
+  resolveModule?: TemplateModuleResolver,
 ): ProjectInputs {
   return collectProjectInputs(
     config,
@@ -309,6 +313,7 @@ export function loadProjectInputs(
       indexProjectSource(path, root, sourceConfiguration, undefined, embedded),
     resolveProviders,
     configuration,
+    resolveModule,
   );
 }
 
@@ -340,7 +345,10 @@ interface ProjectInputLoader {
 }
 
 /** Caches successfully parsed sources while rechecking discovery and file versions on each call. */
-export function createProjectInputLoader(embedded?: ProjectEmbeddedOptions): ProjectInputLoader {
+export function createProjectInputLoader(
+  embedded?: ProjectEmbeddedOptions,
+  resolveModule?: TemplateModuleResolver,
+): ProjectInputLoader {
   const loadProviders = createProviderResultLoader();
   const cache = new Map<
     string,
@@ -386,6 +394,8 @@ export function createProjectInputLoader(embedded?: ProjectEmbeddedOptions): Pro
         return copySource(source);
       },
       loadProviders,
+      config.toConfiguration(),
+      resolveModule,
     );
   load.forgetOverride = (path) => {
     live.delete(path);

@@ -11,6 +11,7 @@ import {
   type RecordInfo,
   type ReferenceLookup,
   type ReferenceSource,
+  type TemplateModuleResolver,
 } from "@cssdoc/index";
 
 import type { CssDocConfigFile } from "../CssDocConfigFile.ts";
@@ -25,6 +26,8 @@ import {
 export interface ProjectParsingOptions {
   /** Select options for a source path; results must depend only on that path and source text. */
   embedded?: ProjectEmbeddedOptions;
+  /** Resolve a host module specifier to a portable source key; defaults to relative lookup. */
+  resolveTemplateModule?: TemplateModuleResolver;
 }
 
 /** Project records, resolution outcomes, and the original source contexts for their prose. */
@@ -123,7 +126,7 @@ function copySource(source: ReferenceSource, records: RecordInfo[]): ReferenceSo
  * of extracting arrays and losing lookupFor. Check messages/completeness before using partial results.
  *
  * @param config - Governing configuration loaded through CssDocConfigFile.
- * @param options - Optional global/local modifier precedence override for this load.
+ * @param options - Optional parser, template-module resolver, and modifier precedence overrides.
  * @returns Source/provider indexes, effective configuration, loading/link diagnostics, and lookupFor.
  * @throws If discovery or safe provenance mapping fails. Other loading errors may be returned in
  * messages; output adapters reject such incomplete projects.
@@ -145,7 +148,7 @@ export function loadProject(
   }
   return resolveProject(
     config,
-    loadProjectInputs(config, configuration, options.embedded),
+    loadProjectInputs(config, configuration, options.embedded, options.resolveTemplateModule),
     configuration,
   );
 }
@@ -161,7 +164,7 @@ export function loadProject(
  * @returns A loader whose bounded cache is private to the caller.
  */
 export function createProjectLoader(options: ProjectParsingOptions = {}): ProjectLoader {
-  const loadInputs = createProjectInputLoader(options.embedded);
+  const loadInputs = createProjectInputLoader(options.embedded, options.resolveTemplateModule);
   const load: ProjectLoader = (config, overrides) =>
     resolveProject(config, loadInputs(config, overrides));
   load.forgetOverride = loadInputs.forgetOverride;

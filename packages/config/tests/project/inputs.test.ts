@@ -249,6 +249,43 @@ test("project loaders report host selector analysis that changes record identiti
   }
 });
 
+test("project loaders accept a host resolver for template module aliases", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-module-alias-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+    writeFileSync(
+      join(root, "button.ts"),
+      "/** @component button */ export const Button = styled.button`.button {}`;",
+    );
+    writeFileSync(
+      join(root, "card.ts"),
+      'import { Button } from "@ui/button"; /** @component card */ const Card = styled.div`${Button} .card {}`;',
+    );
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const options = {
+      embedded: createOxcEmbeddedOptions,
+      resolveTemplateModule: (_source: string, specifier: string) =>
+        specifier === "@ui/button" ? "button.ts" : undefined,
+    };
+    const projects = [
+      loadProject(config, options),
+      createProjectLoader(options)(config),
+      loadProject(config, { embedded: createOxcEmbeddedOptions }),
+    ];
+    const contexts = projects.map(
+      (project) =>
+        project.workspace.sources.find(({ sourceKey }) => sourceKey === "card.ts")?.index.entries[0]
+          .selectorContexts,
+    );
+
+    expect(contexts[0]).toMatchObject([{ target: { name: "button", sourceKey: "button.ts" } }]);
+    expect(contexts[1]).toEqual(contexts[0]);
+    expect(contexts[2]).toBeUndefined();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("project membership policy selects the same parent in model and generated pages", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-membership-"));
   try {
