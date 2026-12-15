@@ -42,7 +42,10 @@ interpolations, so diagnostics and source spans point back to the host file. For
 specify one. `resolveParser` and `dialectForFilename` from `@cssdoc/dialects` provide parsers for
 SCSS and Less; dialect-specific constructs such as mixins and variables don't become model facts.
 Standalone JavaScript interpolations in statement positions are blanked so they don't join the
-following CSS rule. Other interpolations remain masked; cssdoc doesn't resolve their values.
+following CSS rule. A dynamic modifier or part class with a stable static prefix becomes a wildcard
+family: `.card--size-${size}` becomes `card--size-*`, and `.card__item-${name}` becomes
+`card__item-*`. Document those families with `@modifier card--size-*` and `@part .card__item-*`.
+Other interpolations remain masked; cssdoc doesn't resolve their values.
 When a host contains CSS, SCSS, and Less regions together, cssdoc parses each region with its
 declared dialect while preserving source locations.
 
@@ -108,3 +111,9 @@ use cssdoc's embedded parser or the language server.
 The language server checks static class names in HTML, JSX, Vue, and Svelte. It can read strings
 inside common dynamic bindings, but skips computed class names. See
 [class usage checks](/reference/project/lint#class-usage) for linter support.
+
+## Limitations
+
+The default scanner doesn't evaluate JavaScript expressions, computed names, props functions, or
+imported values. Dynamic declaration values don't supply inferred custom-property references or
+validated CSS values. Interpolations without a stable class prefix don't produce a class family.
