@@ -1,5 +1,6 @@
 import type { CssDocEntry } from "@cssdoc/core";
-import type { CssProjection } from "@cssdoc/embedded";
+import { standaloneSelectorInterpolations } from "@cssdoc/core/selectors";
+import { projectionParser, type CssProjection, type EmbeddedOptions } from "@cssdoc/embedded";
 
 import type { EstreeProgram } from "./estree.ts";
 import { findEstreeLocalReferences } from "./local-references.ts";
@@ -77,6 +78,7 @@ export function findEstreeRecordReferences(
     if (!owner || grouped.get(owner.template.start)?.length !== 1 || targets?.length !== 1) {
       return [];
     }
+
     return [
       {
         start: reference.start,
@@ -87,4 +89,29 @@ export function findEstreeRecordReferences(
       },
     ];
   });
+}
+
+/**
+ * Select local record references that occupy standalone CSS selector nodes.
+ *
+ * This remains authoring data and must be visibility-projected before public output.
+ *
+ * @param source - The complete host source used to parse the records.
+ * @param projection - The scanner projection of that source.
+ * @param program - A parser-provided ESTree program for that source.
+ * @param entries - Records parsed from that source.
+ * @param options - Embedded host and dialect options used for the projection.
+ * @returns Record references in standalone selector positions.
+ */
+export function findEstreeSelectorReferences(
+  source: string,
+  projection: CssProjection,
+  program: EstreeProgram,
+  entries: readonly CssDocEntry[],
+  options: EmbeddedOptions = {},
+): EstreeRecordReference[] {
+  const references = findEstreeRecordReferences(source, projection, program, entries);
+  if (references.length === 0) return [];
+  const root = projectionParser(source, options)(projection.css);
+  return standaloneSelectorInterpolations(root, references);
 }

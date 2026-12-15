@@ -3,7 +3,7 @@ import { parseCssDocsFromSource, projectCssWithInterpolations } from "@cssdoc/em
 import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
-import { findEstreeRecordReferences } from "../src/index.ts";
+import { findEstreeRecordReferences, findEstreeSelectorReferences } from "../src/index.ts";
 
 test("connects unique records through direct same-file template uses", () => {
   const source = [
@@ -66,4 +66,30 @@ test("does not choose between multiple records or infer missing target records",
   const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
 
   expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
+});
+
+test("selects only complete selector nodes from linked interpolations", () => {
+  const source = [
+    "/** @component button */",
+    "const Button = styled.button`.button {}`;",
+    "/** @component card */",
+    "const Card = styled.div`",
+    "  ${Button}:hover .card { color: ${Button}; }",
+    "  .card-${Button} {}",
+    "  prefix${Button} {}",
+    "  [data-name='${Button}'] {}",
+    "  :not(${Button}) {}",
+    "`;",
+  ].join("\n");
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+  const entries = parseCssDocsFromSource(source, { host: "js" });
+  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+
+  const references = findEstreeSelectorReferences(source, projection, program, entries, {
+    host: "js",
+  });
+
+  expect(references).toHaveLength(1);
+  expect(references[0].start).toBe(source.indexOf("${Button}"));
+  expect(references[0].target.name).toBe("button");
 });

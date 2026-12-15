@@ -22,3 +22,4 @@ export {
   type QueryKey,
   type SupportsKey,
 } from "./query-normalization.ts";
+export { standaloneSelectorInterpolations } from "./interpolation-selector-context.ts";
