@@ -18,6 +18,8 @@ value imports. It reports the authored module specifier and imported name withou
 same file. It reports template bindings, not linked documentation records.
 `findEstreeRecordOwners` associates records parsed from the same source with named host templates
 without changing the records or their visibility.
+`findEstreeRecordReferences` links local interpolations only when both templates have exactly one
+record. These authoring-side links still require CSS-context analysis and visibility projection.
 
 For callers that don't already have an AST, the optional `@cssdoc/embedded-estree/babel` and
 `@cssdoc/embedded-estree/oxc` subpaths parse the host source when the resolver runs. Install the

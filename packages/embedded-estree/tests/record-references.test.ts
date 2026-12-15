@@ -1,0 +1,69 @@
+import { parse } from "@babel/parser";
+import { parseCssDocsFromSource, projectCssWithInterpolations } from "@cssdoc/embedded";
+import { parseSync } from "oxc-parser";
+import { expect, test } from "vite-plus/test";
+
+import { findEstreeRecordReferences } from "../src/index.ts";
+
+test("connects unique records through direct same-file template uses", () => {
+  const source = [
+    'const label = "😀";',
+    "/** @component button */",
+    "const Button = styled.button`.button {}`;",
+    "/** @component shared */",
+    "const shared = css`.shared {}`;",
+    "/** @component card */",
+    "const Card = styled.div`${shared}; ${Button}:hover .card {}`;",
+  ].join("\r\n");
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+  const entries = parseCssDocsFromSource(source, { host: "js" });
+  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
+  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
+
+  expect(oxc.errors).toEqual([]);
+
+  for (const program of [oxc.program, babel]) {
+    const references = findEstreeRecordReferences(source, projection, program, entries);
+
+    expect(
+      references.map((reference) => [
+        source.slice(reference.start, reference.end),
+        reference.owner.name,
+        reference.target.name,
+        reference.kind,
+      ]),
+    ).toEqual([
+      ["${shared}", "card", "shared", "composition"],
+      ["${Button}", "card", "button", "component"],
+    ]);
+  }
+});
+
+test("does not choose an owner when the containing template has multiple records", () => {
+  const source = [
+    "/** @component button */",
+    "const Button = styled.button`.button {}`;",
+    "/** @component card */",
+    "const Card = styled.div`/** @component icon */ .icon {} ${Button}:hover .card {}`;",
+  ].join("\n");
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+  const entries = parseCssDocsFromSource(source, { host: "js" });
+  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+
+  expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
+});
+
+test("does not choose between multiple records or infer missing target records", () => {
+  const source = [
+    "/** @component button */",
+    "const Button = styled.button`/** @component icon */ .icon {}`;",
+    "const undocumented = css`.undocumented {}`;",
+    "/** @component card */",
+    "const Card = styled.div`${Button} ${undocumented} .card {}`;",
+  ].join("\n");
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+  const entries = parseCssDocsFromSource(source, { host: "js" });
+  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+
+  expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
+});
