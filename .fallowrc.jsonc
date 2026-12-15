@@ -432,6 +432,7 @@
         "patterns": [
           "packages/config/src/project/inputs.ts",
           "packages/config/src/project/load.ts",
+          "packages/config/src/project/template-linking.ts",
         ],
         "publicFiles": [
           "packages/config/src/project/inputs.ts",
@@ -834,6 +835,7 @@
           "providers",
           "dialects",
           "embedded",
+          "embedded-estree",
           "lint-core",
           "facade",
           "cli",

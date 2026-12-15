@@ -14,7 +14,11 @@ import {
   renderIndex as renderMarkdownIndex,
 } from "../../emitters/markdown/dist/index.mjs";
 import { lintFiles } from "../../packages/cli/dist/index.mjs";
-import { CssDocConfigFile, loadProject } from "../../packages/config/dist/index.mjs";
+import {
+  createProjectLoader,
+  CssDocConfigFile,
+  loadProject,
+} from "../../packages/config/dist/index.mjs";
 import {
   parseDocComment as parseFullDocComment,
   parseCssDocs,
@@ -23,6 +27,7 @@ import {
   CssDocConfiguration,
   parseDocComment as parseLiteDocComment,
 } from "../../packages/core/dist/lite.mjs";
+import { createOxcEmbeddedOptions } from "../../packages/embedded-estree/dist/oxc.mjs";
 import {
   createIndex,
   indexFromEntries,
@@ -164,6 +169,10 @@ function linkTemplateFixture(sources) {
   return withImportedSelectorContextsBySource(sources, resolutions);
 }
 
+function makeLinkedTemplateSource(index) {
+  return `import { Item } from "./item-0"; /** @component item-${index} */ const Local = styled.div\`\${Item} .item-${index} {}\`;`;
+}
+
 test("template linking scales across project sources", async ({ bench }) => {
   const small = templateLinkFixture(100);
   const large = templateLinkFixture(1000);
@@ -177,6 +186,57 @@ test("template linking scales across project sources", async ({ bench }) => {
 
   await bench(workloads.templateLink100, () => linkTemplateFixture(small)).run(BENCHMARK_SAMPLING);
   await bench(workloads.templateLink1000, () => linkTemplateFixture(large)).run(BENCHMARK_SAMPLING);
+});
+
+test("live template edits reuse unaffected links", async ({ bench }) => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-bench-template-edit-"));
+  try {
+    writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+    writeFileSync(
+      join(dir, "item-0.ts"),
+      "/** @component item-0 */ export const Item = styled.div`.item-0 {}`;",
+    );
+    for (let index = 1; index < 100; index++) {
+      writeFileSync(join(dir, `item-${index}.ts`), makeLinkedTemplateSource(index));
+    }
+    const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    const cached = createProjectLoader({ embedded: createOxcEmbeddedOptions });
+    const uncached = createProjectLoader({
+      embedded: createOxcEmbeddedOptions,
+      resolveTemplateModule: () => undefined,
+    });
+    const file = join(dir, "item-99.ts");
+    const changes = [makeLinkedTemplateSource(99), `${makeLinkedTemplateSource(99)}\n// edited`];
+    const makeEdit = (load) => {
+      let version = 0;
+      return () => {
+        version = 1 - version;
+        return load(config, new Map([[file, changes[version]]]));
+      };
+    };
+    const editCached = makeEdit(cached);
+    const editUncached = makeEdit(uncached);
+
+    for (const edit of [editCached, editUncached]) {
+      const project = edit();
+
+      expect(project.messages).toEqual([]);
+      expect(
+        project.workspace.sources.filter(
+          (source) => source.index.entries[0]?.selectorContexts?.[0]?.target.name === "item-0",
+        ),
+      ).toHaveLength(99);
+    }
+    for (let iteration = 0; iteration < 10; iteration++) {
+      editCached();
+      editUncached();
+    }
+
+    await bench(workloads.templateEditCached100, editCached).run(BENCHMARK_SAMPLING);
+    await bench(workloads.templateEditUncached100, editUncached).run(BENCHMARK_SAMPLING);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("full and lite core parse equivalent plain comments", async ({ bench }) => {

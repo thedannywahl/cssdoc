@@ -30,6 +30,8 @@ export const BENCHMARK_WORKLOADS = {
   scenarioProjectLoad: "scenario-project-load",
   templateLink100: "template-link-100",
   templateLink1000: "template-link-1000",
+  templateEditCached100: "template-edit-cached-100",
+  templateEditUncached100: "template-edit-uncached-100",
   cliLint300Files: "cli-lint-300-files",
   semanticTokens1000Records: "semantic-tokens-1000-records",
   inlayHints1000Properties: "inlay-hints-1000-properties",

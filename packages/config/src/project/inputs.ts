@@ -15,8 +15,6 @@ import {
   createIndex,
   CssDocIndex,
   indexFromEntries,
-  resolveTemplateImports,
-  withImportedSelectorContextsBySource,
   type ReferenceLookup,
   type ReferenceLookupScope,
   type ReferenceSource,
@@ -34,6 +32,13 @@ import {
 } from "../providers.ts";
 import { readUtf8File } from "../read-utf8.ts";
 import { discoverProjectSources } from "./sources.ts";
+import {
+  PROJECT_SOURCE_CACHE_LIMIT,
+  createProjectTemplateLinker,
+  replaceSourceEntries,
+  type ProjectSource,
+  type ProjectTemplateLinker,
+} from "./template-linking.ts";
 
 /** Source indexes and errors collected before project-wide reference resolution. */
 export interface ProjectInputs extends ReferenceLookup {
@@ -63,16 +68,6 @@ export type ProjectEmbeddedOptions = (path: string) => Pick<
     options: EmbeddedOptions,
   ) => CssDocEntry[];
 };
-
-/** Source index and non-public host evidence, retained together in the parse cache. */
-interface ProjectSource extends ReferenceSource {
-  sourceKey: string;
-  templateEvidenceAvailable: boolean;
-  templates?: {
-    imports: readonly TemplateModuleImport[];
-    exports: readonly TemplateModuleExport[];
-  };
-}
 
 /** Groups provider records by their original source key without guessing missing provenance. */
 function providerScope(provider: ResolvedProvider, baseHref?: string): ReferenceLookupScope {
@@ -186,33 +181,6 @@ function withLocalContexts(
   return replaceSourceEntries(index, entries);
 }
 
-/** Rebuilds an index after verifying that host analysis preserved record identity and order. */
-function replaceSourceEntries(index: CssDocIndex, entries: readonly CssDocEntry[]): CssDocIndex {
-  if (
-    entries.length !== index.records.length ||
-    entries.some((entry, position) => {
-      const original = index.records[position].entry;
-      return (
-        entry.name !== original.name ||
-        entry.kind !== original.kind ||
-        entry.source?.file !== original.source?.file ||
-        entry.source?.line !== original.source?.line ||
-        entry.source?.column !== original.source?.column
-      );
-    })
-  ) {
-    throw new TypeError("Host selector analysis must preserve record identities and order.");
-  }
-  return new CssDocIndex(
-    index.records.map((record, position) => ({ ...record, entry: entries[position] })),
-    index.file,
-    index.matcher,
-    index.customPropertyValues,
-    index.globalPrecedence,
-    [...index.releaseStages],
-  );
-}
-
 /** Indexes each discovered source, retaining successful files when others fail. */
 function indexProjectSources(
   config: CssDocConfigFile,
@@ -233,46 +201,13 @@ function indexProjectSources(
   return sources;
 }
 
-/** Resolves template selectors across successfully analyzed sources before inheritance. */
-function linkProjectTemplates(
-  sources: readonly ProjectSource[],
-  complete: boolean,
-  resolveModule?: TemplateModuleResolver,
-): ReferenceSource[] {
-  if (
-    !complete ||
-    sources.some(
-      (source) => !source.templateEvidenceAvailable || !isPortableSourceKey(source.sourceKey),
-    ) ||
-    sources.every((source) => !source.templates?.imports.length)
-  ) {
-    return sources.map(({ sourceKey, index }) => ({ sourceKey, index }));
-  }
-  const contextSources = sources.map(({ sourceKey, index }) => ({
-    sourceKey,
-    entries: index.entries,
-  }));
-  const modules = sources.map(({ sourceKey, templates }) => ({
-    sourceKey,
-    imports: templates?.imports ?? [],
-    exports: templates?.exports ?? [],
-  }));
-  const resolutions = resolveTemplateImports(modules, { complete: true, resolveModule });
-  const linkedEntries = withImportedSelectorContextsBySource(contextSources, resolutions);
-  return sources.map(({ sourceKey, index }) => {
-    const entries = linkedEntries.get(sourceKey);
-    if (!entries) throw new Error(`Missing linked template source "${sourceKey}".`);
-    return { sourceKey, index: replaceSourceEntries(index, entries) };
-  });
-}
-
 /** Loads sources and providers using the supplied source parser. */
 function collectProjectInputs(
   config: CssDocConfigFile,
   load?: typeof indexProjectSource,
   loadProviders = resolveProviders,
   configuration = config.toConfiguration(),
-  resolveModule?: TemplateModuleResolver,
+  linkTemplates: ProjectTemplateLinker = createProjectTemplateLinker(),
 ): ProjectInputs {
   if (config.fileNotFound || config.hasErrors) {
     return {
@@ -289,7 +224,7 @@ function collectProjectInputs(
   const messages: string[] = [];
   const sources = indexProjectSources(config, root, messages, load, configuration);
   const complete = messages.length === 0;
-  const workspace = { sources: linkProjectTemplates(sources, complete, resolveModule), complete };
+  const workspace = { sources: linkTemplates(sources, complete), complete };
   const resolvedProviders = loadProviders(config);
   const providers = new Map<string, ReferenceLookupScope>();
   for (const [id, provider] of resolvedProviders.byId) {
@@ -313,22 +248,17 @@ export function loadProjectInputs(
       indexProjectSource(path, root, sourceConfiguration, undefined, embedded),
     resolveProviders,
     configuration,
-    resolveModule,
+    createProjectTemplateLinker(resolveModule),
   );
 }
 
 /** Copies cached source facts so project consumers can't mutate the cache. */
-function copySource(source: ProjectSource): ProjectSource {
+function copySource(source: ReferenceSource): ReferenceSource {
   const { index } = source;
-  const { records, templates } = structuredClone({
-    records: [...index.records],
-    templates: source.templates,
-  });
   return {
     ...source,
-    ...(templates ? { templates } : {}),
     index: new CssDocIndex(
-      records,
+      structuredClone([...index.records]),
       index.file,
       new ModifierMatcher(structuredClone(index.matcher.convention)),
       new Map(index.customPropertyValues),
@@ -344,12 +274,19 @@ interface ProjectInputLoader {
   forgetOverride: (path: string) => void;
 }
 
+/** Refreshes an entry's least-recently-used position. */
+function refreshCachedSource<T>(cache: Map<string, T>, path: string, value: T): void {
+  cache.delete(path);
+  cache.set(path, value);
+}
+
 /** Caches successfully parsed sources while rechecking discovery and file versions on each call. */
 export function createProjectInputLoader(
   embedded?: ProjectEmbeddedOptions,
   resolveModule?: TemplateModuleResolver,
 ): ProjectInputLoader {
   const loadProviders = createProviderResultLoader();
+  const linkTemplates = createProjectTemplateLinker(resolveModule);
   const cache = new Map<
     string,
     { config: CssDocConfigFile; version: string; source: ProjectSource }
@@ -364,17 +301,17 @@ export function createProjectInputLoader(
   ): ProjectSource => {
     const cached = live.get(path);
     if (cached?.config === config && cached.text === text) {
-      live.delete(path);
-      live.set(path, cached);
-      return copySource(cached.source);
+      refreshCachedSource(live, path, cached);
+      return cached.source;
     }
     const source = indexProjectSource(path, root, configuration, text, embedded);
     live.set(path, { config, text, source });
-    if (live.size > 256) live.delete(live.keys().next().value!);
-    return copySource(source);
+    if (live.size > PROJECT_SOURCE_CACHE_LIMIT) live.delete(live.keys().next().value!);
+    return source;
   };
-  const load: ProjectInputLoader = (config, overrides) =>
-    collectProjectInputs(
+  const load: ProjectInputLoader = (config, overrides) => {
+    if (config.fileNotFound || config.hasErrors) linkTemplates.clear();
+    return collectProjectInputs(
       config,
       (path, root, configuration) => {
         const override = overrides?.get(path);
@@ -384,21 +321,22 @@ export function createProjectInputLoader(
         const version = configFileVersion(path);
         const cached = cache.get(path);
         if (cached?.config === config && cached.version === version) {
-          cache.delete(path);
-          cache.set(path, cached);
-          return copySource(cached.source);
+          refreshCachedSource(cache, path, cached);
+          return cached.source;
         }
         const source = indexProjectSource(path, root, configuration, undefined, embedded);
         cache.set(path, { config, version, source });
-        if (cache.size > 256) cache.delete(cache.keys().next().value!);
-        return copySource(source);
+        if (cache.size > PROJECT_SOURCE_CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+        return source;
       },
       loadProviders,
       config.toConfiguration(),
-      resolveModule,
+      (sources, complete) => linkTemplates(sources, complete).map((source) => copySource(source)),
     );
+  };
   load.forgetOverride = (path) => {
     live.delete(path);
+    linkTemplates.clear();
   };
   return load;
 }

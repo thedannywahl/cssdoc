@@ -1,0 +1,126 @@
+import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import * as indexApi from "@cssdoc/index";
+import { expect, test, vi } from "vite-plus/test";
+
+import { createOxcEmbeddedOptions } from "../../../embedded-estree/src/oxc.ts";
+import { CssDocConfigFile } from "../../src/CssDocConfigFile.ts";
+import { createProjectLoader } from "../../src/project/load.ts";
+
+test("relinks changed templates and their importers without relinking unrelated sources", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-template-link-cache-"));
+  const resolve = vi.spyOn(indexApi, "resolveTemplateImports");
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["*.{js,ts}"]}');
+    writeFileSync(
+      join(root, "button.ts"),
+      "/** @component button */ export const Button = styled.div`.button {}`;",
+    );
+    writeFileSync(
+      join(root, "other.ts"),
+      "/** @component other */ export const Other = styled.div`.other {}`;",
+    );
+    writeFileSync(
+      join(root, "card.ts"),
+      'import { Button } from "./button"; /** @component card */ const Card = styled.div`${Button} .card {}`;',
+    );
+    writeFileSync(
+      join(root, "panel.ts"),
+      'import { Other } from "./other"; /** @component panel */ const Panel = styled.div`${Other} .panel {}`;',
+    );
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const load = createProjectLoader({ embedded: createOxcEmbeddedOptions });
+    const context = (project: ReturnType<typeof load>, key: string) =>
+      project.workspace.sources.find(({ sourceKey }) => sourceKey === key)?.index.entries[0]
+        .selectorContexts;
+    const first = load(config);
+
+    expect(context(first, "card.ts")).toMatchObject([{ target: { name: "button" } }]);
+    expect(context(first, "panel.ts")).toMatchObject([{ target: { name: "other" } }]);
+    expect(resolve).toHaveBeenCalledOnce();
+
+    context(first, "card.ts")![0].target.name = "mutated";
+
+    expect(context(load(config), "card.ts")?.[0].target.name).toBe("button");
+    expect(resolve).toHaveBeenCalledOnce();
+
+    const edited = load(
+      config,
+      new Map([
+        [
+          join(root, "other.ts"),
+          "/** @component updated */ export const Other = styled.div`.updated {}`;",
+        ],
+      ]),
+    );
+
+    expect(context(edited, "panel.ts")).toMatchObject([{ target: { name: "updated" } }]);
+    expect(context(edited, "card.ts")).toMatchObject([{ target: { name: "button" } }]);
+    expect(resolve).toHaveBeenCalledTimes(2);
+    expect(
+      resolve.mock.calls[1][0]
+        .filter((module) => module.imports.length)
+        .map((module) => module.sourceKey),
+    ).toEqual(["panel.ts"]);
+
+    const undocumented = load(
+      config,
+      new Map([[join(root, "other.ts"), "export const Other = styled.div`.other {}`;"]]),
+    );
+
+    expect(context(undocumented, "panel.ts")).toBeUndefined();
+    expect(context(load(config), "panel.ts")).toMatchObject([{ target: { name: "other" } }]);
+
+    writeFileSync(
+      join(root, "button.js"),
+      "/** @component alternate */ export const Button = styled.div`.alternate {}`;",
+    );
+
+    expect(context(load(config), "card.ts")).toBeUndefined();
+
+    unlinkSync(join(root, "button.js"));
+
+    expect(context(load(config), "card.ts")).toMatchObject([{ target: { name: "button" } }]);
+  } finally {
+    resolve.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("custom template module resolvers are rerun even when sources don't change", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-template-link-resolver-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+    writeFileSync(
+      join(root, "button.ts"),
+      "/** @component button */ export const Button = styled.div`.button {}`;",
+    );
+    writeFileSync(
+      join(root, "card.ts"),
+      'import { Button } from "@ui/button"; /** @component card */ const Card = styled.div`${Button} .card {}`;',
+    );
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    let target: string | undefined = "button.ts";
+    const load = createProjectLoader({
+      embedded: createOxcEmbeddedOptions,
+      resolveTemplateModule: () => target,
+    });
+    const context = () =>
+      load(config).workspace.sources.find(({ sourceKey }) => sourceKey === "card.ts")?.index
+        .entries[0].selectorContexts;
+
+    expect(context()).toHaveLength(1);
+
+    target = undefined;
+
+    expect(context()).toBeUndefined();
+
+    target = "button.ts";
+
+    expect(context()).toHaveLength(1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

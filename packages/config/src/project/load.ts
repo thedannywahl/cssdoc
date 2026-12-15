@@ -156,9 +156,11 @@ export function loadProject(
 /**
  * Create a project loader that reuses unchanged source parses.
  *
- * Discovery, provider resolution, and cross-source resolution are rerun for each call. Optional
- * source overrides use absolute paths and apply only to discovered sources. Call `forgetOverride`
- * when a live source closes to release its cached text and index.
+ * Discovery, provider resolution, inheritance, and prose resolution are rerun for each call.
+ * Default template links are cached for projects of up to 256 sources; custom module resolvers
+ * run again on every call. Optional source overrides use absolute paths and apply only to
+ * discovered sources. Call `forgetOverride` when a live source closes to release its cached text
+ * and index.
  * Callers should reload the config after its file or any inherited layer changes.
  *
  * @returns A loader whose bounded cache is private to the caller.
