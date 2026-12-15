@@ -78,8 +78,7 @@ Prop ::
 
 // A `*` wildcard marks a modifier/part *family*, standing in for the varying segment — e.g. `-icon-*`.
 // Reached through `Value` (suffix/chained names) and `PartName`; the `class`-attribute operator forms
-// (`[class*="-icon-"]`, `[class$=…]`, `[class~=…]`) denote the same families. `surface-not-found` treats a
-// family as satisfied by a literal instance (`.-icon-foo`) or such a `class` selector.
+// (`[class*="-icon-"]`, `[class$=…]`, `[class~=…]`) and dynamic class prefixes can denote families.
 WildcardSegment ::
     `*`
 
@@ -104,6 +103,11 @@ SuffixModifierName ::
 ChainedModifierName ::
     `-` Prop
     `-` Prop `-` Value
+
+// A bare chained class (OOCSS), including a trailing wildcard family.
+BareModifierName ::
+    Identifier
+    WildcardValue
 
 AttributeName ::
     Identifier
@@ -146,6 +150,7 @@ AttributeModifier ::
 ModifierName ::
     SuffixModifierName
     ChainedModifierName
+    BareModifierName
     AttributeModifier
 
 // Two non-modifier roles a convention may name. An element is joined into the base class with `__`,
@@ -163,10 +168,11 @@ PartName ::
     `.` Identifier
     `.` Identifier WildcardSegment
 
-// Part and wrapper subjects are CSS selectors. Commas and whitespace inside CSS functions,
-// attributes, strings, and comments are part of the subject, not tag-list separators.
+// Part subjects are CSS selectors or a single class family such as `.card__item-*`.
+// Commas and whitespace inside CSS functions, attributes, strings, and comments are part
+// of the subject, not tag-list separators.
 PartSelector ::
-    > a CSS selector subject
+    > a CSS selector subject or one class name with a trailing wildcard
 
 // A non-class part selector: an attribute selector, an ID, or a shadow-DOM pseudo (:host).
 // `:host-context(…)` (host in a specific ancestor context) is also accepted — the bracket-aware
@@ -221,8 +227,9 @@ CustomTagContent ::
     > tag-specific content, interpreted per the tag's configured syntax kind
 
 // The selector-token scanner keeps bracketed attributes together, including quoted whitespace.
+// BEM families use the full class name (for example `card--size-*`), not a base-relative `--*`.
 ModifierSelector ::
-    > a nonempty selector token with bracketed attributes, or a bare modifier name
+    > a nonempty selector token with bracketed attributes, or a bare modifier name or family
 
 MemberName ::
     > one or more ASCII letters, digits, underscores, or hyphens

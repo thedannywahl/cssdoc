@@ -681,6 +681,35 @@ test("authored modifier families describe interpolated members", () => {
   ).toEqual([]);
 });
 
+test.each([
+  { convention: "bem", family: "card--size-*", selector: ".card--size-${value}" },
+  { convention: "rscss", family: "-size-*", selector: ".card.-size-${value}" },
+  { convention: "bare", family: "size-*", selector: ".card.size-${value}" },
+] as const)(
+  "authored wildcard modifiers work with the $convention convention",
+  ({ convention, family, selector }) => {
+    const source = [
+      "/**",
+      " * @component card",
+      ` * @modifier ${family} {@interaction} - Size variants.`,
+      " */",
+      `const style = css\`.card {} ${selector} {}\`;`,
+    ].join("\n");
+    const options = { host: "js" as const, modifierConvention: convention };
+    const [card] = parseCssDocsFromSource(source, options);
+
+    expect(card.modifiers).toMatchObject([
+      { name: family, pattern: true, description: "Size variants.", interaction: true },
+    ]);
+    expect(
+      lintCssDocsFromSource(source, options).filter(
+        ({ tag, rule }) =>
+          tag === "modifier" && ["invalid-surface-subject", "surface-not-found"].includes(rule),
+      ),
+    ).toEqual([]);
+  },
+);
+
 test("interpolations inside CSS functions and strings stay masked as values", () => {
   const source = 'const style = css`.card { color: fn(; ${value}); content: ";${text}"; }`;';
   const projection = projectCss(source, { host: "js" });

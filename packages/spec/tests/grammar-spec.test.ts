@@ -194,6 +194,8 @@ test("the grammar describes scoped surface metadata and block effects", async ()
   }
 
   expect(body("PartTag")).toContain("PartSelector WhiteSpace AsMetadata");
+  expect(body("ModifierName")).toContain("BareModifierName");
+  expect(body("PartSelector")).toContain("trailing wildcard");
   expect(body("WrapperTag")).toContain("PartSelector WhiteSpace AsMetadata");
   expect(body("ElementTag")).toContain("ElementBody WhiteSpace ProfileMetadata");
   expect(body("AffectsTag")).toContain("EffectSource WhiteSpace? `->` WhiteSpace? EffectTargets");
