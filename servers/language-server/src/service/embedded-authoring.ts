@@ -3,6 +3,7 @@ import { dialectForFilename, type CssDialect, type CssParse } from "@cssdoc/dial
 import {
   detectEmbeddedHost,
   projectCssWithInterpolations,
+  projectionRecordEnds,
   projectionParser,
   recoverCssDocsFromSource,
   type EmbeddedRecoveryResult,
@@ -76,7 +77,14 @@ export function embeddedAuthoring(
   text: string,
   path?: string,
   languageId?: string,
-): { text: string; parse: CssParse; interpolations: readonly CssInterpolationRange[] } | undefined {
+):
+  | {
+      text: string;
+      parse: CssParse;
+      interpolations: readonly CssInterpolationRange[];
+      recordEndOffsets: readonly number[];
+    }
+  | undefined {
   const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
   if (!host) return undefined;
   const projection = projectCssWithInterpolations(text, { host });
@@ -84,5 +92,6 @@ export function embeddedAuthoring(
     text: projection.css,
     parse: embeddedAuthoringParser(text, host, projection.css),
     interpolations: projection.interpolations,
+    recordEndOffsets: projectionRecordEnds(projection),
   };
 }

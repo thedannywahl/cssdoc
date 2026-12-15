@@ -1,13 +1,62 @@
 import { expect, test } from "vite-plus/test";
 
-import { cssValueSites } from "../../index/src/index.ts";
+import { createIndex, cssValueSites } from "../../index/src/index.ts";
 import {
   lintCssDocsFromSource,
   parseCssDocsFromSource,
   projectCssWithInterpolations,
+  projectionRecordEnds,
   recoverCssDocsFromSource,
   resolveModelInput,
 } from "../src/index.ts";
+
+test("records and indexed member spans stop at their embedded region", () => {
+  const source = [
+    "const first = css`/** @component card",
+    " * @modifier .card--foreign - Not in this template.",
+    " */ .card {} .card--local {}`;",
+    "const second = css`.card--foreign { color: var(--foreign); }`;",
+  ].join("\n");
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+  const entries = parseCssDocsFromSource(source, { host: "js" });
+  const index = createIndex(projection.css, {
+    interpolations: projection.interpolations,
+    recordEndOffsets: projectionRecordEnds(projection),
+  });
+
+  expect(entries[0].modifiers.map(({ name }) => name)).toEqual(["card--local"]);
+  expect(entries[0].cssPropertiesConsumed).toEqual([]);
+  expect([...index.records[0].memberSpans.keys()]).not.toContain("modifier:card--foreign");
+  expect(lintCssDocsFromSource(source, { host: "js" })).toContainEqual(
+    expect.objectContaining({ rule: "surface-not-found" }),
+  );
+});
+
+test.each([
+  {
+    host: "js",
+    source: [
+      "/** @component first */ const first = css`.first {}`;",
+      "const second = css`/** @component second */ .second {}",
+      "/** @component third */ .third {}`;",
+      "const last = css`.third--foreign {}`;",
+    ].join("\n"),
+  },
+  {
+    host: "html",
+    source: [
+      "<style>/** @component first */ .first {}</style>",
+      "<style>/** @component second */ .second {}",
+      "/** @component third */ .third {}</style>",
+      "<style>.third--foreign {}</style>",
+    ].join("\n"),
+  },
+] as const)("keeps $host records in their containing regions", ({ host, source }) => {
+  const entries = parseCssDocsFromSource(source, { host });
+
+  expect(entries.map(({ name }) => name)).toEqual(["first", "second", "third"]);
+  expect(entries[2].modifiers).toEqual([]);
+});
 
 test("shared model input forwards interpolation resolution for embedded source", () => {
   const css = "/** @component card */ const style = css`.card {} .card--${size} {}`;";

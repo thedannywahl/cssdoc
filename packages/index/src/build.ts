@@ -568,11 +568,15 @@ export function collectBuilds(
   matcher: ModifierMatcher,
   configuration?: CssDocConfiguration,
   interpolations?: readonly CssInterpolationRange[],
+  recordEndOffsets?: readonly number[],
 ): Map<CssDocEntry, Build> {
   const queues = entryQueues(entries);
   const builds = new Map<CssDocEntry, Build>();
-  const segments = segmentCssDocRecords(root, (node) =>
-    isCssDocComment(node, css) ? recordNameOf(node.toString(), configuration) : undefined,
+  const segments = segmentCssDocRecords(
+    root,
+    (node) =>
+      isCssDocComment(node, css) ? recordNameOf(node.toString(), configuration) : undefined,
+    recordEndOffsets,
   );
   for (const segment of segments) {
     const build = buildForComment(segment.comment, css, queues, builds, configuration);

@@ -118,6 +118,8 @@ export interface LintOptions {
   parse?: CssParse;
   /** Dynamic ranges in the source projection. */
   interpolations?: readonly CssInterpolationRange[];
+  /** Exclusive source offsets ending embedded record scopes. */
+  recordEndOffsets?: readonly number[];
 }
 
 /** Inputs for linting an already indexed source with resolved host policy. */
@@ -380,6 +382,7 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
     modifierConvention: options.modifierConvention,
     parse: options.parse,
     interpolations: options.interpolations,
+    recordEndOffsets: options.recordEndOffsets,
   });
   const severities = resolveRuleSeverities(options.rules);
   const naming = resolveNaming(options.naming);

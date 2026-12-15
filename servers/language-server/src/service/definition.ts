@@ -40,6 +40,7 @@ export function authoringDefinition(
   parse: CssParse | undefined,
   scopeForPath: (path?: string) => ConfigScope,
   interpolations?: readonly CssInterpolationRange[],
+  recordEndOffsets?: readonly number[],
 ): LspLocation | undefined {
   let index: CssDocIndex;
   try {
@@ -48,6 +49,7 @@ export function authoringDefinition(
       configuration: scopeForPath(path).configuration,
       parse: parse ?? resolveParser(dialectForFilename(path)),
       interpolations,
+      recordEndOffsets,
     });
   } catch {
     return undefined;

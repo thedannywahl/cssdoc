@@ -716,11 +716,15 @@ function collectDocRecords(
 ): CssDocRecord[] {
   const parse = options.parse ?? parsePostcss;
   const records = new WeakMap<Extract<ChildNode, { type: "comment" }>, CssDocRecord>();
-  return segmentCssDocRecords(root, (comment) => {
-    const record = recordFromComment(comment, css, configuration, parse, options);
-    if (record) records.set(comment, record);
-    return record?.name;
-  }).map(({ comment, nodes }) => ({ ...records.get(comment)!, nodes }));
+  return segmentCssDocRecords(
+    root,
+    (comment) => {
+      const record = recordFromComment(comment, css, configuration, parse, options);
+      if (record) records.set(comment, record);
+      return record?.name;
+    },
+    options.recordEndOffsets,
+  ).map(({ comment, nodes }) => ({ ...records.get(comment)!, nodes }));
 }
 
 /**

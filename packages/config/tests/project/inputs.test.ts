@@ -49,6 +49,23 @@ test("project inputs retain dynamic selector boundaries", () => {
   }
 });
 
+test("project input records do not absorb subsequent embedded templates", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-template-boundary-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["fixture.ts"]}');
+    writeFileSync(
+      join(root, "fixture.ts"),
+      "const first = css`/** @component card */ .card {}`;\nconst second = css`.card--foreign {}`;",
+    );
+    const project = loadProjectInputs(CssDocConfigFile.loadFile(join(root, "cssdoc.json")));
+
+    expect(project.messages).toEqual([]);
+    expect(project.workspace.sources[0].index.entries[0].modifiers).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("project membership policy selects the same parent in model and generated pages", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-membership-"));
   try {

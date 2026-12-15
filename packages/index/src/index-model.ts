@@ -405,6 +405,8 @@ export function createIndex(
     deferInheritance?: boolean;
     /** Dynamic ranges in the source projection. */
     interpolations?: readonly CssInterpolationRange[];
+    /** Exclusive source offsets ending embedded record scopes. */
+    recordEndOffsets?: readonly number[];
   } = {},
 ): CssDocIndex {
   const modifierConvention =
@@ -417,6 +419,7 @@ export function createIndex(
     fileName: options.file,
     deferInheritance: options.deferInheritance,
     interpolations: options.interpolations,
+    recordEndOffsets: options.recordEndOffsets,
   });
   const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
   const builds = collectBuilds(
@@ -426,6 +429,7 @@ export function createIndex(
     matcher,
     options.configuration,
     options.interpolations,
+    options.recordEndOffsets,
   );
   const stylesheetPropertyRegistrations = collectStylesheetRegistrations(
     root,

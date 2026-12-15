@@ -166,6 +166,26 @@ test("collects nested record boundaries without mixing their CSS", () => {
   expect(panel.conditions).toContainEqual(expect.objectContaining({ type: "supports" }));
 });
 
+test("record end offsets prevent following embedded regions from contributing facts", () => {
+  const first = "/** @component card */ .card {} .card--large {}";
+  const css = `${first}\n.card--foreign { color: var(--foreign); }`;
+  const [unbounded] = parseCssDocs(css);
+  const [bounded] = parseCssDocs(css, { recordEndOffsets: [first.length] });
+
+  expect(unbounded.modifiers.map(({ name }) => name)).toContain("card--foreign");
+  expect(bounded.modifiers.map(({ name }) => name)).toEqual(["card--large"]);
+  expect(bounded.cssPropertiesConsumed).toEqual([]);
+  expect(() => parseCssDocs(css, { recordEndOffsets: [css.length + 1] })).toThrow(
+    "Record end offsets",
+  );
+  expect(() => parseCssDocs(css, { recordEndOffsets: [first.length, first.length] })).toThrow(
+    "Record end offsets",
+  );
+  expect(() => parseCssDocs(css, { recordEndOffsets: [first.indexOf("large")] })).toThrow(
+    "crosses a record end offset",
+  );
+});
+
 test("annotation privacy comes from header metadata, not prose", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @annotation examples - Use \`{@private}\` sparingly.

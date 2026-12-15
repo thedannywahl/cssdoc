@@ -721,6 +721,8 @@ export interface ParseOptions {
   fileName?: string;
   /** Nonempty, non-overlapping interpolation ranges in source order within the input projection. */
   interpolations?: readonly CssInterpolationRange[];
+  /** Source-ordered exclusive offsets that stop records at embedded stylesheet boundaries. */
+  recordEndOffsets?: readonly number[];
   /** Leave inherited documentation unresolved for a later project-wide resolution pass. */
   deferInheritance?: boolean;
 }

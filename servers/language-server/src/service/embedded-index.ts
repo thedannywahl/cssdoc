@@ -1,11 +1,13 @@
 import type { CssDocConfiguration } from "@cssdoc/core";
 import {
   projectCssWithInterpolations,
+  projectionRecordEnds,
   projectionParserKey,
   type EmbeddedHost,
 } from "@cssdoc/embedded";
 import { createIndex, type CssDocIndex } from "@cssdoc/index";
 
+import { DocumentCache } from "./document-cache.ts";
 import { embeddedAuthoringParser } from "./embedded-authoring.ts";
 
 /** Builds a CSS index and falls back to an empty index on parse failure. */
@@ -16,7 +18,7 @@ export function safeCreateIndex(
   try {
     return createIndex(text, options);
   } catch {
-    return createIndex("", { ...options, interpolations: undefined });
+    return createIndex("", { ...options, interpolations: undefined, recordEndOffsets: undefined });
   }
 }
 
@@ -32,39 +34,23 @@ export function tryCreateAuthoringIndex(
   }
 }
 
-/** Cache embedded source indexes only for explicitly open documents.
- *
- * A text-only change outside CSS may reuse the index if the projection and dialect parser key
- * remain equal. Configuration identity and host are part of eligibility. close releases source
- * text, projection, and index; requests for untracked/anonymous inputs are computed without
- * retaining them. This prevents a long-lived language server from accumulating closed files. */
-export class EmbeddedIndexCache {
+/** Cached projection and index for one open embedded document. */
+interface EmbeddedDocumentAnalysis {
+  text: string;
+  host: EmbeddedHost;
+  configuration: CssDocConfiguration | undefined;
+  projection: string;
+  parserKey: string;
+  index: CssDocIndex;
+}
+
+/** Cache embedded indexes only for open documents, reusing unchanged projections and parser keys. */
+export class EmbeddedIndexCache extends DocumentCache<EmbeddedDocumentAnalysis> {
   private readonly build: typeof createIndex;
-  private readonly documents = new Map<
-    string,
-    | {
-        text: string;
-        host: EmbeddedHost;
-        configuration: CssDocConfiguration | undefined;
-        projection: string;
-        parserKey: string;
-        index: CssDocIndex;
-      }
-    | undefined
-  >();
 
   constructor(build: typeof createIndex) {
+    super();
     this.build = build;
-  }
-
-  /** Starts tracking an open document. */
-  open(path: string): void {
-    this.documents.set(path, undefined);
-  }
-
-  /** Releases a closed document's projection and index. */
-  close(path: string): void {
-    this.documents.delete(path);
   }
 
   /** Builds or reuses the index for a host document. */
@@ -81,9 +67,11 @@ export class EmbeddedIndexCache {
       return cached.index;
     }
     const projection = projectCssWithInterpolations(text, { host });
+    const recordEndOffsets = projectionRecordEnds(projection);
     const parserKey = JSON.stringify([
       projectionParserKey(text, { host }),
       projection.interpolations,
+      recordEndOffsets,
     ]);
     const index =
       cached?.projection === projection.css && cached.parserKey === parserKey
@@ -93,6 +81,7 @@ export class EmbeddedIndexCache {
             configuration,
             parse: embeddedAuthoringParser(text, host, projection.css),
             interpolations: projection.interpolations,
+            recordEndOffsets,
           });
     if (path !== undefined && this.documents.has(path)) {
       this.documents.set(path, {

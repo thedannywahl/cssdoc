@@ -15,6 +15,35 @@ export interface CssProjection {
   regions?: EmbeddedCssRegion[];
 }
 
+/** Rejects region coordinates outside the source projection. */
+function validateRegion(region: EmbeddedCssRegion, length: number): void {
+  if (
+    !Number.isSafeInteger(region.start) ||
+    !Number.isSafeInteger(region.end) ||
+    region.start < 0 ||
+    region.end < region.start ||
+    region.end > length
+  ) {
+    throw new TypeError("Embedded CSS region offsets must be valid source ranges.");
+  }
+}
+
+/** Returns the exclusive ends of independent embedded regions in source order. */
+export function projectionRecordEnds(projection: CssProjection): number[] {
+  const regions = (projection.regions ?? []).toSorted((a, b) => a.start - b.start || b.end - a.end);
+  const ends: number[] = [];
+  for (const region of regions) {
+    validateRegion(region, projection.css.length);
+    const previous = ends.at(-1);
+    if (previous !== undefined && region.end <= previous) continue;
+    if (previous !== undefined && region.start < previous) {
+      throw new TypeError("Embedded CSS regions overlap.");
+    }
+    ends.push(region.end);
+  }
+  return ends;
+}
+
 /** Resolves interpolations using host information without changing source offsets. */
 export type InterpolationResolver = (
   source: string,

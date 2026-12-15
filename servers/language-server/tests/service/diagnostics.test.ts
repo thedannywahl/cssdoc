@@ -38,6 +38,20 @@ test("embedded diagnostics recognize dynamic part families", () => {
   ).toEqual([]);
 });
 
+test("embedded diagnostics don't borrow selectors from later templates", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const source = [
+    "const first = css`/** @component card",
+    " * @modifier .card--foreign - Not in this template.",
+    " */ .card {}`;",
+    "const second = css`.card--foreign {}`;",
+  ].join("\n");
+
+  expect(service.diagnostics(source, "typescript", "/app/card.ts")).toContainEqual(
+    expect.objectContaining({ code: "surface-not-found" }),
+  );
+});
+
 test("reuses the embedded parser analysis for unchanged diagnostics", () => {
   const source = `<template>A</template>
 <style lang="scss">/** @component scss */ .scss { $color: red; }</style>

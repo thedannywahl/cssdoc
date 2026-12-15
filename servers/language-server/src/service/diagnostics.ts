@@ -110,10 +110,12 @@ export function cssDiagnostics(
     parse: CssParse,
     cacheKey: string,
     interpolations?: readonly CssInterpolationRange[],
+    recordEndOffsets?: readonly number[],
   ) => { index: CssDocIndex; valueSites: CssValueSites },
   parseOverride?: () => CssParse,
   cacheKey = "",
   interpolations?: readonly CssInterpolationRange[],
+  recordEndOffsets?: readonly number[],
 ): LspDiagnostic[] {
   try {
     const scope = scopeForPath(path);
@@ -130,6 +132,7 @@ export function cssDiagnostics(
       parse,
       cacheKey,
       interpolations,
+      recordEndOffsets,
     );
     const context = scope.lintContext?.(path, source, index);
     const diags = lintIndexedCssDocs(text, {

@@ -13,6 +13,7 @@ import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import {
   detectEmbeddedHost,
   projectCssWithInterpolations,
+  projectionRecordEnds,
   projectionParser,
 } from "@cssdoc/embedded";
 import { lintCssDocs, lintOptionsForFile, type Violation } from "@cssdoc/lint-core";
@@ -245,6 +246,7 @@ export function lintFiles(
         ...optionsForSource(),
         parse,
         interpolations: projection?.interpolations,
+        recordEndOffsets: projection && projectionRecordEnds(projection),
       });
     };
     let violations = lint(source);

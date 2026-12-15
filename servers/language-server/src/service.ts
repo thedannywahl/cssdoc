@@ -9,21 +9,17 @@
 import { isAbsolute, relative, sep } from "node:path";
 
 import { CssDocConfiguration, type CssInterpolationRange, type ExampleFilter } from "@cssdoc/core";
-import {
-  type CssDialect,
-  type CssParse,
-  dialectForFilename,
-  resolveParser,
-} from "@cssdoc/dialects";
+import { type CssParse, dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import {
   detectEmbeddedHost,
   projectCss,
   projectCssWithInterpolations,
+  projectionRecordEnds,
   projectionDialect,
   projectionParser,
   projectionParserKey,
 } from "@cssdoc/embedded";
-import { type CssDocIndex, type CssValueSites, createIndex, cssValueSites } from "@cssdoc/index";
+import { type CssDocIndex, createIndex } from "@cssdoc/index";
 import {
   DEFAULT_RULE_SEVERITIES,
   type HoverDetail,
@@ -45,6 +41,7 @@ import type { CaptureNames as LocalCaptureNames } from "./generated/regex-captur
 import { directiveTagCompletions, docTagCompletions } from "./service/completions.ts";
 import { authoringDefinition, classDefinition, propertyDefinition } from "./service/definition.ts";
 import { cssDiagnostics, severitiesForPath } from "./service/diagnostics.ts";
+import { DocumentIndexCache } from "./service/document-index.ts";
 import {
   CSS_LANGUAGES,
   embeddedAuthoring,
@@ -115,16 +112,7 @@ const COMPLETION_VAR = /var\(\s*(?<name>--[\w-]*)$/u as NamedRegExp<
 export class CssDocLanguageService {
   private scopes: ConfigScope[];
   private readonly embeddedIndexes = new EmbeddedIndexCache(safeCreateIndex);
-  private readonly documentIndexes = new Map<
-    string,
-    | {
-        key: string;
-        configuration: CssDocConfiguration | undefined;
-        index: CssDocIndex;
-        valueSites: CssValueSites;
-      }
-    | undefined
-  >();
+  private readonly documentIndexes = new DocumentIndexCache();
   private readonly outsideWorkspace: ConfigScope = {
     dir: "",
     perFileOnly: true,
@@ -146,40 +134,14 @@ export class CssDocLanguageService {
 
   /** Enables document-index reuse while a document is open. */
   openDocument(path: string): void {
-    this.documentIndexes.set(path, undefined);
+    this.documentIndexes.open(path);
     this.embeddedIndexes.open(path);
   }
 
   /** Releases a closed document's index. */
   closeDocument(path: string): void {
-    this.documentIndexes.delete(path);
+    this.documentIndexes.close(path);
     this.embeddedIndexes.close(path);
-  }
-
-  /** Reuses an open document's index only for the same source, dialect, and configuration. */
-  private documentIndex(
-    text: string,
-    path: string | undefined,
-    dialect: CssDialect,
-    configuration: CssDocConfiguration | undefined,
-    parse: CssParse,
-    cacheKey: string,
-    interpolations?: readonly CssInterpolationRange[],
-  ): { index: CssDocIndex; valueSites: CssValueSites } {
-    const cached = path === undefined ? undefined : this.documentIndexes.get(path);
-    const key = JSON.stringify([text, dialect, cacheKey, interpolations]);
-    if (cached?.key === key && cached.configuration === configuration) {
-      return cached;
-    }
-    let root: ReturnType<CssParse> | undefined;
-    const parseOnce: CssParse = (input) =>
-      input === text ? (root ??= parse(input)) : parse(input);
-    const index = createIndex(text, { configuration, parse: parseOnce, interpolations });
-    const valueSites = cssValueSites(text, { parse: parseOnce, interpolations });
-    if (path !== undefined && this.documentIndexes.has(path)) {
-      this.documentIndexes.set(path, { key, configuration, index, valueSites });
-    }
-    return { index, valueSites };
   }
 
   /** Set the component-hover detail level (`compact` | `full` | `custom`), section map, and order. */
@@ -434,6 +396,7 @@ export class CssDocLanguageService {
         siblings,
         exampleFilter,
         embedded.interpolations,
+        embedded.recordEndOffsets,
       );
       if (h) return h;
     }
@@ -521,6 +484,7 @@ export class CssDocLanguageService {
     siblings?: CssDocIndex,
     exampleFilter?: ExampleFilter | null,
     interpolations?: readonly CssInterpolationRange[],
+    recordEndOffsets?: readonly number[],
   ): LspHover | undefined {
     const scope = this.scopeForPath(path);
     const index = tryCreateAuthoringIndex(text, {
@@ -528,6 +492,7 @@ export class CssDocLanguageService {
       modifierConvention: scope.configuration?.modifierConvention ?? scope.index.matcher.convention,
       parse: parse ?? resolveParser(dialectForFilename(path)),
       interpolations,
+      recordEndOffsets,
     });
     if (!index) return undefined;
     // Restore any `${…}` the projection masked (a no-op for a real stylesheet, where source === text).
@@ -650,6 +615,7 @@ export class CssDocLanguageService {
         embedded.parse,
         (file) => this.scopeForPath(file),
         embedded.interpolations,
+        embedded.recordEndOffsets,
       );
       if (d) return d;
     }
@@ -681,7 +647,7 @@ export class CssDocLanguageService {
         stylesheetDialect(path, languageId),
         text,
         (file) => this.scopeForPath(file),
-        (...args) => this.documentIndex(...args),
+        (...args) => this.documentIndexes.index(...args),
       );
     }
     const out: LspDiagnostic[] = [];
@@ -699,10 +665,11 @@ export class CssDocLanguageService {
           dialect,
           text,
           (file) => this.scopeForPath(file),
-          (...args) => this.documentIndex(...args),
+          (...args) => this.documentIndexes.index(...args),
           () => projectionParser(text, { host }),
           projectionParserKey(text, { host }),
           projection.interpolations,
+          projectionRecordEnds(projection),
         ),
       );
     }
@@ -772,6 +739,7 @@ export class CssDocLanguageService {
           file: path,
           configuration: scope.configuration,
           interpolations: projection?.interpolations,
+          recordEndOffsets: projection && projectionRecordEnds(projection),
           parse: host
             ? projectionParser(text, { host })
             : resolveParser(stylesheetDialect(path, languageId)),

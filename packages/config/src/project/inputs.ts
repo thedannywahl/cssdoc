@@ -5,6 +5,7 @@ import { dialectForFilename, resolveParser, type CssParse } from "@cssdoc/dialec
 import {
   detectEmbeddedHost,
   projectCssWithInterpolations,
+  projectionRecordEnds,
   projectionParser,
 } from "@cssdoc/embedded";
 import {
@@ -60,6 +61,7 @@ function projectSourceParsing(
   css: string;
   parse: CssParse;
   interpolations?: ReturnType<typeof projectCssWithInterpolations>["interpolations"];
+  recordEndOffsets?: number[];
 } {
   const host = detectEmbeddedHost(path);
   const embeddedOptions = { filename: path, host };
@@ -67,7 +69,12 @@ function projectSourceParsing(
   return {
     css: projection?.css ?? text,
     parse: host ? projectionParser(text, embeddedOptions) : resolveParser(dialectForFilename(path)),
-    ...(projection ? { interpolations: projection.interpolations } : {}),
+    ...(projection
+      ? {
+          interpolations: projection.interpolations,
+          recordEndOffsets: projectionRecordEnds(projection),
+        }
+      : {}),
   };
 }
 
@@ -84,7 +91,7 @@ function indexProjectSource(
   if (!host && ![".css", ".scss", ".sass", ".less"].includes(extension)) {
     throw new TypeError(`Unsupported project source type: ${sourceKey}`);
   }
-  const { css, parse, interpolations } = projectSourceParsing(path, text);
+  const { css, parse, interpolations, recordEndOffsets } = projectSourceParsing(path, text);
   return {
     sourceKey,
     index: createIndex(css, {
@@ -92,6 +99,7 @@ function indexProjectSource(
       configuration,
       parse,
       interpolations,
+      recordEndOffsets,
       deferInheritance: true,
     }),
   };

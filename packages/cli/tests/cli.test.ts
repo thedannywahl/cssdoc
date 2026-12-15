@@ -123,6 +123,23 @@ test("lintFiles matches documented dynamic part families in embedded CSS", () =>
   }
 });
 
+test("lintFiles keeps records within their embedded template", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-template-boundary-"));
+  try {
+    writeFileSync(
+      join(dir, "card.ts"),
+      "const first = css`/** @component card\n * @modifier .card--foreign - Other.\n */ .card {}`;\nconst second = css`.card--foreign {}`;",
+    );
+    const [result] = lintFiles(["card.ts"], dir);
+
+    expect(result.violations).toContainEqual(
+      expect.objectContaining({ rule: "surface-not-found" }),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("lintFiles checks each embedded stylesheet with its own dialect", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-mixed-"));
   try {

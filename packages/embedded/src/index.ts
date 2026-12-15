@@ -49,6 +49,7 @@ import type { CaptureNames as LocalCaptureNames } from "./generated/regex-captur
 import type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
 import { blankStatements, statementInterpolations } from "./interpolation-context.ts";
 import {
+  projectionRecordEnds,
   resolveInterpolationRanges,
   type CssProjection,
   type InterpolationResolver,
@@ -69,6 +70,7 @@ export type {
   InterpolationRange,
   InterpolationResolver,
 } from "./interpolation-ranges.ts";
+export { projectionRecordEnds } from "./interpolation-ranges.ts";
 export type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
 export type { EmbeddedRecoveryResult, EmbeddedSyntaxDiagnostic } from "./recovery.ts";
 export {
@@ -726,6 +728,7 @@ function prepareEmbeddedSource<
   T extends EmbeddedOptions & {
     parse?: CssParse;
     interpolations?: readonly CssInterpolationRange[];
+    recordEndOffsets?: readonly number[];
   },
 >(source: string, opts: T) {
   const parse = opts.parse ?? projectionParser(source, opts);
@@ -733,7 +736,12 @@ function prepareEmbeddedSource<
   const ranges = resolveInterpolationRanges(source, projection, opts);
   return {
     css: projection.css,
-    options: { ...opts, parse, interpolations: ranges },
+    options: {
+      ...opts,
+      parse,
+      interpolations: ranges,
+      recordEndOffsets: opts.recordEndOffsets ?? projectionRecordEnds(projection),
+    },
   };
 }
 
@@ -765,6 +773,7 @@ export function recoverCssDocsFromSource(
   return recoverCssDocs(source, projection.css, regions, comments, {
     ...opts,
     interpolations: ranges,
+    recordEndOffsets: opts.recordEndOffsets ?? projectionRecordEnds(projection),
   });
 }
 
