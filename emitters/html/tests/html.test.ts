@@ -10,6 +10,19 @@ import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { renderProse } from "../src/prose.ts";
 import { CSS } from "./html-fixture.ts";
 
+test("renders dynamic part families and their descriptions", () => {
+  const css =
+    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
+  const start = css.indexOf("aaaa");
+  const [entry] = parseCssDocs(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+  const html = renderPage(entry);
+
+  expect(html).toContain("<code>.card__item-*</code>");
+  expect(html).toContain("Dynamic items.");
+});
+
 test("renders attribute state selectors instead of class names", () => {
   const [entry] = parseCssDocs("/** @component card */ .card {}");
   entry.states = [

@@ -1,8 +1,8 @@
 /**
  * `@cssdoc/vscode-custom-data` — generate VS Code custom data from the cssdoc model, so the built-in
  * CSS and HTML language services offer completions and hover for the documented surface with no
- * extension. `html.customData` lists the component classes and modifiers as `class`-attribute values;
- * `css.customData` lists the declared custom properties.
+ * extension. `html.customData` lists component classes, modifiers, and part families as
+ * `class`-attribute values; `css.customData` lists the declared custom properties.
  *
  * @module \@cssdoc/vscode-custom-data
  */
@@ -39,7 +39,7 @@ export interface CssCustomData {
 export interface HtmlAttributeValue {
   /** Class value suggested by the HTML language service. */
   name: string;
-  /** Summary or modifier description, including a deprecation marker when applicable. */
+  /** Description, including a deprecation marker or wildcard guidance when applicable. */
   description?: string;
 }
 
@@ -103,7 +103,7 @@ export function cssCustomData(
 }
 
 /**
- * Convert documented component/modifier classes into HTML class-value completion data.
+ * Convert documented component/modifier classes and part families into HTML class-value data.
  *
  * Values are deduplicated by class spelling, preserving the first description. Deprecated modifiers
  * receive a marker. Public projection removes private authoring content before descriptions are
@@ -141,6 +141,17 @@ export function htmlCustomData(
         ]
           .filter(Boolean)
           .join(" ") || undefined,
+      );
+    }
+    for (const part of entry.parts.filter((item) => item.pattern)) {
+      add(
+        part.name,
+        [
+          linkedMarkdownDescription(entry, part.description, references),
+          "Wildcard family; replace `*` with a concrete class suffix.",
+        ]
+          .filter(Boolean)
+          .join(" "),
       );
     }
   }

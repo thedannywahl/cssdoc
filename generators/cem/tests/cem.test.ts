@@ -43,6 +43,17 @@ test("toCem maps each record to a declaration with cssProperties, cssParts, and 
   expect(decl.cssStates.map((s) => s.name)).toEqual(["loading"]);
 });
 
+test("doesn't present dynamic class-part families as shadow parts", () => {
+  const css = "/** @component card */ .card {} .card__item-aaaa {}";
+  const start = css.indexOf("aaaa");
+  const index = createIndex(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(index.entries[0].parts[0]).toMatchObject({ name: "card__item-*", pattern: true });
+  expect(toCem(index).modules[0].declarations[0].cssParts).toEqual([]);
+});
+
 test("uses the source path or fallback, while preserving non-class selectors", () => {
   const index = createIndex(CSS);
 

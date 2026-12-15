@@ -19,6 +19,21 @@ const CSS = `
 `;
 const tsconfig = fileURLToPath(new URL("../../../docs/tsconfig.typedoc.json", import.meta.url));
 
+test("emitCssApi renders dynamic part families from embedded CSS", () => {
+  const css =
+    "/** @component card\n * @part .card__item-* - Dynamic items.\n */\nconst style = css`.card {} .card__item-${name} {}`;";
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-parts-"));
+  try {
+    emitCssApi({ outputDirectory: out, css, sourceKey: "card.js", lang: "js" });
+
+    expect(readFileSync(join(out, "css", "card.md"), "utf8")).toContain(
+      "| `.card__item-*` | Dynamic items. |",
+    );
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test("TypeDoc validates the registered modifier precedence option", async () => {
   const app = await Application.bootstrap({ plugin: [], tsconfig });
   load(app);

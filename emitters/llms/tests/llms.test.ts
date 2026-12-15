@@ -8,6 +8,17 @@ import { expect, test } from "vite-plus/test";
 
 import { renderLlms, writeLlms } from "../src/index.ts";
 
+test("renders dynamic part families and their descriptions", () => {
+  const css =
+    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
+  const start = css.indexOf("aaaa");
+  const entries = parseCssDocs(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(renderLlms(entries)).toContain("`.card__item-*` (Dynamic items.)");
+});
+
 test("renders a bare deprecation notice", () => {
   const entries = parseCssDocs("/** @component card\n * @deprecated\n */ .card {}");
 

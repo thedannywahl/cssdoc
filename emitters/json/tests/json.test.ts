@@ -85,6 +85,19 @@ function snapshot(entries: readonly unknown[]): unknown {
   return { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
 }
 
+test("serializes and validates dynamic part-family metadata", () => {
+  const css =
+    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
+  const start = css.indexOf("aaaa");
+  const entries = parseCssDocs(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(parseModel(renderJson(entries))[0].parts).toContainEqual(
+    expect.objectContaining({ name: "card__item-*", pattern: true, description: "Dynamic items." }),
+  );
+});
+
 test("public JSON doesn't expose private relationship targets or their prose headers", () => {
   const entries = parseCssDocs(`/** @component parent
  * @related secret - Secret relation.
