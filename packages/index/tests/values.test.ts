@@ -72,6 +72,33 @@ test("dynamic registration names do not create property facts or values", () => 
   expect(index.records[0].cssPropertyRegistrations?.has("--bbbb")).toBe(false);
 });
 
+test("dynamic at-rule preludes do not create condition or member locations", () => {
+  const css = "/** @component card */ .card {} @media aaaa { .card {} } @media screen { .card {} }";
+  const start = css.indexOf("aaaa");
+  const index = createIndex(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+  const record = index.records[0];
+
+  expect(record.entry.conditions).toEqual([{ type: "media", query: "screen" }]);
+  expect(record.mediaOccurrences?.map(({ prelude }) => prelude)).toEqual(["screen"]);
+  expect([...record.memberSpans.keys()].some((key) => key.includes("aaaa"))).toBe(false);
+});
+
+test("a dynamic scope does not lend its base to nested selectors", () => {
+  const css = "/** @component card */ .card {} @scope (.card) { &.-unknown {} }";
+  const start = css.lastIndexOf("card");
+  const index = createIndex(css, {
+    modifierConvention: "rscss",
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(index.entries[0].scopes).toEqual([]);
+  expect(index.entries[0].modifiers).toEqual([]);
+  expect(index.records[0].scopeOccurrences).toEqual([]);
+  expect(index.records[0].memberSpans.has("modifier:-unknown")).toBe(false);
+});
+
 test("a custom parser's incomplete source span ends at its start", () => {
   const parsed = parse(".card { --gap: 1rem; }");
   parsed.walkDecls((node) => {

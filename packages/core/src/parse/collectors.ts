@@ -142,7 +142,11 @@ function addCondition(acc: Collected, condition: CssCondition): void {
 }
 
 /** Derive a CSS custom function from an `@function` at-rule. */
-function collectFunction(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
+function collectFunction(
+  node: Extract<ChildNode, { type: "atrule" }>,
+  acc: Collected,
+  interpolations?: ParseOptions["interpolations"],
+): void {
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const PARAMETER = /(?<name>--[\w-]+)/gu as NamedRegExp<
     LocalCaptureNames["parse/collectors.PARAMETER"]
@@ -164,7 +168,13 @@ function collectFunction(node: Extract<ChildNode, { type: "atrule" }>, acc: Coll
   let result = returns?.groups.result?.trim();
   if (!result) {
     const resultDecl = node.nodes?.find((n) => n.type === "decl" && n.prop === "result");
-    if (resultDecl && "value" in resultDecl) result = resultDecl.value.trim();
+    if (
+      resultDecl &&
+      "value" in resultDecl &&
+      !hasDynamicInterpolation(resultDecl, interpolations)
+    ) {
+      result = resultDecl.value.trim();
+    }
   }
   acc.functions.set(name, { name, parameters, result });
 }
@@ -267,7 +277,6 @@ function collectProperty(
   acc: Collected,
   interpolations?: ParseOptions["interpolations"],
 ): void {
-  if (hasDynamicAtRulePrelude(node, interpolations)) return;
   const property = readCssPropertyRegistration(node, interpolations);
   acc.declared.set(property.name, property);
 }
@@ -358,7 +367,7 @@ function collectAtRule(
       collectProperty(node, acc, interpolations);
       break;
     case "function":
-      collectFunction(node, acc);
+      collectFunction(node, acc, interpolations);
       break;
     case "keyframes": {
       const name = node.params.trim();
@@ -389,6 +398,9 @@ function atRuleContext(
   context: CollectionContext,
 ): CollectionContext {
   if (node.name !== "scope") return context;
+  if (hasDynamicAtRulePrelude(node, context.interpolations)) {
+    return { ...context, inScope: true, ampBase: undefined, surfaceAmpBase: undefined };
+  }
   const ampBase =
     context.ownScopeEligible && scopeMatchesBase(scopePreludeBase(node.params), context.baseNoDot)
       ? context.baseNoDot
@@ -692,7 +704,9 @@ export function collect(nodes: ChildNode[], acc: Collected, context: CollectionC
         collectDeclaration(node, acc, context);
         break;
       case "atrule":
-        collectAtRule(node, acc, context.inStyleRule, context.interpolations);
+        if (!hasDynamicAtRulePrelude(node, context.interpolations)) {
+          collectAtRule(node, acc, context.inStyleRule, context.interpolations);
+        }
         if (node.nodes) collect(node.nodes, acc, atRuleContext(node, context));
         break;
       case "rule":

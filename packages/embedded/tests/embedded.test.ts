@@ -516,6 +516,28 @@ test("dynamic property registration names do not become fabricated properties", 
   );
 });
 
+test("dynamic at-rule preludes and function results do not become invented facts", () => {
+  const source = [
+    "/** @component card */",
+    "const style = css`",
+    ".card {}",
+    "@media ${query} { .card {} }",
+    "@container ${container} (width > 1px) { .card {} }",
+    "@layer ${layer} { .card {} }",
+    "@keyframes ${animation} { from { opacity: 0 } }",
+    "@function --${name}() { result: 1px; }",
+    "@function --size() { result: ${value}; }",
+    "@media (width > 2px) { .card {} }",
+    "`;",
+  ].join("\n");
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.conditions).toEqual([{ type: "media", query: "(width > 2px)" }]);
+  expect(card.layers).toEqual([]);
+  expect(card.animations).toEqual([]);
+  expect(card.functions).toEqual([{ name: "--size", parameters: [], result: undefined }]);
+});
+
 test("dynamic selector names are not used to infer a record's base class", () => {
   const source =
     "/** @component card */\nconst style = css`" +

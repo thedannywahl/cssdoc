@@ -266,7 +266,6 @@ function atRuleMemberKey(node: AtRule): string | undefined {
 
 /** Records member spans for layer and other indexed at-rules. */
 function scanAtRuleMember(node: AtRule, build: Build): void {
-  if (node.name === "property" && hasDynamicAtRulePrelude(node, build.interpolations)) return;
   if (node.name === "property") {
     const declaration = node.nodes?.find(
       (child) => child.type === "decl" && child.prop === "syntax",
@@ -348,11 +347,12 @@ function scanNestedAtRule(
   ampBase: string | undefined,
   inScope: boolean,
 ): void {
-  scanAtRule(node, build, inStyleRule);
+  const dynamicPrelude = hasDynamicAtRulePrelude(node, build.interpolations);
+  if (!dynamicPrelude) scanAtRule(node, build, inStyleRule);
   if (!node.nodes) return;
   const scope = node.name === "scope";
   const nextBase = scope
-    ? scopeMatchesBase(scopePreludeBase(node.params), stripDot(base))
+    ? !dynamicPrelude && scopeMatchesBase(scopePreludeBase(node.params), stripDot(base))
       ? stripDot(base)
       : undefined
     : ampBase;
