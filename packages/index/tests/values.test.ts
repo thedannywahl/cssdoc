@@ -99,6 +99,44 @@ test("a dynamic scope does not lend its base to nested selectors", () => {
   expect(index.records[0].memberSpans.has("modifier:-unknown")).toBe(false);
 });
 
+test("dynamic selector nodes do not produce indexed member spans", () => {
+  const css = [
+    "/** @component card */ .card {}",
+    ".card--aaaa, .card--large {}",
+    ".card__bbbb, .card__panel {}",
+    ".card[data-state=cccc]:disabled {}",
+  ].join("\n");
+  const interpolations = ["aaaa", "bbbb", "cccc"].map((name) => {
+    const start = css.indexOf(name);
+    return { start, end: start + name.length, kind: "dynamic" as const };
+  });
+  const index = createIndex(css, { interpolations });
+  const keys = [...index.records[0].memberSpans.keys()];
+
+  expect(index.entries[0].modifiers.map(({ name }) => name)).toEqual(["card--large"]);
+  expect(index.entries[0].parts.map(({ name }) => name)).toEqual(["card__panel"]);
+  expect(index.entries[0].states.map(({ name }) => name)).toEqual(["disabled"]);
+  expect(keys).toContain("modifier:card--large");
+  expect(keys).toContain("part:card__panel");
+  expect(keys.some((key) => ["aaaa", "bbbb", "cccc"].some((value) => key.includes(value)))).toBe(
+    false,
+  );
+});
+
+test("unknown selector compounds do not invent configured pseudo-class states", () => {
+  const css = "/** @component card */ .card {} .card--aaaa {} .card[data-state=bbbb] {}";
+  const interpolations = ["aaaa", "bbbb"].map((name) => {
+    const start = css.indexOf(name);
+    return { start, end: start + name.length, kind: "dynamic" as const };
+  });
+  const index = createIndex(css, {
+    interpolations,
+    modifierConvention: { structure: "suffix", separator: "--", statePseudoClasses: ["where"] },
+  });
+
+  expect(index.entries[0].states).toEqual([]);
+});
+
 test("a custom parser's incomplete source span ends at its start", () => {
   const parsed = parse(".card { --gap: 1rem; }");
   parsed.walkDecls((node) => {

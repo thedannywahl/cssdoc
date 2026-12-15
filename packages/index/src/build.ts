@@ -13,6 +13,7 @@ import {
   selectorClassNames,
   selectorElements,
   selectorModifiers,
+  staticSelectorForRule,
   ampStaysAtScope,
   scopeMatchesBase,
   scopePreludeBase,
@@ -28,7 +29,14 @@ import {
   CSSDOC_SCANNED_PSEUDO_SELECTOR,
   CSSDOC_SHADOW_PART_SELECTOR,
 } from "@cssdoc/regex";
-import type { parse as parsePostcss, AtRule, ChildNode, Comment, Rule } from "postcss";
+import {
+  list,
+  type parse as parsePostcss,
+  type AtRule,
+  type ChildNode,
+  type Comment,
+  type Rule,
+} from "postcss";
 
 import { authoredDocTags, scanAuthoredTagLines, sourcePositionAt } from "./authored.ts";
 import { memberKey, stripDot } from "./member-key.ts";
@@ -65,6 +73,8 @@ interface Build extends RecordInfo {
 /** Collects selector-derived member spans and record selector text. */
 function scanSelector(
   node: Rule,
+  selectorText: string,
+  selectors: readonly string[],
   build: Build,
   base: string,
   matcher: ModifierMatcher,
@@ -90,10 +100,10 @@ function scanSelector(
   /* oxlint-enable typescript/no-unsafe-type-assertion */
   const set = (key: string): void => setMemberSpan(build, key, node);
   const baseNoDot = stripDot(base);
-  build.selectorText += ` ${node.selector}`;
-  build.selectorSources.push(node.selector);
-  if (`.${stripDot(node.selector.trim())}` === base) build.ruleSpan ??= spanOf(node);
-  for (const selector of node.selectors) {
+  build.selectorText += ` ${selectorText}`;
+  build.selectorSources.push(selectorText);
+  if (`.${stripDot(selectorText.trim())}` === base) build.ruleSpan ??= spanOf(node);
+  for (const selector of selectors) {
     scanSelectorMembers(
       selector,
       baseNoDot,
@@ -304,9 +314,14 @@ function scanNodes(
 }
 
 /** Collects standalone utility modifier locations only in their owning record rules. */
-function scanStandaloneModifiers(node: Rule, build: Build, matcher: ModifierMatcher): void {
+function scanStandaloneModifiers(
+  node: Rule,
+  selectors: readonly string[],
+  build: Build,
+  matcher: ModifierMatcher,
+): void {
   if (build.entry.kind !== "utility" || !build.entry.global) return;
-  for (const selector of node.selectors) {
+  for (const selector of selectors) {
     for (const modifier of matcher.standaloneModifiersIn(selector)) {
       setMemberSpan(build, memberKey("modifier", modifier.name), node);
     }
@@ -323,17 +338,21 @@ function scanRule(
   ampBase: string | undefined,
   inScope: boolean,
 ): void {
-  scanSelector(node, build, base, matcher, ampBase);
-  if (!inStyleRule && !inScope) scanStandaloneModifiers(node, build, matcher);
+  const selectorText = staticSelectorForRule(node, build.interpolations);
+  const selectors = list.comma(selectorText);
+  scanSelector(node, selectorText, selectors, build, base, matcher, ampBase);
+  if (!inStyleRule && !inScope) scanStandaloneModifiers(node, selectors, build, matcher);
   scanDeclarations(node, build);
   if (node.nodes === undefined) return;
-  const nextBase = node.selectors.every(
-    (selector) =>
-      (ampBase === stripDot(base) && ampStaysAtScope(selector)) ||
-      selectedCompound(selector, build, base, matcher, ampBase) !== undefined,
-  )
-    ? stripDot(base)
-    : undefined;
+  const nextBase =
+    selectors.length > 0 &&
+    selectors.every(
+      (selector) =>
+        (ampBase === stripDot(base) && ampStaysAtScope(selector)) ||
+        selectedCompound(selector, build, base, matcher, ampBase) !== undefined,
+    )
+      ? stripDot(base)
+      : undefined;
   scanNodes(node.nodes, build, base, matcher, true, nextBase, inScope);
 }
 

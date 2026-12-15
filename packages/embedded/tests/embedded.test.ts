@@ -554,6 +554,24 @@ test("dynamic selector names are not used to infer a record's base class", () =>
   expect(parseCssDocsFromSource(staticBase, { host: "js" })[0].className).toBe(".card");
 });
 
+test("dynamic selector nodes do not invent concrete facts beside static selectors", () => {
+  const source = [
+    "/** @component card */",
+    "const style = css`",
+    ".card {}",
+    ".card--${size}, .card--large {}",
+    ".card__${part}, .card__panel {}",
+    ".card[data-state=${state}]:disabled {}",
+    "${Parent} .card--small {}",
+    "`;",
+  ].join("\n");
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.modifiers.map(({ name }) => name).sort()).toEqual(["card--large", "card--small"]);
+  expect(card.parts.map(({ name }) => name)).toEqual(["card__panel"]);
+  expect(card.states.map(({ name }) => name)).toEqual(["disabled"]);
+});
+
 test("interpolations inside CSS functions and strings stay masked as values", () => {
   const source = 'const style = css`.card { color: fn(; ${value}); content: ";${text}"; }`;';
   const projection = projectCss(source, { host: "js" });

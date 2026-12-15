@@ -83,6 +83,15 @@ function overlapsDynamicRange(
   return false;
 }
 
+/** Returns whether an absolute source interval overlaps a dynamic interpolation. */
+export function hasDynamicInRange(
+  start: number,
+  end: number,
+  ranges: readonly CssInterpolationRange[],
+): boolean {
+  return overlapsDynamicRange(start, end, ranges);
+}
+
 /** Requires source offsets when dynamic ranges need to be matched. */
 function missingSourceOffsets(ranges: readonly CssInterpolationRange[]): false {
   if (ranges.some((range) => range.kind === "dynamic")) {

@@ -14,12 +14,13 @@ import {
   type NamedRegExp,
 } from "@cssdoc/regex";
 import { ident } from "css-tree";
-import type { ChildNode, Comment } from "postcss";
+import { list, type ChildNode, type Comment } from "postcss";
 
 import type { InlineCommentMode } from "../configuration.ts";
 import { parseCssString } from "../css-string.ts";
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
 import { stripCommentFraming } from "../grammar.ts";
+import { staticSelectorForRule } from "../interpolated-selector.ts";
 import { hasDynamicAtRulePrelude, hasDynamicInterpolation } from "../interpolation.ts";
 import type {
   CssAnimation,
@@ -672,8 +673,9 @@ function collectRule(
   context: CollectionContext,
   pending: PendingMemberDocumentation,
 ): void {
-  acc.selectors.push(node.selector);
-  const { selectors } = node;
+  const selectorText = staticSelectorForRule(node, context.interpolations);
+  acc.selectors.push(selectorText);
+  const selectors = list.comma(selectorText);
   for (const selector of selectors) collectSelector(selector, acc, context, pending);
   for (const child of node.nodes ?? []) {
     if (child.type === "decl") collectDeclaration(child, acc, context);
