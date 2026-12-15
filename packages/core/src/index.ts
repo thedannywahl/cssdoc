@@ -61,6 +61,7 @@ export {
   splitAstPartArg,
 } from "./part-identity.ts";
 export { selectorClassNames } from "./selector-classes.ts";
+export { selectorModifiers } from "./selector-modifiers.ts";
 export { rootCompound } from "./parse/scope.ts";
 export {
   containsStyleRule,

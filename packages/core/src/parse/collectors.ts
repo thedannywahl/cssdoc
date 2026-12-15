@@ -36,6 +36,7 @@ import type {
 import type { ModifierMatcher } from "../modifier.ts";
 import { selectorElements, selectorPartClassNames } from "../part-identity.ts";
 import { parseCssDocPropertyName } from "../property-name.ts";
+import { selectorModifiers } from "../selector-modifiers.ts";
 import {
   ampStaysAtScope,
   neutralizeAmp,
@@ -470,6 +471,20 @@ function collectSelectorPseudos(
   return selector.replaceAll(PSEUDO, "");
 }
 
+/** Builds a modifier entry with a valid escaped class selector when needed. */
+function createModifierEntry(mod: CssModifier, matcher: ModifierMatcher): CssModifier {
+  const encoded = ident.encode(mod.name);
+  return {
+    name: mod.name,
+    prop: mod.prop,
+    value: mod.value,
+    ...(mod.pattern ? { pattern: true } : {}),
+    ...(matcher.convention.structure === "suffix" && !mod.pattern && encoded !== mod.name
+      ? { selector: `.${encoded}` }
+      : {}),
+  };
+}
+
 /** Collects modifiers found in a selector and returns their names. */
 function collectSelectorModifiers(
   selector: string,
@@ -479,18 +494,13 @@ function collectSelectorModifiers(
   pending: PendingMemberDocumentation,
 ): Set<string> {
   const mods = [
-    ...context.matcher.modifiersIn(selector, context.baseNoDot),
+    ...selectorModifiers(selector, context.baseNoDot, context.matcher),
     ...(context.globalUtility && !context.inStyleRule && !context.inScope
       ? context.matcher.standaloneModifiersIn(originalSelector)
       : []),
   ];
   for (const mod of mods) {
-    const entry: CssModifier = acc.modifiers.get(mod.name) ?? {
-      name: mod.name,
-      prop: mod.prop,
-      value: mod.value,
-      ...(mod.pattern ? { pattern: true } : {}),
-    };
+    const entry = acc.modifiers.get(mod.name) ?? createModifierEntry(mod, context.matcher);
     applyPendingModifierDocumentation(entry, pending);
     acc.modifiers.set(mod.name, entry);
   }
@@ -575,7 +585,7 @@ function selectedRootCompound(selector: string, context: CollectionContext): str
     context.baseNoDot,
     context.surfaceAmpBase ?? context.ampBase,
     context.matcher.convention.structure === "suffix"
-      ? context.matcher.modifiersIn(selector, context.baseNoDot).map(({ name }) => name)
+      ? selectorModifiers(selector, context.baseNoDot, context.matcher).map(({ name }) => name)
       : [],
     context.typeRoot,
     context.rootSelector,
@@ -598,8 +608,15 @@ function collectSelector(
   }
   const bare = selector.replaceAll(new RegExp(CSSDOC_SCANNED_PSEUDO_SELECTOR, "gu"), "");
   const matchable = context.ampBase === context.baseNoDot ? bare : neutralizeAmp(bare);
-  const modNames = collectSelectorModifiers(matchable, selector, acc, context, pending);
-  collectSelectorElements(bare, acc, context, pending.description);
+  const suffixSelector = context.ampBase === context.baseNoDot ? selector : neutralizeAmp(selector);
+  const modNames = collectSelectorModifiers(
+    context.matcher.convention.structure === "suffix" ? suffixSelector : matchable,
+    selector,
+    acc,
+    context,
+    pending,
+  );
+  collectSelectorElements(selector, acc, context, pending.description);
   for (const state of context.matcher.statesIn(
     (root ?? "")
       .replaceAll(new RegExp(CSSDOC_SCANNED_PSEUDO_SELECTOR, "gu"), "")

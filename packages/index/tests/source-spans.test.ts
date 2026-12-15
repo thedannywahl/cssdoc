@@ -24,6 +24,25 @@ test("indexes escaped BEM parts at their actual selector, not attribute text", (
   expect(index.location("card", memberKey("part", "card__title"))?.span.start.line).toBe(4);
 });
 
+test("indexes suffix modifiers at class selectors, not attribute text", () => {
+  const index = createIndex(
+    `/** @component card */\n.card {}\n` +
+      `.card[data-label=".card--active"] {}\n.card\\2d \\2d active {}`,
+  );
+
+  expect(index.location("card", memberKey("modifier", "card--active"))?.span.start.line).toBe(4);
+});
+
+test("indexes classes preceding nested pseudo functions", () => {
+  const index = createIndex(
+    `/** @component card */\n.card {}\n` +
+      `.card--wide:not(:is(.other)) {}\n.card__title:not(:is(.other)) {}`,
+  );
+
+  expect(index.location("card", memberKey("modifier", "card--wide"))?.span.start.line).toBe(3);
+  expect(index.location("card", memberKey("part", "card__title"))?.span.start.line).toBe(4);
+});
+
 test("root surface locations skip descendant occurrences and retain nested root spans", () => {
   const index = createIndex(`/** @component alert */
 .alert {}

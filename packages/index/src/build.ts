@@ -10,6 +10,7 @@ import {
   rootCompound,
   selectorClassNames,
   selectorElements,
+  selectorModifiers,
   ampStaysAtScope,
   scopeMatchesBase,
   scopePreludeBase,
@@ -116,7 +117,7 @@ function selectedCompound(
   const rootName = stripDot(base);
   const modifiers =
     matcher.convention.structure === "suffix"
-      ? matcher.modifiersIn(selector, rootName).map(({ name }) => name)
+      ? selectorModifiers(selector, rootName, matcher).map(({ name }) => name)
       : [];
   return rootCompound(
     selector,
@@ -161,7 +162,7 @@ function scanSelectorMembers(
   for (const pseudo of matcher.pseudoElementsIn(subject)) {
     set(memberKey("pseudo-element", pseudo.name));
   }
-  scanBareSelector(selector.replaceAll(patterns.pseudo, ""), base, matcher, set);
+  scanBareSelector(selector, selector.replaceAll(patterns.pseudo, ""), base, matcher, set);
 }
 
 /** Builds the normalized identity for a matched attribute state. */
@@ -176,21 +177,23 @@ function attributeStateName(match: RegExpMatchArray): string {
 
 /** Collects modifier, part, and state spans from a pseudo-stripped selector. */
 function scanBareSelector(
+  selector: string,
   bare: string,
   base: string,
   matcher: ModifierMatcher,
   set: (key: string) => void,
 ): void {
   const modNames = new Set<string>();
-  for (const mod of matcher.modifiersIn(bare, base)) {
+  const modifierSelector = matcher.convention.structure === "suffix" ? selector : bare;
+  for (const mod of selectorModifiers(modifierSelector, base, matcher)) {
     modNames.add(mod.name);
     set(memberKey("modifier", mod.name));
   }
-  for (const el of selectorElements(bare, base, matcher)) {
+  for (const el of selectorElements(selector, base, matcher)) {
     set(memberKey("part", el.name));
     for (const m of el.modifiers) set(memberKey("modifier", m.name));
   }
-  for (const name of selectorClassNames(bare)) {
+  for (const name of selectorClassNames(selector)) {
     if (!modNames.has(name)) set(memberKey("part", name));
   }
 }

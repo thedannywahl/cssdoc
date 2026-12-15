@@ -414,6 +414,24 @@ export class ModifierMatcher {
     return hits;
   }
 
+  /** Classifies a decoded class name under a suffix convention. */
+  suffixModifierForClass(name: string, baseNoDot: string): ModifierHit | undefined {
+    if (this.convention.structure !== "suffix") return undefined;
+    const matches = this.separators.some((separator) => {
+      const prefix = baseNoDot + separator;
+      return name.startsWith(prefix) && name.length > prefix.length;
+    });
+    return matches ? { name, ...this.analyze(name) } : undefined;
+  }
+
+  /** Classifies a class-attribute selector's operator and decoded value. */
+  modifierForClassAttribute(operator: string, value: string): ModifierHit | undefined {
+    const name = this.classAttrFamily(operator, value.trim());
+    return name
+      ? { name, ...this.analyze(name), ...(name.includes("*") ? { pattern: true } : {}) }
+      : undefined;
+  }
+
   /** Standalone class compounds owned by an explicitly global utility with a prefixed convention. */
   standaloneModifiersIn(selector: string): ModifierHit[] {
     if (this.convention.structure !== "chained" || this.separators.includes("")) return [];
