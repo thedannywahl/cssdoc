@@ -5,6 +5,7 @@ import {
   projectPublicSnapshot,
   resolveTemplateImports,
   withImportedSelectorContexts,
+  withImportedSelectorContextsBySource,
   type TemplateModuleImport,
 } from "../src/index.ts";
 
@@ -43,8 +44,11 @@ test("attaches only selector-classified component references and protects privat
   ];
   const links = resolveTemplateImports(modules, { complete: true });
   const [result] = withImportedSelectorContexts("card.ts", sources, links);
+  const batch = withImportedSelectorContextsBySource(sources, links);
 
   expect(result.selectorContexts?.map(({ target }) => target.name)).toEqual(["button", "secret"]);
+  expect(batch.get("card.ts")).toEqual([result]);
+  expect(batch.get("button.ts")).toEqual([button, secret]);
   expect(card.selectorContexts).toBeUndefined();
   expect(
     projectPublicSnapshot([result, button, secret])[0].selectorContexts?.map(

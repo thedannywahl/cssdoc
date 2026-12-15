@@ -183,7 +183,10 @@ export { resolveMembershipEntries, resolveMembershipGraph } from "./membership.t
 export type { MembershipClaim, MembershipPolicy, MembershipResolution } from "./membership.ts";
 export { resolvedMembers, structureComponents, unresolvedMemberNames } from "./subcomponents.ts";
 export { resolveTemplateImports } from "./template-imports.ts";
-export { withImportedSelectorContexts } from "./template-contexts.ts";
+export {
+  withImportedSelectorContexts,
+  withImportedSelectorContextsBySource,
+} from "./template-contexts.ts";
 export type { TemplateContextSource } from "./template-contexts.ts";
 export type {
   TemplateImportResolution,

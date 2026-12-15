@@ -6,6 +6,11 @@ project scopes to lint hosts, emitters, and editor tooling.
 Add it alongside [`@cssdoc/cssdoc`](https://www.npmjs.com/package/@cssdoc/cssdoc) when a
 programmatic integration needs to load `cssdoc.json` files.
 
+Project loaders accept an `embedded` callback for parser-backed scanning, interpolation
+resolution, and template analysis. When every JavaScript source supplies template evidence,
+the loader links relative imported component selectors across project records. Incomplete
+source sets and unsupported imports remain unlinked; public output still applies visibility.
+
 <!-- cssdoc-docs-link -->
 
 [Documentation](https://cssdoc.dev/1.0/guide/setup/config) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/config/)

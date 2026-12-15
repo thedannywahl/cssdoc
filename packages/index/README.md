@@ -13,6 +13,7 @@ without choosing between ambiguous matches; hosts can supply module resolution f
 Its results retain private authoring data and aren't a public model projection.
 `withImportedSelectorContexts` can attach resolved, selector-classified component references
 after validating their source-local record identities. Project the result before publishing.
+Use `withImportedSelectorContextsBySource` to process all sources in one pass.
 
 <!-- cssdoc-docs-link -->
 

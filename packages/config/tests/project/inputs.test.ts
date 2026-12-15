@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { parseReference } from "@cssdoc/core";
 import type { JavaScriptCssScanner } from "@cssdoc/embedded";
 import * as indexApi from "@cssdoc/index";
-import { projectPublicModel, resolveRecordReference } from "@cssdoc/index";
+import { projectPublicModel, projectPublicSnapshot, resolveRecordReference } from "@cssdoc/index";
 import { expect, test, vi } from "vite-plus/test";
 
 import { buildHtml } from "../../../../emitters/html/src/index.ts";
@@ -21,6 +21,7 @@ import {
   writeVscodeCustomData,
 } from "../../../../generators/vscode-custom-data/src/index.ts";
 import { emitCssApi } from "../../../../plugins/typedoc/src/emit.ts";
+import { createOxcEmbeddedOptions } from "../../../embedded-estree/src/oxc.ts";
 import { hoverForClass } from "../../../providers/src/index.ts";
 import { CssDocConfigFile } from "../../src/CssDocConfigFile.ts";
 import { loadProjectInputs } from "../../src/project/inputs.ts";
@@ -130,6 +131,59 @@ test("project loaders report invalid injected interpolation ranges", () => {
     expect(project.messages).toEqual([
       expect.stringContaining("Resolved interpolation ranges must match scanner ranges exactly"),
     ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("project loaders link imported selector contexts and re-link live changes", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-template-links-"));
+  const cardFile = join(root, "card.ts");
+  const buttonFile = join(root, "button.ts");
+  const card = (name: string) =>
+    `import { ${name} } from "./button";\n/** @component card */\nconst Card = styled.div\`\${${name}}:hover .card {}\`;`;
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+    writeFileSync(cardFile, card("Button"));
+    writeFileSync(
+      buttonFile,
+      "/** @component button */\nexport const Button = styled.button`.button {}`;",
+    );
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const load = createProjectLoader({ embedded: createOxcEmbeddedOptions });
+    const findCard = (project: ReturnType<typeof load>) =>
+      project.workspace.sources.find(({ sourceKey }) => sourceKey === "card.ts")?.index.entries[0];
+    const disk = load(config);
+
+    expect(disk.messages).toEqual([]);
+    expect(findCard(disk)?.selectorContexts).toMatchObject([
+      { target: { name: "button", sourceKey: "button.ts" } },
+    ]);
+
+    const changed = load(config, new Map([[cardFile, card("Missing")]]));
+
+    expect(findCard(changed)?.selectorContexts).toBeUndefined();
+    expect(findCard(load(config))?.selectorContexts).toMatchObject([
+      { target: { name: "button" } },
+    ]);
+
+    const hidden = load(
+      config,
+      new Map([
+        [
+          buttonFile,
+          "/** @component button {@private} */\nexport const Button = styled.button`.button {}`;",
+        ],
+      ]),
+    );
+
+    expect(findCard(hidden)?.selectorContexts).toHaveLength(1);
+
+    const publicEntries = projectPublicSnapshot(
+      hidden.workspace.sources.flatMap((source) => source.index.entries),
+    );
+
+    expect(publicEntries.find(({ name }) => name === "card")?.selectorContexts).toBeUndefined();
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

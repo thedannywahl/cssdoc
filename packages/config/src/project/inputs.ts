@@ -1,6 +1,6 @@
 import { dirname, extname, relative, sep } from "node:path";
 
-import { ModifierMatcher, type CssDocEntry } from "@cssdoc/core";
+import { isPortableSourceKey, ModifierMatcher, type CssDocEntry } from "@cssdoc/core";
 import { dialectForFilename, resolveParser, type CssParse } from "@cssdoc/dialects";
 import {
   detectEmbeddedHost,
@@ -8,15 +8,20 @@ import {
   projectionRecordEnds,
   projectionParser,
   resolveInterpolationRanges,
+  type CssProjection,
   type EmbeddedOptions,
 } from "@cssdoc/embedded";
 import {
   createIndex,
   CssDocIndex,
   indexFromEntries,
+  resolveTemplateImports,
+  withImportedSelectorContextsBySource,
   type ReferenceLookup,
   type ReferenceLookupScope,
   type ReferenceSource,
+  type TemplateModuleExport,
+  type TemplateModuleImport,
 } from "@cssdoc/index";
 
 import { configFileVersion } from "../config/loader.ts";
@@ -37,9 +42,28 @@ export interface ProjectInputs extends ReferenceLookup {
 }
 
 /** Selects parser-backed embedded options for one source path. */
-export type ProjectEmbeddedOptions = (
-  path: string,
-) => Pick<EmbeddedOptions, "resolveInterpolations" | "scanJavaScript">;
+export type ProjectEmbeddedOptions = (path: string) => Pick<
+  EmbeddedOptions,
+  "resolveInterpolations" | "scanJavaScript"
+> & {
+  /** Optional host analysis, using the same parsed source as the scanner and resolver. */
+  analyzeTemplates?: (
+    source: string,
+    projection: CssProjection,
+    entries: readonly CssDocEntry[],
+    options: EmbeddedOptions,
+  ) => { imports: readonly TemplateModuleImport[]; exports: readonly TemplateModuleExport[] };
+};
+
+/** Source index and non-public host evidence, retained together in the parse cache. */
+interface ProjectSource extends ReferenceSource {
+  sourceKey: string;
+  templateEvidenceAvailable: boolean;
+  templates?: {
+    imports: readonly TemplateModuleImport[];
+    exports: readonly TemplateModuleExport[];
+  };
+}
 
 /** Groups provider records by their original source key without guessing missing provenance. */
 function providerScope(provider: ResolvedProvider, baseHref?: string): ReferenceLookupScope {
@@ -70,12 +94,16 @@ function projectSourceParsing(
   parse: CssParse;
   interpolations?: ReturnType<typeof projectCssWithInterpolations>["interpolations"];
   recordEndOffsets?: number[];
+  projection?: CssProjection;
+  embeddedOptions: ReturnType<ProjectEmbeddedOptions> & EmbeddedOptions;
 } {
   const host = detectEmbeddedHost(path);
   const embeddedOptions = { filename: path, host, ...(host ? embedded?.(path) : {}) };
   const projection = host ? projectCssWithInterpolations(text, embeddedOptions) : undefined;
   return {
     css: projection?.css ?? text,
+    embeddedOptions,
+    ...(projection ? { projection } : {}),
     parse: host ? projectionParser(text, embeddedOptions) : resolveParser(dialectForFilename(path)),
     ...(projection
       ? {
@@ -93,28 +121,32 @@ function indexProjectSource(
   configuration: ReturnType<CssDocConfigFile["toConfiguration"]>,
   text = readUtf8File(path),
   embedded?: ProjectEmbeddedOptions,
-): ReferenceSource {
+): ProjectSource {
   const sourceKey = relative(root, path).split(sep).join("/");
   const host = detectEmbeddedHost(path);
   const extension = extname(path).toLowerCase();
   if (!host && ![".css", ".scss", ".sass", ".less"].includes(extension)) {
     throw new TypeError(`Unsupported project source type: ${sourceKey}`);
   }
-  const { css, parse, interpolations, recordEndOffsets } = projectSourceParsing(
-    path,
-    text,
-    embedded,
-  );
+  const { css, parse, interpolations, recordEndOffsets, projection, embeddedOptions } =
+    projectSourceParsing(path, text, embedded);
+  const index = createIndex(css, {
+    file: sourceKey,
+    configuration,
+    parse,
+    interpolations,
+    recordEndOffsets,
+    deferInheritance: true,
+  });
+  const templates =
+    host === "js" && projection && embeddedOptions.analyzeTemplates
+      ? embeddedOptions.analyzeTemplates(text, projection, index.entries, embeddedOptions)
+      : undefined;
   return {
     sourceKey,
-    index: createIndex(css, {
-      file: sourceKey,
-      configuration,
-      parse,
-      interpolations,
-      recordEndOffsets,
-      deferInheritance: true,
-    }),
+    index,
+    templateEvidenceAvailable: host !== "js" || templates !== undefined,
+    ...(templates ? { templates } : {}),
   };
 }
 
@@ -125,8 +157,8 @@ function indexProjectSources(
   messages: string[],
   load: typeof indexProjectSource = indexProjectSource,
   configuration = config.toConfiguration(),
-): ReferenceSource[] {
-  const sources: ReferenceSource[] = [];
+): ProjectSource[] {
+  const sources: ProjectSource[] = [];
   for (const path of discoverProjectSources(config)) {
     try {
       sources.push(load(path, root, configuration));
@@ -136,6 +168,52 @@ function indexProjectSources(
     }
   }
   return sources;
+}
+
+/** Resolves template selectors across successfully analyzed sources before inheritance. */
+function linkProjectTemplates(
+  sources: readonly ProjectSource[],
+  complete: boolean,
+): ReferenceSource[] {
+  if (
+    !complete ||
+    sources.some(
+      (source) => !source.templateEvidenceAvailable || !isPortableSourceKey(source.sourceKey),
+    ) ||
+    sources.every((source) => !source.templates?.imports.length)
+  ) {
+    return sources.map(({ sourceKey, index }) => ({ sourceKey, index }));
+  }
+  const contextSources = sources.map(({ sourceKey, index }) => ({
+    sourceKey,
+    entries: index.entries,
+  }));
+  const modules = sources.map(({ sourceKey, templates }) => ({
+    sourceKey,
+    imports: templates?.imports ?? [],
+    exports: templates?.exports ?? [],
+  }));
+  const resolutions = resolveTemplateImports(modules, { complete: true });
+  const linkedEntries = withImportedSelectorContextsBySource(contextSources, resolutions);
+  return sources.map(({ sourceKey, index }) => {
+    const entries = linkedEntries.get(sourceKey);
+    if (!entries) throw new Error(`Missing linked template source "${sourceKey}".`);
+    const records = index.records.map((record, position) => ({
+      ...record,
+      entry: entries[position],
+    }));
+    return {
+      sourceKey,
+      index: new CssDocIndex(
+        records,
+        index.file,
+        index.matcher,
+        index.customPropertyValues,
+        index.globalPrecedence,
+        [...index.releaseStages],
+      ),
+    };
+  });
 }
 
 /** Loads sources and providers using the supplied source parser. */
@@ -159,7 +237,8 @@ function collectProjectInputs(
   const root = dirname(config.filePath);
   const messages: string[] = [];
   const sources = indexProjectSources(config, root, messages, load, configuration);
-  const workspace = { sources, complete: messages.length === 0 };
+  const complete = messages.length === 0;
+  const workspace = { sources: linkProjectTemplates(sources, complete), complete };
   const resolvedProviders = loadProviders(config);
   const providers = new Map<string, ReferenceLookupScope>();
   for (const [id, provider] of resolvedProviders.byId) {
@@ -186,12 +265,17 @@ export function loadProjectInputs(
 }
 
 /** Copies cached source facts so project consumers can't mutate the cache. */
-function copySource(source: ReferenceSource): ReferenceSource {
+function copySource(source: ProjectSource): ProjectSource {
   const { index } = source;
+  const { records, templates } = structuredClone({
+    records: [...index.records],
+    templates: source.templates,
+  });
   return {
     ...source,
+    ...(templates ? { templates } : {}),
     index: new CssDocIndex(
-      structuredClone([...index.records]),
+      records,
       index.file,
       new ModifierMatcher(structuredClone(index.matcher.convention)),
       new Map(index.customPropertyValues),
@@ -212,19 +296,16 @@ export function createProjectInputLoader(embedded?: ProjectEmbeddedOptions): Pro
   const loadProviders = createProviderResultLoader();
   const cache = new Map<
     string,
-    { config: CssDocConfigFile; version: string; source: ReferenceSource }
+    { config: CssDocConfigFile; version: string; source: ProjectSource }
   >();
-  const live = new Map<
-    string,
-    { config: CssDocConfigFile; text: string; source: ReferenceSource }
-  >();
+  const live = new Map<string, { config: CssDocConfigFile; text: string; source: ProjectSource }>();
   const loadLiveSource = (
     path: string,
     root: string,
     configuration: ReturnType<CssDocConfigFile["toConfiguration"]>,
     config: CssDocConfigFile,
     text: string,
-  ): ReferenceSource => {
+  ): ProjectSource => {
     const cached = live.get(path);
     if (cached?.config === config && cached.text === text) {
       live.delete(path);

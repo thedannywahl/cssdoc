@@ -101,11 +101,33 @@ export function withImportedSelectorContexts(
   sources: readonly TemplateContextSource[],
   resolutions: readonly TemplateImportResolution[],
 ): CssDocEntry[] {
+  const entries = withImportedSelectorContextsBySource(
+    sources,
+    resolutions.filter((resolution) => resolution.sourceKey === sourceKey),
+  ).get(sourceKey);
+  if (!entries) throw new TypeError("Template context source is missing.");
+  return entries;
+}
+
+/**
+ * Attach imported selector contexts across all supplied sources in one pass.
+ *
+ * This uses the same visibility and identity rules as `withImportedSelectorContexts`.
+ *
+ * @param sources - Complete record sets for the importing and target sources.
+ * @param resolutions - Authoring-side import outcomes from `resolveTemplateImports`.
+ * @returns Source keys and their records with imported selector contexts.
+ * @throws If source keys or their record provenance are invalid.
+ */
+export function withImportedSelectorContextsBySource(
+  sources: readonly TemplateContextSource[],
+  resolutions: readonly TemplateImportResolution[],
+): ReadonlyMap<string, CssDocEntry[]> {
   const byKey = indexContextSources(sources);
-  const origin = byKey.get(sourceKey);
-  if (!origin) throw new TypeError("Template context source is missing.");
   const contexts = new Map<CssDocEntry, CssSelectorContext[]>();
   for (const resolution of resolutions) {
+    const origin = byKey.get(resolution.sourceKey);
+    if (!origin) continue;
     const resolved = resolvedContext(resolution, origin, byKey);
     if (!resolved) continue;
     const { owner, context } = resolved;
@@ -113,10 +135,15 @@ export function withImportedSelectorContexts(
     if (previous) previous.push(context);
     else contexts.set(owner, [context]);
   }
-  return origin.source.entries.map((entry) => {
-    const added = contexts.get(entry);
-    return added
-      ? { ...entry, selectorContexts: [...(entry.selectorContexts ?? []), ...added] }
-      : entry;
-  });
+  return new Map(
+    sources.map(({ sourceKey, entries }) => [
+      sourceKey,
+      entries.map((entry) => {
+        const added = contexts.get(entry);
+        return added
+          ? { ...entry, selectorContexts: [...(entry.selectorContexts ?? []), ...added] }
+          : entry;
+      }),
+    ]),
+  );
 }
