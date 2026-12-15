@@ -30,7 +30,7 @@ import {
 } from "./grammar.ts";
 import { recordNameOfBlocks } from "./grammar/record.ts";
 import { resolveDocumentationInheritance } from "./inheritance.ts";
-import { validateInterpolationRanges } from "./interpolation.ts";
+import { hasDynamicAtRulePrelude, validateInterpolationRanges } from "./interpolation.ts";
 import type {
   CssDocEntry,
   CssElementConstraints,
@@ -749,6 +749,7 @@ export function parseCssDocsWithPartNames(
   const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
   const registrations = new Map<string, CssPropertyDeclared>();
   root.walkAtRules("property", (node) => {
+    if (hasDynamicAtRulePrelude(node, options.interpolations)) return;
     const property = readCssPropertyRegistration(node, options.interpolations);
     registrations.set(property.name, property);
   });

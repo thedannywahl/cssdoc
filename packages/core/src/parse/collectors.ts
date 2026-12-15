@@ -20,7 +20,7 @@ import type { InlineCommentMode } from "../configuration.ts";
 import { parseCssString } from "../css-string.ts";
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
 import { stripCommentFraming } from "../grammar.ts";
-import { hasDynamicInterpolation } from "../interpolation.ts";
+import { hasDynamicAtRulePrelude, hasDynamicInterpolation } from "../interpolation.ts";
 import type {
   CssAnimation,
   CssCondition,
@@ -267,6 +267,7 @@ function collectProperty(
   acc: Collected,
   interpolations?: ParseOptions["interpolations"],
 ): void {
+  if (hasDynamicAtRulePrelude(node, interpolations)) return;
   const property = readCssPropertyRegistration(node, interpolations);
   acc.declared.set(property.name, property);
 }

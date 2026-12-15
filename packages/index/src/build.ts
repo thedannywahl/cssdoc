@@ -2,6 +2,7 @@ import {
   type ModifierMatcher,
   CssDocConfiguration,
   containsStyleRule,
+  hasDynamicAtRulePrelude,
   hasDynamicInterpolation,
   docCommentPreludeRange,
   isCssDocComment,
@@ -265,6 +266,7 @@ function atRuleMemberKey(node: AtRule): string | undefined {
 
 /** Records member spans for layer and other indexed at-rules. */
 function scanAtRuleMember(node: AtRule, build: Build): void {
+  if (node.name === "property" && hasDynamicAtRulePrelude(node, build.interpolations)) return;
   if (node.name === "property") {
     const declaration = node.nodes?.find(
       (child) => child.type === "decl" && child.prop === "syntax",

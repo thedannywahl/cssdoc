@@ -54,6 +54,24 @@ test("dynamic declaration names and values are excluded from value sites", () =>
   expect(sites.usages).toEqual([]);
 });
 
+test("dynamic registration names do not create property facts or values", () => {
+  const css = [
+    '@property /* prelude */ --aaaa { syntax: "<length>"; initial-value: 1px; }',
+    '/** @component card */ .card {} @property --good { syntax: "<length>"; initial-value: 2px; }',
+    '@property --bbbb { syntax: "<length>"; initial-value: 3px; }',
+  ].join("\n");
+  const interpolations = ["aaaa", "bbbb"].map((name) => {
+    const start = css.indexOf(name);
+    return { start, end: start + name.length, kind: "dynamic" as const };
+  });
+  const index = createIndex(css, { interpolations });
+
+  expect(index.entries[0].cssPropertiesDeclared.map(({ name }) => name)).toEqual(["--good"]);
+  expect([...index.customPropertyValues]).toEqual([["--good", "2px"]]);
+  expect([...index.records[0].stylesheetPropertyRegistrations!.keys()]).toEqual(["--good"]);
+  expect(index.records[0].cssPropertyRegistrations?.has("--bbbb")).toBe(false);
+});
+
 test("a custom parser's incomplete source span ends at its start", () => {
   const parsed = parse(".card { --gap: 1rem; }");
   parsed.walkDecls((node) => {

@@ -1,4 +1,4 @@
-import type { Node } from "postcss";
+import type { AtRule, Node } from "postcss";
 
 import type { CssInterpolationRange } from "./model.ts";
 
@@ -36,6 +36,34 @@ export function hasDynamicInterpolation(
   if (start === undefined || end === undefined) {
     return missingSourceOffsets(ranges);
   }
+  return overlapsDynamicRange(start, end, ranges);
+}
+
+/** Whether an at-rule's name or prelude overlaps a dynamic host interpolation. */
+export function hasDynamicAtRulePrelude(
+  node: AtRule,
+  ranges: readonly CssInterpolationRange[] | undefined,
+): boolean {
+  if (!ranges?.length) return false;
+  const start = node.source?.start?.offset;
+  if (start === undefined) return missingSourceOffsets(ranges);
+  const params = node.raws.params?.raw ?? node.params;
+  const end =
+    start +
+    1 +
+    node.name.length +
+    (node.raws.afterName ?? " ").length +
+    params.length +
+    (node.raws.between ?? "").length;
+  return overlapsDynamicRange(start, end, ranges);
+}
+
+/** Checks a source interval against the sorted dynamic ranges. */
+function overlapsDynamicRange(
+  start: number,
+  end: number,
+  ranges: readonly CssInterpolationRange[],
+): boolean {
   for (let index = firstRangeEndingAfter(ranges, start); index < ranges.length; index++) {
     if (ranges[index].start >= end) break;
     if (ranges[index].kind === "dynamic") return true;

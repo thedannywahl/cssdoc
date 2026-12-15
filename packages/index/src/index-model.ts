@@ -17,6 +17,7 @@ import {
   DEFAULT_MODIFIER_CONVENTION,
   ModifierMatcher,
   maskLeadingBom,
+  hasDynamicAtRulePrelude,
   hasDynamicInterpolation,
   parseCssDocsWithPartNames,
   parseCssDocPropertyName,
@@ -426,6 +427,7 @@ function collectCustomPropertyValues(
 ): Map<string, string> {
   const values = new Map<string, string>();
   root.walkAtRules("property", (at) => {
+    if (hasDynamicAtRulePrelude(at, interpolations)) return;
     const name = at.params.trim();
     at.walkDecls("initial-value", (d) => {
       if (hasDynamicInterpolation(d, interpolations)) return;
@@ -446,6 +448,7 @@ function collectStylesheetRegistrations(
 ): NonNullable<RecordInfo["stylesheetPropertyRegistrations"]> {
   const registrations: NonNullable<RecordInfo["stylesheetPropertyRegistrations"]> = new Map();
   root.walkAtRules("property", (node) => {
+    if (hasDynamicAtRulePrelude(node, interpolations)) return;
     const rawName = node.params.trim();
     const parsedName = parseCssDocPropertyName(rawName);
     const name =

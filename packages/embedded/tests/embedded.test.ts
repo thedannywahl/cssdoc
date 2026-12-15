@@ -453,6 +453,18 @@ test("dynamic custom-property values do not become defaults or value diagnostics
   expect(values[0].message).toContain("red");
 });
 
+test("dynamic property registration names do not become fabricated properties", () => {
+  const source =
+    '/** @component card */\nconst style = css`@property --${name} { syntax: "<length>"; ' +
+    'initial-value: 1px; } @property --good { syntax: "<length>"; initial-value: 2px; } .card {}`;';
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.cssPropertiesDeclared.map(({ name }) => name)).toEqual(["--good"]);
+  expect(recoverCssDocsFromSource(source, { host: "js" }).entries[0].cssPropertiesDeclared).toEqual(
+    card.cssPropertiesDeclared,
+  );
+});
+
 test("interpolations inside CSS functions and strings stay masked as values", () => {
   const source = 'const style = css`.card { color: fn(; ${value}); content: ";${text}"; }`;';
   const projection = projectCss(source, { host: "js" });
