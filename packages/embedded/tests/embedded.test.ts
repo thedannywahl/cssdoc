@@ -348,6 +348,61 @@ test("the projection preserves length and newlines exactly", () => {
   expect(p.split("\n")).toHaveLength(JS.split("\n").length);
 });
 
+test("standalone interpolations do not join the following CSS rule", () => {
+  const source =
+    "/** @component card */\r\nconst style = css`\r\n" +
+    "${shared}\r\n.card {}\r\n${other};\r\n.card--wide {}\r\n" +
+    '.card { ${mixin}\r\n color: ${color}; content: "${text}"; }\r\n`;';
+  const projection = projectCss(source, { host: "js" });
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(projection).toHaveLength(source.length);
+  expect(projection.split("\r\n")).toHaveLength(source.split("\r\n").length);
+  expect(projection.slice(source.indexOf("${shared}"), source.indexOf("${shared}") + 9)).toBe(
+    " ".repeat(9),
+  );
+  expect(projection.slice(source.indexOf("${color}"), source.indexOf("${color}") + 8)).toBe(
+    "a".repeat(8),
+  );
+  expect(projection.slice(source.indexOf("${text}"), source.indexOf("${text}") + 7)).toBe(
+    "a".repeat(7),
+  );
+  expect(card.modifiers.map((modifier) => modifier.name)).toEqual(["card--wide"]);
+});
+
+test("interpolations inside CSS functions and strings stay masked as values", () => {
+  const source = 'const style = css`.card { color: fn(; ${value}); content: ";${text}"; }`;';
+  const projection = projectCss(source, { host: "js" });
+
+  for (const expression of ["${value}", "${text}"]) {
+    const start = source.indexOf(expression);
+
+    expect(projection.slice(start, start + expression.length)).toBe("a".repeat(expression.length));
+  }
+});
+
+test("standalone interpolation detection handles comments and consecutive statements", () => {
+  const source =
+    "const style = css`/* lead */ ${first}\n${second} /* note */ ;\n" +
+    ".card { color: red; /* note */ ${third} /* continued\n comment */\n" +
+    "background: blue; }`;";
+  const projection = projectCss(source, { host: "js" });
+
+  for (const expression of ["${first}", "${second}", "${third}"]) {
+    const start = source.indexOf(expression);
+
+    expect(projection.slice(start, start + expression.length)).toBe(" ".repeat(expression.length));
+  }
+});
+
+test("an escaped selector token before an interpolation isn't a statement boundary", () => {
+  const source = "const style = css`\\;${value}\n { color: red; }`;";
+  const start = source.indexOf("${value}");
+  const projection = projectCss(source, { host: "js" });
+
+  expect(projection.slice(start, start + "${value}".length)).toBe("a".repeat("${value}".length));
+});
+
 test("framed block text ranges map back through an embedded CSS projection", () => {
   const source = [
     "<p>😀</p>",

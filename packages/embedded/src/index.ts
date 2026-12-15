@@ -46,6 +46,7 @@ import {
 } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import { blankStatements, statementInterpolations } from "./interpolation-context.ts";
 import { skipInterpolation, skipString, skipTemplate } from "./js-lexemes.ts";
 import { createDialectProjectionParser } from "./projection-parser.ts";
 import { nearestDocComment, recoverCssDocs, type EmbeddedRecoveryResult } from "./recovery.ts";
@@ -661,6 +662,11 @@ function writeEscapedTemplateBacktickRun(
  */
 export function projectCss(source: string, opts: EmbeddedOptions = {}): string {
   const { regions, masks, comments, blanks } = scan(source, opts);
+  const statements = statementInterpolations(
+    source,
+    regions.filter((region) => region.host === "js"),
+    masks,
+  );
   // Only keep the last doc comment before each CSS region — the one that documents that template.
   // Keeping all comments lets TSDoc prose containing `@component`-like examples trigger false records.
   const commentSet = new Set<Mask>();
@@ -676,6 +682,7 @@ export function projectCss(source: string, opts: EmbeddedOptions = {}): string {
   }
   for (const comment of commentSet) writeProjectionRange(out, source, comment, false);
   for (const range of masks) writeProjectionRange(out, source, range, true);
+  blankStatements(out, source, statements);
   for (const range of blanks) out.fill(" ", range.start, range.end);
   return out.join("");
 }
