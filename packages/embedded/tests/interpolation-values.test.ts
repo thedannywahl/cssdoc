@@ -32,3 +32,22 @@ test("projection reports the original UTF-16 ranges of multiple embedded CSS reg
     { text: ".b {}", host: "js", dialect: "css" },
   ]);
 });
+
+test.each([
+  {
+    host: "html",
+    source: "<style lang='scss'>.card { color: red; }</style>",
+    dialect: "scss",
+  },
+  { host: "markdown", source: "```css\n.card { color: red; }\n```", dialect: "css" },
+] as const)("projection reports $host region ranges", ({ host, source, dialect }) => {
+  const { regions } = projectCssWithInterpolations(source, { host });
+
+  expect(regions).toHaveLength(1);
+
+  const region = regions?.[0];
+  if (!region) throw new Error("Expected an embedded region");
+
+  expect(region).toMatchObject({ host, dialect });
+  expect(source.slice(region.start, region.end).trim()).toBe(".card { color: red; }");
+});
