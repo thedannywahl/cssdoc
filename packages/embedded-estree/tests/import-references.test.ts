@@ -54,6 +54,33 @@ test("resolves string-literal export names in imports", () => {
   }
 });
 
+test("resolves imports from ESTree nodes using range tuples instead of start and end", () => {
+  const source = 'import Button from "./button"; const sheet = css`${Button}:hover .card {}`;';
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+  const { program } = parse(source, { sourceType: "module", plugins: ["estree"] });
+  const serialized = JSON.stringify(program, (_key: string, value: unknown): unknown => {
+    if (
+      typeof value === "object" &&
+      value !== null &&
+      "start" in value &&
+      "end" in value &&
+      typeof value.start === "number" &&
+      typeof value.end === "number"
+    ) {
+      return { ...value, range: [value.start, value.end], start: undefined, end: undefined };
+    }
+    return value;
+  });
+  const rangeOnly: unknown = JSON.parse(serialized);
+  if (typeof rangeOnly !== "object" || rangeOnly === null || !("body" in rangeOnly)) {
+    throw new Error("Missing ESTree program");
+  }
+
+  expect(findEstreeImportReferences({ ...rangeOnly, type: "Program" }, projection)).toMatchObject([
+    { localName: "Button", importedName: "default", specifier: "./button" },
+  ]);
+});
+
 test.each([
   "function render(Button: unknown) { return Button; }",
   "Button = other;",

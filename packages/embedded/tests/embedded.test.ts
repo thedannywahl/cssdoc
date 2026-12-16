@@ -599,6 +599,7 @@ test("dynamic part families use stable prefixes and exclude element modifiers", 
     ".card {}",
     ".card__${part} {}",
     ".card__panel--${variant} {}",
+    ".card__panel--${variant}:hover {}",
     ".card__\\31${unstable} {}",
     "@scope (.card) { .item-${item}, .static {} }",
     "`;",
@@ -611,8 +612,8 @@ test("dynamic part families use stable prefixes and exclude element modifiers", 
     { name: "item-*", pattern: true },
     { name: "static", pattern: undefined },
   ]);
-  expect(card.parts.find(({ name }) => name === "card__panel")?.modifiers).toMatchObject([
-    { name: "card__panel--*", pattern: true },
+  expect(card.parts.find(({ name }) => name === "card__panel")?.modifiers).toEqual([
+    { name: "card__panel--*", prop: "*", pattern: true },
   ]);
 });
 

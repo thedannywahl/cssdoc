@@ -957,7 +957,8 @@ test("BEM elements come from class nodes, including escaped names, not attribute
   const [card] = parseCssDocs(
     `/** @component card */\n.card {}\n` +
       `.card[data-label=".card__fake"] {}\n` +
-      `.card\\5f \\5f title {}\n.card\\5f \\5f title--active {}\n.card__long\\.title {}`,
+      `.card\\5f \\5f title {}\n.card\\5f \\5f title--active {}\n` +
+      `.card__title--active:hover {}\n.card__long\\.title {}`,
   );
 
   expect(card.parts.map((part) => part.name)).toEqual(["card__long.title", "card__title"]);

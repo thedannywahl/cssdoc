@@ -59,6 +59,17 @@ test.each([
   expect(entry.modifiers.map(({ name }) => name)).toEqual(["card--*"]);
 });
 
+test("the Babel adapter accepts JSX in JavaScript hosts", () => {
+  const source = [
+    'const size = "big";',
+    "const element = <div />;",
+    "/** @component card */ const styles = css`.card {} .card--${size} {}`;",
+  ].join("\n");
+  const [entry] = parseCssDocsFromSource(source, createBabelEmbeddedOptions("fixture.jsx"));
+
+  expect(entry.modifiers.map(({ name }) => name)).toEqual(["card--big"]);
+});
+
 test("adapters agree with an injected ESTree on values and exact UTF-16 ranges", () => {
   const source = [
     "export {};",
