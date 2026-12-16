@@ -6,7 +6,9 @@ import type { ParsedDoc } from "./grammar/model.ts";
 
 /** UTF-16 offsets relative to the beginning of a doc comment. */
 export interface CssDocCustomBlockRange {
+  /** Inclusive offset from the beginning of the comment. */
   start: number;
+  /** Exclusive offset from the beginning of the comment. */
   end: number;
 }
 
@@ -45,7 +47,9 @@ export type CssDocCustomBlockOccurrence =
 
 /** Portable declarations and source-ordered occurrences belonging to one record. */
 export interface CssDocCustomBlocks {
+  /** Distinct contracts referenced by this record's typed occurrences. */
   declarations: CssDocCustomBlockContract[];
+  /** Occurrences in source order, or legacy grouped order when offsets aren't available. */
   occurrences: CssDocCustomBlockOccurrence[];
 }
 
