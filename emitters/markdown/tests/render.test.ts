@@ -5,6 +5,36 @@ import { compileTemplate } from "vue/compiler-sfc";
 
 import { renderEntry, renderIndex } from "../src/render.ts";
 
+test("uses the supplied inline vocabulary when projecting custom block prose", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "refalias", syntaxKind: "inline", aliasFor: "link" }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "boolean" },
+      },
+    }),
+  );
+  const [entry] = parseCssDocs(
+    "/** @component card\n * @priority true - See {@refalias secret | detail}.\n */ .card {}",
+    { configuration },
+  );
+
+  expect(() => renderEntry(entry)).toThrow("supply its active configuration");
+
+  const markdown = renderEntry(entry, { configuration });
+
+  expect(markdown).toContain("detail");
+  expect(markdown).not.toContain("secret");
+});
+
 test("renders typed custom blocks safely and omits private occurrences", async () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(

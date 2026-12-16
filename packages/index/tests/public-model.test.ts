@@ -92,6 +92,63 @@ test("projects custom block prose and drops typed values containing private link
   expect(empty.customBlocks).toBeUndefined();
 });
 
+test("fails closed without custom inline aliases and redacts chained private links when configured", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "reference", syntaxKind: "inline", aliasFor: "link" }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "refalias", syntaxKind: "inline", aliasFor: "reference" }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "boolean" },
+      },
+    }),
+  );
+  const entries = parseCssDocs(
+    `/** @component button
+ * @priority true - See {@refalias secret | detail}.
+ */ .button {}
+/** @component secret {@private} */ .secret {}`,
+    { configuration },
+  );
+
+  expect(() => projectPublicSnapshot(entries)).toThrow("supply its active configuration");
+
+  const [projected] = projectPublicSnapshot(entries, { configuration });
+
+  expect(JSON.stringify(projected)).not.toContain("secret");
+  expect(projected.customBlockData?.occurrences[0]).toMatchObject({
+    prose: "See detail.",
+  });
+
+  const malformed = parseCssDocs(
+    "/** @component button\n * @priority true - See {@link secret\n */ .button {}",
+    { configuration },
+  );
+
+  expect(() => projectPublicSnapshot(malformed, { configuration })).toThrow("correct its syntax");
+});
+
+test("preserves unknown inline prose with a supplied vocabulary and ignores code examples", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(new CssDocTagDefinition({ tagName: "note", syntaxKind: "block" }));
+  const entries = parseCssDocs(
+    "/** @component button\n * @note - Text {@unknown value} and `{@link secret}`.\n */ .button {}",
+    { configuration },
+  );
+  const [projected] = projectPublicSnapshot(entries, { configuration });
+
+  expect(projected.customBlocks?.note).toEqual(["- Text {@unknown value} and `{@link secret}`."]);
+});
+
 test("projects composed properties only when every origin is uniquely public", () => {
   const [owner, visible, hidden] = parseCssDocs(
     `/** @component card */ .card {}

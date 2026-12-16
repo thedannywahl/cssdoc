@@ -10,6 +10,36 @@ import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { renderProse } from "../src/prose.ts";
 import { CSS } from "./html-fixture.ts";
 
+test("uses configured inline aliases to project custom block links", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "refalias", syntaxKind: "inline", aliasFor: "link" }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "boolean" },
+      },
+    }),
+  );
+  const [entry] = parseCssDocs(
+    "/** @component card\n * @priority true - See {@refalias secret | detail}.\n */ .card {}",
+    { configuration },
+  );
+
+  expect(() => renderPage(entry)).toThrow("supply its active configuration");
+
+  const html = renderPage(entry, { configuration });
+
+  expect(html).toContain("detail");
+  expect(html).not.toContain("secret");
+});
+
 test("renders custom-block states and escapes values without exposing private occurrences", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(

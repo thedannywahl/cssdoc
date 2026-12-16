@@ -2,8 +2,8 @@ import {
   assertCustomBlockContracts,
   projectPublicEntry,
   selectExampleIndices,
-  type CssDocConfiguration,
   type CssDocEntry,
+  type CssDocConfiguration,
   type DocCommentProse,
   type CssModifier,
   type CssPart,
@@ -13,6 +13,7 @@ import {
 
 import { matchingProseBodies } from "./prose-origin.ts";
 import { projectResolvedProse } from "./prose-projection.ts";
+import { assertKnownCustomBlockInlineTags } from "./public-custom-blocks.ts";
 import { compositionOriginIsPublic, projectPublicRelationships } from "./public-relationships.ts";
 import type { ReferenceLookup } from "./reference.ts";
 
@@ -316,6 +317,7 @@ function projectCustomBlocks(
   entry: CssDocEntry,
   original: CssDocEntry,
   project: ReturnType<typeof proseProjector>,
+  options: PublicModelOptions,
 ): Pick<CssDocEntry, "customBlocks" | "customBlockData"> {
   if (!entry.customBlockData || !original.customBlockData) {
     return entry.customBlocks
@@ -323,7 +325,10 @@ function projectCustomBlocks(
           customBlocks: Object.fromEntries(
             Object.entries(entry.customBlocks).map(([tag, blocks]) => [
               tag,
-              blocks.map((text, i) => project(text, `customBlocks.${tag}[${i}]`)!),
+              blocks.map((text, i) => {
+                assertKnownCustomBlockInlineTags(text, options.configuration);
+                return project(text, `customBlocks.${tag}[${i}]`)!;
+              }),
             ]),
           ),
         }
@@ -332,6 +337,7 @@ function projectCustomBlocks(
   const occurrences = original.customBlockData.occurrences.flatMap((occurrence, i) => {
     if (occurrence.private) return [];
     const path = `customBlockData.occurrences[${i}]`;
+    assertKnownCustomBlockInlineTags(occurrence.rawText, options.configuration);
     if (
       occurrence.state !== "untyped" &&
       project(occurrence.rawValue, `${path}.rawValue`, "markdown") !== occurrence.rawValue
@@ -384,7 +390,7 @@ function projectEntryProse(
           ),
         }
       : {}),
-    ...projectCustomBlocks(entry, original, project),
+    ...projectCustomBlocks(entry, original, project, options),
   };
 }
 
@@ -523,7 +529,8 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
  * @param entries - Original records, including private reference targets.
  * @param options - Source lookups and optional rendering of literal labels.
  * @returns Public records with private content and target identities removed.
- * @throws If custom block contracts are inconsistent or prose interpretations conflict.
+ * @throws If custom block contracts are inconsistent, inline tags cannot be interpreted safely,
+ * or prose interpretations conflict.
  */
 export function projectPublicModel(
   entries: readonly CssDocEntry[],

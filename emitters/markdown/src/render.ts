@@ -8,6 +8,7 @@
  */
 import {
   type CssDocEntry,
+  type CssDocConfiguration,
   type CssReleaseStage,
   type ExampleFilter,
   literalMarkdownText,
@@ -64,6 +65,8 @@ export type ResolveSource = (entry: CssDocEntry) =>
 
 /** Options controlling how one entry renders. */
 export interface RenderEntryOptions {
+  /** Active inline-tag vocabulary for source-aware link projection. */
+  configuration?: CssDocConfiguration;
   /** Include private authoring content without public projection. */
   includePrivate?: boolean;
   /** Resolve private-link and annotation visibility in the original prose source. */
@@ -158,6 +161,8 @@ export interface RenderEntryOptions {
 
 /** Options controlling how the index renders. */
 export interface RenderIndexOptions {
+  /** Active inline-tag vocabulary for source-aware link projection. */
+  configuration?: CssDocConfiguration;
   /** Include private authoring content without public projection. */
   includePrivate?: boolean;
   /** Resolve private-link visibility in the original prose source. */
@@ -619,6 +624,7 @@ export function renderEntry(
   const [entry] = projectRenderSnapshot([sourceEntry], {
     includePrivate: options.includePrivate,
     lookupFor: options.lookupFor,
+    configuration: options.configuration,
     proseLookupFor: options.lookupFor
       ? undefined
       : () => ({ workspace: { complete: false, sources: [] } }),
@@ -670,6 +676,7 @@ export function renderIndex(
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
     lookupFor: options.lookupFor,
+    configuration: options.configuration,
     literalText: projectionLiteral,
   });
   const baseHref = options.baseHref ?? "/";

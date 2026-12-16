@@ -16,3 +16,5 @@ Typed custom-block value problems report through the `invalid-custom-block-value
 The language server completes enum and boolean values and permitted inline metadata, and shows
 the declared type and description on hover.
 Markdown, HTML, and LLM output include projected custom blocks and their validation states.
+Pass the active configuration to direct Markdown and HTML renderers when custom inline aliases
+appear in custom-block prose, so public projection can interpret links safely.
