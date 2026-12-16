@@ -1,4 +1,4 @@
-import { CssDocConfiguration } from "@cssdoc/core";
+import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core";
 import { createIndex } from "@cssdoc/index";
 import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
@@ -53,6 +53,46 @@ test("inline completion offers inline tags and replaces only the tag name", () =
       .completions(unfinished, { line: 0, character: unfinished.length }, "a.css", "css")
       .map(({ label }) => label),
   ).toContain("@link");
+});
+
+test("custom block headers offer only their permitted metadata", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["high"] },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  const service = new CssDocLanguageService(createIndex("", { configuration }));
+  service.setScopes([
+    {
+      dir: "",
+      index: createIndex("", { configuration }),
+      configuration,
+      severities: DEFAULT_RULE_SEVERITIES,
+      naming: {},
+      ruleOptions: undefined,
+    },
+  ]);
+  const text = "/** @priority high {@priva} - prose */";
+  const start = text.indexOf("@priva");
+  const completions = service.completions(text, { line: 0, character: start + 3 }, "a.css", "css");
+
+  expect(completions.map(({ label }) => label)).toEqual(["@private"]);
+  expect(completions[0].textEdit).toEqual({
+    range: {
+      start: { line: 0, character: start },
+      end: { line: 0, character: start + "@priva".length },
+    },
+    newText: "@private",
+  });
 });
 
 test("doc-tag completion replaces the complete tag without duplicating @", () => {

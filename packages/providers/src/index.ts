@@ -70,6 +70,10 @@ export {
 } from "./lint.ts";
 export { completeClasses, completeCustomProperties, completeFunctions } from "./completion.ts";
 export {
+  completeCustomBlockMetadata,
+  type CustomBlockMetadataCompletion,
+} from "./custom-block-completion.ts";
+export {
   hoverForClass,
   hoverForCustomProperty,
   hoverForFunction,

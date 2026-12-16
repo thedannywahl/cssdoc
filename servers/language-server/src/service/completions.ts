@@ -1,6 +1,10 @@
 import type { CssDocConfiguration } from "@cssdoc/core";
 import { detectEmbeddedHost, extractCssBlocks, projectCss } from "@cssdoc/embedded";
-import { completeDirectiveTags, releaseStageCompletions } from "@cssdoc/providers";
+import {
+  completeCustomBlockMetadata,
+  completeDirectiveTags,
+  releaseStageCompletions,
+} from "@cssdoc/providers";
 import { COMMENT_END_TEXT, DOC_COMMENT_START_TEXT } from "@cssdoc/regex";
 
 import { CSS_LANGUAGES, hostForLanguageId } from "./embedded-authoring.ts";
@@ -22,6 +26,23 @@ function isDocCompletionCandidate(before: string, open: number): boolean {
     RELEASE_STAGE_VALUE.test(before.slice(open)) ||
     COMPLETION_INLINE_TAG.test(before) ||
     COMPLETION_TAG.test(before)
+  );
+}
+
+/** Check whether the cursor is in a stylesheet or embedded CSS block. */
+function isAuthoringPosition(
+  text: string,
+  offset: number,
+  path: string | undefined,
+  languageId: string | undefined,
+): boolean {
+  const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
+  return (
+    (languageId !== undefined && CSS_LANGUAGES.has(languageId)) ||
+    (host !== undefined &&
+      extractCssBlocks(text, { host }).some(
+        (block) => offset >= block.start.offset && offset <= block.start.offset + block.css.length,
+      ))
   );
 }
 
@@ -64,21 +85,38 @@ export function docTagCompletions(
     return undefined;
   }
   if (!isDocCompletionCandidate(before, open)) return undefined;
-  const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
-  const authoring =
-    (languageId && CSS_LANGUAGES.has(languageId)) ||
-    (host !== undefined &&
-      extractCssBlocks(text, { host }).some(
-        (block) => offset >= block.start.offset && offset <= block.start.offset + block.css.length,
-      ));
-  if (!authoring) return undefined;
+  if (!isAuthoringPosition(text, offset, path, languageId)) return undefined;
   const config = configuration();
   const stages = stageValueCompletions(text, before, open, offset, config);
   if (stages !== undefined) return stages;
   if (COMPLETION_INLINE_TAG.test(before)) {
-    return tagCompletions(text, before, offset, config, true);
+    return (
+      customMetadataCompletions(text, open, offset, config) ??
+      tagCompletions(text, before, offset, config, true)
+    );
   }
   return tagCompletions(text, before, offset, config, false);
+}
+
+/** Translate shared metadata suggestions into editor completion items. */
+function customMetadataCompletions(
+  text: string,
+  open: number,
+  offset: number,
+  configuration: CssDocConfiguration,
+): LspCompletion[] | undefined {
+  const close = text.indexOf(COMMENT_END_TEXT, offset);
+  const comment = text.slice(open, close === -1 ? text.length : close + COMMENT_END_TEXT.length);
+  const metadata = completeCustomBlockMetadata(comment, offset - open, configuration);
+  if (!metadata) return undefined;
+  const range = rangeOf(text, open + metadata.start, open + metadata.end);
+  return metadata.tags.map((tag) => ({
+    label: tag.tagName,
+    kind: 14,
+    detail: "inline tag",
+    documentation: tag.description,
+    textEdit: { range, newText: tag.tagName },
+  }));
 }
 
 /** Complete a partially typed tag within its syntactic context. */

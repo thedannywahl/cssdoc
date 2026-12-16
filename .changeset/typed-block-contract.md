@@ -2,6 +2,7 @@
 "@cssdoc/config": minor
 "@cssdoc/core": minor
 "@cssdoc/index": minor
+"@cssdoc/language-server": minor
 "@cssdoc/providers": minor
 "@cssdoc/rules": minor
 ---
@@ -9,3 +10,4 @@
 Add configuration contracts for explicitly typed custom block tags. Private custom block
 occurrences are omitted from the legacy `customBlocks` projection.
 Typed custom-block value problems report through the `invalid-custom-block-value` rule.
+The language server completes permitted inline metadata on typed custom block headers.
