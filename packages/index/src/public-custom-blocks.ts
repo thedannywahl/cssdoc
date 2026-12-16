@@ -1,10 +1,43 @@
 import {
   CssDocConfiguration,
+  collectDocCommentBlocks,
   parseInlineLink,
   scanInlineTagCandidatesOutsideCode,
   scanInlineTagsOutsideCode,
+  scanSelectorHeaderCandidates,
 } from "@cssdoc/core/lite";
 import { markdownCodeRanges } from "@cssdoc/core/prose";
+
+/** Recheck authored header visibility rather than trusting a serialized privacy flag alone. */
+export function hasPrivateOrAmbiguousCustomBlockHeader(
+  occurrence: {
+    rawText: string;
+    private: boolean;
+    issues?: ReadonlyArray<{ reason: string }>;
+  },
+  activeConfiguration?: CssDocConfiguration,
+): boolean {
+  if (occurrence.private || occurrence.issues?.some((issue) => issue.reason === "metadata")) {
+    return true;
+  }
+  const configuration = activeConfiguration ?? new CssDocConfiguration();
+  const block = collectDocCommentBlocks(`@custom ${occurrence.rawText}`, configuration).at(0);
+  if (block === undefined) return true;
+  const newline = block.text.indexOf("\n");
+  const end = block.header?.dividerStart ?? (newline === -1 ? block.text.length : newline);
+  const header = block.text.slice("@custom".length, end);
+  return scanSelectorHeaderCandidates(header, configuration, true).some((candidate) => {
+    const definition = configuration.tryGetTagDefinition(candidate.name);
+    const resolved = definition && configuration.tryResolveTagDefinition(candidate.name);
+    return (
+      !candidate.closed ||
+      !definition ||
+      !configuration.isTagSupported(definition) ||
+      !resolved ||
+      resolved.canonicalName === "private"
+    );
+  });
+}
 
 /** An absent active vocabulary can't rule out a configured alias for a link. */
 function hasIndeterminateMeaning(

@@ -13,7 +13,10 @@ import {
 
 import { matchingProseBodies } from "./prose-origin.ts";
 import { projectResolvedProse } from "./prose-projection.ts";
-import { assertKnownCustomBlockInlineTags } from "./public-custom-blocks.ts";
+import {
+  assertKnownCustomBlockInlineTags,
+  hasPrivateOrAmbiguousCustomBlockHeader,
+} from "./public-custom-blocks.ts";
 import { compositionOriginIsPublic, projectPublicRelationships } from "./public-relationships.ts";
 import type { ReferenceLookup } from "./reference.ts";
 
@@ -312,6 +315,31 @@ function projectTextItems(
   }));
 }
 
+/** Projects legacy custom block strings without source-ordered occurrences. */
+function projectLegacyCustomBlocks(
+  blocks: NonNullable<CssDocEntry["customBlocks"]>,
+  project: ReturnType<typeof proseProjector>,
+  options: PublicModelOptions,
+): NonNullable<CssDocEntry["customBlocks"]> {
+  return Object.fromEntries(
+    Object.entries(blocks).map(([tag, items]) => [
+      tag,
+      items.flatMap((text, i) => {
+        if (
+          hasPrivateOrAmbiguousCustomBlockHeader(
+            { rawText: text, private: false },
+            options.configuration,
+          )
+        ) {
+          return [];
+        }
+        assertKnownCustomBlockInlineTags(text, options.configuration);
+        return [project(text, `customBlocks.${tag}[${i}]`)!];
+      }),
+    ]),
+  );
+}
+
 /** Projects source-ordered custom blocks and keeps their legacy view in sync. */
 function projectCustomBlocks(
   entry: CssDocEntry,
@@ -321,21 +349,11 @@ function projectCustomBlocks(
 ): Pick<CssDocEntry, "customBlocks" | "customBlockData"> {
   if (!entry.customBlockData || !original.customBlockData) {
     return entry.customBlocks
-      ? {
-          customBlocks: Object.fromEntries(
-            Object.entries(entry.customBlocks).map(([tag, blocks]) => [
-              tag,
-              blocks.map((text, i) => {
-                assertKnownCustomBlockInlineTags(text, options.configuration);
-                return project(text, `customBlocks.${tag}[${i}]`)!;
-              }),
-            ]),
-          ),
-        }
+      ? { customBlocks: projectLegacyCustomBlocks(entry.customBlocks, project, options) }
       : {};
   }
   const occurrences = original.customBlockData.occurrences.flatMap((occurrence, i) => {
-    if (occurrence.private) return [];
+    if (hasPrivateOrAmbiguousCustomBlockHeader(occurrence, options.configuration)) return [];
     const path = `customBlockData.occurrences[${i}]`;
     assertKnownCustomBlockInlineTags(occurrence.rawText, options.configuration);
     if (occurrence.state !== "untyped") {

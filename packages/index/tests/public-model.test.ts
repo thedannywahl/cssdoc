@@ -45,6 +45,64 @@ test("rejects forged typed values before public model projection", () => {
   );
 });
 
+test("does not publish a forged public flag on private or ambiguous custom-block metadata", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "internal", syntaxKind: "inline", aliasFor: "private" }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      allowMultiple: true,
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "string" },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  const entries = parseCssDocs(
+    `/** @component button
+ * @priority hidden {@private} - Secret one.
+ * @priority hidden {@internal} - Secret two.
+ * @priority hidden {@unknown} - Secret three.
+ * @priority "{@private}" - Quoted value.
+ */ .button {}`,
+    { configuration },
+  );
+  for (const occurrence of entries[0].customBlockData!.occurrences) occurrence.private = false;
+
+  for (const options of [{ configuration }, {}]) {
+    const [projected] = projectPublicSnapshot(entries, options);
+
+    expect(projected.customBlockData?.occurrences).toHaveLength(1);
+    expect(projected.customBlockData?.occurrences[0]).toMatchObject({ value: "{@private}" });
+    expect(JSON.stringify(projected)).not.toContain("Secret");
+  }
+});
+
+test("does not publish private metadata from legacy custom blocks", () => {
+  const [entry] = parseCssDocs("/** @component button */ .button {}");
+  entry.customBlocks = {
+    note: [
+      "{@private} - Secret.",
+      "{@unknown} - Ambiguous.",
+      '"{@private}" - Quoted.',
+      "- Prose with {@private}.",
+    ],
+  };
+
+  const [projected] = projectPublicSnapshot([entry]);
+
+  expect(projected.customBlocks?.note).toEqual([
+    '"{@private}" - Quoted.',
+    "- Prose with {@private}.",
+  ]);
+});
+
 test("projects custom block prose and drops typed values containing private links", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
