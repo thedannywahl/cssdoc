@@ -1,9 +1,13 @@
+import { safeProseUrl } from "@cssdoc/core";
 import {
   AMPERSAND_CHAR,
   GREATER_THAN_CHAR,
   LESS_THAN_CHAR,
   QUOTE_DOUBLE_CHAR,
 } from "@cssdoc/regex";
+
+import { runHtmlHook } from "./hooks.ts";
+import { resolveHtmlDocumentOptions, themeStylesheet, type HtmlDocumentOptions } from "./theme.ts";
 
 /** Escapes text for safe inclusion in HTML text and attribute values. */
 export const escapeHtml = (text: string | undefined): string =>
@@ -27,30 +31,44 @@ const FAVICON = `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(I
 /** Embeds the dark-mode color variant as an SVG data URI. */
 const FAVICON_DARK = `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(ICON_SVG.replace("#007352", "#2BC692")))}`;
 
-/** Defines the inline styles included in every generated page. */
-const STYLE = `
-:root { color-scheme: light dark; }
-body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
-h1 { margin-bottom: 0.25rem; } h2 { margin-top: 2rem; border-bottom: 1px solid #8884; padding-bottom: 0.2rem; }
-code { font-family: ui-monospace, monospace; background: #8881; padding: 0.1em 0.3em; border-radius: 3px; }
-table { border-collapse: collapse; width: 100%; margin: 0.5rem 0; }
-th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid #8883; vertical-align: top; }
-.badge { font-size: 0.75rem; border: 1px solid #8886; border-radius: 999px; padding: 0.05em 0.5em; }
-.warn { background: #f5a5; border-left: 3px solid #d80; padding: 0.5rem 0.75rem; border-radius: 3px; }
-pre { background: #8881; padding: 0.75rem; border-radius: 4px; overflow: auto; }
-a { color: inherit; }
-.prose-plain { white-space: pre-wrap; }
-`;
+/** Location context needed by the document hook, without exposing project lookups. */
+interface HtmlDocumentLocation {
+  readonly kind: "record" | "index";
+  readonly pageName: string;
+  readonly baseHref: string;
+  readonly extension: string;
+}
 
 /** Wraps page content in a self-contained HTML document. */
-export function renderDocument(title: string, body: string): string {
-  return `<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(title)}</title><link rel="icon" href="${FAVICON}"><link rel="icon" media="(prefers-color-scheme: dark)" href="${FAVICON_DARK}"><style>${STYLE}</style></head>
-<body>
+export function renderDocument(
+  title: string,
+  body: string,
+  options: HtmlDocumentOptions | undefined,
+  location: HtmlDocumentLocation,
+): string {
+  const { theme, language, hooks } = resolveHtmlDocumentOptions(options);
+  const defaultHtml = `<!doctype html>
+<html lang="${escapeHtml(language)}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>${escapeHtml(title)}</title><link rel="icon" href="${FAVICON}"><link rel="icon" media="(prefers-color-scheme: dark)" href="${FAVICON_DARK}"><style>${themeStylesheet(theme)}</style></head>
+<body class="cssdoc-page" data-cssdoc-theme="${escapeHtml(theme.id)}">
 ${body}
 </body>
 </html>
 `;
+  if (!hooks.document) return defaultHtml;
+  return runHtmlHook(
+    "document hook",
+    Object.freeze({
+      ...location,
+      title,
+      language,
+      themeId: theme.id,
+      body,
+      defaultHtml,
+      escapeHtml,
+      isSafeUrl: (value: string) => safeProseUrl(value),
+    }),
+    hooks.document,
+  );
 }

@@ -6,6 +6,7 @@ import {
 } from "@cssdoc/core";
 import {
   customBlockDisplay,
+  canonicalSectionKey,
   remarkSectionTitle,
   renderReference,
   type ReferenceRenderContext,
@@ -20,11 +21,18 @@ export const code = (text: string | undefined): string =>
   text ? `<code>${escapeHtml(text)}</code>` : "—";
 
 /** Renders a table from headers and preformatted cell content. */
-export function table(headers: string[], rows: string[][]): string {
+export function table(headers: string[], rows: string[][], caption?: string): string {
   if (rows.length === 0) return "";
-  const head = `<tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr>`;
+  const head = `<tr>${headers.map((h) => `<th scope="col">${escapeHtml(h)}</th>`).join("")}</tr>`;
   const body = rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("\n");
-  return `<table>${head}\n${body}</table>`;
+  const isWide = headers.length >= 3;
+  const accessibleCaption = caption ?? `Table columns: ${headers.join(", ")}`;
+  const attributes = isWide
+    ? ` role="region" tabindex="0" aria-label="Scrollable table: ${escapeHtml(accessibleCaption)}"`
+    : "";
+  const tableCaption = `<caption class="cssdoc-sr-only">${escapeHtml(accessibleCaption)}</caption>`;
+  const wideClass = isWide ? " cssdoc-table-scroll-wide" : "";
+  return `<div class="cssdoc-table-scroll${wideClass}"${attributes}><table class="cssdoc-table">${tableCaption}${head}\n${body}</table></div>`;
 }
 
 /** Renders condition and scope tables. */
@@ -85,6 +93,12 @@ export type RelatedResolver = (
   index: number,
 ) => CssDocProseLink | undefined;
 
+/** A built-in record section before its heading is serialized. */
+export interface HtmlRenderedSection {
+  readonly title: string;
+  readonly content: string;
+}
+
 /** Maps HTML section titles to shared ordering keys. */
 const HTML_SECTION_KEYS: Record<HtmlSectionTitle, SectionKey> = {
   Annotations: "annotations",
@@ -129,12 +143,42 @@ function htmlSectionKey(title: HtmlSectionTitle): SectionKey {
   return HTML_SECTION_KEYS[title];
 }
 
+/** Returns the HTML heading for a canonical built-in section key. */
+export function htmlSectionTitle(key: SectionKey): string {
+  const canonical = canonicalSectionKey(key);
+  if (canonical === "remarks") return remarkSectionTitle(undefined);
+  if (canonical.startsWith("remarks:")) {
+    return remarkSectionTitle(canonical.slice("remarks:".length));
+  }
+  const match = Object.entries(HTML_SECTION_KEYS).find(
+    ([, sectionKey]) => canonicalSectionKey(sectionKey) === canonical,
+  );
+  if (!match) throw new TypeError(`Unsupported HTML section key "${key}".`);
+  return match[0];
+}
+
+/** Returns a stable, CSS-selector-safe anchor derived from a canonical section key. */
+export function sectionAnchorId(key: SectionKey | `custom:${string}`): string {
+  const encoded = Array.from(key, (character) => {
+    const codePoint = character.codePointAt(0) ?? 0;
+    const alphaNumeric =
+      (codePoint >= 0x30 && codePoint <= 0x39) ||
+      (codePoint >= 0x41 && codePoint <= 0x5a) ||
+      (codePoint >= 0x61 && codePoint <= 0x7a);
+    return alphaNumeric || codePoint === 0x2d ? character : `_u${codePoint.toString(16)}_`;
+  }).join("");
+  return `cssdoc-section-${encoded}`;
+}
+
 /** Adds nonempty HTML sections by their shared ordering key. */
 export function pageSection(
-  sections: Map<SectionKey, string>,
+  sections: Map<SectionKey, HtmlRenderedSection>,
 ): (title: HtmlSectionTitle, html: string) => void {
   return (title, html) => {
-    if (html) sections.set(htmlSectionKey(title), `<h2>${title}</h2>\n${html}`);
+    const key = htmlSectionKey(title);
+    if (html) {
+      sections.set(key, { title, content: html });
+    }
   };
 }
 
@@ -144,7 +188,7 @@ export function pageIndexLink(indexHref: string | undefined): string[] {
   const link = safeProseUrl(indexHref)
     ? `<a href="${escapeHtml(indexHref)}">← Index</a>`
     : "← Index";
-  return [`<p>${link}</p>`];
+  return [`<nav class="cssdoc-index-link" aria-label="Page navigation">${link}</nav>`];
 }
 
 /** Renders optional since and group metadata. */
@@ -153,7 +197,7 @@ export function pageMeta(entry: CssDocEntry): string[] {
     entry.since && `<strong>Since:</strong> ${escapeHtml(entry.since)}`,
     entry.group && `<strong>Group:</strong> ${escapeHtml(entry.group)}`,
   ].filter(Boolean);
-  return meta.length > 0 ? [`<p>${meta.join(" · ")}</p>`] : [];
+  return meta.length > 0 ? [`<p class="cssdoc-meta">${meta.join(" · ")}</p>`] : [];
 }
 
 /** Groups rendered remarks without duplicating modifier-targeted guidance. */
@@ -191,14 +235,14 @@ export function remarksSections(
   entry: CssDocEntry,
   targetedSpans: ReadonlySet<string>,
   references: ReferenceRenderContext,
-  sections: Map<SectionKey, string>,
+  sections: Map<SectionKey, HtmlRenderedSection>,
 ): Array<`remarks:${string}`> {
   const dynamic: Array<`remarks:${string}`> = [];
   const grouped = collectRemarks(entry, targetedSpans, references);
   addModelRemarks(entry, grouped);
   for (const [kind, bodies] of grouped) {
     const key = kind === undefined ? "remarks" : (`remarks:${kind}` as const);
-    sections.set(key, `<h2>${escapeHtml(remarkSectionTitle(kind))}</h2>\n${bodies.join("\n")}`);
+    sections.set(key, { title: remarkSectionTitle(kind), content: bodies.join("\n") });
     if (kind !== undefined) dynamic.push(`remarks:${kind}`);
   }
   return dynamic;

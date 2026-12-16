@@ -64,7 +64,7 @@ export function renderProse(
   if (mode === "plain") {
     const escaped = toHtml({ type: "text", value: prepared });
     const tag = inline ? "span" : "p";
-    return `<${tag} class="prose-plain">${escaped}</${tag}>`;
+    return `<${tag} class="prose-plain cssdoc-prose-plain">${escaped}</${tag}>`;
   }
   const tree = fromMarkdown(prepared, {
     extensions: [gfm()],
@@ -99,7 +99,7 @@ export function renderLinkedProse(
   );
   if (body.mode === "markdown") return renderProse(result, inline, "markdown");
   const tag = inline ? "span" : "p";
-  return `<${tag} class="prose-plain">${result}</${tag}>`;
+  return `<${tag} class="prose-plain cssdoc-prose-plain">${result}</${tag}>`;
 }
 
 /** Escapes plain prose without interpreting authored markup. */

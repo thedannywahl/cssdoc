@@ -13,9 +13,9 @@ test("renderPage produces a standalone, escaped HTML document", () => {
   expect(html).toContain("<style>");
   expect(html).toContain('<link rel="icon" href="data:image/svg+xml;base64,');
   expect(html).toContain("<code>.button</code>");
-  expect(html).toContain("<h2>Modifiers</h2>");
+  expect(html).toContain("Modifiers</h2>");
   expect(html).toContain(".-color-secondary");
-  expect(html).toContain("<h2>Annotations</h2>");
+  expect(html).toContain("Annotations</h2>");
   expect(html).toContain("Keyboard focus stays visible.");
   expect(html).toContain("<strong>Refs:</strong>");
 });

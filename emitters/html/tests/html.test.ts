@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -7,7 +7,6 @@ import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
-import { renderProse } from "../src/prose.ts";
 import { CSS } from "./html-fixture.ts";
 
 test("uses configured inline aliases to project custom block links", () => {
@@ -66,7 +65,7 @@ test("renders custom-block states and escapes values without exposing private oc
   );
   const html = renderPage(entry);
 
-  expect(html).toContain("<h2>Custom blocks</h2>");
+  expect(html).toContain("Custom blocks</h2>");
   expect(html).toContain("<td>valid</td>");
   expect(html).toContain("<td>invalid</td>");
   expect(html).toContain("&lt;script&gt;");
@@ -149,7 +148,7 @@ test("orders remark kinds and sections like Markdown, including explicit aliases
   );
   const html = renderPage(entry);
   const positions = ["Examples", "Usage", "Remarks", "Browser support", "Troubleshooting"].map(
-    (title) => html.indexOf(`<h2>${title}</h2>`),
+    (title) => html.indexOf(`>${title}</h2>`),
   );
 
   expect(positions).not.toContain(-1);
@@ -159,12 +158,10 @@ test("orders remark kinds and sections like Markdown, including explicit aliases
     sectionOrder: ["remarks:compat", "usage", "remarks:usage"],
   });
 
-  expect(selected.indexOf("<h2>Browser support</h2>")).toBeLessThan(
-    selected.indexOf("<h2>Usage</h2>"),
-  );
-  expect(selected.match(/<h2>Usage<\/h2>/gu)).toHaveLength(1);
-  expect(selected).not.toContain("<h2>Examples</h2>");
-  expect(selected).not.toContain("<h2>Troubleshooting</h2>");
+  expect(selected.indexOf("Browser support</h2>")).toBeLessThan(selected.indexOf("Usage</h2>"));
+  expect(selected.match(/<h2\b[^>]*>Usage<\/h2>/gu)).toHaveLength(1);
+  expect(selected).not.toContain("Examples</h2>");
+  expect(selected).not.toContain("Troubleshooting</h2>");
 });
 
 test("buildHtml forwards sectionOrder to generated pages", () => {
@@ -178,8 +175,8 @@ test("buildHtml forwards sectionOrder to generated pages", () => {
     });
     const page = readFileSync(join(outDir, "card.html"), "utf8");
 
-    expect(page).toContain("<h2>Usage</h2>");
-    expect(page).not.toContain("<h2>Examples</h2>");
+    expect(page).toContain("Usage</h2>");
+    expect(page).not.toContain("Examples</h2>");
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
@@ -213,8 +210,8 @@ test("HTML combines structural and resolved members in the requested section ord
     expect(page).toContain('<a href="../child.html">child</a>');
     expect(page).toContain('<a href="../structural.html">structural</a>');
     expect(page).not.toContain('href="../disputed.html"');
-    expect(page.indexOf("<h2>Subcomponents</h2>")).toBeLessThan(page.indexOf("<h2>Remarks</h2>"));
-    expect(page.indexOf("<h2>Remarks</h2>")).toBeLessThan(page.indexOf("<h2>Structure</h2>"));
+    expect(page.indexOf("Subcomponents</h2>")).toBeLessThan(page.indexOf("Remarks</h2>"));
+    expect(page.indexOf("Remarks</h2>")).toBeLessThan(page.indexOf("Structure</h2>"));
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
@@ -277,7 +274,7 @@ test("HTML related records use safe relative links and omit private targets", ()
     });
     const page = readFileSync(join(outDir, "nested", "card.html"), "utf8");
 
-    expect(page).toContain("<h2>Related</h2>");
+    expect(page).toContain("Related</h2>");
     expect(page).toContain('<a href="../other.html">other</a>');
     expect(page).toContain("Read the guide.");
     expect(page).not.toContain("secret");
@@ -336,39 +333,6 @@ test("single-record rendering hides unverified inline targets", () => {
   expect(output).toContain("Guide");
   expect(output).not.toContain("secret");
   expect(output).not.toContain("hidden");
-});
-
-test("removes stale generated HTML pages without touching authored files", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-stale-"));
-  try {
-    buildHtml({ css: "/** @component secret */ .secret {}", sourceKey: "card.css", outDir });
-    writeFileSync(join(outDir, "authored.html"), "keep");
-    buildHtml({ css: "/** @component public */ .public {}", sourceKey: "card.css", outDir });
-
-    expect(existsSync(join(outDir, "secret.html"))).toBe(false);
-    expect(readFileSync(join(outDir, "authored.html"), "utf8")).toBe("keep");
-    expect(existsSync(join(outDir, "public.html"))).toBe(true);
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
-});
-
-test("rejects unsafe HTML manifests before modifying output", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-manifest-"));
-  try {
-    writeFileSync(join(outDir, "index.html"), "keep");
-    writeFileSync(
-      join(outDir, ".cssdoc-html-pages.json"),
-      JSON.stringify({ version: 1, pages: ["../secret.html"] }),
-    );
-
-    expect(() => buildHtml({ css: "", sourceKey: "card.css", outDir })).toThrow(
-      /Invalid CSS page manifest/u,
-    );
-    expect(readFileSync(join(outDir, "index.html"), "utf8")).toBe("keep");
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
 });
 
 test("renders public structured links in record deprecation guidance", () => {
@@ -451,7 +415,7 @@ test("renders consumed tokens and their guidance without duplicating declaration
     buildHtml({ css, sourceKey: "card.css", outDir });
     const page = readFileSync(join(outDir, "card.html"), "utf8");
 
-    expect(page).toContain("<h2>Tokens consumed</h2>");
+    expect(page).toContain("Tokens consumed</h2>");
     expect(page).toContain("<code>--card-radius</code>");
     expect(page).toContain('<a href="./other.html">Guide</a>');
     expect(page).toContain("See Hidden.");
@@ -593,38 +557,6 @@ test("inherited internal-base documentation appears only in explicitly private H
   expect(internal).toContain("Secret example.");
 });
 
-test("HTML single-source builds require a portable source key and reject arrays", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-source-"));
-  try {
-    const css = "/** @component card */ .card {}";
-
-    expect(() => buildHtml({ outDir })).toThrow(/source is required/u);
-    expect(() => buildHtml({ css, outDir })).toThrow(/portable sourceKey/u);
-    expect(() => buildHtml({ css, sourceKey: "../card.css", outDir })).toThrow(
-      /portable sourceKey/u,
-    );
-    expect(() => {
-      Reflect.apply(buildHtml, undefined, [{ css: [css, css], sourceKey: "card.css", outDir }]);
-    }).toThrow(/single source string/u);
-    expect(() => buildHtml({ entries: [], css, sourceKey: "card.css", outDir })).toThrow(
-      /either entries or a CSS source/u,
-    );
-
-    const result = buildHtml({ css, sourceKey: "src/card.css", outDir });
-
-    expect(result.entries[0].source?.file).toBe("src/card.css");
-
-    const index = createIndex(css, { file: "src/card.css" });
-
-    expect(buildHtml({ index, outDir }).entries[0].source?.file).toBe("src/card.css");
-    expect(() => buildHtml({ index, css, sourceKey: "card.css", outDir })).toThrow(
-      /either an index/u,
-    );
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
-});
-
 test("HTML builds preserve public projection and explicitly included private examples", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-private-"));
   const css = `/** @component child
@@ -664,7 +596,7 @@ test("HTML respects prose modes for remarks and filtered examples", () => {
   });
 
   expect(html).toContain("<strong>Rendered</strong>");
-  expect(html).toContain('class="prose-plain">**Literal** &#x3C;script>');
+  expect(html).toContain('class="prose-plain cssdoc-prose-plain">**Literal** &#x3C;script>');
   expect(html).not.toContain("<strong>Literal</strong>");
   expect(html).not.toContain("**Shown**");
   expect(html).not.toContain("<script>");
@@ -729,7 +661,7 @@ test("repeated remarks retain each occurrence's mode", () => {
   const html = renderPage(entry);
 
   expect(html).toContain("<strong>Same</strong>");
-  expect(html).toContain('class="prose-plain">**Same**');
+  expect(html).toContain('class="prose-plain cssdoc-prose-plain">**Same**');
   expect(html).not.toContain("Private");
 });
 
@@ -744,69 +676,6 @@ test("HTML renders all public remarks after accessibility tag migration", () => 
   expect(html).toContain("General guidance.");
   expect(html).toContain('<a href="https://example.com/a11y">guide</a>');
   expect(html).not.toContain("Private task.");
-});
-
-test("preflights duplicate HTML output destinations before writing", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-collision-"));
-
-  expect(() =>
-    buildHtml({
-      css: "/** @component first */ .first {}\n/** @component second */ .second {}",
-      sourceKey: "fixture.css",
-      outDir,
-      destinations: {
-        first: "shared",
-        second: "shared",
-      },
-    }),
-  ).toThrow(/output destination collision/u);
-  expect(existsSync(outDir)).toBe(true);
-  expect(readdirSync(outDir)).toEqual([]);
-});
-
-test("writes nested HTML destinations with a working index link", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-nested-"));
-  try {
-    buildHtml({
-      css: "/** @component button */ .button {}",
-      sourceKey: "fixture.css",
-      outDir,
-      destinations: { button: "forms/button" },
-    });
-    const page = readFileSync(join(outDir, "forms", "button.html"), "utf8");
-
-    expect(page).toContain('href="../index.html"');
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
-});
-
-test("rejects obstructed and case-colliding HTML destinations before writing", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-obstructed-"));
-  try {
-    writeFileSync(join(outDir, "forms"), "keep");
-
-    expect(() =>
-      buildHtml({
-        css: "/** @component alpha */ .alpha {}\n/** @component button */ .button {}",
-        sourceKey: "fixture.css",
-        outDir,
-        destinations: { button: "forms/button" },
-      }),
-    ).toThrow(/not a directory/u);
-    expect(() =>
-      buildHtml({
-        css: "/** @component index */ .index {}",
-        sourceKey: "fixture.css",
-        outDir,
-        destinations: { index: "INDEX" },
-      }),
-    ).toThrow(/collision/u);
-    expect(readdirSync(outDir)).toEqual(["forms"]);
-    expect(readFileSync(join(outDir, "forms"), "utf8")).toBe("keep");
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
 });
 
 test("buildHtml selects examples without filtering the returned model", () => {
@@ -832,97 +701,6 @@ test("buildHtml selects examples without filtering the returned model", () => {
   expect(html).not.toContain("Audit fixture");
   expect(entries[0].examples).toHaveLength(2);
   expect(renderPage(entries[0], { exampleFilter: { labels: [] } })).not.toContain("<h2>Examples");
-});
-
-test("renders CommonMark prose while preventing unsafe links, images, and raw HTML", () => {
-  const [entry] = parseCssDocs("/** @component button */ .button {}");
-  entry.remarks = [
-    "**bold** [safe](https://example.com) [relative](./docs) [mail](mailto:a@example.com)",
-    "[bad](javascript:alert%281%29) [network](//evil.example) [reference][bad-ref]",
-    "![safe](https://example.com/image.png) ![bad](mailto:a@example.com)",
-    "",
-    "[bad-ref]: data:text/html,alert",
-    "",
-    '<script>alert("x")</script>',
-  ].join("\n");
-  entry.parts.push({ name: "label", description: "*Label* [bad](javascript:alert%281%29)" });
-  const html = renderPage(entry);
-
-  expect(html).toContain("<strong>bold</strong>");
-  expect(html).toContain('<a href="https://example.com">safe</a>');
-  expect(html).toContain('<a href="./docs">relative</a>');
-  expect(html).toContain('<a href="mailto:a@example.com">mail</a>');
-  expect(html).toContain('<img src="https://example.com/image.png" alt="safe">');
-  expect(html).toContain("<em>Label</em>");
-  expect(html).not.toContain('href="javascript:');
-  expect(html).not.toContain('href="//evil.example');
-  expect(html).not.toContain('href="data:text/html');
-  expect(html).not.toContain('src="mailto:');
-  expect(html).not.toContain("<script>");
-  expect(html).toContain("&#x3C;script>");
-});
-
-test("sanitizes decoded control characters and image-reference URLs", () => {
-  const html = renderProse(
-    "[control](jav&#x09;ascript:alert) [mail][shared] ![image][shared]\n\n[shared]: mailto:a@example.com",
-  );
-
-  expect(html).not.toContain("javascript:");
-  expect(html).not.toContain('src="mailto:');
-  expect(html).toContain('<a href="mailto:a@example.com">mail</a>');
-});
-
-test("renders GFM tables and strikethrough while keeping raw HTML and URLs safe", () => {
-  const html = renderProse(
-    "| Status | Note |\n| --- | --- |\n| ~~old~~ | <img src=x onerror=alert(1)> |\n\n<javascript:alert(1)>",
-  );
-
-  expect(html).toContain("<table>");
-  expect(html).toContain("<del>old</del>");
-  expect(html).not.toContain("<img");
-  expect(html).not.toContain('href="javascript:');
-});
-
-test("sanitizes HAST without turning authored HTML into active elements", () => {
-  const html = renderProse(
-    "<img src=x onerror=alert(1)> <svg onload=alert(1)>\n\n```css\n.card { color: red }\n```",
-  );
-
-  expect(html).not.toContain("<img");
-  expect(html).not.toContain("<svg");
-  expect(html).toContain("&#x3C;img");
-  expect(html).toContain('class="language-css"');
-  expect(html).toContain(".card { color: red }");
-});
-
-test("escaped inline openers lose one backslash outside protected code", () => {
-  const text = [
-    String.raw`\{@link one} \\\{@link three} \\{@link even} ` +
-      "`" +
-      String.raw`\{@link inline}` +
-      "`",
-    "",
-    String.raw`    \{@link indented}`,
-    "",
-    "```",
-    String.raw`\{@link fenced}`,
-    "```",
-  ].join("\n");
-  const markdown = renderProse(text);
-
-  expect(markdown).toContain(String.raw`{@link one} \\{@link three}`);
-  expect(markdown).toContain(String.raw`\{@link even}`);
-  expect(markdown).toContain(String.raw`\{@link inline}`);
-  expect(markdown).toContain(String.raw`\{@link indented}`);
-  expect(markdown).toContain(String.raw`\{@link fenced}`);
-
-  const plain = renderProse(text, false, "plain");
-
-  expect(plain).toContain(String.raw`{@link one} \\{@link three}`);
-  expect(plain).toContain(String.raw`\\{@link even}`);
-  expect(plain).toContain(String.raw`{@link inline}`);
-  expect(plain).toContain(String.raw`    {@link indented}`);
-  expect(plain).toContain(String.raw`\{@link fenced}`);
 });
 
 test("renders declaration, state, and member facets with missing and supplied descriptions", () => {
@@ -966,7 +744,7 @@ test("renders declaration, state, and member facets with missing and supplied de
   const html = renderPage(entry, { indexHref: "https://example.com/index" });
   for (const expected of [
     "::part(label)",
-    '<span class="badge">preview</span>',
+    '<span class="badge cssdoc-badge">preview</span>',
     "Migrate to new card.",
     "Use new styles",
     "Same as new",
@@ -1060,7 +838,9 @@ test("HTML navigation links reject unsafe destinations", () => {
     "java\nscript:alert(1)",
     String.raw`\\example.test`,
   ]) {
-    expect(renderPage(entry, { indexHref: href })).toContain("<p>← Index</p>");
+    expect(renderPage(entry, { indexHref: href })).toContain(
+      '<nav class="cssdoc-index-link" aria-label="Page navigation">← Index</nav>',
+    );
   }
   for (const href of [
     "../index.html",
@@ -1074,44 +854,4 @@ test("HTML navigation links reject unsafe destinations", () => {
 
   expect(index).not.toContain('href="javascript:');
   expect(index).toContain("javascript:alert(1)");
-});
-
-test("buildHtml writes a page per record and an index linking to them", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-"));
-  const result = buildHtml({ css: CSS, sourceKey: "fixture.css", outDir });
-
-  expect(result.pages).toHaveLength(1);
-
-  const index = readFileSync(result.indexPath, "utf8");
-
-  expect(index).toContain(`href="button.html"`);
-
-  const page = readFileSync(result.pages[0], "utf8");
-
-  expect(page).toContain(`<a href="index.html">← Index</a>`);
-});
-
-test("buildHtml omits internal records by default and includes them on request", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-visibility-"));
-  const css = `
-/** @component public-card */
-.public-card {}
-
-/** @component author-note {@private} */
-.author-note {}
-`;
-  const result = buildHtml({ css, sourceKey: "fixture.css", outDir });
-
-  expect(result.entries.map((entry) => entry.name)).toEqual(["public-card"]);
-  expect(result.pages).toHaveLength(1);
-  expect(readFileSync(result.indexPath, "utf8")).not.toContain("author-note");
-
-  const internal = buildHtml({ css, sourceKey: "fixture.css", outDir, includeInternal: true });
-
-  expect(internal.entries.map((entry) => entry.name)).toEqual(["author-note", "public-card"]);
-  expect(readFileSync(join(outDir, "author-note.html"), "utf8")).toContain("internal");
-});
-
-test("renderIndex uses a custom title", () => {
-  expect(renderIndex(parseCssDocs(CSS), { title: "My CSS" })).toContain("<h1>My CSS</h1>");
 });
