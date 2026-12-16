@@ -75,47 +75,43 @@ afterEach(() => {
   }
 });
 
-function encodeSemanticTokens(text, omittedToken) {
+function lineSemanticTokens(value, line) {
   const entries = [];
-  const lines = text.split(/\r?\n/u);
-  for (const [line, value] of lines.entries()) {
-    const trimmed = value.trimStart();
-    const tokens = [
-      ["@component", 4],
-      ["@utility", 4],
-      ["@stage", 4],
-      ["@group", 4],
-      ["@element", 4],
-      ["@remarks", 4],
-    ];
-    for (const [tokenText, type] of tokens) {
-      if (trimmed.startsWith(`* ${tokenText}`) || trimmed.startsWith(`/** ${tokenText}`)) {
-        entries.push({ line, start: value.indexOf(tokenText), length: tokenText.length, type });
-      }
-    }
-    for (const [tokenText, type] of [
-      ["{@link", 4],
-      ["{@profile", 4],
-      ["beta", 1],
-      ["Form Controls", 1],
-      ["phrasing", 1],
-      ["—", 0],
-    ]) {
-      const start = value.indexOf(tokenText);
-      if (start !== -1) {
-        const inlineTag = tokenText.startsWith("{");
-        entries.push({
-          line,
-          start: start + Number(inlineTag),
-          length: tokenText.length - Number(inlineTag),
-          type,
-        });
-      }
+  const trimmed = value.trimStart();
+  for (const tokenText of ["@component", "@utility", "@stage", "@group", "@element", "@remarks"]) {
+    if (trimmed.startsWith(`* ${tokenText}`) || trimmed.startsWith(`/** ${tokenText}`)) {
+      entries.push({ line, start: value.indexOf(tokenText), length: tokenText.length, type: 4 });
     }
   }
-  const selected = entries.filter(
-    (entry) => lines[entry.line].slice(entry.start, entry.start + entry.length) !== omittedToken,
-  );
+  for (const [tokenText, type] of [
+    ["{@link", 4],
+    ["{@profile", 4],
+    ["beta", 1],
+    ["Form Controls", 1],
+    ["phrasing", 1],
+    ["—", 0],
+  ]) {
+    const start = value.indexOf(tokenText);
+    if (start !== -1) {
+      const inlineTag = tokenText.startsWith("{");
+      entries.push({
+        line,
+        start: start + Number(inlineTag),
+        length: tokenText.length - Number(inlineTag),
+        type,
+      });
+    }
+  }
+  return entries;
+}
+
+function encodeSemanticTokens(text, omittedToken) {
+  const lines = text.split(/\r?\n/u);
+  const selected = lines
+    .flatMap((value, line) => lineSemanticTokens(value, line))
+    .filter(
+      (entry) => lines[entry.line].slice(entry.start, entry.start + entry.length) !== omittedToken,
+    );
   selected.sort((a, b) => a.line - b.line || a.start - b.start);
   const data = [];
   let previousLine = 0;
