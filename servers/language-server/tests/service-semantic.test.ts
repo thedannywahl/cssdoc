@@ -325,6 +325,25 @@ test("semantic tokens include shared header arguments and dividers without overl
   ).toBe(true);
 });
 
+test("semantic tokens retain later block tags after incomplete header metadata", () => {
+  const text = [
+    "/**",
+    " * @modifier .button--busy {@interaction",
+    " * @component sample",
+    " */",
+  ].join("\n");
+  const lines = text.split("\n");
+  const svc = new CssDocLanguageService(createIndex(""));
+  const tags = svc
+    .semanticTokens(text)
+    .filter((token) => token.tokenType === 4)
+    .map((token) =>
+      lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
+    );
+
+  expect(tags).toContain("@component");
+});
+
 test("semantic tokens retain named @ref subjects and their divider", () => {
   const text = "/** @ref badge.icon-1 - badge.icon-1 is prose too. */";
   const svc = new CssDocLanguageService(createIndex(""));
