@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -71,6 +71,56 @@ test("reuses configured projects and refreshes unsaved, disk, and closed depende
     expect(values()).toEqual(["xs", "xxl"]);
     expect(createLanguageService).toHaveBeenCalledTimes(2);
     expect(report).not.toHaveBeenCalled();
+  } finally {
+    projects.dispose();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("refreshes project membership on creation and deletion without including excluded files", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-checker-membership-"));
+  const included = join(directory, "src");
+  const excluded = join(directory, "excluded");
+  const source = [
+    "declare const css: (parts: TemplateStringsArray, ...values: unknown[]) => unknown;",
+    "const sheet = css`.card--${(p: { size: 'wide' }) => p.size} {}`;",
+  ].join("\n");
+  const first = join(included, "first.ts");
+  const added = join(included, "added.ts");
+  const ignored = join(excluded, "ignored.ts");
+  const projects = new CheckerProjects(
+    () => ts,
+    () => directory,
+    (message) => {
+      throw new Error(message);
+    },
+  );
+  const resolve = (path: string) =>
+    projects.resolve(
+      path,
+      source,
+      projectCssWithInterpolations(source, { ...createBabelEmbeddedOptions(path), host: "js" }),
+      new Map(),
+    );
+  try {
+    mkdirSync(included);
+    mkdirSync(excluded);
+    writeFileSync(join(directory, "tsconfig.json"), '{"include":["src/**/*.ts"]}');
+    writeFileSync(first, source);
+    writeFileSync(ignored, source);
+
+    expect(resolve(first)).toContainEqual(expect.objectContaining({ value: "wide" }));
+    expect(resolve(ignored)).toEqual([]);
+
+    writeFileSync(added, source);
+    projects.invalidate(true);
+
+    expect(resolve(added)).toContainEqual(expect.objectContaining({ value: "wide" }));
+
+    unlinkSync(added);
+    projects.invalidate(true);
+
+    expect(resolve(added)).toEqual([]);
   } finally {
     projects.dispose();
     rmSync(directory, { recursive: true, force: true });

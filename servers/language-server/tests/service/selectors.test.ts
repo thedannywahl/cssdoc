@@ -1,9 +1,11 @@
+import { createBabelEmbeddedOptions } from "@cssdoc/embedded-estree/babel";
 import { createIndex } from "@cssdoc/index";
 import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
 import { indexForInlayHints } from "../../src/service/embedded-index.ts";
 import { EmbeddedOptionsCache } from "../../src/service/embedded-options.ts";
+import { localSelectorTarget } from "../../src/service/local-selector-context.ts";
 import { selectorTarget } from "../../src/service/selector-context.ts";
 import {
   baseComponentInSelector,
@@ -80,6 +82,26 @@ test("uses local authoring only for JavaScript interpolations without a project 
   expect(selectorTarget(text, start, "/workspace/card.ts", ranges, scope, cache)).toBeUndefined();
   expect(selectorTarget(text, start, "/workspace/card.css", ranges, scope, cache)).toBeUndefined();
   expect(selectorTarget(text, 0, "/workspace/card.ts", ranges, scope, cache)).toBeUndefined();
+  expect(localSelectorTarget(text, start, "/workspace/\u0001.ts", scope, cache)).toBeUndefined();
+});
+
+test("keeps local selector lookup conservative when metadata is unavailable", () => {
+  const scope = {
+    dir: "",
+    index: createIndex(""),
+    severities: DEFAULT_RULE_SEVERITIES,
+    naming: {},
+  };
+  const text = "const sheet = css`${missing} .card {}`;";
+  const start = text.indexOf("${");
+  const withoutMetadata = new EmbeddedOptionsCache((path) => ({
+    ...createBabelEmbeddedOptions(path),
+    applyTemplateMetadata: undefined,
+  }));
+
+  expect(
+    localSelectorTarget(text, start, "/workspace/card.ts", scope, withoutMetadata),
+  ).toBeUndefined();
 });
 
 test("builds inlay hint indexes for standalone CSS and embedded documents", () => {
