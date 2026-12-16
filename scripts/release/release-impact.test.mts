@@ -110,8 +110,15 @@ test("reads the actual multi-document pnpm lock and rejects missing or invalid l
   const lock = readWorkspaceLock(
     readFileSync(new URL("../../pnpm-lock.yaml", import.meta.url), "utf8"),
   );
+  const languageServer = {
+    path: "servers/language-server",
+    manifest: { name: "@cssdoc/language-server" },
+  };
 
   expect(releaseImpact([], [core], [core], { before: lock, after: lock })).toEqual([]);
+  expect(
+    releaseImpact([], [languageServer], [languageServer], { before: lock, after: lock }),
+  ).toEqual([]);
   expect(() => readWorkspaceLock("bad: [")).toThrow("Flow sequence");
   expect(() => readWorkspaceLock("importers: {}")).toThrow("Expected one workspace");
 });

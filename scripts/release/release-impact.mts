@@ -40,6 +40,8 @@ const lockDefinition = {
 } as const;
 /** Validates the workspace dependency lock. */
 const Lockfile: type.instantiate<typeof lockDefinition> = type(lockDefinition);
+/** Recognizes a lock selector already containing its package name, as pnpm writes for aliases. */
+const PACKAGE_SELECTOR = /^(?:@[^/]+\/)?[^@()/]+@/u;
 
 /** Read pnpm's workspace lock, including its separate package-manager document. */
 export function readWorkspaceLock(text: string): typeof Lockfile.infer {
@@ -78,7 +80,9 @@ function consumerFields(manifest: typeof ReleaseManifest.infer): Record<string, 
 /** Resolve npm aliases and ignore links to other workspace packages. */
 function dependencyKey(name: string, version: string): string | undefined {
   if (version.startsWith("link:") || version.startsWith("workspace:")) return undefined;
-  return version.startsWith("npm:") ? version.slice(4) : `${name}@${version}`;
+  if (version.startsWith("npm:")) return version.slice(4);
+  if (PACKAGE_SELECTOR.test(version)) return version;
+  return `${name}@${version}`;
 }
 
 /** Require both the dependency graph and its archive identity. */
