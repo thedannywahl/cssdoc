@@ -31,6 +31,8 @@ const SELECTOR_HEADER_CASES = [
     divider: "—",
   },
   { source: "/** @pseudo ::before - Pseudo. */", argument: "::before", divider: "-" },
+  { source: "/** @csspart header */", argument: "header", divider: "" },
+  { source: "/** @slot actions */", argument: "actions", divider: "" },
   { source: "/** @wrapper :host-context(.page) */", argument: ":host-context(.page)", divider: "" },
   { source: "/** @selector */", argument: "", divider: "" },
   { source: "/** @part - Description only. */", argument: "", divider: "" },
@@ -172,6 +174,14 @@ const RECORD_HEADER_CASES = [
 const GENERIC_HEADER_CASES = [
   { source: "/** @stage beta */", argument: "beta", metadata: "", divider: "" },
   { source: "/** @group Form Controls */", argument: "Form Controls", metadata: "", divider: "" },
+  { source: "/** @remarks a11y - Guidance. */", argument: "a11y", metadata: "", divider: "-" },
+  {
+    source: "/** @annotation keyboard - Keyboard guidance. */",
+    argument: "keyboard",
+    metadata: "",
+    divider: "-",
+  },
+  { source: "/** @extends base */", argument: "base", metadata: "", divider: "" },
   { source: "/** @deprecated legacy */", argument: "legacy", metadata: "", divider: "" },
   { source: "/** @since 1.1 */", argument: "1.1", metadata: "", divider: "" },
   { source: "/** @related other */", argument: "other", metadata: "", divider: "" },
@@ -202,6 +212,8 @@ const GENERIC_HEADER_CASES = [
     divider: "",
   },
 ] as const;
+
+const NO_ARGUMENT_HEADER_CASES = ["readonly", "global", "preventExtensions", "sealed", "frozen"];
 
 async function createTestHighlighter() {
   const highlighter = await createHighlighter({
@@ -357,6 +369,24 @@ test("does not invent description-only forms for tags that require subjects", as
           text: "",
         });
       }
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("does not invent arguments for no-argument block tags", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    for (const tag of NO_ARGUMENT_HEADER_CASES) {
+      const source = `/** @${tag} */`;
+      const parts = partsFor(highlighter, source);
+
+      expect({
+        source,
+        tag: textInScope(parts, "storage.type.class.cssdoc"),
+        argument: textInScope(parts, "variable.parameter.cssdoc"),
+      }).toEqual({ source, tag: `@${tag}`, argument: "" });
     }
   } finally {
     highlighter.dispose();
