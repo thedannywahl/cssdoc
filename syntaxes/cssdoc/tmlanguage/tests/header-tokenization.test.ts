@@ -27,6 +27,8 @@ const SELECTOR_HEADER_CASES = [
 ] as const;
 
 const ATTRIBUTE_STATE_CASES = [
+  { source: "/** @cssstate :disabled */", state: ":disabled" },
+  { source: "/** @cssstate :state(open) - Expanded. */", state: ":state(open)" },
   {
     source: '/** @cssstate [aria-sort="ascending"] */',
     state: '[aria-sort="ascending"]',
@@ -122,7 +124,7 @@ test("tokenizes selector-shaped header values without swallowing metadata or pro
   }
 });
 
-test("tokenizes complete attribute-reflected state values", async () => {
+test("tokenizes complete named, pseudo, and attribute-reflected state values", async () => {
   const highlighter = await createTestHighlighter();
   try {
     for (const { source, state } of ATTRIBUTE_STATE_CASES) {
