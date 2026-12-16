@@ -100,6 +100,7 @@ const TEXTMATE_SELECTOR_TOKEN = String.raw`(?:${TEXTMATE_ATTRIBUTE_SELECTOR}|(?!
 const TEXTMATE_SELECTOR_VALUE = String.raw`${TEXTMATE_SELECTOR_TOKEN}(?:[ \t]+(?![-—](?=[ \t]|\*/|$)|\{@)${TEXTMATE_SELECTOR_TOKEN})*`;
 /** Rules that recognize block-tag names and header subjects inside doc comments. */
 const DOC_COMMENT_TAG_RULE_NAMES = [
+  "header-empty-subject",
   "header-record",
   "header-selector",
   "header-modifier",
@@ -135,16 +136,8 @@ const HEADER_ARGUMENT_TAGS = new Set(
 const HEADER_SELECTOR_TAGS = ["part", "wrapper", "selector", "pseudo", "csspart", "slot"];
 /** Built-in tags whose header values are selectors or CSS condition preludes. */
 const HEADER_QUERY_TAGS = ["scope", "container", "supports", "media"];
-/** Built-in tags with prose-divider or description-only header forms. */
-const REQUIRED_DIVIDER_HEADER_TAGS = [
-  "annotation",
-  "remarks",
-  "deprecated",
-  "example",
-  "scope",
-  "token",
-  "slot",
-] as const;
+/** Built-in tags whose nonempty header values require a prose divider. */
+const REQUIRED_DIVIDER_HEADER_TAGS = ["annotation", "remarks"] as const;
 
 /**
  * Create a tag alternation pattern for TextMate grammar.
@@ -367,6 +360,13 @@ function recordRules(): InjectionGrammar["repository"] {
 /** Builds TextMate rules for part, property, reference, member, and plain block tags. */
 function headerRules(): InjectionGrammar["repository"] {
   return {
+    "header-empty-subject": {
+      match: `(${AT.source}(?:remarks|deprecated|example|scope|token|slot))${WORD_BOUNDARY.source}${SPACE_TAB.source}+([-—])(?=[ \\t]|\\*/|$)`,
+      captures: {
+        "1": { name: TAG_SCOPE },
+        "2": { name: "punctuation.separator.cssdoc" },
+      },
+    },
     "header-record": headerRecordRule(),
     "header-selector": headerSelectorRule(HEADER_SELECTOR_TAGS),
     "header-modifier": headerSelectorRule(["modifier"]),
@@ -467,9 +467,9 @@ function headerArgumentRule(tags: readonly string[]): TmRule {
   return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`);
 }
 
-/** Builds contexts for headers that require a divider or allow a description-only form. */
+/** Builds a header context only when a required prose divider follows a nonempty value. */
 function headerArgumentRequiredDividerRule(tags: readonly string[]): TmRule {
-  return headerArgumentContext(tags, String.raw`(?=(?:[^\r\n]*?[ \t]+)?[-—](?=[ \t]|\*/|$))`);
+  return headerArgumentContext(tags, String.raw`(?=[^ \t\r\n](?:[^\r\n]*?)[ \t]+[-—](?=[ \t]|$))`);
 }
 
 /** Builds a shared metadata-aware header context with a caller-specific subject condition. */
@@ -479,7 +479,7 @@ function headerArgumentContext(
   patterns: TmRule[] = headerArgumentPatterns(),
 ): TmRule {
   return {
-    begin: `(${AT.source}(?:${alt(tags)}))${WORD_BOUNDARY.source}(?=${SPACE_TAB.source}+${subjectCondition})`,
+    begin: `(${AT.source}(?:${alt(tags)}))${WORD_BOUNDARY.source}${SPACE_TAB.source}+${subjectCondition}`,
     beginCaptures: { "1": { name: TAG_SCOPE } },
     end: String.raw`[ \t]+([-—])(?=[ \t]|\*/|$)|(?=\*/)|(?=\r?$)`,
     endCaptures: { "1": { name: "punctuation.separator.cssdoc" } },

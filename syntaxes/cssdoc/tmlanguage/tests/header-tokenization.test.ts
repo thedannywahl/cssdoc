@@ -93,6 +93,29 @@ const EMPTY_SUBJECT_HEADER_CASES = [
   },
 ] as const;
 
+const INVALID_EMPTY_SUBJECT_HEADER_CASES = [
+  {
+    source: "/** @annotation - Missing annotation id. */",
+    scopes: ["variable.parameter.cssdoc", "punctuation.separator.cssdoc"],
+  },
+  {
+    source: "/** @selector - Missing selector. */",
+    scopes: ["entity.other.attribute-name.part.cssdoc", "punctuation.separator.cssdoc"],
+  },
+  {
+    source: "/** @property - Missing custom property. */",
+    scopes: ["support.type.custom-property.cssdoc", "punctuation.separator.cssdoc"],
+  },
+  {
+    source: "/** @cssstate - Missing state. */",
+    scopes: ["support.type.custom-property.cssdoc", "punctuation.separator.cssdoc"],
+  },
+  {
+    source: "/** @member - Missing member. */",
+    scopes: ["entity.name.type.cssdoc", "punctuation.separator.cssdoc"],
+  },
+] as const;
+
 const MULTI_VALUE_HEADER_CASES = [
   {
     source: "/** @token --color, --size - Consumed tokens. */",
@@ -221,6 +244,25 @@ test("tokenizes valid description-only headers without inventing subjects", asyn
         subject: textInScope(parts, subjectScope),
         divider: textInScope(parts, "punctuation.separator.cssdoc"),
       }).toEqual({ source, subject: "", divider: "-" });
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("does not invent description-only forms for tags that require subjects", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    for (const { source, scopes } of INVALID_EMPTY_SUBJECT_HEADER_CASES) {
+      const parts = partsFor(highlighter, source);
+
+      for (const scope of scopes) {
+        expect({ source, scope, text: textInScope(parts, scope) }).toEqual({
+          source,
+          scope,
+          text: "",
+        });
+      }
     }
   } finally {
     highlighter.dispose();
