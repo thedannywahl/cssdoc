@@ -232,6 +232,11 @@ const SIMPLE_HEADER_CASES: ReadonlyArray<{
   { source: "/** @example docs, demo - Examples. */", argument: "docs, demo", divider: "-" },
   { source: "/** @example docs, demo */", argument: "docs, demo" },
   { source: "/** @remarks a11y - Guidance. */", argument: "a11y", divider: "-" },
+  {
+    source: "/** @affects modifier(.button--busy) -> button, toolbar — Affects. */",
+    argument: "modifier(.button--busy) -> button, toolbar",
+    divider: "—",
+  },
   { source: "/** @since 1.1 - Since. */", argument: "1.1", divider: "-" },
   { source: "/** @since 1.1 */", argument: "1.1" },
   { source: "/** @deprecated old-record - Deprecated. */", argument: "old-record", divider: "-" },

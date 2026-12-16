@@ -49,7 +49,16 @@
           "include": "#doc-header-selector"
         },
         {
+          "include": "#doc-header-modifier"
+        },
+        {
           "include": "#doc-header-query"
+        },
+        {
+          "include": "#doc-header-property"
+        },
+        {
+          "include": "#doc-header-state"
         },
         {
           "include": "#doc-header-token"
@@ -275,6 +284,36 @@
         }
       ]
     },
+    "header-modifier": {
+      "begin": "(@(?:modifier))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "((?:\\[(?:[^\\]\"'\\\\]|\\\\.|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')*\\]|(?!\\*/)[^\\s\\[{])+(?:[ \\t]+(?![-—](?=[ \\t]|\\*/|$)|\\{@)(?:\\[(?:[^\\]\"'\\\\]|\\\\.|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')*\\]|(?!\\*/)[^\\s\\[{])+)*)",
+          "captures": {
+            "1": {
+              "name": "entity.other.attribute-name.part.cssdoc"
+            }
+          }
+        }
+      ]
+    },
     "header-query": {
       "begin": "(@(?:scope|container|supports|media))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
       "beginCaptures": {
@@ -291,6 +330,63 @@
       "patterns": [
         {
           "include": "#query-header-argument"
+        }
+      ]
+    },
+    "header-property": {
+      "begin": "(@(?:property))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "(--[A-Za-z][\\w\\-]*)",
+          "captures": {
+            "1": {
+              "name": "support.type.custom-property.cssdoc"
+            }
+          }
+        }
+      ]
+    },
+    "header-state": {
+      "begin": "(@(?:cssstate))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "match": "((?:\\[(?:[^\\]\"'\\\\]|\\\\.|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')*\\]|:?[A-Za-z][\\w\\-]*(?:\\([\\w\\-]*\\))?))",
+          "captures": {
+            "1": {
+              "name": "support.type.custom-property.cssdoc"
+            }
+          }
         }
       ]
     },
@@ -386,7 +482,7 @@
       ]
     },
     "header-argument": {
-      "begin": "(@(?:deprecated|element|example|function|group|keyframes|layer|related|since|stage))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(@(?:affects|deprecated|element|example|function|group|keyframes|layer|related|since|stage))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -753,7 +849,16 @@
           "include": "#doc-header-selector"
         },
         {
+          "include": "#doc-header-modifier"
+        },
+        {
           "include": "#doc-header-query"
+        },
+        {
+          "include": "#doc-header-property"
+        },
+        {
+          "include": "#doc-header-state"
         },
         {
           "include": "#doc-header-token"
@@ -903,6 +1008,36 @@
         }
       ]
     },
+    "doc-header-modifier": {
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:modifier))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "((?:\\[(?:[^\\]\"'\\\\]|\\\\.|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')*\\]|(?!\\*/)[^\\s\\[{])+(?:[ \\t]+(?![-—](?=[ \\t]|\\*/|$)|\\{@)(?:\\[(?:[^\\]\"'\\\\]|\\\\.|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')*\\]|(?!\\*/)[^\\s\\[{])+)*)",
+          "captures": {
+            "1": {
+              "name": "entity.other.attribute-name.part.cssdoc"
+            }
+          }
+        }
+      ]
+    },
     "doc-header-query": {
       "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:scope|container|supports|media))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
       "beginCaptures": {
@@ -919,6 +1054,63 @@
       "patterns": [
         {
           "include": "#query-header-argument"
+        }
+      ]
+    },
+    "doc-header-property": {
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:property))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "(--[A-Za-z][\\w\\-]*)",
+          "captures": {
+            "1": {
+              "name": "support.type.custom-property.cssdoc"
+            }
+          }
+        }
+      ]
+    },
+    "doc-header-state": {
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:cssstate))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "match": "((?:\\[(?:[^\\]\"'\\\\]|\\\\.|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')*\\]|:?[A-Za-z][\\w\\-]*(?:\\([\\w\\-]*\\))?))",
+          "captures": {
+            "1": {
+              "name": "support.type.custom-property.cssdoc"
+            }
+          }
         }
       ]
     },
@@ -980,7 +1172,7 @@
       ]
     },
     "doc-header-argument": {
-      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:deprecated|element|example|function|group|keyframes|layer|related|since|stage))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:affects|deprecated|element|example|function|group|keyframes|layer|related|since|stage))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"

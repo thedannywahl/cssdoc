@@ -26,14 +26,17 @@ brace occurs on a later line; parsing remains the authority for syntax and seman
 Header metadata values use the `variable.parameter.cssdoc` scope, while prose link payloads use
 `markup.underline.link.cssdoc`. TextMate remains a lexical fallback and doesn't validate all
 parent-specific metadata placements, or recover every complex header argument boundary. For selected
-simple single-line built-in headers it scopes the argument as `variable.parameter.cssdoc` and `-`/`—`
-as `punctuation.separator.cssdoc`. Selector/name subjects for `@part`, `@wrapper`, `@selector`,
-`@pseudo`, `@csspart`, and `@slot` use the existing part-value scope, including multi-token selectors
-and bracketed attribute selectors with quoted whitespace. `@scope`, `@container`, `@supports`, and
-`@media` scope the full prelude through parentheses and quoted strings up to a top-level divider;
-this remains lexical and doesn't validate CSS conditions. Attribute-reflected `@cssstate` values
-use the same custom-property scope as named and pseudo states. Comma-separated `@token` and
-`@member` values are scoped as complete lists, excluding inline metadata and prose dividers.
+single-line built-in headers it scopes the argument and `-`/`—` prose divider separately.
+Selector/name subjects for `@modifier`, `@part`, `@wrapper`, `@selector`, `@pseudo`, `@csspart`, and
+`@slot` use the existing part-value scope, including multi-token selectors and bracketed attribute
+selectors with quoted whitespace. `@property` scopes its custom-property subject with the existing
+custom-property scope while retaining metadata and divider boundaries. `@cssstate` uses that same
+scope for named, pseudo, and attribute-reflected state values. `@affects` scopes its complete
+source-and-target expression as one argument. `@scope`, `@container`, `@supports`, and `@media` scope
+the full prelude through parentheses and quoted strings up to a top-level divider; this remains
+lexical and doesn't validate CSS conditions. Comma-separated `@token` and `@member` values are
+scoped as complete lists, excluding inline metadata and prose dividers. `@extends` remains a
+single-reference header; a following dash isn't treated as a prose divider or part of the reference.
 
 ## Tag boundaries and customization
 

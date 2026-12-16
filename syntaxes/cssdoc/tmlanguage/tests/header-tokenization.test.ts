@@ -20,6 +20,11 @@ const SELECTOR_HEADER_CASES = [
     divider: "-",
   },
   { source: "/** @selector .foo > .bar */", argument: ".foo > .bar", divider: "" },
+  {
+    source: "/** @modifier .button--busy {@interaction} — Busy. */",
+    argument: ".button--busy",
+    divider: "—",
+  },
   { source: "/** @pseudo ::before - Pseudo. */", argument: "::before", divider: "-" },
   { source: "/** @wrapper :host-context(.page) */", argument: ":host-context(.page)", divider: "" },
   { source: "/** @selector */", argument: "", divider: "" },
@@ -27,15 +32,21 @@ const SELECTOR_HEADER_CASES = [
 ] as const;
 
 const ATTRIBUTE_STATE_CASES = [
-  { source: "/** @cssstate :disabled */", state: ":disabled" },
-  { source: "/** @cssstate :state(open) - Expanded. */", state: ":state(open)" },
+  { source: "/** @cssstate :disabled */", state: ":disabled", divider: "" },
+  {
+    source: "/** @cssstate :state(open) - Expanded. */",
+    state: ":state(open)",
+    divider: "-",
+  },
   {
     source: '/** @cssstate [aria-sort="ascending"] */',
     state: '[aria-sort="ascending"]',
+    divider: "",
   },
   {
     source: '/** @cssstate [aria-label="foo - bar"] - Accessible state. */',
     state: '[aria-label="foo - bar"]',
+    divider: "-",
   },
 ] as const;
 
@@ -124,13 +135,14 @@ test("tokenizes selector-shaped header values without swallowing metadata or pro
   }
 });
 
-test("tokenizes complete named, pseudo, and attribute-reflected state values", async () => {
+test("tokenizes complete state values and their dividers", async () => {
   const highlighter = await createTestHighlighter();
   try {
-    for (const { source, state } of ATTRIBUTE_STATE_CASES) {
-      expect(
-        textInScope(partsFor(highlighter, source), "support.type.custom-property.cssdoc"),
-      ).toBe(state);
+    for (const { source, state, divider } of ATTRIBUTE_STATE_CASES) {
+      const parts = partsFor(highlighter, source);
+
+      expect(textInScope(parts, "support.type.custom-property.cssdoc")).toBe(state);
+      expect(textInScope(parts, "punctuation.separator.cssdoc")).toBe(divider);
     }
   } finally {
     highlighter.dispose();
@@ -158,6 +170,20 @@ test("tokenizes complete query-prelude header values", async () => {
         "@component",
       );
     }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("tokenizes property values and prose dividers around header metadata", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    const source = '/** @property --color {@syntax "<color>"} — Color. */';
+    const parts = partsFor(highlighter, source);
+
+    expect(textInScope(parts, "support.type.custom-property.cssdoc")).toBe("--color");
+    expect(textInScope(parts, "variable.parameter.cssdoc")).toContain("<color>");
+    expect(textInScope(parts, "punctuation.separator.cssdoc")).toBe("—");
   } finally {
     highlighter.dispose();
   }

@@ -101,7 +101,10 @@ const TEXTMATE_SELECTOR_VALUE = String.raw`${TEXTMATE_SELECTOR_TOKEN}(?:[ \t]+(?
 /** Rules that recognize block-tag names and header subjects inside doc comments. */
 const DOC_COMMENT_TAG_RULE_NAMES = [
   "header-selector",
+  "header-modifier",
   "header-query",
+  "header-property",
+  "header-state",
   "header-token",
   "header-member",
   "header-argument",
@@ -120,8 +123,9 @@ const DOC_COMMENT_TAG_RULE_NAMES = [
 ] as const;
 /** Joins tag names into a regex alternation source. */
 const alt = (names: readonly string[]): string => names.join("|");
-/** Built-in tags with simple single-line header values and a prose divider. */
+/** Built-in tags whose nonempty header values may be followed by a prose divider. */
 const HEADER_ARGUMENT_TAGS = new Set([
+  "affects",
   "deprecated",
   "element",
   "example",
@@ -362,7 +366,10 @@ function recordRules(): InjectionGrammar["repository"] {
 function headerRules(): InjectionGrammar["repository"] {
   return {
     "header-selector": headerSelectorRule(HEADER_SELECTOR_TAGS),
+    "header-modifier": headerSelectorRule(["modifier"]),
     "header-query": headerQueryRule(HEADER_QUERY_TAGS),
+    "header-property": headerPropertyRule(),
+    "header-state": headerStateRule(),
     "header-token": headerCommaSeparatedRule(
       ["token"],
       buildCustomProperty(),
@@ -484,6 +491,29 @@ function headerSelectorRule(tags: readonly string[]): TmRule {
     {
       match: `(${TEXTMATE_SELECTOR_VALUE})`,
       captures: { "1": { name: "entity.other.attribute-name.part.cssdoc" } },
+    },
+  ]);
+}
+
+/** Builds a property header context that keeps the value, metadata, and divider distinct. */
+function headerPropertyRule(): TmRule {
+  return headerArgumentContext(["property"], String.raw`(?![-—](?=[ \t]|$))`, [
+    { include: "#inline-code" },
+    { include: "#header-metadata" },
+    {
+      match: `(${buildCustomProperty()})`,
+      captures: { "1": { name: "support.type.custom-property.cssdoc" } },
+    },
+  ]);
+}
+
+/** Builds a state header context that scopes a complete state value and any prose divider. */
+function headerStateRule(): TmRule {
+  return headerArgumentContext(["cssstate"], String.raw`(?![-—](?=[ \t]|$))`, [
+    { include: "#inline-code" },
+    {
+      match: `(${buildStateValue()})`,
+      captures: { "1": { name: "support.type.custom-property.cssdoc" } },
     },
   ]);
 }
