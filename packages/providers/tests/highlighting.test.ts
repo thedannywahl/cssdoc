@@ -70,6 +70,11 @@ const HEADER_ARGUMENT_CASES: ReadonlyArray<{
   { header: "@utility helper - Utility.", args: ["helper"], divider: "-" },
   { header: "@declaration --color - Color.", args: ["--color"], divider: "-" },
   { header: '@selector [data-theme="night"]', args: ['[data-theme="night"]'] },
+  {
+    header: String.raw`@selector .foo\:bar - Escaped selector.`,
+    args: [String.raw`.foo\:bar`],
+    divider: "-",
+  },
   { header: "@stage beta", args: ["beta"] },
   { header: "@remarks a11y - Guidance.", args: ["a11y"], divider: "-" },
   { header: "@deprecated legacy", args: ["legacy"] },

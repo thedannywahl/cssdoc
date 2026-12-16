@@ -19,6 +19,11 @@ const SELECTOR_HEADER_CASES = [
     argument: '[data-label="foo - bar"]',
     divider: "-",
   },
+  {
+    source: String.raw`/** @selector .foo\:bar - Escaped selector. */`,
+    argument: String.raw`.foo\:bar`,
+    divider: "-",
+  },
   { source: "/** @selector .foo > .bar */", argument: ".foo > .bar", divider: "" },
   {
     source: "/** @modifier .button--busy {@interaction} — Busy. */",
