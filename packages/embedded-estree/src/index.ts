@@ -26,7 +26,11 @@ export { findEstreeRecordExports } from "./record-exports.ts";
 export type { EstreeRecordExport } from "./record-exports.ts";
 export { findEstreeRecordImports, findEstreeSelectorImports } from "./record-imports.ts";
 export type { EstreeRecordImport, EstreeSelectorImport } from "./record-imports.ts";
-export { findEstreeRecordReferences, findEstreeSelectorReferences } from "./record-references.ts";
+export {
+  findEstreeCompositionReferences,
+  findEstreeRecordReferences,
+  findEstreeSelectorReferences,
+} from "./record-references.ts";
 export type { EstreeRecordReference } from "./record-references.ts";
 export { withEstreeSelectorContexts } from "./selector-contexts.ts";
 export { findEstreeTemplateSymbols } from "./template-symbols.ts";

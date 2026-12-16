@@ -5,7 +5,7 @@ import type { EstreeProgram } from "./estree.ts";
 import { findEstreeLocalReferences } from "./local-references.ts";
 import { findEstreeRecordOwners } from "./record-owners.ts";
 import { indexReferenceOwners } from "./reference-owners.ts";
-import { standaloneReferences } from "./standalone-references.ts";
+import { standaloneReferences, statementReferences } from "./standalone-references.ts";
 
 /** Syntactic evidence connecting two unambiguously documented same-file templates. */
 export interface EstreeRecordReference {
@@ -86,4 +86,27 @@ export function findEstreeSelectorReferences(
     options,
     findEstreeRecordReferences(source, projection, program, entries),
   );
+}
+
+/**
+ * Select documented local composition templates used as standalone statements.
+ *
+ * This returns authoring evidence only; callers must apply visibility before publication.
+ *
+ * @param source - The complete host source used to parse the records.
+ * @param projection - The scanner projection of that source.
+ * @param program - A parser-provided ESTree program for that source.
+ * @param entries - Records parsed from that source.
+ * @returns Unambiguous composition references in statement positions.
+ */
+export function findEstreeCompositionReferences(
+  source: string,
+  projection: CssProjection,
+  program: EstreeProgram,
+  entries: readonly CssDocEntry[],
+): EstreeRecordReference[] {
+  return statementReferences(
+    projection,
+    findEstreeRecordReferences(source, projection, program, entries),
+  ).filter((reference) => reference.kind === "composition");
 }

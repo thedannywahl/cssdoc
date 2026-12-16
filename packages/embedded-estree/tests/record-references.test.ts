@@ -5,6 +5,7 @@ import { expect, test } from "vite-plus/test";
 
 import { createBabelEmbeddedOptions } from "../src/babel.ts";
 import {
+  findEstreeCompositionReferences,
   findEstreeRecordReferences,
   findEstreeSelectorReferences,
   findEstreeUndocumentedSelectorReferences,
@@ -41,6 +42,45 @@ test("connects unique records through direct same-file template uses", () => {
     ).toEqual([
       ["${shared}", "card", "shared", "composition"],
       ["${Button}", "card", "button", "component"],
+    ]);
+  }
+});
+
+test("selects only documented composition templates in standalone statements", () => {
+  const source = [
+    'const label = "😀";',
+    "/** @component shared */",
+    "const shared = css`.shared { --tone: red; }`;",
+    "/** @component button */",
+    "const Button = styled.button`color: red;`;",
+    "const undocumented = css`color: blue;`;",
+    "/** @component card */",
+    "const Card = styled.div`",
+    "  ${shared};",
+    "  ${Button};",
+    "  ${undocumented};",
+    "  color: ${shared};",
+    "  .card-${shared} {}",
+    "`;",
+  ].join("\r\n");
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+  const entries = parseCssDocsFromSource(source, { host: "js" });
+  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
+  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
+
+  expect(oxc.errors).toEqual([]);
+
+  for (const program of [oxc.program, babel]) {
+    const references = findEstreeCompositionReferences(source, projection, program, entries);
+
+    expect(references).toMatchObject([
+      {
+        start: source.indexOf("${shared}"),
+        end: source.indexOf("${shared}") + "${shared}".length,
+        owner: { name: "card" },
+        target: { name: "shared" },
+        kind: "composition",
+      },
     ]);
   }
 });
