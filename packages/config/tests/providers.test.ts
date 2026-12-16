@@ -62,6 +62,18 @@ test("loads a 1.0 provider snapshot with the published model contract", () => {
   expect(result.entries).toEqual(entries);
 });
 
+test("reports a missing root property in a 1.0 provider snapshot", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0" }));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.messages).toEqual([
+    expect.stringContaining("/: must have required property 'entries'"),
+  ]);
+});
+
 test("round-trips generated roots in 1.1 providers but rejects them as 1.0", () => {
   const { dir, config } = fixture([{ id: "ui", path: "./model.json", baseHref: "/docs/" }]);
   const entries = parseCssDocs("/** @component card */ &:disabled {}", {

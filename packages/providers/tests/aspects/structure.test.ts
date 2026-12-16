@@ -30,6 +30,18 @@ test("structure recognizes aliased part selectors and skips name checks for non-
   ).toEqual([]);
 });
 
+test("checks structure members of a generated root without inventing a base class", () => {
+  const css = `/** @component card
+ * @structure
+ * .missing {}
+ */
+& {}`;
+  const index = createIndex(css, { generatedRootOffsets: [0] });
+
+  expect(index.entries[0].className).toBeUndefined();
+  expect(lintModel(index).map((item) => item.rule)).toContain("structure-unknown-selector");
+});
+
 test("structure-unknown-selector flags a @structure class that isn't a documented member", () => {
   // `.bogus` chained on `.list` is neither the class nor a part; the whole compound is validated.
   const css = `/**
