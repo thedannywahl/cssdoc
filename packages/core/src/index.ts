@@ -30,7 +30,8 @@
  * `toJson` emits a versioned snapshot. `cssDocSchema` and `cssDocEntrySchema` provide static
  * draft-07 schemas for a snapshot and a single entry from the main or lite entry. Runtime validators
  * are available separately from `@cssdoc/core/schema`. Use an emitter or the index's public
- * projection for cross-record link projection.
+ * projection for cross-record link projection. Typed custom-block snapshots require
+ * `@cssdoc/json`, which validates their portable contracts before export.
  *
  * After editing `packages/core/src/schema.ts`, run `vp run @cssdoc/core#sync:model-schema`.
  *

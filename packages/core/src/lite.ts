@@ -188,12 +188,24 @@ function publicSnapshotTarget(
 
 /**
  * Serialize a versioned documentation model to pretty JSON, omitting private examples by default.
+ * Use `@cssdoc/json` for typed custom blocks and source-aware private-link projection.
  *
  * @param model - The entries from `parseCssDocs`.
  * @param options - Set `includePrivate` to retain private content.
  * @returns A versioned model snapshot as JSON.
+ * @throws If the snapshot contains typed custom blocks or their declarations.
  */
 export function toJson(model: CssDocEntry[], options: { includePrivate?: boolean } = {}): string {
+  if (
+    model.some(
+      (entry) =>
+        entry.customBlockData &&
+        (entry.customBlockData.declarations.length > 0 ||
+          entry.customBlockData.occurrences.some((occurrence) => occurrence.state !== "untyped")),
+    )
+  ) {
+    throw new TypeError("Use @cssdoc/json to serialize typed custom blocks.");
+  }
   const entries = options.includePrivate
     ? model
     : model.map((entry) => {

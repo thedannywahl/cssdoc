@@ -5,6 +5,7 @@ import { CssDocConfiguration, CssDocTagDefinition } from "../src/configuration.t
 import { parseCustomBlock } from "../src/custom-block-occurrence.ts";
 import { projectPublicEntry } from "../src/examples.ts";
 import { parsePlainDocComment } from "../src/grammar.ts";
+import { toJson } from "../src/lite.ts";
 import { parseCssDocs } from "../src/parse.ts";
 import { ArkErrors, validateCssDocModel } from "../src/schema.ts";
 
@@ -383,6 +384,36 @@ test("removes private-only declarations and rebuilds the public legacy view", ()
   expect(json).not.toContain("example/secret-priority");
   expect(json).not.toContain("hidden");
   expect(json).not.toContain("Secret.");
+});
+
+test("directs typed snapshots to the validated JSON emitter without changing untyped snapshots", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinitions([
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "boolean" },
+      },
+    }),
+    new CssDocTagDefinition({ tagName: "boilerplate", syntaxKind: "block" }),
+  ]);
+  const [typed, untyped] = parseCssDocs(
+    `/** @component button
+ * @priority true - Public.
+ */ .button {}
+/** @component note
+ * @boilerplate - Reusable wording.
+ */ .note {}`,
+    { configuration },
+  );
+
+  expect(() => toJson([typed])).toThrow("Use @cssdoc/json");
+  expect(() => toJson([typed], { includePrivate: true })).toThrow("Use @cssdoc/json");
+  expect(toJson([untyped])).toContain("Reusable wording.");
 });
 
 test("keeps typed-block prose private when header metadata is invalid", () => {
