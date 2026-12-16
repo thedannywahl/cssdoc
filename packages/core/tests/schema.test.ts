@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vite-plus/test";
 
+import { modelSchemaSource } from "../../../scripts/generation/sync-model-schema.mts";
 import { rootPackageVersion, schemaId } from "../../../scripts/release/schema-release.mts";
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "../src/model-version.ts";
 import { parseCssDocs } from "../src/parse.ts";
@@ -38,6 +39,7 @@ test("keeps the published model schema immutable for each format version", () =>
     "utf8",
   ).replaceAll("\r\n", "\n");
 
+  expect(modelSchemaSource(rootPackageVersion(root))).toBe(schema);
   expect(schema.split(`"$id": "${id}"`)).toHaveLength(2);
 
   // The format is immutable, but the release line controls the published schema ID.
