@@ -342,6 +342,27 @@ test("semantic tokens retain named @ref subjects and their divider", () => {
   ]);
 });
 
+test("semantic tokens distinguish list arguments, header metadata, and dividers", () => {
+  const text = "/** @element button, input {@profile phrasing} — Elements. */";
+  const svc = new CssDocLanguageService(createIndex(""));
+  const tokens = svc.semanticTokens(text).toSorted((a, b) => a.startCharacter - b.startCharacter);
+
+  expect(
+    tokens.map((token) => ({
+      text: text.slice(token.startCharacter, token.startCharacter + token.length),
+      type: token.tokenType,
+    })),
+  ).toEqual([
+    { text: "@element", type: 4 },
+    { text: "button, input", type: 1 },
+    { text: "{", type: 0 },
+    { text: "@profile", type: 4 },
+    { text: "phrasing", type: 1 },
+    { text: "}", type: 0 },
+    { text: "—", type: 0 },
+  ]);
+});
+
 test("semantic tokens retain undivided and multi-value header argument spans", () => {
   const text = [
     "/**",
