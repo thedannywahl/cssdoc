@@ -3,35 +3,53 @@ import type { SectionKey } from "@cssdoc/index";
 
 /** Data exposed to trusted HTML customization callbacks. */
 export interface HtmlHookContext {
+  /** Whether the output is a record page or the index. */
   readonly kind: "record" | "index";
+  /** Record name, or `index` for the index page. */
   readonly pageName: string;
+  /** Title used for the page. */
   readonly title: string;
+  /** Base path used to resolve links from this page. */
   readonly baseHref: string;
+  /** Extension used for generated page links. */
   readonly extension: string;
+  /** Validated BCP 47 document language. */
   readonly language: string;
+  /** Identifier of the selected theme. */
   readonly themeId: string;
+  /** Escapes text for inclusion in HTML text and attribute values. */
   readonly escapeHtml: (value: string) => string;
+  /** Checks whether a URL is allowed in authored links. */
   readonly isSafeUrl: (value: string) => boolean;
 }
 
 /** A document-shell callback receives both the body and the default complete document. */
 export interface HtmlDocumentHookContext extends HtmlHookContext {
+  /** Rendered body, including any index or section hook changes. */
   readonly body: string;
+  /** Complete default document containing the rendered body. */
   readonly defaultHtml: string;
 }
 
 /** An index callback receives a detached public projection and the default index body. */
 export interface HtmlIndexHookContext extends HtmlHookContext {
+  /** Detached, deeply frozen entries selected for the index. */
   readonly entries: ReadonlyArray<DeepReadonly<CssDocEntry>>;
+  /** Default index body before the index hook runs. */
   readonly body: string;
+  /** Alias for the default index body. */
   readonly defaultHtml: string;
 }
 
 /** Data exposed to a named record-section callback. */
 export interface HtmlSectionHookContext extends HtmlHookContext {
+  /** Detached, deeply frozen record selected for the page. */
   readonly entry: DeepReadonly<CssDocEntry>;
+  /** Registered built-in or custom section key. */
   readonly key: HtmlSectionHookKey;
+  /** Heading used for the section. */
   readonly sectionTitle: string;
+  /** Default section content, or an empty string for a custom section. */
   readonly defaultContent: string;
 }
 
@@ -41,19 +59,27 @@ export type HtmlSectionHookKey = SectionKey | `custom:${string}`;
 /** A callback that replaces one built-in section or adds a custom section. */
 export type HtmlSectionHook =
   | {
+      /** Built-in section to replace. */
       readonly key: SectionKey;
+      /** Returns replacement section content; an empty string omits the section. */
       readonly render: (context: HtmlSectionHookContext) => string;
     }
   | {
+      /** Namespaced identifier for the custom section. */
       readonly key: `custom:${string}`;
+      /** Nonempty heading for the custom section. */
       readonly title: string;
+      /** Returns custom section content; an empty string omits the section. */
       readonly render: (context: HtmlSectionHookContext) => string;
     };
 
 /** Programmatic extensions for the standalone HTML renderer. Callback output is trusted HTML. */
 export interface HtmlRenderHooks {
+  /** Replaces the complete document after the other hooks run. */
   readonly document?: (context: HtmlDocumentHookContext) => string;
+  /** Replaces the index body before the document hook runs. */
   readonly index?: (context: HtmlIndexHookContext) => string;
+  /** Replaces built-in sections or adds custom record sections in registration order. */
   readonly sections?: readonly HtmlSectionHook[];
 }
 
@@ -130,6 +156,7 @@ export function frozenEntriesSnapshot(
 
 /** Identifies the customization point and page when a trusted callback fails. */
 export class HtmlRenderHookError extends Error {
+  /** Wraps a callback or return-value error with the hook name and page context. */
   constructor(name: string, context: HtmlHookContext, cause: unknown) {
     super(`HTML ${name} failed for ${context.kind} page "${context.pageName}".`, { cause });
     this.name = "HtmlRenderHookError";
