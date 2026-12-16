@@ -33,7 +33,7 @@ export function checkElementUsage(usage: ClassUsage, index: CssDocIndex): Diagno
     warn({
       aspect: "element",
       rule: "disallowed-element",
-      message: `"${entry.className}" is not documented for ${LESS_THAN_CHAR}${element}${GREATER_THAN_CHAR} by ${AT_CHAR}element constraints.`,
+      message: `"${entry.className ?? entry.name}" is not documented for ${LESS_THAN_CHAR}${element}${GREATER_THAN_CHAR} by ${AT_CHAR}element constraints.`,
       record: entry.name,
       span: usage.loc,
     }),

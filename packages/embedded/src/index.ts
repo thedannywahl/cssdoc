@@ -17,7 +17,6 @@ import {
   type CssDocEntry,
   type CssInterpolationRange,
   type ParseOptions,
-  isPortableSourceKey,
   parseCssDocs,
 } from "@cssdoc/core";
 import {
@@ -65,11 +64,13 @@ import {
 import {
   hasModelSourceOptions,
   validateInterpolationResolverInput,
+  validateModelSource,
+  validateSingleModelInput,
   type ModelInput,
 } from "./model-input-validation.ts";
 import { createDialectProjectionParser } from "./projection-parser.ts";
 import { writeProjectionRange } from "./projection-text.ts";
-import { applyRecordMetadata } from "./record-metadata.ts";
+import { resolveGeneratedRootOffsets, withGeneratedRoots } from "./record-metadata.ts";
 import { nearestDocComment, recoverCssDocs, type EmbeddedRecoveryResult } from "./recovery.ts";
 
 export { scanClassUsages, type ClassToken, type ClassUsageSite } from "./class-usage.ts";
@@ -86,7 +87,14 @@ export type {
   UndocumentedSelectorReferenceResolver,
 } from "./host-options.ts";
 export { detectEmbeddedHost } from "./host-detection.ts";
-export { assertRecordIdentities, type RecordMetadataResolver } from "./record-metadata.ts";
+export {
+  assertRecordIdentities,
+  generatedRootOffsets,
+  recordCommentOffset,
+  resolveGeneratedRootOffsets,
+  sourceLineStarts,
+  type RecordMetadataResolver,
+} from "./record-metadata.ts";
 export type { EmbeddedRecoveryResult, EmbeddedSyntaxDiagnostic } from "./recovery.ts";
 export type {
   JavaScriptCssScan,
@@ -124,16 +132,6 @@ export function resolveModelInput(input: ModelInput): CssDocEntry[] {
     : parseCssDocs(css, { configuration: input.configuration, fileName: input.sourceKey, parse });
 }
 
-/** Validates the identity of a source input before parsing. */
-function validateModelSource(input: ModelInput): void {
-  if (input.sourceKey !== undefined && !isPortableSourceKey(input.sourceKey)) {
-    throw new TypeError("sourceKey must be a portable source key.");
-  }
-  if (input.sourceKey !== undefined && Array.isArray(input.css)) {
-    throw new TypeError("A sourceKey identifies one CSS source, not an array.");
-  }
-}
-
 /**
  * Select a resolved project or parse source input, rejecting conflicting options.
  *
@@ -154,22 +152,6 @@ export function resolveProjectModelInput<T extends object>(
   if (input.project !== undefined && input.project !== null) return input.project;
   validateSingleModelInput(input);
   return resolveModelInput(input);
-}
-
-/** Validates the single-source input accepted by output adapters. */
-function validateSingleModelInput(input: Omit<ModelInput, "css"> & { css?: string }): void {
-  if (input.entries !== undefined && (input.css !== undefined || input.sourceKey !== undefined)) {
-    throw new TypeError("Pass either entries or a CSS source, not both.");
-  }
-  if (input.entries === undefined && input.css === undefined) {
-    throw new TypeError("A project, entries, or CSS source is required.");
-  }
-  if (input.css !== undefined) {
-    if (typeof input.css !== "string") throw new TypeError("CSS must be a single source string.");
-    if (!isPortableSourceKey(input.sourceKey)) {
-      throw new TypeError("A portable sourceKey is required with CSS.");
-    }
-  }
 }
 
 /** One embedded CSS region discovered in a host source. */
@@ -748,8 +730,12 @@ export function parseCssDocsFromSource(
   opts: EmbeddedOptions & ParseOptions = {},
 ): CssDocEntry[] {
   const { css, options, projection } = prepareEmbeddedSource(source, opts);
-  const entries = parseCssDocs(css, options);
-  return applyRecordMetadata(source, projection, entries, opts);
+  return withGeneratedRoots(source, projection, opts, (roots) => ({
+    entries: parseCssDocs(css, {
+      ...options,
+      generatedRootOffsets: [...(options.generatedRootOffsets ?? []), ...roots],
+    }),
+  })).entries;
 }
 
 /** Parse embedded CSS while reporting and recovering unfinished block comments. */
@@ -760,12 +746,17 @@ export function recoverCssDocsFromSource(
   const { regions, comments } = scan(source, opts);
   const projection = projectCssWithInterpolations(source, opts);
   const ranges = resolveInterpolationRanges(source, projection, opts);
-  const result = recoverCssDocs(source, projection.css, regions, comments, {
+  const options = {
     ...opts,
     interpolations: ranges,
     recordEndOffsets: opts.recordEndOffsets ?? projectionRecordEnds(projection),
-  });
-  return { ...result, entries: applyRecordMetadata(source, projection, result.entries, opts) };
+  };
+  return withGeneratedRoots(source, projection, opts, (roots) =>
+    recoverCssDocs(source, projection.css, regions, comments, {
+      ...options,
+      generatedRootOffsets: [...(options.generatedRootOffsets ?? []), ...roots],
+    }),
+  );
 }
 
 /**
@@ -783,8 +774,14 @@ export function lintCssDocsFromSource(
 ): Violation[] {
   const { css, options, projection } = prepareEmbeddedSource(source, opts);
   const resolver = opts.findUndocumentedSelectorReferences;
+  const roots = opts.applyTemplateMetadata
+    ? resolveGeneratedRootOffsets(source, projection, parseCssDocs(css, options), opts)
+    : [];
   return lintCssDocs(css, {
     ...options,
+    ...(roots.length > 0
+      ? { generatedRootOffsets: [...(options.generatedRootOffsets ?? []), ...roots] }
+      : {}),
     ...(resolver
       ? {
           undocumentedSelectorReferences: (entries) => resolver(source, projection, entries, opts),

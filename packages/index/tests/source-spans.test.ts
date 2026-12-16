@@ -89,6 +89,20 @@ test("root surface locations skip descendant occurrences and retain nested root 
   expect(index.location("alert", memberKey("state", "valid"))?.span.start.line).toBe(5);
 });
 
+test("generated-root source locations distinguish root states from descendant states", () => {
+  const index = createIndex(
+    `/** @component card */
+& > .label { &:disabled {} }
+&:disabled {}
+& { &:valid {} }`,
+    { generatedRootOffsets: [0] },
+  );
+
+  expect(index.entries[0].className).toBeUndefined();
+  expect(index.location("card", memberKey("state", "disabled"))?.span.start.line).toBe(3);
+  expect(index.location("card", memberKey("state", "valid"))?.span.start.line).toBe(4);
+});
+
 test("standalone global modifiers retain source locations", () => {
   const configuration = new CssDocConfiguration();
   configuration.setModifierConvention("rscss");

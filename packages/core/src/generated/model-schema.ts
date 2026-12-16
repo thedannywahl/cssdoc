@@ -33,9 +33,6 @@ const definitions = {
       "annotations": {
         "$ref": "#/definitions/intersection7"
       },
-      "className": {
-        "type": "string"
-      },
       "conditions": {
         "$ref": "#/definitions/intersection10"
       },
@@ -95,6 +92,9 @@ const definitions = {
       },
       "tokenProse": {
         "$ref": "#/definitions/intersection53"
+      },
+      "className": {
+        "type": "string"
       },
       "customBlocks": {
         "$ref": "#/definitions/intersection55"
@@ -184,7 +184,6 @@ const definitions = {
     "required": [
       "animations",
       "annotations",
-      "className",
       "conditions",
       "cssPropertiesConsumed",
       "cssPropertiesDeclared",

@@ -583,6 +583,12 @@ function applyPendingModifierDocumentation(
 
 /** Finds the record root or one of its suffix-modifier variants. */
 function selectedRootCompound(selector: string, context: CollectionContext): string | undefined {
+  if (
+    context.rootSelector === "&" &&
+    (context.surfaceAmpBase ?? context.ampBase) !== context.baseNoDot
+  ) {
+    return undefined;
+  }
   return rootCompound(
     selector,
     context.baseNoDot,

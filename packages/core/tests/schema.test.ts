@@ -26,7 +26,7 @@ test("keeps the published model schema immutable for each format version", () =>
     "1.0.0-preview.16": "8ca43a397beb61a4f473abe6ba1d94cf295ad5895e5eccdb40b048883e9cd58a",
     "1.0.0-preview.17": "773f18e1871e9ae66d7c167944eff49fa4def9c52de12c411082f353228918ff",
     "1.0.0": "95f75db8d01c533e414c249499f85a7677ef345e4041a5171938b854eedb7f9f",
-    "1.1.0": "1184776e5c998bb59f1a742fd372399e58c4c58e5d98b5bd88ee6cc4dd5e1593",
+    "1.1.0": "c6847c46107bec0cc434c1ebba5bb14411ae1ded4813bd3a4113832442f9021f",
   };
   const root = fileURLToPath(new URL("../../..", import.meta.url));
   const id = schemaId(rootPackageVersion(root)).replace(
@@ -56,6 +56,15 @@ test("validates parsed models without changing them", () => {
 
   expect(entries).toHaveLength(1);
   expect(validateCssDocModel(entries)).toBe(entries);
+});
+
+test("validates generated roots without accepting invalid selector types", () => {
+  const [entry] = parseCssDocs("/** @component card */ &:disabled {}", {
+    generatedRootOffsets: [0],
+  });
+
+  expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
+  expect(validateCssDocModel([{ ...entry, className: 42 }])).toBeInstanceOf(ArkErrors);
 });
 
 test("validates part-family metadata", () => {

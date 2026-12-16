@@ -133,6 +133,7 @@ function selectedCompound(
   ampBase?: string,
 ): string | undefined {
   const rootName = stripDot(base);
+  if (build.entry.className === undefined && ampBase !== rootName) return undefined;
   const modifiers =
     matcher.convention.structure === "suffix"
       ? selectorModifiers(selector, rootName, matcher).map(({ name }) => name)
@@ -444,7 +445,7 @@ function createBuild(
   const prelude = docCommentPreludeRange(raw, doc.blocks);
   return {
     entry,
-    rootSelector: doc.fullSelector,
+    rootSelector: entry.className === undefined ? "&" : doc.fullSelector,
     ownScopeEligible: !doc.selectorHasCombinator,
     span: docSpan,
     docCommentSpan: docSpan,
@@ -582,7 +583,16 @@ export function collectBuilds(
     const build = buildForComment(segment.comment, css, queues, builds, configuration);
     if (build) {
       build.interpolations = interpolations;
-      scanNodes(segment.nodes, build, build.entry.className, matcher);
+      const base = build.entry.className ?? "&";
+      scanNodes(
+        segment.nodes,
+        build,
+        base,
+        matcher,
+        false,
+        base === "&" ? base : undefined,
+        base === "&",
+      );
     }
   }
   return builds;

@@ -89,13 +89,21 @@ function linkedDescription(
 }
 
 /** Renders a record title, release metadata, class, and summary. */
+function headingClassLine(entry: CssDocEntry, hasSummaryBody: boolean): string[] {
+  const selector = entry.className ? code(entry.className) : "";
+  const summary = entry.summary && !hasSummaryBody ? prose(entry.summary) : "";
+  const content = [selector, summary].filter(Boolean).join(" — ");
+  return content ? [`<div>${content}</div>`] : [];
+}
+
+/** Renders a record title, release metadata, class, and summary. */
 function pageHeading(entry: CssDocEntry, references: ReferenceRenderContext): string {
   const stage = entry.releaseStage ? ` <span class="badge">${esc(entry.releaseStage)}</span>` : "";
   const visibility = entry.visibility === "internal" ? ' <span class="badge">internal</span>' : "";
   const summary = entry.prose?.find((body) => body.field === "summary");
   return [
     `<h1>${esc(entry.name)}${stage}${visibility}</h1>`,
-    `<div>${code(entry.className)}${entry.summary && !summary ? ` — ${prose(entry.summary)}` : ""}</div>`,
+    ...headingClassLine(entry, Boolean(summary)),
     ...(entry.summary && summary
       ? [
           renderLinkedProse(

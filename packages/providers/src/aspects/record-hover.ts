@@ -245,7 +245,7 @@ function recordHoverHeading(
   heading?: string,
 ): string[] {
   const head = [
-    `${context.icon("symbol-class")}${context.styled(heading ?? entry.className, "class")}`,
+    `${context.icon("symbol-class")}${context.styled(heading ?? entry.className ?? entry.name, "class")}`,
     entry.kind,
   ];
   if (entry.releaseStage) head.push(escapeHoverProse(entry.releaseStage));

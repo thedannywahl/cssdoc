@@ -1,8 +1,24 @@
 import type { AtRule, Root } from "postcss";
 
+import type { ParsedDoc } from "../grammar.ts";
 import { hasDynamicAtRulePrelude } from "../interpolation.ts";
 import type { CssPropertyDeclared, ParseOptions } from "../model.ts";
-import { readCssPropertyRegistration } from "./collectors.ts";
+import { readCssPropertyRegistration, type Collected } from "./collectors.ts";
+
+/** Applies relevant stylesheet property registrations to a record. */
+export function mergeRegistrations(
+  doc: ParsedDoc,
+  acc: Collected,
+  registrations: ReadonlyMap<string, CssPropertyDeclared>,
+): void {
+  for (const name of new Set([
+    ...acc.declared.keys(),
+    ...doc.cssProperties.map((property) => property.name),
+  ])) {
+    const registration = registrations.get(name);
+    if (registration) acc.declared.set(name, registration);
+  }
+}
 
 /** Returns the index of the first region end after a source position. */
 export function registrationRegion(

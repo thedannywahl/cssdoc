@@ -62,6 +62,21 @@ test("embedded preset lints CSS templates with the existing JavaScript AST", () 
   expect(messages.some((message) => message.message.includes("ghost"))).toBe(false);
 });
 
+test("embedded preset recognizes generated-root states only on component templates", () => {
+  const source =
+    "/** @component card\n * @cssstate :disabled - Disabled.\n */\nconst Card = styled`&:disabled { color: red; }`;";
+  const linter = new Linter();
+  const component = linter.verify(source, plugin.configs.embedded(), "test.js");
+  const composition = linter.verify(
+    source.replace("styled`", "css   `"),
+    plugin.configs.embedded(),
+    "test.js",
+  );
+
+  expect(component.some(({ message }) => message.includes("surface-not-found"))).toBe(false);
+  expect(composition.some(({ message }) => message.includes("surface-not-found"))).toBe(true);
+});
+
 test("embedded preset reports opt-in undocumented component selectors", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-eslint-template-selector-"));
   try {

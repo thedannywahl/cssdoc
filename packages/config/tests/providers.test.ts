@@ -62,6 +62,30 @@ test("loads a 1.0 provider snapshot with the published model contract", () => {
   expect(result.entries).toEqual(entries);
 });
 
+test("round-trips generated roots in 1.1 providers but rejects them as 1.0", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json", baseHref: "/docs/" }]);
+  const entries = parseCssDocs("/** @component card */ &:disabled {}", {
+    generatedRootOffsets: [0],
+  });
+  const path = join(dir, "model.json");
+  writeFileSync(path, JSON.stringify(modelSnapshot(entries)));
+
+  const current = resolveProviders(config);
+
+  expect(current.complete).toBe(true);
+  expect(current.messages).toEqual([]);
+  expect(current.entries).toEqual(entries);
+  expect(current.entries[0]).not.toHaveProperty("className");
+  expect(current.href("card")).toBeUndefined();
+
+  writeFileSync(path, JSON.stringify({ modelSchemaVersion: "1.0.0", entries }));
+  const legacy = resolveProviders(config);
+
+  expect(legacy.complete).toBe(false);
+  expect(legacy.entries).toEqual([]);
+  expect(legacy.messages).toEqual([expect.stringContaining("Invalid provider model:")]);
+});
+
 test("does not accept 1.1-only data under the 1.0 provider model version", () => {
   const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
   const [entry] = parseCssDocs("/** @component card */ .card {}");

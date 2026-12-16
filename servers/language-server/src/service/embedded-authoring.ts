@@ -1,4 +1,4 @@
-import type { CssInterpolationRange } from "@cssdoc/core";
+import type { CssDocEntry, CssInterpolationRange } from "@cssdoc/core";
 import { dialectForFilename, type CssDialect, type CssParse } from "@cssdoc/dialects";
 import {
   detectEmbeddedHost,
@@ -6,10 +6,12 @@ import {
   projectionRecordEnds,
   projectionParser,
   recoverCssDocsFromSource,
+  resolveGeneratedRootOffsets,
   resolveInterpolationRanges,
   type EmbeddedRecoveryResult,
   type EmbeddedHost,
   type EmbeddedOptions,
+  type CssProjection,
 } from "@cssdoc/embedded";
 
 import type { EmbeddedOptionsCache } from "./embedded-options.ts";
@@ -22,6 +24,17 @@ export const CSS_LANGUAGES: ReadonlySet<string> = new Set([
   "less",
   "postcss",
 ]);
+
+/** Defers host ownership analysis until a parsed source index is available. */
+export function generatedRootResolver(
+  source: string,
+  projection: CssProjection,
+  options: EmbeddedOptions,
+): ((entries: CssDocEntry[]) => readonly number[]) | undefined {
+  return options.applyTemplateMetadata
+    ? (entries) => resolveGeneratedRootOffsets(source, projection, entries, options)
+    : undefined;
+}
 
 /** Uses the editor's preprocessor language when a document has no matching filename. */
 export function stylesheetDialect(path?: string, languageId?: string): CssDialect {
@@ -100,6 +113,7 @@ export function embeddedAuthoring(
       parse: CssParse;
       interpolations: readonly CssInterpolationRange[];
       recordEndOffsets: readonly number[];
+      generatedRoots?: (entries: CssDocEntry[]) => readonly number[];
     }
   | undefined {
   const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
@@ -111,5 +125,6 @@ export function embeddedAuthoring(
     parse: embeddedAuthoringParser(text, host, projection.css, embeddedOptions),
     interpolations: resolveInterpolationRanges(text, projection, embeddedOptions),
     recordEndOffsets: projectionRecordEnds(projection),
+    generatedRoots: generatedRootResolver(text, projection, embeddedOptions),
   };
 }

@@ -503,7 +503,7 @@ export const modifier = {
     const ownerReferences = referencesForEntry(references, original);
     const description = (text: string) => hoverDescription(entry, text, ownerReferences);
     const lines = [
-      `${codeSpan(m.selector ?? index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry.className)}`,
+      `${codeSpan(m.selector ?? index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry.className ?? entry.name)}`,
       ...modifierHoverDetails(m, index, description),
     ];
     return { contents: sanitizeMarkdownLinks(lines.join("\n")) };

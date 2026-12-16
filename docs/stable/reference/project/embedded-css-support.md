@@ -88,8 +88,14 @@ The output adapters' `resolveModelInput` helper accepts entries or CSS source. S
 precedence, including an empty array; source arrays join with newlines. `lang` selects the host and
 `dialect` the stylesheet parser. This helper doesn't project private content.
 
-In styled-components, the base class is generated, so authored tags supply details cssdoc cannot
-infer from the template. If JSDoc tooling reads a cssdoc comment above the JavaScript declaration,
+When parser-backed template metadata uniquely identifies a component with a generated base class,
+cssdoc collects its root declarations and `&` states without inventing a selector. Its 1.1 model
+record omits `className`; consumers of `CssDocEntry` must handle an absent selector and use the
+record's identity or host binding instead. An explicit `@selector` still takes precedence.
+Composition templates and ambiguous owners don't receive generated-root treatment. The provider
+reader continues to accept 1.0 snapshots with their original required selectors.
+
+If JSDoc tooling reads a cssdoc comment above the JavaScript declaration,
 move the comment inside the template or allow the cssdoc tags in your JSDoc or TSDoc configuration.
 Inside a template, escape backticks in fenced `@example` blocks so they survive extraction.
 

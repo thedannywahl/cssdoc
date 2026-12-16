@@ -41,15 +41,14 @@ export function resolveCssClass(
   index: CssDocIndex,
 ): { base: string; token: string } | undefined {
   if (index.componentForClass(token)) return { base: token, token };
-  const modOwner = index.entries.find((e) => index.isModifier(stripLeadingDot(e.className), token));
-  if (modOwner) return { base: stripLeadingDot(modOwner.className), token };
+  const classes = index.entries.flatMap((entry) => (entry.className ? [entry.className] : []));
+  const modOwner = classes.find((name) => index.isModifier(stripLeadingDot(name), token));
+  if (modOwner) return { base: stripLeadingDot(modOwner), token };
   // A part/element/state selector — attribute it to the component whose base is the longest prefix.
-  const owner = index.entries
-    .filter((e) => token.startsWith(stripLeadingDot(e.className)))
-    .toSorted(
-      (a, b) => stripLeadingDot(b.className).length - stripLeadingDot(a.className).length,
-    )[0];
-  return owner === undefined ? undefined : { base: stripLeadingDot(owner.className), token };
+  const owner = classes
+    .filter((name) => token.startsWith(stripLeadingDot(name)))
+    .toSorted((a, b) => stripLeadingDot(b).length - stripLeadingDot(a).length)[0];
+  return owner === undefined ? undefined : { base: stripLeadingDot(owner), token };
 }
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Reuses the shared class-attribute selector pattern. */

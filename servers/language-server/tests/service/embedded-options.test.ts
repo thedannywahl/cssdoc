@@ -6,6 +6,31 @@ import { expect, test, vi } from "vite-plus/test";
 import { CssDocLanguageService } from "../../src/service.ts";
 import type { EmbeddedOptionsProvider } from "../../src/service/embedded-options.ts";
 
+test("rechecks generated-root ownership when an open template tag changes", () => {
+  const service = new CssDocLanguageService(
+    createIndex(""),
+    DEFAULT_RULE_SEVERITIES,
+    createOxcEmbeddedOptions,
+  );
+  const path = "/app/card.ts";
+  const styled =
+    "/** @component card\n * @cssstate :disabled - Disabled.\n */\nconst Card = styled`&:disabled { color: red; }`;";
+  const composition = styled.replace("styled`", "css   `");
+  service.openDocument(path);
+
+  expect(service.diagnostics(styled, "typescript", path).map((item) => item.code)).not.toContain(
+    "surface-not-found",
+  );
+  expect(service.diagnostics(composition, "typescript", path).map((item) => item.code)).toContain(
+    "surface-not-found",
+  );
+  expect(service.diagnostics(styled, "typescript", path).map((item) => item.code)).not.toContain(
+    "surface-not-found",
+  );
+
+  service.closeDocument(path);
+});
+
 test("reports opt-in undocumented template selectors at host source positions", () => {
   const service = new CssDocLanguageService(
     createIndex(""),

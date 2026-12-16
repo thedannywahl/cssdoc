@@ -562,10 +562,8 @@ export interface CssDocEntry {
   prose?: ReadonlyArray<Omit<DocCommentProse, "exampleIndex">>;
   /** Which kind of CSS surface this documents (defaults to `component`). */
   kind: CssRecordKind;
-  /** The base CSS selector — a class (`.button`), attribute (`[data-layout="x"]`), ID (`#foo`),
-   *  or shadow-DOM pseudo (`:host`) — inferred from the first bare-class rule or set explicitly via
-   *  `@selector`. Always non-empty (falls back to `.${name}` when inference fails). */
-  className: string;
+  /** The base CSS selector, inferred or authored with `@selector`. Absent for generated roots. */
+  className?: string;
   /** Summary from record-header prose. */
   summary?: string;
   /** Extended prose from `@remarks`. */
@@ -732,6 +730,8 @@ export interface ParseOptions {
   interpolations?: readonly CssInterpolationRange[];
   /** Source-ordered exclusive offsets that stop records at embedded stylesheet boundaries. */
   recordEndOffsets?: readonly number[];
+  /** Doc-comment offsets whose uniquely owned template generates its root selector. */
+  generatedRootOffsets?: readonly number[];
   /** Leave inherited documentation unresolved for a later project-wide resolution pass. */
   deferInheritance?: boolean;
 }

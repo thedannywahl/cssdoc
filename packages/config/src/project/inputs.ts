@@ -4,6 +4,7 @@ import { isPortableSourceKey, ModifierMatcher, type CssDocEntry } from "@cssdoc/
 import { dialectForFilename, resolveParser, type CssParse } from "@cssdoc/dialects";
 import {
   detectEmbeddedHost,
+  generatedRootOffsets,
   projectCssWithInterpolations,
   projectionRecordEnds,
   projectionParser,
@@ -120,6 +121,28 @@ function projectSourceParsing(
   };
 }
 
+/** Rebuilds the index when host evidence identifies generated roots. */
+function indexWithGeneratedRoots(
+  css: string,
+  text: string,
+  projection: CssProjection | undefined,
+  embeddedOptions: ReturnType<ProjectEmbeddedOptions> & EmbeddedOptions,
+  indexOptions: NonNullable<Parameters<typeof createIndex>[1]>,
+): CssDocIndex {
+  const index = createIndex(css, indexOptions);
+  if (embeddedOptions.host !== "js" || !projection || !embeddedOptions.applyTemplateMetadata) {
+    return index;
+  }
+  const annotated = replaceSourceEntries(
+    index,
+    embeddedOptions.applyTemplateMetadata(text, projection, index.entries),
+  );
+  const roots = generatedRootOffsets(text, annotated.entries);
+  return roots.length > 0
+    ? createIndex(css, { ...indexOptions, generatedRootOffsets: roots })
+    : index;
+}
+
 /** Parse one source independently, preserving its portable key and source positions. */
 function indexProjectSource(
   path: string,
@@ -136,14 +159,15 @@ function indexProjectSource(
   }
   const { css, parse, interpolations, recordEndOffsets, projection, embeddedOptions } =
     projectSourceParsing(path, text, embedded);
-  const parsedIndex = createIndex(css, {
+  const indexOptions = {
     file: sourceKey,
     configuration,
     parse,
     interpolations,
     recordEndOffsets,
     deferInheritance: true,
-  });
+  };
+  const parsedIndex = indexWithGeneratedRoots(css, text, projection, embeddedOptions, indexOptions);
   const index = withHostMetadata(parsedIndex, text, projection, sourceKey, embeddedOptions);
   const templates =
     host === "js" && projection && embeddedOptions.analyzeTemplates

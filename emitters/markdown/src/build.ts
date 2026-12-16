@@ -381,7 +381,7 @@ function addLocalComponents(
       name: e.name,
       href: `${baseHref}${resolveEntryDestination(e, destinations)}.md`,
     };
-    componentByClass.set(stripDot(e.className), info);
+    if (e.className) componentByClass.set(stripDot(e.className), info);
     componentByClass.set(e.name, info);
   }
 }
@@ -440,10 +440,10 @@ function addProviderComponent(
   includeInternal: boolean,
 ): void {
   if (!includeInternal && entry.visibility === "internal") return;
-  const className = stripDot(entry.className);
-  const href = providers.href(className);
+  const className = entry.className ? stripDot(entry.className) : undefined;
+  const href = providers.href(className ?? entry.name);
   if (!href) return;
-  if (!componentByClass.has(className)) {
+  if (className && !componentByClass.has(className)) {
     componentByClass.set(className, { name: entry.name, href });
   }
   if (!componentByClass.has(entry.name)) {

@@ -223,7 +223,9 @@ function renderDigestEntry(
   const kind = e.kind === "component" ? "" : ` (${e.kind})`;
   const stage = e.releaseStage ? ` [${e.releaseStage}]` : "";
   const visibility = e.visibility === "internal" ? " [internal]" : "";
-  lines.push(`## ${e.name}${kind}${stage}${visibility} — \`${e.className}\``);
+  lines.push(
+    `## ${e.name}${kind}${stage}${visibility}${e.className ? ` — \`${e.className}\`` : ""}`,
+  );
   if (e.summary) lines.push(digestSummary(e, references));
   if (e.deprecated !== undefined) {
     lines.push(

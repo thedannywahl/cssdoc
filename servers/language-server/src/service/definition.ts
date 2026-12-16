@@ -1,8 +1,8 @@
-import type { CssInterpolationRange } from "@cssdoc/core";
+import type { CssDocEntry, CssInterpolationRange } from "@cssdoc/core";
 import { dialectForFilename, resolveParser, type CssParse } from "@cssdoc/dialects";
-import { createIndex, type CssDocIndex } from "@cssdoc/index";
 import { definitionForClass, definitionForCustomProperty } from "@cssdoc/providers";
 
+import { tryCreateAuthoringIndex } from "./embedded-index.ts";
 import { cssClassTokenAt, propertyAt, resolveCssClass } from "./selectors.ts";
 import type { ConfigScope, LspLocation } from "./types.ts";
 
@@ -41,19 +41,20 @@ export function authoringDefinition(
   scopeForPath: (path?: string) => ConfigScope,
   interpolations?: readonly CssInterpolationRange[],
   recordEndOffsets?: readonly number[],
+  generatedRoots?: (entries: CssDocEntry[]) => readonly number[],
 ): LspLocation | undefined {
-  let index: CssDocIndex;
-  try {
-    index = createIndex(text, {
+  const index = tryCreateAuthoringIndex(
+    text,
+    {
       file: path,
       configuration: scopeForPath(path).configuration,
       parse: parse ?? resolveParser(dialectForFilename(path)),
       interpolations,
       recordEndOffsets,
-    });
-  } catch {
-    return undefined;
-  }
+    },
+    generatedRoots,
+  );
+  if (!index) return undefined;
   const prop = propertyAt(text, offset);
   if (prop) {
     const loc = definitionForCustomProperty(prop.name, index);

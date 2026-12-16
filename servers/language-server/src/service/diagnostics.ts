@@ -1,6 +1,6 @@
-import type { CssDocConfiguration, CssDocEntry, CssInterpolationRange } from "@cssdoc/core";
+import type { CssDocEntry, CssInterpolationRange } from "@cssdoc/core";
 import { resolveParser, type CssDialect, type CssParse } from "@cssdoc/dialects";
-import type { CssDocIndex, CssValueSites, SourceSpan } from "@cssdoc/index";
+import type { SourceSpan } from "@cssdoc/index";
 import { lintIndexedCssDocs } from "@cssdoc/lint-core";
 import type {
   Diagnostic,
@@ -11,6 +11,7 @@ import type {
 import { isRuleId } from "@cssdoc/rules";
 import { ruleDocsUrl } from "@cssdoc/rules/docs";
 
+import type { DocumentIndexCache } from "./document-index.ts";
 import type { ConfigScope, LspDiagnostic, LspRange } from "./types.ts";
 
 /** Deferred parser-backed evidence for the current host source. */
@@ -112,21 +113,13 @@ export function cssDiagnostics(
   dialect: CssDialect,
   source: string,
   scopeForPath: (path?: string) => ConfigScope,
-  documentIndex: (
-    text: string,
-    path: string | undefined,
-    dialect: CssDialect,
-    configuration: CssDocConfiguration | undefined,
-    parse: CssParse,
-    cacheKey: string,
-    interpolations?: readonly CssInterpolationRange[],
-    recordEndOffsets?: readonly number[],
-  ) => { index: CssDocIndex; valueSites: CssValueSites },
+  documentIndex: DocumentIndexCache["index"],
   parseOverride?: () => CssParse,
   cacheKey = "",
   interpolations?: readonly CssInterpolationRange[],
   recordEndOffsets?: readonly number[],
   undocumentedSelectorReferences?: UndocumentedReferences,
+  generatedRoots?: (entries: CssDocEntry[]) => readonly number[],
 ): LspDiagnostic[] {
   try {
     const scope = scopeForPath(path);
@@ -144,6 +137,7 @@ export function cssDiagnostics(
       cacheKey,
       interpolations,
       recordEndOffsets,
+      generatedRoots,
     );
     const context = scope.lintContext?.(path, source, index);
     const diags = lintIndexedCssDocs(text, {

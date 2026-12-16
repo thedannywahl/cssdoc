@@ -204,6 +204,35 @@ function projectionLiteral(text: string, mode: "plain" | "markdown", path: strin
     : literalMarkdownText(text);
 }
 
+/** Builds the class and release line without inventing a selector. */
+function entryIdentity(entry: CssDocEntry, options: RenderEntryOptions): string {
+  const stage = entry.releaseStage
+    ? tag(
+        options.classNames?.stage?.[entry.releaseStage],
+        entry.releaseStage,
+        code(entry.releaseStage),
+      )
+    : "";
+  return [
+    entry.className ? code(entry.className) : "",
+    stage,
+    entry.visibility === "internal" ? "`internal`" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Formats the optional selector, metadata, and plain summary. */
+function entryIdentityLines(
+  entry: CssDocEntry,
+  identity: string,
+  hasSummaryBody: boolean,
+): string[] {
+  const summary = entry.summary && !hasSummaryBody ? escProse(entry.summary) : "";
+  const text = [identity, summary].filter(Boolean).join(" — ");
+  return text ? [text, ""] : [];
+}
+
 /** Builds the page title, class line, notices, and metadata. */
 function entryHeader(
   entry: CssDocEntry,
@@ -213,15 +242,9 @@ function entryHeader(
   const prefix = options.headingPrefix ? `${options.headingPrefix} ` : "";
   const lines: string[] = [`# ${prefix}${entry.name}`, ""];
 
-  const stage = entry.releaseStage
-    ? ` · ${tag(options.classNames?.stage?.[entry.releaseStage], entry.releaseStage, code(entry.releaseStage))}`
-    : "";
-  const visibility = entry.visibility === "internal" ? " · `internal`" : "";
   const summary = entry.prose?.find((body) => body.field === "summary");
-  lines.push(
-    `${code(entry.className)}${stage}${visibility}${entry.summary && !summary ? ` — ${escProse(entry.summary)}` : ""}`,
-    "",
-  );
+  const identity = entryIdentity(entry, options);
+  lines.push(...entryIdentityLines(entry, identity, Boolean(summary)));
   if (entry.summary && summary) {
     lines.push(renderedSummary(summary, references), "");
   }

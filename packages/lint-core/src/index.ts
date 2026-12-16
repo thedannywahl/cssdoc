@@ -122,6 +122,8 @@ export interface LintOptions {
   interpolations?: readonly CssInterpolationRange[];
   /** Exclusive source offsets ending embedded record scopes. */
   recordEndOffsets?: readonly number[];
+  /** Doc-comment offsets identifying generated template roots. */
+  generatedRootOffsets?: readonly number[];
   /** Deferred host evidence, evaluated only when the corresponding rule is enabled. */
   undocumentedSelectorReferences?: (
     entries: readonly CssDocEntry[],
@@ -401,6 +403,7 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
     parse: options.parse,
     interpolations: options.interpolations,
     recordEndOffsets: options.recordEndOffsets,
+    generatedRootOffsets: options.generatedRootOffsets,
   });
   const severities = resolveRuleSeverities(options.rules);
   const naming = resolveNaming(options.naming);

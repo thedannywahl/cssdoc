@@ -1,4 +1,4 @@
-import type { CssDocConfiguration, CssInterpolationRange } from "@cssdoc/core";
+import type { CssDocConfiguration, CssDocEntry, CssInterpolationRange } from "@cssdoc/core";
 import type { CssDialect, CssParse } from "@cssdoc/dialects";
 import { createIndex, cssValueSites, type CssDocIndex, type CssValueSites } from "@cssdoc/index";
 
@@ -23,6 +23,7 @@ export class DocumentIndexCache extends DocumentCache<DocumentAnalysis> {
     cacheKey: string,
     interpolations?: readonly CssInterpolationRange[],
     recordEndOffsets?: readonly number[],
+    generatedRoots?: (entries: CssDocEntry[]) => readonly number[],
   ): { index: CssDocIndex; valueSites: CssValueSites } {
     const cached = path === undefined ? undefined : this.documents.get(path);
     const key = JSON.stringify([text, dialect, cacheKey, interpolations, recordEndOffsets]);
@@ -30,12 +31,15 @@ export class DocumentIndexCache extends DocumentCache<DocumentAnalysis> {
     let root: ReturnType<CssParse> | undefined;
     const parseOnce: CssParse = (input) =>
       input === text ? (root ??= parse(input)) : parse(input);
-    const index = createIndex(text, {
+    const options = {
       configuration,
       parse: parseOnce,
       interpolations,
       recordEndOffsets,
-    });
+    };
+    let index = createIndex(text, options);
+    const roots = generatedRoots?.(index.entries) ?? [];
+    if (roots.length > 0) index = createIndex(text, { ...options, generatedRootOffsets: roots });
     const valueSites = cssValueSites(text, { parse: parseOnce, interpolations });
     if (path !== undefined && this.documents.has(path)) {
       this.documents.set(path, { key, configuration, index, valueSites });

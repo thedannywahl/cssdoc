@@ -125,13 +125,16 @@ export function htmlCustomData(
   };
   const values: HtmlAttributeValue[] = [];
   const seen = new Set<string>();
-  const add = (name: string, description?: string): void => {
-    if (seen.has(name)) return;
+  const add = (name: string | undefined, description?: string): void => {
+    if (!name || seen.has(name)) return;
     seen.add(name);
     values.push({ name, description });
   };
   for (const entry of projectPublicInput(index)) {
-    add(stripDot(entry.className), linkedMarkdownDescription(entry, entry.summary, references));
+    add(
+      entry.className && stripDot(entry.className),
+      linkedMarkdownDescription(entry, entry.summary, references),
+    );
     for (const m of entry.modifiers) {
       add(
         m.name,

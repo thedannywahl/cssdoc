@@ -317,7 +317,7 @@ const model = scope(
       "inheritedFields?": "InheritedFields",
       "privateFields?": "('summary' | 'remarks' | 'deprecated' | 'structureDescription')[]",
       kind: "'component' | 'utility' | 'declaration'",
-      className: "string",
+      "className?": "string",
       modifiers: "Modifier[]",
       parts: "Part[]",
       shadowParts: "Part[]",

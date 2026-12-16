@@ -6,6 +6,7 @@ import {
   createEstreeInterpolationResolver,
   createEstreeJavaScriptScanner,
   createEstreeUndocumentedSelectorResolver,
+  withEstreeRecordMetadata,
   type EstreeProgram,
 } from "@cssdoc/embedded-estree";
 import {
@@ -92,6 +93,8 @@ function lintDocSource(
     scanJavaScript: createEstreeJavaScriptScanner(program, sourceComments(context)),
     resolveInterpolations: createEstreeInterpolationResolver(program),
     findUndocumentedSelectorReferences: createEstreeUndocumentedSelectorResolver(program),
+    applyTemplateMetadata: (source, projection, entries) =>
+      withEstreeRecordMetadata(source, projection, program, entries),
   });
 }
 

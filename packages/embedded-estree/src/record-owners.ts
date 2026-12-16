@@ -1,5 +1,10 @@
-import type { CssDocEntry, CssSource } from "@cssdoc/core";
-import type { CssProjection, EmbeddedCssRegion } from "@cssdoc/embedded";
+import type { CssDocEntry } from "@cssdoc/core";
+import {
+  recordCommentOffset,
+  sourceLineStarts,
+  type CssProjection,
+  type EmbeddedCssRegion,
+} from "@cssdoc/embedded";
 
 import { nodeRange, walkEstree, type EstreeNode, type EstreeProgram } from "./estree.ts";
 import { findEstreeTemplateSymbols, type EstreeTemplateSymbol } from "./template-symbols.ts";
@@ -10,41 +15,6 @@ export interface EstreeRecordOwner {
   entry: CssDocEntry;
   /** Named host template containing or immediately following the record comment. */
   template: EstreeTemplateSymbol;
-}
-
-/** Records line starts in UTF-16 offsets, as used by the CSS parser. */
-export function lineStarts(source: string): number[] {
-  const starts = [0];
-  for (let index = 0; index < source.length; index++) {
-    if (source[index] === "\n") starts.push(index + 1);
-  }
-  return starts;
-}
-
-/** Resolves a parser position and rejects missing or invalid record locations. */
-export function recordOffset(
-  source: string,
-  starts: readonly number[],
-  position: CssSource | undefined,
-): number {
-  const { line, column } = position ?? {};
-  if (
-    line === undefined ||
-    column === undefined ||
-    !Number.isSafeInteger(line) ||
-    !Number.isSafeInteger(column) ||
-    line < 1 ||
-    column < 1 ||
-    line > starts.length
-  ) {
-    throw new TypeError("Record ownership requires valid source line and column positions.");
-  }
-  const offset = starts[line - 1] + column - 1;
-  const end = starts[line] ?? source.length;
-  if (offset >= end || !source.startsWith("/**", offset)) {
-    throw new TypeError("Record source position must identify a doc comment in the host source.");
-  }
-  return offset;
 }
 
 /** Selects a containing region or the region whose preserved outer comment begins at the offset. */
@@ -122,9 +92,9 @@ export function findEstreeRecordOwners(
   const symbols = findEstreeTemplateSymbols(program, projection);
   const declarations = declarationStarts(program);
   const byRegion = new Map(symbols.map((symbol) => [`${symbol.start}:${symbol.end}`, symbol]));
-  const starts = lineStarts(source);
+  const starts = sourceLineStarts(source);
   return entries.flatMap((entry): EstreeRecordOwner[] => {
-    const offset = recordOffset(source, starts, entry.source);
+    const offset = recordCommentOffset(source, starts, entry.source);
     if (!projection.css.startsWith("/**", offset)) {
       throw new TypeError("Record doc comment must be present in the scanner projection.");
     }

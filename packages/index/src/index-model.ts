@@ -141,7 +141,7 @@ export class CssDocIndex {
       const matches = this.allByName.get(record.entry.name);
       if (matches) matches.push(record);
       else this.allByName.set(record.entry.name, [record]);
-      this.byClass.set(stripDot(record.entry.className), record);
+      if (record.entry.className) this.byClass.set(stripDot(record.entry.className), record);
     }
   }
 
@@ -407,6 +407,8 @@ export function createIndex(
     interpolations?: readonly CssInterpolationRange[];
     /** Exclusive source offsets ending embedded record scopes. */
     recordEndOffsets?: readonly number[];
+    /** Doc-comment offsets identifying generated template roots. */
+    generatedRootOffsets?: readonly number[];
   } = {},
 ): CssDocIndex {
   const modifierConvention =
@@ -420,6 +422,7 @@ export function createIndex(
     deferInheritance: options.deferInheritance,
     interpolations: options.interpolations,
     recordEndOffsets: options.recordEndOffsets,
+    generatedRootOffsets: options.generatedRootOffsets,
   });
   const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
   const builds = collectBuilds(

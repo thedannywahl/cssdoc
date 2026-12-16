@@ -6,7 +6,12 @@
  *
  * @module
  */
-import { CssDocConfiguration, type CssInterpolationRange, type ExampleFilter } from "@cssdoc/core";
+import {
+  CssDocConfiguration,
+  type CssDocEntry,
+  type CssInterpolationRange,
+  type ExampleFilter,
+} from "@cssdoc/core";
 import { type CssParse, dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import {
   detectEmbeddedHost,
@@ -53,12 +58,14 @@ import {
   CSS_LANGUAGES,
   embeddedAuthoring,
   embeddedSourceOptions,
+  generatedRootResolver,
   hostForLanguageId,
   stylesheetDialect,
 } from "./service/embedded-authoring.ts";
 import {
   EmbeddedIndexCache,
   safeCreateIndex,
+  indexForInlayHints,
   tryCreateAuthoringIndex,
 } from "./service/embedded-index.ts";
 import {
@@ -385,6 +392,7 @@ export class CssDocLanguageService {
         exampleFilter,
         embedded.interpolations,
         embedded.recordEndOffsets,
+        embedded.generatedRoots,
       );
       if (h) return h;
     }
@@ -485,15 +493,17 @@ export class CssDocLanguageService {
     exampleFilter?: ExampleFilter | null,
     interpolations?: readonly CssInterpolationRange[],
     recordEndOffsets?: readonly number[],
+    generatedRoots?: (entries: CssDocEntry[]) => readonly number[],
   ): LspHover | undefined {
     const scope = this.scopeForPath(path);
-    const index = tryCreateAuthoringIndex(text, {
+    const indexOptions = {
       configuration: scope.configuration,
       modifierConvention: scope.configuration?.modifierConvention ?? scope.index.matcher.convention,
       parse: parse ?? resolveParser(dialectForFilename(path)),
       interpolations,
       recordEndOffsets,
-    });
+    };
+    const index = tryCreateAuthoringIndex(text, indexOptions, generatedRoots);
     if (!index) return undefined;
     // Restore any `${…}` the projection masked (a no-op for a real stylesheet, where source === text).
     const card = (contents: string): LspHover => ({
@@ -627,6 +637,7 @@ export class CssDocLanguageService {
         (file) => this.scopeForPath(file),
         embedded.interpolations,
         embedded.recordEndOffsets,
+        embedded.generatedRoots,
       );
       if (d) return d;
     }
@@ -682,12 +693,16 @@ export class CssDocLanguageService {
           (file) => this.scopeForPath(file),
           (...args) => this.documentIndexes.index(...args),
           () => projectionParser(text, options),
-          projectionParserKey(text, options),
+          JSON.stringify([
+            projectionParserKey(text, options),
+            options.applyTemplateMetadata && text,
+          ]),
           resolveInterpolationRanges(text, projection, options),
           projectionRecordEnds(projection),
           findUndocumented
             ? (entries) => findUndocumented(text, projection, entries, options)
             : undefined,
+          generatedRootResolver(text, projection, options),
         ),
       );
     }
@@ -744,28 +759,10 @@ export class CssDocLanguageService {
     return propertyInlayHints(
       text,
       projected,
-      this.indexForInlayHints(text, path, languageId),
+      indexForInlayHints(text, path, languageId, this.scopeForPath(path), this.embeddedOptions),
       range,
       dialect !== "css",
     );
-  }
-
-  private indexForInlayHints(text: string, path?: string, languageId?: string): CssDocIndex {
-    const scope = this.scopeForPath(path);
-    const options = embeddedSourceOptions(text, path, languageId, this.embeddedOptions);
-    const projection = options ? projectCssWithInterpolations(text, options) : undefined;
-    return scope.perFileOnly
-      ? safeCreateIndex(projection?.css ?? text, {
-          file: path,
-          configuration: scope.configuration,
-          interpolations:
-            projection && options && resolveInterpolationRanges(text, projection, options),
-          recordEndOffsets: projection && projectionRecordEnds(projection),
-          parse: options
-            ? projectionParser(text, options)
-            : resolveParser(stylesheetDialect(path, languageId)),
-        })
-      : scope.index;
   }
 }
 

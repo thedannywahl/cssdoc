@@ -1,4 +1,4 @@
-import type { CssDocConfiguration, CssDocEntry } from "@cssdoc/core";
+import { isPortableSourceKey, type CssDocConfiguration, type CssDocEntry } from "@cssdoc/core";
 import type { CssDialect } from "@cssdoc/dialects";
 
 import type { EmbeddedHost } from "./host-types.ts";
@@ -26,6 +26,32 @@ export interface ModelInput {
   scanJavaScript?: JavaScriptCssScanner;
   /** Attach host binding metadata to parsed JavaScript records. */
   applyTemplateMetadata?: RecordMetadataResolver;
+}
+
+/** Validates the identity of a source input before parsing. */
+export function validateModelSource(input: ModelInput): void {
+  if (input.sourceKey !== undefined && !isPortableSourceKey(input.sourceKey)) {
+    throw new TypeError("sourceKey must be a portable source key.");
+  }
+  if (input.sourceKey !== undefined && Array.isArray(input.css)) {
+    throw new TypeError("A sourceKey identifies one CSS source, not an array.");
+  }
+}
+
+/** Validates the single-source input accepted by output adapters. */
+export function validateSingleModelInput(input: Omit<ModelInput, "css"> & { css?: string }): void {
+  if (input.entries !== undefined && (input.css !== undefined || input.sourceKey !== undefined)) {
+    throw new TypeError("Pass either entries or a CSS source, not both.");
+  }
+  if (input.entries === undefined && input.css === undefined) {
+    throw new TypeError("A project, entries, or CSS source is required.");
+  }
+  if (input.css !== undefined) {
+    if (typeof input.css !== "string") throw new TypeError("CSS must be a single source string.");
+    if (!isPortableSourceKey(input.sourceKey)) {
+      throw new TypeError("A portable sourceKey is required with CSS.");
+    }
+  }
 }
 
 /** Ensures a resolver has embedded source to operate on. */

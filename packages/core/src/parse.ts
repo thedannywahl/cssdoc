@@ -41,7 +41,11 @@ import type {
 } from "./model.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
 import { collect, type Collected } from "./parse/collectors.ts";
-import { registrationRegion, stylesheetRegistrations } from "./parse/registrations.ts";
+import {
+  mergeRegistrations,
+  registrationRegion,
+  stylesheetRegistrations,
+} from "./parse/registrations.ts";
 import {
   mergeAuthoredModifiers,
   mergeAuthoredRelationships,
@@ -189,8 +193,10 @@ function buildEntry(
   registrations: ReadonlyMap<string, CssPropertyDeclared>,
   source?: CssSource,
   interpolations?: ParseOptions["interpolations"],
+  generatedRootEvidence = false,
 ): { entry: CssDocEntry; partNames: readonly string[] } {
-  const className = inferEntryClass(name, doc, nodes, interpolations);
+  const generatedRoot = generatedRootEvidence && !doc.className;
+  const className = generatedRoot ? "&" : inferEntryClass(name, doc, nodes, interpolations);
   const acc = createCollected(className);
   const baseNoDot = className.replace(LEADING_DOT, "");
   const prefixNoDot = className.endsWith(name)
@@ -207,10 +213,11 @@ function buildEntry(
     matcher,
     baseNoDot,
     typeRoot: !className.startsWith("."),
-    rootSelector: doc.fullSelector,
+    rootSelector: generatedRoot ? "&" : doc.fullSelector,
     prefixNoDot,
-    inScope: false,
+    inScope: generatedRoot,
     inStyleRule: false,
+    ...(generatedRoot ? { ampBase: className, surfaceAmpBase: className } : {}),
     inlineMode,
     ownScopeEligible,
     globalUtility: doc.kind === "utility" && doc.global === true,
@@ -226,20 +233,14 @@ function buildEntry(
   mergeDirectDescriptions(selectedDoc.cssParts, acc.shadowParts);
   mergePseudoDescriptions(selectedDoc, acc, inlineMode);
   mergeStateDescriptions(selectedDoc, acc);
-  for (const propertyName of new Set([
-    ...acc.declared.keys(),
-    ...selectedDoc.cssProperties.map((property) => property.name),
-  ])) {
-    const registration = registrations.get(propertyName);
-    if (registration) acc.declared.set(propertyName, registration);
-  }
+  mergeRegistrations(selectedDoc, acc, registrations);
   mergePropertyDescriptions(selectedDoc, acc);
   mergeDirectDescriptions(selectedDoc.functions, acc.functions);
   mergeDirectDescriptions(selectedDoc.animations, acc.animations);
   mergeDirectDescriptions(selectedDoc.layers, acc.layers);
   mergeConditionDescriptions(selectedDoc, acc);
   mergeScopeDescriptions(selectedDoc, acc);
-  return { entry: assembleEntry(name, selectedDoc, acc, source), partNames };
+  return { entry: assembleEntry(name, selectedDoc, acc, source, generatedRoot), partNames };
 }
 
 /** Resolves a part declaration against its CSS-derived candidates. */
@@ -524,6 +525,7 @@ function assembleEntry(
   doc: ParsedDoc,
   acc: Collected,
   source?: CssSource,
+  generatedRoot = false,
 ): CssDocEntry {
   const { className } = acc;
   const modifiers = [...acc.modifiers.values()].toSorted(
@@ -537,7 +539,7 @@ function assembleEntry(
   return {
     name,
     kind: doc.kind ?? "component",
-    className,
+    ...(generatedRoot ? {} : { className }),
     ...entryHeaderFields(doc),
     modifiers,
     parts: [...acc.parts.values()]
@@ -768,6 +770,7 @@ export function parseCssDocsWithPartNames(
   const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
   const segments = collectDocRecords(css, root, configuration, options);
   const registrations = stylesheetRegistrations(root, options);
+  const generatedRoots = new Set(options.generatedRootOffsets);
   const records = segments.map((record) =>
     buildEntry(
       record.name,
@@ -778,6 +781,7 @@ export function parseCssDocsWithPartNames(
       registrations.get(registrationRegion(record.offset, options.recordEndOffsets)) ?? new Map(),
       record.source,
       options.interpolations,
+      record.offset !== undefined && generatedRoots.has(record.offset),
     ),
   );
   const entries = records.map((record) => record.entry);

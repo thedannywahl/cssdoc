@@ -148,6 +148,23 @@ test("lintFiles matches documented dynamic part families in embedded CSS", () =>
   }
 });
 
+test("lintFiles recognizes generated-root states only on component templates", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-generated-root-"));
+  try {
+    const source =
+      "/** @component card\n * @cssstate :disabled - Disabled.\n */\nconst Card = styled`&:disabled { color: red; }`;";
+    writeFileSync(join(dir, "card.ts"), source);
+    const [component] = lintFiles(["card.ts"], dir);
+    writeFileSync(join(dir, "card.ts"), source.replace("styled`", "css   `"));
+    const [composition] = lintFiles(["card.ts"], dir);
+
+    expect(component.violations.some(({ rule }) => rule === "surface-not-found")).toBe(false);
+    expect(composition.violations.some(({ rule }) => rule === "surface-not-found")).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("lintFiles resolves local interpolation literals and supports opting out", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-literals-"));
   try {

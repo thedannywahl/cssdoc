@@ -1,4 +1,6 @@
-import { lineStarts, recordOffset, type EstreeRecordOwner } from "./record-owners.ts";
+import { recordCommentOffset, sourceLineStarts } from "@cssdoc/embedded";
+
+import type { EstreeRecordOwner } from "./record-owners.ts";
 
 /** Groups record owners by their containing template. */
 export function recordsByTemplate(
@@ -26,7 +28,7 @@ export function indexReferenceOwners(
   const templates = [...grouped.values()]
     .map(([owner]) => owner)
     .sort((a, b) => a.template.start - b.template.start);
-  const starts = lineStarts(source);
+  const starts = sourceLineStarts(source);
   return {
     grouped,
     ownerAt: (start: number, end: number): EstreeRecordOwner | undefined => {
@@ -42,7 +44,7 @@ export function indexReferenceOwners(
         owner === undefined ||
         end > owner.template.end ||
         grouped.get(owner.template.start)?.length !== 1 ||
-        recordOffset(source, starts, owner.entry.source) > start
+        recordCommentOffset(source, starts, owner.entry.source) > start
       ) {
         return undefined;
       }
