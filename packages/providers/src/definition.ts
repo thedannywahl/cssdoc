@@ -4,6 +4,7 @@ import { record } from "./aspects.ts";
 import { customProperty } from "./aspects/custom-property.ts";
 import { func } from "./aspects/function.ts";
 import { modifier } from "./aspects/modifier.ts";
+import type { SelectorContextTarget } from "./selector-context.ts";
 
 /**
  * Locate the CSS definition relevant to a consumer class token.
@@ -45,4 +46,10 @@ export function definitionForCustomProperty(
  */
 export function definitionForFunction(name: string, index: CssDocIndex): Location | undefined {
   return func.definition(name, index);
+}
+
+/** Locate a resolved interpolation target when it has a source-backed record span. */
+export function definitionForSelectorContext(target: SelectorContextTarget): Location | undefined {
+  const { span } = target.record;
+  return span ? { file: target.index.file, span } : undefined;
 }

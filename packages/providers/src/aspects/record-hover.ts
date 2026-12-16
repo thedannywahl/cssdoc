@@ -239,9 +239,13 @@ function recordHoverDeprecated(
 }
 
 /** Builds the record heading and its release metadata. */
-function recordHoverHeading(entry: RecordHoverEntry, context: RecordHoverContext): string[] {
+function recordHoverHeading(
+  entry: RecordHoverEntry,
+  context: RecordHoverContext,
+  heading?: string,
+): string[] {
   const head = [
-    `${context.icon("symbol-class")}${context.styled(entry.className, "class")}`,
+    `${context.icon("symbol-class")}${context.styled(heading ?? entry.className, "class")}`,
     entry.kind,
   ];
   if (entry.releaseStage) head.push(escapeHoverProse(entry.releaseStage));
@@ -699,11 +703,35 @@ export function renderRecordHover(
 ): Hover | undefined {
   const original = index.componentForClass(base);
   if (!original) return undefined;
+  return renderSelectedRecordHover(
+    original,
+    index,
+    detail,
+    sections,
+    sectionOrder,
+    exampleFilter,
+    presentation,
+    references,
+  );
+}
+
+/** Renders an already resolved record without resolving it again by class. */
+export function renderSelectedRecordHover(
+  original: RecordHoverEntry,
+  index: CssDocIndex,
+  detail: HoverDetail,
+  sections: HoverSections | undefined,
+  sectionOrder: HoverSectionOrder | undefined,
+  exampleFilter: ExampleFilter | null | undefined,
+  presentation: HoverPresentation,
+  references: HoverReferenceContext,
+  heading?: string,
+): Hover | undefined {
   const entry = editorViewEntry(original, index, references);
   if (!entry) return undefined;
   const ownerReferences = referencesForEntry(references, original);
   const context = recordHoverContext(index, detail, sections, presentation, ownerReferences);
-  const lines = recordHoverHeading(entry, context);
+  const lines = recordHoverHeading(entry, context, heading);
   const deprecatedLine = recordHoverDeprecated(entry, context);
   if (detail === "compact") {
     return compactRecordHover(entry, lines, deprecatedLine, ownerReferences);

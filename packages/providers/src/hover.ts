@@ -5,7 +5,12 @@ import { record } from "./aspects.ts";
 import { customProperty } from "./aspects/custom-property.ts";
 import { func } from "./aspects/function.ts";
 import { modifier } from "./aspects/modifier.ts";
-import type { HoverReferenceContext } from "./aspects/record-hover.ts";
+import {
+  DEFAULT_HOVER_REFERENCES,
+  renderSelectedRecordHover,
+  type HoverReferenceContext,
+} from "./aspects/record-hover.ts";
+import type { SelectorContextTarget } from "./selector-context.ts";
 import type {
   Hover,
   HoverDetail,
@@ -44,6 +49,31 @@ export function hoverForClass(
       presentation,
       references,
     )
+  );
+}
+
+/** Render the uniquely resolved target of a host selector interpolation. */
+export function hoverForSelectorContext(
+  target: SelectorContextTarget,
+  detail: HoverDetail = "full",
+  sections?: HoverSections,
+  sectionOrder?: HoverSectionOrder,
+  exampleFilter?: ExampleFilter | null,
+  presentation: HoverPresentation = "vscode",
+  references: HoverReferenceContext = DEFAULT_HOVER_REFERENCES,
+): Hover | undefined {
+  const { record: targetRecord, index } = target;
+  const heading = targetRecord.ruleSpan ? undefined : targetRecord.entry.source?.binding?.name;
+  return renderSelectedRecordHover(
+    targetRecord.entry,
+    index,
+    detail,
+    sections,
+    sectionOrder,
+    exampleFilter,
+    presentation,
+    references,
+    heading,
   );
 }
 

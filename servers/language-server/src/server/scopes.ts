@@ -179,6 +179,10 @@ export class ScopeBuilder {
         group.configFile.fileNotFound || group.configFile.hasErrors
           ? this.sourceIndexes(group.files, configuration, cache)
           : this.projectDefinitionIndexes(group),
+      selectorIndexes:
+        group.configFile.fileNotFound || group.configFile.hasErrors
+          ? undefined
+          : (path, source) => this.projectDefinitionIndexes(group, path, source),
       siblingIndex,
       lintContext: (path, source, current) => this.projectContext(group, path, source, current),
       hoverReferences:
@@ -217,8 +221,16 @@ export class ScopeBuilder {
     };
   }
 
-  private *projectDefinitionIndexes(group: ScopeGroup): Iterable<CssDocIndex> {
-    const project = this.context.loadProject(group.configFile, this.context.documentOverrides());
+  private *projectDefinitionIndexes(
+    group: ScopeGroup,
+    currentPath?: string,
+    currentText?: string,
+  ): Iterable<CssDocIndex> {
+    const overrides = this.context.documentOverrides();
+    if (currentPath !== undefined && currentText !== undefined) {
+      overrides.set(currentPath, currentText);
+    }
+    const project = this.context.loadProject(group.configFile, overrides);
     this.context.reportProjectErrors(group.configFile.filePath, project.messages);
     for (const source of project.workspace.sources) {
       if (source.sourceKey === undefined) throw new Error("Project source has no source key.");

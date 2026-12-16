@@ -6,8 +6,6 @@
  *
  * @module
  */
-import { isAbsolute, relative, sep } from "node:path";
-
 import { CssDocConfiguration, type CssInterpolationRange, type ExampleFilter } from "@cssdoc/core";
 import { type CssParse, dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import {
@@ -34,13 +32,20 @@ import {
   completeCustomProperties,
   hoverForClass,
   hoverForCustomProperty,
+  hoverForSelectorContext,
+  definitionForSelectorContext,
   resolveNaming,
 } from "@cssdoc/providers";
 import type { NamedRegExp } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { directiveTagCompletions, docTagCompletions } from "./service/completions.ts";
-import { authoringDefinition, classDefinition, propertyDefinition } from "./service/definition.ts";
+import {
+  authoringDefinition,
+  classDefinition,
+  propertyDefinition,
+  toLocation,
+} from "./service/definition.ts";
 import { cssDiagnostics, severitiesForPath } from "./service/diagnostics.ts";
 import { DocumentIndexCache } from "./service/document-index.ts";
 import {
@@ -63,6 +68,8 @@ import {
 import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service/hover.ts";
 import { propertyInlayHints } from "./service/inlay.ts";
 import { offsetAt, positionMapper } from "./service/position.ts";
+import { containsPath, workspaceScopes } from "./service/scopes.ts";
+import { selectorTarget } from "./service/selector-context.ts";
 import {
   propertyAt,
   cssClassTokenAt,
@@ -104,11 +111,6 @@ export type {
   LspCodeAction,
 } from "./service/types.ts";
 
-/** Checks whether a path resolves within a workspace root. */
-const containsPath = (root: string, path: string): boolean => {
-  const rel = relative(root, path);
-  return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
-};
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Captures a partially typed custom property inside var(). */
 const COMPLETION_VAR = /var\(\s*(?<name>--[\w-]*)$/u as NamedRegExp<
@@ -198,24 +200,7 @@ export class CssDocLanguageService {
   }
 
   private workspaceScopes(path?: string): ConfigScope[] {
-    if (!path) return this.scopes;
-    const roots = this.scopes
-      .map((scope) => scope.workspaceRoot)
-      .filter(
-        (root): root is string => root !== undefined && root !== "" && containsPath(root, path),
-      )
-      .toSorted((a, b) => b.length - a.length);
-    const scopes =
-      roots.length > 0
-        ? this.scopes.filter((scope) => !scope.workspaceRoot || scope.workspaceRoot === roots[0])
-        : this.scopes.filter((scope) => !scope.workspaceRoot);
-    const governing = scopes
-      .filter((scope) => scope.dir !== "" && containsPath(scope.dir, path))
-      .toSorted((a, b) => b.dir.length - a.dir.length)
-      .at(0);
-    if (governing !== undefined) return [governing];
-    const shared = scopes.filter((scope) => !scope.dir);
-    return shared.length > 0 ? shared : [this.outsideWorkspace];
+    return workspaceScopes(this.scopes, this.outsideWorkspace, path);
   }
 
   /** The scope governing `path` — the deepest `cssdoc.json` dir containing it, else the default. */
@@ -409,6 +394,18 @@ export class CssDocLanguageService {
     // passing the original text so masked `${…}` interpolations are restored in the card.
     const embedded = embeddedAuthoring(text, path, languageId, this.embeddedOptions);
     if (embedded) {
+      const target = selectorTarget(text, offset, path, embedded.interpolations, governing);
+      if (target) {
+        return hoverForSelectorContext(
+          target,
+          this.hoverDetail,
+          this.hoverSections,
+          this.hoverSectionOrder,
+          exampleFilter,
+          this.hoverPresentation,
+          this.authorHoverReferences(governing),
+        );
+      }
       const h = this.authoringHover(
         embedded.text,
         offset,
@@ -630,6 +627,10 @@ export class CssDocLanguageService {
       );
     }
     const embedded = embeddedAuthoring(text, path, languageId, this.embeddedOptions);
+    const target =
+      embedded &&
+      selectorTarget(text, offset, path, embedded.interpolations, this.scopeForPath(path));
+    if (target) return toLocation(definitionForSelectorContext(target));
     if (embedded) {
       const d = authoringDefinition(
         embedded.text,

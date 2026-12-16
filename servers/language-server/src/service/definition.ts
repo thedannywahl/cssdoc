@@ -66,7 +66,7 @@ export function authoringDefinition(
 }
 
 /** Converts a one-based model span to an LSP location. */
-function toLocation(
+export function toLocation(
   location:
     | {
         file?: string;

@@ -1,17 +1,16 @@
-import type { EmbeddedHost, EmbeddedOptions } from "@cssdoc/embedded";
+import type { ProjectEmbeddedOptions } from "@cssdoc/config";
+import type { EmbeddedHost } from "@cssdoc/embedded";
 
 import { DocumentCache } from "./document-cache.ts";
 import type { LspDiagnostic } from "./types.ts";
 
 /** Provides parser-backed options for a source path. */
-export type EmbeddedOptionsProvider = (
-  path: string,
-) => Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations">;
+export type EmbeddedOptionsProvider = ProjectEmbeddedOptions;
 
 /** Options and any recoverable host parse error for one source version. */
 interface EmbeddedOptionsResult {
   text: string;
-  options: Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations">;
+  options: ReturnType<EmbeddedOptionsProvider>;
   error?: SyntaxError;
 }
 
