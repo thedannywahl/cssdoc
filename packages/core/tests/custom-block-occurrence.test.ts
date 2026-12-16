@@ -3,7 +3,9 @@ import { expect, test } from "vite-plus/test";
 import { collectDocCommentBlocks } from "../src/blocks.ts";
 import { CssDocConfiguration, CssDocTagDefinition } from "../src/configuration.ts";
 import { parseCustomBlock } from "../src/custom-block-occurrence.ts";
+import { projectPublicEntry } from "../src/examples.ts";
 import { parsePlainDocComment } from "../src/grammar.ts";
+import { parseCssDocs } from "../src/parse.ts";
 
 function parse(source: string, placement: "header" | "body" | "either" = "either") {
   const configuration = new CssDocConfiguration();
@@ -145,4 +147,20 @@ test("keeps typed-block prose private when header metadata is invalid", () => {
   ]);
   expect(doc.prose.find((body) => body.text === "Secret.")?.private).toBe(true);
   expect(doc.prose.find((body) => body.text === "Public.")?.private).not.toBe(true);
+  expect(doc.customBlocks.get("priority")).toEqual(["- Public."]);
+
+  const [entry] = parseCssDocs(
+    "/** @component button - Button.\n" +
+      " * @priority hidden-value {@private} - Hidden prose.\n" +
+      " * @priority exposed-value {@private bad} - Secret.\n" +
+      " * @priority - Public.\n */\n.button {}",
+    { configuration },
+  );
+  const publicJson = JSON.stringify(projectPublicEntry(entry));
+
+  expect(publicJson).not.toContain("hidden-value");
+  expect(publicJson).not.toContain("Hidden prose.");
+  expect(publicJson).not.toContain("exposed-value");
+  expect(publicJson).not.toContain("Secret.");
+  expect(publicJson).toContain("Public.");
 });

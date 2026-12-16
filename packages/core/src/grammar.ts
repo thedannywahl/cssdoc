@@ -214,6 +214,22 @@ interface DocBlockContext {
   parse?: CssParse;
 }
 
+/** Retains typed occurrences and withholds private ones from the legacy block projection. */
+function collectTypedCustomBlock(
+  context: DocBlockContext,
+  block: DocCommentBlock,
+  tag: SupportedBlockTag,
+  body: DocCommentProse | undefined,
+): boolean {
+  const { configuration, doc } = context;
+  const canonical = configuration.tryGetTagDefinition(tag.definition.canonicalName);
+  if (!canonical?.customBlock || tag.definition.syntaxKind !== "block") return false;
+  const occurrence = parseCustomBlock(block, tag.tagName, canonical, configuration);
+  (doc.typedCustomBlocks ??= []).push(occurrence);
+  if (occurrence.private && body) body.private = true;
+  return occurrence.private;
+}
+
 /** Applies a supported tag and reports whether it marks a private record. */
 function applySupportedDocBlock(
   context: DocBlockContext,
@@ -233,12 +249,7 @@ function applySupportedDocBlock(
     return isPrivateRecordBlock(block, configuration);
   }
   if (definition.syntaxKind === "inline") return false;
-  const canonical = configuration.tryGetTagDefinition(definition.canonicalName);
-  if (canonical?.customBlock && definition.syntaxKind === "block") {
-    const occurrence = parseCustomBlock(block, tag.tagName, canonical, configuration);
-    (doc.typedCustomBlocks ??= []).push(occurrence);
-    if (occurrence.private && body) body.private = true;
-  }
+  if (collectTypedCustomBlock(context, block, tag, body)) return false;
   if (definition.canonicalName === "example") {
     applyExampleBlock(doc, block, tag.tagName, raw, configuration);
     return false;
