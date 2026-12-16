@@ -54,6 +54,23 @@ test("tag support reset restores registration and vocabulary defaults", () => {
   expect(configuration.isTagSupported(part)).toBe(true);
 });
 
+test("keeps explicitly declared untyped block occurrences as raw text", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "priority", syntaxKind: "block", allowMultiple: true }),
+  );
+  const source = `/** @component button - A button.
+ * @priority - high
+ * @priority high - Primary action.
+ * @priority - "normal, low"
+ */ .button {}`;
+
+  expect(parseCssDocs(source)[0].customBlocks).toBeUndefined();
+  expect(parseCssDocs(source, { configuration })[0].customBlocks).toEqual({
+    priority: ["- high", "high - Primary action.", '- "normal, low"'],
+  });
+});
+
 test("release-stage vocabulary supports ordered additions and removals", () => {
   const configuration = new CssDocConfiguration();
 

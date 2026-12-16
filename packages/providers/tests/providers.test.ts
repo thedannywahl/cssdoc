@@ -99,6 +99,35 @@ test.each(["interaction", "alias"])("rejects standalone @%s", (tag) => {
   );
 });
 
+test.each([
+  ["off", undefined],
+  ["warn", "warning"],
+  ["error", "error"],
+] as const)("unknown block severity %s never registers the tag", (severity, expectedSeverity) => {
+  const source = `/** @component button - A button.
+ * @priority - high
+ */ .button {}`;
+  const unknown = createIndex(source);
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "priority", syntaxKind: "block" }),
+  );
+  const declared = createIndex(source, { configuration });
+  const severities = resolveRuleSeverities({ "unknown-block-tag": severity });
+  const unknownDiagnostics = lintModel(unknown, severities).filter(
+    ({ rule }) => rule === "unknown-block-tag",
+  );
+
+  expect(unknown.entries[0].customBlocks).toBeUndefined();
+  expect(unknownDiagnostics.map((diagnostic) => diagnostic.severity)).toEqual(
+    expectedSeverity ? [expectedSeverity] : [],
+  );
+  expect(declared.entries[0].customBlocks).toEqual({ priority: ["- high"] });
+  expect(lintModel(declared, severities).some(({ rule }) => rule === "unknown-block-tag")).toBe(
+    false,
+  );
+});
+
 test("reports an undivided example without corrupting subsequent example labels", () => {
   const idx = createIndex(`/** @component card
  * @example {@private} old example
