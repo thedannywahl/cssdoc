@@ -3,11 +3,13 @@ import { parseCssDocsFromSource, projectCssWithInterpolations } from "@cssdoc/em
 import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
+import { createBabelEmbeddedOptions } from "../src/babel.ts";
 import {
   findEstreeRecordReferences,
   findEstreeSelectorReferences,
   findEstreeUndocumentedSelectorReferences,
 } from "../src/index.ts";
+import { createOxcEmbeddedOptions } from "../src/oxc.ts";
 
 test("connects unique records through direct same-file template uses", () => {
   const source = [
@@ -165,4 +167,27 @@ test("does not diagnose shadowed or reassigned component bindings as undocumente
   expect(
     findEstreeUndocumentedSelectorReferences(source, projection, program, entries, { host: "js" }),
   ).toEqual([]);
+});
+
+test("host adapters expose source-relative undocumented selector evidence", () => {
+  const source = [
+    'const label = "😀";',
+    "const Missing = styled.button`color: red;`;",
+    "/** @component card */",
+    "const Card = styled.div`${Missing}:hover .card { color: ${Missing}; }`;",
+  ].join("\r\n");
+  for (const create of [createOxcEmbeddedOptions, createBabelEmbeddedOptions]) {
+    const options = { ...create("fixture.ts"), host: "js" as const };
+    const projection = projectCssWithInterpolations(source, options);
+    const entries = parseCssDocsFromSource(source, options);
+    const references = options.findUndocumentedSelectorReferences(
+      source,
+      projection,
+      entries,
+      options,
+    );
+    const start = source.indexOf("${Missing}");
+
+    expect(references).toEqual([{ name: "Missing", start, end: start + "${Missing}".length }]);
+  }
 });

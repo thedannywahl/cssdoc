@@ -46,15 +46,15 @@ import {
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { detectEmbeddedHost } from "./host-detection.ts";
+import type { EmbeddedOptions } from "./host-options.ts";
 import type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
 import { blankStatements, statementInterpolations } from "./interpolation-context.ts";
 import {
   projectionRecordEnds,
   resolveInterpolationRanges,
   type CssProjection,
-  type InterpolationResolver,
 } from "./interpolation-ranges.ts";
-import { validateJavaScriptCssScan, type JavaScriptCssScanner } from "./javascript-scanner.ts";
+import { validateJavaScriptCssScan } from "./javascript-scanner.ts";
 import {
   skipBlockComment,
   skipInterpolation,
@@ -69,7 +69,7 @@ import {
 } from "./model-input-validation.ts";
 import { createDialectProjectionParser } from "./projection-parser.ts";
 import { writeProjectionRange } from "./projection-text.ts";
-import { applyRecordMetadata, type RecordMetadataResolver } from "./record-metadata.ts";
+import { applyRecordMetadata } from "./record-metadata.ts";
 import { nearestDocComment, recoverCssDocs, type EmbeddedRecoveryResult } from "./recovery.ts";
 
 export { scanClassUsages, type ClassToken, type ClassUsageSite } from "./class-usage.ts";
@@ -80,6 +80,11 @@ export type {
 } from "./interpolation-ranges.ts";
 export { projectionRecordEnds, resolveInterpolationRanges } from "./interpolation-ranges.ts";
 export type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
+export type {
+  EmbeddedOptions,
+  UndocumentedSelectorReference,
+  UndocumentedSelectorReferenceResolver,
+} from "./host-options.ts";
 export { detectEmbeddedHost } from "./host-detection.ts";
 export { assertRecordIdentities, type RecordMetadataResolver } from "./record-metadata.ts";
 export type { EmbeddedRecoveryResult, EmbeddedSyntaxDiagnostic } from "./recovery.ts";
@@ -165,22 +170,6 @@ function validateSingleModelInput(input: Omit<ModelInput, "css"> & { css?: strin
       throw new TypeError("A portable sourceKey is required with CSS.");
     }
   }
-}
-
-/** Options for the extraction/projection. Extra `ParseOptions`/`LintOptions` fields pass through. */
-export interface EmbeddedOptions {
-  /** Which host scanner to run. `"auto"` (default) picks by {@link EmbeddedOptions.filename}, else runs all. */
-  host?: EmbeddedHost | "auto";
-  /** The source's filename, used by `host: "auto"` to choose a scanner. */
-  filename?: string;
-  /** JS tag identifiers that introduce a CSS template. Defaults to the common CSS-in-JS set. */
-  tags?: readonly string[];
-  /** Resolve scanner-detected interpolations without changing projected CSS or source offsets. */
-  resolveInterpolations?: InterpolationResolver;
-  /** Optional parser-backed scanner for a complete JavaScript host source. */
-  scanJavaScript?: JavaScriptCssScanner;
-  /** Attach host binding metadata without changing parsed record identities. */
-  applyTemplateMetadata?: RecordMetadataResolver;
 }
 
 /** One embedded CSS region discovered in a host source. */

@@ -14,7 +14,10 @@ const require = createRequire(import.meta.url);
 /** Creates the scanner and resolver for one JavaScript source. */
 type AdapterFactory = (
   filename: string,
-) => Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations"> &
+) => Pick<
+  EmbeddedOptions,
+  "scanJavaScript" | "resolveInterpolations" | "findUndocumentedSelectorReferences"
+> &
   Partial<
     Pick<
       EstreeHostOptions,

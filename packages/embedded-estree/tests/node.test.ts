@@ -1,4 +1,7 @@
-import type { RecordMetadataResolver } from "@cssdoc/embedded";
+import type {
+  RecordMetadataResolver,
+  UndocumentedSelectorReferenceResolver,
+} from "@cssdoc/embedded";
 import { expect, test, vi } from "vite-plus/test";
 
 import { createNodeEmbeddedOptionsLoader } from "../src/node.ts";
@@ -22,11 +25,18 @@ test("exposes host metadata callbacks from the selected adapter", () => {
   const applyTemplateMetadata: RecordMetadataResolver = (_source, _projection, entries) => [
     ...entries,
   ];
+  const findUndocumentedSelectorReferences: UndocumentedSelectorReferenceResolver = () => [];
   const embedded = createNodeEmbeddedOptionsLoader(() => ({
-    createOxcEmbeddedOptions: () => ({ applyTemplateMetadata }),
+    createOxcEmbeddedOptions: () => ({
+      applyTemplateMetadata,
+      findUndocumentedSelectorReferences,
+    }),
   }));
 
   expect(embedded("card.ts").applyTemplateMetadata).toBe(applyTemplateMetadata);
+  expect(embedded("card.ts").findUndocumentedSelectorReferences).toBe(
+    findUndocumentedSelectorReferences,
+  );
   expect(embedded("card.css").applyTemplateMetadata).toBeUndefined();
 });
 
