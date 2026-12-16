@@ -15,6 +15,7 @@ import type { CSSDOC_CARDINALITY_KEYWORDS } from "@cssdoc/regex";
 import type { Root } from "postcss";
 
 import type { CssDocConfiguration } from "./configuration.ts";
+import type { CssDocCustomBlocks } from "./custom-block-model.ts";
 import type { ModifierConventionInput } from "./modifier.ts";
 import type { DocCommentProse } from "./prose/shared.ts";
 
@@ -674,6 +675,8 @@ export interface CssDocEntry {
    * tags added via configuration; unregistered unknown tags are ignored. Absent when none were found.
    */
   customBlocks?: Record<string, string[]>;
+  /** Source-ordered custom occurrences and their portable declarations. */
+  customBlockData?: CssDocCustomBlocks;
 }
 
 /** A PostCSS parse function — turns a source string into a Root. Inject one to read a non-CSS dialect. */

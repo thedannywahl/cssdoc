@@ -1,5 +1,9 @@
 import { blockSourceRange, type DocCommentBlock } from "./blocks.ts";
-import type { CssDocConfiguration, CssDocTagDefinition } from "./configuration.ts";
+import type {
+  CssDocConfiguration,
+  CssDocSyntaxKind,
+  CssDocTagDefinition,
+} from "./configuration.ts";
 import type { CssDocCustomBlockContract } from "./custom-block-contract.ts";
 import { decodeCustomBlockValue, type CustomBlockValue } from "./custom-block-value.ts";
 import type { ParsedDoc } from "./grammar/model.ts";
@@ -66,6 +70,8 @@ export interface ParsedCustomBlock {
 interface ParsedUntypedCustomBlock {
   /** This occurrence has no declared value type. */
   kind: "untyped";
+  /** Registered syntax kind for the authored tag. */
+  syntaxKind: CssDocSyntaxKind;
   /** Authored block-tag spelling without its at sign. */
   tagName: string;
   /** Canonical block-tag name without its at sign. */
@@ -80,6 +86,14 @@ interface ParsedUntypedCustomBlock {
 
 /** Source-ordered custom block data before record ownership is attached. */
 export type ParsedCustomBlockOccurrence = ParsedCustomBlock | ParsedUntypedCustomBlock;
+
+/** Authored block data shared with the grammar's custom-tag path. */
+export interface UntypedCustomBlockInput {
+  block: DocCommentBlock;
+  rawText: string;
+  syntaxKind: CssDocSyntaxKind;
+  private: boolean;
+}
 
 /** Retains typed occurrences for the compatibility projection and later model construction. */
 export function collectTypedCustomBlock(
@@ -100,23 +114,23 @@ export function collectTypedCustomBlock(
 
 /** Retains an untyped custom block and its source-relative privacy. */
 export function parseUntypedCustomBlock(
-  block: DocCommentBlock,
+  input: UntypedCustomBlockInput,
   tagName: string,
   canonical: string,
-  rawText: string,
-  isPrivate: boolean,
   configuration: CssDocConfiguration,
 ): ParsedCustomBlockOccurrence {
+  const { block } = input;
   const newline = block.text.indexOf("\n");
   const headerEnd = block.header?.dividerStart ?? (newline === -1 ? block.text.length : newline);
   const privateHeader = privateHeaderMarkers(block.text.slice(0, headerEnd), configuration);
   return {
     kind: "untyped",
+    syntaxKind: input.syntaxKind,
     tagName,
     canonicalName: configuration.tryResolveTagDefinition(tagName)?.canonicalName ?? canonical,
-    rawText,
+    rawText: input.rawText,
     range: { start: block.start, end: block.end },
-    private: isPrivate || privateHeader.length > 0,
+    private: input.private || privateHeader.length > 0,
   };
 }
 

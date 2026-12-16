@@ -21,6 +21,7 @@ import { parse as parsePostcss, type ChildNode, type Root } from "postcss";
 
 import { collectDocCommentBlocks } from "./blocks.ts";
 import { CssDocConfiguration, type InlineCommentMode } from "./configuration.ts";
+import { customBlockFields } from "./custom-block-model.ts";
 import { assertCustomBlockConfiguration } from "./custom-block-permissions.ts";
 import { parseElementToken } from "./element.ts";
 import { parseDocCommentBlocks } from "./full-grammar.ts";
@@ -73,7 +74,6 @@ import { maskLeadingBom } from "./source.ts";
 
 /** Reuses the shared leading-dot pattern for class names. */
 const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
-
 /** Recognizes selector combinators that split compound selectors. */
 const SELECTOR_COMBINATOR: RegExp = /[\s>+~]/u;
 
@@ -578,7 +578,7 @@ function assembleEntry(
     elements,
     global: doc.global,
     ...(source ? { source } : {}),
-    ...(doc.customBlocks.size > 0 ? { customBlocks: Object.fromEntries(doc.customBlocks) } : {}),
+    ...customBlockFields(doc),
   };
 }
 

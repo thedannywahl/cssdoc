@@ -93,6 +93,11 @@ export type {
   CssDocCustomScalarDescriptor,
   CssDocCustomValueDescriptor,
 } from "./custom-block-contract.ts";
+export type {
+  CssDocCustomBlockOccurrence,
+  CssDocCustomBlockRange,
+  CssDocCustomBlocks,
+} from "./custom-block-model.ts";
 export {
   customBlockIdentityConflicts,
   resolveCustomBlockMetadata,

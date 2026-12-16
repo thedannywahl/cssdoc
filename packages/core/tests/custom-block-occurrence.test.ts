@@ -6,6 +6,7 @@ import { parseCustomBlock } from "../src/custom-block-occurrence.ts";
 import { projectPublicEntry } from "../src/examples.ts";
 import { parsePlainDocComment } from "../src/grammar.ts";
 import { parseCssDocs } from "../src/parse.ts";
+import { ArkErrors, validateCssDocModel } from "../src/schema.ts";
 
 function parse(source: string, placement: "header" | "body" | "either" = "either") {
   const configuration = new CssDocConfiguration();
@@ -308,6 +309,79 @@ test("derives legacy blocks from ordered typed and untyped occurrences", () => {
     "@boilerplate hidden {@private}",
     "@priority - invalid",
   ]);
+});
+
+test("attaches typed and untyped occurrences to their record and projects private data", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinitions([
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["high", "low"] },
+        inlineTags: ["private"],
+      },
+    }),
+    new CssDocTagDefinition({ tagName: "boilerplate", syntaxKind: "block" }),
+  ]);
+  const [entry] = parseCssDocs(
+    "/** @component button\n" +
+      " * @boilerplate - Public.\n" +
+      " * @priority high - Important.\n" +
+      " * @priority wrong - Invalid.\n" +
+      " * @priority low {@private} - Secret.\n */\n.button {}",
+    { configuration },
+  );
+
+  expect(entry.customBlockData?.declarations).toHaveLength(1);
+  expect(entry.customBlockData?.occurrences).toMatchObject([
+    { state: "untyped", syntaxKind: "block", tagName: "boilerplate" },
+    { state: "valid", value: "high", prose: "Important." },
+    { state: "invalid", issues: [{ reason: "enum" }] },
+    { state: "valid", value: "low", private: true },
+  ]);
+  expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
+
+  const publicEntry = projectPublicEntry(entry);
+
+  expect(publicEntry.customBlockData?.occurrences).toHaveLength(3);
+  expect(JSON.stringify(publicEntry)).not.toContain("Secret.");
+  expect(JSON.stringify(publicEntry)).not.toContain("low {@private}");
+  expect(validateCssDocModel([publicEntry])).not.toBeInstanceOf(ArkErrors);
+});
+
+test("removes private-only declarations and rebuilds the public legacy view", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/secret-priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "string" },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  const [entry] = parseCssDocs(
+    "/** @component button\n * @priority hidden {@private} - Secret.\n */\n.button {}",
+    { configuration },
+  );
+  entry.customBlocks = { priority: ["hidden {@private} - Secret."] };
+
+  const projected = projectPublicEntry(entry);
+  const json = JSON.stringify(projected);
+
+  expect(projected.customBlockData).toBeUndefined();
+  expect(projected.customBlocks).toBeUndefined();
+  expect(json).not.toContain("example/secret-priority");
+  expect(json).not.toContain("hidden");
+  expect(json).not.toContain("Secret.");
 });
 
 test("keeps typed-block prose private when header metadata is invalid", () => {

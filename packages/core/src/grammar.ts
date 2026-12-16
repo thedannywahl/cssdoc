@@ -49,6 +49,7 @@ import {
   legacyCustomBlocks,
   collectTypedCustomBlock,
   parseUntypedCustomBlock,
+  type UntypedCustomBlockInput,
 } from "./custom-block-occurrence.ts";
 import { assertCustomBlockConfiguration } from "./custom-block-permissions.ts";
 import { frameCommentLines } from "./framing.ts";
@@ -339,6 +340,7 @@ function applyPrivateProseBlock(
   applyBlockTag(doc, canonicalName, tagNameWithoutAt, safeRest, parse, configuration, {
     block,
     rawText: tag.rest,
+    syntaxKind: tag.definition.syntaxKind,
     private: true,
   });
 }
@@ -375,6 +377,7 @@ function applyProseBlock(
   applyBlockTag(doc, canonicalName, tagNameWithoutAt, tag.rest, parse, configuration, {
     block,
     rawText: tag.rest,
+    syntaxKind: tag.definition.syntaxKind,
     private: false,
   });
 }
@@ -748,7 +751,7 @@ function applyBlockTag(
   rest: string,
   parse: CssParse | undefined,
   configuration: CssDocConfiguration,
-  occurrence: { block: DocCommentBlock; rawText: string; private: boolean },
+  occurrence: UntypedCustomBlockInput,
 ): void {
   if (canonical === "scope") {
     const { query, description } = splitQuery(` ${rest}`);
@@ -766,14 +769,7 @@ function applyBlockTag(
   }
   // A supported custom block tag: capture its content, keyed by tag name.
   doc.customBlockOccurrences.push(
-    parseUntypedCustomBlock(
-      occurrence.block,
-      tagName,
-      canonical,
-      occurrence.rawText,
-      occurrence.private,
-      configuration,
-    ),
+    parseUntypedCustomBlock(occurrence, tagName, canonical, configuration),
   );
 }
 
