@@ -104,7 +104,10 @@ const hooks: HtmlRenderHooks = {
       `<footer data-page="${escapeHtml(kind)}">Generated for this project</footer></body>`,
     ),
   index: ({ body, entries, escapeHtml }) =>
-    `${body}<p>${entries.map((entry) => escapeHtml(entry.name)).join(", ")}</p>`,
+    body.replace(
+      "</main>",
+      `<p>${entries.map((entry) => escapeHtml(entry.name)).join(", ")}</p></main>`,
+    ),
   sections: [
     {
       key: "modifiers",
@@ -138,3 +141,16 @@ build-time code: returned HTML is not sanitized, so consumers own its safety and
 Invalid hook configuration and callback failures throw; callback errors are wrapped in
 `HtmlRenderHookError` with the hook name and page. Builds render all pages before writing, so a hook
 failure leaves the output directory untouched. Filesystem failures can still leave partial output.
+
+## Publishing and security
+
+The default document embeds its stylesheet and favicon and requires no client-side JavaScript.
+Authored links and images may still refer to external resources. The inline stylesheet requires a
+Content Security Policy that permits it; policies that forbid inline styles need an appropriate
+hash or another permitted deployment strategy.
+
+Themes and hooks are trusted programmatic inputs, not executable settings loaded from untrusted
+JSON configuration. The default renderer sanitizes authored Markdown and checks prose URLs; it
+doesn't sanitize HTML returned by hooks. The default shell and maintained examples target WCAG 2.2
+AA, but automated checks alone don't establish conformance. Consumers are responsible for the
+accessibility and safety of their authored content, themes, and hook output.

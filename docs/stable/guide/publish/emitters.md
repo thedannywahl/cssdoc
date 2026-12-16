@@ -41,6 +41,47 @@ review older untracked output yourself after upgrading.
 
 ## Choose an output
 
+### Standalone HTML
+
+Install `@cssdoc/html` to generate browser pages without a client-side framework:
+
+```sh
+npm install -D @cssdoc/html
+```
+
+```js
+import { buildHtml } from "@cssdoc/html";
+
+buildHtml({
+  css: "/** @component button - A button. */ .button {}",
+  sourceKey: "button.css",
+  outDir: "generated/css",
+  theme: {
+    id: "brand",
+    contractVersion: 1,
+    css: ":root { --cssdoc-color-link: #075e9b; }",
+  },
+  hooks: {
+    sections: [
+      {
+        key: "custom:note",
+        title: "Usage note",
+        render: ({ entry, escapeHtml }) => `<p>Use ${escapeHtml(entry.name)} consistently.</p>`,
+      },
+    ],
+  },
+});
+```
+
+The index and record pages embed their default stylesheet and require no JavaScript. Authored
+links and images may still use external resources. A Content Security Policy must permit the inline
+stylesheet, for example with an appropriate hash. Private content is excluded by default. Theme CSS
+and hook callbacks are trusted programmatic inputs; callback HTML isn't sanitized. Consumers are
+responsible for their content's safety and accessibility, including any markup replaced by hooks.
+See the [HTML API](/api/packages/@cssdoc/html/) and
+[package documentation](https://www.npmjs.com/package/@cssdoc/html) for the theme tokens, stable
+anchors, hook ordering, and browser support policy.
+
 | Task                                 | Next step                                            |
 | ------------------------------------ | ---------------------------------------------------- |
 | Standalone browser pages             | [HTML API](/api/packages/@cssdoc/html/)              |
