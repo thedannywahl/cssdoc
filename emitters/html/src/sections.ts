@@ -6,6 +6,7 @@ import {
 } from "@cssdoc/core";
 import {
   customBlockDisplay,
+  canonicalSectionKey,
   remarkSectionTitle,
   renderReference,
   type ReferenceRenderContext,
@@ -85,6 +86,12 @@ export type RelatedResolver = (
   index: number,
 ) => CssDocProseLink | undefined;
 
+/** A built-in record section before its heading is serialized. */
+export interface HtmlRenderedSection {
+  readonly title: string;
+  readonly content: string;
+}
+
 /** Maps HTML section titles to shared ordering keys. */
 const HTML_SECTION_KEYS: Record<HtmlSectionTitle, SectionKey> = {
   Annotations: "annotations",
@@ -129,8 +136,22 @@ function htmlSectionKey(title: HtmlSectionTitle): SectionKey {
   return HTML_SECTION_KEYS[title];
 }
 
+/** Returns the HTML heading for a canonical built-in section key. */
+export function htmlSectionTitle(key: SectionKey): string {
+  const canonical = canonicalSectionKey(key);
+  if (canonical === "remarks") return remarkSectionTitle(undefined);
+  if (canonical.startsWith("remarks:")) {
+    return remarkSectionTitle(canonical.slice("remarks:".length));
+  }
+  const match = Object.entries(HTML_SECTION_KEYS).find(
+    ([, sectionKey]) => canonicalSectionKey(sectionKey) === canonical,
+  );
+  if (!match) throw new TypeError(`Unsupported HTML section key "${key}".`);
+  return match[0];
+}
+
 /** Returns a stable, CSS-selector-safe anchor derived from a canonical section key. */
-export function sectionAnchorId(key: SectionKey): string {
+export function sectionAnchorId(key: SectionKey | `custom:${string}`): string {
   const encoded = Array.from(key, (character) => {
     const codePoint = character.codePointAt(0) ?? 0;
     const alphaNumeric =
@@ -144,15 +165,12 @@ export function sectionAnchorId(key: SectionKey): string {
 
 /** Adds nonempty HTML sections by their shared ordering key. */
 export function pageSection(
-  sections: Map<SectionKey, string>,
+  sections: Map<SectionKey, HtmlRenderedSection>,
 ): (title: HtmlSectionTitle, html: string) => void {
   return (title, html) => {
     const key = htmlSectionKey(title);
     if (html) {
-      sections.set(
-        key,
-        `<h2 class="cssdoc-section-heading" id="${sectionAnchorId(key)}">${escapeHtml(title)}</h2>\n${html}`,
-      );
+      sections.set(key, { title, content: html });
     }
   };
 }
@@ -210,17 +228,14 @@ export function remarksSections(
   entry: CssDocEntry,
   targetedSpans: ReadonlySet<string>,
   references: ReferenceRenderContext,
-  sections: Map<SectionKey, string>,
+  sections: Map<SectionKey, HtmlRenderedSection>,
 ): Array<`remarks:${string}`> {
   const dynamic: Array<`remarks:${string}`> = [];
   const grouped = collectRemarks(entry, targetedSpans, references);
   addModelRemarks(entry, grouped);
   for (const [kind, bodies] of grouped) {
     const key = kind === undefined ? "remarks" : (`remarks:${kind}` as const);
-    sections.set(
-      key,
-      `<h2 class="cssdoc-section-heading" id="${sectionAnchorId(key)}">${escapeHtml(remarkSectionTitle(kind))}</h2>\n${bodies.join("\n")}`,
-    );
+    sections.set(key, { title: remarkSectionTitle(kind), content: bodies.join("\n") });
     if (kind !== undefined) dynamic.push(`remarks:${kind}`);
   }
   return dynamic;

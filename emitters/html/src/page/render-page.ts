@@ -4,7 +4,6 @@ import {
   relatedReferenceResolver,
   resolveTargetedModifierRemarks,
   targetedModifierRemarkSpans,
-  canonicalSectionKey,
   defaultSectionOrder,
   type PublicProseContext,
   type ReferenceLookup,
@@ -20,11 +19,13 @@ import {
   pageMeta,
   pageSection,
   remarksSections,
+  type HtmlRenderedSection,
   type RelatedResolver,
 } from "../sections.ts";
 import { subcomponents, type Subcomponent } from "../subcomponents.ts";
-import type { HtmlDocumentOptions } from "../theme.ts";
+import { resolveHtmlDocumentOptions, type HtmlDocumentOptions } from "../theme.ts";
 import { linkedDescription } from "./description.ts";
+import { renderRecordSections } from "./render-sections.ts";
 import {
   htmlClosingSections,
   htmlCustomBlockSection,
@@ -57,6 +58,7 @@ export function renderRecordPage(
   options: DirectPageOptions = {},
   context?: ReferenceRenderContext,
 ): string {
+  const documentOptions = resolveHtmlDocumentOptions(options);
   const references = context ?? { baseHref: "./", extension: ".html" };
   const [entry] = projectRenderSnapshot([sourceEntry], {
     includePrivate: options.includePrivate,
@@ -70,7 +72,7 @@ export function renderRecordPage(
   });
   return renderProjectedPage(
     entry,
-    options,
+    { ...options, ...documentOptions },
     references,
     options.lookupFor ? relatedReferenceResolver([sourceEntry], options.lookupFor) : undefined,
     subcomponents(entry, options.members ?? [], options.resolveComponent),
@@ -85,12 +87,13 @@ export function renderProjectedPage(
   resolveRelated?: RelatedResolver,
   members: readonly Subcomponent[] = [],
 ): string {
+  const documentOptions = resolveHtmlDocumentOptions(options);
   const targeted = resolveTargetedModifierRemarks(entry, {
     includePrivate: options.includePrivate,
   });
   const targetedSpans = targetedModifierRemarkSpans(targeted.byModifier);
   const parts = pageIntro(entry, options.indexHref, references);
-  const sections = new Map<SectionKey, string>();
+  const sections = new Map<SectionKey, HtmlRenderedSection>();
   const dynamic = remarksSections(entry, targetedSpans, references, sections);
   const section = pageSection(sections);
 
@@ -102,15 +105,23 @@ export function renderProjectedPage(
   htmlSubcomponentSection(section, members);
   htmlRelatedSection(entry, section, references, resolveRelated);
 
-  const seen = new Set<SectionKey>();
-  for (const requested of options.sectionOrder ?? defaultSectionOrder(dynamic)) {
-    const key = canonicalSectionKey(requested);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const content = sections.get(key);
-    if (content) parts.push(content);
-  }
-  return renderDocument(entry.name, parts.join("\n"), options);
+  parts.push(
+    ...renderRecordSections({
+      entry,
+      sections,
+      order: options.sectionOrder ?? defaultSectionOrder(dynamic),
+      hooks: documentOptions.hooks.sections ?? [],
+      references,
+      language: documentOptions.language,
+      themeId: documentOptions.theme.id,
+    }),
+  );
+  return renderDocument(entry.name, parts.join("\n"), documentOptions, {
+    kind: "record",
+    pageName: entry.name,
+    baseHref: references.baseHref,
+    extension: references.extension,
+  });
 }
 
 /** Renders the selector and summary line below a record title. */

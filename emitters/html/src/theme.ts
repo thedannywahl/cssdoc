@@ -1,3 +1,5 @@
+import { resolveHtmlRenderHooks, type HtmlRenderHooks } from "./hooks.ts";
+
 /** A versioned, trusted stylesheet extension for standalone HTML output. */
 export interface HtmlTheme {
   /** Stable identifier emitted in `data-cssdoc-theme`. */
@@ -14,12 +16,15 @@ export interface HtmlDocumentOptions {
   readonly theme?: HtmlTheme;
   /** BCP 47 document language; defaults to `en`. */
   readonly language?: string;
+  /** Trusted build-time callbacks for the shell, index, and record sections. */
+  readonly hooks?: HtmlRenderHooks;
 }
 
 /** Validated document settings passed to the shell. */
 export interface ResolvedHtmlDocumentOptions {
   readonly theme: HtmlTheme;
   readonly language: string;
+  readonly hooks: HtmlRenderHooks;
 }
 
 /** Default tokens and styles shared by every standalone page. */
@@ -74,6 +79,7 @@ a:focus-visible { outline: var(--cssdoc-focus-outline, 2px solid Highlight); out
 export function resolveHtmlDocumentOptions(
   options: HtmlDocumentOptions = {},
 ): ResolvedHtmlDocumentOptions {
+  const hooks = resolveHtmlRenderHooks(options.hooks);
   let theme: HtmlTheme = DEFAULT_THEME;
   if (options.theme !== undefined) theme = options.theme;
   if (!isHtmlTheme(theme)) {
@@ -98,7 +104,7 @@ export function resolveHtmlDocumentOptions(
     throw error;
   }
 
-  return { theme, language: canonicalLanguage };
+  return { theme, language: canonicalLanguage, hooks };
 }
 
 /** Combines the built-in stylesheet with trusted, consumer-provided theme CSS. */

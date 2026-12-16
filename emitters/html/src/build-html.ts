@@ -111,37 +111,39 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
     "html",
     (path) => path.endsWith(".html") && path.toLowerCase() !== "index.html",
   );
-  mkdirSync(options.outDir, { recursive: true });
   const resolveRelated = relatedReferenceResolver(
     originalEntries,
     options.project?.lookupFor ?? options.lookupFor,
   );
   const membersByParent = resolvedMembers(entries);
-  const pages = entries.map((entry) =>
-    writePage(entry, entries, membersByParent, options, resolveRelated, documentOptions),
+  const generatedPages = entries.map((entry) =>
+    renderPageFile(entry, entries, membersByParent, options, resolveRelated, documentOptions),
   );
   const indexPath = join(options.outDir, "index.html");
-  writeFileSync(
-    indexPath,
-    renderIndexPage(
-      entries,
-      {
-        title: options.title,
-        includeInternal: true,
-        includePrivate: true,
-        destinations: options.destinations,
-        ...documentOptions,
-      },
-      {
-        baseHref: "./",
-        extension: ".html",
-        destinations: options.destinations,
-        providers: options.project?.providers,
-      },
-    ),
+  const indexHtml = renderIndexPage(
+    entries,
+    {
+      title: options.title,
+      includeInternal: true,
+      includePrivate: true,
+      destinations: options.destinations,
+      ...documentOptions,
+    },
+    {
+      baseHref: "./",
+      extension: ".html",
+      destinations: options.destinations,
+      providers: options.project?.providers,
+    },
   );
+  mkdirSync(options.outDir, { recursive: true });
+  for (const page of generatedPages) {
+    mkdirSync(dirname(page.path), { recursive: true });
+    writeFileSync(page.path, page.html);
+  }
+  writeFileSync(indexPath, indexHtml);
   updatePageManifest(options.outDir, previous, entries, options.destinations);
-  return { entries, pages, indexPath };
+  return { entries, pages: generatedPages.map((page) => page.path), indexPath };
 }
 
 /** Updates generated-file ownership after all pages have been written. */
@@ -160,53 +162,46 @@ function updatePageManifest(
   );
 }
 
-/** Writes a record page with workspace links relative to its output directory. */
-function writePage(
+/** Renders a record page with workspace links relative to its output directory. */
+function renderPageFile(
   entry: CssDocEntry,
   entries: readonly CssDocEntry[],
   membersByParent: ReadonlyMap<CssDocEntry, CssDocEntry[]>,
   options: BuildHtmlOptions,
   resolveRelated: RelatedResolver,
   documentOptions: ResolvedHtmlDocumentOptions,
-): string {
+): { path: string; html: string } {
   const path = join(options.outDir, `${resolveEntryDestination(entry, options.destinations)}.html`);
-  mkdirSync(dirname(path), { recursive: true });
   const baseHref = relative(dirname(path), options.outDir).replaceAll("\\", "/") || ".";
-  writeFileSync(
-    path,
-    renderProjectedPage(
+  const html = renderProjectedPage(
+    entry,
+    {
+      indexHref: relative(dirname(path), join(options.outDir, "index.html")).replaceAll("\\", "/"),
+      exampleFilter: options.exampleFilter,
+      sectionOrder: options.sectionOrder,
+      includePrivate: true,
+      ...documentOptions,
+    },
+    {
+      baseHref,
+      extension: ".html",
+      destinations: options.destinations,
+      providers: options.project?.providers,
+    },
+    resolveRelated,
+    pageSubcomponents(
       entry,
+      entries,
+      membersByParent,
       {
-        indexHref: relative(dirname(path), join(options.outDir, "index.html")).replaceAll(
-          "\\",
-          "/",
-        ),
-        exampleFilter: options.exampleFilter,
-        sectionOrder: options.sectionOrder,
-        includePrivate: true,
-        ...documentOptions,
-      },
-      {
-        baseHref,
-        extension: ".html",
         destinations: options.destinations,
         providers: options.project?.providers,
+        includeInternal: options.includeInternal,
       },
-      resolveRelated,
-      pageSubcomponents(
-        entry,
-        entries,
-        membersByParent,
-        {
-          destinations: options.destinations,
-          providers: options.project?.providers,
-          includeInternal: options.includeInternal,
-        },
-        baseHref,
-      ),
+      baseHref,
     ),
   );
-  return path;
+  return { path, html };
 }
 
 /** Selects project records or resolves the source input. */

@@ -15,12 +15,23 @@ import type {
 import { renderIndexPage } from "./index-page.ts";
 import { renderRecordPage } from "./page/render-page.ts";
 import type { Subcomponent } from "./subcomponents.ts";
-import type { HtmlTheme } from "./theme.ts";
+import type { HtmlDocumentOptions } from "./theme.ts";
 
 export type { ModelInput } from "@cssdoc/embedded";
 export { buildHtml } from "./build-html.ts";
 export type { BuildHtmlOptions, BuildHtmlResult } from "./build-html.ts";
 export type { HtmlTheme } from "./theme.ts";
+export { HtmlRenderHookError } from "./hooks.ts";
+export type {
+  DeepReadonly,
+  HtmlDocumentHookContext,
+  HtmlHookContext,
+  HtmlIndexHookContext,
+  HtmlRenderHooks,
+  HtmlSectionHook,
+  HtmlSectionHookContext,
+  HtmlSectionHookKey,
+} from "./hooks.ts";
 
 /**
  * Render one record to a standalone HTML page with inline styles.
@@ -42,9 +53,7 @@ export function renderPage(
     sectionOrder?: readonly SectionKey[];
     resolveComponent?: (name: string) => Subcomponent | undefined;
     members?: readonly Subcomponent[];
-    theme?: HtmlTheme;
-    language?: string;
-  } = {},
+  } & HtmlDocumentOptions = {},
   context?: ReferenceRenderContext,
 ): string {
   return renderRecordPage(sourceEntry, options, context);
@@ -68,9 +77,7 @@ export function renderIndex(
     configuration?: CssDocConfiguration;
     lookupFor?: (context: PublicProseContext) => ReferenceLookup;
     destinations?: Readonly<Record<string, string>>;
-    theme?: HtmlTheme;
-    language?: string;
-  } = {},
+  } & HtmlDocumentOptions = {},
   context?: ReferenceRenderContext,
 ): string {
   return renderIndexPage(entries, options, context);

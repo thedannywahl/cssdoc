@@ -12,9 +12,10 @@ import {
 } from "@cssdoc/index";
 
 import { escapeHtml, renderDocument } from "./document.ts";
+import { frozenEntriesSnapshot, runHtmlHook } from "./hooks.ts";
 import { renderLinkedProse, renderProse } from "./prose.ts";
 import { code, table } from "./sections.ts";
-import type { HtmlDocumentOptions } from "./theme.ts";
+import { resolveHtmlDocumentOptions, type HtmlDocumentOptions } from "./theme.ts";
 
 /** Options accepted by index-page rendering. */
 interface RenderIndexOptions extends HtmlDocumentOptions {
@@ -40,6 +41,7 @@ export function renderIndexPage(
   options: RenderIndexOptions = {},
   context?: ReferenceRenderContext,
 ): string {
+  const documentOptions = resolveHtmlDocumentOptions(options);
   const title = options.title ?? "CSS API reference";
   const references = context ?? {
     baseHref: "./",
@@ -66,11 +68,33 @@ export function renderIndexPage(
       indexSummary(entry, references),
     ];
   });
-  return renderDocument(
-    title,
-    `<h1 class="cssdoc-title">${escapeHtml(title)}</h1>\n${table(["Name", "Class", "Summary"], rows)}`,
-    options,
-  );
+  const body = `<h1 class="cssdoc-title">${escapeHtml(title)}</h1>\n${table(["Name", "Class", "Summary"], rows)}`;
+  const hookedBody = documentOptions.hooks.index
+    ? runHtmlHook(
+        "index hook",
+        Object.freeze({
+          kind: "index" as const,
+          pageName: "index",
+          title,
+          baseHref: references.baseHref,
+          extension: references.extension,
+          language: documentOptions.language,
+          themeId: documentOptions.theme.id,
+          escapeHtml,
+          isSafeUrl: safeProseUrl,
+          entries: frozenEntriesSnapshot(visibleEntries),
+          body,
+          defaultHtml: body,
+        }),
+        documentOptions.hooks.index,
+      )
+    : body;
+  return renderDocument(title, hookedBody, documentOptions, {
+    kind: "index",
+    pageName: "index",
+    baseHref: references.baseHref,
+    extension: references.extension,
+  });
 }
 
 /** Renders a linked record summary inside the index table. */

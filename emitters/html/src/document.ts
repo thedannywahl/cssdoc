@@ -1,3 +1,4 @@
+import { safeProseUrl } from "@cssdoc/core";
 import {
   AMPERSAND_CHAR,
   GREATER_THAN_CHAR,
@@ -5,6 +6,7 @@ import {
   QUOTE_DOUBLE_CHAR,
 } from "@cssdoc/regex";
 
+import { runHtmlHook } from "./hooks.ts";
 import { resolveHtmlDocumentOptions, themeStylesheet, type HtmlDocumentOptions } from "./theme.ts";
 
 /** Escapes text for safe inclusion in HTML text and attribute values. */
@@ -29,10 +31,23 @@ const FAVICON = `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(I
 /** Embeds the dark-mode color variant as an SVG data URI. */
 const FAVICON_DARK = `data:image/svg+xml;base64,${toBase64(new TextEncoder().encode(ICON_SVG.replace("#007352", "#2BC692")))}`;
 
+/** Location context needed by the document hook, without exposing project lookups. */
+interface HtmlDocumentLocation {
+  readonly kind: "record" | "index";
+  readonly pageName: string;
+  readonly baseHref: string;
+  readonly extension: string;
+}
+
 /** Wraps page content in a self-contained HTML document. */
-export function renderDocument(title: string, body: string, options?: HtmlDocumentOptions): string {
-  const { theme, language } = resolveHtmlDocumentOptions(options);
-  return `<!doctype html>
+export function renderDocument(
+  title: string,
+  body: string,
+  options: HtmlDocumentOptions | undefined,
+  location: HtmlDocumentLocation,
+): string {
+  const { theme, language, hooks } = resolveHtmlDocumentOptions(options);
+  const defaultHtml = `<!doctype html>
 <html lang="${escapeHtml(language)}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title><link rel="icon" href="${FAVICON}"><link rel="icon" media="(prefers-color-scheme: dark)" href="${FAVICON_DARK}"><style>${themeStylesheet(theme)}</style></head>
@@ -41,4 +56,19 @@ ${body}
 </body>
 </html>
 `;
+  if (!hooks.document) return defaultHtml;
+  return runHtmlHook(
+    "document hook",
+    Object.freeze({
+      ...location,
+      title,
+      language,
+      themeId: theme.id,
+      body,
+      defaultHtml,
+      escapeHtml,
+      isSafeUrl: (value: string) => safeProseUrl(value),
+    }),
+    hooks.document,
+  );
 }

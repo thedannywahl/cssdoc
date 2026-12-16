@@ -65,3 +65,53 @@ shell exposes `data-cssdoc-theme`; section headings use IDs formed from `cssdoc-
 canonical section key, with characters outside ASCII letters, digits, and hyphens encoded as
 `_u<hex>_`. Existing `.badge`, `.warn`, and `.prose-plain` classes remain as aliases for
 compatibility. Other generated classes, markup details, and whitespace are not stable theme APIs.
+
+## Rendering hooks
+
+`renderPage`, `renderIndex`, and `buildHtml` accept the same optional `hooks` object. It provides
+one document-shell callback, one index callback, and ordered record-section callbacks:
+
+```ts
+import { buildHtml, type HtmlRenderHooks } from "@cssdoc/html";
+
+const hooks: HtmlRenderHooks = {
+  document: ({ defaultHtml, kind, escapeHtml }) =>
+    defaultHtml.replace(
+      "</body>",
+      `<footer data-page="${escapeHtml(kind)}">Generated for this project</footer></body>`,
+    ),
+  index: ({ body, entries, escapeHtml }) =>
+    `${body}<p>${entries.map((entry) => escapeHtml(entry.name)).join(", ")}</p>`,
+  sections: [
+    {
+      key: "modifiers",
+      render: ({ defaultContent }) => `<div class="my-modifiers">${defaultContent}</div>`,
+    },
+    {
+      key: "custom:usage-note",
+      title: "Usage note",
+      render: ({ entry, escapeHtml }) => `<p>${escapeHtml(entry.name)} usage notes.</p>`,
+    },
+  ],
+};
+
+buildHtml({ css, sourceKey: "components.css", outDir: "dist", hooks });
+```
+
+The index hook runs after public projection, receives the projected entries and default index body,
+and returns the replacement body. The document hook runs last for each page and returns the complete
+document; its context includes the page kind, destination-relative `baseHref`, theme ID, language,
+body, and default document. A built-in section hook replaces that section's content while retaining
+its heading. A `custom:<id>` hook adds a titled section in registration order immediately before
+Related (or after the ordered sections when Related is omitted). Empty section output omits that
+section. Built-in keys are canonicalized before duplicate checks, so aliases such as `usage` and
+`remarks:usage` cannot both be registered. Custom IDs use letters, digits, dots, underscores, and
+hyphens.
+
+Hook contexts expose detached, deeply frozen public projections, the page kind and destination
+context, plus `escapeHtml` and `isSafeUrl` helpers. Internal records and private content are removed
+before callbacks unless the existing visibility options explicitly include them. Hooks are trusted
+build-time code: returned HTML is not sanitized, so consumers own its safety and accessibility.
+Invalid hook configuration and callback failures throw; callback errors are wrapped in
+`HtmlRenderHookError` with the hook name and page. Builds render all pages before writing, so a hook
+failure leaves the output directory untouched. Filesystem failures can still leave partial output.
