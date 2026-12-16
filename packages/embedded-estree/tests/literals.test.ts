@@ -48,6 +48,7 @@ test("resolves repeated uses across separate CSS templates", () => {
 
 test.each([
   ['let size = "big"; size = "small";', "${size}"],
+  ['let size = "big"; size++;', "${size}"],
   ['let size = "big"; ({ size } = other);', "${size}"],
   ['let size = "big"; for (size of values) {}', "${size}"],
   ['const size = "big"; function f(size) { return size; }', "${size}"],
@@ -64,6 +65,16 @@ test("resolves bindings that have ordinary reads outside CSS", () => {
   const source = [
     'let size = "big";',
     "console.log(size);",
+    "/** @component card */ const styles = css`.card {} .card--${size} {}`;",
+  ].join("\n");
+
+  expect(modifiers(source)).toEqual(["card--big"]);
+});
+
+test("does not mistake unrelated loop declarations for writes to a binding", () => {
+  const source = [
+    'const size = "big";',
+    "for (const value of values) { console.log(value); }",
     "/** @component card */ const styles = css`.card {} .card--${size} {}`;",
   ].join("\n");
 
