@@ -30,14 +30,11 @@ import {
   BACKTICK_CHAR,
   BRACE_OPEN,
   BRACE_CLOSE,
-  BRACE_CLOSE_CHAR,
   COLON,
   DOT,
   DOUBLE_DASH,
   PAREN_CLOSE,
   PAREN_OPEN,
-  PIPE_CHAR,
-  PIPE,
   SPACE_TAB,
   WORD_BOUNDARY,
   CSSDOC_STRUCTURE_TAG,
@@ -50,22 +47,13 @@ import {
 import { CSSDOC_TAGS, cssdocTagNamesByArgument, cssdocTagNamesByKind } from "@cssdoc/spec";
 
 import { referenceHeaderPatterns } from "./reference-header.ts";
-
-/** A TextMate capture assignment (`{ "1": { name } }`). */
-type Captures = Record<string, { name: string }>;
-
-/** A TextMate pattern rule — a match rule, a begin/end rule, or a `#repository` reference. */
-interface TmRule {
-  name?: string;
-  match?: string;
-  begin?: string;
-  end?: string;
-  beginCaptures?: Captures;
-  endCaptures?: Captures;
-  captures?: Captures;
-  patterns?: TmRule[];
-  include?: string;
-}
+import {
+  headerMetadataRule,
+  inlineTagRule,
+  nextBlockTagBoundary,
+  TAG_SCOPE,
+  type TmRule,
+} from "./tag-contexts.ts";
 
 /** A TextMate injection grammar. */
 export interface InjectionGrammar {
@@ -89,8 +77,6 @@ export interface InjectionLanguageRegistration extends InjectionGrammar {
   injectTo: string[];
 }
 
-/** TextMate scope assigned to recognized cssdoc tag names. */
-const TAG_SCOPE = "storage.type.class.cssdoc";
 /** Tag rules are valid at the comment's first token or at the start of a subsequent tag line. */
 const DOC_COMMENT_TAG_PREFIX = String.raw`(?:\G[ \t]*|^[ \t]*(?:\*[ \t]?)?)`;
 /** Oniguruma-compatible attribute selector, including escaped and quoted values. */
@@ -139,12 +125,6 @@ const HEADER_SELECTOR_TAGS = ["part", "wrapper", "selector", "pseudo", "csspart"
 const HEADER_QUERY_TAGS = ["scope", "container", "supports", "media"];
 /** Built-in tags whose nonempty header values require a prose divider. */
 const REQUIRED_DIVIDER_HEADER_TAGS = ["annotation", "remarks"] as const;
-
-/**
- * Create a tag alternation pattern for TextMate grammar.
- * Produces a pattern like `@(?:component|variant|...)` from a list of tag names.
- */
-const createTagAlternation = (tags: readonly string[]): string => `@(?:${alt(tags)})`;
 
 /** Rules shared by doc comments and prose following an ambiguous structure header. */
 function docCommentPatterns(): TmRule[] {
@@ -280,45 +260,6 @@ function inlineRules(): InjectionGrammar["repository"] {
     },
     "header-metadata": headerMetadataRule(),
     "inline-tag": inlineTagRule(),
-  };
-}
-
-/** Builds the brace-delimited header-metadata rule from the canonical vocabulary. */
-function headerMetadataRule(): TmRule {
-  const names = CSSDOC_TAGS.filter(
-    (tag) => tag.headerOnly || tag.headerMetadata || tag.name === "private",
-  ).map((tag) => tag.name);
-  return braceDelimitedTagRule("meta.header-metadata.cssdoc", names, [
-    {
-      match: String.raw`[ \t]*([^\s}](?:[^}]*[^\s}])?)[ \t]*`,
-      captures: { "1": { name: "variable.parameter.cssdoc" } },
-    },
-  ]);
-}
-
-/** Builds the brace-delimited prose inline-tag rule from the canonical vocabulary. */
-function inlineTagRule(): TmRule {
-  const names = CSSDOC_TAGS.filter((tag) => tag.kind === "inline" && !tag.headerOnly).map(
-    (tag) => tag.name,
-  );
-  return braceDelimitedTagRule("meta.inline-tag.cssdoc", names, [
-    { match: PIPE.source, name: "punctuation.separator.cssdoc" },
-    { match: `[^${BRACE_CLOSE_CHAR}${PIPE_CHAR}]+`, name: "markup.underline.link.cssdoc" },
-  ]);
-}
-
-/** Builds a brace-delimited tag context with shared punctuation and tag captures. */
-function braceDelimitedTagRule(name: string, names: readonly string[], patterns: TmRule[]): TmRule {
-  return {
-    name,
-    begin: `(${BRACE_OPEN.source})(${createTagAlternation(names)})${WORD_BOUNDARY.source}`,
-    beginCaptures: {
-      "1": { name: "punctuation.definition.tag.begin.cssdoc" },
-      "2": { name: TAG_SCOPE },
-    },
-    end: `(${BRACE_CLOSE.source})`,
-    endCaptures: { "1": { name: "punctuation.definition.tag.end.cssdoc" } },
-    patterns,
   };
 }
 
@@ -475,7 +416,7 @@ function headerArgumentContext(
   return {
     begin: `(${AT.source}(?:${alt(tags)}))${WORD_BOUNDARY.source}${SPACE_TAB.source}+${subjectCondition}`,
     beginCaptures: { "1": { name: TAG_SCOPE } },
-    end: String.raw`[ \t]+([-—])(?=[ \t]|\*/|$)|(?=\*/)|(?=\r?$)`,
+    end: `[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|${nextBlockTagBoundary()}`,
     endCaptures: { "1": { name: "punctuation.separator.cssdoc" } },
     patterns,
   };

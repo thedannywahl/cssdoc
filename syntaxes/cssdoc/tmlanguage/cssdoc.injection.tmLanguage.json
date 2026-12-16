@@ -185,7 +185,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "(\\})",
+      "end": "(\\})|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.definition.tag.end.cssdoc"
@@ -281,7 +281,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -311,7 +311,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -341,7 +341,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -371,7 +371,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -390,7 +390,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -420,7 +420,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -450,7 +450,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -480,7 +480,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -507,7 +507,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -571,7 +571,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -623,7 +623,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -675,7 +675,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -1110,7 +1110,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -1140,7 +1140,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -1170,7 +1170,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -1200,7 +1200,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -1219,7 +1219,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -1249,7 +1249,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -1279,7 +1279,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -1309,7 +1309,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -1336,7 +1336,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -1366,7 +1366,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -1418,7 +1418,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"
@@ -1492,7 +1492,7 @@
           "name": "storage.type.class.cssdoc"
         }
       },
-      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|modifier|affects|part|csspart|property|cssstate|pseudo|wrapper|slot|token|function|keyframes|layer|scope|container|supports|media|structure|element|related|extends|memberOf|member)\\b)",
       "endCaptures": {
         "1": {
           "name": "punctuation.separator.cssdoc"

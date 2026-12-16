@@ -236,6 +236,23 @@ test("keeps following tags active after an incomplete selector attribute", async
   }
 });
 
+test("keeps following tags active after incomplete header metadata", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    const source = [
+      "/**",
+      " * @modifier .button--busy {@interaction",
+      " * @component sample",
+      " */",
+    ].join("\n");
+    const parts = partsFor(highlighter, source);
+
+    expect(textInScope(parts, "storage.type.class.cssdoc")).toContain("@component");
+  } finally {
+    highlighter.dispose();
+  }
+});
+
 test("tokenizes complete state values and their dividers", async () => {
   const highlighter = await createTestHighlighter();
   try {
