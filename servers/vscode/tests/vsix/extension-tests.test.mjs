@@ -75,29 +75,58 @@ afterEach(() => {
   }
 });
 
-function encodeSemanticTags(text) {
+function encodeSemanticTokens(text, omittedToken) {
   const entries = [];
-  for (const [line, value] of text.split(/\r?\n/u).entries()) {
-    const blockTag = /^\s*(?:\/\*\*?\s*|\*\s+)@(component|utility|remarks)\b/u.exec(value);
-    if (blockTag) {
-      const tokenText = `@${blockTag[1]}`;
-      entries.push({ line, start: value.indexOf(tokenText), length: tokenText.length });
+  const lines = text.split(/\r?\n/u);
+  for (const [line, value] of lines.entries()) {
+    const trimmed = value.trimStart();
+    const tokens = [
+      ["@component", 4],
+      ["@utility", 4],
+      ["@stage", 4],
+      ["@group", 4],
+      ["@element", 4],
+      ["@remarks", 4],
+    ];
+    for (const [tokenText, type] of tokens) {
+      if (trimmed.startsWith(`* ${tokenText}`) || trimmed.startsWith(`/** ${tokenText}`)) {
+        entries.push({ line, start: value.indexOf(tokenText), length: tokenText.length, type });
+      }
     }
-    for (const match of value.matchAll(/\{@link\b/gu)) {
-      entries.push({ line, start: match.index + 1, length: "@link".length });
+    for (const [tokenText, type] of [
+      ["{@link", 4],
+      ["{@profile", 4],
+      ["beta", 1],
+      ["Form Controls", 1],
+      ["phrasing", 1],
+      ["—", 0],
+    ]) {
+      const start = value.indexOf(tokenText);
+      if (start !== -1) {
+        const inlineTag = tokenText.startsWith("{");
+        entries.push({
+          line,
+          start: start + Number(inlineTag),
+          length: tokenText.length - Number(inlineTag),
+          type,
+        });
+      }
     }
   }
-  entries.sort((a, b) => a.line - b.line || a.start - b.start);
+  const selected = entries.filter(
+    (entry) => lines[entry.line].slice(entry.start, entry.start + entry.length) !== omittedToken,
+  );
+  selected.sort((a, b) => a.line - b.line || a.start - b.start);
   const data = [];
   let previousLine = 0;
   let previousStart = 0;
-  for (const entry of entries) {
+  for (const entry of selected) {
     const deltaLine = entry.line - previousLine;
     data.push(
       deltaLine,
       deltaLine === 0 ? entry.start - previousStart : entry.start,
       entry.length,
-      4,
+      entry.type,
       0,
     );
     previousLine = entry.line;
@@ -106,7 +135,7 @@ function encodeSemanticTags(text) {
   return new Uint32Array(data);
 }
 
-function configureHost(hover, semanticTokens = true) {
+function configureHost(hover, { semanticTokens = true, omittedToken } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-vsix-host-"));
   directories.push(directory);
   const report = join(directory, "report.json");
@@ -151,7 +180,7 @@ function configureHost(hover, semanticTokens = true) {
       if (!semanticTokens) return undefined;
       const path = typeof uri === "string" ? uri : uri.fsPath;
       const text = path.endsWith("/second.css") ? SECOND_PROBE_CSS : host.documentText;
-      return { data: encodeSemanticTags(text) };
+      return { data: encodeSemanticTokens(text, omittedToken) };
     }
     return [];
   });
@@ -182,8 +211,19 @@ test("doesn't write evidence when the installed extension supplies no hover", as
 });
 
 test("doesn't write evidence when the installed extension supplies no semantic tokens", async () => {
-  const report = configureHost(true, false);
+  const report = configureHost(true, { semanticTokens: false });
 
   await expect(run()).rejects.toThrow("didn't provide semantic tokens");
+  expect(existsSync(report)).toBe(false);
+});
+
+test.each([
+  ["@profile", "unexpected tag spans"],
+  ["Form Controls", "omitted a space-containing header argument"],
+  ["—", "omitted the one-character prose divider"],
+])("doesn't write evidence when semantic token %s is missing", async (token, error) => {
+  const report = configureHost(true, { omittedToken: token });
+
+  await expect(run()).rejects.toThrow(error);
   expect(existsSync(report)).toBe(false);
 });
