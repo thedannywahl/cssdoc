@@ -9,7 +9,8 @@
  * projection shares every offset/line/column with the source, all downstream CSS tooling
  * (`parseCssDocs`, `createIndex`, spans, ranges) works unchanged and correctly-positioned. Escaped
  * backticks inside JavaScript CSS templates are decoded with padding so Markdown fences remain
- * contiguous without shifting source positions.
+ * contiguous without shifting source positions. Whitespace escapes outside CSS strings and comments
+ * are projected as spaces.
  *
  * @module \@cssdoc/embedded
  */
@@ -69,7 +70,11 @@ import {
   type ModelInput,
 } from "./model-input-validation.ts";
 import { createDialectProjectionParser } from "./projection-parser.ts";
-import { writeProjectionRange } from "./projection-text.ts";
+import {
+  projectTemplateWhitespace,
+  templateInterpolationSource,
+  writeProjectionRange,
+} from "./projection-text.ts";
 import { resolveGeneratedRootOffsets, withGeneratedRoots } from "./record-metadata.ts";
 import { nearestDocComment, recoverCssDocs, type EmbeddedRecoveryResult } from "./recovery.ts";
 
@@ -595,11 +600,7 @@ export function projectCssWithInterpolations(
   opts: EmbeddedOptions = {},
 ): CssProjection {
   const { regions, masks, comments, blanks } = scan(source, opts);
-  const statements = statementInterpolations(
-    source,
-    regions.filter((region) => region.host === "js"),
-    masks,
-  );
+  const jsRegions = regions.filter((region) => region.host === "js");
   // Only keep the last doc comment before each CSS region — the one that documents that template.
   // Keeping all comments lets TSDoc prose containing `@component`-like examples trigger false records.
   const commentSet = new Set<Mask>();
@@ -615,6 +616,10 @@ export function projectCssWithInterpolations(
   }
   for (const comment of commentSet) writeProjectionRange(out, source, comment, false);
   for (const range of masks) writeProjectionRange(out, source, range, true);
+  const lineBreaks: number[] = [];
+  for (const region of jsRegions) projectTemplateWhitespace(out, region, lineBreaks);
+  const statementSource = templateInterpolationSource(source, out, lineBreaks, masks.length);
+  const statements = statementInterpolations(statementSource, jsRegions, masks);
   blankStatements(out, source, statements);
   for (const range of blanks) out.fill(" ", range.start, range.end);
   return {

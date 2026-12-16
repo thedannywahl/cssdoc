@@ -41,3 +41,60 @@ function writeEscapedTemplateBacktickRun(
   for (let offset = count; offset < count * 2; offset++) out[start + offset] = " ";
   return end;
 }
+
+/** Keeps line-break evidence for interpolation classification without shifting projection offsets. */
+function projectWhitespaceEscape(
+  out: string[],
+  index: number,
+  quote: string,
+  lineBreaks: number[],
+): void {
+  const next = out[index + 1];
+  if (quote || !["n", "r", "t", "f"].includes(next)) return;
+  if (next === "n" || next === "r") lineBreaks.push(index);
+  out[index] = " ";
+  out[index + 1] = " ";
+}
+
+/** Restores projected line-break evidence only for classifying interpolations. */
+export function templateInterpolationSource(
+  source: string,
+  out: string[],
+  lineBreaks: readonly number[],
+  interpolationCount: number,
+): string {
+  if (interpolationCount === 0) return source;
+  const chars = [...out];
+  for (const offset of lineBreaks) chars[offset] = LINE_FEED_CHAR;
+  return chars.join("");
+}
+
+/** Replaces JavaScript whitespace escapes outside CSS strings and comments with offset-safe spaces. */
+export function projectTemplateWhitespace(
+  out: string[],
+  range: { start: number; end: number },
+  lineBreaks: number[],
+): void {
+  let quote = "";
+  let comment = false;
+  for (let i = range.start; i < range.end; i++) {
+    const char = out[i];
+    const next = out[i + 1];
+    if (comment) {
+      if (char === "*" && next === "/") {
+        comment = false;
+        i++;
+      }
+    } else if (char === BACKSLASH_CHAR && i + 1 < range.end) {
+      projectWhitespaceEscape(out, i, quote, lineBreaks);
+      i++;
+    } else if (quote) {
+      if (char === quote) quote = "";
+    } else if (char === "/" && next === "*") {
+      comment = true;
+      i++;
+    } else if (['"', "'"].includes(char)) {
+      quote = char;
+    }
+  }
+}
