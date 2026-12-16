@@ -306,11 +306,13 @@ function updateSelectorHeaderStack(stack: string[], char: string): void {
  *
  * @param text - Selector header text without its prose.
  * @param configuration - Active tag vocabulary.
+ * @param includeMalformed - Include nameless tag openers for fail-closed validation.
  * @returns Top-level candidate ranges in source order.
  */
 export function scanSelectorHeaderCandidates(
   text: string,
   configuration: CssDocConfiguration = new CssDocConfiguration(),
+  includeMalformed = false,
 ): InlineTagCandidate[] {
   const result: InlineTagCandidate[] = [];
   const state: CssLexicalState = { comment: false, escaped: false };
@@ -323,7 +325,7 @@ export function scanSelectorHeaderCandidates(
       continue;
     }
     if (stack.length === 0) {
-      const candidate = selectorHeaderCandidate(text, index, configuration);
+      const candidate = selectorHeaderCandidate(text, index, configuration, includeMalformed);
       if (candidate) {
         result.push(candidate);
         index = candidate.end - 1;
@@ -340,10 +342,11 @@ function selectorHeaderCandidate(
   text: string,
   start: number,
   configuration: CssDocConfiguration,
+  includeMalformed: boolean,
 ): InlineTagCandidate | undefined {
   if (text[start] !== BRACE_OPEN_CHAR || text[start + 1] !== AT_CHAR) return undefined;
-  const name = NAME.exec(text.slice(start + 2))?.groups.name;
-  if (!name) return undefined;
+  const name = NAME.exec(text.slice(start + 2))?.groups.name ?? "";
+  if (!name && !includeMalformed) return undefined;
   const nameEnd = start + 2 + name.length;
   const definition = configuration.tryGetTagDefinition(name);
   const { end } = inlineTagEnd(text, nameEnd, definition?.canonicalName === "link");

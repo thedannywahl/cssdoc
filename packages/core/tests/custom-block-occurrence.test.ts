@@ -131,6 +131,7 @@ test("distinguishes an optional missing argument from an empty quoted string", (
   expect(missing.issues).toEqual([]);
   expect(missing.value).toBeUndefined();
   expect(read('/** @label - "" */')).toMatchObject({ value: "", issues: [] });
+  expect(read('/** @label "{@}" */')).toMatchObject({ value: "{@}", private: false, issues: [] });
   expect(read('/** @label "" - Empty label. */')).toMatchObject({
     value: "",
     prose: "Empty label.",
@@ -149,6 +150,8 @@ test("marks private metadata per occurrence and fails closed on malformed metada
     "/** @priority {@private bad} - low */",
     "/** @priority {@unknown} - low */",
     "/** @priority {@private} extra - low */",
+    "/** @priority {@} - low */",
+    "/** @priority {@ - low */",
   ]) {
     const result = parse(source);
 
@@ -235,6 +238,7 @@ test("keeps typed-block prose private when header metadata is invalid", () => {
     "/** @component button - Button.\n" +
       " * @priority hidden-value {@private} - Hidden prose.\n" +
       " * @priority exposed-value {@private bad} - Secret.\n" +
+      " * @priority malformed-value {@} - Malformed secret.\n" +
       " * @priority - Public.\n */\n.button {}",
     { configuration },
   );
@@ -244,5 +248,7 @@ test("keeps typed-block prose private when header metadata is invalid", () => {
   expect(publicJson).not.toContain("Hidden prose.");
   expect(publicJson).not.toContain("exposed-value");
   expect(publicJson).not.toContain("Secret.");
+  expect(publicJson).not.toContain("malformed-value");
+  expect(publicJson).not.toContain("Malformed secret.");
   expect(publicJson).toContain("Public.");
 });

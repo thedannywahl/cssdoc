@@ -227,7 +227,7 @@ export function parseCustomBlock(
   const argumentStart = authoredName.length + 1;
   const headerEnd = block.header?.dividerStart ?? line.end;
   const header = block.text.slice(argumentStart, headerEnd);
-  const candidates = scanSelectorHeaderCandidates(header, configuration);
+  const candidates = scanSelectorHeaderCandidates(header, configuration, true);
   const metadata = readMetadata(
     { text: header, offset: argumentStart, block, definition, configuration },
     candidates,
