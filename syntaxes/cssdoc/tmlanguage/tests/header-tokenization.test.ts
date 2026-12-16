@@ -172,6 +172,9 @@ const RECORD_HEADER_CASES = [
 const GENERIC_HEADER_CASES = [
   { source: "/** @stage beta */", argument: "beta", metadata: "", divider: "" },
   { source: "/** @group Form Controls */", argument: "Form Controls", metadata: "", divider: "" },
+  { source: "/** @deprecated legacy */", argument: "legacy", metadata: "", divider: "" },
+  { source: "/** @since 1.1 */", argument: "1.1", metadata: "", divider: "" },
+  { source: "/** @related other */", argument: "other", metadata: "", divider: "" },
   {
     source: "/** @example docs, demo - Example. */",
     argument: "docs, demo",
@@ -190,6 +193,8 @@ const GENERIC_HEADER_CASES = [
     metadata: "",
     divider: "-",
   },
+  { source: "/** @function --theme */", argument: "--theme", metadata: "", divider: "" },
+  { source: "/** @keyframes fade */", argument: "fade", metadata: "", divider: "" },
   {
     source: "/** @layer components, theme */",
     argument: "components, theme",
