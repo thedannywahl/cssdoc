@@ -324,6 +324,23 @@ test("semantic tokens include shared header arguments and dividers without overl
   ).toBe(true);
 });
 
+test("semantic tokens retain named @ref subjects and their divider", () => {
+  const text = "/** @ref badge.icon-1 - badge.icon-1 is prose too. */";
+  const svc = new CssDocLanguageService(createIndex(""));
+  const tokens = svc.semanticTokens(text).toSorted((a, b) => a.startCharacter - b.startCharacter);
+
+  expect(
+    tokens.map((token) => ({
+      text: text.slice(token.startCharacter, token.startCharacter + token.length),
+      type: token.tokenType,
+    })),
+  ).toEqual([
+    { text: "@ref", type: 4 },
+    { text: "badge.icon-1", type: 1 },
+    { text: "-", type: 0 },
+  ]);
+});
+
 test("semantic tokens retain undivided and multi-value header argument spans", () => {
   const text = [
     "/**",
