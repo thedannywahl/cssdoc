@@ -46,6 +46,7 @@ import {
 import { collectDocCommentBlocks, type DocCommentBlock } from "./blocks.ts";
 import { CssDocConfiguration } from "./configuration.ts";
 import { parseCustomBlock } from "./custom-block-occurrence.ts";
+import { assertCustomBlockConfiguration } from "./custom-block-permissions.ts";
 import { frameCommentLines } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { requiredCapture } from "./grammar/captures.ts";
@@ -135,6 +136,7 @@ export function stripCommentFraming(raw: string): string {
  * @param configuration - The active tag configuration (defaults to the full standard vocabulary).
  * @param parse - An optional CSS parser used to build structure trees.
  * @returns The structured tags.
+ * @throws If custom block configuration is invalid.
  */
 export function parsePlainDocComment(
   raw: string,
@@ -156,6 +158,7 @@ export function parsePlainDocCommentBlocks(
   configuration: CssDocConfiguration,
   parse?: CssParse,
 ): ParsedDoc {
+  assertCustomBlockConfiguration(configuration);
   const doc = createParsedDoc(raw, blocks, configuration);
   const ownership: ProseOwnership = {};
   const context: DocBlockContext = { raw, doc, ownership, configuration, parse };

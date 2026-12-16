@@ -93,6 +93,11 @@ export type {
   CssDocCustomScalarDescriptor,
   CssDocCustomValueDescriptor,
 } from "./custom-block-contract.ts";
+export {
+  customBlockIdentityConflicts,
+  resolveCustomBlockMetadata,
+} from "./custom-block-permissions.ts";
+export type { ResolvedCustomBlockMetadata } from "./custom-block-permissions.ts";
 export type {
   CssDocInlineMetadataArgument,
   CssDocInlineMetadataOptions,

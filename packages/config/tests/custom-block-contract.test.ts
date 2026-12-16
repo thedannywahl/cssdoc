@@ -189,3 +189,49 @@ test("rejects conflicting inherited identities while allowing a new revision", (
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("revalidates inherited block permissions when a child changes inline metadata", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-custom-block-parent-"));
+  const basePath = join(root, "base.json");
+  const configPath = join(root, "cssdoc.json");
+  try {
+    writeFileSync(
+      basePath,
+      JSON.stringify({
+        configVersion: 1,
+        tagDefinitions: [
+          {
+            tagName: "priority",
+            syntaxKind: "block",
+            customBlock: {
+              identity: "example/priority",
+              revision: 1,
+              placement: "body",
+              value: { kind: "string" },
+              inlineTags: ["audience"],
+            },
+          },
+          {
+            tagName: "audience",
+            syntaxKind: "inline",
+            metadata: { parents: ["priority"], argument: "required" },
+          },
+        ],
+      }),
+    );
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        configVersion: 1,
+        extends: ["./base.json"],
+        tagDefinitions: [{ tagName: "audience", syntaxKind: "inline" }],
+      }),
+    );
+
+    expect(CssDocConfigFile.loadFile(configPath).getErrorSummary()).toContain(
+      "doesn't support metadata",
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

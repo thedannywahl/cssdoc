@@ -1,4 +1,9 @@
-import { CSSDOC_HEADER_METADATA_PARENTS, CssDocTagDefinition } from "@cssdoc/core";
+import {
+  CSSDOC_HEADER_METADATA_PARENTS,
+  CssDocTagDefinition,
+  customBlockIdentityConflicts,
+  resolveCustomBlockMetadata,
+} from "@cssdoc/core";
 import type { CssDocConfiguration } from "@cssdoc/core";
 
 /** Resolves custom metadata against the effective tag vocabulary. */
@@ -21,17 +26,21 @@ export function validateCustomBlockIdentities(
   definitions: readonly CssDocTagDefinition[],
   messages: string[],
 ): void {
-  const contracts = new Map<string, string>();
-  for (const definition of definitions) {
-    const contract = definition.customBlock;
-    if (!contract) continue;
-    const key = `${contract.identity}@${contract.revision}`;
-    const serialized = JSON.stringify(contract);
-    const previous = contracts.get(key);
-    if (previous !== undefined && previous !== serialized) {
-      messages.push(`Conflicting custom block declaration ${JSON.stringify(key)}.`);
-    } else {
-      contracts.set(key, serialized);
+  messages.push(
+    ...customBlockIdentityConflicts(definitions.flatMap((tag) => tag.customBlock ?? [])),
+  );
+}
+
+/** Revalidates inherited contracts against the child's effective vocabulary. */
+export function validateInheritedCustomBlocks(
+  configuration: CssDocConfiguration,
+  localDefinitions: readonly CssDocTagDefinition[],
+  messages: string[],
+): void {
+  const local = new Set(localDefinitions);
+  for (const definition of configuration.tagDefinitions) {
+    if (definition.customBlock && !local.has(definition)) {
+      messages.push(...resolveCustomBlockMetadata(definition, configuration).messages);
     }
   }
 }
@@ -101,14 +110,9 @@ function validatedCustomBlock(
 ): CssDocTagDefinition[] {
   const contract = definition.customBlock;
   if (!contract) return [definition];
-  const tags: string[] = [];
-  let valid = true;
-  for (const authored of contract.inlineTags ?? []) {
-    const tag = validatedInlineTag(authored, definition, configuration, tags, messages);
-    if (tag === undefined) valid = false;
-    else tags.push(tag);
-  }
-  if (!valid) return [];
+  const { tags, messages: errors } = resolveCustomBlockMetadata(definition, configuration);
+  messages.push(...errors);
+  if (errors.length > 0) return [];
   return [
     new CssDocTagDefinition({
       tagName: definition.tagName,
@@ -121,54 +125,4 @@ function validatedCustomBlock(
       },
     }),
   ];
-}
-
-/** Validates one inline permission and returns its canonical name. */
-function validatedInlineTag(
-  authored: string,
-  block: CssDocTagDefinition,
-  configuration: CssDocConfiguration,
-  tags: readonly string[],
-  messages: string[],
-): string | undefined {
-  const definition = configuration.tryGetTagDefinition(authored);
-  const tag = configuration.tryResolveTagDefinition(authored);
-  if (!definition || definition.syntaxKind !== "inline" || !tag || tag.syntaxKind !== "inline") {
-    messages.push(
-      `Unknown inline metadata ${JSON.stringify(authored)} for ${JSON.stringify(block.tagName)}.`,
-    );
-    return undefined;
-  }
-  if (!supportsCustomBlockMetadata(tag, block, configuration)) {
-    messages.push(
-      `Inline tag ${JSON.stringify(authored)} doesn't support metadata on ${JSON.stringify(block.tagName)}.`,
-    );
-    return undefined;
-  }
-  if (tags.includes(tag.canonicalName)) {
-    messages.push(
-      `Duplicate inline metadata ${JSON.stringify(tag.canonicalName)} for ${JSON.stringify(block.tagName)} after alias resolution.`,
-    );
-    return undefined;
-  }
-  return tag.canonicalName;
-}
-
-/** Checks the inline tag's own placement rules, independently of block permission. */
-function supportsCustomBlockMetadata(
-  tag: CssDocTagDefinition,
-  block: CssDocTagDefinition,
-  configuration: CssDocConfiguration,
-): boolean {
-  const canonical = configuration.tryResolveTagDefinition(tag.canonicalName);
-  return (
-    canonical?.syntaxKind === "inline" &&
-    (canonical.canonicalName === "private" ||
-      Boolean(
-        canonical.metadata?.parents.some(
-          (parent) =>
-            configuration.tryResolveTagDefinition(parent)?.canonicalName === block.canonicalName,
-        ),
-      ))
-  );
 }

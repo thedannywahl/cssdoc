@@ -365,6 +365,7 @@
           "packages/core/src/prose/url.ts",
           "packages/core/src/configuration.ts",
           "packages/core/src/custom-block-contract.ts",
+          "packages/core/src/custom-block-permissions.ts",
           "packages/core/src/custom-block-occurrence.ts",
           "packages/core/src/custom-block-value.ts",
           "packages/core/src/modifier.ts",

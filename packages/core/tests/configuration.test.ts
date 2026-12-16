@@ -71,6 +71,91 @@ test("resolves chained aliases and reports unresolved or cyclic chains", () => {
   expect(configuration.tryResolveTagDefinition("absent")).toBeUndefined();
 });
 
+test("rejects unresolved custom-block metadata in programmatic configuration", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "body",
+        value: { kind: "string" },
+        inlineTags: ["missing"],
+      },
+    }),
+  );
+
+  expect(() =>
+    parseCssDocs("/** @component button\n * @priority - high\n */ .button {}", { configuration }),
+  ).toThrow('Unknown inline metadata "missing"');
+  expect(() => parseCssDocs(".button {}", { configuration })).toThrow(
+    'Unknown inline metadata "missing"',
+  );
+});
+
+test("rejects incompatible programmatic declarations with the same identity and revision", () => {
+  const configuration = new CssDocConfiguration();
+  for (const [tagName, kind] of [
+    ["priority", "string"],
+    ["rank", "boolean"],
+  ] as const) {
+    configuration.addTagDefinition(
+      new CssDocTagDefinition({
+        tagName,
+        syntaxKind: "block",
+        customBlock: {
+          identity: "example/priority",
+          revision: 1,
+          placement: "body",
+          value: { kind },
+        },
+      }),
+    );
+  }
+
+  expect(() => parseCssDocs("/** @component button */ .button {}", { configuration })).toThrow(
+    "Conflicting custom block declaration",
+  );
+});
+
+test("validates programmatic inline permissions after resolving aliases and parents", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinitions([
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "body",
+        value: { kind: "string" },
+        inlineTags: ["private", "hidden"],
+      },
+    }),
+    new CssDocTagDefinition({ tagName: "hidden", syntaxKind: "inline", aliasFor: "private" }),
+  ]);
+
+  expect(() => parseCssDocs(".button {}", { configuration })).toThrow("Duplicate inline metadata");
+
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 2,
+        placement: "body",
+        value: { kind: "string" },
+        inlineTags: ["link"],
+      },
+    }),
+  );
+
+  expect(() => parseCssDocs(".button {}", { configuration })).toThrow("doesn't support metadata");
+});
+
 test("keeps explicitly declared untyped block occurrences as raw text", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(

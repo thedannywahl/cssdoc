@@ -41,6 +41,7 @@ import { readConfig } from "./config/reader.ts";
 import {
   validatedTagDefinitions,
   validateCustomBlockIdentities,
+  validateInheritedCustomBlocks,
 } from "./config/tag-definitions.ts";
 import type {
   RuleSeverityOverride,
@@ -151,6 +152,11 @@ function resolvedTagDefinitions(
   );
   validateCustomBlockIdentities(
     [...configLayers(extendsFiles).flatMap((file) => file.tagDefinitions), ...definitions],
+    messages,
+  );
+  validateInheritedCustomBlocks(
+    effectiveTagConfiguration(extendsFiles, definitions),
+    definitions,
     messages,
   );
   validateTagSupport(
