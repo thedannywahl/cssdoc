@@ -169,6 +169,35 @@ const RECORD_HEADER_CASES = [
   },
 ] as const;
 
+const GENERIC_HEADER_CASES = [
+  { source: "/** @stage beta */", argument: "beta", metadata: "", divider: "" },
+  { source: "/** @group Form Controls */", argument: "Form Controls", metadata: "", divider: "" },
+  {
+    source: "/** @example docs, demo - Example. */",
+    argument: "docs, demo",
+    metadata: "",
+    divider: "-",
+  },
+  {
+    source: "/** @element button, input {@profile phrasing} - Elements. */",
+    argument: "button, input",
+    metadata: "{@profile phrasing}",
+    divider: "-",
+  },
+  {
+    source: "/** @affects modifier(.button--busy) -> button - Affects the button. */",
+    argument: "modifier(.button--busy) -> button",
+    metadata: "",
+    divider: "-",
+  },
+  {
+    source: "/** @layer components, theme */",
+    argument: "components, theme",
+    metadata: "",
+    divider: "",
+  },
+] as const;
+
 async function createTestHighlighter() {
   const highlighter = await createHighlighter({
     langs: [cssdocGrammar, "css"],
@@ -340,6 +369,32 @@ test("tokenizes record and memberOf subjects with their metadata and dividers", 
         argument: textInScope(parts, "entity.name.type.cssdoc"),
         divider: textInScope(parts, "punctuation.separator.cssdoc"),
       }).toEqual({ source, argument, divider });
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("tokenizes generic, list-valued, and metadata-bearing header arguments", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    for (const { source, argument, metadata, divider } of GENERIC_HEADER_CASES) {
+      const parts = partsFor(highlighter, source);
+      const subject = parts
+        .filter(
+          (part) =>
+            part.scopes.includes("variable.parameter.cssdoc") &&
+            !part.scopes.includes("meta.header-metadata.cssdoc"),
+        )
+        .map((part) => part.content)
+        .join("");
+
+      expect({
+        source,
+        argument: subject,
+        metadata: textInScope(parts, "meta.header-metadata.cssdoc"),
+        divider: textInScope(parts, "punctuation.separator.cssdoc"),
+      }).toEqual({ source, argument, metadata, divider });
     }
   } finally {
     highlighter.dispose();
