@@ -92,8 +92,13 @@ export interface InjectionLanguageRegistration extends InjectionGrammar {
 const TAG_SCOPE = "storage.type.class.cssdoc";
 /** Tag rules are valid at the comment's first token or at the start of a subsequent tag line. */
 const DOC_COMMENT_TAG_PREFIX = String.raw`(?:\G[ \t]*|^[ \t]*(?:\*[ \t]?)?)`;
+/** Oniguruma-compatible selector token, including quoted whitespace in attribute selectors. */
+const TEXTMATE_SELECTOR_TOKEN = String.raw`(?:\[(?:[^\]"'\\]|\\.|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')*\]|(?!\*/)[^\s\[{])+`;
+/** Selector sequence that stops before header metadata and prose dividers. */
+const TEXTMATE_SELECTOR_VALUE = String.raw`${TEXTMATE_SELECTOR_TOKEN}(?:[ \t]+(?![-—](?=[ \t]|\*/|$)|\{@)${TEXTMATE_SELECTOR_TOKEN})*`;
 /** Rules that recognize block-tag names and header subjects inside doc comments. */
 const DOC_COMMENT_TAG_RULE_NAMES = [
+  "header-selector",
   "header-argument",
   "header-argument-line",
   "header-argument-required-divider",
@@ -123,6 +128,8 @@ const HEADER_ARGUMENT_TAGS = new Set([
   "since",
   "stage",
 ]);
+/** Built-in tags whose simple selector/name value fits the TextMate selector-token grammar. */
+const HEADER_SELECTOR_TAGS = ["part", "wrapper", "selector", "pseudo", "csspart", "slot"];
 /** Built-in tags whose nonempty header values require a prose divider. */
 const REQUIRED_DIVIDER_HEADER_TAGS = ["annotation", "remarks"] as const;
 
@@ -354,6 +361,7 @@ function valueRules(): InjectionGrammar["repository"] {
   ]);
   const blockTags = blockTagAlternation();
   return {
+    "header-selector": headerSelectorRule(HEADER_SELECTOR_TAGS),
     "header-argument": headerArgumentRule([...HEADER_ARGUMENT_TAGS]),
     "header-argument-line": headerArgumentLineRule(["extends"]),
     "header-argument-required-divider": headerArgumentRequiredDividerRule(
@@ -425,14 +433,30 @@ function headerArgumentRequiredDividerRule(tags: readonly string[]): TmRule {
 }
 
 /** Builds a shared metadata-aware header context with a caller-specific subject condition. */
-function headerArgumentContext(tags: readonly string[], subjectCondition: string): TmRule {
+function headerArgumentContext(
+  tags: readonly string[],
+  subjectCondition: string,
+  patterns: TmRule[] = headerArgumentPatterns(),
+): TmRule {
   return {
     begin: `(${AT.source}(?:${alt(tags)}))${WORD_BOUNDARY.source}${SPACE_TAB.source}+${subjectCondition}`,
     beginCaptures: { "1": { name: TAG_SCOPE } },
     end: String.raw`[ \t]+([-—])(?=[ \t]|\*/|$)|(?=\*/)|(?=\r?$)`,
     endCaptures: { "1": { name: "punctuation.separator.cssdoc" } },
-    patterns: headerArgumentPatterns(),
+    patterns,
   };
+}
+
+/** Builds a selector-bearing header context while retaining the existing part-value scope. */
+function headerSelectorRule(tags: readonly string[]): TmRule {
+  return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`, [
+    { include: "#inline-code" },
+    { include: "#header-metadata" },
+    {
+      match: `(${TEXTMATE_SELECTOR_VALUE})`,
+      captures: { "1": { name: "entity.other.attribute-name.part.cssdoc" } },
+    },
+  ]);
 }
 
 /** Builds a header context for simple references whose grammar has no prose divider. */

@@ -231,6 +231,29 @@ const INVALID_HEADER_ARGUMENTS = [
   "/** @stage */",
 ] as const;
 
+const SELECTOR_HEADER_CASES = [
+  {
+    source: '/** @selector [aria-label="Save item"] */',
+    argument: '[aria-label="Save item"]',
+    divider: "",
+  },
+  {
+    source: '/** @part [data-slot="action item"] {@as action} — Action. */',
+    argument: '[data-slot="action item"]',
+    divider: "—",
+  },
+  {
+    source: '/** @selector [data-label="foo - bar"] - Selector. */',
+    argument: '[data-label="foo - bar"]',
+    divider: "-",
+  },
+  { source: "/** @selector .foo > .bar */", argument: ".foo > .bar", divider: "" },
+  { source: "/** @pseudo ::before - Pseudo. */", argument: "::before", divider: "-" },
+  { source: "/** @wrapper :host-context(.page) */", argument: ":host-context(.page)", divider: "" },
+  { source: "/** @selector */", argument: "", divider: "" },
+  { source: "/** @part - Description only. */", argument: "", divider: "" },
+] as const;
+
 function textInScope(
   parts: ReadonlyArray<{ content: string; scopes: readonly string[] }>,
   scope: string,
@@ -272,6 +295,40 @@ test("tokenizes simple header arguments and prose dividers with exact TextMate s
     }
     for (const source of INVALID_HEADER_ARGUMENTS) {
       expect(textInScope(partsFor(source), "variable.parameter.cssdoc")).toBe("");
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("tokenizes selector-shaped header values without swallowing metadata or prose", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const partsFor = (source: string) =>
+      highlighter
+        .codeToTokensBase(source, {
+          lang: "css",
+          theme: "github-light",
+          includeExplanation: "scopeName",
+        })
+        .flat()
+        .flatMap((token) => token.explanation ?? [])
+        .map((part) => ({
+          content: part.content,
+          scopes: part.scopes.map((scope) => scope.scopeName),
+        }));
+
+    for (const { source, argument, divider } of SELECTOR_HEADER_CASES) {
+      const parts = partsFor(source);
+
+      expect({
+        source,
+        argument: textInScope(parts, "entity.other.attribute-name.part.cssdoc"),
+        divider: textInScope(parts, "punctuation.separator.cssdoc"),
+      }).toEqual({ source, argument, divider });
     }
   } finally {
     highlighter.dispose();
