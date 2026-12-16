@@ -1,5 +1,34 @@
 import type { CssDocEntry, CssSelectorContext } from "./model.ts";
 
+/** Removes private occurrences and declarations that no public occurrence uses. */
+function publicCustomBlocks(entry: CssDocEntry): CssDocEntry {
+  const data = entry.customBlockData;
+  if (!data) return entry;
+  const occurrences = data.occurrences.filter((occurrence) => !occurrence.private);
+  const used = new Set(
+    occurrences.flatMap((occurrence) =>
+      occurrence.state === "untyped"
+        ? []
+        : [`${occurrence.declaration.identity}@${occurrence.declaration.revision}`],
+    ),
+  );
+  const declarations = data.declarations.filter((declaration) =>
+    used.has(`${declaration.identity}@${declaration.revision}`),
+  );
+  const legacy = new Map<string, string[]>();
+  for (const occurrence of occurrences) {
+    const items = legacy.get(occurrence.tagName) ?? [];
+    items.push(occurrence.rawText);
+    legacy.set(occurrence.tagName, items);
+  }
+  const { customBlockData: _customBlockData, customBlocks: _customBlocks, ...rest } = entry;
+  return {
+    ...rest,
+    ...(legacy.size > 0 ? { customBlocks: Object.fromEntries(legacy) } : {}),
+    ...(occurrences.length > 0 ? { customBlockData: { occurrences, declarations } } : {}),
+  };
+}
+
 /** Label selection for examples, including whether to keep unlabeled examples. */
 export interface ExampleFilter {
   /** An example matches if it has any of these labels. */
@@ -113,7 +142,7 @@ export function projectPublicEntry(
     withoutSelectorContexts(entry),
     options.isCompositionPublic,
   );
-  const projected = publicSurfaceDescriptions(projectPublicExamples(safe));
+  const projected = publicCustomBlocks(publicSurfaceDescriptions(projectPublicExamples(safe)));
   const privateFields = new Set([
     ...(entry.privateFields ?? []),
     ...(entry.prose?.flatMap((body) => (body.private && body.field ? [body.field] : [])) ?? []),

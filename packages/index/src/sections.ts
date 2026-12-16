@@ -3,6 +3,7 @@ export type SectionKey =
   | "examples"
   | "usage"
   | "annotations"
+  | "customBlocks"
   | "modifiers"
   | "parts"
   | "shadowParts"
@@ -30,6 +31,7 @@ export const DEFAULT_SECTION_ORDER: readonly SectionKey[] = [
   "examples",
   "usage",
   "annotations",
+  "customBlocks",
   "modifiers",
   "parts",
   "shadowParts",

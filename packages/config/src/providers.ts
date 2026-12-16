@@ -17,6 +17,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 
 import {
   CSSDOC_MODEL_SCHEMA_VERSION,
+  assertCustomBlockContracts,
   type CssDocEntry,
   isPortableSourceKey,
   parseCssDocs,
@@ -28,6 +29,7 @@ import { configFileVersion, createConfigLoader } from "./config/loader.ts";
 import { CssDocConfigFile, type ProviderRef } from "./CssDocConfigFile.ts";
 import {
   LEGACY_PROVIDER_MODEL_VERSION,
+  normalizeLegacyProviderEntries,
   normalizeLegacyProviderModel,
 } from "./legacy-provider-model.ts";
 import { readUtf8File } from "./read-utf8.ts";
@@ -118,7 +120,8 @@ function loadModel(file: string): CssDocEntry[] {
     throw new TypeError(`Invalid provider model: ${errors.join("; ")}`);
   }
   validateSourceKeys(result.entries);
-  return result.entries;
+  assertCustomBlockContracts(result.entries);
+  return normalizeLegacyProviderEntries(result.entries, version);
 }
 
 /** Reject absolute or escaping paths in every model provenance source. */

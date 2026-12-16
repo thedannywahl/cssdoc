@@ -184,6 +184,12 @@ export const RULE_CATALOG = {
     applicability: "authoring",
     tags: "*",
   },
+  "invalid-custom-block-value": {
+    category: "doc-comments",
+    severity: "error",
+    applicability: "authoring",
+    tags: "*",
+  },
   "unknown-inline-tag": {
     category: "doc-comments",
     severity: "warn",

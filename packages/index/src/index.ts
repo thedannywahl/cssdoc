@@ -178,6 +178,7 @@ export {
   remarkSectionTitle,
 } from "./sections.ts";
 export type { SectionKey } from "./sections.ts";
+export { customBlockDisplay, type CustomBlockDisplay } from "./custom-block-display.ts";
 export { relatedReferenceResolver } from "./related-reference.ts";
 export { resolveMembershipEntries, resolveMembershipGraph } from "./membership.ts";
 export type { MembershipClaim, MembershipPolicy, MembershipResolution } from "./membership.ts";

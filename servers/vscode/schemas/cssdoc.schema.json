@@ -78,6 +78,145 @@
           "aliasFor": {
             "type": "string"
           },
+          "customBlock": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "identity",
+              "revision",
+              "placement",
+              "value"
+            ],
+            "properties": {
+              "identity": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "placement": {
+                "enum": [
+                  "header",
+                  "body",
+                  "either"
+                ]
+              },
+              "value": {
+                "oneOf": [
+                  {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "string",
+                              "boolean",
+                              "number",
+                              "integer"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "kind",
+                          "values"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "enum"
+                          },
+                          "values": {
+                            "type": "array",
+                            "minItems": 1,
+                            "uniqueItems": true,
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "items"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "const": "list"
+                      },
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "kind"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "enum": [
+                                  "string",
+                                  "boolean",
+                                  "number",
+                                  "integer"
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "kind",
+                              "values"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "enum"
+                              },
+                              "values": {
+                                "type": "array",
+                                "minItems": 1,
+                                "uniqueItems": true,
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              "optional": {
+                "type": "boolean"
+              },
+              "inlineTags": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
           "metadata": {
             "description": "Header-metadata grammar for a custom inline tag; prose use is unchanged.",
             "type": "object",
@@ -812,6 +951,16 @@
           "description": "An inline tag has invalid syntax or is missing a required argument.",
           "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-inline-tag)"
         },
+        "invalid-custom-block-value": {
+          "enum": [
+            "off",
+            "warn",
+            "error",
+            null
+          ],
+          "description": "A declared custom block value doesn't satisfy its contract.",
+          "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-custom-block-value)"
+        },
         "unknown-inline-tag": {
           "enum": [
             "off",
@@ -1430,6 +1579,16 @@
                 ],
                 "description": "An inline tag has invalid syntax or is missing a required argument.",
                 "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-inline-tag)"
+              },
+              "invalid-custom-block-value": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ],
+                "description": "A declared custom block value doesn't satisfy its contract.",
+                "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-custom-block-value)"
               },
               "unknown-inline-tag": {
                 "enum": [
@@ -2072,6 +2231,16 @@
                 "description": "An inline tag has invalid syntax or is missing a required argument.",
                 "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-inline-tag)"
               },
+              "invalid-custom-block-value": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ],
+                "description": "A declared custom block value doesn't satisfy its contract.",
+                "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-custom-block-value)"
+              },
               "unknown-inline-tag": {
                 "enum": [
                   "off",
@@ -2690,6 +2859,16 @@
                       ],
                       "description": "An inline tag has invalid syntax or is missing a required argument.",
                       "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-inline-tag)"
+                    },
+                    "invalid-custom-block-value": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ],
+                      "description": "A declared custom block value doesn't satisfy its contract.",
+                      "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-custom-block-value)"
                     },
                     "unknown-inline-tag": {
                       "enum": [

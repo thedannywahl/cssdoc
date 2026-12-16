@@ -28,6 +28,8 @@ export interface AuthoredDocTag {
   headerText: string;
   /** Recognized scoped metadata in the header, with canonical names and relative ranges. */
   headerMetadata: readonly InlineTag[];
+  /** Canonical metadata names permitted by an explicitly typed custom block. */
+  customBlockMetadata?: readonly string[];
   /** Header argument before the prose divider, or the complete first-line argument if absent. */
   argument: string;
   /** Prose after the divider, or continuation lines when no divider is present. */

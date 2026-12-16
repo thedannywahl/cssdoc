@@ -21,6 +21,8 @@ import { parse as parsePostcss, type ChildNode, type Root } from "postcss";
 
 import { collectDocCommentBlocks } from "./blocks.ts";
 import { CssDocConfiguration, type InlineCommentMode } from "./configuration.ts";
+import { customBlockFields } from "./custom-block-model.ts";
+import { assertCustomBlockConfiguration } from "./custom-block-permissions.ts";
 import { parseElementToken } from "./element.ts";
 import { parseDocCommentBlocks } from "./full-grammar.ts";
 import {
@@ -72,7 +74,6 @@ import { maskLeadingBom } from "./source.ts";
 
 /** Reuses the shared leading-dot pattern for class names. */
 const LEADING_DOT: RegExp = REGEX_LEADING_DOT;
-
 /** Recognizes selector combinators that split compound selectors. */
 const SELECTOR_COMBINATOR: RegExp = /[\s>+~]/u;
 
@@ -577,7 +578,7 @@ function assembleEntry(
     elements,
     global: doc.global,
     ...(source ? { source } : {}),
-    ...(doc.customBlocks.size > 0 ? { customBlocks: Object.fromEntries(doc.customBlocks) } : {}),
+    ...customBlockFields(doc),
   };
 }
 
@@ -743,7 +744,7 @@ function collectDocRecords(
  * @param options - Parser/configuration, convention overrides, and source metadata. This call doesn't
  * load cssdoc.json, discover project files, or resolve unavailable provider scopes automatically.
  * @returns One entry per configured record boundary in document order, or an empty array if none exist.
- * @throws If the selected CSS parser fails; tolerant doc-comment parsing is not a validity check.
+ * @throws If custom block configuration is invalid or the selected CSS parser fails.
  *
  * @example
  * ```ts
@@ -764,6 +765,7 @@ export function parseCssDocsWithPartNames(
 ): { entries: CssDocEntry[]; partNames: ReadonlyArray<readonly string[]> } {
   validateInterpolationRanges(css, options.interpolations);
   const configuration = options.configuration ?? new CssDocConfiguration();
+  assertCustomBlockConfiguration(configuration);
   const matcher = new ModifierMatcher(
     resolveModifierConvention(options.modifierConvention ?? configuration.modifierConvention),
   );

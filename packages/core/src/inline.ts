@@ -190,28 +190,14 @@ function supportedInlineDefinition(
 ): CssDocTagDefinition | undefined {
   const definition = configuration.tryGetTagDefinition(name);
   if (!definition || !configuration.isTagSupported(definition)) return undefined;
+  const resolved = configuration.tryResolveTagDefinition(name);
+  if (!resolved) return undefined;
   const isHeaderOnly =
-    HEADER_ONLY_METADATA_TAGS.has(definition.canonicalName) ||
-    HEADER_METADATA_BLOCK_TAGS.has(definition.canonicalName);
+    HEADER_ONLY_METADATA_TAGS.has(resolved.canonicalName) ||
+    HEADER_METADATA_BLOCK_TAGS.has(resolved.canonicalName);
   const isInline = definition.syntaxKind === "inline" && (headerMetadata || !isHeaderOnly);
   const isHeaderMetadata = headerMetadata && isHeaderOnly;
-  return isInline || isHeaderMetadata ? definition : undefined;
-}
-
-/** Follows aliases to the definition that owns the custom metadata grammar. */
-function metadataDefinition(
-  definition: CssDocTagDefinition,
-  configuration: CssDocConfiguration,
-): CssDocTagDefinition {
-  const visited = new Set<string>();
-  let current = definition;
-  while (current.aliasFor && !visited.has(current.tagNameWithoutAt)) {
-    visited.add(current.tagNameWithoutAt);
-    const target = configuration.tryGetTagDefinition(current.aliasFor);
-    if (!target) break;
-    current = target;
-  }
-  return current;
+  return isInline || isHeaderMetadata ? resolved : undefined;
 }
 
 /** Recognizes a supported inline tag at one source offset. */
@@ -227,9 +213,7 @@ function inlineTagAt(
   if (!name) return undefined;
   const definition = supportedInlineDefinition(name, configuration, headerMetadata);
   if (!definition) return undefined;
-  const metadata = headerMetadata
-    ? metadataDefinition(definition, configuration).metadata
-    : undefined;
+  const metadata = headerMetadata ? definition.metadata : undefined;
   const nameEnd = start + 2 + name.length;
   const { end, separator } = inlineTagEnd(text, nameEnd, definition.canonicalName === "link");
   const closed = end < text.length;
@@ -306,11 +290,13 @@ function updateSelectorHeaderStack(stack: string[], char: string): void {
  *
  * @param text - Selector header text without its prose.
  * @param configuration - Active tag vocabulary.
+ * @param includeMalformed - Include nameless tag openers for fail-closed validation.
  * @returns Top-level candidate ranges in source order.
  */
 export function scanSelectorHeaderCandidates(
   text: string,
   configuration: CssDocConfiguration = new CssDocConfiguration(),
+  includeMalformed = false,
 ): InlineTagCandidate[] {
   const result: InlineTagCandidate[] = [];
   const state: CssLexicalState = { comment: false, escaped: false };
@@ -323,7 +309,7 @@ export function scanSelectorHeaderCandidates(
       continue;
     }
     if (stack.length === 0) {
-      const candidate = selectorHeaderCandidate(text, index, configuration);
+      const candidate = selectorHeaderCandidate(text, index, configuration, includeMalformed);
       if (candidate) {
         result.push(candidate);
         index = candidate.end - 1;
@@ -340,12 +326,13 @@ function selectorHeaderCandidate(
   text: string,
   start: number,
   configuration: CssDocConfiguration,
+  includeMalformed: boolean,
 ): InlineTagCandidate | undefined {
   if (text[start] !== BRACE_OPEN_CHAR || text[start + 1] !== AT_CHAR) return undefined;
-  const name = NAME.exec(text.slice(start + 2))?.groups.name;
-  if (!name) return undefined;
+  const name = NAME.exec(text.slice(start + 2))?.groups.name ?? "";
+  if (!name && !includeMalformed) return undefined;
   const nameEnd = start + 2 + name.length;
-  const definition = configuration.tryGetTagDefinition(name);
+  const definition = configuration.tryResolveTagDefinition(name);
   const { end } = inlineTagEnd(text, nameEnd, definition?.canonicalName === "link");
   const closed = end < text.length;
   return { start, end: closed ? end + 1 : end, nameEnd, name, closed };
@@ -437,7 +424,7 @@ export function scanInlineTagCandidatesOutsideCode(
       const name = NAME.exec(segment.slice(offset + 2))?.groups.name;
       if (!name) continue;
       const nameEnd = offset + 2 + name.length;
-      const definition = configuration.tryGetTagDefinition(name);
+      const definition = configuration.tryResolveTagDefinition(name);
       const { end: tagEnd } = inlineTagEnd(segment, nameEnd, definition?.canonicalName === "link");
       const closed = tagEnd < segment.length;
       result.push({

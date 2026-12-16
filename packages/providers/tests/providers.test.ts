@@ -99,6 +99,206 @@ test.each(["interaction", "alias"])("rejects standalone @%s", (tag) => {
   );
 });
 
+test.each([
+  ["off", undefined],
+  ["warn", "warning"],
+  ["error", "error"],
+] as const)("unknown block severity %s never registers the tag", (severity, expectedSeverity) => {
+  const source = `/** @component button - A button.
+ * @priority - high
+ */ .button {}`;
+  const unknown = createIndex(source);
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "priority", syntaxKind: "block" }),
+  );
+  const declared = createIndex(source, { configuration });
+  const severities = resolveRuleSeverities({ "unknown-block-tag": severity });
+  const unknownDiagnostics = lintModel(unknown, severities).filter(
+    ({ rule }) => rule === "unknown-block-tag",
+  );
+
+  expect(unknown.entries[0].customBlocks).toBeUndefined();
+  expect(unknownDiagnostics.map((diagnostic) => diagnostic.severity)).toEqual(
+    expectedSeverity ? [expectedSeverity] : [],
+  );
+  expect(declared.entries[0].customBlocks).toEqual({ priority: ["- high"] });
+  expect(lintModel(declared, severities).some(({ rule }) => rule === "unknown-block-tag")).toBe(
+    false,
+  );
+});
+
+test("reports typed custom-block value problems at their authored ranges", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "either",
+        value: { kind: "enum", values: ["low", "high"] },
+      },
+    }),
+  );
+  const source = `/** @component button - A button.
+ * @priority high - Main.
+ * @priority - urgent
+ */ .button {}`;
+  const sourceIndex = createIndex(source, { configuration });
+  const diagnostics = lintModel(sourceIndex).filter(
+    ({ rule }) => rule === "invalid-custom-block-value",
+  );
+
+  expect(diagnostics).toMatchObject([
+    {
+      severity: "error",
+      span: { start: { line: 3, column: 16 }, end: { line: 3, column: 22 } },
+    },
+  ]);
+  expect(
+    lintModel(sourceIndex, resolveRuleSeverities({ "invalid-custom-block-value": "off" })).some(
+      ({ rule }) => rule === "invalid-custom-block-value",
+    ),
+  ).toBe(false);
+});
+
+test("does not invent a diagnostic location for a typed occurrence without a source range", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "boolean" },
+      },
+    }),
+  );
+  const sourceIndex = createIndex("/** @component button\n * @priority invalid\n */ .button {}", {
+    configuration,
+  });
+  const occurrence = sourceIndex.records[0].entry.customBlockData!.occurrences[0];
+  delete occurrence.range;
+
+  expect(lintModel(sourceIndex).some(({ rule }) => rule === "invalid-custom-block-value")).toBe(
+    false,
+  );
+});
+
+test("checks custom-block inline metadata against its declared permissions", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "string" },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  const sourceIndex = createIndex(
+    `/** @component button - A button.
+ * @priority high {@private} - Secret.
+ * @priority low {@global} - Invalid metadata.
+ */ .button {}`,
+    { configuration },
+  );
+  const diagnostics = lintModel(sourceIndex).filter(({ rule }) => rule === "invalid-inline-tag");
+
+  expect(diagnostics).toMatchObject([{ span: { start: { line: 3 } } }]);
+});
+
+test("resolves chained custom-tag aliases in diagnostics", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinitions([
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["high"] },
+      },
+    }),
+    new CssDocTagDefinition({ tagName: "rank", syntaxKind: "block", aliasFor: "priority" }),
+    new CssDocTagDefinition({ tagName: "order", syntaxKind: "block", aliasFor: "rank" }),
+  ]);
+  const sourceIndex = createIndex(
+    "/** @component button - Button.\r\n * @order low\r\n */ .button {}",
+    { configuration },
+  );
+  const diagnostics = lintModel(sourceIndex).filter(
+    ({ rule }) => rule === "invalid-custom-block-value",
+  );
+
+  expect(diagnostics).toMatchObject([
+    {
+      tag: "priority",
+      span: { start: { line: 2, column: 11 }, end: { line: 2, column: 14 } },
+    },
+  ]);
+});
+
+test("accepts an undivided typed header value without a prose-divider diagnostic", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["high"] },
+      },
+    }),
+  );
+  const sourceIndex = createIndex(
+    "/** @component button - Button.\n * @priority high\n */ .button {}",
+    { configuration },
+  );
+
+  expect(
+    lintModel(sourceIndex).filter(
+      ({ tag, rule }) => tag === "priority" && rule === "missing-prose-divider",
+    ),
+  ).toEqual([]);
+});
+
+test("accepts chained aliases for permitted private metadata", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinitions([
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "string" },
+        inlineTags: ["hidden"],
+      },
+    }),
+    new CssDocTagDefinition({ tagName: "hidden", syntaxKind: "inline", aliasFor: "concealed" }),
+    new CssDocTagDefinition({ tagName: "concealed", syntaxKind: "inline", aliasFor: "private" }),
+  ]);
+  const sourceIndex = createIndex(
+    "/** @component button - Button.\n * @priority high {@hidden} - Secret.\n */ .button {}",
+    { configuration },
+  );
+
+  expect(lintModel(sourceIndex).filter(({ rule }) => rule === "invalid-inline-tag")).toEqual([]);
+});
+
 test("reports an undivided example without corrupting subsequent example labels", () => {
   const idx = createIndex(`/** @component card
  * @example {@private} old example

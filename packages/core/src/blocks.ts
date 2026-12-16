@@ -207,13 +207,15 @@ function startBlock(
   tagName: string,
   tagLength: number,
   state: BlockScanState,
+  configuration: CssDocConfiguration,
 ): void {
   const tagStart = line.indexOf(AT_CHAR);
   const blockText = line.slice(tagStart);
   const header = analyzeDocCommentHeader(
     blockText,
     tagName.length + 1,
-    CSS_SUBJECT_TAGS.has(tagName),
+    CSS_SUBJECT_TAGS.has(tagName) ||
+      configuration.tryResolveTagDefinition(tagName)?.customBlock !== undefined,
   );
   state.blocks.push({
     text: blockText,
@@ -327,7 +329,7 @@ function scanBlockLine(
     if (tagName !== undefined) {
       const known = configuration.tryGetTagDefinition(tagName) !== undefined;
       if (isBlockStart(line, lines, lineIndex, tagName, inCode, state, known)) {
-        startBlock(line, sourceStart, tagName, tagMatch[0].length, state);
+        startBlock(line, sourceStart, tagName, tagMatch[0].length, state, configuration);
         return;
       }
     }

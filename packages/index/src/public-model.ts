@@ -1,8 +1,9 @@
 import {
+  assertCustomBlockContracts,
   projectPublicEntry,
   selectExampleIndices,
-  type CssDocConfiguration,
   type CssDocEntry,
+  type CssDocConfiguration,
   type DocCommentProse,
   type CssModifier,
   type CssPart,
@@ -12,6 +13,10 @@ import {
 
 import { matchingProseBodies } from "./prose-origin.ts";
 import { projectResolvedProse } from "./prose-projection.ts";
+import {
+  assertKnownCustomBlockInlineTags,
+  hasPrivateOrAmbiguousCustomBlockHeader,
+} from "./public-custom-blocks.ts";
 import { compositionOriginIsPublic, projectPublicRelationships } from "./public-relationships.ts";
 import type { ReferenceLookup } from "./reference.ts";
 
@@ -310,6 +315,79 @@ function projectTextItems(
   }));
 }
 
+/** Projects legacy custom block strings without source-ordered occurrences. */
+function projectLegacyCustomBlocks(
+  blocks: NonNullable<CssDocEntry["customBlocks"]>,
+  project: ReturnType<typeof proseProjector>,
+  options: PublicModelOptions,
+): NonNullable<CssDocEntry["customBlocks"]> {
+  return Object.fromEntries(
+    Object.entries(blocks).flatMap(([tag, items]) => {
+      const visible = items.flatMap((text, i) => {
+        if (
+          hasPrivateOrAmbiguousCustomBlockHeader(
+            { rawText: text, private: false },
+            options.configuration,
+          )
+        ) {
+          return [];
+        }
+        assertKnownCustomBlockInlineTags(text, options.configuration);
+        return [project(text, `customBlocks.${tag}[${i}]`)!];
+      });
+      return visible.length > 0 ? [[tag, visible]] : [];
+    }),
+  );
+}
+
+/** Projects source-ordered custom blocks and keeps their legacy view in sync. */
+function projectCustomBlocks(
+  entry: CssDocEntry,
+  original: CssDocEntry,
+  project: ReturnType<typeof proseProjector>,
+  options: PublicModelOptions,
+): Pick<CssDocEntry, "customBlocks" | "customBlockData"> {
+  if (!entry.customBlockData || !original.customBlockData) {
+    if (!entry.customBlocks) return {};
+    const customBlocks = projectLegacyCustomBlocks(entry.customBlocks, project, options);
+    return { customBlocks: Object.keys(customBlocks).length > 0 ? customBlocks : undefined };
+  }
+  const occurrences = original.customBlockData.occurrences.flatMap((occurrence, i) => {
+    if (hasPrivateOrAmbiguousCustomBlockHeader(occurrence, options.configuration)) return [];
+    const path = `customBlockData.occurrences[${i}]`;
+    assertKnownCustomBlockInlineTags(occurrence.rawText, options.configuration);
+    if (occurrence.state !== "untyped") {
+      assertKnownCustomBlockInlineTags(occurrence.rawValue, options.configuration);
+      if (occurrence.prose !== undefined) {
+        assertKnownCustomBlockInlineTags(occurrence.prose, options.configuration);
+      }
+    }
+    if (
+      occurrence.state !== "untyped" &&
+      project(occurrence.rawValue, `${path}.rawValue`, "markdown") !== occurrence.rawValue
+    ) {
+      return [];
+    }
+    return [
+      {
+        ...occurrence,
+        rawText: project(occurrence.rawText, `${path}.rawText`, "markdown")!,
+        ...(occurrence.state !== "untyped" && occurrence.prose !== undefined
+          ? { prose: project(occurrence.prose, `${path}.prose`, "markdown") }
+          : {}),
+      },
+    ];
+  });
+  const projected = projectPublicEntry({
+    ...entry,
+    customBlockData: { ...entry.customBlockData, occurrences },
+  });
+  return {
+    customBlocks: projected.customBlocks,
+    customBlockData: projected.customBlockData,
+  };
+}
+
 /** Projects entry-level prose and nested structure prose into the public snapshot. */
 function projectEntryProse(
   entry: CssDocEntry,
@@ -336,16 +414,7 @@ function projectEntryProse(
           ),
         }
       : {}),
-    ...(entry.customBlocks
-      ? {
-          customBlocks: Object.fromEntries(
-            Object.entries(entry.customBlocks).map(([tag, blocks]) => [
-              tag,
-              blocks.map((text, i) => project(text, `customBlocks.${tag}[${i}]`)!),
-            ]),
-          ),
-        }
-      : {}),
+    ...projectCustomBlocks(entry, original, project, options),
   };
 }
 
@@ -484,12 +553,14 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
  * @param entries - Original records, including private reference targets.
  * @param options - Source lookups and optional rendering of literal labels.
  * @returns Public records with private content and target identities removed.
- * @throws If a field has conflicting possible prose interpretations.
+ * @throws If custom block contracts are inconsistent, inline tags cannot be interpreted safely,
+ * or prose interpretations conflict.
  */
 export function projectPublicModel(
   entries: readonly CssDocEntry[],
   options: PublicModelOptions,
 ): CssDocEntry[] {
+  assertCustomBlockContracts(entries);
   return entries
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .map((original) => projectPublicRecord(original, options));

@@ -1,9 +1,101 @@
-import { parseCssDocs } from "@cssdoc/core";
+import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
 import { compileTemplate } from "vue/compiler-sfc";
 
 import { renderEntry, renderIndex } from "../src/render.ts";
+
+test("uses the supplied inline vocabulary when projecting custom block prose", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "refalias", syntaxKind: "inline", aliasFor: "link" }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "boolean" },
+      },
+    }),
+  );
+  const [entry] = parseCssDocs(
+    "/** @component card\n * @priority true - See {@refalias secret | detail}.\n */ .card {}",
+    { configuration },
+  );
+
+  expect(() => renderEntry(entry)).toThrow("supply its active configuration");
+
+  const markdown = renderEntry(entry, { configuration });
+
+  expect(markdown).toContain("detail");
+  expect(markdown).not.toContain("secret");
+});
+
+test("renders typed custom blocks safely and omits private occurrences", async () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      allowMultiple: true,
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "string" },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @priority "<script>{{danger}}</script>" - Public.
+ * @priority hidden {@private} - Secret.
+ */ .card {}`,
+    { configuration },
+  );
+  const markdown = renderEntry(entry);
+
+  expect(markdown).toContain("## Custom blocks");
+  expect(markdown).toContain("valid");
+  expect(markdown).not.toContain("hidden");
+  expect(markdown).not.toContain("Secret");
+  expect(renderEntry(entry, { sectionOrder: [] })).not.toContain("Custom blocks");
+
+  const renderer = await createMarkdownRenderer(process.cwd());
+  const html = renderer.render(markdown);
+  const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+
+  expect(compiled.errors).toEqual([]);
+  expect(compiled.code).not.toContain("_toDisplayString");
+  expect(html).not.toContain("<script>");
+});
+
+test("renders an absent optional custom-block value as an empty table cell", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "boolean" },
+        optional: true,
+      },
+    }),
+  );
+  const [entry] = parseCssDocs("/** @component card\n * @priority\n */ .card {}", {
+    configuration,
+  });
+
+  expect(renderEntry(entry)).toContain("| &#64;priority | valid | — |");
+});
 
 test("renders projected selector contexts separately from authored related records", () => {
   const [entry] = parseCssDocs("/** @component card */ .card {}");

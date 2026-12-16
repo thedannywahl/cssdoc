@@ -15,6 +15,7 @@ export const DOC_COMMENTS = {
   "empty-prose": "A prose tag has no description.",
   "unattached-prose": "Text appears before the first block tag.",
   "invalid-inline-tag": "An inline tag has invalid syntax or is missing a required argument.",
+  "invalid-custom-block-value": "A declared custom block value doesn't satisfy its contract.",
   "markdown-in-plain-prose":
     "Markdown syntax appears in prose configured to use plain-text rendering.",
   "markdown-unclosed-fence": "A fenced Markdown code block in prose isn't closed.",

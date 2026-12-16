@@ -27,7 +27,7 @@ test("keeps the published model schema immutable for each format version", () =>
     "1.0.0-preview.16": "8ca43a397beb61a4f473abe6ba1d94cf295ad5895e5eccdb40b048883e9cd58a",
     "1.0.0-preview.17": "773f18e1871e9ae66d7c167944eff49fa4def9c52de12c411082f353228918ff",
     "1.0.0": "95f75db8d01c533e414c249499f85a7677ef345e4041a5171938b854eedb7f9f",
-    "1.1.0": "e5e7fa3e83dd8758b2d7c06971c08e8fe059a2248d25effac9b5b5ca6351af9b",
+    "1.1.0": "c635c674393478d53c4acec7cf5600a641326afe3d8a0d6c365dd0e889cb46d4",
   };
   const root = fileURLToPath(new URL("../../..", import.meta.url));
   const id = schemaId(rootPackageVersion(root)).replace(

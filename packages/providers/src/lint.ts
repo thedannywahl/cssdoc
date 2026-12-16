@@ -14,6 +14,7 @@ import type {
 import { cssPart, elementUsage, part, partUsage, record, stateUsage } from "./aspects.ts";
 import { customProperty } from "./aspects/custom-property.ts";
 import { modifier } from "./aspects/modifier.ts";
+import { customBlockDiagnostics } from "./diagnostics/custom-block.ts";
 import { elementNameDiagnostics } from "./diagnostics/element.ts";
 import {
   authoredGrammarDiagnostics,
@@ -371,6 +372,7 @@ function authoredTagDiagnostics(index: CssDocIndex, ruleOptions?: RuleOptions): 
         : [],
     ),
     ...index.records.flatMap(authoredTagDiagnosticsForRecord),
+    ...index.records.flatMap(customBlockDiagnostics),
     ...index.records.flatMap(consumedTokenSurfaceDiagnostics),
     ...index.records.flatMap(conflictingTokenDescriptionDiagnostics),
     ...index.records.flatMap(propertyDescriptorConflictDiagnostics),

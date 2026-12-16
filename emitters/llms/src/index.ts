@@ -23,6 +23,7 @@ import {
 } from "@cssdoc/core/prose";
 import { type ModelInput, resolveProjectModelInput } from "@cssdoc/embedded";
 import {
+  customBlockDisplay,
   entriesForProject,
   formatModifierRelationship,
   linkedProseBody,
@@ -285,6 +286,20 @@ function appendDigestFacets(
 ): void {
   appendDigestCommonFacets(e, lines, targeted, references);
   appendDigestCssFacets(e, lines, references);
+  appendDigestFacet(
+    lines,
+    "Custom blocks",
+    customBlockDisplay(e).map((row) =>
+      [
+        literalMarkdownText(row.tag),
+        `(${row.state})`,
+        row.value === undefined ? "" : literalMarkdownText(row.value),
+        row.prose ? `— ${digestDescription(e, row.prose, references)}` : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    ),
+  );
   appendDigestFacet(
     lines,
     "Selector contexts",

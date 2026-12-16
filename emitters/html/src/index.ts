@@ -9,6 +9,7 @@ import { dirname, join, relative } from "node:path";
 
 import {
   type CssDocEntry,
+  type CssDocConfiguration,
   type ExampleFilter,
   resolveEntryDestination,
   isPortableSourceKey,
@@ -52,6 +53,7 @@ import { renderLinkedProse, renderProse } from "./prose.ts";
 import {
   code,
   htmlConditionSections,
+  htmlCustomBlocks,
   pageSection,
   pageIndexLink,
   pageMeta,
@@ -154,6 +156,7 @@ export function renderPage(
     indexHref?: string;
     exampleFilter?: ExampleFilter | null;
     includePrivate?: boolean;
+    configuration?: CssDocConfiguration;
     lookupFor?: (context: PublicProseContext) => ReferenceLookup;
     sectionOrder?: readonly SectionKey[];
     resolveComponent?: (name: string) => Subcomponent | undefined;
@@ -165,6 +168,7 @@ export function renderPage(
   const [entry] = projectRenderSnapshot([sourceEntry], {
     includePrivate: options.includePrivate,
     lookupFor: options.lookupFor,
+    configuration: options.configuration,
     proseLookupFor: options.lookupFor
       ? undefined
       : () => ({ workspace: { complete: false, sources: [] } }),
@@ -201,6 +205,10 @@ function renderProjectedPage(
   const sections = new Map<SectionKey, string>();
   const dynamic = remarksSections(entry, targetedSpans, references, sections);
   const section = pageSection(sections);
+  section(
+    "Custom blocks",
+    htmlCustomBlocks(entry, (text) => linkedDescription(entry, text, references)),
+  );
   htmlMemberSections(entry, section, targeted.byModifier, references);
   htmlStateSections(entry, section, references);
   htmlDeclarationSections(entry, section, references);
@@ -558,6 +566,7 @@ export function renderIndex(
     title?: string;
     includeInternal?: boolean;
     includePrivate?: boolean;
+    configuration?: CssDocConfiguration;
     lookupFor?: (context: PublicProseContext) => ReferenceLookup;
     destinations?: Readonly<Record<string, string>>;
   } = {},
@@ -573,6 +582,7 @@ export function renderIndex(
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
     lookupFor: options.lookupFor,
+    configuration: options.configuration,
     literalText: (text) => esc(text),
   });
   const visibleEntries = options.includeInternal
