@@ -85,6 +85,18 @@ const MULTI_VALUE_HEADER_CASES = [
   },
 ] as const;
 
+const RECORD_HEADER_CASES = [
+  { source: "/** @component sample {@private} - Component. */", argument: "sample", divider: "-" },
+  { source: "/** @name sample - Name. */", argument: "sample", divider: "-" },
+  { source: "/** @utility sample - Utility. */", argument: "sample", divider: "-" },
+  { source: "/** @declaration sample - Declaration. */", argument: "sample", divider: "-" },
+  {
+    source: "/** @memberOf parent {@restricted} — Parent. */",
+    argument: "parent",
+    divider: "—",
+  },
+] as const;
+
 async function createTestHighlighter() {
   const highlighter = await createHighlighter({
     langs: [cssdocGrammar, "css"],
@@ -169,6 +181,23 @@ test("tokenizes complete query-prelude header values", async () => {
       expect(textInScope(partsFor(highlighter, source), "storage.type.class.cssdoc")).toContain(
         "@component",
       );
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("tokenizes record and memberOf subjects with their metadata and dividers", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    for (const { source, argument, divider } of RECORD_HEADER_CASES) {
+      const parts = partsFor(highlighter, source);
+
+      expect({
+        source,
+        argument: textInScope(parts, "entity.name.type.cssdoc"),
+        divider: textInScope(parts, "punctuation.separator.cssdoc"),
+      }).toEqual({ source, argument, divider });
     }
   } finally {
     highlighter.dispose();

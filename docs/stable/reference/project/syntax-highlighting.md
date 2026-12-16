@@ -27,6 +27,8 @@ Header metadata values use the `variable.parameter.cssdoc` scope, while prose li
 `markup.underline.link.cssdoc`. TextMate remains a lexical fallback and doesn't validate all
 parent-specific metadata placements, or recover every complex header argument boundary. For selected
 single-line built-in headers it scopes the argument and `-`/`—` prose divider separately.
+Record opener names (`@component`, `@name`, `@utility`, and `@declaration`) and `@memberOf`
+references use the type-name scope while retaining metadata and divider boundaries.
 Selector/name subjects for `@modifier`, `@part`, `@wrapper`, `@selector`, `@pseudo`, `@csspart`, and
 `@slot` use the existing part-value scope, including multi-token selectors and bracketed attribute
 selectors with quoted whitespace. `@property` scopes its custom-property subject with the existing

@@ -100,9 +100,11 @@ const TEXTMATE_SELECTOR_TOKEN = String.raw`(?:${TEXTMATE_ATTRIBUTE_SELECTOR}|(?!
 const TEXTMATE_SELECTOR_VALUE = String.raw`${TEXTMATE_SELECTOR_TOKEN}(?:[ \t]+(?![-—](?=[ \t]|\*/|$)|\{@)${TEXTMATE_SELECTOR_TOKEN})*`;
 /** Rules that recognize block-tag names and header subjects inside doc comments. */
 const DOC_COMMENT_TAG_RULE_NAMES = [
+  "header-record",
   "header-selector",
   "header-modifier",
   "header-query",
+  "header-memberOf",
   "header-property",
   "header-state",
   "header-token",
@@ -365,9 +367,11 @@ function recordRules(): InjectionGrammar["repository"] {
 /** Builds TextMate rules for part, property, reference, member, and plain block tags. */
 function headerRules(): InjectionGrammar["repository"] {
   return {
+    "header-record": headerRecordRule(),
     "header-selector": headerSelectorRule(HEADER_SELECTOR_TAGS),
     "header-modifier": headerSelectorRule(["modifier"]),
     "header-query": headerQueryRule(HEADER_QUERY_TAGS),
+    "header-memberOf": headerMemberOfRule(),
     "header-property": headerPropertyRule(),
     "header-state": headerStateRule(),
     "header-token": headerCommaSeparatedRule(
@@ -497,22 +501,40 @@ function headerSelectorRule(tags: readonly string[]): TmRule {
 
 /** Builds a property header context that keeps the value, metadata, and divider distinct. */
 function headerPropertyRule(): TmRule {
-  return headerTypedValueRule(["property"], buildCustomProperty());
+  return headerValueRule(
+    ["property"],
+    buildCustomProperty(),
+    "support.type.custom-property.cssdoc",
+  );
 }
 
 /** Builds a state header context that scopes a complete state value and any prose divider. */
 function headerStateRule(): TmRule {
-  return headerTypedValueRule(["cssstate"], buildStateValue());
+  return headerValueRule(["cssstate"], buildStateValue(), "support.type.custom-property.cssdoc");
 }
 
-/** Builds a typed-value header context with shared metadata, code, and divider boundaries. */
-function headerTypedValueRule(tags: readonly string[], valuePattern: string): TmRule {
+/** Builds record header rules for names, metadata, and prose dividers. */
+function headerRecordRule(): TmRule {
+  return headerValueRule(
+    cssdocTagNamesByKind("record"),
+    buildQualifiedIdentifier(),
+    "entity.name.type.cssdoc",
+  );
+}
+
+/** Builds a memberOf context for references, restriction metadata, and prose dividers. */
+function headerMemberOfRule(): TmRule {
+  return headerValueRule(["memberOf"], String.raw`[^ \t\r\n{}]+`, "entity.name.type.cssdoc");
+}
+
+/** Builds a header context with shared metadata, code, and divider boundaries. */
+function headerValueRule(tags: readonly string[], valuePattern: string, scope: string): TmRule {
   return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`, [
     { include: "#inline-code" },
     { include: "#header-metadata" },
     {
       match: `(${valuePattern})`,
-      captures: { "1": { name: "support.type.custom-property.cssdoc" } },
+      captures: { "1": { name: scope } },
     },
   ]);
 }

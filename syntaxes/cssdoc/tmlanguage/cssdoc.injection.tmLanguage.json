@@ -46,6 +46,9 @@
           "include": "#inline-tag"
         },
         {
+          "include": "#doc-header-record"
+        },
+        {
           "include": "#doc-header-selector"
         },
         {
@@ -53,6 +56,9 @@
         },
         {
           "include": "#doc-header-query"
+        },
+        {
+          "include": "#doc-header-memberOf"
         },
         {
           "include": "#doc-header-property"
@@ -254,6 +260,36 @@
         }
       }
     },
+    "header-record": {
+      "begin": "(@(?:component|name|utility|declaration))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "([A-Za-z][\\w\\-]*(?:\\.[A-Za-z][\\w\\-]*)*)",
+          "captures": {
+            "1": {
+              "name": "entity.name.type.cssdoc"
+            }
+          }
+        }
+      ]
+    },
     "header-selector": {
       "begin": "(@(?:part|wrapper|selector|pseudo|csspart|slot))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
       "beginCaptures": {
@@ -330,6 +366,36 @@
       "patterns": [
         {
           "include": "#query-header-argument"
+        }
+      ]
+    },
+    "header-memberOf": {
+      "begin": "(@(?:memberOf))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "([^ \\t\\r\\n{}]+)",
+          "captures": {
+            "1": {
+              "name": "entity.name.type.cssdoc"
+            }
+          }
         }
       ]
     },
@@ -849,6 +915,9 @@
           "include": "#inline-tag"
         },
         {
+          "include": "#doc-header-record"
+        },
+        {
           "include": "#doc-header-selector"
         },
         {
@@ -856,6 +925,9 @@
         },
         {
           "include": "#doc-header-query"
+        },
+        {
+          "include": "#doc-header-memberOf"
         },
         {
           "include": "#doc-header-property"
@@ -981,6 +1053,36 @@
       "match": "(?<![\\w-])--[A-Za-z][\\w\\-]*",
       "name": "support.type.custom-property.cssdoc"
     },
+    "doc-header-record": {
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:component|name|utility|declaration))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "([A-Za-z][\\w\\-]*(?:\\.[A-Za-z][\\w\\-]*)*)",
+          "captures": {
+            "1": {
+              "name": "entity.name.type.cssdoc"
+            }
+          }
+        }
+      ]
+    },
     "doc-header-selector": {
       "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:part|wrapper|selector|pseudo|csspart|slot))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
       "beginCaptures": {
@@ -1057,6 +1159,36 @@
       "patterns": [
         {
           "include": "#query-header-argument"
+        }
+      ]
+    },
+    "doc-header-memberOf": {
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:memberOf))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "([^ \\t\\r\\n{}]+)",
+          "captures": {
+            "1": {
+              "name": "entity.name.type.cssdoc"
+            }
+          }
         }
       ]
     },
