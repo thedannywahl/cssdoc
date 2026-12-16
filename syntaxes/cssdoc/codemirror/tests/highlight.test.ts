@@ -337,3 +337,14 @@ test("highlights named @ref subjects and their divider", () => {
   expect(toks).toContainEqual({ type: "ref", text: "badge.icon-1" });
   expect(toks).toContainEqual({ type: "punct", text: "-" });
 });
+
+test("keeps following tags active after incomplete header metadata", () => {
+  const src = [
+    "/**",
+    " * @modifier .button--busy {@interaction",
+    " * @component sample",
+    " */",
+  ].join("\n");
+
+  expect(label(src)).toContainEqual({ type: "tag", text: "@component" });
+});
