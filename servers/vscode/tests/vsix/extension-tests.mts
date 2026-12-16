@@ -1,19 +1,66 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
-import { isAbsolute, relative } from "node:path";
+import { dirname, isAbsolute, join, relative } from "node:path";
 import { env } from "node:process";
 
 import {
   commands,
   extensions,
+  Range,
   workspace,
   Uri,
   MarkdownString,
   version as vscodeVersion,
   type Hover,
+  type SemanticTokens,
+  type TextDocument,
+  WorkspaceEdit,
 } from "vscode";
 
 import { VsixManifest, VsixTestEnvironment, VSIX_PROBE_CSS } from "./contract.mts";
+
+/** Extracts decorator token text from VS Code's line-relative five-integer encoding. */
+function semanticTagTexts(document: TextDocument, tokens: SemanticTokens): string[] {
+  const { data } = tokens;
+  assert.equal(data.length % 5, 0, "Semantic-token data must contain complete token tuples.");
+  const lines = document.getText().split(/\r?\n/u);
+  const tags: string[] = [];
+  let line = 0;
+  let character = 0;
+
+  for (let index = 0; index < data.length; index += 5) {
+    const deltaLine = data[index];
+    const deltaStart = data[index + 1];
+    const length = data[index + 2];
+    const tokenType = data[index + 3];
+    assert.notEqual(deltaLine, undefined);
+    assert.notEqual(deltaStart, undefined);
+    assert.notEqual(length, undefined);
+    assert.notEqual(tokenType, undefined);
+    line += deltaLine;
+    character = deltaLine === 0 ? character + deltaStart : deltaStart;
+    if (tokenType !== 4) continue;
+    const lineText = lines[line];
+    assert.notEqual(lineText, undefined, "A semantic token must stay within the document.");
+    assert.ok(character + length <= lineText.length, "A semantic token must stay within its line.");
+    tags.push(lineText.slice(character, character + length));
+  }
+  return tags;
+}
+
+/** Requests semantic tags from the active VS Code provider. */
+async function getSemanticTagTexts(document: TextDocument): Promise<string[]> {
+  const tokens = await commands.executeCommand<SemanticTokens>(
+    "vscode.provideDocumentSemanticTokens",
+    document.uri,
+  );
+  assert.notEqual(
+    tokens,
+    undefined,
+    "The installed language server didn't provide semantic tokens.",
+  );
+  return semanticTagTexts(document, tokens);
+}
 
 /** Install through VS Code's URI-based API and wait for its extension registry update. */
 async function installCandidate(path: string): Promise<void> {
@@ -63,6 +110,32 @@ export async function run(): Promise<void> {
     ),
     "The installed bundled server didn't supply CSSDoc hover.",
   );
+
+  const expectedTags = ["@component", "@remarks", "@link"];
+  const firstTags = await getSemanticTagTexts(document);
+  assert.deepEqual(firstTags, expectedTags, "The packaged server returned unexpected tag spans.");
+
+  const secondPath = join(dirname(input.CSSDOC_VSIX_DOCUMENT), "second.css");
+  writeFileSync(secondPath, "/** @component second-button */\n.second-button {}\n", { flag: "wx" });
+  const secondDocument = await workspace.openTextDocument(Uri.file(secondPath));
+  assert.deepEqual(await getSemanticTagTexts(secondDocument), ["@component"]);
+  assert.deepEqual(
+    await getSemanticTagTexts(document),
+    firstTags,
+    "Opening another document changed the first document's semantic spans.",
+  );
+
+  const tagStart = document.positionAt(VSIX_PROBE_CSS.indexOf("@component"));
+  const tagEnd = document.positionAt(VSIX_PROBE_CSS.indexOf("@component") + "@component".length);
+  const edit = new WorkspaceEdit();
+  edit.replace(document.uri, new Range(tagStart, tagEnd), "@utility");
+  assert.equal(await workspace.applyEdit(edit), true, "The test document edit wasn't applied.");
+  assert.deepEqual(
+    await getSemanticTagTexts(document),
+    ["@utility", "@remarks", "@link"],
+    "The packaged server didn't refresh semantic spans after a document change.",
+  );
+
   writeFileSync(
     input.CSSDOC_VSIX_REPORT,
     JSON.stringify({
@@ -71,6 +144,7 @@ export async function run(): Promise<void> {
       serverVersion: manifest.cssdoc.serverVersion,
       installed: true,
       hover: true,
+      semanticTokens: true,
     }),
     { flag: "wx" },
   );

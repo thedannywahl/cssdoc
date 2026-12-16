@@ -63,7 +63,7 @@ test("semantic tokens ignore comment-like text in CSS strings", () => {
       lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
     );
 
-  expect(tags).toEqual(["component"]);
+  expect(tags).toEqual(["@component"]);
 });
 
 test("semantic tokens for the same documented tags stay stable across files and edits", () => {
@@ -89,7 +89,7 @@ test("semantic tokens for the same documented tags stay stable across files and 
       lines[line].slice(startCharacter, startCharacter + length),
     );
 
-  expect(decorators.filter((tag) => tag === "component")).toHaveLength(1);
+  expect(decorators.filter((tag) => tag === "@component")).toHaveLength(1);
 });
 
 test("semantic tokens highlight directives in embedded CSS but not strings or host markup", () => {
@@ -199,8 +199,8 @@ test("semantic tokens distinguish multiline structure at-rules from later undivi
       { line: 2, text: "@media", type: 4 },
       { line: 5, text: "{", type: 0 },
       { line: 6, text: ".label", type: 1 },
-      { line: 8, text: "media", type: 4 },
-      { line: 9, text: "component", type: 4 },
+      { line: 8, text: "@media", type: 4 },
+      { line: 9, text: "@component", type: 4 },
     ]),
   );
 });
@@ -216,9 +216,9 @@ test("semantic tokens use line-relative UTF-16 positions in multiline and inline
 
   expect(tokenText.map((token) => ({ line: token.line, text: token.text.trim() }))).toEqual(
     expect.arrayContaining([
-      { line: 1, text: "component" },
+      { line: 1, text: "@component" },
       { line: 1, text: "button" },
-      { line: 3, text: "deprecated" },
+      { line: 3, text: "@deprecated" },
     ]),
   );
   expect(tokenText.map((token) => token.text)).not.toContain("Click me");
@@ -259,7 +259,7 @@ test("semantic tokens follow configured block ownership in embedded CSS and inco
       lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
     );
 
-  expect(tags).toEqual(["custom", "example"]);
+  expect(tags).toEqual(["@custom", "@example"]);
 
   const incomplete = "/** @component button\n * @example -\n * ```\n * @remarks hidden";
 
@@ -286,7 +286,7 @@ test("semantic tokens highlight inline tags without overlaps or Markdown code", 
       .map((token) =>
         lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
       ),
-  ).toEqual(["remarks", "link"]);
+  ).toEqual(["@remarks", "@link"]);
   expect(
     tokens.map((token) =>
       lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
@@ -315,7 +315,7 @@ test("semantic tokens include shared header arguments and dividers without overl
   ).toContain("-");
   expect(
     tokens.map((token) => text.slice(token.startCharacter, token.startCharacter + token.length)),
-  ).toContain("private");
+  ).toContain("@private");
   expect(
     tokens.every(
       (token, i) =>

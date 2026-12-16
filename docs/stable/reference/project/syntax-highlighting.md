@@ -24,6 +24,24 @@ Protected code isn't interpreted as block tags. Nested structure at-rules retain
 Line-by-line TextMate tokenization can still be ambiguous when a top-level CSS-named tag's opening
 brace occurs on a later line; parsing remains the authority for syntax and semantic results.
 
+## Tag boundaries and customization
+
+The language server's semantic decorator tokens cover the full tag name, including its leading
+`@` (`@component`, `@link`), but not inline-tag braces. This differs from 1.0, where semantic tag
+tokens omitted `@`; integrations that inspect or transform semantic-token ranges should account for
+the wider range. CodeMirror's exported token types and `cm-cssdoc-*` classes are unchanged.
+
+The TextMate grammar recognizes built-in tags at the start of a doc comment or a doc-comment line.
+It leaves mentions such as `@component` in prose unscoped. TextMate is static: it can't read a
+workspace's custom or disabled tag configuration, while provider-backed CodeMirror and language
+server highlighting use the active `CssDocConfiguration`. TextMate also doesn't validate every
+parent-specific inline metadata placement; the parser remains authoritative.
+
+To inspect an editor result in VS Code, place the cursor on a tag and run **Developer: Inspect
+Editor Tokens and Scopes**. The inspector reports TextMate scopes and, when semantic highlighting
+is active, the semantic token type and modifiers. Check that the tag token spans `@` through the
+tag name; inline braces are separate punctuation.
+
 @cssdoc/grammarkdown-tmlanguage exports a Shiki language plus grammarkdown.tmLanguage.json with
 scope source.grammarkdown. See [the syntax package APIs](/api/) for token kinds and functions.
 Browser consumers of lite/embedded features require RegExp.escape; cssdoc doesn't bundle a polyfill.

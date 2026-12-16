@@ -27,4 +27,4 @@ export const VsixTestEnvironment: type.instantiate<typeof environmentDefinition>
 
 /** A unique hover assertion that built-in CSS providers can't satisfy. */
 export const VSIX_PROBE_CSS =
-  "/**\n * @component artifact-button - Verified packaged language server.\n */\n.artifact-button { color: red; }\n";
+  "/**\n * @component artifact-button - Verified packaged language server.\n * @remarks - The prose mention @component stays prose; see {@link artifact-button}.\n */\n.artifact-button { color: red; }\n";

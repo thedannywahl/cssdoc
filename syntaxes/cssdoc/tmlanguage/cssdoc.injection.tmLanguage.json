@@ -43,34 +43,34 @@
           "include": "#inline-tag"
         },
         {
-          "include": "#record-tag"
+          "include": "#doc-record-tag"
         },
         {
-          "include": "#modifier-tag"
+          "include": "#doc-modifier-tag"
         },
         {
-          "include": "#part-tag"
+          "include": "#doc-part-tag"
         },
         {
-          "include": "#property-tag"
+          "include": "#doc-property-tag"
         },
         {
-          "include": "#ref-tag"
+          "include": "#doc-ref-tag"
         },
         {
-          "include": "#member-tag"
+          "include": "#doc-member-tag"
         },
         {
-          "include": "#state-tag"
+          "include": "#doc-state-tag"
         },
         {
-          "include": "#scope-tag"
+          "include": "#doc-scope-tag"
         },
         {
-          "include": "#structure-tag"
+          "include": "#doc-structure-tag"
         },
         {
-          "include": "#block-tag"
+          "include": "#doc-block-tag"
         },
         {
           "include": "#custom-property"
@@ -134,7 +134,7 @@
     },
     "inline-tag": {
       "name": "meta.inline-tag.cssdoc",
-      "begin": "(\\{)(@(?:link|private|as|interaction|alias|replacement|restricted|syntax|initial|inherits|profile|for))\\b",
+      "begin": "(\\{)(@(?:deprecated|global|link|private|as|interaction|alias|replacement|restricted|syntax|initial|inherits|profile|for))\\b",
       "beginCaptures": {
         "1": {
           "name": "punctuation.definition.tag.begin.cssdoc"
@@ -247,7 +247,11 @@
     },
     "block-tag": {
       "match": "(@(?:stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|affects|function|keyframes|layer|container|supports|media|structure|element|related|extends|memberOf|member))\\b",
-      "name": "storage.type.class.cssdoc"
+      "captures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      }
     },
     "structure-tag": {
       "begin": "(@structure)\\b",
@@ -469,34 +473,34 @@
           "include": "#inline-tag"
         },
         {
-          "include": "#record-tag"
+          "include": "#doc-record-tag"
         },
         {
-          "include": "#modifier-tag"
+          "include": "#doc-modifier-tag"
         },
         {
-          "include": "#part-tag"
+          "include": "#doc-part-tag"
         },
         {
-          "include": "#property-tag"
+          "include": "#doc-property-tag"
         },
         {
-          "include": "#ref-tag"
+          "include": "#doc-ref-tag"
         },
         {
-          "include": "#member-tag"
+          "include": "#doc-member-tag"
         },
         {
-          "include": "#state-tag"
+          "include": "#doc-state-tag"
         },
         {
-          "include": "#scope-tag"
+          "include": "#doc-scope-tag"
         },
         {
-          "include": "#structure-tag"
+          "include": "#doc-structure-tag"
         },
         {
-          "include": "#block-tag"
+          "include": "#doc-block-tag"
         },
         {
           "include": "#custom-property"
@@ -570,6 +574,116 @@
     "custom-property": {
       "match": "(?<![\\w-])--[A-Za-z][\\w\\-]*",
       "name": "support.type.custom-property.cssdoc"
+    },
+    "doc-record-tag": {
+      "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:component|name|utility|declaration))\\b[ \\t]*([A-Za-z][\\w\\-]*(?:\\.[A-Za-z][\\w\\-]*)*)?",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        },
+        "2": {
+          "name": "entity.name.type.cssdoc"
+        }
+      }
+    },
+    "doc-modifier-tag": {
+      "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:modifier))\\b[ \\t]*(-?[A-Za-z][\\w\\-]*)?",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        },
+        "2": {
+          "name": "entity.other.attribute-name.part.cssdoc"
+        }
+      }
+    },
+    "doc-part-tag": {
+      "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:part|csspart|wrapper|slot|selector|pseudo))\\b[ \\t]*(\\.?[A-Za-z][\\w\\-]*)?",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        },
+        "2": {
+          "name": "entity.other.attribute-name.part.cssdoc"
+        }
+      }
+    },
+    "doc-property-tag": {
+      "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:property|token))\\b[ \\t]*(--[A-Za-z][\\w\\-]*)?",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        },
+        "2": {
+          "name": "support.type.custom-property.cssdoc"
+        }
+      }
+    },
+    "doc-ref-tag": {
+      "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:ref))\\b[ \\t]*(\\d+\\.?)?",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        },
+        "2": {
+          "name": "constant.numeric.cssdoc"
+        }
+      }
+    },
+    "doc-member-tag": {
+      "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:memberOf|member))\\b(?:[ \\t]+([\\w\\-]+))?",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        },
+        "2": {
+          "name": "entity.name.type.cssdoc"
+        }
+      }
+    },
+    "doc-state-tag": {
+      "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:cssstate))\\b[ \\t]*(:?[A-Za-z][\\w\\-]*(?:\\([\\w\\-]*\\))?)?",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        },
+        "2": {
+          "name": "support.type.custom-property.cssdoc"
+        }
+      }
+    },
+    "doc-scope-tag": {
+      "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:scope))\\b",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      }
+    },
+    "doc-structure-tag": {
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@structure)\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "(?=\\*/)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:name|utility|declaration|selector|stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|affects|csspart|property|cssstate|pseudo|wrapper|slot|token|function|structure|element|related|extends|memberOf)\\b)|(?=^[ \\t]*(?:\\*[ \\t]?)?@(?:component|modifier|part|member|scope|media|container|supports|layer|keyframes)\\b(?=(?:[^()\\[\\]\"'\\\\\\r\\n]|\\\\.|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|(?<structureGroup>\\((?:[^()\\[\\]\"'\\\\\\r\\n]|\\\\.|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\g<structureGroup>)*\\)|\\[(?:[^()\\[\\]\"'\\\\\\r\\n]|\\\\.|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\g<structureGroup>)*\\]))*[ \\t](?:-|—)(?=[ \\t]|$)))",
+      "patterns": [
+        {
+          "include": "#structure-pending"
+        },
+        {
+          "include": "#structure-content"
+        }
+      ]
+    },
+    "doc-block-tag": {
+      "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:stage|remarks|deprecated|example|since|group|annotation|ref|readonly|global|preventExtensions|sealed|frozen|affects|function|keyframes|layer|container|supports|media|structure|element|related|extends|memberOf|member))\\b",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      }
     }
   }
 }

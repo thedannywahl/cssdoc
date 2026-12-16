@@ -90,6 +90,21 @@ export interface InjectionLanguageRegistration extends InjectionGrammar {
 
 /** TextMate scope assigned to recognized cssdoc tag names. */
 const TAG_SCOPE = "storage.type.class.cssdoc";
+/** Tag rules are valid at the comment's first token or at the start of a subsequent tag line. */
+const DOC_COMMENT_TAG_PREFIX = String.raw`(?:\G[ \t]*|^[ \t]*(?:\*[ \t]?)?)`;
+/** Rules that recognize block-tag names and header subjects inside doc comments. */
+const DOC_COMMENT_TAG_RULE_NAMES = [
+  "record-tag",
+  "modifier-tag",
+  "part-tag",
+  "property-tag",
+  "ref-tag",
+  "member-tag",
+  "state-tag",
+  "scope-tag",
+  "structure-tag",
+  "block-tag",
+] as const;
 /** Joins tag names into a regex alternation source. */
 const alt = (names: readonly string[]): string => names.join("|");
 
@@ -107,18 +122,20 @@ function docCommentPatterns(): TmRule[] {
     { include: "#indented-code" },
     { include: "#inline-code" },
     { include: "#inline-tag" },
-    { include: "#record-tag" },
-    { include: "#modifier-tag" },
-    { include: "#part-tag" },
-    { include: "#property-tag" },
-    { include: "#ref-tag" },
-    { include: "#member-tag" },
-    { include: "#state-tag" },
-    { include: "#scope-tag" },
-    { include: "#structure-tag" },
-    { include: "#block-tag" },
+    ...DOC_COMMENT_TAG_RULE_NAMES.map((name) => ({ include: `#doc-${name}` })),
     { include: "#custom-property" },
   ];
+}
+
+/** Adds doc-comment line boundaries to a tag rule without changing its captures. */
+function docCommentTagRule(rule: TmRule): TmRule {
+  if (rule.match !== undefined) {
+    return { ...rule, match: `${DOC_COMMENT_TAG_PREFIX}${rule.match}` };
+  }
+  if (rule.begin !== undefined) {
+    return { ...rule, begin: `${DOC_COMMENT_TAG_PREFIX}${rule.begin}` };
+  }
+  throw new Error("A doc-comment tag rule must be a match or begin rule.");
 }
 
 // Pattern builders for TextMate grammar (simple patterns from Tier 0/1 character classes)
@@ -145,6 +162,18 @@ const buildStateValue = (): string =>
  * that follows; the inline tags open a `{@link …}` rule; every other tag is a bare keyword.
  */
 export function buildInjectionGrammar(): InjectionGrammar {
+  const tagRules: InjectionGrammar["repository"] = {
+    ...recordRules(),
+    ...valueRules(),
+    ...structureRules(),
+  };
+  const docTagRules: InjectionGrammar["repository"] = {};
+  for (const name of DOC_COMMENT_TAG_RULE_NAMES) {
+    const rule = tagRules[name];
+    if (rule === undefined) throw new Error(`Missing doc-comment tag rule: ${name}`);
+    docTagRules[`doc-${name}`] = docCommentTagRule(rule);
+  }
+
   return {
     $schema: "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
     name: "cssdoc",
@@ -166,9 +195,8 @@ export function buildInjectionGrammar(): InjectionGrammar {
         patterns: docCommentPatterns(),
       },
       ...inlineRules(),
-      ...recordRules(),
-      ...valueRules(),
-      ...structureRules(),
+      ...tagRules,
+      ...docTagRules,
     },
   };
 }
@@ -217,20 +245,28 @@ function inlineRules(): InjectionGrammar["repository"] {
         },
       ],
     },
-    "inline-tag": {
-      name: "meta.inline-tag.cssdoc",
-      begin: `(${BRACE_OPEN.source})(${createTagAlternation(cssdocTagNamesByKind("inline"))})${WORD_BOUNDARY.source}`,
-      beginCaptures: {
-        "1": { name: "punctuation.definition.tag.begin.cssdoc" },
-        "2": { name: TAG_SCOPE },
-      },
-      end: `(${BRACE_CLOSE.source})`,
-      endCaptures: { "1": { name: "punctuation.definition.tag.end.cssdoc" } },
-      patterns: [
-        { match: PIPE.source, name: "punctuation.separator.cssdoc" },
-        { match: `[^${BRACE_CLOSE_CHAR}${PIPE_CHAR}]+`, name: "markup.underline.link.cssdoc" },
-      ],
+    "inline-tag": inlineTagRule(),
+  };
+}
+
+/** Builds the brace-delimited inline-tag rule from the canonical vocabulary. */
+function inlineTagRule(): TmRule {
+  const names = CSSDOC_TAGS.filter((tag) => tag.kind === "inline" || tag.headerMetadata).map(
+    (tag) => tag.name,
+  );
+  return {
+    name: "meta.inline-tag.cssdoc",
+    begin: `(${BRACE_OPEN.source})(${createTagAlternation(names)})${WORD_BOUNDARY.source}`,
+    beginCaptures: {
+      "1": { name: "punctuation.definition.tag.begin.cssdoc" },
+      "2": { name: TAG_SCOPE },
     },
+    end: `(${BRACE_CLOSE.source})`,
+    endCaptures: { "1": { name: "punctuation.definition.tag.end.cssdoc" } },
+    patterns: [
+      { match: PIPE.source, name: "punctuation.separator.cssdoc" },
+      { match: `[^${BRACE_CLOSE_CHAR}${PIPE_CHAR}]+`, name: "markup.underline.link.cssdoc" },
+    ],
   };
 }
 
@@ -328,7 +364,7 @@ function valueRules(): InjectionGrammar["repository"] {
     },
     "block-tag": {
       match: `(${AT.source}(?:${blockTags}))${WORD_BOUNDARY.source}`,
-      name: TAG_SCOPE,
+      captures: { "1": { name: TAG_SCOPE } },
     },
   };
 }
