@@ -43,25 +43,37 @@ function inlineRange(comment: string, offset: number): { start: number; end: num
 }
 
 /** Finds the typed block owning a header position. */
-function metadataContext(
+export function findTypedCustomBlock(
   comment: string,
-  start: number,
   offset: number,
   configuration: CssDocConfiguration,
 ):
   | { block: DocCommentBlock; occurrence: NonNullable<ParsedDoc["typedCustomBlocks"]>[number] }
   | undefined {
   const parsed = parseDocComment(comment, configuration);
-  const block = parsed.blocks.findLast((candidate) => candidate.start <= start);
+  const block = parsed.blocks.findLast((candidate) => candidate.start <= offset);
   const occurrence = parsed.typedCustomBlocks?.find((item) => item.range.start === block?.start);
   if (!block || !occurrence) return undefined;
+  return { block, occurrence };
+}
+
+/** Finds the typed block owning a header position. */
+function metadataContext(
+  comment: string,
+  start: number,
+  offset: number,
+  configuration: CssDocConfiguration,
+) {
+  const context = findTypedCustomBlock(comment, start, configuration);
+  if (!context) return undefined;
+  const { block } = context;
   const newline = comment.indexOf("\n", block.start);
   const lineEnd = newline === -1 ? comment.length : newline;
   const headerEnd = block.header
     ? blockSourceRange(block, block.header.dividerStart, block.header.dividerStart).start
     : lineEnd;
   if (start >= headerEnd || offset > headerEnd) return undefined;
-  return { block, occurrence };
+  return context;
 }
 
 /** Selects metadata allowed by the contract and not already present. */

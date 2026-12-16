@@ -2,6 +2,7 @@ import type { CssDocConfiguration } from "@cssdoc/core";
 import { detectEmbeddedHost, extractCssBlocks, projectCss } from "@cssdoc/embedded";
 import {
   completeCustomBlockMetadata,
+  completeCustomBlockValue,
   completeDirectiveTags,
   releaseStageCompletions,
 } from "@cssdoc/providers";
@@ -84,38 +85,54 @@ export function docTagCompletions(
   if (open === -1 || open <= before.lastIndexOf(COMMENT_END_TEXT)) {
     return undefined;
   }
-  if (!isDocCompletionCandidate(before, open)) return undefined;
+  const tagCandidate = isDocCompletionCandidate(before, open);
+  if (!tagCandidate && !before.slice(before.lastIndexOf("\n") + 1).includes("@")) return undefined;
   if (!isAuthoringPosition(text, offset, path, languageId)) return undefined;
   const config = configuration();
   const stages = stageValueCompletions(text, before, open, offset, config);
   if (stages !== undefined) return stages;
   if (COMPLETION_INLINE_TAG.test(before)) {
     return (
-      customMetadataCompletions(text, open, offset, config) ??
+      customBlockCompletions(text, open, offset, config, true) ??
       tagCompletions(text, before, offset, config, true)
     );
   }
+  const values = customBlockCompletions(text, open, offset, config, false);
+  if (values !== undefined) return values;
+  if (!tagCandidate) return undefined;
   return tagCompletions(text, before, offset, config, false);
 }
 
-/** Translate shared metadata suggestions into editor completion items. */
-function customMetadataCompletions(
+/** Translate shared custom-block suggestions into editor completion items. */
+function customBlockCompletions(
   text: string,
   open: number,
   offset: number,
   configuration: CssDocConfiguration,
+  inline: boolean,
 ): LspCompletion[] | undefined {
   const close = text.indexOf(COMMENT_END_TEXT, offset);
   const comment = text.slice(open, close === -1 ? text.length : close + COMMENT_END_TEXT.length);
-  const metadata = completeCustomBlockMetadata(comment, offset - open, configuration);
-  if (!metadata) return undefined;
-  const range = rangeOf(text, open + metadata.start, open + metadata.end);
-  return metadata.tags.map((tag) => ({
-    label: tag.tagName,
+  if (inline) {
+    const metadata = completeCustomBlockMetadata(comment, offset - open, configuration);
+    if (!metadata) return undefined;
+    const range = rangeOf(text, open + metadata.start, open + metadata.end);
+    return metadata.tags.map((tag) => ({
+      label: tag.tagName,
+      kind: 14,
+      detail: "inline tag",
+      documentation: tag.description,
+      textEdit: { range, newText: tag.tagName },
+    }));
+  }
+  const completion = completeCustomBlockValue(comment, offset - open, configuration);
+  if (!completion) return undefined;
+  const range = rangeOf(text, open + completion.start, open + completion.end);
+  return completion.values.map((value) => ({
+    label: value.label,
     kind: 14,
-    detail: "inline tag",
-    documentation: tag.description,
-    textEdit: { range, newText: tag.tagName },
+    detail: "custom block value",
+    textEdit: { range, newText: value.text },
   }));
 }
 
