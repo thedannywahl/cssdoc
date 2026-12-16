@@ -3,7 +3,11 @@ import { parseCssDocsFromSource, projectCssWithInterpolations } from "@cssdoc/em
 import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
-import { findEstreeRecordReferences, findEstreeSelectorReferences } from "../src/index.ts";
+import {
+  findEstreeRecordReferences,
+  findEstreeSelectorReferences,
+  findEstreeUndocumentedSelectorReferences,
+} from "../src/index.ts";
 
 test("connects unique records through direct same-file template uses", () => {
   const source = [
@@ -105,4 +109,60 @@ test("selects only complete selector nodes from linked interpolations", () => {
   expect(references).toHaveLength(1);
   expect(references[0].start).toBe(source.indexOf("${Button}"));
   expect(references[0].target.name).toBe("button");
+});
+
+test("identifies only unambiguously undocumented component selectors", () => {
+  const source = [
+    'const label = "😀";',
+    "const Missing = styled.button`color: red;`;",
+    "/** @component known {@private} */",
+    "const Known = styled.button`color: blue;`;",
+    "const shared = css`color: red;`;",
+    "/** @component card */",
+    "const Card = styled.div`",
+    "  ${Missing}:hover .card { color: ${Missing}; }",
+    "  ${Known}:focus .card {}",
+    "  ${shared} .card {}",
+    "  .card-${Missing} {}",
+    "`;",
+  ].join("\r\n");
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+  const entries = parseCssDocsFromSource(source, { host: "js" });
+  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
+  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
+
+  expect(oxc.errors).toEqual([]);
+
+  for (const program of [oxc.program, babel]) {
+    const references = findEstreeUndocumentedSelectorReferences(
+      source,
+      projection,
+      program,
+      entries,
+      {
+        host: "js",
+      },
+    );
+
+    expect(references).toHaveLength(1);
+    expect(references[0].start).toBe(source.indexOf("${Missing}"));
+    expect(source.slice(references[0].start, references[0].end)).toBe("${Missing}");
+  }
+});
+
+test("does not diagnose shadowed or reassigned component bindings as undocumented", () => {
+  const source = [
+    "let Button = styled.button`color: red;`;",
+    "Button = other;",
+    "function render(Button) {",
+    "  return css`${Button}:hover .card {}`;",
+    "}",
+  ].join("\n");
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+  const entries = parseCssDocsFromSource(source, { host: "js" });
+  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+
+  expect(
+    findEstreeUndocumentedSelectorReferences(source, projection, program, entries, { host: "js" }),
+  ).toEqual([]);
 });

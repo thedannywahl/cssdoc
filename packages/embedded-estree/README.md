@@ -53,6 +53,8 @@ without parsing the host source again.
 `applyLocalSelectorContexts` attaches same-file selector references to source records.
 `applyTemplateMetadata` attaches the same unambiguous binding metadata in project loaders and
 direct JavaScript source parsing, including emitter inputs.
+`findEstreeUndocumentedSelectorReferences` reports same-file selector uses whose unambiguous
+component-template targets have no associated record. It doesn't infer import targets.
 Node hosts can use `createNodeEmbeddedOptionsLoader()` from `@cssdoc/embedded-estree/node` to
 choose Oxc, falling back to Babel only if Oxc's native binding can't load. Install both peers.
 
