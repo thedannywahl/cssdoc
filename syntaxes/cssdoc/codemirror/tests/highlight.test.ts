@@ -219,6 +219,33 @@ test("adapts shared header and divider spans without overlapping tokens", () => 
   expect(ordered.every((token, i) => i === 0 || ordered[i - 1].to <= token.from)).toBe(true);
 });
 
+test("adapts undivided and list-valued header arguments with exact source spans", () => {
+  const src = [
+    "/**",
+    " * @stage beta",
+    " * @group Form Controls",
+    " * @layer components, theme",
+    " * @element button, input {@profile phrasing} — Elements.",
+    " */",
+  ].join("\n");
+
+  expect(label(src)).toEqual([
+    { type: "tag", text: "@stage" },
+    { type: "keyword", text: "beta" },
+    { type: "tag", text: "@group" },
+    { type: "keyword", text: "Form Controls" },
+    { type: "tag", text: "@layer" },
+    { type: "keyword", text: "components, theme" },
+    { type: "tag", text: "@element" },
+    { type: "keyword", text: "button, input" },
+    { type: "punct", text: "{" },
+    { type: "tag", text: "@profile" },
+    { type: "keyword", text: "phrasing" },
+    { type: "punct", text: "}" },
+    { type: "punct", text: "—" },
+  ]);
+});
+
 test("adapts shared Markdown spans without coloring inline tags as Markdown", () => {
   const src = "/** @remarks - **bold {@link button}** */";
   const tokens = tokenizeComment(src);
@@ -300,4 +327,24 @@ test("highlights @annotation and @ref payload", () => {
   expect(toks).toContainEqual({ type: "tag", text: "@annotation" });
   expect(toks).toContainEqual({ type: "tag", text: "@ref" });
   expect(toks).toContainEqual({ type: "ref", text: "1." });
+});
+
+test("highlights named @ref subjects and their divider", () => {
+  const src = "/** @ref badge.icon-1 - badge.icon-1 is prose too. */";
+  const toks = label(src);
+
+  expect(toks).toContainEqual({ type: "tag", text: "@ref" });
+  expect(toks).toContainEqual({ type: "ref", text: "badge.icon-1" });
+  expect(toks).toContainEqual({ type: "punct", text: "-" });
+});
+
+test("keeps following tags active after incomplete header metadata", () => {
+  const src = [
+    "/**",
+    " * @modifier .button--busy {@interaction",
+    " * @component sample",
+    " */",
+  ].join("\n");
+
+  expect(label(src)).toContainEqual({ type: "tag", text: "@component" });
 });

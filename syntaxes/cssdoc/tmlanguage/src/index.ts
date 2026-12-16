@@ -30,15 +30,11 @@ import {
   BACKTICK_CHAR,
   BRACE_OPEN,
   BRACE_CLOSE,
-  BRACE_CLOSE_CHAR,
   COLON,
-  DIGIT,
   DOT,
   DOUBLE_DASH,
   PAREN_CLOSE,
   PAREN_OPEN,
-  PIPE_CHAR,
-  PIPE,
   SPACE_TAB,
   WORD_BOUNDARY,
   CSSDOC_STRUCTURE_TAG,
@@ -50,21 +46,14 @@ import {
 } from "@cssdoc/regex";
 import { CSSDOC_TAGS, cssdocTagNamesByArgument, cssdocTagNamesByKind } from "@cssdoc/spec";
 
-/** A TextMate capture assignment (`{ "1": { name } }`). */
-type Captures = Record<string, { name: string }>;
-
-/** A TextMate pattern rule — a match rule, a begin/end rule, or a `#repository` reference. */
-interface TmRule {
-  name?: string;
-  match?: string;
-  begin?: string;
-  end?: string;
-  beginCaptures?: Captures;
-  endCaptures?: Captures;
-  captures?: Captures;
-  patterns?: TmRule[];
-  include?: string;
-}
+import { referenceHeaderPatterns } from "./reference-header.ts";
+import {
+  headerMetadataRule,
+  inlineTagRule,
+  nextBlockTagBoundary,
+  TAG_SCOPE,
+  type TmRule,
+} from "./tag-contexts.ts";
 
 /** A TextMate injection grammar. */
 export interface InjectionGrammar {
@@ -88,16 +77,54 @@ export interface InjectionLanguageRegistration extends InjectionGrammar {
   injectTo: string[];
 }
 
-/** TextMate scope assigned to recognized cssdoc tag names. */
-const TAG_SCOPE = "storage.type.class.cssdoc";
+/** Tag rules are valid at the comment's first token or at the start of a subsequent tag line. */
+const DOC_COMMENT_TAG_PREFIX = String.raw`(?:\G[ \t]*|^[ \t]*(?:\*[ \t]?)?)`;
+/** Oniguruma-compatible attribute selector, including escaped and quoted values. */
+const TEXTMATE_ATTRIBUTE_SELECTOR = String.raw`\[(?:[^\]"'\\]|\\.|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')*\]`;
+/** Oniguruma-compatible selector token, including quoted whitespace in attribute selectors. */
+const TEXTMATE_SELECTOR_TOKEN = String.raw`(?:${TEXTMATE_ATTRIBUTE_SELECTOR}|(?!\*/)[^\s\[{])+`;
+/** Selector sequence that stops before header metadata and prose dividers. */
+const TEXTMATE_SELECTOR_VALUE = String.raw`${TEXTMATE_SELECTOR_TOKEN}(?:[ \t]+(?![-—](?=[ \t]|\*/|$)|\{@)${TEXTMATE_SELECTOR_TOKEN})*`;
+/** Rules that recognize block-tag names and header subjects inside doc comments. */
+const DOC_COMMENT_TAG_RULE_NAMES = [
+  "header-empty-subject",
+  "header-record",
+  "header-selector",
+  "header-modifier",
+  "header-query",
+  "header-memberOf",
+  "header-property",
+  "header-state",
+  "header-token",
+  "header-member",
+  "header-argument",
+  "header-argument-line",
+  "header-argument-required-divider",
+  "record-tag",
+  "modifier-tag",
+  "part-tag",
+  "property-tag",
+  "ref-tag",
+  "member-tag",
+  "state-tag",
+  "scope-tag",
+  "structure-tag",
+  "block-tag",
+] as const;
 /** Joins tag names into a regex alternation source. */
 const alt = (names: readonly string[]): string => names.join("|");
-
-/**
- * Create a tag alternation pattern for TextMate grammar.
- * Produces a pattern like `@(?:component|variant|...)` from a list of tag names.
- */
-const createTagAlternation = (tags: readonly string[]): string => `@(?:${alt(tags)})`;
+/** Built-in tags whose nonempty header values may be followed by a prose divider. */
+const HEADER_ARGUMENT_TAGS = new Set(
+  "affects deprecated element example function group keyframes layer related since stage".split(
+    " ",
+  ),
+);
+/** Built-in tags whose simple selector/name value fits the TextMate selector-token grammar. */
+const HEADER_SELECTOR_TAGS = ["part", "wrapper", "selector", "pseudo", "csspart", "slot"];
+/** Built-in tags whose header values are selectors or CSS condition preludes. */
+const HEADER_QUERY_TAGS = ["scope", "container", "supports", "media"];
+/** Built-in tags whose nonempty header values require a prose divider. */
+const REQUIRED_DIVIDER_HEADER_TAGS = ["annotation", "remarks"] as const;
 
 /** Rules shared by doc comments and prose following an ambiguous structure header. */
 function docCommentPatterns(): TmRule[] {
@@ -106,19 +133,22 @@ function docCommentPatterns(): TmRule[] {
     { include: "#tilde-fence" },
     { include: "#indented-code" },
     { include: "#inline-code" },
+    { include: "#header-metadata" },
     { include: "#inline-tag" },
-    { include: "#record-tag" },
-    { include: "#modifier-tag" },
-    { include: "#part-tag" },
-    { include: "#property-tag" },
-    { include: "#ref-tag" },
-    { include: "#member-tag" },
-    { include: "#state-tag" },
-    { include: "#scope-tag" },
-    { include: "#structure-tag" },
-    { include: "#block-tag" },
+    ...DOC_COMMENT_TAG_RULE_NAMES.map((name) => ({ include: `#doc-${name}` })),
     { include: "#custom-property" },
   ];
+}
+
+/** Adds doc-comment line boundaries to a tag rule without changing its captures. */
+function docCommentTagRule(rule: TmRule): TmRule {
+  if (rule.match !== undefined) {
+    return { ...rule, match: `${DOC_COMMENT_TAG_PREFIX}${rule.match}` };
+  }
+  if (rule.begin !== undefined) {
+    return { ...rule, begin: `${DOC_COMMENT_TAG_PREFIX}${rule.begin}` };
+  }
+  throw new Error("A doc-comment tag rule must be a match or begin rule.");
 }
 
 // Pattern builders for TextMate grammar (simple patterns from Tier 0/1 character classes)
@@ -137,7 +167,7 @@ const buildCustomProperty = (): string =>
   `${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`;
 /** Builds the regex source for a state name with an optional function argument. */
 const buildStateValue = (): string =>
-  `${COLON.source}?${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*(?:${PAREN_OPEN.source}${ALPHANUMERIC_EXTENDED.source}*${PAREN_CLOSE.source})?`;
+  `(?:${TEXTMATE_ATTRIBUTE_SELECTOR}|${COLON.source}?${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*(?:${PAREN_OPEN.source}${ALPHANUMERIC_EXTENDED.source}*${PAREN_CLOSE.source})?)`;
 
 /**
  * Build the cssdoc injection grammar from the canonical `@cssdoc/spec` vocabulary. The argument-bearing
@@ -145,6 +175,18 @@ const buildStateValue = (): string =>
  * that follows; the inline tags open a `{@link …}` rule; every other tag is a bare keyword.
  */
 export function buildInjectionGrammar(): InjectionGrammar {
+  const tagRules: InjectionGrammar["repository"] = {
+    ...recordRules(),
+    ...valueRules(),
+    ...structureRules(),
+  };
+  const docTagRules: InjectionGrammar["repository"] = {};
+  for (const name of DOC_COMMENT_TAG_RULE_NAMES) {
+    const rule = tagRules[name];
+    if (rule === undefined) throw new Error(`Missing doc-comment tag rule: ${name}`);
+    docTagRules[`doc-${name}`] = docCommentTagRule(rule);
+  }
+
   return {
     $schema: "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
     name: "cssdoc",
@@ -166,9 +208,8 @@ export function buildInjectionGrammar(): InjectionGrammar {
         patterns: docCommentPatterns(),
       },
       ...inlineRules(),
-      ...recordRules(),
-      ...valueRules(),
-      ...structureRules(),
+      ...tagRules,
+      ...docTagRules,
     },
   };
 }
@@ -217,20 +258,8 @@ function inlineRules(): InjectionGrammar["repository"] {
         },
       ],
     },
-    "inline-tag": {
-      name: "meta.inline-tag.cssdoc",
-      begin: `(${BRACE_OPEN.source})(${createTagAlternation(cssdocTagNamesByKind("inline"))})${WORD_BOUNDARY.source}`,
-      beginCaptures: {
-        "1": { name: "punctuation.definition.tag.begin.cssdoc" },
-        "2": { name: TAG_SCOPE },
-      },
-      end: `(${BRACE_CLOSE.source})`,
-      endCaptures: { "1": { name: "punctuation.definition.tag.end.cssdoc" } },
-      patterns: [
-        { match: PIPE.source, name: "punctuation.separator.cssdoc" },
-        { match: `[^${BRACE_CLOSE_CHAR}${PIPE_CHAR}]+`, name: "markup.underline.link.cssdoc" },
-      ],
-    },
+    "header-metadata": headerMetadataRule(),
+    "inline-tag": inlineTagRule(),
   };
 }
 
@@ -271,6 +300,45 @@ function recordRules(): InjectionGrammar["repository"] {
 }
 
 /** Builds TextMate rules for part, property, reference, member, and plain block tags. */
+function headerRules(): InjectionGrammar["repository"] {
+  return {
+    "header-empty-subject": {
+      match: `(${AT.source}(?:remarks|deprecated|example|scope|token|slot))${WORD_BOUNDARY.source}${SPACE_TAB.source}+([-—])(?=[ \\t]|\\*/|$)`,
+      captures: {
+        "1": { name: TAG_SCOPE },
+        "2": { name: "punctuation.separator.cssdoc" },
+      },
+    },
+    "header-record": headerRecordRule(),
+    "header-selector": headerSelectorRule(HEADER_SELECTOR_TAGS),
+    "header-modifier": headerSelectorRule(["modifier"]),
+    "header-query": headerQueryRule(HEADER_QUERY_TAGS),
+    "header-memberOf": headerMemberOfRule(),
+    "header-property": headerPropertyRule(),
+    "header-state": headerStateRule(),
+    "header-token": headerCommaSeparatedRule(
+      ["token"],
+      buildCustomProperty(),
+      "support.type.custom-property.cssdoc",
+    ),
+    "header-member": headerCommaSeparatedRule(
+      ["member"],
+      `${ALPHANUMERIC_EXTENDED.source}+`,
+      "entity.name.type.cssdoc",
+      true,
+    ),
+    "query-header-argument": queryHeaderArgumentRule(),
+    "query-parentheses": queryParenthesesRule(),
+    "query-quoted-string": queryQuotedStringRule(),
+    "header-argument": headerArgumentRule([...HEADER_ARGUMENT_TAGS]),
+    "header-argument-line": headerArgumentLineRule(["extends"]),
+    "header-argument-required-divider": headerArgumentRequiredDividerRule(
+      REQUIRED_DIVIDER_HEADER_TAGS,
+    ),
+  };
+}
+
+/** Builds TextMate rules for part, property, reference, member, and plain block tags. */
 function valueRules(): InjectionGrammar["repository"] {
   const partTags = alt([...cssdocTagNamesByArgument("part-name"), "selector", "pseudo"]);
   const scopeTags = alt(cssdocTagNamesByArgument("scope-prelude"));
@@ -278,21 +346,9 @@ function valueRules(): InjectionGrammar["repository"] {
     ...cssdocTagNamesByArgument("custom-property"),
     ...cssdocTagNamesByArgument("custom-property-list"),
   ]);
-  // Everything argument-less that isn't a record tag or `@cssstate` — those get their own value-colouring
-  // rules below (a record's name, a state's `:state(…)`), so they must not fall through to the bare
-  // keyword rule. Also exclude selector/pseudo which are handled in part-tag.
-  const blockTags = alt(
-    CSSDOC_TAGS.filter(
-      (t) =>
-        t.kind !== "inline" &&
-        t.kind !== "record" &&
-        t.name !== "cssstate" &&
-        !t.argument &&
-        t.name !== "selector" &&
-        t.name !== "pseudo",
-    ).map((t) => t.name),
-  );
+  const blockTags = blockTagAlternation();
   return {
+    ...headerRules(),
     "part-tag": {
       match: `(${AT.source}(?:${partTags}))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${buildClassSelector()})?`,
       captures: {
@@ -307,16 +363,9 @@ function valueRules(): InjectionGrammar["repository"] {
         "2": { name: "support.type.custom-property.cssdoc" },
       },
     },
-    // `@ref 1` / `@ref 1.` — numeric annotation reference index.
-    "ref-tag": {
-      match: `(${AT.source}(?:ref))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${DIGIT.source}+${DOT.source}?)?`,
-      captures: {
-        "1": { name: TAG_SCOPE },
-        "2": { name: "constant.numeric.cssdoc" },
-      },
-    },
+    "ref-tag": headerReferenceRule(),
     "member-tag": {
-      match: `(${AT.source}(?:memberOf|member))${WORD_BOUNDARY.source}(?:${SPACE_TAB.source}+(${ALPHANUMERIC_EXTENDED.source}+))?`,
+      match: `(${AT.source}(?:memberOf|member))${WORD_BOUNDARY.source}(?:${SPACE_TAB.source}+(?![-—](?=[ \t]|$))(${ALPHANUMERIC_EXTENDED.source}+))?`,
       captures: {
         "1": { name: TAG_SCOPE },
         "2": { name: "entity.name.type.cssdoc" },
@@ -328,9 +377,185 @@ function valueRules(): InjectionGrammar["repository"] {
     },
     "block-tag": {
       match: `(${AT.source}(?:${blockTags}))${WORD_BOUNDARY.source}`,
-      name: TAG_SCOPE,
+      captures: { "1": { name: TAG_SCOPE } },
     },
   };
+}
+
+/** Builds the fallback tag set after value-bearing tags receive their own rules. */
+function blockTagAlternation(): string {
+  return alt(
+    CSSDOC_TAGS.filter(
+      (tag) =>
+        tag.kind !== "inline" &&
+        tag.kind !== "record" &&
+        tag.name !== "cssstate" &&
+        !tag.argument &&
+        tag.name !== "selector" &&
+        tag.name !== "pseudo",
+    ).map((tag) => tag.name),
+  );
+}
+
+/** Builds a header context whose subject ends at a valid single-line prose divider. */
+function headerArgumentRule(tags: readonly string[]): TmRule {
+  return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`);
+}
+
+/** Builds a header context only when a required prose divider follows a nonempty value. */
+function headerArgumentRequiredDividerRule(tags: readonly string[]): TmRule {
+  return headerArgumentContext(tags, String.raw`(?=[^ \t\r\n](?:[^\r\n]*?)[ \t]+[-—](?=[ \t]|$))`);
+}
+
+/** Builds a shared metadata-aware header context with a caller-specific subject condition. */
+function headerArgumentContext(
+  tags: readonly string[],
+  subjectCondition: string,
+  patterns: TmRule[] = headerArgumentPatterns(),
+): TmRule {
+  return {
+    begin: `(${AT.source}(?:${alt(tags)}))${WORD_BOUNDARY.source}${SPACE_TAB.source}+${subjectCondition}`,
+    beginCaptures: { "1": { name: TAG_SCOPE } },
+    end: `[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)|${nextBlockTagBoundary()}`,
+    endCaptures: { "1": { name: "punctuation.separator.cssdoc" } },
+    patterns,
+  };
+}
+
+/** Builds a selector-bearing header context while retaining the existing part-value scope. */
+function headerSelectorRule(tags: readonly string[]): TmRule {
+  return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`, [
+    { include: "#inline-code" },
+    { include: "#header-metadata" },
+    {
+      match: `(${TEXTMATE_SELECTOR_VALUE})`,
+      captures: { "1": { name: "entity.other.attribute-name.part.cssdoc" } },
+    },
+  ]);
+}
+
+/** Builds a property header context that keeps the value, metadata, and divider distinct. */
+function headerPropertyRule(): TmRule {
+  return headerValueRule(
+    ["property"],
+    buildCustomProperty(),
+    "support.type.custom-property.cssdoc",
+  );
+}
+
+/** Builds a state header context that scopes a complete state value and any prose divider. */
+function headerStateRule(): TmRule {
+  return headerValueRule(["cssstate"], buildStateValue(), "support.type.custom-property.cssdoc");
+}
+
+/** Builds record header rules for names, metadata, and prose dividers. */
+function headerRecordRule(): TmRule {
+  return headerValueRule(
+    cssdocTagNamesByKind("record"),
+    buildQualifiedIdentifier(),
+    "entity.name.type.cssdoc",
+  );
+}
+
+/** Builds a memberOf context for references, restriction metadata, and prose dividers. */
+function headerMemberOfRule(): TmRule {
+  return headerValueRule(["memberOf"], String.raw`[^ \t\r\n{}]+`, "entity.name.type.cssdoc");
+}
+
+/** Builds a reference context that scopes its subject and the prose divider separately. */
+function headerReferenceRule(): TmRule {
+  return headerArgumentContext(["ref"], String.raw`(?![-—](?=[ \t]|$))`, referenceHeaderPatterns());
+}
+
+/** Builds a header context with shared metadata, code, and divider boundaries. */
+function headerValueRule(tags: readonly string[], valuePattern: string, scope: string): TmRule {
+  return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`, [
+    { include: "#inline-code" },
+    { include: "#header-metadata" },
+    {
+      match: `(${valuePattern})`,
+      captures: { "1": { name: scope } },
+    },
+  ]);
+}
+
+/** Builds a query-header context whose nested groups shield inner dividers from the outer rule. */
+function headerQueryRule(tags: readonly string[]): TmRule {
+  return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`, [
+    { include: "#query-header-argument" },
+  ]);
+}
+
+/** Builds a comma-separated header-value context with the appropriate value scope. */
+function headerCommaSeparatedRule(
+  tags: readonly string[],
+  itemPattern: string,
+  scope: string,
+  withMetadata = false,
+): TmRule {
+  const patterns: TmRule[] = [{ include: "#inline-code" }];
+  if (withMetadata) patterns.push({ include: "#header-metadata" });
+  patterns.push({
+    match: `(${itemPattern}(?:${SPACE_TAB.source}*,${SPACE_TAB.source}*${itemPattern})*)`,
+    captures: { "1": { name: scope } },
+  });
+  return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`, patterns);
+}
+
+/** Scopes a query prelude until a top-level divider or the end of the comment line. */
+function queryHeaderArgumentRule(): TmRule {
+  return {
+    name: "variable.parameter.cssdoc",
+    begin: String.raw`(?=\S)`,
+    end: String.raw`(?=[ \t]+[-—](?=[ \t]|\*/|$)|[ \t]*(?:\*/|\r?$))`,
+    patterns: [{ include: "#query-parentheses" }, { include: "#query-quoted-string" }],
+  };
+}
+
+/** Shields nested parentheses and their contents from the query header's divider rule. */
+function queryParenthesesRule(): TmRule {
+  return {
+    begin: String.raw`\(`,
+    end: String.raw`\)|(?=\*/)|(?=\r?$)`,
+    patterns: [{ include: "#query-parentheses" }, { include: "#query-quoted-string" }],
+  };
+}
+
+/** Shields quoted query content from the surrounding header divider rule. */
+function queryQuotedStringRule(): TmRule {
+  return {
+    begin: '"',
+    end: String.raw`(?<!\\)"|(?=\*/)|(?=\r?$)`,
+    patterns: [{ match: String.raw`\\.` }],
+  };
+}
+
+/** Builds a header context for simple references whose grammar has no prose divider. */
+function headerArgumentLineRule(tags: readonly string[]): TmRule {
+  return {
+    begin: `(${AT.source}(?:${alt(tags)}))${WORD_BOUNDARY.source}${SPACE_TAB.source}+(?![-—](?=[ \t]|$))`,
+    beginCaptures: { "1": { name: TAG_SCOPE } },
+    end: String.raw`(?<=\S)(?=[ \t]|\*/|$)|(?=\*/)|(?=\r?$)`,
+    patterns: [
+      { include: "#inline-code" },
+      {
+        match: String.raw`([^ \t\r\n{}]+)`,
+        captures: { "1": { name: "variable.parameter.cssdoc" } },
+      },
+    ],
+  };
+}
+
+/** Keeps inline metadata nested while scoping the remaining header subject as an argument. */
+function headerArgumentPatterns(): TmRule[] {
+  return [
+    { include: "#inline-code" },
+    { include: "#header-metadata" },
+    {
+      match: String.raw`([^ \t\r\n{}](?:(?![ \t]+[-—](?=[ \t]|$)|[ \t]*(?:\*/|$|\{))[^{}\r\n])*)`,
+      captures: { "1": { name: "variable.parameter.cssdoc" } },
+    },
+  ];
 }
 
 /** CSS at-rules that can also be documentation tags. */

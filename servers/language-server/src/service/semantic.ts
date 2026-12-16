@@ -45,12 +45,11 @@ function semanticHighlightToken(
   highlight: DocHighlight,
 ): LspSemanticToken | undefined {
   if (highlight.role === "code") return undefined;
-  const isTag = highlight.role === "inlineTag" || highlight.role === "blockTag";
-  const position = positionAt(highlight.start + (isTag ? 1 : 0));
+  const position = positionAt(highlight.start);
   return {
     line: position.line,
     startCharacter: position.character,
-    length: highlight.end - highlight.start - (isTag ? 1 : 0),
+    length: highlight.end - highlight.start,
     tokenType: semanticHighlightType(highlight.role),
     tokenModifiers: semanticHighlightModifiers(highlight),
   };
