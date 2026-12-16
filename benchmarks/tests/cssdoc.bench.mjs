@@ -173,6 +173,15 @@ function makeLinkedTemplateSource(index) {
   return `import { Item } from "./item-0"; /** @component item-${index} */ const Local = styled.div\`\${Item} .item-${index} {}\`;`;
 }
 
+function compositionBaseSource(name) {
+  return `/** @component base */ export const base = css\`@property ${name} { syntax: '*'; inherits: true; }\`;`;
+}
+
+function expectMatchingSources(project, predicate, count) {
+  expect(project.messages).toEqual([]);
+  expect(project.workspace.sources.filter(predicate)).toHaveLength(count);
+}
+
 test("template linking scales across project sources", async ({ bench }) => {
   const small = templateLinkFixture(100);
   const large = templateLinkFixture(1000);
@@ -229,12 +238,11 @@ for (const [count, cachedId, uncachedId] of [
       for (const edit of [editCached, editUncached]) {
         const project = edit();
 
-        expect(project.messages).toEqual([]);
-        expect(
-          project.workspace.sources.filter(
-            (source) => source.index.entries[0]?.selectorContexts?.[0]?.target.name === "item-0",
-          ),
-        ).toHaveLength(count - 1);
+        expectMatchingSources(
+          project,
+          (source) => source.index.entries[0]?.selectorContexts?.[0]?.target.name === "item-0",
+          count - 1,
+        );
       }
       for (let iteration = 0; iteration < 10; iteration++) {
         editCached();
@@ -243,6 +251,52 @@ for (const [count, cachedId, uncachedId] of [
 
       await bench(cachedId, editCached).run(BENCHMARK_SAMPLING);
       await bench(uncachedId, editUncached).run(BENCHMARK_SAMPLING);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
+
+/* oxlint-disable vitest/prefer-each -- Vitest's benchmark fixture isn't injected into test.each callbacks. */
+for (const [count, workload] of [
+  [100, workloads.compositionEdit100],
+  [300, workloads.compositionEdit300],
+]) {
+  test(`live composition edits refresh properties across ${count} sources`, async ({ bench }) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-bench-composition-edit-"));
+    try {
+      writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+      const file = join(dir, "base.ts");
+      writeFileSync(file, compositionBaseSource("--tone"));
+      for (let index = 1; index < count; index++) {
+        writeFileSync(
+          join(dir, `item-${index}.ts`),
+          `import { base } from "./base"; /** @component item-${index} */ const Item = styled.div\`\${base};\`;`,
+        );
+      }
+      /* oxlint-enable vitest/prefer-each */
+      const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+      const load = createProjectLoader({ embedded: createOxcEmbeddedOptions });
+      let version = 0;
+      const edit = () => {
+        version = 1 - version;
+        return load(
+          config,
+          new Map([[file, compositionBaseSource(version ? "--tone" : "--color")]]),
+        );
+      };
+      for (const expected of ["--tone", "--color"]) {
+        const project = edit();
+
+        expectMatchingSources(
+          project,
+          (source) =>
+            source.index.entries[0]?.cssPropertiesDeclared.some(({ name }) => name === expected),
+          count,
+        );
+      }
+      for (let iteration = 0; iteration < 10; iteration++) edit();
+      await bench(workload, edit).run(BENCHMARK_SAMPLING);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
