@@ -21,6 +21,7 @@ import {
   type ReferenceSource,
   type TemplateModuleExport,
   type TemplateModuleImport,
+  type TemplateLocalComposition,
   type TemplateModuleResolver,
 } from "@cssdoc/index";
 
@@ -61,7 +62,11 @@ export type ProjectEmbeddedOptions = (path: string) => Pick<
     projection: CssProjection,
     entries: readonly CssDocEntry[],
     options: EmbeddedOptions,
-  ) => { imports: readonly TemplateModuleImport[]; exports: readonly TemplateModuleExport[] };
+  ) => {
+    imports: readonly TemplateModuleImport[];
+    exports: readonly TemplateModuleExport[];
+    compositions?: readonly TemplateLocalComposition[];
+  };
   /** Optional same-file selector analysis. Entries must retain their order and identity fields. */
   applyLocalSelectorContexts?: (
     source: string,

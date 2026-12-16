@@ -14,7 +14,7 @@
  */
 import { projectPublicEntry, redactSurfaceOrigins } from "./examples.ts";
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
-import type { CssDocEntry } from "./model.ts";
+import type { CssDocEntry, CssSelectorContext } from "./model.ts";
 import { isPortableSourceKey } from "./reference.ts";
 
 export { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
@@ -156,6 +156,21 @@ export type {
   StructureVariant,
 } from "./model.ts";
 
+/** Checks a source-qualified target in a complete model snapshot. */
+function publicSnapshotTarget(
+  model: readonly CssDocEntry[],
+  target: CssSelectorContext["target"],
+): boolean {
+  if (target.providerId !== undefined || !isPortableSourceKey(target.sourceKey)) return false;
+  const matches = model.filter(
+    (candidate) =>
+      candidate.name === target.name &&
+      candidate.kind === target.kind &&
+      candidate.source?.file === target.sourceKey,
+  );
+  return matches.length === 1 && matches[0].visibility !== "internal";
+}
+
 /**
  * Serialize a versioned documentation model to pretty JSON, omitting private examples by default.
  *
@@ -167,27 +182,23 @@ export function toJson(model: CssDocEntry[], options: { includePrivate?: boolean
   const entries = options.includePrivate
     ? model
     : model.map((entry) => {
-        const projected = redactSurfaceOrigins(projectPublicEntry(entry), (origin) => {
-          if (origin.providerId) return false;
-          const matches = model.filter(
-            (candidate) =>
-              candidate.name === origin.name &&
-              (!origin.file || candidate.source?.file === origin.file),
-          );
-          return matches.length === 1 && matches[0].visibility !== "internal";
-        });
-        const contexts = entry.selectorContexts?.filter(({ target }) => {
-          if (target.providerId !== undefined || !isPortableSourceKey(target.sourceKey)) {
-            return false;
-          }
-          const matches = model.filter(
-            (candidate) =>
-              candidate.name === target.name &&
-              candidate.kind === target.kind &&
-              candidate.source?.file === target.sourceKey,
-          );
-          return matches.length === 1 && matches[0].visibility !== "internal";
-        });
+        const projected = redactSurfaceOrigins(
+          projectPublicEntry(entry, {
+            isCompositionPublic: (target) => publicSnapshotTarget(model, target),
+          }),
+          (origin) => {
+            if (origin.providerId) return false;
+            const matches = model.filter(
+              (candidate) =>
+                candidate.name === origin.name &&
+                (!origin.file || candidate.source?.file === origin.file),
+            );
+            return matches.length === 1 && matches[0].visibility !== "internal";
+          },
+        );
+        const contexts = entry.selectorContexts?.filter(({ target }) =>
+          publicSnapshotTarget(model, target),
+        );
         if (contexts?.length) projected.selectorContexts = contexts;
         const { membership } = projected;
         if (membership?.status !== "resolved") return projected;

@@ -217,6 +217,8 @@ export interface CssSlot extends CssDescribedSurface {
 export interface CssPropertyDeclared extends CssDescribedSurface {
   /** The custom-property name, e.g. `--value`. */
   name: string;
+  /** Source-qualified composition chain through which this property was acquired. */
+  composedFrom?: Array<CssSelectorContext["target"]>;
   /** The `@property` `syntax` descriptor, e.g. `<number>`, when known. */
   syntax?: string;
   /** Whether `syntax` came from the CSS registration or authored documentation. */

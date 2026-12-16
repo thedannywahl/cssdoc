@@ -135,6 +135,9 @@ function validateSourceKeys(entries: readonly CssDocEntry[]): void {
       ]),
       ...[...entry.tokenProse, ...entry.related].map((item) => item.inheritedFrom?.file),
       ...(entry.selectorContexts ?? []).map((context) => context.target.sourceKey),
+      ...entry.cssPropertiesDeclared.flatMap((property) =>
+        (property.composedFrom ?? []).map((origin) => origin.sourceKey),
+      ),
       ...[...(entry.prose ?? []), ...entry.examples.flatMap((example) => example.prose ?? [])]
         .flatMap((body) => body.links ?? [])
         .flatMap((link) =>

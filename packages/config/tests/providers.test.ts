@@ -114,6 +114,24 @@ test("still rejects unsafe source keys in a 1.0 provider model", () => {
   expect(result.messages).toEqual([expect.stringContaining("source keys must be portable")]);
 });
 
+test("rejects unsafe composition provenance in provider models", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.cssPropertiesDeclared = [
+    {
+      name: "--tone",
+      composedFrom: [{ name: "shared", kind: "component", sourceKey: "../secret" }],
+    },
+  ];
+  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([entry])));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual([expect.stringContaining("source keys must be portable")]);
+});
+
 test("cached provider files refresh on source, config-chain, and glob changes", () => {
   const { dir, config } = fixture([{ id: "ui", path: "./vendor/*.css" }]);
   const vendor = join(dir, "vendor");

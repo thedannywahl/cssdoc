@@ -15,6 +15,12 @@ Its results retain private authoring data and aren't a public model projection.
 after validating their source-local record identities. Project the result before publishing.
 Use `withImportedSelectorContextsBySource` to process all sources in one pass.
 
+`withTemplateCompositions` propagates declared custom properties through uniquely resolved
+same-file and imported composition references. Local declarations take precedence; conflicting
+targets and cyclic chains remain unresolved. The `composedFrom` chain records each source-qualified
+origin. These results contain authoring data: public projection keeps a composed property only
+when every origin is uniquely visible.
+
 <!-- cssdoc-docs-link -->
 
 [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/index/)

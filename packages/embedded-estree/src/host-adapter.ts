@@ -7,6 +7,7 @@ import { createEstreeJavaScriptScanner } from "./javascript-scanner.ts";
 import { findEstreeRecordExports } from "./record-exports.ts";
 import { findEstreeRecordImports, type EstreeRecordImport } from "./record-imports.ts";
 import { withEstreeRecordMetadata } from "./record-metadata.ts";
+import { findEstreeCompositionReferences } from "./record-references.ts";
 import { withEstreeSelectorContexts } from "./selector-contexts.ts";
 import { standaloneReferences, statementReferences } from "./standalone-references.ts";
 import { createEstreeUndocumentedSelectorResolver } from "./undocumented-references.ts";
@@ -15,6 +16,8 @@ import { createEstreeUndocumentedSelectorResolver } from "./undocumented-referen
 export interface EstreeTemplateEvidence {
   /** Imported selectors and standalone statements attributed to their records. */
   imports: Array<EstreeRecordImport & { context: "selector" | "statement" }>;
+  /** Same-file documented compositions used as standalone statements. */
+  compositions: ReturnType<typeof findEstreeCompositionReferences>;
   /** Names and records exported by documented templates. */
   exports: Array<{
     exportedName: string;
@@ -124,6 +127,7 @@ export function createHostAdapter(parse: (source: string) => ParsedHost): Estree
       const { program } = callbacks(source);
       return {
         imports: classifiedImports(source, projection, program, entries, options),
+        compositions: findEstreeCompositionReferences(source, projection, program, entries),
         exports: findEstreeRecordExports(source, projection, program, entries).map(
           ({ exportedName, entry, template }) => ({ exportedName, entry, kind: template.kind }),
         ),

@@ -26,7 +26,7 @@ test("keeps the published model schema immutable for each format version", () =>
     "1.0.0-preview.16": "8ca43a397beb61a4f473abe6ba1d94cf295ad5895e5eccdb40b048883e9cd58a",
     "1.0.0-preview.17": "773f18e1871e9ae66d7c167944eff49fa4def9c52de12c411082f353228918ff",
     "1.0.0": "95f75db8d01c533e414c249499f85a7677ef345e4041a5171938b854eedb7f9f",
-    "1.1.0": "c6847c46107bec0cc434c1ebba5bb14411ae1ded4813bd3a4113832442f9021f",
+    "1.1.0": "e5e7fa3e83dd8758b2d7c06971c08e8fe059a2248d25effac9b5b5ca6351af9b",
   };
   const root = fileURLToPath(new URL("../../..", import.meta.url));
   const id = schemaId(rootPackageVersion(root)).replace(
@@ -65,6 +65,22 @@ test("validates generated roots without accepting invalid selector types", () =>
 
   expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
   expect(validateCssDocModel([{ ...entry, className: 42 }])).toBeInstanceOf(ArkErrors);
+});
+
+test("validates nonempty source-qualified composition provenance", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.cssPropertiesDeclared = [
+    {
+      name: "--tone",
+      composedFrom: [{ name: "shared", kind: "component", sourceKey: "shared.ts" }],
+    },
+  ];
+
+  expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
+
+  entry.cssPropertiesDeclared[0].composedFrom = [];
+
+  expect(validateCssDocModel([entry])).toBeInstanceOf(ArkErrors);
 });
 
 test("validates part-family metadata", () => {

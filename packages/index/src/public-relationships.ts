@@ -1,4 +1,4 @@
-import type { CssDocEntry, CssDocReference, CssModifier } from "@cssdoc/core";
+import type { CssDocEntry, CssDocReference, CssModifier, CssSelectorContext } from "@cssdoc/core";
 import {
   isPortableSourceKey,
   parseAffectsHeader,
@@ -8,6 +8,27 @@ import {
 
 import type { PublicModelOptions } from "./public-model.ts";
 import { resolveRecordReference } from "./reference.ts";
+
+/** Checks a composition origin in the original record's lookup scope. */
+export function compositionOriginIsPublic(
+  target: CssSelectorContext["target"],
+  entry: CssDocEntry,
+  options: PublicModelOptions,
+): boolean {
+  return (
+    isPortableSourceKey(target.sourceKey) &&
+    identityIsPublic(
+      target.name,
+      target.kind,
+      target.providerId,
+      target.sourceKey,
+      entry,
+      "cssPropertiesDeclared",
+      options,
+      options.includeInternal,
+    )
+  );
+}
 
 /** Removes references whose target is internal or cannot be safely resolved. */
 export function projectPublicRelationships(

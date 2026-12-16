@@ -188,8 +188,11 @@ export {
   withImportedSelectorContextsBySource,
 } from "./template-contexts.ts";
 export type { TemplateContextSource } from "./template-contexts.ts";
+export { withTemplateCompositions } from "./template-compositions.ts";
+export type { TemplateCompositionSource } from "./template-compositions.ts";
 export type {
   TemplateImportResolution,
+  TemplateLocalComposition,
   TemplateModuleExport,
   TemplateModuleImport,
   TemplateModuleResolver,

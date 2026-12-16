@@ -150,6 +150,7 @@ test.each([
   ].join("\n");
   const projection = projectCssWithInterpolations(source, options);
   const entries = parseCssDocsFromSource(source, { ...options, fileName: "fixture.ts" });
+
   const { imports } = options.analyzeTemplates(source, projection, entries, options);
 
   expect(imports.map(({ importedName, context, start }) => [importedName, context, start])).toEqual(
@@ -158,4 +159,29 @@ test.each([
       ["default", "selector", source.indexOf("${Button}")],
     ],
   );
+});
+
+test.each([
+  ["Babel", createBabelEmbeddedOptions],
+  ["Oxc", createOxcEmbeddedOptions],
+])("%s retains local composition evidence in host analysis", (_name, createOptions) => {
+  const options = createOptions("fixture.ts");
+  const source = [
+    "/** @component shared */",
+    "const shared = css`.shared { --tone: red; }`;",
+    "/** @component card */",
+    "const Card = styled.div`${shared};`;",
+  ].join("\n");
+  const projection = projectCssWithInterpolations(source, options);
+  const entries = parseCssDocsFromSource(source, { ...options, fileName: "fixture.ts" });
+  const { compositions } = options.analyzeTemplates(source, projection, entries, options);
+
+  expect(compositions).toMatchObject([
+    {
+      owner: { name: "card" },
+      target: { name: "shared" },
+      start: source.indexOf("${shared}"),
+      end: source.indexOf("${shared}") + "${shared}".length,
+    },
+  ]);
 });

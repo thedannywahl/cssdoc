@@ -4,10 +4,12 @@ import {
   CssDocIndex,
   resolveTemplateImports,
   withImportedSelectorContextsBySource,
+  withTemplateCompositions,
   type ReferenceSource,
   type TemplateImportResolution,
   type TemplateModuleExport,
   type TemplateModuleImport,
+  type TemplateLocalComposition,
   type TemplateModuleResolver,
 } from "@cssdoc/index";
 
@@ -18,6 +20,7 @@ export interface ProjectSource extends ReferenceSource {
   templates?: {
     imports: readonly TemplateModuleImport[];
     exports: readonly TemplateModuleExport[];
+    compositions?: readonly TemplateLocalComposition[];
   };
 }
 
@@ -51,6 +54,28 @@ interface CachedLink {
   source: ProjectSource;
   resolutions: readonly TemplateImportResolution[];
   index: CssDocIndex;
+}
+
+/** Groups import outcomes by their source without rescanning the result for each source. */
+function resolutionsBySource(
+  resolutions: readonly TemplateImportResolution[],
+): Map<string, TemplateImportResolution[]> {
+  const grouped = new Map<string, TemplateImportResolution[]>();
+  for (const resolution of resolutions) {
+    const group = grouped.get(resolution.sourceKey) ?? [];
+    group.push(resolution);
+    grouped.set(resolution.sourceKey, group);
+  }
+  return grouped;
+}
+
+/** Builds the import resolution input, optionally restricting which sources are relinked. */
+function templateModules(sources: readonly ProjectSource[], stale?: ReadonlySet<string>) {
+  return sources.map(({ sourceKey, templates }) => ({
+    sourceKey,
+    imports: !stale || stale.has(sourceKey) ? (templates?.imports ?? []) : [],
+    exports: templates?.exports ?? [],
+  }));
 }
 
 /** Return the linked indexes for the current source order. */
@@ -123,18 +148,9 @@ function linkChangedSources(
   stale: ReadonlySet<string>,
   resolveModule?: TemplateModuleResolver,
 ): Map<string, CachedLink> {
-  const modules = sources.map(({ sourceKey, templates }) => ({
-    sourceKey,
-    imports: stale.has(sourceKey) ? (templates?.imports ?? []) : [],
-    exports: templates?.exports ?? [],
-  }));
+  const modules = templateModules(sources, stale);
   const resolutions = resolveTemplateImports(modules, { complete: true, resolveModule });
-  const grouped = new Map<string, TemplateImportResolution[]>();
-  for (const resolution of resolutions) {
-    const group = grouped.get(resolution.sourceKey) ?? [];
-    group.push(resolution);
-    grouped.set(resolution.sourceKey, group);
-  }
+  const grouped = resolutionsBySource(resolutions);
   const linkedEntries = changedContexts(sources, resolutions);
   const next = new Map<string, CachedLink>();
   for (const source of sources) {
@@ -154,6 +170,48 @@ function linkChangedSources(
   return next;
 }
 
+/** Rebuilds the composition graph together so transitive dependencies cannot become stale. */
+function linkCompositionSources(
+  sources: readonly ProjectSource[],
+  resolveModule?: TemplateModuleResolver,
+): Map<string, CachedLink> {
+  const modules = templateModules(sources);
+  const resolutions = resolveTemplateImports(modules, { complete: true, resolveModule });
+  const grouped = resolutionsBySource(resolutions);
+  const contextSources = sources.map(({ sourceKey, index, templates }) => ({
+    sourceKey,
+    entries: index.entries,
+    compositions: templates?.compositions,
+  }));
+  const contexts = withImportedSelectorContextsBySource(contextSources, resolutions);
+  const compositions = withTemplateCompositions(contextSources, resolutions);
+  const next = new Map<string, CachedLink>();
+  for (const source of sources) {
+    const contextual = contexts.get(source.sourceKey);
+    const composed = compositions.get(source.sourceKey);
+    if (!contextual || !composed) throw new Error("Missing template composition source.");
+    const entries = composed.map((entry, index) => {
+      const { selectorContexts } = contextual[index];
+      return selectorContexts ? { ...entry, selectorContexts } : entry;
+    });
+    next.set(source.sourceKey, {
+      source,
+      resolutions: grouped.get(source.sourceKey) ?? [],
+      index: replaceSourceEntries(source.index, entries),
+    });
+  }
+  return next;
+}
+
+/** Checks whether composition evidence requires project-wide graph resolution. */
+function hasCompositionEvidence(sources: readonly ProjectSource[]): boolean {
+  return sources.some(
+    ({ templates }) =>
+      (templates?.compositions?.length ?? 0) > 0 ||
+      templates?.imports.some((reference) => reference.context === "statement"),
+  );
+}
+
 /**
  * Reuse links while source identities and their resolved targets remain unchanged.
  * A custom resolver is always rerun because it may depend on external state.
@@ -162,29 +220,37 @@ export function createProjectTemplateLinker(
   resolveModule?: TemplateModuleResolver,
 ): ProjectTemplateLinker & { clear: () => void } {
   let previous = new Map<string, CachedLink>();
+  let previousHadCompositions: boolean | undefined;
   const clear = (): void => {
     previous.clear();
+    previousHadCompositions = undefined;
   };
   const link: ProjectTemplateLinker & { clear: () => void } = (sources, complete) => {
+    const compositions = hasCompositionEvidence(sources);
     if (
       !complete ||
       sources.some(
         (source) => !source.templateEvidenceAvailable || !isPortableSourceKey(source.sourceKey),
       ) ||
-      sources.every((source) => !source.templates?.imports.length)
+      (!compositions && sources.every((source) => !source.templates?.imports.length))
     ) {
       clear();
       return sources.map(({ sourceKey, index }) => ({ sourceKey, index }));
     }
 
     const cacheable = resolveModule === undefined;
-    if (!cacheable) clear();
+    if (!cacheable || previousHadCompositions !== compositions) clear();
     const stale = staleSources(sources, previous);
     if (stale.size === 0) {
       return linkedSources(sources, previous);
     }
-    const next = linkChangedSources(sources, previous, stale, resolveModule);
-    if (cacheable) previous = next;
+    const next = compositions
+      ? linkCompositionSources(sources, resolveModule)
+      : linkChangedSources(sources, previous, stale, resolveModule);
+    if (cacheable) {
+      previous = next;
+      previousHadCompositions = compositions;
+    }
     return linkedSources(sources, next);
   };
   link.clear = clear;

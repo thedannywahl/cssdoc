@@ -97,6 +97,7 @@ const model = scope(
     Property: {
       "...": "Named",
       "+": "reject",
+      "composedFrom?": "CompositionOrigin[] >= 1",
       "syntax?": "string",
       "syntaxSource?": "'css' | 'authored'",
       "inherits?": "boolean",
@@ -260,16 +261,17 @@ const model = scope(
       "private?": "boolean",
       "inheritedFrom?": "InheritedProseSource",
     },
+    CompositionOrigin: {
+      "+": "reject",
+      name: "string",
+      kind: "'component' | 'utility' | 'declaration'",
+      sourceKey: "string",
+      "providerId?": "string",
+    },
     SelectorContext: [
       {
         "+": "reject",
-        target: {
-          "+": "reject",
-          name: "string",
-          kind: "'component' | 'utility' | 'declaration'",
-          sourceKey: "string",
-          "providerId?": "string",
-        },
+        target: "CompositionOrigin",
         start: "NonnegativeInteger",
         end: "NonnegativeInteger",
       },

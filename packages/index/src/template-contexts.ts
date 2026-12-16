@@ -17,7 +17,7 @@ interface IndexedContextSource {
 }
 
 /** Validates sources and indexes unambiguous record identities. */
-function indexContextSources(
+export function indexContextSources(
   sources: readonly TemplateContextSource[],
 ): Map<string, IndexedContextSource> {
   const result = new Map<string, IndexedContextSource>();

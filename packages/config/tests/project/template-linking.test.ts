@@ -5,6 +5,7 @@ import { join } from "node:path";
 import * as indexApi from "@cssdoc/index";
 import { expect, test, vi } from "vite-plus/test";
 
+import { renderJson } from "../../../../emitters/json/src/index.ts";
 import { createOxcEmbeddedOptions } from "../../../embedded-estree/src/oxc.ts";
 import { CssDocConfigFile } from "../../src/CssDocConfigFile.ts";
 import { createProjectLoader } from "../../src/project/load.ts";
@@ -39,6 +40,121 @@ test("resolves standalone imported statements against documented composition tem
     ]);
   } finally {
     resolve.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("propagates local and imported composition properties without leaking private origins", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-composition-properties-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+    const shared = [
+      "/** @component shared",
+      " * @property --tone - Shared tone.",
+      " */",
+      "export const shared = css`@property --tone { syntax: '<color>'; inherits: false; initial-value: red; }`;",
+    ].join("\n");
+    const card = [
+      'import { shared } from "./shared";',
+      "/** @component secret {@private}",
+      " * @property --secret - Hidden.",
+      " */",
+      "const secret = css`@property --secret { syntax: '*'; inherits: true; }`;",
+      "/** @component card */",
+      "const Card = styled.div`",
+      "  ${shared};",
+      "  ${secret};",
+      "`;",
+    ].join("\n");
+    writeFileSync(join(root, "shared.ts"), shared);
+    writeFileSync(join(root, "card.ts"), card);
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const load = createProjectLoader({ embedded: createOxcEmbeddedOptions });
+    const first = load(config);
+    const cardEntry = (project: ReturnType<typeof load>) =>
+      project.workspace.sources
+        .find(({ sourceKey }) => sourceKey === "card.ts")!
+        .index.entries.find(({ name }) => name === "card")!;
+
+    expect(first.messages).toEqual([]);
+    expect(cardEntry(first).cssPropertiesDeclared).toMatchObject([
+      { name: "--secret", composedFrom: [{ name: "secret", sourceKey: "card.ts" }] },
+      { name: "--tone", composedFrom: [{ name: "shared", sourceKey: "shared.ts" }] },
+    ]);
+
+    const output = renderJson(first);
+
+    expect(output).toContain("--tone");
+    expect(output).not.toContain("--secret");
+    expect(output).not.toContain('"name": "secret"');
+
+    const changed = load(
+      config,
+      new Map([[join(root, "shared.ts"), shared.replaceAll("--tone", "--color")]]),
+    );
+
+    expect(cardEntry(changed).cssPropertiesDeclared.map(({ name }) => name)).toEqual([
+      "--color",
+      "--secret",
+    ]);
+    expect(cardEntry(load(config)).cssPropertiesDeclared.map(({ name }) => name)).toEqual([
+      "--secret",
+      "--tone",
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("refreshes transitive compositions and removes them when composition evidence disappears", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-composition-transitive-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+    const base = [
+      "/** @component base",
+      " * @property --tone - Tone.",
+      " */",
+      "export const base = css`@property --tone { syntax: '*'; inherits: true; }`;",
+    ].join("\n");
+    const middle =
+      'import { base } from "./base"; /** @component middle */ export const middle = css`${base};`;';
+    const card =
+      'import { middle } from "./middle"; /** @component card */ const Card = styled.div`${middle};`;';
+    for (const [file, contents] of [
+      ["base.ts", base],
+      ["middle.ts", middle],
+      ["card.ts", card],
+    ]) {
+      writeFileSync(join(root, file), contents);
+    }
+    const load = createProjectLoader({ embedded: createOxcEmbeddedOptions });
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const properties = (project: ReturnType<typeof load>) =>
+      project.workspace.sources.find(({ sourceKey }) => sourceKey === "card.ts")!.index.entries[0]
+        .cssPropertiesDeclared;
+
+    expect(properties(load(config))).toMatchObject([
+      { name: "--tone", composedFrom: [{ name: "middle" }, { name: "base" }] },
+    ]);
+
+    const changed = load(
+      config,
+      new Map([[join(root, "base.ts"), base.replaceAll("--tone", "--color")]]),
+    );
+
+    expect(properties(changed).map(({ name }) => name)).toEqual(["--color"]);
+
+    const withoutComposition = load(
+      config,
+      new Map([
+        [join(root, "middle.ts"), middle.replace("${base};", "")],
+        [join(root, "card.ts"), card.replace("${middle};", "")],
+      ]),
+    );
+
+    expect(properties(withoutComposition)).toEqual([]);
+    expect(properties(load(config)).map(({ name }) => name)).toEqual(["--tone"]);
+  } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });

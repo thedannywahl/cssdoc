@@ -26,6 +26,18 @@ export interface TemplateModuleImport {
   context?: "selector" | "statement";
 }
 
+/** A documented local composition used in another record's template. */
+export interface TemplateLocalComposition {
+  /** Documented record containing the interpolation. */
+  owner: CssDocEntry;
+  /** Documented record owned by the composed template. */
+  target: CssDocEntry;
+  /** Inclusive UTF-16 interpolation offset. */
+  start: number;
+  /** Exclusive UTF-16 interpolation offset. */
+  end: number;
+}
+
 /** Host-supplied template evidence for one portable source. */
 export interface TemplateModuleSource {
   /** Portable workspace-relative source key. */

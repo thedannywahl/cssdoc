@@ -73,7 +73,7 @@ component references in standalone selector positions to parsed records. Parse t
 portable `fileName`, then pass that same source key, the scanner projection, and the program to the
 function. Ambiguous templates and record identities stay unresolved. The returned authoring model
 can contain private targets; public projection removes contexts that don't resolve to a visible record.
-This opt-in path doesn't yet resolve imports, nested pseudo-class arguments, or composition contents.
+This same-file helper doesn't resolve imports, nested pseudo-class arguments, or composition contents.
 For parser-backed JavaScript template discovery, pass `scanJavaScript` from
 `@cssdoc/embedded-estree`. Its Babel and Oxc subpaths provide scanners, or an existing ESTree
 program and its comment nodes can be supplied directly. Parser errors are reported to the caller.
@@ -81,6 +81,11 @@ Project consumers can pass an `embedded` callback to `loadProject` or `createPro
 select the scanner and interpolation resolver for each host source. Cached loaders reuse those
 results until the source or configuration changes, so callbacks must give stable results for the
 same path and source.
+With parser-backed template evidence, a complete project also links documented CSS composition
+templates across supported relative imports and within a file. Their declared custom properties
+appear on the including record with a source-qualified `composedFrom` chain. A local declaration
+wins over a composed property; conflicting sources and cyclic composition chains remain unresolved.
+Public output omits composed properties if any origin is private, missing, or ambiguous.
 When a host contains CSS, SCSS, and Less regions together, cssdoc parses each region with its
 declared dialect while preserving source locations.
 
