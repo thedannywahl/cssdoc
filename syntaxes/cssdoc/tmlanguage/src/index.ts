@@ -102,6 +102,8 @@ const TEXTMATE_SELECTOR_VALUE = String.raw`${TEXTMATE_SELECTOR_TOKEN}(?:[ \t]+(?
 const DOC_COMMENT_TAG_RULE_NAMES = [
   "header-selector",
   "header-query",
+  "header-token",
+  "header-member",
   "header-argument",
   "header-argument-line",
   "header-argument-required-divider",
@@ -357,6 +359,33 @@ function recordRules(): InjectionGrammar["repository"] {
 }
 
 /** Builds TextMate rules for part, property, reference, member, and plain block tags. */
+function headerRules(): InjectionGrammar["repository"] {
+  return {
+    "header-selector": headerSelectorRule(HEADER_SELECTOR_TAGS),
+    "header-query": headerQueryRule(HEADER_QUERY_TAGS),
+    "header-token": headerCommaSeparatedRule(
+      ["token"],
+      buildCustomProperty(),
+      "support.type.custom-property.cssdoc",
+    ),
+    "header-member": headerCommaSeparatedRule(
+      ["member"],
+      `${ALPHANUMERIC_EXTENDED.source}+`,
+      "entity.name.type.cssdoc",
+      true,
+    ),
+    "query-header-argument": queryHeaderArgumentRule(),
+    "query-parentheses": queryParenthesesRule(),
+    "query-quoted-string": queryQuotedStringRule(),
+    "header-argument": headerArgumentRule([...HEADER_ARGUMENT_TAGS]),
+    "header-argument-line": headerArgumentLineRule(["extends"]),
+    "header-argument-required-divider": headerArgumentRequiredDividerRule(
+      REQUIRED_DIVIDER_HEADER_TAGS,
+    ),
+  };
+}
+
+/** Builds TextMate rules for part, property, reference, member, and plain block tags. */
 function valueRules(): InjectionGrammar["repository"] {
   const partTags = alt([...cssdocTagNamesByArgument("part-name"), "selector", "pseudo"]);
   const scopeTags = alt(cssdocTagNamesByArgument("scope-prelude"));
@@ -366,16 +395,7 @@ function valueRules(): InjectionGrammar["repository"] {
   ]);
   const blockTags = blockTagAlternation();
   return {
-    "header-selector": headerSelectorRule(HEADER_SELECTOR_TAGS),
-    "header-query": headerQueryRule(HEADER_QUERY_TAGS),
-    "query-header-argument": queryHeaderArgumentRule(),
-    "query-parentheses": queryParenthesesRule(),
-    "query-quoted-string": queryQuotedStringRule(),
-    "header-argument": headerArgumentRule([...HEADER_ARGUMENT_TAGS]),
-    "header-argument-line": headerArgumentLineRule(["extends"]),
-    "header-argument-required-divider": headerArgumentRequiredDividerRule(
-      REQUIRED_DIVIDER_HEADER_TAGS,
-    ),
+    ...headerRules(),
     "part-tag": {
       match: `(${AT.source}(?:${partTags}))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${buildClassSelector()})?`,
       captures: {
@@ -399,7 +419,7 @@ function valueRules(): InjectionGrammar["repository"] {
       },
     },
     "member-tag": {
-      match: `(${AT.source}(?:memberOf|member))${WORD_BOUNDARY.source}(?:${SPACE_TAB.source}+(${ALPHANUMERIC_EXTENDED.source}+))?`,
+      match: `(${AT.source}(?:memberOf|member))${WORD_BOUNDARY.source}(?:${SPACE_TAB.source}+(?![-—](?=[ \t]|$))(${ALPHANUMERIC_EXTENDED.source}+))?`,
       captures: {
         "1": { name: TAG_SCOPE },
         "2": { name: "entity.name.type.cssdoc" },
@@ -473,6 +493,22 @@ function headerQueryRule(tags: readonly string[]): TmRule {
   return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`, [
     { include: "#query-header-argument" },
   ]);
+}
+
+/** Builds a comma-separated header-value context with the appropriate value scope. */
+function headerCommaSeparatedRule(
+  tags: readonly string[],
+  itemPattern: string,
+  scope: string,
+  withMetadata = false,
+): TmRule {
+  const patterns: TmRule[] = [{ include: "#inline-code" }];
+  if (withMetadata) patterns.push({ include: "#header-metadata" });
+  patterns.push({
+    match: `(${itemPattern}(?:${SPACE_TAB.source}*,${SPACE_TAB.source}*${itemPattern})*)`,
+    captures: { "1": { name: scope } },
+  });
+  return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`, patterns);
 }
 
 /** Scopes a query prelude until a top-level divider or the end of the comment line. */

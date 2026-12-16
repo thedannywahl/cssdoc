@@ -32,7 +32,8 @@ as `punctuation.separator.cssdoc`. Selector/name subjects for `@part`, `@wrapper
 and bracketed attribute selectors with quoted whitespace. `@scope`, `@container`, `@supports`, and
 `@media` scope the full prelude through parentheses and quoted strings up to a top-level divider;
 this remains lexical and doesn't validate CSS conditions. Attribute-reflected `@cssstate` values
-use the same custom-property scope as named and pseudo states.
+use the same custom-property scope as named and pseudo states. Comma-separated `@token` and
+`@member` values are scoped as complete lists, excluding inline metadata and prose dividers.
 
 ## Tag boundaries and customization
 

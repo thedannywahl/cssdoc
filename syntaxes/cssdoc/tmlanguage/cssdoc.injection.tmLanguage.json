@@ -52,6 +52,12 @@
           "include": "#doc-header-query"
         },
         {
+          "include": "#doc-header-token"
+        },
+        {
+          "include": "#doc-header-member"
+        },
+        {
           "include": "#doc-header-argument"
         },
         {
@@ -288,6 +294,63 @@
         }
       ]
     },
+    "header-token": {
+      "begin": "(@(?:token))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "match": "(--[A-Za-z][\\w\\-]*(?:[ \\t]*,[ \\t]*--[A-Za-z][\\w\\-]*)*)",
+          "captures": {
+            "1": {
+              "name": "support.type.custom-property.cssdoc"
+            }
+          }
+        }
+      ]
+    },
+    "header-member": {
+      "begin": "(@(?:member))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "([\\w\\-]+(?:[ \\t]*,[ \\t]*[\\w\\-]+)*)",
+          "captures": {
+            "1": {
+              "name": "entity.name.type.cssdoc"
+            }
+          }
+        }
+      ]
+    },
     "query-header-argument": {
       "name": "variable.parameter.cssdoc",
       "begin": "(?=\\S)",
@@ -438,7 +501,7 @@
       }
     },
     "member-tag": {
-      "match": "(@(?:memberOf|member))\\b(?:[ \\t]+([\\w\\-]+))?",
+      "match": "(@(?:memberOf|member))\\b(?:[ \\t]+(?![-—](?=[ \t]|$))([\\w\\-]+))?",
       "captures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -693,6 +756,12 @@
           "include": "#doc-header-query"
         },
         {
+          "include": "#doc-header-token"
+        },
+        {
+          "include": "#doc-header-member"
+        },
+        {
           "include": "#doc-header-argument"
         },
         {
@@ -853,6 +922,63 @@
         }
       ]
     },
+    "doc-header-token": {
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:token))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "match": "(--[A-Za-z][\\w\\-]*(?:[ \\t]*,[ \\t]*--[A-Za-z][\\w\\-]*)*)",
+          "captures": {
+            "1": {
+              "name": "support.type.custom-property.cssdoc"
+            }
+          }
+        }
+      ]
+    },
+    "doc-header-member": {
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:member))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "([\\w\\-]+(?:[ \\t]*,[ \\t]*[\\w\\-]+)*)",
+          "captures": {
+            "1": {
+              "name": "entity.name.type.cssdoc"
+            }
+          }
+        }
+      ]
+    },
     "doc-header-argument": {
       "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:deprecated|element|example|function|group|keyframes|layer|related|since|stage))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
       "beginCaptures": {
@@ -991,7 +1117,7 @@
       }
     },
     "doc-member-tag": {
-      "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:memberOf|member))\\b(?:[ \\t]+([\\w\\-]+))?",
+      "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:memberOf|member))\\b(?:[ \\t]+(?![-—](?=[ \t]|$))([\\w\\-]+))?",
       "captures": {
         "1": {
           "name": "storage.type.class.cssdoc"

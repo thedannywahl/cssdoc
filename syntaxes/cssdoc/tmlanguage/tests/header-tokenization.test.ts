@@ -57,11 +57,27 @@ const QUERY_HEADER_CASES = [
   { source: "/** @scope - Scope only. */", argument: "", divider: "" },
 ] as const;
 
+const MULTI_VALUE_HEADER_CASES = [
+  {
+    source: "/** @token --color, --size - Consumed tokens. */",
+    argument: "--color, --size",
+    scope: "support.type.custom-property.cssdoc",
+    divider: "-",
+  },
+  {
+    source: "/** @member item, button {@restricted} — Members. */",
+    argument: "item, button",
+    scope: "entity.name.type.cssdoc",
+    divider: "—",
+  },
+] as const;
+
 async function createTestHighlighter() {
-  return createHighlighter({
+  const highlighter = await createHighlighter({
     langs: [cssdocGrammar, "css"],
     themes: ["github-light"],
   });
+  return highlighter;
 }
 
 function partsFor(highlighter: Awaited<ReturnType<typeof createTestHighlighter>>, source: string) {
@@ -140,6 +156,36 @@ test("tokenizes complete query-prelude header values", async () => {
         "@component",
       );
     }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("tokenizes complete comma-separated token and member headers", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    for (const { source, argument, scope, divider } of MULTI_VALUE_HEADER_CASES) {
+      const parts = partsFor(highlighter, source);
+
+      expect({
+        source,
+        argument: textInScope(parts, scope),
+        divider: textInScope(parts, "punctuation.separator.cssdoc"),
+      }).toEqual({ source, argument, divider });
+    }
+
+    expect(
+      textInScope(
+        partsFor(highlighter, "/** @token - Description only. */"),
+        "support.type.custom-property.cssdoc",
+      ),
+    ).toBe("");
+    expect(
+      textInScope(
+        partsFor(highlighter, "/** @member - Description only. */"),
+        "entity.name.type.cssdoc",
+      ),
+    ).toBe("");
   } finally {
     highlighter.dispose();
   }
