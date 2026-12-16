@@ -49,7 +49,7 @@ function refHoverInComment(
 }
 
 /** Hover for `@ref` inside a doc comment, resolved against local annotations. */
-export function refHoverAt(
+function refHoverAt(
   text: string,
   offset: number,
   configuration?: CssDocConfiguration,

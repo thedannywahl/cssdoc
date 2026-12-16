@@ -320,7 +320,7 @@ function validateBlockValue(
 }
 
 /** Parses a typed block's value and metadata while preserving authored ranges. */
-export function parseCustomBlock(
+function parseCustomBlock(
   block: DocCommentBlock,
   authoredName: string,
   definition: CssDocTagDefinition,

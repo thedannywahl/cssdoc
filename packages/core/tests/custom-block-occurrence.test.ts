@@ -1,8 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { collectDocCommentBlocks } from "../src/blocks.ts";
 import { CssDocConfiguration, CssDocTagDefinition } from "../src/configuration.ts";
-import { parseCustomBlock } from "../src/custom-block-occurrence.ts";
 import { projectPublicEntry } from "../src/examples.ts";
 import { parsePlainDocComment } from "../src/grammar.ts";
 import { toJson } from "../src/lite.ts";
@@ -23,8 +21,7 @@ function parse(source: string, placement: "header" | "body" | "either" = "either
     },
   });
   configuration.addTagDefinition(definition);
-  const block = collectDocCommentBlocks(source, configuration)[0];
-  return parseCustomBlock(block, "priority", definition, configuration);
+  return parsePlainDocComment(source, configuration).typedCustomBlocks![0];
 }
 
 test("decodes header and body values with source ranges and separate prose", () => {
@@ -121,12 +118,7 @@ test("distinguishes an optional missing argument from an empty quoted string", (
   });
   configuration.addTagDefinition(definition);
   const read = (source: string) =>
-    parseCustomBlock(
-      collectDocCommentBlocks(source, configuration)[0],
-      "label",
-      definition,
-      configuration,
-    );
+    parsePlainDocComment(source, configuration).typedCustomBlocks![0];
 
   const missing = read("/** @label */");
 
@@ -182,9 +174,8 @@ test("resolves chained inline aliases before determining metadata privacy", () =
     new CssDocTagDefinition({ tagName: "concealed", syntaxKind: "inline", aliasFor: "private" }),
   ]);
   const source = "/** @priority {@hidden} - Secret. */";
-  const block = collectDocCommentBlocks(source, configuration)[0];
 
-  expect(parseCustomBlock(block, "priority", definition, configuration)).toMatchObject({
+  expect(parsePlainDocComment(source, configuration).typedCustomBlocks?.[0]).toMatchObject({
     private: true,
     value: "Secret.",
     issues: [],

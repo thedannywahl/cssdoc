@@ -4,7 +4,7 @@ import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
 import { expect, test, vi } from "vite-plus/test";
 
 import { CssDocLanguageService } from "../../src/service.ts";
-import { attributeFamilyHover, refHoverAt } from "../../src/service/hover.ts";
+import { attributeFamilyHover, authorCommentHover } from "../../src/service/hover.ts";
 
 test("annotation hover selects the reference at the cursor and ignores missing annotations", () => {
   const text = `/** @component card
@@ -12,11 +12,12 @@ test("annotation hover selects the reference at the cursor and ignores missing a
  * @ref 1. @ref 2.
  */`;
 
-  expect(refHoverAt(text, text.indexOf("@ref 1") + 2, undefined, "markdown")?.contents).toContain(
-    "First.",
-  );
-  expect(refHoverAt(text, text.indexOf("@ref 2") + 2)).toBeUndefined();
-  expect(refHoverAt(text, text.indexOf("@annotation"))).toBeUndefined();
+  const hover = (offset: number) =>
+    authorCommentHover(text, offset, undefined, "css", undefined, "markdown");
+
+  expect(hover(text.indexOf("@ref 1") + 2)?.contents).toContain("First.");
+  expect(hover(text.indexOf("@ref 2") + 2)).toBeUndefined();
+  expect(hover(text.indexOf("@annotation"))).toBeUndefined();
 });
 
 test("attribute-family hover requires both a documented component and matching modifier", () => {
