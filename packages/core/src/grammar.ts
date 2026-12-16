@@ -235,9 +235,9 @@ function applySupportedDocBlock(
   if (definition.syntaxKind === "inline") return false;
   const canonical = configuration.tryGetTagDefinition(definition.canonicalName);
   if (canonical?.customBlock && definition.syntaxKind === "block") {
-    (doc.typedCustomBlocks ??= []).push(
-      parseCustomBlock(block, tag.tagName, canonical, configuration),
-    );
+    const occurrence = parseCustomBlock(block, tag.tagName, canonical, configuration);
+    (doc.typedCustomBlocks ??= []).push(occurrence);
+    if (occurrence.private && body) body.private = true;
   }
   if (definition.canonicalName === "example") {
     applyExampleBlock(doc, block, tag.tagName, raw, configuration);

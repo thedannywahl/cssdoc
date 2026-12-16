@@ -116,3 +116,33 @@ test("collects typed occurrences through the grammar without changing legacy raw
     },
   ]);
 });
+
+test("keeps typed-block prose private when header metadata is invalid", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "either",
+        value: { kind: "string" },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  const doc = parsePlainDocComment(
+    "/** @component button - Button.\n" +
+      " * @priority {@private bad} - Secret.\n" +
+      " * @priority - Public.\n */",
+    configuration,
+  );
+
+  expect(doc.typedCustomBlocks).toMatchObject([
+    { private: true, issues: [{ reason: "metadata" }] },
+    { private: false, value: "Public.", issues: [] },
+  ]);
+  expect(doc.prose.find((body) => body.text === "Secret.")?.private).toBe(true);
+  expect(doc.prose.find((body) => body.text === "Public.")?.private).not.toBe(true);
+});
