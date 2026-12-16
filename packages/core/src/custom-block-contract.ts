@@ -2,28 +2,28 @@ import { LOWERCASE_HYPHENATED_NAME } from "@cssdoc/regex";
 
 /** Scalar values supported by explicit custom-block declarations. */
 export type CssDocCustomScalarDescriptor =
-  | { kind: "string" | "boolean" | "number" | "integer" }
-  | { kind: "enum"; values: readonly string[] };
+  | { readonly kind: "string" | "boolean" | "number" | "integer" }
+  | { readonly kind: "enum"; readonly values: readonly string[] };
 
 /** A scalar value or a flat list of scalar values. */
 export type CssDocCustomValueDescriptor =
   | CssDocCustomScalarDescriptor
-  | { kind: "list"; items: CssDocCustomScalarDescriptor };
+  | { readonly kind: "list"; readonly items: CssDocCustomScalarDescriptor };
 
 /** An explicit, portable contract for a custom block's argument. */
 export interface CssDocCustomBlockContract {
   /** Namespaced declaration identity, in `namespace/name` form. */
-  identity: string;
+  readonly identity: string;
   /** Positive integer revision chosen by the declaration author. */
-  revision: number;
+  readonly revision: number;
   /** Where the value may appear relative to the prose divider. */
-  placement: "header" | "body" | "either";
+  readonly placement: "header" | "body" | "either";
   /** Value kind and its constraints. */
-  value: CssDocCustomValueDescriptor;
+  readonly value: CssDocCustomValueDescriptor;
   /** Whether the value may be absent. */
-  optional?: boolean;
+  readonly optional?: boolean;
   /** Inline metadata names permitted on this block's header. */
-  inlineTags?: readonly string[];
+  readonly inlineTags?: readonly string[];
 }
 
 /** Distinguishes plain descriptor objects from arrays and null. */
@@ -45,7 +45,7 @@ function scalar(value: unknown): CssDocCustomScalarDescriptor {
     if (!hasOnlyKeys(value, ["kind", "values"])) {
       throw new TypeError("Custom block enum values must be a nonempty list of unique strings.");
     }
-    return { kind: "enum", values: stringList(value.values, false) };
+    return Object.freeze({ kind: "enum", values: Object.freeze(stringList(value.values, false)) });
   }
   if (hasOnlyKeys(value, ["kind"])) {
     switch (value.kind) {
@@ -53,7 +53,7 @@ function scalar(value: unknown): CssDocCustomScalarDescriptor {
       case "boolean":
       case "number":
       case "integer":
-        return { kind: value.kind };
+        return Object.freeze({ kind: value.kind });
       default:
         break;
     }
@@ -101,7 +101,7 @@ function copyValue(descriptor: unknown): CssDocCustomValueDescriptor {
     if (!hasOnlyKeys(descriptor, ["kind", "items"])) {
       throw new TypeError("Invalid custom block list descriptor.");
     }
-    return { kind: "list", items: scalar(descriptor.items) };
+    return Object.freeze({ kind: "list", items: scalar(descriptor.items) });
   }
   return scalar(descriptor);
 }
@@ -123,12 +123,12 @@ export function copyCustomBlockContract(
   if (inlineTags?.some((tag) => tag.length === 0)) {
     throw new TypeError("Custom block inlineTags must be nonempty names.");
   }
-  return {
+  return Object.freeze({
     identity: value.identity,
     revision: value.revision,
     placement: value.placement,
     value: copyValue(value.value),
     ...(value.optional === undefined ? {} : { optional: value.optional }),
-    ...(inlineTags === undefined ? {} : { inlineTags }),
-  };
+    ...(inlineTags === undefined ? {} : { inlineTags: Object.freeze(inlineTags) }),
+  });
 }

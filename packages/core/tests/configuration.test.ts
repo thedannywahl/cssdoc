@@ -95,6 +95,13 @@ test("validates and copies explicit custom-block contracts", () => {
     value: { kind: "enum", values: ["low", "normal", "high"] },
     inlineTags: ["private"],
   });
+  expect(Object.isFrozen(definition.customBlock)).toBe(true);
+  expect(Object.isFrozen(definition.customBlock?.value)).toBe(true);
+  expect(Object.isFrozen(definition.customBlock?.inlineTags)).toBe(true);
+
+  if (definition.customBlock?.value.kind !== "enum") throw new Error("Missing enum descriptor");
+
+  expect(Object.isFrozen(definition.customBlock.value.values)).toBe(true);
   expect(
     () =>
       new CssDocTagDefinition({
