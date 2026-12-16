@@ -839,7 +839,7 @@ test("HTML navigation links reject unsafe destinations", () => {
     String.raw`\\example.test`,
   ]) {
     expect(renderPage(entry, { indexHref: href })).toContain(
-      '<p class="cssdoc-index-link">← Index</p>',
+      '<nav class="cssdoc-index-link" aria-label="Page navigation">← Index</nav>',
     );
   }
   for (const href of [

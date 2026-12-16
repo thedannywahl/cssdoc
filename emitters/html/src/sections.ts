@@ -21,11 +21,18 @@ export const code = (text: string | undefined): string =>
   text ? `<code>${escapeHtml(text)}</code>` : "—";
 
 /** Renders a table from headers and preformatted cell content. */
-export function table(headers: string[], rows: string[][]): string {
+export function table(headers: string[], rows: string[][], caption?: string): string {
   if (rows.length === 0) return "";
-  const head = `<tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr>`;
+  const head = `<tr>${headers.map((h) => `<th scope="col">${escapeHtml(h)}</th>`).join("")}</tr>`;
   const body = rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("\n");
-  return `<table class="cssdoc-table">${head}\n${body}</table>`;
+  const isWide = headers.length >= 3;
+  const accessibleCaption = caption ?? `Table columns: ${headers.join(", ")}`;
+  const attributes = isWide
+    ? ` role="region" tabindex="0" aria-label="Scrollable table: ${escapeHtml(accessibleCaption)}"`
+    : "";
+  const tableCaption = `<caption class="cssdoc-sr-only">${escapeHtml(accessibleCaption)}</caption>`;
+  const wideClass = isWide ? " cssdoc-table-scroll-wide" : "";
+  return `<div class="cssdoc-table-scroll${wideClass}"${attributes}><table class="cssdoc-table">${tableCaption}${head}\n${body}</table></div>`;
 }
 
 /** Renders condition and scope tables. */
@@ -181,7 +188,7 @@ export function pageIndexLink(indexHref: string | undefined): string[] {
   const link = safeProseUrl(indexHref)
     ? `<a href="${escapeHtml(indexHref)}">← Index</a>`
     : "← Index";
-  return [`<p class="cssdoc-index-link">${link}</p>`];
+  return [`<nav class="cssdoc-index-link" aria-label="Page navigation">${link}</nav>`];
 }
 
 /** Renders optional since and group metadata. */

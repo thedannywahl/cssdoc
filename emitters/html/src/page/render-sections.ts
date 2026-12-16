@@ -178,5 +178,6 @@ function renderSection(
   title: string,
   content: string,
 ): string {
-  return `<h2 class="cssdoc-section-heading" id="${sectionAnchorId(key)}">${escapeHtml(title)}</h2>\n${content}`;
+  const headingId = sectionAnchorId(key);
+  return `<section class="cssdoc-section" aria-labelledby="${headingId}">\n<h2 class="cssdoc-section-heading" id="${headingId}">${escapeHtml(title)}</h2>\n${content}\n</section>`;
 }

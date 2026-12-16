@@ -92,7 +92,6 @@ export function renderProjectedPage(
     includePrivate: options.includePrivate,
   });
   const targetedSpans = targetedModifierRemarkSpans(targeted.byModifier);
-  const parts = pageIntro(entry, options.indexHref, references);
   const sections = new Map<SectionKey, HtmlRenderedSection>();
   const dynamic = remarksSections(entry, targetedSpans, references, sections);
   const section = pageSection(sections);
@@ -105,18 +104,21 @@ export function renderProjectedPage(
   htmlSubcomponentSection(section, members);
   htmlRelatedSection(entry, section, references, resolveRelated);
 
-  parts.push(
-    ...renderRecordSections({
-      entry,
-      sections,
-      order: options.sectionOrder ?? defaultSectionOrder(dynamic),
-      hooks: documentOptions.hooks.sections ?? [],
-      references,
-      language: documentOptions.language,
-      themeId: documentOptions.theme.id,
-    }),
-  );
-  return renderDocument(entry.name, parts.join("\n"), documentOptions, {
+  const parts = renderRecordSections({
+    entry,
+    sections,
+    order: options.sectionOrder ?? defaultSectionOrder(dynamic),
+    hooks: documentOptions.hooks.sections ?? [],
+    references,
+    language: documentOptions.language,
+    themeId: documentOptions.theme.id,
+  });
+  const body = [
+    '<a class="cssdoc-skip-link" href="#cssdoc-main">Skip to content</a>',
+    `<header class="cssdoc-header">${pageIntro(entry, options.indexHref, references).join("\n")}</header>`,
+    `<main class="cssdoc-main" id="cssdoc-main" tabindex="-1">\n${parts.join("\n")}\n</main>`,
+  ].join("\n");
+  return renderDocument(entry.name, body, documentOptions, {
     kind: "record",
     pageName: entry.name,
     baseHref: references.baseHref,

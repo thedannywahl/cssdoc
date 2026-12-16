@@ -57,21 +57,67 @@ body {
   color: var(--cssdoc-color-text, CanvasText);
   background: var(--cssdoc-color-background, Canvas);
   font: 16px/1.5 var(--cssdoc-font-family-body, system-ui, sans-serif);
-  max-width: var(--cssdoc-content-width, 60rem);
-  margin: var(--cssdoc-page-spacing, 2rem) auto;
-  padding: 0 1rem;
+  max-inline-size: var(--cssdoc-content-width, 60rem);
+  margin-block: var(--cssdoc-page-spacing, 2rem);
+  margin-inline: auto;
+  padding-inline: 1rem;
 }
-h1, .cssdoc-title { margin-bottom: 0.25rem; }
-h2, .cssdoc-section-heading { margin-top: var(--cssdoc-section-spacing, 2rem); border-bottom: 1px solid var(--cssdoc-color-border, #8884); padding-bottom: 0.2rem; }
+h1, .cssdoc-title { margin-block: 0 0.25rem; }
+h2, .cssdoc-section-heading { margin-block: var(--cssdoc-section-spacing, 2rem) 0; border-block-end: 1px solid var(--cssdoc-color-border, #8884); padding-block-end: 0.2rem; }
+.cssdoc-header { margin-block-end: var(--cssdoc-section-spacing, 2rem); }
+.cssdoc-main { min-inline-size: 0; }
+.cssdoc-section { margin-block: var(--cssdoc-section-spacing, 2rem); }
+.cssdoc-index-link { margin-block: 0 1rem; }
+.cssdoc-skip-link {
+  position: absolute;
+  inset-block-start: 1rem;
+  inset-inline-start: 1rem;
+  z-index: 1;
+  padding: 0.5rem 0.75rem;
+  color: CanvasText;
+  background: Canvas;
+  border: 1px solid currentColor;
+  transform: translateY(-200%);
+}
+.cssdoc-skip-link:focus { transform: none; }
 code { font-family: var(--cssdoc-font-family-code, ui-monospace, monospace); background: var(--cssdoc-color-code-background, #8881); padding: 0.1em 0.3em; border-radius: var(--cssdoc-small-radius, 3px); }
-table, .cssdoc-table { border-collapse: collapse; width: 100%; margin: 0.5rem 0; }
-th, td { text-align: left; padding: var(--cssdoc-cell-spacing, 0.4em 0.6em); border-bottom: 1px solid var(--cssdoc-color-table-border, #8883); vertical-align: top; }
+.cssdoc-table-scroll { max-inline-size: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.cssdoc-table-scroll-wide > .cssdoc-table { min-inline-size: 40rem; }
+table, .cssdoc-table { border-collapse: collapse; inline-size: 100%; margin-block: 0.5rem; }
+th, td { text-align: start; padding: var(--cssdoc-cell-spacing, 0.4em 0.6em); border-block-end: 1px solid var(--cssdoc-color-table-border, #8883); vertical-align: top; }
+td { overflow-wrap: anywhere; }
+caption { text-align: start; }
 .badge, .cssdoc-badge { font-size: 0.75rem; border: 1px solid var(--cssdoc-color-badge-border, #8886); border-radius: var(--cssdoc-pill-radius, 999px); padding: 0.05em 0.5em; }
-.warn, .cssdoc-warning { background: var(--cssdoc-color-warning-background, #f5a5); border-left: 3px solid var(--cssdoc-color-warning-border, #d80); padding: 0.5rem 0.75rem; border-radius: var(--cssdoc-small-radius, 3px); }
-pre { background: var(--cssdoc-color-code-background, #8881); padding: 0.75rem; border-radius: var(--cssdoc-small-radius, 3px); overflow: auto; }
+.warn, .cssdoc-warning { background: var(--cssdoc-color-warning-background, #f5a5); border-inline-start: 3px solid var(--cssdoc-color-warning-border, #d80); padding: 0.5rem 0.75rem; border-radius: var(--cssdoc-small-radius, 3px); }
+pre { max-inline-size: 100%; background: var(--cssdoc-color-code-background, #8881); padding: 0.75rem; border-radius: var(--cssdoc-small-radius, 3px); overflow: auto; }
 a { color: var(--cssdoc-color-link, LinkText); }
-a:focus-visible { outline: var(--cssdoc-focus-outline, 2px solid Highlight); outline-offset: 2px; }
+a { text-decoration: underline; text-underline-offset: 0.15em; }
+a:focus-visible, .cssdoc-table-scroll:focus-visible { outline: var(--cssdoc-focus-outline, 2px solid Highlight); outline-offset: 2px; }
+.cssdoc-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
 .prose-plain, .cssdoc-prose-plain { white-space: pre-wrap; }
+@media (max-width: 40rem) {
+  body { margin-block: 1rem; }
+  th, td { padding: 0.35em 0.45em; }
+}
+@media (forced-colors: active) {
+  .cssdoc-warning, .cssdoc-badge { border-color: CanvasText; }
+  .cssdoc-warning { border-inline-start-color: Highlight; }
+}
+@layer cssdoc.enhancements {
+  @supports (text-wrap: balance) {
+    h1, .cssdoc-title { text-wrap: balance; }
+  }
+}
 `,
 });
 

@@ -66,6 +66,29 @@ canonical section key, with characters outside ASCII letters, digits, and hyphen
 `_u<hex>_`. Existing `.badge`, `.warn`, and `.prose-plain` classes remain as aliases for
 compatibility. Other generated classes, markup details, and whitespace are not stable theme APIs.
 
+## HTML and CSS support
+
+Generated pages use a skip link, semantic `header` and `main` landmarks, labeled `section` elements,
+column-scoped table headers, and captions. Wide tables scroll inside a keyboard-focusable region
+rather than forcing the whole page to overflow. Links remain underlined, keyboard focus is visible,
+and forced-colors mode uses system colors for key boundaries. Layout uses logical CSS properties
+and a narrow-viewport fallback; cascade layers and balanced headings are progressive enhancements.
+The base layout remains usable when those enhancements are ignored.
+
+The minimum support target for full CSS enhancements is Chrome/Edge 99, Firefox 97, and Safari 15.4,
+the first releases supporting CSS cascade layers according to [MDN's `@layer` compatibility data](https://developer.mozilla.org/en-US/docs/Web/CSS/@layer#browser_compatibility).
+This is a fixed feature floor, not a claim that those are the latest stable releases. Older browsers
+can still read the semantic HTML and retain the unlayered baseline styles, but they are outside the
+supported target. [Logical properties](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Logical_properties_and_values)
+and [forced-colors mode](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/forced-colors) are
+used as documented progressive CSS features.
+
+Theme CSS is appended after the defaults. Unlayered consumer rules can override the default rules;
+the built-in `cssdoc.enhancements` layer only supplies optional improvements and does not change the
+base layout. Prefer token overrides for color, spacing, and typography. If a render hook replaces
+the default document, index, or section markup, the hook is responsible for preserving equivalent
+landmarks, labels, keyboard access, and heading structure.
+
 ## Rendering hooks
 
 `renderPage`, `renderIndex`, and `buildHtml` accept the same optional `hooks` object. It provides

@@ -7,7 +7,7 @@ import type { SectionKey } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
-import { sectionAnchorId } from "../src/sections.ts";
+import { sectionAnchorId, table } from "../src/sections.ts";
 import type { HtmlTheme } from "../src/theme.ts";
 
 const css = `/** @component card - A documented card.
@@ -162,6 +162,32 @@ test("emits stable class names and collision-safe section anchors", () => {
   );
   expect(sectionAnchorId(hostileKey)).toMatch(/^cssdoc-section-[\w-]+$/u);
   expect(hostileHtml).toContain(`id="${sectionAnchorId(`remarks:${hostileKind}`)}"`);
+});
+
+test("renders accessible landmarks, sections, and horizontally scrollable tables", () => {
+  const [entry] = parseCssDocs(css);
+  const page = renderPage(entry);
+  const index = renderIndex([entry]);
+  const wideTable = table(["Name", "Class", "Summary"], [["card", ".card", "A card."]], "Entries");
+
+  expect(page.indexOf('class="cssdoc-skip-link"')).toBeLessThan(
+    page.indexOf('<header class="cssdoc-header">'),
+  );
+  expect(page).toContain('<main class="cssdoc-main" id="cssdoc-main" tabindex="-1">');
+  expect(page).toContain(
+    '<section class="cssdoc-section" aria-labelledby="cssdoc-section-modifiers">',
+  );
+  expect(page).toContain('<th scope="col">Modifier</th>');
+  expect(index).toContain('<caption class="cssdoc-sr-only">CSS API reference entries</caption>');
+  expect(wideTable).toContain(
+    '<div class="cssdoc-table-scroll cssdoc-table-scroll-wide" role="region" tabindex="0" aria-label="Scrollable table: Entries">',
+  );
+  expect(wideTable).toContain('<th scope="col">Summary</th>');
+  expect(page).toContain("@media (max-width: 40rem)");
+  expect(page).toContain("@media (forced-colors: active)");
+  expect(page).toContain("@layer cssdoc.enhancements");
+  expect(page).toContain("text-decoration: underline");
+  expect(page).toContain("a:focus-visible");
 });
 
 test("keeps English as the default document language", () => {

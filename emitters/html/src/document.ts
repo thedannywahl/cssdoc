@@ -49,7 +49,7 @@ export function renderDocument(
   const { theme, language, hooks } = resolveHtmlDocumentOptions(options);
   const defaultHtml = `<!doctype html>
 <html lang="${escapeHtml(language)}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
 <title>${escapeHtml(title)}</title><link rel="icon" href="${FAVICON}"><link rel="icon" media="(prefers-color-scheme: dark)" href="${FAVICON_DARK}"><style>${themeStylesheet(theme)}</style></head>
 <body class="cssdoc-page" data-cssdoc-theme="${escapeHtml(theme.id)}">
 ${body}

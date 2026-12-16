@@ -68,7 +68,7 @@ export function renderIndexPage(
       indexSummary(entry, references),
     ];
   });
-  const body = `<h1 class="cssdoc-title">${escapeHtml(title)}</h1>\n${table(["Name", "Class", "Summary"], rows)}`;
+  const body = renderIndexBody(title, rows);
   const hookedBody = documentOptions.hooks.index
     ? runHtmlHook(
         "index hook",
@@ -95,6 +95,16 @@ export function renderIndexPage(
     baseHref: references.baseHref,
     extension: references.extension,
   });
+}
+
+/** Wraps the index entries in the shared landmarks and accessible table structure. */
+function renderIndexBody(title: string, rows: string[][]): string {
+  const entries = table(["Name", "Class", "Summary"], rows, "CSS API reference entries");
+  return [
+    '<a class="cssdoc-skip-link" href="#cssdoc-main">Skip to content</a>',
+    `<header class="cssdoc-header"><h1 class="cssdoc-title">${escapeHtml(title)}</h1></header>`,
+    `<main class="cssdoc-main" id="cssdoc-main" tabindex="-1">\n${entries}\n</main>`,
+  ].join("\n");
 }
 
 /** Renders a linked record summary inside the index table. */
