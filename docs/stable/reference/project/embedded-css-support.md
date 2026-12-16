@@ -59,8 +59,9 @@ Callers that have already resolved an interpolation to a string can supply its U
 when the reconstructed text is a single valid class; mixed or invalid interpolations remain
 conservative families. Declaration values and other interpolated syntax remain unresolved.
 For a finite set of possible values, supply `{ kind: "literals", values: [...] }` instead.
-cssdoc derives each valid class alternative; if an alternative is invalid or expansion would exceed
-256 combinations in a selector, it keeps the conservative family instead.
+cssdoc derives each valid class alternative; if an alternative is invalid, there are multiple
+non-singleton ranges in a selector, or expansion would exceed 256 combinations, it keeps the
+conservative family instead. This avoids inventing combinations of potentially correlated values.
 The default scanner doesn't resolve expression values.
 For parsing, recovery, and linting, `resolveInterpolations` can receive the host source and scanner
 projection and return resolved ranges. Each returned range must exactly match a scanner mask;

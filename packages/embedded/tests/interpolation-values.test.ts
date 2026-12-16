@@ -260,7 +260,7 @@ test("expands finite alternatives in part and modifier selectors", () => {
   expect(card.modifiers.map(({ name }) => name)).toEqual(["card--large", "card--small"]);
 });
 
-test("expands multiple finite ranges in one class without moving source positions", () => {
+test("keeps a family when multiple finite ranges could be correlated", () => {
   const source = "/** @component card */ const style = css`.card {} .card--${size}-${tone} {}`;";
   const size = source.indexOf("${size}");
   const tone = source.indexOf("${tone}");
@@ -272,12 +272,8 @@ test("expands multiple finite ranges in one class without moving source position
     ],
   });
 
-  expect(card.modifiers.map(({ name }) => name)).toEqual([
-    "card--lg-blue",
-    "card--lg-red",
-    "card--sm-blue",
-    "card--sm-red",
-  ]);
+  expect(card.modifiers).toMatchObject([{ name: "card--*", pattern: true }]);
+  expect(card.modifiers).toHaveLength(1);
 });
 
 test("keeps a family when any literal alternative is invalid or expansion is too large", () => {

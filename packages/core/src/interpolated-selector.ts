@@ -243,7 +243,9 @@ function dynamicSelectorNodes(
     (count, replacement) => count * (replacement.literals?.length ?? 1),
     1,
   );
-  return combinations <= MAX_LITERAL_SELECTORS
+  const multipleAlternatives =
+    replacements.filter((replacement) => (replacement.literals?.length ?? 0) > 1).length > 1;
+  return combinations <= MAX_LITERAL_SELECTORS && !multipleAlternatives
     ? replacements
     : replacements.map((replacement) =>
         (replacement.literals?.length ?? 0) > 1

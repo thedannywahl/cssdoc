@@ -14,6 +14,10 @@ function expandLiteralClass(
   end: number,
   ranges: readonly CssInterpolationRange[],
 ): string[] | undefined {
+  const multipleAlternatives =
+    ranges.filter((range) => range.kind === "literals" && new Set(range.values).size > 1).length >
+    1;
+  if (multipleAlternatives) return undefined;
   let cursor = start;
   let results = [""];
   for (const range of ranges) {
