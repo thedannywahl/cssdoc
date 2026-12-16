@@ -251,6 +251,57 @@ test("keeps header metadata payloads distinct from block arguments and links", (
   ]);
 });
 
+interface HeaderMetadataCase {
+  header: string;
+  tag: string;
+  value?: string;
+}
+
+const HEADER_METADATA_CASES: readonly HeaderMetadataCase[] = [
+  { header: "@modifier .button--busy {@interaction}", tag: "interaction" },
+  { header: "@modifier .button--global {@global}", tag: "global" },
+  { header: "@modifier .button--old {@deprecated}", tag: "deprecated" },
+  {
+    header: "@modifier .button--old {@replacement .button--new}",
+    tag: "replacement",
+    value: ".button--new",
+  },
+  {
+    header: "@modifier .button--alias {@alias .button--new}",
+    tag: "alias",
+    value: ".button--new",
+  },
+  { header: "@part .icon {@as glyph}", tag: "as", value: "glyph" },
+  { header: '@property --color {@syntax "<color>"}', tag: "syntax", value: '"<color>"' },
+  { header: "@property --color {@initial 1px}", tag: "initial", value: "1px" },
+  { header: "@property --color {@inherits false}", tag: "inherits", value: "false" },
+  { header: "@element button {@profile phrasing}", tag: "profile", value: "phrasing" },
+  {
+    header: "@remarks {@for modifier(.button--busy)} - Guidance.",
+    tag: "for",
+    value: "modifier(.button--busy)",
+  },
+  { header: "@remarks {@private} - Internal.", tag: "private" },
+  { header: "@memberOf parent {@restricted}", tag: "restricted" },
+];
+
+test.each(HEADER_METADATA_CASES)(
+  "highlights the exact header metadata span for @$tag",
+  ({ header, tag, value }) => {
+    const source = `/** ${header} */`;
+    const inline = highlightDocComment(source)
+      .filter(({ role }) => role.startsWith("inline"))
+      .map(({ role, start, end }) => [role, source.slice(start, end)]);
+
+    expect(inline).toEqual([
+      ["inlinePunctuation", "{"],
+      ["inlineTag", `@${tag}`],
+      ...(value === undefined ? [] : [["inlineContent", value]]),
+      ["inlinePunctuation", "}"],
+    ]);
+  },
+);
+
 test("highlights prose custom properties outside inline code", () => {
   const source =
     "/** @remarks - Uses --card-gap, button--secondary, é--variant, and `--hidden-token`. */";

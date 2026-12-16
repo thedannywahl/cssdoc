@@ -213,7 +213,14 @@ const GENERIC_HEADER_CASES = [
   },
 ] as const;
 
-const NO_ARGUMENT_HEADER_CASES = ["readonly", "global", "preventExtensions", "sealed", "frozen"];
+const NO_ARGUMENT_HEADER_CASES = [
+  "readonly",
+  "global",
+  "preventExtensions",
+  "sealed",
+  "frozen",
+  "structure",
+];
 
 async function createTestHighlighter() {
   const highlighter = await createHighlighter({
