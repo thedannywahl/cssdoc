@@ -63,6 +63,110 @@ test("replaces built-in sections and inserts custom sections before Related", ()
   expect(entry.name).toBe("card");
 });
 
+test("section hooks can populate missing sections and omit empty results", () => {
+  const [entry] = parseCssDocs(css);
+  const rendered = renderPage(entry, {
+    sectionOrder: ["parts", "modifiers"],
+    hooks: {
+      sections: [
+        {
+          key: "parts",
+          render: ({ defaultContent, sectionTitle }) => {
+            expect(defaultContent).toBe("");
+            expect(sectionTitle).toBe("Parts");
+
+            return "<p>Provided parts</p>";
+          },
+        },
+        { key: "modifiers", render: () => "" },
+        { key: "custom:empty", title: "Empty note", render: () => "" },
+        { key: "custom:note", title: "Note", render: () => "<p>Custom note</p>" },
+      ],
+    },
+  });
+
+  expect(rendered).toContain(
+    '<h2 class="cssdoc-section-heading" id="cssdoc-section-parts">Parts</h2>',
+  );
+  expect(rendered).toContain("<p>Provided parts</p>");
+  expect(rendered).not.toContain('id="cssdoc-section-modifiers"');
+  expect(rendered).not.toContain('id="cssdoc-section-custom_u3a_empty"');
+  expect(rendered).toContain("<p>Custom note</p>");
+});
+
+test("document hooks can check URLs before adding links", () => {
+  const [entry] = parseCssDocs(css);
+  const rendered = renderPage(entry, {
+    hooks: {
+      document: ({ defaultHtml, isSafeUrl }) => {
+        expect(isSafeUrl("https://example.com/")).toBe(true);
+        expect(isSafeUrl("javascript:alert(1)")).toBe(false);
+
+        return defaultHtml.replace("</body>", '<a href="https://example.com/">Help</a></body>');
+      },
+    },
+  });
+
+  expect(rendered).toContain('<a href="https://example.com/">Help</a>');
+});
+
+const invalidHookConfigurations: Array<[unknown, string]> = [
+  [null, "HTML hooks must be an object."],
+  [{ document: "not a function" }, "The HTML document hook must be a function."],
+  [{ index: "not a function" }, "The HTML index hook must be a function."],
+  [{ sections: null }, "HTML section hooks must be an array."],
+  [{ sections: [null] }, "Each HTML section hook must be an object."],
+  [{ sections: [{ render: () => "" }] }, "Each HTML section hook must have a string key."],
+  [{ sections: [{ key: "parts" }] }, 'The HTML section hook "parts" must have a render function.'],
+  [
+    { sections: [{ key: "parts", title: "Parts", render: () => "" }] },
+    'Built-in HTML section hook "parts" cannot override its title.',
+  ],
+  [
+    { sections: [{ key: "custom:!", title: "Note", render: () => "" }] },
+    'Invalid custom HTML section key "custom:!"',
+  ],
+  [
+    { sections: [{ key: "custom:note", title: "  ", render: () => "" }] },
+    'The custom HTML section hook "custom:note" needs a nonempty title.',
+  ],
+  [
+    { sections: [{ key: "unknown", render: () => "" }] },
+    'Unsupported HTML section hook key "unknown".',
+  ],
+];
+
+test.each(invalidHookConfigurations)(
+  "rejects malformed hook configuration %#",
+  (hooks, message) => {
+    const [entry] = parseCssDocs(css);
+    const options: { hooks?: HtmlRenderHooks } = {};
+    Reflect.set(options, "hooks", hooks);
+
+    expect(() => renderPage(entry, options)).toThrow(message);
+  },
+);
+
+test("wraps a non-string hook result with the page and validation error", () => {
+  const [entry] = parseCssDocs(css);
+  const hooks: HtmlRenderHooks = {};
+  Reflect.set(hooks, "document", () => undefined);
+  let caught: unknown;
+
+  try {
+    renderPage(entry, { hooks });
+  } catch (error) {
+    caught = error;
+  }
+
+  expect(caught).toBeInstanceOf(HtmlRenderHookError);
+
+  const hookError = caught instanceof HtmlRenderHookError ? caught : undefined;
+
+  expect(hookError?.message).toBe('HTML document hook failed for record page "card".');
+  expect(hookError?.cause).toEqual(new TypeError("The HTML document hook must return a string."));
+});
+
 test("index hooks receive frozen public projections after internal filtering", () => {
   const entries = parseCssDocs(css);
   const internalEntry = entries.find((entry) => entry.name === "hidden");
