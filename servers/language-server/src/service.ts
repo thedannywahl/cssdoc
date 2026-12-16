@@ -73,7 +73,7 @@ import {
   hostParserDiagnostic,
   type EmbeddedOptionsProvider,
 } from "./service/embedded-options.ts";
-import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service/hover.ts";
+import { attributeFamilyHover, authorCommentHover, unmaskContent } from "./service/hover.ts";
 import { propertyInlayHints } from "./service/inlay.ts";
 import { offsetAt, positionMapper } from "./service/position.ts";
 import {
@@ -340,9 +340,11 @@ export class CssDocLanguageService {
     exampleFilter?: ExampleFilter | null,
   ): LspHover | undefined {
     const offset = offsetAt(text, position);
-    const refHover = refHoverAt(
+    const refHover = authorCommentHover(
       text,
       offset,
+      path,
+      languageId,
       this.scopeForPath(path).configuration,
       this.hoverPresentation,
     );

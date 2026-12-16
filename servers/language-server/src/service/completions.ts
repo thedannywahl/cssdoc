@@ -31,7 +31,7 @@ function isDocCompletionCandidate(before: string, open: number): boolean {
 }
 
 /** Check whether the cursor is in a stylesheet or embedded CSS block. */
-function isAuthoringPosition(
+export function isAuthoringPosition(
   text: string,
   offset: number,
   path: string | undefined,

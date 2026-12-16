@@ -78,6 +78,7 @@ export {
   type CustomBlockValueCompletion,
   type CustomBlockValueSuggestion,
 } from "./custom-block-value-completion.ts";
+export { hoverForCustomBlock } from "./custom-block-hover.ts";
 export {
   hoverForClass,
   hoverForCustomProperty,

@@ -10,5 +10,5 @@
 Add configuration contracts for explicitly typed custom block tags. Private custom block
 occurrences are omitted from the legacy `customBlocks` projection.
 Typed custom-block value problems report through the `invalid-custom-block-value` rule.
-The language server completes enum and boolean values and permitted inline metadata on typed
-custom blocks.
+The language server completes enum and boolean values and permitted inline metadata, and shows
+the declared type and description on hover.
