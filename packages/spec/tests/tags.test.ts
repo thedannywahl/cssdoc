@@ -118,3 +118,9 @@ test("metadata-only inline tags are marked as header-scoped", () => {
   ]);
   expect(headerOnly.every(({ kind }) => kind === "inline")).toBe(true);
 });
+
+test("block tags with brace-delimited header metadata are explicit", () => {
+  expect(
+    CSSDOC_TAGS.filter(({ headerMetadata }) => headerMetadata).map(({ name }) => name),
+  ).toEqual(["deprecated", "global"]);
+});

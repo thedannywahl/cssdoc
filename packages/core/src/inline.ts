@@ -31,8 +31,10 @@ const NAME = /^(?<name>[A-Za-z][\w-]*)(?=\s|\}|$)/u as NamedRegExp<
   LocalCaptureNames["inline.NAME"]
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
-/** Block-tag names that also have a scoped header-metadata form in 1.0. */
-const HEADER_METADATA_BLOCK_TAGS: ReadonlySet<string> = new Set(["deprecated", "global"]);
+/** Block-tag names that also have a scoped header-metadata form. */
+const HEADER_METADATA_BLOCK_TAGS: ReadonlySet<string> = new Set(
+  CSSDOC_TAGS.filter(({ headerMetadata }) => headerMetadata).map(({ name }) => name),
+);
 /** Inline-tag names that the canonical vocabulary restricts to block headers. */
 const HEADER_ONLY_METADATA_TAGS: ReadonlySet<string> = new Set(
   CSSDOC_TAGS.filter(({ headerOnly }) => headerOnly).map(({ name }) => name),

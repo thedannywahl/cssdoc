@@ -125,3 +125,7 @@ lines with `*` automatically.
   server log for discovery and provider errors.
 - If your client doesn't support watched-file registration, save an open document or restart the
   server after changing files outside the editor.
+- If syntax scopes or semantic tag boundaries look wrong in VS Code, run **Developer: Inspect
+  Editor Tokens and Scopes** on the tag. See the [syntax-highlighting reference](/reference/project/syntax-highlighting)
+  for the expected `@` boundary and the difference between TextMate and configured semantic
+  highlighting.
