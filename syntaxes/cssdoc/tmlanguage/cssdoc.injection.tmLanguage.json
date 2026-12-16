@@ -416,7 +416,7 @@
       ]
     },
     "header-argument-line": {
-      "begin": "(@(?:extends))\\b[ \\t]+",
+      "begin": "(@(?:extends))\\b[ \\t]+(?![-—](?=[ \t]|$))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -1010,7 +1010,7 @@
       ]
     },
     "doc-header-argument-line": {
-      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:extends))\\b[ \\t]+",
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:extends))\\b[ \\t]+(?![-—](?=[ \t]|$))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"

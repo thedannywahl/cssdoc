@@ -99,6 +99,38 @@ test("does not tokenize a block tag mentioned in prose", async () => {
   }
 });
 
+test("keeps the static grammar independent of custom and disabled tag configuration", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const source = [
+      "/**",
+      " * @custom - Configured in a workspace.",
+      " * @deprecated legacy",
+      " */",
+    ].join("\n");
+    const tags = highlighter
+      .codeToTokensBase(source, {
+        lang: "css",
+        theme: "github-light",
+        includeExplanation: "scopeName",
+      })
+      .flat()
+      .filter((token) =>
+        token.explanation?.some((part) =>
+          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
+        ),
+      )
+      .map((token) => token.content);
+
+    expect(tags).toEqual(["@deprecated"]);
+  } finally {
+    highlighter.dispose();
+  }
+});
+
 test("tokenizes every standard tag at a valid header position", async () => {
   expect(Object.keys(TAG_SOURCES).toSorted()).toEqual([...CSSDOC_TAG_NAMES].toSorted());
 
@@ -229,6 +261,7 @@ const INVALID_HEADER_ARGUMENTS = [
   "/** @annotation note */",
   "/** @example - Example without labels. */",
   "/** @stage */",
+  "/** @extends - Description isn't a reference. */",
 ] as const;
 
 function textInScope(

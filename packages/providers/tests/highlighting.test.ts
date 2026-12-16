@@ -193,6 +193,33 @@ test("highlights explicitly typed header values but not body-placed values", () 
   ).toEqual([]);
 });
 
+test("highlights configured custom blocks but skips disabled and unknown tags", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "custom", syntaxKind: "block" }),
+  );
+  configuration.setSupportForTag(configuration.tryGetTagDefinition("deprecated")!, false);
+  const source = [
+    "/**",
+    " * @custom - Custom prose.",
+    " * @deprecated legacy - Disabled prose.",
+    " * @remarks - Unknown @mystery remains prose.",
+    " */",
+  ].join("\n");
+  const spans = highlightDocComment(source, configuration);
+
+  expect(
+    spans
+      .filter((span) => span.role === "blockTag")
+      .map((span) => source.slice(span.start, span.end)),
+  ).toEqual(["@custom", "@remarks"]);
+  expect(
+    spans
+      .filter((span) => span.role === "argument")
+      .map((span) => source.slice(span.start, span.end)),
+  ).not.toContain("legacy");
+});
+
 test("keeps header metadata payloads distinct from block arguments and links", () => {
   const source = '/** @part [data-slot="action"] {@as action} — Action. */';
   const tokens = highlightDocComment(source);

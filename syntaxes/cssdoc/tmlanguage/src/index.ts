@@ -542,7 +542,7 @@ function queryQuotedStringRule(): TmRule {
 /** Builds a header context for simple references whose grammar has no prose divider. */
 function headerArgumentLineRule(tags: readonly string[]): TmRule {
   return {
-    begin: `(${AT.source}(?:${alt(tags)}))${WORD_BOUNDARY.source}${SPACE_TAB.source}+`,
+    begin: `(${AT.source}(?:${alt(tags)}))${WORD_BOUNDARY.source}${SPACE_TAB.source}+(?![-—](?=[ \t]|$))`,
     beginCaptures: { "1": { name: TAG_SCOPE } },
     end: String.raw`(?<=\S)(?=[ \t]|\*/|$)|(?=\*/)|(?=\r?$)`,
     patterns: [

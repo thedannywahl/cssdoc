@@ -49,8 +49,9 @@ span. Header-metadata payloads remain distinct from `{@link}` content; CodeMirro
 
 The TextMate grammar recognizes built-in tags at the start of a doc comment or a doc-comment line.
 It leaves mentions such as `@component` in prose unscoped. TextMate is static: it can't read a
-workspace's custom or disabled tag configuration, while provider-backed CodeMirror and language
-server highlighting use the active `CssDocConfiguration`. TextMate also doesn't validate every
+workspace's custom or disabled tag configuration, so it won't recognize custom tags and may still
+scope a built-in tag disabled by the workspace. Provider-backed CodeMirror and language server
+highlighting use the active `CssDocConfiguration`. TextMate also doesn't validate every
 parent-specific inline metadata placement; the parser remains authoritative.
 
 To inspect an editor result in VS Code, place the cursor on a tag and run **Developer: Inspect
