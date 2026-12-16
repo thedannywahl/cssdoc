@@ -786,11 +786,12 @@ test("record-tag highlights a dotted qualified name in full, not just the segmen
   expect(m?.[2]).toBe("menu.item");
 });
 
-test("@ref has a dedicated numeric capture", () => {
-  const g = buildInjectionGrammar();
+test("@ref has a dedicated context that scopes its prose divider", () => {
+  const rule = buildInjectionGrammar().repository["ref-tag"];
 
-  expect(g.repository["ref-tag"]?.match).toContain("ref");
-  expect(g.repository["ref-tag"]?.captures?.["2"]?.name).toBe("constant.numeric.cssdoc");
+  expect(rule?.begin).toContain("ref");
+  expect(rule?.end).toContain("[-—]");
+  expect(rule?.endCaptures?.["1"]?.name).toBe("punctuation.separator.cssdoc");
 });
 
 test.each(["memberOf", "member"])("@%s highlights its name without positional private", (tag) => {

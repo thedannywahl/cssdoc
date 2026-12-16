@@ -30,6 +30,8 @@ single-line built-in headers it scopes the argument and `-`/`—` prose divider 
 For valid description-only headers, it scopes the divider without inventing an argument.
 Record opener names (`@component`, `@name`, `@utility`, and `@declaration`) and `@memberOf`
 references use the type-name scope while retaining metadata and divider boundaries.
+`@ref` keeps numeric targets in the numeric scope and named targets in the generic argument scope;
+both forms retain the prose-divider boundary.
 Selector/name subjects for `@modifier`, `@part`, `@wrapper`, `@selector`, `@pseudo`, `@csspart`, and
 `@slot` use the existing part-value scope, including multi-token selectors and bracketed attribute
 selectors with quoted whitespace. `@property` scopes its custom-property subject with the existing

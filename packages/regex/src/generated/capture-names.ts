@@ -58,7 +58,7 @@ export interface CaptureNames {
   TOKENIZER_PART_TAG: "part" | "pname" | "ptag";
   TOKENIZER_PROPERTY_TAG: "property" | "propname" | "proptag";
   TOKENIZER_RECORD_TAG: "record" | "rname" | "rtag";
-  TOKENIZER_REF_TAG: "ref" | "refnum" | "reftag";
+  TOKENIZER_REF_TAG: "ref" | "refid" | "refnum" | "reftag";
   TYPED_STRUCTURE_MEDIA: "identifier" | "kind" | "profile";
   UNTYPED_STRUCTURE_MEDIA: "identifier" | "profile";
 }

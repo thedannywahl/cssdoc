@@ -669,15 +669,37 @@
       }
     },
     "ref-tag": {
-      "match": "(@(?:ref))\\b[ \\t]*(\\d+\\.?)?",
-      "captures": {
+      "begin": "(@(?:ref))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
-        },
-        "2": {
-          "name": "constant.numeric.cssdoc"
         }
-      }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "(\\d+(?:\\.\\d*)?)|([A-Za-z](?:[\\w\\-]|\\.)*)",
+          "captures": {
+            "1": {
+              "name": "constant.numeric.cssdoc"
+            },
+            "2": {
+              "name": "variable.parameter.cssdoc"
+            }
+          }
+        }
+      ]
     },
     "member-tag": {
       "match": "(@(?:memberOf|member))\\b(?:[ \\t]+(?![-—](?=[ \t]|$))([\\w\\-]+))?",
@@ -1464,15 +1486,37 @@
       }
     },
     "doc-ref-tag": {
-      "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:ref))\\b[ \\t]*(\\d+\\.?)?",
-      "captures": {
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:ref))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
-        },
-        "2": {
-          "name": "constant.numeric.cssdoc"
         }
-      }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "(\\d+(?:\\.\\d*)?)|([A-Za-z](?:[\\w\\-]|\\.)*)",
+          "captures": {
+            "1": {
+              "name": "constant.numeric.cssdoc"
+            },
+            "2": {
+              "name": "variable.parameter.cssdoc"
+            }
+          }
+        }
+      ]
     },
     "doc-member-tag": {
       "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:memberOf|member))\\b(?:[ \\t]+(?![-—](?=[ \t]|$))([\\w\\-]+))?",

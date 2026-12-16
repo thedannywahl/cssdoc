@@ -79,6 +79,11 @@ const HEADER_ARGUMENT_CASES: ReadonlyArray<{
   { header: "@annotation keyboard - Keyboard guidance.", args: ["keyboard"], divider: "-" },
   { header: "@ref 1.", args: ["1."] },
   {
+    header: "@ref badge.icon-1 - badge.icon-1 is prose too.",
+    args: ["badge.icon-1"],
+    divider: "-",
+  },
+  {
     header: "@modifier .button--busy {@interaction} — Busy.",
     args: [".button--busy"],
     divider: "—",
@@ -153,6 +158,12 @@ test.each(["readonly", "global", "preventExtensions", "sealed", "frozen", "struc
     expect(spans.filter((span) => span.role === "argument")).toEqual([]);
   },
 );
+
+test("does not invent a header argument for an incomplete @ref", () => {
+  const spans = highlightDocComment("/** @ref */");
+
+  expect(spans.filter((span) => span.role === "argument")).toEqual([]);
+});
 
 test("highlights explicitly typed header values but not body-placed values", () => {
   const configuration = new CssDocConfiguration();

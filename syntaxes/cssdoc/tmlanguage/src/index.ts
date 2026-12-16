@@ -32,7 +32,6 @@ import {
   BRACE_CLOSE,
   BRACE_CLOSE_CHAR,
   COLON,
-  DIGIT,
   DOT,
   DOUBLE_DASH,
   PAREN_CLOSE,
@@ -49,6 +48,8 @@ import {
   TILDE_CHAR,
 } from "@cssdoc/regex";
 import { CSSDOC_TAGS, cssdocTagNamesByArgument, cssdocTagNamesByKind } from "@cssdoc/spec";
+
+import { referenceHeaderPatterns } from "./reference-header.ts";
 
 /** A TextMate capture assignment (`{ "1": { name } }`). */
 type Captures = Record<string, { name: string }>;
@@ -421,14 +422,7 @@ function valueRules(): InjectionGrammar["repository"] {
         "2": { name: "support.type.custom-property.cssdoc" },
       },
     },
-    // `@ref 1` / `@ref 1.` — numeric annotation reference index.
-    "ref-tag": {
-      match: `(${AT.source}(?:ref))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${DIGIT.source}+${DOT.source}?)?`,
-      captures: {
-        "1": { name: TAG_SCOPE },
-        "2": { name: "constant.numeric.cssdoc" },
-      },
-    },
+    "ref-tag": headerReferenceRule(),
     "member-tag": {
       match: `(${AT.source}(?:memberOf|member))${WORD_BOUNDARY.source}(?:${SPACE_TAB.source}+(?![-—](?=[ \t]|$))(${ALPHANUMERIC_EXTENDED.source}+))?`,
       captures: {
@@ -525,6 +519,11 @@ function headerRecordRule(): TmRule {
 /** Builds a memberOf context for references, restriction metadata, and prose dividers. */
 function headerMemberOfRule(): TmRule {
   return headerValueRule(["memberOf"], String.raw`[^ \t\r\n{}]+`, "entity.name.type.cssdoc");
+}
+
+/** Builds a reference context that scopes its subject and the prose divider separately. */
+function headerReferenceRule(): TmRule {
+  return headerArgumentContext(["ref"], String.raw`(?![-—](?=[ \t]|$))`, referenceHeaderPatterns());
 }
 
 /** Builds a header context with shared metadata, code, and divider boundaries. */

@@ -1,6 +1,11 @@
 import { expect, expectTypeOf, test } from "vite-plus/test";
 
-import { CSSDOC_COMPONENT_REF, CSSDOC_PART_NAME, PATTERN_DEFINITIONS } from "../src/index.ts";
+import {
+  CSSDOC_COMPONENT_REF,
+  CSSDOC_PART_NAME,
+  PATTERN_DEFINITIONS,
+  TOKENIZER_REF_TAG,
+} from "../src/index.ts";
 
 test("asserted native literals expose checked captures and remain native regexes", () => {
   expectTypeOf(CSSDOC_COMPONENT_REF).toExtend<RegExp>();
@@ -27,4 +32,14 @@ test("asserted native literals expose checked captures and remain native regexes
 
   expect(match.groups.ref).toBe("card");
   expect(match.groups.max).toBeUndefined();
+});
+
+test("the @ref tokenizer captures numeric and named reference subjects separately", () => {
+  expectTypeOf(TOKENIZER_REF_TAG.exec("@ref badge.icon-1")?.groups.refid).toEqualTypeOf<
+    string | undefined
+  >();
+
+  expect(TOKENIZER_REF_TAG.exec("@ref 3.")?.groups.refnum).toBe("3.");
+  expect(TOKENIZER_REF_TAG.exec("@ref badge.icon-1")?.groups.refid).toBe("badge.icon-1");
+  expect(TOKENIZER_REF_TAG.exec("@ref")?.groups.refid).toBeUndefined();
 });

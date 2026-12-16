@@ -131,6 +131,27 @@ const MULTI_VALUE_HEADER_CASES = [
   },
 ] as const;
 
+const REFERENCE_HEADER_CASES = [
+  {
+    source: "/** @ref 3 - Numeric reference. */",
+    number: "3",
+    identifier: "",
+    divider: "-",
+  },
+  {
+    source: "/** @ref 3. — Numeric reference. */",
+    number: "3.",
+    identifier: "",
+    divider: "—",
+  },
+  {
+    source: "/** @ref badge.icon-1 - badge.icon-1 is prose too. */",
+    number: "",
+    identifier: "badge.icon-1",
+    divider: "-",
+  },
+] as const;
+
 const RECORD_HEADER_CASES = [
   { source: "/** @component sample {@private} - Component. */", argument: "sample", divider: "-" },
   { source: "/** @name sample - Name. */", argument: "sample", divider: "-" },
@@ -325,6 +346,31 @@ test("tokenizes complete comma-separated token and member headers", async () => 
         "entity.name.type.cssdoc",
       ),
     ).toBe("");
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("tokenizes numeric and named reference subjects without including prose", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    for (const { source, number, identifier, divider } of REFERENCE_HEADER_CASES) {
+      const parts = partsFor(highlighter, source);
+
+      expect({
+        source,
+        number: textInScope(parts, "constant.numeric.cssdoc"),
+        identifier: textInScope(parts, "variable.parameter.cssdoc"),
+        divider: textInScope(parts, "punctuation.separator.cssdoc"),
+      }).toEqual({ source, number, identifier, divider });
+    }
+
+    for (const source of ["/** @ref */", "/** @ref - Missing target. */"]) {
+      const parts = partsFor(highlighter, source);
+
+      expect(textInScope(parts, "constant.numeric.cssdoc")).toBe("");
+      expect(textInScope(parts, "variable.parameter.cssdoc")).toBe("");
+    }
   } finally {
     highlighter.dispose();
   }
