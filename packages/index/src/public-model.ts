@@ -311,6 +311,53 @@ function projectTextItems(
   }));
 }
 
+/** Projects source-ordered custom blocks and keeps their legacy view in sync. */
+function projectCustomBlocks(
+  entry: CssDocEntry,
+  original: CssDocEntry,
+  project: ReturnType<typeof proseProjector>,
+): Pick<CssDocEntry, "customBlocks" | "customBlockData"> {
+  if (!entry.customBlockData || !original.customBlockData) {
+    return entry.customBlocks
+      ? {
+          customBlocks: Object.fromEntries(
+            Object.entries(entry.customBlocks).map(([tag, blocks]) => [
+              tag,
+              blocks.map((text, i) => project(text, `customBlocks.${tag}[${i}]`)!),
+            ]),
+          ),
+        }
+      : {};
+  }
+  const occurrences = original.customBlockData.occurrences.flatMap((occurrence, i) => {
+    if (occurrence.private) return [];
+    const path = `customBlockData.occurrences[${i}]`;
+    if (
+      occurrence.state !== "untyped" &&
+      project(occurrence.rawValue, `${path}.rawValue`, "markdown") !== occurrence.rawValue
+    ) {
+      return [];
+    }
+    return [
+      {
+        ...occurrence,
+        rawText: project(occurrence.rawText, `${path}.rawText`, "markdown")!,
+        ...(occurrence.state !== "untyped" && occurrence.prose !== undefined
+          ? { prose: project(occurrence.prose, `${path}.prose`, "markdown") }
+          : {}),
+      },
+    ];
+  });
+  const projected = projectPublicEntry({
+    ...entry,
+    customBlockData: { ...entry.customBlockData, occurrences },
+  });
+  return {
+    customBlocks: projected.customBlocks,
+    customBlockData: projected.customBlockData,
+  };
+}
+
 /** Projects entry-level prose and nested structure prose into the public snapshot. */
 function projectEntryProse(
   entry: CssDocEntry,
@@ -337,16 +384,7 @@ function projectEntryProse(
           ),
         }
       : {}),
-    ...(entry.customBlocks
-      ? {
-          customBlocks: Object.fromEntries(
-            Object.entries(entry.customBlocks).map(([tag, blocks]) => [
-              tag,
-              blocks.map((text, i) => project(text, `customBlocks.${tag}[${i}]`)!),
-            ]),
-          ),
-        }
-      : {}),
+    ...projectCustomBlocks(entry, original, project),
   };
 }
 

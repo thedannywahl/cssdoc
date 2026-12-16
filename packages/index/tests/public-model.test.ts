@@ -45,6 +45,53 @@ test("rejects forged typed values before public model projection", () => {
   );
 });
 
+test("projects custom block prose and drops typed values containing private links", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      allowMultiple: true,
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "string" },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  const entries = parseCssDocs(
+    `/** @component button
+ * @priority high - See {@link secret | details}.
+ * @priority low {@private} - Private text.
+ * @priority "{@link secret | details}" - Value contains a private link.
+ */ .button {}
+/** @component secret {@private} */ .secret {}`,
+    { configuration },
+  );
+  const original = structuredClone(entries);
+  const [projected] = projectPublicSnapshot(entries, { configuration });
+  const occurrences = projected.customBlockData?.occurrences;
+
+  expect(entries).toEqual(original);
+  expect(occurrences).toHaveLength(1);
+  expect(occurrences?.[0]).toMatchObject({
+    state: "valid",
+    value: "high",
+    prose: "See details.",
+  });
+  expect(projected.customBlocks?.priority).toEqual([occurrences?.[0].rawText]);
+  expect(JSON.stringify(projected.customBlockData)).not.toContain("secret");
+  expect(() => projectPublicSnapshot([projected], { configuration })).not.toThrow();
+
+  entries[0].customBlockData!.occurrences = [entries[0].customBlockData!.occurrences[2]];
+  const [empty] = projectPublicSnapshot(entries, { configuration });
+
+  expect(empty.customBlockData).toBeUndefined();
+  expect(empty.customBlocks).toBeUndefined();
+});
+
 test("projects composed properties only when every origin is uniquely public", () => {
   const [owner, visible, hidden] = parseCssDocs(
     `/** @component card */ .card {}
