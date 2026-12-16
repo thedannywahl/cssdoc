@@ -50,6 +50,36 @@ test("selector references require a unique source-qualified record and an in-ran
   expect(selectorContextTarget(origin, 9, sources)).toBeUndefined();
   expect(selectorContextTarget(origin, 5, [origin, original, original])).toBeUndefined();
   expect(selectorContextTarget(origin, 5, [origin])).toBeUndefined();
+  expect(
+    definitionForSelectorContext({
+      index: original,
+      record: { ...original.records[0], span: undefined },
+    }),
+  ).toBeUndefined();
+
+  const providerOrigin = new CssDocIndex(
+    origin.records.map((record) => ({
+      ...record,
+      entry: {
+        ...record.entry,
+        selectorContexts: [
+          {
+            target: {
+              name: "button",
+              kind: "component",
+              sourceKey: "button.ts",
+              providerId: "external",
+            },
+            start: 5,
+            end: 9,
+          },
+        ],
+      },
+    })),
+    "card.ts",
+  );
+
+  expect(selectorContextTarget(providerOrigin, 5, [providerOrigin, original])).toBeUndefined();
 });
 
 test("host bindings label generated-root hovers instead of invented selectors", () => {

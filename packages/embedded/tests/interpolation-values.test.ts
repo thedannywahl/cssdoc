@@ -389,4 +389,21 @@ test("rejects resolver ranges outside scanner masks and conflicting literal resu
       interpolations: [range],
     })[0].modifiers.map(({ name }) => name),
   ).toEqual(["card--large"]);
+
+  const alternatives = { start, end: range.end, kind: "literals" as const };
+
+  expect(
+    parseCssDocsFromSource(source, {
+      host: "js",
+      resolveInterpolations: () => [{ ...alternatives, values: ["small", "large"] }],
+      interpolations: [{ ...alternatives, values: ["large", "small"] }],
+    })[0].modifiers.map(({ name }) => name),
+  ).toEqual(["card--large", "card--small"]);
+  expect(() =>
+    parseCssDocsFromSource(source, {
+      host: "js",
+      resolveInterpolations: () => [{ ...alternatives, values: ["small", "large"] }],
+      interpolations: [{ ...alternatives, values: ["small", "medium"] }],
+    }),
+  ).toThrow(/Conflicting literal/u);
 });
