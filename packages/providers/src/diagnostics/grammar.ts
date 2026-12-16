@@ -487,11 +487,8 @@ function isHeaderMetadataAllowed(
   tag: AuthoredTag,
   metadata: AuthoredTag["headerMetadata"][number],
 ): boolean {
-  if (
-    metadata.tag === "for" &&
-    (tag.canonicalName !== "remarks" ||
-      (tag.remarkKind !== "deprecation" && tag.remarkKind !== "alias"))
-  ) {
+  if (tag.customBlockMetadata) return tag.customBlockMetadata.includes(metadata.tag);
+  if (metadata.tag === "for" && !isForMetadataAllowed(tag)) {
     return false;
   }
   const builtIn = tag.canonicalName
@@ -499,6 +496,14 @@ function isHeaderMetadataAllowed(
     : false;
   const configured = metadata.metadata?.parents.includes(tag.canonicalName ?? "") ?? false;
   return builtIn || configured;
+}
+
+/** Limits `{@for}` to the two relationship remark kinds. */
+function isForMetadataAllowed(tag: AuthoredTag): boolean {
+  return (
+    tag.canonicalName === "remarks" &&
+    (tag.remarkKind === "deprecation" || tag.remarkKind === "alias")
+  );
 }
 
 /** Constructs the out-of-scope diagnostic for a header metadata tag. */

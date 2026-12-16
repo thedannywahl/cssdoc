@@ -951,6 +951,16 @@
           "description": "An inline tag has invalid syntax or is missing a required argument.",
           "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-inline-tag)"
         },
+        "invalid-custom-block-value": {
+          "enum": [
+            "off",
+            "warn",
+            "error",
+            null
+          ],
+          "description": "A declared custom block value doesn't satisfy its contract.",
+          "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-custom-block-value)"
+        },
         "unknown-inline-tag": {
           "enum": [
             "off",
@@ -1569,6 +1579,16 @@
                 ],
                 "description": "An inline tag has invalid syntax or is missing a required argument.",
                 "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-inline-tag)"
+              },
+              "invalid-custom-block-value": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ],
+                "description": "A declared custom block value doesn't satisfy its contract.",
+                "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-custom-block-value)"
               },
               "unknown-inline-tag": {
                 "enum": [
@@ -2211,6 +2231,16 @@
                 "description": "An inline tag has invalid syntax or is missing a required argument.",
                 "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-inline-tag)"
               },
+              "invalid-custom-block-value": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ],
+                "description": "A declared custom block value doesn't satisfy its contract.",
+                "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-custom-block-value)"
+              },
               "unknown-inline-tag": {
                 "enum": [
                   "off",
@@ -2829,6 +2859,16 @@
                       ],
                       "description": "An inline tag has invalid syntax or is missing a required argument.",
                       "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-inline-tag)"
+                    },
+                    "invalid-custom-block-value": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ],
+                      "description": "A declared custom block value doesn't satisfy its contract.",
+                      "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-custom-block-value)"
                     },
                     "unknown-inline-tag": {
                       "enum": [
