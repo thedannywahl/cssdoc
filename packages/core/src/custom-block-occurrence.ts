@@ -2,7 +2,14 @@ import { blockSourceRange, type DocCommentBlock } from "./blocks.ts";
 import type { CssDocConfiguration, CssDocTagDefinition } from "./configuration.ts";
 import type { CssDocCustomBlockContract } from "./custom-block-contract.ts";
 import { decodeCustomBlockValue, type CustomBlockValue } from "./custom-block-value.ts";
-import { scanSelectorHeaderCandidates, type InlineTagCandidate } from "./inline.ts";
+import type { ParsedDoc } from "./grammar/model.ts";
+import type { SupportedBlockTag } from "./grammar/record.ts";
+import {
+  privateHeaderMarkers,
+  scanSelectorHeaderCandidates,
+  type InlineTagCandidate,
+} from "./inline.ts";
+import type { DocCommentProse } from "./prose/shared.ts";
 
 /** Source-relative half-open UTF-16 range. */
 interface Range {
@@ -27,6 +34,8 @@ interface MetadataContext {
 
 /** Typed occurrence before its record and source-file owner are attached. */
 export interface ParsedCustomBlock {
+  /** This occurrence has an explicit value contract. */
+  kind: "typed";
   /** Authored block-tag spelling without its at sign. */
   tagName: string;
   /** Canonical block-tag name without its at sign. */
@@ -35,6 +44,8 @@ export interface ParsedCustomBlock {
   declaration: CssDocCustomBlockContract;
   /** Raw legacy block content, including metadata and prose. */
   rawText: string;
+  /** Full authored block range relative to the original doc comment. */
+  range: Range;
   /** Authored value token. */
   raw: string;
   /** Value range relative to the original doc comment. */
@@ -49,6 +60,78 @@ export interface ParsedCustomBlock {
   value?: CustomBlockValue;
   /** Problems found in the value or header metadata. */
   issues: CustomBlockIssue[];
+}
+
+/** A declared custom block without a value contract. */
+interface ParsedUntypedCustomBlock {
+  /** This occurrence has no declared value type. */
+  kind: "untyped";
+  /** Authored block-tag spelling without its at sign. */
+  tagName: string;
+  /** Canonical block-tag name without its at sign. */
+  canonicalName: string;
+  /** Content retained for compatibility with the legacy block projection. */
+  rawText: string;
+  /** Full authored block range relative to the original doc comment. */
+  range: Range;
+  /** Whether the occurrence is private. */
+  private: boolean;
+}
+
+/** Source-ordered custom block data before record ownership is attached. */
+export type ParsedCustomBlockOccurrence = ParsedCustomBlock | ParsedUntypedCustomBlock;
+
+/** Retains typed occurrences for the compatibility projection and later model construction. */
+export function collectTypedCustomBlock(
+  doc: ParsedDoc,
+  configuration: CssDocConfiguration,
+  block: DocCommentBlock,
+  tag: SupportedBlockTag,
+  body: DocCommentProse | undefined,
+): boolean {
+  const canonical = configuration.tryResolveTagDefinition(tag.tagName);
+  if (!canonical?.customBlock || tag.definition.syntaxKind !== "block") return false;
+  const occurrence = parseCustomBlock(block, tag.tagName, canonical, configuration);
+  (doc.typedCustomBlocks ??= []).push(occurrence);
+  doc.customBlockOccurrences.push(occurrence);
+  if (occurrence.private && body) body.private = true;
+  return true;
+}
+
+/** Retains an untyped custom block and its source-relative privacy. */
+export function parseUntypedCustomBlock(
+  block: DocCommentBlock,
+  tagName: string,
+  canonical: string,
+  rawText: string,
+  isPrivate: boolean,
+  configuration: CssDocConfiguration,
+): ParsedCustomBlockOccurrence {
+  const newline = block.text.indexOf("\n");
+  const headerEnd = block.header?.dividerStart ?? (newline === -1 ? block.text.length : newline);
+  const privateHeader = privateHeaderMarkers(block.text.slice(0, headerEnd), configuration);
+  return {
+    kind: "untyped",
+    tagName,
+    canonicalName: configuration.tryResolveTagDefinition(tagName)?.canonicalName ?? canonical,
+    rawText,
+    range: { start: block.start, end: block.end },
+    private: isPrivate || privateHeader.length > 0,
+  };
+}
+
+/** Builds the legacy public view from the source-ordered occurrences. */
+export function legacyCustomBlocks(
+  occurrences: readonly ParsedCustomBlockOccurrence[],
+): Map<string, string[]> {
+  const blocks = new Map<string, string[]>();
+  for (const occurrence of occurrences) {
+    if (occurrence.private) continue;
+    const list = blocks.get(occurrence.tagName) ?? [];
+    list.push(occurrence.rawText);
+    blocks.set(occurrence.tagName, list);
+  }
+  return blocks;
 }
 
 /** Finds the range after trimming whitespace without losing its block-relative offsets. */
@@ -238,10 +321,12 @@ export function parseCustomBlock(
   const issues = [...metadata.issues, ...decoded.issues];
   return {
     ...located,
+    kind: "typed",
     tagName: authoredName,
     canonicalName: definition.canonicalName,
     declaration: contract,
     rawText: block.text.slice(authoredName.length + 1).trim(),
+    range: { start: block.start, end: block.end },
     private: metadata.private,
     ...(decoded.value !== undefined && issues.length === 0 ? { value: decoded.value } : {}),
     issues,

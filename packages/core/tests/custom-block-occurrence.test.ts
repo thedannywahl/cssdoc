@@ -253,6 +253,63 @@ test("collects typed occurrences through the grammar without changing legacy raw
   ]);
 });
 
+test("derives legacy blocks from ordered typed and untyped occurrences", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinitions([
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "body",
+        value: { kind: "boolean" },
+        inlineTags: ["private"],
+      },
+    }),
+    new CssDocTagDefinition({ tagName: "boilerplate", syntaxKind: "block" }),
+  ]);
+  const source =
+    "/** @component button - Button.\n" +
+    " * @boilerplate - Public untyped.\n" +
+    " * @priority - true\n" +
+    " * @priority {@private} - false\n" +
+    " * @boilerplate {@private} - Private untyped.\n" +
+    " * @boilerplate hidden {@private}\n" +
+    " * @priority - invalid\n */";
+  const doc = parsePlainDocComment(source, configuration);
+
+  expect(doc.customBlockOccurrences).toMatchObject([
+    { kind: "untyped", tagName: "boilerplate", rawText: "- Public untyped.", private: false },
+    { kind: "typed", tagName: "priority", value: true, private: false },
+    { kind: "typed", tagName: "priority", value: false, private: true },
+    {
+      kind: "untyped",
+      tagName: "boilerplate",
+      rawText: "{@private} - Private untyped.",
+      private: true,
+    },
+    { kind: "untyped", tagName: "boilerplate", rawText: "hidden {@private}", private: true },
+    { kind: "typed", tagName: "priority", issues: [{ reason: "type" }] },
+  ]);
+  expect(doc.customBlocks).toEqual(
+    new Map([
+      ["boilerplate", ["- Public untyped."]],
+      ["priority", ["- true", "- invalid"]],
+    ]),
+  );
+  expect(
+    doc.customBlockOccurrences.map(({ range }) => source.slice(range.start, range.end)),
+  ).toEqual([
+    "@boilerplate - Public untyped.",
+    "@priority - true",
+    "@priority {@private} - false",
+    "@boilerplate {@private} - Private untyped.",
+    "@boilerplate hidden {@private}",
+    "@priority - invalid",
+  ]);
+});
+
 test("keeps typed-block prose private when header metadata is invalid", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(

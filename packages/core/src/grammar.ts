@@ -45,7 +45,11 @@ import {
 
 import { collectDocCommentBlocks, type DocCommentBlock } from "./blocks.ts";
 import { CssDocConfiguration } from "./configuration.ts";
-import { parseCustomBlock } from "./custom-block-occurrence.ts";
+import {
+  legacyCustomBlocks,
+  collectTypedCustomBlock,
+  parseUntypedCustomBlock,
+} from "./custom-block-occurrence.ts";
 import { assertCustomBlockConfiguration } from "./custom-block-permissions.ts";
 import { frameCommentLines } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
@@ -171,6 +175,7 @@ export function parsePlainDocCommentBlocks(
     const body = proseForBlock(doc.prose, block.start, next, proseCursor);
     privateRecord = applySupportedDocBlock(context, block, tag, body) || privateRecord;
   }
+  doc.customBlocks = legacyCustomBlocks(doc.customBlockOccurrences);
   if (ownership.summary) ownership.summary.field = "summary";
   if (ownership.remarks) ownership.remarks.field = "remarks";
   if (privateRecord) doc.visibility = "internal";
@@ -217,22 +222,6 @@ interface DocBlockContext {
   parse?: CssParse;
 }
 
-/** Retains typed occurrences and withholds private ones from the legacy block projection. */
-function collectTypedCustomBlock(
-  context: DocBlockContext,
-  block: DocCommentBlock,
-  tag: SupportedBlockTag,
-  body: DocCommentProse | undefined,
-): boolean {
-  const { configuration, doc } = context;
-  const canonical = configuration.tryResolveTagDefinition(tag.tagName);
-  if (!canonical?.customBlock || tag.definition.syntaxKind !== "block") return false;
-  const occurrence = parseCustomBlock(block, tag.tagName, canonical, configuration);
-  (doc.typedCustomBlocks ??= []).push(occurrence);
-  if (occurrence.private && body) body.private = true;
-  return occurrence.private;
-}
-
 /** Applies a supported tag and reports whether it marks a private record. */
 function applySupportedDocBlock(
   context: DocBlockContext,
@@ -252,7 +241,7 @@ function applySupportedDocBlock(
     return isPrivateRecordBlock(block, configuration);
   }
   if (definition.syntaxKind === "inline") return false;
-  if (collectTypedCustomBlock(context, block, tag, body)) return false;
+  if (collectTypedCustomBlock(doc, configuration, block, tag, body)) return false;
   if (definition.canonicalName === "example") {
     applyExampleBlock(doc, block, tag.tagName, raw, configuration);
     return false;
@@ -312,6 +301,7 @@ function createParsedDoc(
     memberOfInvalid: false,
     memberEntries: [],
     customBlocks: new Map(),
+    customBlockOccurrences: [],
   };
 }
 
@@ -346,7 +336,11 @@ function applyPrivateProseBlock(
     const lineEnd = block.text.search(FIRST_LINE_END);
     if (lineEnd >= 0) safeRest += block.text.slice(lineEnd);
   }
-  applyBlockTag(doc, canonicalName, tagNameWithoutAt, safeRest, parse, configuration);
+  applyBlockTag(doc, canonicalName, tagNameWithoutAt, safeRest, parse, configuration, {
+    block,
+    rawText: tag.rest,
+    private: true,
+  });
 }
 
 /** Routes prose blocks to ownership handling or tag parsing. */
@@ -378,7 +372,11 @@ function applyProseBlock(
     }
     return;
   }
-  applyBlockTag(doc, canonicalName, tagNameWithoutAt, tag.rest, parse, configuration);
+  applyBlockTag(doc, canonicalName, tagNameWithoutAt, tag.rest, parse, configuration, {
+    block,
+    rawText: tag.rest,
+    private: false,
+  });
 }
 
 /** Defines the handler signature for recognized block tags. */
@@ -750,6 +748,7 @@ function applyBlockTag(
   rest: string,
   parse: CssParse | undefined,
   configuration: CssDocConfiguration,
+  occurrence: { block: DocCommentBlock; rawText: string; private: boolean },
 ): void {
   if (canonical === "scope") {
     const { query, description } = splitQuery(` ${rest}`);
@@ -766,9 +765,16 @@ function applyBlockTag(
     return;
   }
   // A supported custom block tag: capture its content, keyed by tag name.
-  const list = doc.customBlocks.get(tagName) ?? [];
-  list.push(rest);
-  doc.customBlocks.set(tagName, list);
+  doc.customBlockOccurrences.push(
+    parseUntypedCustomBlock(
+      occurrence.block,
+      tagName,
+      canonical,
+      occurrence.rawText,
+      occurrence.private,
+      configuration,
+    ),
+  );
 }
 
 export { recordNameOf } from "./grammar/record.ts";

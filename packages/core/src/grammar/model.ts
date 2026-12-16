@@ -1,5 +1,5 @@
 import type { DocCommentBlock } from "../blocks.ts";
-import type { ParsedCustomBlock } from "../custom-block-occurrence.ts";
+import type { ParsedCustomBlock, ParsedCustomBlockOccurrence } from "../custom-block-occurrence.ts";
 import type {
   CssElementDeclaration,
   CssRecordKind,
@@ -259,6 +259,8 @@ export interface ParsedDoc {
   global?: boolean;
   /** Content of registered custom (block) tags, keyed by tag name without its `@`. */
   customBlocks: Map<string, string[]>;
+  /** Declared custom blocks in source order, including private and invalid occurrences. */
+  customBlockOccurrences: ParsedCustomBlockOccurrence[];
   /** Explicitly typed custom blocks and their comment-relative source ranges. */
   typedCustomBlocks?: ParsedCustomBlock[];
 }
