@@ -2,7 +2,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CSSDOC_MODEL_SCHEMA_VERSION, parseCssDocs, type CssDocEntry } from "@cssdoc/core";
+import {
+  CSSDOC_MODEL_SCHEMA_VERSION,
+  CssDocConfiguration,
+  CssDocTagDefinition,
+  parseCssDocs,
+  type CssDocEntry,
+} from "@cssdoc/core";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
@@ -83,6 +89,37 @@ test("normalizes 1.0 custom blocks without inventing types or alias information"
       { state: "untyped", tagName: "boilerplate", rawText: "- Text.", private: false },
     ],
   });
+});
+
+test("rejects provider values that don't match their portable declaration", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["low", "high"] },
+      },
+    }),
+  );
+  const entries = parseCssDocs("/** @component button\n * @priority high\n */ .button {}", {
+    configuration,
+  });
+  const data = entries[0].customBlockData!;
+  const occurrence = data.occurrences[0];
+  if (occurrence.state === "untyped") throw new Error("Expected a typed occurrence.");
+  occurrence.value = "forged";
+  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot(entries)));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual([expect.stringContaining("does not match its declaration")]);
 });
 
 test("reports a missing root property in a 1.0 provider snapshot", () => {

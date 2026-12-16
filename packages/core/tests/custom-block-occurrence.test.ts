@@ -194,6 +194,7 @@ test("resolves chained inline aliases before determining metadata privacy", () =
     { configuration },
   );
 
+  expect(entry.customBlockData?.declarations[0].inlineTags).toEqual(["private"]);
   expect(JSON.stringify(projectPublicEntry(entry))).not.toContain("Secret.");
 });
 

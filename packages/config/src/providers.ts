@@ -17,6 +17,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 
 import {
   CSSDOC_MODEL_SCHEMA_VERSION,
+  assertCustomBlockContracts,
   type CssDocEntry,
   isPortableSourceKey,
   parseCssDocs,
@@ -119,6 +120,7 @@ function loadModel(file: string): CssDocEntry[] {
     throw new TypeError(`Invalid provider model: ${errors.join("; ")}`);
   }
   validateSourceKeys(result.entries);
+  assertCustomBlockContracts(result.entries);
   return normalizeLegacyProviderEntries(result.entries, version);
 }
 

@@ -5,6 +5,7 @@ import type {
   CssDocTagDefinition,
 } from "./configuration.ts";
 import type { CssDocCustomBlockContract } from "./custom-block-contract.ts";
+import { resolveCustomBlockMetadata } from "./custom-block-permissions.ts";
 import { decodeCustomBlockValue, type CustomBlockValue } from "./custom-block-value.ts";
 import type { ParsedDoc } from "./grammar/model.ts";
 import type { SupportedBlockTag } from "./grammar/record.ts";
@@ -106,6 +107,12 @@ export function collectTypedCustomBlock(
   const canonical = configuration.tryResolveTagDefinition(tag.tagName);
   if (!canonical?.customBlock || tag.definition.syntaxKind !== "block") return false;
   const occurrence = parseCustomBlock(block, tag.tagName, canonical, configuration);
+  if (occurrence.declaration.inlineTags !== undefined) {
+    occurrence.declaration = {
+      ...occurrence.declaration,
+      inlineTags: resolveCustomBlockMetadata(canonical, configuration).tags,
+    };
+  }
   (doc.typedCustomBlocks ??= []).push(occurrence);
   doc.customBlockOccurrences.push(occurrence);
   if (occurrence.private && body) body.private = true;
