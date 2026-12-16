@@ -54,6 +54,7 @@
 // Consumers who never parse should use the lite entry to keep PostCSS out of their bundle.
 export * from "./lite.ts";
 export { assertCustomBlockContracts } from "./custom-block-validation.ts";
+export { createCustomBlockProfileSchema } from "./custom-block-profile.ts";
 export { parseDocComment } from "./full-grammar.ts";
 export {
   hasDynamicAtRulePrelude,
