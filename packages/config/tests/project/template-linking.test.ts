@@ -5,7 +5,10 @@ import { join } from "node:path";
 import * as indexApi from "@cssdoc/index";
 import { expect, test, vi } from "vite-plus/test";
 
+import { renderPage } from "../../../../emitters/html/src/index.ts";
 import { renderJson } from "../../../../emitters/json/src/index.ts";
+import { renderLlms } from "../../../../emitters/llms/src/index.ts";
+import { renderEntry } from "../../../../emitters/markdown/src/index.ts";
 import { createOxcEmbeddedOptions } from "../../../embedded-estree/src/oxc.ts";
 import { CssDocConfigFile } from "../../src/CssDocConfigFile.ts";
 import { createProjectLoader } from "../../src/project/load.ts";
@@ -87,6 +90,15 @@ test("propagates local and imported composition properties without leaking priva
     expect(output).toContain("--tone");
     expect(output).not.toContain("--secret");
     expect(output).not.toContain('"name": "secret"');
+
+    for (const rendered of [
+      renderEntry(cardEntry(first), { lookupFor: first.lookupFor }),
+      renderPage(cardEntry(first), { lookupFor: first.lookupFor }),
+      renderLlms(first),
+    ]) {
+      expect(rendered).toContain("--tone");
+      expect(rendered).not.toContain("--secret");
+    }
 
     const changed = load(
       config,
