@@ -45,6 +45,7 @@ import {
 
 import { collectDocCommentBlocks, type DocCommentBlock } from "./blocks.ts";
 import { CssDocConfiguration } from "./configuration.ts";
+import { parseCustomBlock } from "./custom-block-occurrence.ts";
 import { frameCommentLines } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { requiredCapture } from "./grammar/captures.ts";
@@ -232,6 +233,12 @@ function applySupportedDocBlock(
     return isPrivateRecordBlock(block, configuration);
   }
   if (definition.syntaxKind === "inline") return false;
+  const canonical = configuration.tryGetTagDefinition(definition.canonicalName);
+  if (canonical?.customBlock && definition.syntaxKind === "block") {
+    (doc.typedCustomBlocks ??= []).push(
+      parseCustomBlock(block, tag.tagName, canonical, configuration),
+    );
+  }
   if (definition.canonicalName === "example") {
     applyExampleBlock(doc, block, tag.tagName, raw, configuration);
     return false;

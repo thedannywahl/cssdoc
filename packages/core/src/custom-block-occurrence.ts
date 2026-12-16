@@ -1,0 +1,248 @@
+import { blockSourceRange, type DocCommentBlock } from "./blocks.ts";
+import type { CssDocConfiguration, CssDocTagDefinition } from "./configuration.ts";
+import type { CssDocCustomBlockContract } from "./custom-block-contract.ts";
+import { decodeCustomBlockValue, type CustomBlockValue } from "./custom-block-value.ts";
+import { scanSelectorHeaderCandidates, type InlineTagCandidate } from "./inline.ts";
+
+/** Source-relative half-open UTF-16 range. */
+interface Range {
+  start: number;
+  end: number;
+}
+
+/** A typed-block parsing problem and its authored range. */
+interface CustomBlockIssue {
+  reason: "metadata" | "placement" | "missing" | "syntax" | "type" | "enum" | "integer";
+  range: Range;
+}
+
+/** Metadata validation context for one block header. */
+interface MetadataContext {
+  text: string;
+  offset: number;
+  block: DocCommentBlock;
+  definition: CssDocTagDefinition;
+  configuration: CssDocConfiguration;
+}
+
+/** Typed occurrence before its record and source-file owner are attached. */
+export interface ParsedCustomBlock {
+  /** Authored block-tag spelling without its at sign. */
+  tagName: string;
+  /** Canonical block-tag name without its at sign. */
+  canonicalName: string;
+  /** Explicit declaration used for decoding the occurrence. */
+  declaration: CssDocCustomBlockContract;
+  /** Raw legacy block content, including metadata and prose. */
+  rawText: string;
+  /** Authored value token. */
+  raw: string;
+  /** Value range relative to the original doc comment. */
+  valueRange: Range;
+  /** Where the value occurs relative to the prose divider. */
+  placement: "header" | "body";
+  /** Whether the occurrence must be withheld from public projection. */
+  private: boolean;
+  /** Prose following a header-form value or continuing on later lines. */
+  prose?: string;
+  /** Decoded value, absent when invalid or optional and missing. */
+  value?: CustomBlockValue;
+  /** Problems found in the value or header metadata. */
+  issues: CustomBlockIssue[];
+}
+
+/** Finds the range after trimming whitespace without losing its block-relative offsets. */
+function trimmedRange(text: string, start: number, end: number): Range {
+  const slice = text.slice(start, end);
+  const leading = slice.length - slice.trimStart().length;
+  const trimmed = slice.trim();
+  return { start: start + leading, end: start + leading + trimmed.length };
+}
+
+/** Checks a custom header's metadata and conservatively determines occurrence privacy. */
+function readMetadata(
+  context: MetadataContext,
+  candidates: readonly InlineTagCandidate[],
+): { private: boolean; issues: CustomBlockIssue[] } {
+  const issues: CustomBlockIssue[] = [];
+  const seen = new Set<string>();
+  let isPrivate = false;
+  let previous = 0;
+  for (const candidate of candidates) {
+    const { name, valid } = validateMetadataCandidate(context, candidate, previous, seen);
+    if (name) seen.add(name);
+    if (name === "private") isPrivate = true;
+    if (!valid) {
+      isPrivate = true;
+      issues.push({
+        reason: "metadata",
+        range: blockSourceRange(
+          context.block,
+          context.offset + candidate.start,
+          context.offset + candidate.end,
+        ),
+      });
+    }
+    previous = candidate.end;
+  }
+  if (candidates.length > 0 && context.text.slice(previous).trim() !== "") {
+    isPrivate = true;
+    issues.push({
+      reason: "metadata",
+      range: blockSourceRange(
+        context.block,
+        context.offset + previous,
+        context.offset + context.text.length,
+      ),
+    });
+  }
+  return { private: isPrivate, issues };
+}
+
+/** Resolves and validates one authored inline metadata tag. */
+function validateMetadataCandidate(
+  context: MetadataContext,
+  candidate: InlineTagCandidate,
+  previous: number,
+  seen: ReadonlySet<string>,
+): { name?: string; valid: boolean } {
+  const { configuration, text } = context;
+  const tag = configuration.tryGetTagDefinition(candidate.name);
+  const canonical = tag && configuration.tryGetTagDefinition(tag.canonicalName);
+  const name = canonical?.canonicalName;
+  if (!tag || !canonical || !configuration.isTagSupported(tag) || !candidate.closed) {
+    return { name, valid: false };
+  }
+  const { canonicalName } = canonical;
+  return {
+    name: canonicalName,
+    valid:
+      metadataPermitted(context, canonical, seen) &&
+      metadataSeparated(text, candidate, previous) &&
+      validMetadataArgument(text, candidate, canonical),
+  };
+}
+
+/** Applies the block's allowlist and the inline tag's multiplicity. */
+function metadataPermitted(
+  context: MetadataContext,
+  tag: CssDocTagDefinition,
+  seen: ReadonlySet<string>,
+): boolean {
+  const allowed = context.definition.customBlock?.inlineTags?.some(
+    (name) => context.configuration.tryGetTagDefinition(name)?.canonicalName === tag.canonicalName,
+  );
+  return Boolean(allowed) && (!seen.has(tag.canonicalName) || tag.allowMultiple);
+}
+
+/** Requires metadata to be separated from values and neighboring metadata. */
+function metadataSeparated(text: string, candidate: InlineTagCandidate, previous: number): boolean {
+  return (
+    (candidate.start === 0 || text[candidate.start - 1].trim() === "") &&
+    (candidate.end === text.length || text[candidate.end].trim() === "") &&
+    (previous === 0 || text.slice(previous, candidate.start).trim() === "")
+  );
+}
+
+/** Applies the inline tag's own argument grammar to a metadata occurrence. */
+function validMetadataArgument(
+  text: string,
+  candidate: InlineTagCandidate,
+  tag: CssDocTagDefinition,
+): boolean {
+  const rule = tag.canonicalName === "private" ? "none" : tag.metadata?.argument;
+  const argument = text.slice(candidate.nameEnd, candidate.end - 1).trim();
+  return (
+    rule !== undefined &&
+    (rule !== "none" || argument === "") &&
+    (rule !== "required" || argument !== "")
+  );
+}
+
+/** Reads the first line and the optional continuation without normalizing source offsets. */
+function firstLine(text: string): { end: number; continuation?: string } {
+  const newline = text.indexOf("\n");
+  if (newline === -1) return { end: text.length };
+  const end = newline > 0 && text[newline - 1] === "\r" ? newline - 1 : newline;
+  return { end, continuation: text.slice(newline + 1).trim() };
+}
+
+/** Locates the value and optional prose within the framing-free block. */
+function blockValue(
+  block: DocCommentBlock,
+  argumentStart: number,
+  header: string,
+  candidates: readonly InlineTagCandidate[],
+  line: ReturnType<typeof firstLine>,
+): Pick<ParsedCustomBlock, "raw" | "valueRange" | "placement" | "prose"> {
+  const headerValue = trimmedRange(
+    block.text,
+    argumentStart,
+    argumentStart + (candidates[0]?.start ?? header.length),
+  );
+  const placement = headerValue.start < headerValue.end ? "header" : "body";
+  const value =
+    placement === "header"
+      ? headerValue
+      : trimmedRange(block.text, block.header?.proseStart ?? line.end, line.end);
+  const firstProse =
+    placement === "header" && block.header
+      ? block.text.slice(block.header.proseStart, line.end).trim()
+      : "";
+  const prose = [firstProse, line.continuation].filter(Boolean).join("\n");
+  return {
+    raw: block.text.slice(value.start, value.end),
+    valueRange: blockSourceRange(block, value.start, value.end),
+    placement,
+    ...(prose ? { prose } : {}),
+  };
+}
+
+/** Validates the value's location and explicit descriptor. */
+function validateBlockValue(
+  input: ReturnType<typeof blockValue>,
+  contract: CssDocCustomBlockContract,
+): { value?: CustomBlockValue; issues: CustomBlockIssue[] } {
+  const issues: CustomBlockIssue[] = [];
+  const { raw, placement, valueRange } = input;
+  if (raw && contract.placement !== "either" && contract.placement !== placement) {
+    issues.push({ reason: "placement", range: valueRange });
+  }
+  const decoded = raw ? decodeCustomBlockValue(raw, contract.value) : undefined;
+  if (decoded && !decoded.ok) issues.push({ reason: decoded.reason, range: valueRange });
+  if (!decoded && !contract.optional) issues.push({ reason: "missing", range: valueRange });
+  return { ...(decoded?.ok ? { value: decoded.value } : {}), issues };
+}
+
+/** Parses a typed block's value and metadata while preserving authored ranges. */
+export function parseCustomBlock(
+  block: DocCommentBlock,
+  authoredName: string,
+  definition: CssDocTagDefinition,
+  configuration: CssDocConfiguration,
+): ParsedCustomBlock {
+  const contract = definition.customBlock;
+  if (!contract) throw new Error("Cannot parse a typed block without a declaration.");
+  const line = firstLine(block.text);
+  const argumentStart = authoredName.length + 1;
+  const headerEnd = block.header?.dividerStart ?? line.end;
+  const header = block.text.slice(argumentStart, headerEnd);
+  const candidates = scanSelectorHeaderCandidates(header, configuration);
+  const metadata = readMetadata(
+    { text: header, offset: argumentStart, block, definition, configuration },
+    candidates,
+  );
+  const located = blockValue(block, argumentStart, header, candidates, line);
+  const decoded = validateBlockValue(located, contract);
+  const issues = [...metadata.issues, ...decoded.issues];
+  return {
+    ...located,
+    tagName: authoredName,
+    canonicalName: definition.canonicalName,
+    declaration: contract,
+    rawText: block.text.slice(authoredName.length + 1).trim(),
+    private: metadata.private,
+    ...(decoded.value !== undefined && issues.length === 0 ? { value: decoded.value } : {}),
+    issues,
+  };
+}

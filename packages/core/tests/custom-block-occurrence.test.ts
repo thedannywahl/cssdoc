@@ -1,0 +1,118 @@
+import { expect, test } from "vite-plus/test";
+
+import { collectDocCommentBlocks } from "../src/blocks.ts";
+import { CssDocConfiguration, CssDocTagDefinition } from "../src/configuration.ts";
+import { parseCustomBlock } from "../src/custom-block-occurrence.ts";
+import { parsePlainDocComment } from "../src/grammar.ts";
+
+function parse(source: string, placement: "header" | "body" | "either" = "either") {
+  const configuration = new CssDocConfiguration();
+  const definition = new CssDocTagDefinition({
+    tagName: "priority",
+    syntaxKind: "block",
+    customBlock: {
+      identity: "example/priority",
+      revision: 1,
+      placement,
+      value: { kind: "enum", values: ["low", "high", "high - urgent"] },
+      inlineTags: ["private"],
+    },
+  });
+  configuration.addTagDefinition(definition);
+  const block = collectDocCommentBlocks(source, configuration)[0];
+  return parseCustomBlock(block, "priority", definition, configuration);
+}
+
+test("decodes header and body values with source ranges and separate prose", () => {
+  const body = "/** @priority - high */";
+  const bodyResult = parse(body);
+
+  expect(bodyResult.value).toBe("high");
+  expect(bodyResult.placement).toBe("body");
+  expect(body.slice(bodyResult.valueRange.start, bodyResult.valueRange.end)).toBe("high");
+  expect(bodyResult.issues).toEqual([]);
+
+  const header = '/** @priority "high - urgent" - Primary action.\n * Continuation.\n */';
+  const headerResult = parse(header);
+
+  expect(headerResult.value).toBe("high - urgent");
+  expect(headerResult.prose).toBe("Primary action.\nContinuation.");
+  expect(header.slice(headerResult.valueRange.start, headerResult.valueRange.end)).toBe(
+    '"high - urgent"',
+  );
+  expect(headerResult.issues).toEqual([]);
+});
+
+test("rejects misplaced and invalid values at their source range", () => {
+  const source = "/** @priority - urgent */";
+  const result = parse(source, "header");
+
+  expect(result.value).toBeUndefined();
+  expect(result.issues.map((issue) => issue.reason)).toEqual(["placement", "enum"]);
+  expect(source.slice(result.valueRange.start, result.valueRange.end)).toBe("urgent");
+  expect(parse("/** @priority */").issues[0].reason).toBe("missing");
+  expect(parse("/** @priority\thigh */").value).toBe("high");
+});
+
+test("marks private metadata per occurrence and fails closed on malformed metadata", () => {
+  expect(parse("/** @priority {@private} - low */")).toMatchObject({
+    value: "low",
+    private: true,
+    issues: [],
+  });
+
+  for (const source of [
+    "/** @priority {@private bad} - low */",
+    "/** @priority {@unknown} - low */",
+    "/** @priority {@private} extra - low */",
+  ]) {
+    const result = parse(source);
+
+    expect(result.private).toBe(true);
+    expect(result.issues.map((issue) => issue.reason)).toContain("metadata");
+    expect(result.value).toBeUndefined();
+  }
+});
+
+test("collects typed occurrences through the grammar without changing legacy raw blocks", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinitions([
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "either",
+        value: { kind: "enum", values: ["low", "high"] },
+      },
+    }),
+    new CssDocTagDefinition({
+      tagName: "rank",
+      syntaxKind: "block",
+      aliasFor: "priority",
+    }),
+  ]);
+  const doc = parsePlainDocComment(
+    "/** @component button - Button.\n * @rank high - Main.\n * @priority - urgent\n */",
+    configuration,
+  );
+
+  expect(doc.customBlocks.get("rank")).toEqual(["high - Main."]);
+  expect(doc.typedCustomBlocks).toMatchObject([
+    {
+      tagName: "rank",
+      canonicalName: "priority",
+      rawText: "high - Main.",
+      value: "high",
+      prose: "Main.",
+      issues: [],
+    },
+    {
+      tagName: "priority",
+      canonicalName: "priority",
+      rawText: "- urgent",
+      issues: [{ reason: "enum" }],
+    },
+  ]);
+});
