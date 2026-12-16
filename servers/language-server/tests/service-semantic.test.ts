@@ -245,6 +245,7 @@ test("semantic tokens follow configured block ownership in embedded CSS and inco
     "<style>😀 /**",
     " * @custom - Text",
     " * @deprecated - Disabled",
+    " * @mystery - Unknown",
     " * @example -",
     " * ```css",
     " * @component hidden",
