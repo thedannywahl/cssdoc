@@ -93,6 +93,7 @@ test("does not publish private metadata from legacy custom blocks", () => {
       '"{@private}" - Quoted.',
       "- Prose with {@private}.",
     ],
+    secret: ["{@private} - Hidden."],
   };
 
   const [projected] = projectPublicSnapshot([entry]);
@@ -101,6 +102,11 @@ test("does not publish private metadata from legacy custom blocks", () => {
     '"{@private}" - Quoted.',
     "- Prose with {@private}.",
   ]);
+  expect(projected.customBlocks).not.toHaveProperty("secret");
+
+  entry.customBlocks = { secret: ["{@private} - Hidden."] };
+
+  expect(projectPublicSnapshot([entry])[0].customBlocks).toBeUndefined();
 });
 
 test("projects custom block prose and drops typed values containing private links", () => {

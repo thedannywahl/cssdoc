@@ -322,9 +322,8 @@ function projectLegacyCustomBlocks(
   options: PublicModelOptions,
 ): NonNullable<CssDocEntry["customBlocks"]> {
   return Object.fromEntries(
-    Object.entries(blocks).map(([tag, items]) => [
-      tag,
-      items.flatMap((text, i) => {
+    Object.entries(blocks).flatMap(([tag, items]) => {
+      const visible = items.flatMap((text, i) => {
         if (
           hasPrivateOrAmbiguousCustomBlockHeader(
             { rawText: text, private: false },
@@ -335,8 +334,9 @@ function projectLegacyCustomBlocks(
         }
         assertKnownCustomBlockInlineTags(text, options.configuration);
         return [project(text, `customBlocks.${tag}[${i}]`)!];
-      }),
-    ]),
+      });
+      return visible.length > 0 ? [[tag, visible]] : [];
+    }),
   );
 }
 
@@ -348,9 +348,9 @@ function projectCustomBlocks(
   options: PublicModelOptions,
 ): Pick<CssDocEntry, "customBlocks" | "customBlockData"> {
   if (!entry.customBlockData || !original.customBlockData) {
-    return entry.customBlocks
-      ? { customBlocks: projectLegacyCustomBlocks(entry.customBlocks, project, options) }
-      : {};
+    if (!entry.customBlocks) return {};
+    const customBlocks = projectLegacyCustomBlocks(entry.customBlocks, project, options);
+    return { customBlocks: Object.keys(customBlocks).length > 0 ? customBlocks : undefined };
   }
   const occurrences = original.customBlockData.occurrences.flatMap((occurrence, i) => {
     if (hasPrivateOrAmbiguousCustomBlockHeader(occurrence, options.configuration)) return [];
