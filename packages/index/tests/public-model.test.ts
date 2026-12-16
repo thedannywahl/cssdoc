@@ -149,6 +149,46 @@ test("preserves unknown inline prose with a supplied vocabulary and ignores code
   expect(projected.customBlocks?.note).toEqual(["- Text {@unknown value} and `{@link secret}`."]);
 });
 
+test("checks typed value and prose independently of the stored raw text", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "refalias", syntaxKind: "inline", aliasFor: "link" }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "string" },
+      },
+    }),
+  );
+  const [entry] = parseCssDocs(
+    '/** @component button\n * @priority "{@refalias secret | label}" - Text.\n */ .button {}',
+    { configuration },
+  );
+  const occurrence = entry.customBlockData!.occurrences[0];
+  if (occurrence.state === "untyped") throw new Error("Expected a typed occurrence.");
+  occurrence.rawText = "safe";
+
+  expect(() => projectPublicSnapshot([entry])).toThrow("supply its active configuration");
+  expect(projectPublicSnapshot([entry], { configuration })[0].customBlockData).toBeUndefined();
+
+  occurrence.rawValue = "safe";
+  occurrence.value = "safe";
+  occurrence.prose = "{@refalias secret | label}";
+
+  expect(() => projectPublicSnapshot([entry])).toThrow("supply its active configuration");
+
+  const [projected] = projectPublicSnapshot([entry], { configuration });
+
+  expect(projected.customBlockData?.occurrences[0]).toMatchObject({ prose: "label" });
+  expect(JSON.stringify(projected)).not.toContain("secret");
+});
+
 test("projects composed properties only when every origin is uniquely public", () => {
   const [owner, visible, hidden] = parseCssDocs(
     `/** @component card */ .card {}

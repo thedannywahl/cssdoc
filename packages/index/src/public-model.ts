@@ -338,6 +338,12 @@ function projectCustomBlocks(
     if (occurrence.private) return [];
     const path = `customBlockData.occurrences[${i}]`;
     assertKnownCustomBlockInlineTags(occurrence.rawText, options.configuration);
+    if (occurrence.state !== "untyped") {
+      assertKnownCustomBlockInlineTags(occurrence.rawValue, options.configuration);
+      if (occurrence.prose !== undefined) {
+        assertKnownCustomBlockInlineTags(occurrence.prose, options.configuration);
+      }
+    }
     if (
       occurrence.state !== "untyped" &&
       project(occurrence.rawValue, `${path}.rawValue`, "markdown") !== occurrence.rawValue
