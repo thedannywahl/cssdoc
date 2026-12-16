@@ -222,7 +222,7 @@ function collectTypedCustomBlock(
   body: DocCommentProse | undefined,
 ): boolean {
   const { configuration, doc } = context;
-  const canonical = configuration.tryGetTagDefinition(tag.definition.canonicalName);
+  const canonical = configuration.tryResolveTagDefinition(tag.tagName);
   if (!canonical?.customBlock || tag.definition.syntaxKind !== "block") return false;
   const occurrence = parseCustomBlock(block, tag.tagName, canonical, configuration);
   (doc.typedCustomBlocks ??= []).push(occurrence);

@@ -94,7 +94,7 @@ test("resolves permitted custom metadata aliases and validates their parent", ()
         revision: 1,
         placement: "header",
         value: { kind: "string" },
-        inlineTags: ["scope-alias"],
+        inlineTags: ["scope-alias-2"],
       },
     },
     {
@@ -103,6 +103,7 @@ test("resolves permitted custom metadata aliases and validates their parent", ()
       metadata: { parents: ["priority"], argument: "required" },
     },
     { tagName: "scope-alias", syntaxKind: "inline", aliasFor: "scope" },
+    { tagName: "scope-alias-2", syntaxKind: "inline", aliasFor: "scope-alias" },
   ];
   try {
     writeFileSync(configPath, JSON.stringify({ configVersion: 1, tagDefinitions: definitions }));
@@ -113,11 +114,19 @@ test("resolves permitted custom metadata aliases and validates their parent", ()
       config.toConfiguration().tryGetTagDefinition("priority")?.customBlock?.inlineTags,
     ).toEqual(["scope"]);
 
-    definitions[0].customBlock!.inlineTags = ["scope", "scope-alias"];
+    definitions[0].customBlock!.inlineTags = ["scope", "scope-alias-2"];
     writeFileSync(configPath, JSON.stringify({ configVersion: 1, tagDefinitions: definitions }));
 
     expect(CssDocConfigFile.loadFile(configPath).getErrorSummary()).toContain(
       "Duplicate inline metadata",
+    );
+
+    definitions[0].customBlock!.inlineTags = ["scope-alias-2"];
+    definitions[2].aliasFor = "scope-alias-2";
+    writeFileSync(configPath, JSON.stringify({ configVersion: 1, tagDefinitions: definitions }));
+
+    expect(CssDocConfigFile.loadFile(configPath).getErrorSummary()).toContain(
+      "Unknown inline metadata",
     );
   } finally {
     rmSync(root, { recursive: true, force: true });

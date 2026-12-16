@@ -582,6 +582,26 @@ export class CssDocConfiguration {
   }
 
   /**
+   * Resolve a registered tag through its aliases.
+   *
+   * @param tagName - The authored name, with or without a leading `@`.
+   * @returns The canonical definition, or `undefined` for an unresolved or cyclic alias.
+   */
+  tryResolveTagDefinition(tagName: string): CssDocTagDefinition | undefined {
+    let definition = this.tryGetTagDefinition(tagName);
+    if (!definition) return undefined;
+    const seen = new Set<string>();
+    while (definition.aliasFor !== undefined) {
+      if (seen.has(definition.tagNameWithoutAt)) return undefined;
+      seen.add(definition.tagNameWithoutAt);
+      const target = this.tryGetTagDefinition(definition.aliasFor);
+      if (!target) return undefined;
+      definition = target;
+    }
+    return definition;
+  }
+
+  /**
    * Test whether this exact definition is enabled.
    *
    * @param definition - The registered definition to check.

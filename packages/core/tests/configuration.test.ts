@@ -54,6 +54,23 @@ test("tag support reset restores registration and vocabulary defaults", () => {
   expect(configuration.isTagSupported(part)).toBe(true);
 });
 
+test("resolves chained aliases and reports unresolved or cyclic chains", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinitions([
+    new CssDocTagDefinition({ tagName: "priority", syntaxKind: "block" }),
+    new CssDocTagDefinition({ tagName: "rank", syntaxKind: "block", aliasFor: "priority" }),
+    new CssDocTagDefinition({ tagName: "score", syntaxKind: "block", aliasFor: "rank" }),
+    new CssDocTagDefinition({ tagName: "missing", syntaxKind: "block", aliasFor: "absent" }),
+    new CssDocTagDefinition({ tagName: "cycle-a", syntaxKind: "block", aliasFor: "cycle-b" }),
+    new CssDocTagDefinition({ tagName: "cycle-b", syntaxKind: "block", aliasFor: "cycle-a" }),
+  ]);
+
+  expect(configuration.tryResolveTagDefinition("@score")?.tagName).toBe("@priority");
+  expect(configuration.tryResolveTagDefinition("missing")).toBeUndefined();
+  expect(configuration.tryResolveTagDefinition("cycle-a")).toBeUndefined();
+  expect(configuration.tryResolveTagDefinition("absent")).toBeUndefined();
+});
+
 test("keeps explicitly declared untyped block occurrences as raw text", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(

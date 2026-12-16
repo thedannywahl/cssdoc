@@ -161,6 +161,41 @@ test("marks private metadata per occurrence and fails closed on malformed metada
   }
 });
 
+test("resolves chained inline aliases before determining metadata privacy", () => {
+  const configuration = new CssDocConfiguration();
+  const definition = new CssDocTagDefinition({
+    tagName: "priority",
+    syntaxKind: "block",
+    customBlock: {
+      identity: "example/priority",
+      revision: 1,
+      placement: "body",
+      value: { kind: "string" },
+      inlineTags: ["hidden"],
+    },
+  });
+  configuration.addTagDefinitions([
+    definition,
+    new CssDocTagDefinition({ tagName: "hidden", syntaxKind: "inline", aliasFor: "concealed" }),
+    new CssDocTagDefinition({ tagName: "concealed", syntaxKind: "inline", aliasFor: "private" }),
+  ]);
+  const source = "/** @priority {@hidden} - Secret. */";
+  const block = collectDocCommentBlocks(source, configuration)[0];
+
+  expect(parseCustomBlock(block, "priority", definition, configuration)).toMatchObject({
+    private: true,
+    value: "Secret.",
+    issues: [],
+  });
+
+  const [entry] = parseCssDocs(
+    "/** @component button - Button.\n * @priority {@hidden} - Secret.\n */ .button {}",
+    { configuration },
+  );
+
+  expect(JSON.stringify(projectPublicEntry(entry))).not.toContain("Secret.");
+});
+
 test("collects typed occurrences through the grammar without changing legacy raw blocks", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinitions([
@@ -179,9 +214,15 @@ test("collects typed occurrences through the grammar without changing legacy raw
       syntaxKind: "block",
       aliasFor: "priority",
     }),
+    new CssDocTagDefinition({
+      tagName: "importance",
+      syntaxKind: "block",
+      aliasFor: "rank",
+    }),
   ]);
   const doc = parsePlainDocComment(
-    "/** @component button - Button.\n * @rank high - Main.\n * @priority - urgent\n */",
+    "/** @component button - Button.\n * @rank high - Main.\n" +
+      " * @importance low - Secondary.\n * @priority - urgent\n */",
     configuration,
   );
 
@@ -193,6 +234,14 @@ test("collects typed occurrences through the grammar without changing legacy raw
       rawText: "high - Main.",
       value: "high",
       prose: "Main.",
+      issues: [],
+    },
+    {
+      tagName: "importance",
+      canonicalName: "priority",
+      rawText: "low - Secondary.",
+      value: "low",
+      prose: "Secondary.",
       issues: [],
     },
     {

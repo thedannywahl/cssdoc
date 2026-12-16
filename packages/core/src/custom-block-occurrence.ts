@@ -108,7 +108,7 @@ function validateMetadataCandidate(
 ): { name?: string; valid: boolean } {
   const { configuration, text } = context;
   const tag = configuration.tryGetTagDefinition(candidate.name);
-  const canonical = tag && configuration.tryGetTagDefinition(tag.canonicalName);
+  const canonical = tag && configuration.tryResolveTagDefinition(candidate.name);
   const name = canonical?.canonicalName;
   if (!tag || !canonical || !configuration.isTagSupported(tag) || !candidate.closed) {
     return { name, valid: false };
@@ -130,7 +130,8 @@ function metadataPermitted(
   seen: ReadonlySet<string>,
 ): boolean {
   const allowed = context.definition.customBlock?.inlineTags?.some(
-    (name) => context.configuration.tryGetTagDefinition(name)?.canonicalName === tag.canonicalName,
+    (name) =>
+      context.configuration.tryResolveTagDefinition(name)?.canonicalName === tag.canonicalName,
   );
   return Boolean(allowed) && (!seen.has(tag.canonicalName) || tag.allowMultiple);
 }

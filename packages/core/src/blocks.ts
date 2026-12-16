@@ -215,9 +215,7 @@ function startBlock(
     blockText,
     tagName.length + 1,
     CSS_SUBJECT_TAGS.has(tagName) ||
-      configuration.tryGetTagDefinition(
-        configuration.tryGetTagDefinition(tagName)?.canonicalName ?? tagName,
-      )?.customBlock !== undefined,
+      configuration.tryResolveTagDefinition(tagName)?.customBlock !== undefined,
   );
   state.blocks.push({
     text: blockText,

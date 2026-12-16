@@ -47,7 +47,7 @@ function validatedMetadata(
   const seen = new Set<string>();
   let valid = true;
   for (const authoredParent of definition.metadata.parents) {
-    const parent = configuration.tryGetTagDefinition(authoredParent);
+    const parent = configuration.tryResolveTagDefinition(authoredParent);
     if (!parent) {
       messages.push(
         `Unknown metadata parent ${JSON.stringify(authoredParent)} for ${JSON.stringify(definition.tagName)}.`,
@@ -67,7 +67,8 @@ function validatedMetadata(
     if (
       !CSSDOC_HEADER_METADATA_PARENTS.has(canonical) &&
       !parent.customBlock?.inlineTags?.some(
-        (tag) => configuration.tryGetTagDefinition(tag)?.canonicalName === definition.canonicalName,
+        (tag) =>
+          configuration.tryResolveTagDefinition(tag)?.canonicalName === definition.canonicalName,
       )
     ) {
       messages.push(
@@ -130,8 +131,9 @@ function validatedInlineTag(
   tags: readonly string[],
   messages: string[],
 ): string | undefined {
-  const tag = configuration.tryGetTagDefinition(authored);
-  if (!tag || tag.syntaxKind !== "inline") {
+  const definition = configuration.tryGetTagDefinition(authored);
+  const tag = configuration.tryResolveTagDefinition(authored);
+  if (!definition || definition.syntaxKind !== "inline" || !tag || tag.syntaxKind !== "inline") {
     messages.push(
       `Unknown inline metadata ${JSON.stringify(authored)} for ${JSON.stringify(block.tagName)}.`,
     );
@@ -158,14 +160,14 @@ function supportsCustomBlockMetadata(
   block: CssDocTagDefinition,
   configuration: CssDocConfiguration,
 ): boolean {
-  const canonical = configuration.tryGetTagDefinition(tag.canonicalName);
+  const canonical = configuration.tryResolveTagDefinition(tag.canonicalName);
   return (
     canonical?.syntaxKind === "inline" &&
     (canonical.canonicalName === "private" ||
       Boolean(
         canonical.metadata?.parents.some(
           (parent) =>
-            configuration.tryGetTagDefinition(parent)?.canonicalName === block.canonicalName,
+            configuration.tryResolveTagDefinition(parent)?.canonicalName === block.canonicalName,
         ),
       ))
   );
