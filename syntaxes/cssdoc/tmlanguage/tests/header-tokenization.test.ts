@@ -67,7 +67,30 @@ const QUERY_HEADER_CASES = [
     divider: "",
   },
   { source: "/** @scope (.card) to (.panel) */", argument: "(.card) to (.panel)", divider: "" },
-  { source: "/** @scope - Scope only. */", argument: "", divider: "" },
+  { source: "/** @scope - Scope only. */", argument: "", divider: "-" },
+] as const;
+
+const EMPTY_SUBJECT_HEADER_CASES = [
+  { source: "/** @remarks - Notes only. */", subjectScope: "variable.parameter.cssdoc" },
+  { source: "/** @deprecated - Removed. */", subjectScope: "variable.parameter.cssdoc" },
+  { source: "/** @example - Example content. */", subjectScope: "variable.parameter.cssdoc" },
+  { source: "/** @scope - Scope only. */", subjectScope: "variable.parameter.cssdoc" },
+  {
+    source: "/** @token - Consumed tokens. */",
+    subjectScope: "support.type.custom-property.cssdoc",
+  },
+  {
+    source: "/** @slot - Slot description. */",
+    subjectScope: "entity.other.attribute-name.part.cssdoc",
+  },
+  {
+    source: "/** @remarks {@private} - Private notes. */",
+    subjectScope: "variable.parameter.cssdoc",
+  },
+  {
+    source: "/** @example {@private} - Private example. */",
+    subjectScope: "variable.parameter.cssdoc",
+  },
 ] as const;
 
 const MULTI_VALUE_HEADER_CASES = [
@@ -181,6 +204,23 @@ test("tokenizes complete query-prelude header values", async () => {
       expect(textInScope(partsFor(highlighter, source), "storage.type.class.cssdoc")).toContain(
         "@component",
       );
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("tokenizes valid description-only headers without inventing subjects", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    for (const { source, subjectScope } of EMPTY_SUBJECT_HEADER_CASES) {
+      const parts = partsFor(highlighter, source);
+
+      expect({
+        source,
+        subject: textInScope(parts, subjectScope),
+        divider: textInScope(parts, "punctuation.separator.cssdoc"),
+      }).toEqual({ source, subject: "", divider: "-" });
     }
   } finally {
     highlighter.dispose();

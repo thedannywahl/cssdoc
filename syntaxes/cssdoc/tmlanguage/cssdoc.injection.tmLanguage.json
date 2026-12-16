@@ -261,7 +261,7 @@
       }
     },
     "header-record": {
-      "begin": "(@(?:component|name|utility|declaration))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(@(?:component|name|utility|declaration))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -291,7 +291,7 @@
       ]
     },
     "header-selector": {
-      "begin": "(@(?:part|wrapper|selector|pseudo|csspart|slot))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(@(?:part|wrapper|selector|pseudo|csspart|slot))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -321,7 +321,7 @@
       ]
     },
     "header-modifier": {
-      "begin": "(@(?:modifier))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(@(?:modifier))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -351,7 +351,7 @@
       ]
     },
     "header-query": {
-      "begin": "(@(?:scope|container|supports|media))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(@(?:scope|container|supports|media))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -370,7 +370,7 @@
       ]
     },
     "header-memberOf": {
-      "begin": "(@(?:memberOf))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(@(?:memberOf))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -400,7 +400,7 @@
       ]
     },
     "header-property": {
-      "begin": "(@(?:property))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(@(?:property))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -430,7 +430,7 @@
       ]
     },
     "header-state": {
-      "begin": "(@(?:cssstate))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(@(?:cssstate))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -460,7 +460,7 @@
       ]
     },
     "header-token": {
-      "begin": "(@(?:token))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(@(?:token))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -487,7 +487,7 @@
       ]
     },
     "header-member": {
-      "begin": "(@(?:member))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(@(?:member))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -551,7 +551,7 @@
       ]
     },
     "header-argument": {
-      "begin": "(@(?:affects|deprecated|element|example|function|group|keyframes|layer|related|since|stage))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(@(?:affects|deprecated|element|example|function|group|keyframes|layer|related|since|stage))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -603,7 +603,7 @@
       ]
     },
     "header-argument-required-divider": {
-      "begin": "(@(?:annotation|remarks))\\b[ \\t]+(?=[^ \\t\\r\\n](?:[^\\r\\n]*?)[ \\t]+[-—](?=[ \\t]|$))",
+      "begin": "(@(?:annotation|remarks|deprecated|example|scope|token|slot))\\b(?=[ \\t]+(?=(?:[^\\r\\n]*?[ \\t]+)?[-—](?=[ \\t]|\\*/|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -1054,7 +1054,7 @@
       "name": "support.type.custom-property.cssdoc"
     },
     "doc-header-record": {
-      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:component|name|utility|declaration))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:component|name|utility|declaration))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -1084,7 +1084,7 @@
       ]
     },
     "doc-header-selector": {
-      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:part|wrapper|selector|pseudo|csspart|slot))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:part|wrapper|selector|pseudo|csspart|slot))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -1114,7 +1114,7 @@
       ]
     },
     "doc-header-modifier": {
-      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:modifier))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:modifier))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -1144,7 +1144,7 @@
       ]
     },
     "doc-header-query": {
-      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:scope|container|supports|media))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:scope|container|supports|media))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -1163,7 +1163,7 @@
       ]
     },
     "doc-header-memberOf": {
-      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:memberOf))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:memberOf))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -1193,7 +1193,7 @@
       ]
     },
     "doc-header-property": {
-      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:property))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:property))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -1223,7 +1223,7 @@
       ]
     },
     "doc-header-state": {
-      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:cssstate))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:cssstate))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -1253,7 +1253,7 @@
       ]
     },
     "doc-header-token": {
-      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:token))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:token))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -1280,7 +1280,7 @@
       ]
     },
     "doc-header-member": {
-      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:member))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:member))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -1310,7 +1310,7 @@
       ]
     },
     "doc-header-argument": {
-      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:affects|deprecated|element|example|function|group|keyframes|layer|related|since|stage))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:affects|deprecated|element|example|function|group|keyframes|layer|related|since|stage))\\b(?=[ \\t]+(?![-—](?=[ \\t]|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"
@@ -1362,7 +1362,7 @@
       ]
     },
     "doc-header-argument-required-divider": {
-      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:annotation|remarks))\\b[ \\t]+(?=[^ \\t\\r\\n](?:[^\\r\\n]*?)[ \\t]+[-—](?=[ \\t]|$))",
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:annotation|remarks|deprecated|example|scope|token|slot))\\b(?=[ \\t]+(?=(?:[^\\r\\n]*?[ \\t]+)?[-—](?=[ \\t]|\\*/|$)))",
       "beginCaptures": {
         "1": {
           "name": "storage.type.class.cssdoc"

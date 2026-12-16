@@ -264,7 +264,6 @@ const SIMPLE_HEADER_CASES: ReadonlyArray<{
 const INVALID_HEADER_ARGUMENTS = [
   "/** @remarks a11y */",
   "/** @annotation note */",
-  "/** @example - Example without labels. */",
   "/** @stage */",
   "/** @extends - Description isn't a reference. */",
 ] as const;

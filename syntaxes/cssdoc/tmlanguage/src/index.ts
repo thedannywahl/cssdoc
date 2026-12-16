@@ -126,25 +126,25 @@ const DOC_COMMENT_TAG_RULE_NAMES = [
 /** Joins tag names into a regex alternation source. */
 const alt = (names: readonly string[]): string => names.join("|");
 /** Built-in tags whose nonempty header values may be followed by a prose divider. */
-const HEADER_ARGUMENT_TAGS = new Set([
-  "affects",
-  "deprecated",
-  "element",
-  "example",
-  "function",
-  "group",
-  "keyframes",
-  "layer",
-  "related",
-  "since",
-  "stage",
-]);
+const HEADER_ARGUMENT_TAGS = new Set(
+  "affects deprecated element example function group keyframes layer related since stage".split(
+    " ",
+  ),
+);
 /** Built-in tags whose simple selector/name value fits the TextMate selector-token grammar. */
 const HEADER_SELECTOR_TAGS = ["part", "wrapper", "selector", "pseudo", "csspart", "slot"];
 /** Built-in tags whose header values are selectors or CSS condition preludes. */
 const HEADER_QUERY_TAGS = ["scope", "container", "supports", "media"];
-/** Built-in tags whose nonempty header values require a prose divider. */
-const REQUIRED_DIVIDER_HEADER_TAGS = ["annotation", "remarks"] as const;
+/** Built-in tags with prose-divider or description-only header forms. */
+const REQUIRED_DIVIDER_HEADER_TAGS = [
+  "annotation",
+  "remarks",
+  "deprecated",
+  "example",
+  "scope",
+  "token",
+  "slot",
+] as const;
 
 /**
  * Create a tag alternation pattern for TextMate grammar.
@@ -467,9 +467,9 @@ function headerArgumentRule(tags: readonly string[]): TmRule {
   return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`);
 }
 
-/** Builds a header context only when a required prose divider follows a nonempty value. */
+/** Builds contexts for headers that require a divider or allow a description-only form. */
 function headerArgumentRequiredDividerRule(tags: readonly string[]): TmRule {
-  return headerArgumentContext(tags, String.raw`(?=[^ \t\r\n](?:[^\r\n]*?)[ \t]+[-—](?=[ \t]|$))`);
+  return headerArgumentContext(tags, String.raw`(?=(?:[^\r\n]*?[ \t]+)?[-—](?=[ \t]|\*/|$))`);
 }
 
 /** Builds a shared metadata-aware header context with a caller-specific subject condition. */
@@ -479,7 +479,7 @@ function headerArgumentContext(
   patterns: TmRule[] = headerArgumentPatterns(),
 ): TmRule {
   return {
-    begin: `(${AT.source}(?:${alt(tags)}))${WORD_BOUNDARY.source}${SPACE_TAB.source}+${subjectCondition}`,
+    begin: `(${AT.source}(?:${alt(tags)}))${WORD_BOUNDARY.source}(?=${SPACE_TAB.source}+${subjectCondition})`,
     beginCaptures: { "1": { name: TAG_SCOPE } },
     end: String.raw`[ \t]+([-—])(?=[ \t]|\*/|$)|(?=\*/)|(?=\r?$)`,
     endCaptures: { "1": { name: "punctuation.separator.cssdoc" } },
