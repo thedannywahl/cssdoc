@@ -25,8 +25,9 @@ Line-by-line TextMate tokenization can still be ambiguous when a top-level CSS-n
 brace occurs on a later line; parsing remains the authority for syntax and semantic results.
 Header metadata values use the `variable.parameter.cssdoc` scope, while prose link payloads use
 `markup.underline.link.cssdoc`. TextMate remains a lexical fallback and doesn't validate all
-parent-specific metadata placements, scope prose dividers consistently, or recover every complex
-header argument boundary.
+parent-specific metadata placements, or recover every complex header argument boundary. For selected
+simple single-line built-in headers it scopes the argument as `variable.parameter.cssdoc` and `-`/`—`
+as `punctuation.separator.cssdoc`; complex selector and query arguments remain a fallback limitation.
 
 ## Tag boundaries and customization
 

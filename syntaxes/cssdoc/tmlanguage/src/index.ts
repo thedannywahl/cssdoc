@@ -94,6 +94,9 @@ const TAG_SCOPE = "storage.type.class.cssdoc";
 const DOC_COMMENT_TAG_PREFIX = String.raw`(?:\G[ \t]*|^[ \t]*(?:\*[ \t]?)?)`;
 /** Rules that recognize block-tag names and header subjects inside doc comments. */
 const DOC_COMMENT_TAG_RULE_NAMES = [
+  "header-argument",
+  "header-argument-line",
+  "header-argument-required-divider",
   "record-tag",
   "modifier-tag",
   "part-tag",
@@ -107,6 +110,21 @@ const DOC_COMMENT_TAG_RULE_NAMES = [
 ] as const;
 /** Joins tag names into a regex alternation source. */
 const alt = (names: readonly string[]): string => names.join("|");
+/** Built-in tags with simple single-line header values and a prose divider. */
+const HEADER_ARGUMENT_TAGS = new Set([
+  "deprecated",
+  "element",
+  "example",
+  "function",
+  "group",
+  "keyframes",
+  "layer",
+  "related",
+  "since",
+  "stage",
+]);
+/** Built-in tags whose nonempty header values require a prose divider. */
+const REQUIRED_DIVIDER_HEADER_TAGS = ["annotation", "remarks"] as const;
 
 /**
  * Create a tag alternation pattern for TextMate grammar.
@@ -334,21 +352,13 @@ function valueRules(): InjectionGrammar["repository"] {
     ...cssdocTagNamesByArgument("custom-property"),
     ...cssdocTagNamesByArgument("custom-property-list"),
   ]);
-  // Everything argument-less that isn't a record tag or `@cssstate` — those get their own value-colouring
-  // rules below (a record's name, a state's `:state(…)`), so they must not fall through to the bare
-  // keyword rule. Also exclude selector/pseudo which are handled in part-tag.
-  const blockTags = alt(
-    CSSDOC_TAGS.filter(
-      (t) =>
-        t.kind !== "inline" &&
-        t.kind !== "record" &&
-        t.name !== "cssstate" &&
-        !t.argument &&
-        t.name !== "selector" &&
-        t.name !== "pseudo",
-    ).map((t) => t.name),
-  );
+  const blockTags = blockTagAlternation();
   return {
+    "header-argument": headerArgumentRule([...HEADER_ARGUMENT_TAGS]),
+    "header-argument-line": headerArgumentLineRule(["extends"]),
+    "header-argument-required-divider": headerArgumentRequiredDividerRule(
+      REQUIRED_DIVIDER_HEADER_TAGS,
+    ),
     "part-tag": {
       match: `(${AT.source}(?:${partTags}))${WORD_BOUNDARY.source}${SPACE_TAB.source}*(${buildClassSelector()})?`,
       captures: {
@@ -387,6 +397,70 @@ function valueRules(): InjectionGrammar["repository"] {
       captures: { "1": { name: TAG_SCOPE } },
     },
   };
+}
+
+/** Builds the fallback tag set after value-bearing tags receive their own rules. */
+function blockTagAlternation(): string {
+  return alt(
+    CSSDOC_TAGS.filter(
+      (tag) =>
+        tag.kind !== "inline" &&
+        tag.kind !== "record" &&
+        tag.name !== "cssstate" &&
+        !tag.argument &&
+        tag.name !== "selector" &&
+        tag.name !== "pseudo",
+    ).map((tag) => tag.name),
+  );
+}
+
+/** Builds a header context whose subject ends at a valid single-line prose divider. */
+function headerArgumentRule(tags: readonly string[]): TmRule {
+  return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`);
+}
+
+/** Builds a header context only when a required prose divider follows a nonempty value. */
+function headerArgumentRequiredDividerRule(tags: readonly string[]): TmRule {
+  return headerArgumentContext(tags, String.raw`(?=[^ \t\r\n](?:[^\r\n]*?)[ \t]+[-—](?=[ \t]|$))`);
+}
+
+/** Builds a shared metadata-aware header context with a caller-specific subject condition. */
+function headerArgumentContext(tags: readonly string[], subjectCondition: string): TmRule {
+  return {
+    begin: `(${AT.source}(?:${alt(tags)}))${WORD_BOUNDARY.source}${SPACE_TAB.source}+${subjectCondition}`,
+    beginCaptures: { "1": { name: TAG_SCOPE } },
+    end: String.raw`[ \t]+([-—])(?=[ \t]|\*/|$)|(?=\*/)|(?=\r?$)`,
+    endCaptures: { "1": { name: "punctuation.separator.cssdoc" } },
+    patterns: headerArgumentPatterns(),
+  };
+}
+
+/** Builds a header context for simple references whose grammar has no prose divider. */
+function headerArgumentLineRule(tags: readonly string[]): TmRule {
+  return {
+    begin: `(${AT.source}(?:${alt(tags)}))${WORD_BOUNDARY.source}${SPACE_TAB.source}+`,
+    beginCaptures: { "1": { name: TAG_SCOPE } },
+    end: String.raw`(?<=\S)(?=[ \t]|\*/|$)|(?=\*/)|(?=\r?$)`,
+    patterns: [
+      { include: "#inline-code" },
+      {
+        match: String.raw`([^ \t\r\n{}]+)`,
+        captures: { "1": { name: "variable.parameter.cssdoc" } },
+      },
+    ],
+  };
+}
+
+/** Keeps inline metadata nested while scoping the remaining header subject as an argument. */
+function headerArgumentPatterns(): TmRule[] {
+  return [
+    { include: "#inline-code" },
+    { include: "#header-metadata" },
+    {
+      match: String.raw`([^ \t\r\n{}](?:(?![ \t]+[-—](?=[ \t]|$)|[ \t]*(?:\*/|$|\{))[^{}\r\n])*)`,
+      captures: { "1": { name: "variable.parameter.cssdoc" } },
+    },
+  ];
 }
 
 /** CSS at-rules that can also be documentation tags. */

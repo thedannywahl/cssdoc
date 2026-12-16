@@ -187,3 +187,93 @@ test("tokenizes header-metadata values as arguments rather than links", async ()
     highlighter.dispose();
   }
 });
+
+const SIMPLE_HEADER_CASES: ReadonlyArray<{
+  source: string;
+  argument: string;
+  divider?: string;
+}> = [
+  { source: "/** @stage beta — Stable. */", argument: "beta", divider: "—" },
+  { source: "/** @stage beta */", argument: "beta" },
+  { source: "/** @group Form Controls - Group. */", argument: "Form Controls", divider: "-" },
+  { source: "/** @group Form Controls */", argument: "Form Controls" },
+  { source: "/** @example docs, demo - Examples. */", argument: "docs, demo", divider: "-" },
+  { source: "/** @example docs, demo */", argument: "docs, demo" },
+  { source: "/** @remarks a11y - Guidance. */", argument: "a11y", divider: "-" },
+  { source: "/** @since 1.1 - Since. */", argument: "1.1", divider: "-" },
+  { source: "/** @since 1.1 */", argument: "1.1" },
+  { source: "/** @deprecated old-record - Deprecated. */", argument: "old-record", divider: "-" },
+  { source: "/** @deprecated old-record */", argument: "old-record" },
+  { source: "/** @annotation note - Notes. */", argument: "note", divider: "-" },
+  { source: "/** @annotation note {@private} - Notes. */", argument: "note", divider: "-" },
+  { source: "/** @function --theme - Theme. */", argument: "--theme", divider: "-" },
+  { source: "/** @function --theme */", argument: "--theme" },
+  { source: "/** @keyframes fade - Animation. */", argument: "fade", divider: "-" },
+  { source: "/** @keyframes fade */", argument: "fade" },
+  {
+    source: "/** @layer components, theme - Layers. */",
+    argument: "components, theme",
+    divider: "-",
+  },
+  { source: "/** @layer components, theme */", argument: "components, theme" },
+  { source: "/** @element button, input — Elements. */", argument: "button, input", divider: "—" },
+  { source: "/** @element button, input */", argument: "button, input" },
+  { source: "/** @related other - Related. */", argument: "other", divider: "-" },
+  { source: "/** @related other */", argument: "other" },
+  { source: "/** @extends base */", argument: "base" },
+  { source: "/** @extends base - Not an extends divider. */", argument: "base" },
+];
+
+const INVALID_HEADER_ARGUMENTS = [
+  "/** @remarks a11y */",
+  "/** @annotation note */",
+  "/** @example - Example without labels. */",
+  "/** @stage */",
+] as const;
+
+function textInScope(
+  parts: ReadonlyArray<{ content: string; scopes: readonly string[] }>,
+  scope: string,
+): string {
+  return parts
+    .filter((part) => part.scopes.includes(scope))
+    .map((part) => part.content)
+    .join("");
+}
+
+test("tokenizes simple header arguments and prose dividers with exact TextMate scopes", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const partsFor = (source: string) =>
+      highlighter
+        .codeToTokensBase(source, {
+          lang: "css",
+          theme: "github-light",
+          includeExplanation: "scopeName",
+        })
+        .flat()
+        .flatMap((token) => token.explanation ?? [])
+        .map((part) => ({
+          content: part.content,
+          scopes: part.scopes.map((scope) => scope.scopeName),
+        }));
+
+    for (const { source, argument, divider } of SIMPLE_HEADER_CASES) {
+      const parts = partsFor(source);
+
+      expect({
+        source,
+        argument: textInScope(parts, "variable.parameter.cssdoc"),
+        divider: textInScope(parts, "punctuation.separator.cssdoc"),
+      }).toEqual({ source, argument, divider: divider ?? "" });
+    }
+    for (const source of INVALID_HEADER_ARGUMENTS) {
+      expect(textInScope(partsFor(source), "variable.parameter.cssdoc")).toBe("");
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});

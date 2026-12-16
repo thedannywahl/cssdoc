@@ -46,6 +46,15 @@
           "include": "#inline-tag"
         },
         {
+          "include": "#doc-header-argument"
+        },
+        {
+          "include": "#doc-header-argument-line"
+        },
+        {
+          "include": "#doc-header-argument-required-divider"
+        },
+        {
           "include": "#doc-record-tag"
         },
         {
@@ -223,6 +232,88 @@
           "name": "support.type.custom-property.cssdoc"
         }
       }
+    },
+    "header-argument": {
+      "begin": "(@(?:deprecated|element|example|function|group|keyframes|layer|related|since|stage))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "([^ \\t\\r\\n{}](?:(?![ \\t]+[-—](?=[ \\t]|$)|[ \\t]*(?:\\*/|$|\\{))[^{}\\r\\n])*)",
+          "captures": {
+            "1": {
+              "name": "variable.parameter.cssdoc"
+            }
+          }
+        }
+      ]
+    },
+    "header-argument-line": {
+      "begin": "(@(?:extends))\\b[ \\t]+",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "(?<=\\S)(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "match": "([^ \\t\\r\\n{}]+)",
+          "captures": {
+            "1": {
+              "name": "variable.parameter.cssdoc"
+            }
+          }
+        }
+      ]
+    },
+    "header-argument-required-divider": {
+      "begin": "(@(?:annotation|remarks))\\b[ \\t]+(?=[^ \\t\\r\\n](?:[^\\r\\n]*?)[ \\t]+[-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "([^ \\t\\r\\n{}](?:(?![ \\t]+[-—](?=[ \\t]|$)|[ \\t]*(?:\\*/|$|\\{))[^{}\\r\\n])*)",
+          "captures": {
+            "1": {
+              "name": "variable.parameter.cssdoc"
+            }
+          }
+        }
+      ]
     },
     "part-tag": {
       "match": "(@(?:part|csspart|wrapper|slot|selector|pseudo))\\b[ \\t]*(\\.?[A-Za-z][\\w\\-]*)?",
@@ -507,6 +598,15 @@
           "include": "#inline-tag"
         },
         {
+          "include": "#doc-header-argument"
+        },
+        {
+          "include": "#doc-header-argument-line"
+        },
+        {
+          "include": "#doc-header-argument-required-divider"
+        },
+        {
           "include": "#doc-record-tag"
         },
         {
@@ -608,6 +708,88 @@
     "custom-property": {
       "match": "(?<![\\w-])--[A-Za-z][\\w\\-]*",
       "name": "support.type.custom-property.cssdoc"
+    },
+    "doc-header-argument": {
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:deprecated|element|example|function|group|keyframes|layer|related|since|stage))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "([^ \\t\\r\\n{}](?:(?![ \\t]+[-—](?=[ \\t]|$)|[ \\t]*(?:\\*/|$|\\{))[^{}\\r\\n])*)",
+          "captures": {
+            "1": {
+              "name": "variable.parameter.cssdoc"
+            }
+          }
+        }
+      ]
+    },
+    "doc-header-argument-line": {
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:extends))\\b[ \\t]+",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "(?<=\\S)(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "match": "([^ \\t\\r\\n{}]+)",
+          "captures": {
+            "1": {
+              "name": "variable.parameter.cssdoc"
+            }
+          }
+        }
+      ]
+    },
+    "doc-header-argument-required-divider": {
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:annotation|remarks))\\b[ \\t]+(?=[^ \\t\\r\\n](?:[^\\r\\n]*?)[ \\t]+[-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
+        },
+        {
+          "match": "([^ \\t\\r\\n{}](?:(?![ \\t]+[-—](?=[ \\t]|$)|[ \\t]*(?:\\*/|$|\\{))[^{}\\r\\n])*)",
+          "captures": {
+            "1": {
+              "name": "variable.parameter.cssdoc"
+            }
+          }
+        }
+      ]
     },
     "doc-record-tag": {
       "match": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:component|name|utility|declaration))\\b[ \\t]*([A-Za-z][\\w\\-]*(?:\\.[A-Za-z][\\w\\-]*)*)?",
