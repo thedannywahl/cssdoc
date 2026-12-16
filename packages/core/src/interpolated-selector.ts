@@ -4,7 +4,7 @@ import { list, type Rule } from "postcss";
 
 import { interpolatedAttributeCandidate } from "./interpolated-attribute.ts";
 import { hasDynamicRuleSelector, interpolationsInRange } from "./interpolation.ts";
-import { literalClassSelector } from "./literal-selector.ts";
+import { literalClassSelectors, MAX_LITERAL_SELECTORS } from "./literal-selector.ts";
 import type { CssInterpolationRange } from "./model.ts";
 import type { ModifierHit, ModifierMatcher } from "./modifier.ts";
 import { selectorElements, selectorPartClassNames } from "./part-identity.ts";
@@ -22,9 +22,17 @@ export function staticSelectorForRule(
 ): string {
   const analysis = interpolatedSelector(node, ranges);
   if (!analysis) return node.selector;
-  return analysis.replacements
-    ? replaceSelectorNodes(analysis.selector, analysis.replacements)
-    : "";
+  if (!analysis.replacements) return "";
+  let selectors = [analysis.selector];
+  for (const replacement of [...analysis.replacements].reverse()) {
+    const variants = replacement.literals ?? [replacement.text];
+    selectors = selectors.flatMap((selector) =>
+      variants.map(
+        (text) => selector.slice(0, replacement.start) + text + selector.slice(replacement.end),
+      ),
+    );
+  }
+  return selectors.join(", ");
 }
 
 /** Finds wildcard modifier families from dynamic class nodes with a static prefix. */
@@ -40,6 +48,7 @@ export function dynamicModifierFamilies(
   if (!analysis?.replacements) return [];
   const { selector, replacements } = analysis;
   return replacements.flatMap((replacement) => {
+    if (replacement.literals) return [];
     const attribute =
       replacement.attribute &&
       interpolatedAttributeCandidate(
@@ -131,6 +140,7 @@ function dynamicClassCandidates(
   if (!analysis?.replacements) return [];
   const { selector, replacements } = analysis;
   return replacements.flatMap((target) => {
+    if (target.literals) return [];
     const projection = projectCandidate(selector, replacements, target);
     return projection && target.classPrefix ? [{ ...projection, prefix: target.classPrefix }] : [];
   });
@@ -229,7 +239,17 @@ function dynamicSelectorNodes(
     }
     replacements.push(...dynamicCompoundNodes(compound, selector, start, ranges));
   }
-  return replacements;
+  const combinations = replacements.reduce(
+    (count, replacement) => count * (replacement.literals?.length ?? 1),
+    1,
+  );
+  return combinations <= MAX_LITERAL_SELECTORS
+    ? replacements
+    : replacements.map((replacement) =>
+        (replacement.literals?.length ?? 0) > 1
+          ? { ...replacement, text: replacement.fallback, literals: undefined }
+          : replacement,
+      );
 }
 
 /** Replacement for a dynamic node in the analysis-only selector. */
@@ -237,6 +257,8 @@ interface SelectorReplacement {
   start: number;
   end: number;
   text: string;
+  fallback: string;
+  literals?: string[];
   classPrefix?: string;
   attribute?: { node: CssNode; sourceStart: number; ranges: readonly CssInterpolationRange[] };
 }
@@ -248,35 +270,33 @@ function dynamicCompoundNodes(
   start: number,
   ranges: readonly CssInterpolationRange[],
 ): SelectorReplacement[] {
-  const dynamic = compound.flatMap<Omit<SelectorReplacement, "text"> & { literal?: string }>(
-    (item) => {
-      if (!item.loc) return [];
-      const from = item.loc.start.offset;
-      const to = item.loc.end.offset;
-      const overlaps = interpolationsInRange(start + from, start + to, ranges);
-      if (overlaps.length === 0) return [];
-      const dynamicOffset = Math.max(start + from, overlaps[0].start);
-      const literal = literalClassSelector(item, selector, start, overlaps);
-      if (literal !== undefined) return [{ start: from, end: to, literal }];
-      const rawPrefix =
-        item.type === "ClassSelector" ? selector.slice(from + 1, dynamicOffset - start) : "";
-      const decoded = ident.decode(rawPrefix);
-      const classPrefix =
-        rawPrefix && ident.decode(`${rawPrefix}a`) === `${decoded}a` ? decoded : undefined;
-      return [
-        {
-          start: from,
-          end: to,
-          ...(classPrefix ? { classPrefix } : {}),
-          ...(item.type === "AttributeSelector"
-            ? { attribute: { node: item, sourceStart: start, ranges: overlaps } }
-            : {}),
-        },
-      ];
-    },
-  );
-  return dynamic.map((item, index) => ({
-    ...item,
-    text: item.literal ?? (dynamic.length === compound.length && index === 0 ? "*" : ""),
-  }));
+  const dynamic = compound.flatMap<Omit<SelectorReplacement, "text" | "fallback">>((item) => {
+    if (!item.loc) return [];
+    const from = item.loc.start.offset;
+    const to = item.loc.end.offset;
+    const overlaps = interpolationsInRange(start + from, start + to, ranges);
+    if (overlaps.length === 0) return [];
+    const dynamicOffset = Math.max(start + from, overlaps[0].start);
+    const literals = literalClassSelectors(item, selector, start, overlaps);
+    const rawPrefix =
+      item.type === "ClassSelector" ? selector.slice(from + 1, dynamicOffset - start) : "";
+    const decoded = ident.decode(rawPrefix);
+    const classPrefix =
+      rawPrefix && ident.decode(`${rawPrefix}a`) === `${decoded}a` ? decoded : undefined;
+    return [
+      {
+        start: from,
+        end: to,
+        ...(literals ? { literals } : {}),
+        ...(classPrefix ? { classPrefix } : {}),
+        ...(item.type === "AttributeSelector"
+          ? { attribute: { node: item, sourceStart: start, ranges: overlaps } }
+          : {}),
+      },
+    ];
+  });
+  return dynamic.map((item, index) => {
+    const fallback = dynamic.length === compound.length && index === 0 ? "*" : "";
+    return { ...item, fallback, text: item.literals?.[0] ?? fallback };
+  });
 }

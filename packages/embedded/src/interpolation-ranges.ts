@@ -80,7 +80,8 @@ export function resolveInterpolationRanges(
 const INTERPOLATION_PRECEDENCE: Record<CssInterpolationRange["kind"], number> = {
   statement: 0,
   dynamic: 1,
-  literal: 2,
+  literals: 2,
+  literal: 3,
 };
 
 /** Retains scanner masks when callers add their own interpolation ranges. */
@@ -105,12 +106,23 @@ function mergeInterpolationRanges(
   return merged;
 }
 
+/** Checks two finite resolutions before choosing the more specific result. */
+function compatibleLiterals(previous: CssInterpolationRange, next: CssInterpolationRange): boolean {
+  if (previous.kind !== "literal" && previous.kind !== "literals") return true;
+  if (next.kind !== "literal" && next.kind !== "literals") return true;
+  const first = new Set(previous.kind === "literal" ? [previous.value] : previous.values);
+  const second = new Set(next.kind === "literal" ? [next.value] : next.values);
+  if (previous.kind === "literal") return second.has(previous.value);
+  if (next.kind === "literal") return first.has(next.value);
+  return first.size === second.size && [...first].every((value) => second.has(value));
+}
+
 /** Rejects contradictory literal resolutions before selecting the more specific range. */
 function preferredInterpolation(
   previous: CssInterpolationRange,
   next: CssInterpolationRange,
 ): CssInterpolationRange {
-  if (previous.kind === "literal" && next.kind === "literal" && previous.value !== next.value) {
+  if (!compatibleLiterals(previous, next)) {
     throw new TypeError("Conflicting literal interpolation values for the same source range.");
   }
   return INTERPOLATION_PRECEDENCE[next.kind] > INTERPOLATION_PRECEDENCE[previous.kind]

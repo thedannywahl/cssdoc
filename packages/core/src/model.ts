@@ -696,6 +696,12 @@ export type CssInterpolationRange = {
       /** The actual runtime string, not the masked projection. */
       value: string;
     }
+  | {
+      /** A host expression resolved to a nonempty finite set of string literals. */
+      kind: "literals";
+      /** Possible runtime strings, not the masked projection. */
+      values: readonly string[];
+    }
 );
 
 /** Options for {@link parseCssDocs}. */

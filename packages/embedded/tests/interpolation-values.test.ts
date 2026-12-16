@@ -230,6 +230,100 @@ test("uses a caller-supplied literal at the scanner's exact interpolation range"
   expect(card.modifiers.map(({ name }) => name)).toEqual(["card--large-wide"]);
 });
 
+test("uses finite literal alternatives without publishing wildcard modifiers", () => {
+  const source = "/** @component card */ const style = css`.card {} .card--${size}-wide {}`;";
+  const start = source.indexOf("${size}");
+  const [card] = parseCssDocsFromSource(source, {
+    host: "js",
+    interpolations: [
+      { start, end: start + "${size}".length, kind: "literals", values: ["small", "large"] },
+    ],
+  });
+
+  expect(card.modifiers.map(({ name }) => name)).toEqual(["card--large-wide", "card--small-wide"]);
+});
+
+test("expands finite alternatives in part and modifier selectors", () => {
+  const source =
+    "/** @component card */ const style = css`.card {} .card__${part} {} .card--${size} {}`;";
+  const part = source.indexOf("${part}");
+  const size = source.indexOf("${size}");
+  const [card] = parseCssDocsFromSource(source, {
+    host: "js",
+    interpolations: [
+      { start: part, end: part + 7, kind: "literals", values: ["head", "body"] },
+      { start: size, end: size + 7, kind: "literals", values: ["small", "large"] },
+    ],
+  });
+
+  expect(card.parts.map(({ name }) => name)).toEqual(["card__body", "card__head"]);
+  expect(card.modifiers.map(({ name }) => name)).toEqual(["card--large", "card--small"]);
+});
+
+test("expands multiple finite ranges in one class without moving source positions", () => {
+  const source = "/** @component card */ const style = css`.card {} .card--${size}-${tone} {}`;";
+  const size = source.indexOf("${size}");
+  const tone = source.indexOf("${tone}");
+  const [card] = parseCssDocsFromSource(source, {
+    host: "js",
+    interpolations: [
+      { start: size, end: size + 7, kind: "literals", values: ["sm", "lg"] },
+      { start: tone, end: tone + 7, kind: "literals", values: ["red", "blue"] },
+    ],
+  });
+
+  expect(card.modifiers.map(({ name }) => name)).toEqual([
+    "card--lg-blue",
+    "card--lg-red",
+    "card--sm-blue",
+    "card--sm-red",
+  ]);
+});
+
+test("keeps a family when any literal alternative is invalid or expansion is too large", () => {
+  const source = "/** @component card */ const style = css`.card {} .card--${size} {}`;";
+  const start = source.indexOf("${size}");
+  const parse = (values: string[]) =>
+    parseCssDocsFromSource(source, {
+      host: "js",
+      interpolations: [{ start, end: start + "${size}".length, kind: "literals", values }],
+    })[0];
+
+  expect(parse(["small", "bad selector"]).modifiers).toMatchObject([
+    { name: "card--*", pattern: true },
+  ]);
+  expect(parse(Array.from({ length: 257 }, (_, index) => `size-${index}`)).modifiers).toMatchObject(
+    [{ name: "card--*", pattern: true }],
+  );
+  expect(() => parse([])).toThrow(/Interpolation ranges/u);
+});
+
+test("bounds the combined expansion of multiple dynamic classes in a selector", () => {
+  const source = "/** @component card */ const style = css`.card {} .card--${a}.card--${b} {}`;";
+  const a = source.indexOf("${a}");
+  const b = source.indexOf("${b}");
+  const [card] = parseCssDocsFromSource(source, {
+    host: "js",
+    interpolations: [
+      {
+        start: a,
+        end: a + 4,
+        kind: "literals",
+        values: Array.from({ length: 17 }, (_, index) => `a-${index}`),
+      },
+      {
+        start: b,
+        end: b + 4,
+        kind: "literals",
+        values: Array.from({ length: 16 }, (_, index) => `b-${index}`),
+      },
+    ],
+  });
+
+  expect(card.modifiers).toMatchObject([{ name: "card--*", pattern: true }]);
+  expect(card.modifiers).toHaveLength(1);
+});
+
 test("passes source and projection to a resolver for parse, recovery, and lint", () => {
   const source = "/** @component card */ const style = css`.card {} .card--${size} {}`;";
   let calls = 0;
@@ -281,4 +375,22 @@ test("rejects resolver ranges outside scanner masks and conflicting literal resu
       interpolations: [{ ...range, value: "small" }],
     }),
   ).toThrow(/Conflicting literal/u);
+  expect(() =>
+    parseCssDocsFromSource(source, {
+      host: "js",
+      resolveInterpolations: () => [
+        { start, end: range.end, kind: "literals", values: ["small", "medium"] },
+      ],
+      interpolations: [range],
+    }),
+  ).toThrow(/Conflicting literal/u);
+  expect(
+    parseCssDocsFromSource(source, {
+      host: "js",
+      resolveInterpolations: () => [
+        { start, end: range.end, kind: "literals", values: ["small", "large"] },
+      ],
+      interpolations: [range],
+    })[0].modifiers.map(({ name }) => name),
+  ).toEqual(["card--large"]);
 });

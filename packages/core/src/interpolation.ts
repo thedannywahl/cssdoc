@@ -15,9 +15,7 @@ export function validateInterpolationRanges(
       range.start < previousEnd ||
       range.end <= range.start ||
       range.end > css.length ||
-      (range.kind !== "dynamic" &&
-        range.kind !== "statement" &&
-        (range.kind !== "literal" || typeof range.value !== "string"))
+      !validInterpolationKind(range)
     ) {
       throw new TypeError(
         "Interpolation ranges must be ordered, non-overlapping UTF-16 ranges within the input.",
@@ -25,6 +23,18 @@ export function validateInterpolationRanges(
     }
     previousEnd = range.end;
   }
+}
+
+/** Validates the value carried by each supported interpolation kind. */
+function validInterpolationKind(range: CssInterpolationRange): boolean {
+  if (range.kind === "dynamic" || range.kind === "statement") return true;
+  if (range.kind === "literal") return typeof range.value === "string";
+  return (
+    range.kind === "literals" &&
+    Array.isArray(range.values) &&
+    range.values.length > 0 &&
+    range.values.every((value) => typeof value === "string")
+  );
 }
 
 /** Whether a CSS node overlaps a dynamic host interpolation. */
