@@ -1460,9 +1460,6 @@ const definitions = {
   "intersection69": {
     "type": "object",
     "properties": {
-      "canonicalName": {
-        "type": "string"
-      },
       "private": {
         "type": "boolean"
       },
@@ -1473,22 +1470,23 @@ const definitions = {
         "type": "string",
         "const": "untyped"
       },
-      "syntaxKind": {
-        "$ref": "#/definitions/union25"
-      },
       "tagName": {
+        "type": "string"
+      },
+      "canonicalName": {
         "type": "string"
       },
       "range": {
         "$ref": "#/definitions/intersection23"
+      },
+      "syntaxKind": {
+        "$ref": "#/definitions/union25"
       }
     },
     "required": [
-      "canonicalName",
       "private",
       "rawText",
       "state",
-      "syntaxKind",
       "tagName"
     ],
     "additionalProperties": false

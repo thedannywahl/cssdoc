@@ -62,6 +62,29 @@ test("loads a 1.0 provider snapshot with the published model contract", () => {
   expect(result.entries).toEqual(entries);
 });
 
+test("normalizes 1.0 custom blocks without inventing types or alias information", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const [entry] = parseCssDocs("/** @component button */ .button {}");
+  entry.customBlocks = { priority: ["- high", "- low"], boilerplate: ["- Text."] };
+  writeFileSync(
+    join(dir, "model.json"),
+    JSON.stringify({ modelSchemaVersion: "1.0.0", entries: [entry] }),
+  );
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(true);
+  expect(result.entries[0].customBlocks).toEqual(entry.customBlocks);
+  expect(result.entries[0].customBlockData).toEqual({
+    declarations: [],
+    occurrences: [
+      { state: "untyped", tagName: "priority", rawText: "- high", private: false },
+      { state: "untyped", tagName: "priority", rawText: "- low", private: false },
+      { state: "untyped", tagName: "boilerplate", rawText: "- Text.", private: false },
+    ],
+  });
+});
+
 test("reports a missing root property in a 1.0 provider snapshot", () => {
   const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
   writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0" }));

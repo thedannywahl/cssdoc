@@ -1,4 +1,8 @@
-import { CSSDOC_MODEL_SCHEMA_VERSION } from "@cssdoc/core";
+import {
+  CSSDOC_MODEL_SCHEMA_VERSION,
+  type CssDocCustomBlockOccurrence,
+  type CssDocEntry,
+} from "@cssdoc/core";
 import { Ajv, type ErrorObject } from "ajv";
 
 import modelSchema from "./generated/model-1.0.schema.json" with { type: "json" };
@@ -28,4 +32,22 @@ export function normalizeLegacyProviderModel(data: object): object {
     throw legacyProviderValidationError(validateLegacyModel.errors);
   }
   return { ...data, modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION };
+}
+
+/** Reconstructs only what the 1.0 snapshot actually recorded, without inferring tag kinds. */
+export function normalizeLegacyProviderEntries(
+  entries: CssDocEntry[],
+  version: unknown,
+): CssDocEntry[] {
+  if (version !== LEGACY_PROVIDER_MODEL_VERSION) return entries;
+  return entries.map((entry) => {
+    const occurrences: CssDocCustomBlockOccurrence[] = Object.entries(
+      entry.customBlocks ?? {},
+    ).flatMap(([tagName, values]) =>
+      values.map((rawText) => ({ state: "untyped", tagName, rawText, private: false })),
+    );
+    return occurrences.length > 0
+      ? { ...entry, customBlockData: { declarations: [], occurrences } }
+      : entry;
+  });
 }

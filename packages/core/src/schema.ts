@@ -168,12 +168,12 @@ const model = scope(
       {
         "+": "reject",
         tagName: "string",
-        canonicalName: "string",
+        "canonicalName?": "string",
         rawText: "string",
         "range?": "ProseSpan",
         private: "boolean",
         state: "'untyped'",
-        syntaxKind: "'record' | 'block' | 'modifier' | 'inline'",
+        "syntaxKind?": "'record' | 'block' | 'modifier' | 'inline'",
       },
       "|",
       {

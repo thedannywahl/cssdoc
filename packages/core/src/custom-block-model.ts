@@ -13,7 +13,6 @@ export interface CssDocCustomBlockRange {
 /** Authored content common to typed and untyped occurrences. */
 interface CssDocCustomBlockOccurrenceBase {
   tagName: string;
-  canonicalName: string;
   rawText: string;
   /** Absent when a legacy snapshot does not contain source offsets. */
   range?: CssDocCustomBlockRange;
@@ -24,10 +23,14 @@ interface CssDocCustomBlockOccurrenceBase {
 export type CssDocCustomBlockOccurrence =
   | (CssDocCustomBlockOccurrenceBase & {
       state: "untyped";
-      syntaxKind: CssDocSyntaxKind;
+      /** Unknown for legacy snapshots, which did not retain tag definitions. */
+      syntaxKind?: CssDocSyntaxKind;
+      /** Unknown for legacy snapshots, which did not retain alias resolution. */
+      canonicalName?: string;
     })
   | (CssDocCustomBlockOccurrenceBase & {
       state: "valid" | "invalid";
+      canonicalName: string;
       declaration: { identity: string; revision: number };
       rawValue: string;
       valueRange: CssDocCustomBlockRange;
