@@ -781,6 +781,14 @@ export function lintCssDocsFromSource(
   source: string,
   opts: EmbeddedOptions & LintOptions = {},
 ): Violation[] {
-  const { css, options } = prepareEmbeddedSource(source, opts);
-  return lintCssDocs(css, options);
+  const { css, options, projection } = prepareEmbeddedSource(source, opts);
+  const resolver = opts.findUndocumentedSelectorReferences;
+  return lintCssDocs(css, {
+    ...options,
+    ...(resolver
+      ? {
+          undocumentedSelectorReferences: (entries) => resolver(source, projection, entries, opts),
+        }
+      : {}),
+  });
 }

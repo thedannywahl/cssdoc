@@ -1,12 +1,22 @@
-import type { CssDocConfiguration, CssInterpolationRange } from "@cssdoc/core";
+import type { CssDocConfiguration, CssDocEntry, CssInterpolationRange } from "@cssdoc/core";
 import { resolveParser, type CssDialect, type CssParse } from "@cssdoc/dialects";
 import type { CssDocIndex, CssValueSites, SourceSpan } from "@cssdoc/index";
 import { lintIndexedCssDocs } from "@cssdoc/lint-core";
-import type { Diagnostic, RuleSeverities, RuleSeveritiesByTag } from "@cssdoc/providers";
+import type {
+  Diagnostic,
+  RuleSeverities,
+  RuleSeveritiesByTag,
+  UndocumentedSelectorReference,
+} from "@cssdoc/providers";
 import { isRuleId } from "@cssdoc/rules";
 import { ruleDocsUrl } from "@cssdoc/rules/docs";
 
 import type { ConfigScope, LspDiagnostic, LspRange } from "./types.ts";
+
+/** Deferred parser-backed evidence for the current host source. */
+type UndocumentedReferences = (
+  entries: readonly CssDocEntry[],
+) => readonly UndocumentedSelectorReference[];
 
 /**
  * Restore a masked interpolation in a diagnostic message. `projected` is the CSS the linter saw
@@ -116,6 +126,7 @@ export function cssDiagnostics(
   cacheKey = "",
   interpolations?: readonly CssInterpolationRange[],
   recordEndOffsets?: readonly number[],
+  undocumentedSelectorReferences?: UndocumentedReferences,
 ): LspDiagnostic[] {
   try {
     const scope = scopeForPath(path);
@@ -148,6 +159,7 @@ export function cssDiagnostics(
       providerScopeComplete: context?.complete ?? scope.providerScopeComplete,
       interpolations,
       valueSites,
+      undocumentedSelectorReferences,
     });
     return diags.map((diagnostic) => authoringDiagnostic(diagnostic, text, source));
   } catch (error) {

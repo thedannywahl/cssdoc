@@ -29,6 +29,7 @@ import {
   applyDirectives,
   checkPropertyAssignments,
   checkPropertyUsage,
+  checkUndocumentedSelectorReferences,
   lintModel,
   resolveNaming,
   resolveRuleSeverities,
@@ -41,6 +42,7 @@ import {
   type RuleSeverity,
   type RuleSeveritiesByTag,
   type Severity,
+  type UndocumentedSelectorReference,
 } from "@cssdoc/providers";
 
 export type {
@@ -120,6 +122,10 @@ export interface LintOptions {
   interpolations?: readonly CssInterpolationRange[];
   /** Exclusive source offsets ending embedded record scopes. */
   recordEndOffsets?: readonly number[];
+  /** Deferred host evidence, evaluated only when the corresponding rule is enabled. */
+  undocumentedSelectorReferences?: (
+    entries: readonly CssDocEntry[],
+  ) => readonly UndocumentedSelectorReference[];
 }
 
 /** Inputs for linting an already indexed source with resolved host policy. */
@@ -150,6 +156,10 @@ export interface IndexedLintOptions {
   interpolations?: readonly CssInterpolationRange[];
   /** Precomputed value sites for the same source and parser as the index. */
   valueSites?: CssValueSites;
+  /** Deferred host evidence, evaluated only when the corresponding rule is enabled. */
+  undocumentedSelectorReferences?: (
+    entries: readonly CssDocEntry[],
+  ) => readonly UndocumentedSelectorReference[];
 }
 
 /** Rules that cannot conclude a missing reference when a provider failed to load. */
@@ -218,6 +228,14 @@ export function lintIndexedCssDocs(css: string, options: IndexedLintOptions): Di
         { propertyNamespaces: options.ruleOptions?.propertyNamespaces },
         severities,
       ),
+      ...(severities["undocumented-template-selector"] !== "off" &&
+      options.undocumentedSelectorReferences
+        ? checkUndocumentedSelectorReferences(
+            css,
+            options.undocumentedSelectorReferences(index.entries),
+            severities,
+          )
+        : []),
     ],
     css,
     severities["cssdoc-directive"],
@@ -406,6 +424,7 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
     referenceLookup: currentReferenceLookup(index, options),
     parse: options.parse,
     interpolations: options.interpolations,
+    undocumentedSelectorReferences: options.undocumentedSelectorReferences,
   });
   return diagnostics.map((d) => {
     const rule = RULE_NAMES.find((name) => name === d.rule);

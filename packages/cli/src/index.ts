@@ -16,9 +16,16 @@ import {
   projectionRecordEnds,
   projectionParser,
   resolveInterpolationRanges,
+  type CssProjection,
+  type EmbeddedOptions,
 } from "@cssdoc/embedded";
 import { createNodeEmbeddedOptionsLoader } from "@cssdoc/embedded-estree/node";
-import { lintCssDocs, lintOptionsForFile, type Violation } from "@cssdoc/lint-core";
+import {
+  lintCssDocs,
+  lintOptionsForFile,
+  type LintOptions,
+  type Violation,
+} from "@cssdoc/lint-core";
 
 /** One file's lint results. */
 export interface FileResult {
@@ -65,6 +72,16 @@ export interface LintCliResult {
 
 /** Loads and caches valid configs per source folder. */
 const loadConfig = createConfigLoader();
+
+/** Defer parser-backed selector analysis until the rule is enabled. */
+function undocumentedReferences(
+  source: string,
+  projection: CssProjection | undefined,
+  options: EmbeddedOptions,
+): LintOptions["undocumentedSelectorReferences"] {
+  const find = options.findUndocumentedSelectorReferences;
+  return projection && find ? (entries) => find(source, projection, entries, options) : undefined;
+}
 
 /** Stores one Git ignore glob and whether it negates an earlier match. */
 interface IgnorePattern {
@@ -253,6 +270,7 @@ export function lintFiles(
         parse,
         interpolations: projection && resolveInterpolationRanges(text, projection, embeddedOptions),
         recordEndOffsets: projection && projectionRecordEnds(projection),
+        undocumentedSelectorReferences: undocumentedReferences(text, projection, embeddedOptions),
       });
     };
     let violations = lint(source);

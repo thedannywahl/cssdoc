@@ -86,3 +86,7 @@ export {
   customPropertyReferenceSites,
   type CustomPropertyReferenceSite,
 } from "./custom-property-sites.ts";
+export {
+  checkUndocumentedSelectorReferences,
+  type UndocumentedSelectorReference,
+} from "./undocumented-selector.ts";

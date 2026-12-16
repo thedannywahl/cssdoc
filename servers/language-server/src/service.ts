@@ -671,6 +671,7 @@ export class CssDocLanguageService {
       if (selected.error) out.push(hostParserDiagnostic(selected.error));
       const dialect = projectionDialect(text, options);
       const projection = projectCssWithInterpolations(text, options);
+      const findUndocumented = options.findUndocumentedSelectorReferences;
       // Pass the original text as `source` so masked interpolations are restored in messages.
       out.push(
         ...cssDiagnostics(
@@ -684,6 +685,9 @@ export class CssDocLanguageService {
           projectionParserKey(text, options),
           resolveInterpolationRanges(text, projection, options),
           projectionRecordEnds(projection),
+          findUndocumented
+            ? (entries) => findUndocumented(text, projection, entries, options)
+            : undefined,
         ),
       );
     }

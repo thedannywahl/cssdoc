@@ -50,7 +50,10 @@ export interface ProjectInputs extends ReferenceLookup {
 /** Selects parser-backed embedded options for one source path. */
 export type ProjectEmbeddedOptions = (path: string) => Pick<
   EmbeddedOptions,
-  "resolveInterpolations" | "scanJavaScript" | "applyTemplateMetadata"
+  | "resolveInterpolations"
+  | "scanJavaScript"
+  | "applyTemplateMetadata"
+  | "findUndocumentedSelectorReferences"
 > & {
   /** Optional host analysis, using the same parsed source as the scanner and resolver. */
   analyzeTemplates?: (

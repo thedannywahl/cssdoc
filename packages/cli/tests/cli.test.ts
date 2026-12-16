@@ -17,6 +17,31 @@ const missingSummaryFixture = (): string => {
   return dir;
 };
 
+test("lintFiles reports opt-in undocumented template selectors", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-template-selector-"));
+  try {
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      configJson({ rules: { "undocumented-template-selector": "error" } }),
+    );
+    writeFileSync(
+      join(dir, "card.ts"),
+      "const Button = styled.button`color:red;`;\nconst Card = styled.div`${Button}:hover .card {}`;",
+    );
+    const [result] = lintFiles(["card.ts"], dir);
+
+    expect(result.violations).toContainEqual(
+      expect.objectContaining({
+        rule: "undocumented-template-selector",
+        line: 2,
+        severity: "error",
+      }),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("resolveFiles expands a glob relative to cwd", () => {
   const files = resolveFiles(["dirty/*.css"], FIXTURES);
 

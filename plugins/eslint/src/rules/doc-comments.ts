@@ -5,6 +5,7 @@ import { lintCssDocsFromSource } from "@cssdoc/embedded";
 import {
   createEstreeInterpolationResolver,
   createEstreeJavaScriptScanner,
+  createEstreeUndocumentedSelectorResolver,
   type EstreeProgram,
 } from "@cssdoc/embedded-estree";
 import {
@@ -90,6 +91,7 @@ function lintDocSource(
     host: "js",
     scanJavaScript: createEstreeJavaScriptScanner(program, sourceComments(context)),
     resolveInterpolations: createEstreeInterpolationResolver(program),
+    findUndocumentedSelectorReferences: createEstreeUndocumentedSelectorResolver(program),
   });
 }
 

@@ -62,6 +62,31 @@ test("embedded preset lints CSS templates with the existing JavaScript AST", () 
   expect(messages.some((message) => message.message.includes("ghost"))).toBe(false);
 });
 
+test("embedded preset reports opt-in undocumented component selectors", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-eslint-template-selector-"));
+  try {
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      JSON.stringify({ configVersion: 1, rules: { "undocumented-template-selector": "warn" } }),
+    );
+    const source =
+      "const Button = styled.button`color:red;`;\nconst Card = styled.div`${Button}:hover .card {}`;";
+    const messages = new Linter({ cwd: dir }).verify(
+      source,
+      plugin.configs.embedded(),
+      join(dir, "card.js"),
+    );
+
+    const diagnostic = messages.find((message) =>
+      message.message.includes("undocumented-template-selector"),
+    );
+
+    expect(diagnostic).toMatchObject({ line: 2, severity: 1 });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("embedded severity rules share and release one lint pass", () => {
   const spy = vi.spyOn(embedded, "lintCssDocsFromSource");
   const source = "/** @component card - Card. */ const style = css`.card {}`;";

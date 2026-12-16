@@ -6,6 +6,28 @@ import { expect, test, vi } from "vite-plus/test";
 import { CssDocLanguageService } from "../../src/service.ts";
 import type { EmbeddedOptionsProvider } from "../../src/service/embedded-options.ts";
 
+test("reports opt-in undocumented template selectors at host source positions", () => {
+  const service = new CssDocLanguageService(
+    createIndex(""),
+    { ...DEFAULT_RULE_SEVERITIES, "undocumented-template-selector": "error" },
+    createOxcEmbeddedOptions,
+  );
+  const text = [
+    'const label = "😀";',
+    "const Button = styled.button`color:red;`;",
+    "const Card = styled.div`${Button}:hover .card {}`;",
+  ].join("\r\n");
+  const diagnostic = service
+    .diagnostics(text, "typescript", "/app/card.ts")
+    .find((item) => item.code === "undocumented-template-selector");
+  const character = text.split("\r\n")[2].indexOf("${Button}");
+
+  expect(diagnostic).toMatchObject({
+    severity: 1,
+    range: { start: { line: 2, character }, end: { line: 2, character: character + 9 } },
+  });
+});
+
 test("navigates local selector interpolations without a project configuration", () => {
   const service = new CssDocLanguageService(
     createIndex(""),

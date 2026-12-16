@@ -8,7 +8,7 @@ import { findEstreeRecordExports } from "./record-exports.ts";
 import { findEstreeSelectorImports, type EstreeSelectorImport } from "./record-imports.ts";
 import { withEstreeRecordMetadata } from "./record-metadata.ts";
 import { withEstreeSelectorContexts } from "./selector-contexts.ts";
-import { findEstreeUndocumentedSelectorReferences } from "./undocumented-references.ts";
+import { createEstreeUndocumentedSelectorResolver } from "./undocumented-references.ts";
 
 /** Template facts derived from one parsed host source, before module resolution. */
 export interface EstreeTemplateEvidence {
@@ -85,13 +85,12 @@ export function createHostAdapter(parse: (source: string) => ParsedHost): Estree
     applyTemplateMetadata: (source, projection, entries) =>
       withEstreeRecordMetadata(source, projection, callbacks(source).program, entries),
     findUndocumentedSelectorReferences: (source, projection, entries, options) =>
-      findEstreeUndocumentedSelectorReferences(
+      createEstreeUndocumentedSelectorResolver(callbacks(source).program)(
         source,
         projection,
-        callbacks(source).program,
         entries,
         options,
-      ).map(({ start, end, target }) => ({ start, end, name: target.name })),
+      ),
     applyLocalSelectorContexts: (source, projection, entries, sourceKey, options) =>
       withEstreeSelectorContexts(
         source,

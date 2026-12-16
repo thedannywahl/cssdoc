@@ -31,7 +31,10 @@ export type { EstreeRecordReference } from "./record-references.ts";
 export { withEstreeSelectorContexts } from "./selector-contexts.ts";
 export { findEstreeTemplateSymbols } from "./template-symbols.ts";
 export type { EstreeTemplateSymbol } from "./template-symbols.ts";
-export { findEstreeUndocumentedSelectorReferences } from "./undocumented-references.ts";
+export {
+  createEstreeUndocumentedSelectorResolver,
+  findEstreeUndocumentedSelectorReferences,
+} from "./undocumented-references.ts";
 
 /** Resolves bindings only when no potential write or shadowing declaration was found. */
 function resolveBindings(
