@@ -6,9 +6,11 @@ import {
   CSSDOC_MODEL_SCHEMA_VERSION,
   CssDocConfiguration,
   CssDocTagDefinition,
+  mergeInheritedEntry,
   parseCssDocs,
   type CssDocEntry,
 } from "@cssdoc/core";
+import { projectPublicSnapshot } from "@cssdoc/index";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
@@ -120,6 +122,57 @@ test("rejects provider values that don't match their portable declaration", () =
   expect(result.complete).toBe(false);
   expect(result.entries).toEqual([]);
   expect(result.messages).toEqual([expect.stringContaining("does not match its declaration")]);
+});
+
+test("round-trips public typed and untyped blocks through a provider without inheriting them", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      allowMultiple: true,
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["low", "high"] },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "boilerplate", syntaxKind: "block" }),
+  );
+  const entries = parseCssDocs(
+    `/** @component base
+ * @priority high - Visible.
+ * @priority urgent - Invalid.
+ * @priority low {@private} - Secret.
+ * @boilerplate - Reusable wording.
+ */ .base {}`,
+    { configuration },
+  );
+  const projected = projectPublicSnapshot(entries, { configuration });
+  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([...projected])));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(true);
+  expect(result.messages).toEqual([]);
+  expect(result.entries).toEqual(projected);
+  expect(result.entries[0].customBlockData?.occurrences.map(({ state }) => state)).toEqual([
+    "valid",
+    "invalid",
+    "untyped",
+  ]);
+  expect(JSON.stringify(result.entries)).not.toContain("Secret");
+
+  const [child] = parseCssDocs("/** @component child */ .child {}");
+  const merged = mergeInheritedEntry(child, result.entries[0], configuration);
+
+  expect(merged.customBlockData).toBeUndefined();
+  expect(merged.customBlocks).toBeUndefined();
 });
 
 test("reports a missing root property in a 1.0 provider snapshot", () => {
