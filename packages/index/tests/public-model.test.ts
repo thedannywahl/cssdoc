@@ -1,8 +1,49 @@
-import { CssDocConfiguration, mergeInheritedEntry, parseCssDocs, toJson } from "@cssdoc/core";
+import {
+  CssDocConfiguration,
+  CssDocTagDefinition,
+  mergeInheritedEntry,
+  parseCssDocs,
+  toJson,
+} from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
-import { createIndex, projectPublicSnapshot, resolveEntryProseLinks } from "../src/index.ts";
+import {
+  createIndex,
+  projectPublicSnapshot,
+  projectRenderSnapshot,
+  resolveEntryProseLinks,
+} from "../src/index.ts";
 import { projectPublicModel } from "../src/public-model.ts";
+
+test("rejects forged typed values before public model projection", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["high"] },
+      },
+    }),
+  );
+  const entries = parseCssDocs("/** @component button\n * @priority high\n */ .button {}", {
+    configuration,
+  });
+  const occurrence = entries[0].customBlockData!.occurrences[0];
+  if (occurrence.state === "untyped") throw new Error("Expected a typed occurrence.");
+  occurrence.value = "forged";
+
+  expect(() => projectPublicSnapshot(entries)).toThrow("does not match its declaration");
+  expect(() => projectPublicSnapshot(entries, { includePrivate: true })).toThrow(
+    "does not match its declaration",
+  );
+  expect(() => projectRenderSnapshot(entries, { includePrivate: true })).toThrow(
+    "does not match its declaration",
+  );
+});
 
 test("projects composed properties only when every origin is uniquely public", () => {
   const [owner, visible, hidden] = parseCssDocs(

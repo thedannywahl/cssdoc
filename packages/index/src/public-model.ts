@@ -1,4 +1,5 @@
 import {
+  assertCustomBlockContracts,
   projectPublicEntry,
   selectExampleIndices,
   type CssDocConfiguration,
@@ -484,12 +485,13 @@ function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions)
  * @param entries - Original records, including private reference targets.
  * @param options - Source lookups and optional rendering of literal labels.
  * @returns Public records with private content and target identities removed.
- * @throws If a field has conflicting possible prose interpretations.
+ * @throws If custom block contracts are inconsistent or prose interpretations conflict.
  */
 export function projectPublicModel(
   entries: readonly CssDocEntry[],
   options: PublicModelOptions,
 ): CssDocEntry[] {
+  assertCustomBlockContracts(entries);
   return entries
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
     .map((original) => projectPublicRecord(original, options));
