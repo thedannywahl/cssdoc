@@ -75,6 +75,28 @@ test("renders typed custom blocks safely and omits private occurrences", async (
   expect(html).not.toContain("<script>");
 });
 
+test("renders an absent optional custom-block value as an empty table cell", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "boolean" },
+        optional: true,
+      },
+    }),
+  );
+  const [entry] = parseCssDocs("/** @component card\n * @priority\n */ .card {}", {
+    configuration,
+  });
+
+  expect(renderEntry(entry)).toContain("| &#64;priority | valid | — |");
+});
+
 test("renders projected selector contexts separately from authored related records", () => {
   const [entry] = parseCssDocs("/** @component card */ .card {}");
   entry.selectorContexts = [

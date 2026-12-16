@@ -59,3 +59,28 @@ test("rejects inconsistent invalid states and conflicting contract revisions", (
 
   expect(() => assertCustomBlockContracts([...entries, other])).toThrow("Conflicting");
 });
+
+test("rejects contradictory occurrence states, placements, and duplicate declarations", () => {
+  const entries = fixture();
+  const data = entries[0].customBlockData!;
+  const occurrence = data.occurrences[0];
+  if (occurrence.state === "untyped") throw new Error("Expected a typed occurrence.");
+  occurrence.issues = [{ reason: "type", range: occurrence.valueRange }];
+
+  expect(() => assertCustomBlockContracts(entries)).toThrow("must not have issues");
+
+  occurrence.issues = [];
+  occurrence.placement = "body";
+
+  expect(() => assertCustomBlockContracts(entries)).toThrow("disallowed placement");
+
+  occurrence.placement = "header";
+  occurrence.rawValue = "";
+
+  expect(() => assertCustomBlockContracts(entries)).toThrow("Missing custom block value");
+
+  occurrence.rawValue = "high";
+  data.declarations.push(data.declarations[0]);
+
+  expect(() => assertCustomBlockContracts(entries)).toThrow("Duplicate custom block declaration");
+});

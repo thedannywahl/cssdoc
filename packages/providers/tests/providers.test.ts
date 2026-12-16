@@ -164,6 +164,31 @@ test("reports typed custom-block value problems at their authored ranges", () =>
   ).toBe(false);
 });
 
+test("does not invent a diagnostic location for a typed occurrence without a source range", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "boolean" },
+      },
+    }),
+  );
+  const sourceIndex = createIndex("/** @component button\n * @priority invalid\n */ .button {}", {
+    configuration,
+  });
+  const occurrence = sourceIndex.records[0].entry.customBlockData!.occurrences[0];
+  delete occurrence.range;
+
+  expect(lintModel(sourceIndex).some(({ rule }) => rule === "invalid-custom-block-value")).toBe(
+    false,
+  );
+});
+
 test("checks custom-block inline metadata against its declared permissions", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
