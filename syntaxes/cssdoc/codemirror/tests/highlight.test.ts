@@ -328,3 +328,12 @@ test("highlights @annotation and @ref payload", () => {
   expect(toks).toContainEqual({ type: "tag", text: "@ref" });
   expect(toks).toContainEqual({ type: "ref", text: "1." });
 });
+
+test("highlights named @ref subjects and their divider", () => {
+  const src = "/** @ref badge.icon-1 - badge.icon-1 is prose too. */";
+  const toks = label(src);
+
+  expect(toks).toContainEqual({ type: "tag", text: "@ref" });
+  expect(toks).toContainEqual({ type: "ref", text: "badge.icon-1" });
+  expect(toks).toContainEqual({ type: "punct", text: "-" });
+});
