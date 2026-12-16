@@ -328,6 +328,7 @@
           "packages/core/src/prose/links.ts",
           "packages/core/src/query-normalization.ts",
           "packages/core/src/schema.ts",
+          "packages/core/src/model-json-schema.ts",
           "packages/core/src/selector-normalization.ts",
           "packages/core/src/selectors.ts",
         ],

@@ -7,33 +7,19 @@
 
 import { ArkErrors, type JsonSchema, scope, type } from "arktype";
 
+import {
+  isCardinality,
+  modelJsonSchemaFallback,
+  uniqueItems,
+  validSelectorContextRange,
+} from "./model-json-schema.ts";
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
-import type { CssDocEntry, StructureNode } from "./model.ts";
+import type { CssDocEntry } from "./model.ts";
 
 export { ArkErrors } from "arktype";
 
 /** Matches the lowercase, hyphen-separated example-label vocabulary. */
 const EXAMPLE_LABEL = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-/** Matches cardinality values supported by the serialized structure model. */
-const STORED_CARDINALITY = /^(?:optional|many|one-or-more|max-\d+|one-or-more-max-\d+)$/;
-
-/** Checks that a model array contains no duplicate values. */
-function uniqueItems(items: readonly unknown[]): boolean {
-  return new Set(items).size === items.length;
-}
-
-/** Checks a half-open source range without rounding unsafe integers. */
-function validSelectorContextRange(value: { start: number; end: number }): boolean {
-  return (
-    Number.isSafeInteger(value.start) && Number.isSafeInteger(value.end) && value.end > value.start
-  );
-}
-
-/** Narrows a string to a supported serialized structure cardinality. */
-function isCardinality(value: string): value is NonNullable<StructureNode["cardinality"]> {
-  return STORED_CARDINALITY.test(value);
-}
-
 /** Defines runtime validators and JSON Schema export behavior for the model. */
 const model = scope(
   {
@@ -376,31 +362,7 @@ const model = scope(
     toJsonSchema: {
       target: "draft-07",
       useRefs: true,
-      fallback: {
-        unit: (context) => {
-          // undefined union branches accept no JSON values; optional omission remains valid.
-          if (context.unit === undefined) return { not: {} };
-          throw new TypeError("Cannot export a non-JSON model value");
-        },
-        predicate: (context) => {
-          const { predicate, base } = context;
-          if (predicate === uniqueItems && "type" in base && base.type === "array") {
-            return { ...base, uniqueItems: true };
-          }
-          if (predicate === isCardinality && "type" in base && base.type === "string") {
-            return { ...base, pattern: STORED_CARDINALITY.source };
-          }
-          // JSON numbers are finite; this predicate doesn't add a JSON Schema constraint.
-          if (predicate === Number.isFinite && "type" in base && base.type === "number") {
-            return base;
-          }
-          // Draft-07 cannot compare sibling properties or enforce safe integer precision.
-          if (predicate === validSelectorContextRange) {
-            return base;
-          }
-          throw new TypeError("Cannot export an unrecognized model predicate to JSON Schema");
-        },
-      },
+      fallback: modelJsonSchemaFallback,
     },
   },
 ).export();
