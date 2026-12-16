@@ -17,6 +17,67 @@ a registered canonical tag. Inline `metadata` declares nonempty unique `parents`
 (`none`, `optional`, `required`); parent/header restrictions are validated. Custom prose use and
 header metadata are separate. Adding a tag doesn't add consumer-specific rendering logic.
 
+#### Typed custom blocks
+
+In 1.1, a block definition can opt into a portable value contract:
+
+```json
+{
+  "configVersion": 1,
+  "tagDefinitions": [
+    {
+      "tagName": "priority",
+      "syntaxKind": "block",
+      "allowMultiple": true,
+      "customBlock": {
+        "identity": "example/priority",
+        "revision": 1,
+        "placement": "either",
+        "value": { "kind": "enum", "values": ["low", "normal", "high"] },
+        "inlineTags": ["private"]
+      }
+    }
+  ]
+}
+```
+
+```css
+/**
+ * @component button - Starts an action.
+ * @priority - high
+ * @priority low {@private} - Internal priority.
+ * @priority high - Primary action.
+ */
+.button {
+}
+```
+
+`identity` uses lowercase `namespace/name`; `revision` is a positive safe integer. Reuse an
+identity and revision only for identical contracts. `placement` is `header`, `body`, or `either`.
+A header value precedes the divider and can have separate prose after it; a body value follows
+the divider. Values occupy the first authored line. Continuation lines are prose.
+
+Value kinds are `string`, `boolean`, `number`, `integer`, `enum`, and `list`. An enum's `values`
+are unique strings; a list's `items` is one scalar descriptor, not another list. Numbers must be
+finite and integers exactly representable. Values aren't coerced. Quote strings when needed to
+preserve a divider; an optional absent value differs from `""`. Set `optional` to allow absence.
+
+`inlineTags` lists permitted header metadata. `private` hides that occurrence from public output;
+malformed metadata fails closed. Metadata definitions and aliases must resolve in the configuration.
+Existing definitions without `customBlock` remain untyped. Unknown tags stay unknown: changing
+their diagnostic severity doesn't register them or infer a type. Typed value failures use
+`invalid-custom-block-value`; configure its severity like other lint rules.
+
+The model carries `customBlockData` with source-ordered valid, invalid, and untyped occurrences
+and their referenced declarations. `customBlocks` remains the compatibility view. The base Draft-07
+schema checks the model shape; resolved contract validation also checks values against declarations.
+The JSON emitter validates and projects typed blocks before publishing. Core's `toJson` rejects
+typed-block snapshots; use `@cssdoc/json` instead. For programmatic parsing and direct renderers,
+pass the active configuration so custom tags and inline aliases are interpreted consistently.
+
+Upgrade model consumers before producers: 1.1 readers accept supported 1.0 snapshots as untyped
+data, but 1.0 readers aren't guaranteed to accept 1.1 snapshots.
+
 ### supportForTags
 
 Map names to true/false to enable/disable them. Null entries reset one tag; null for the whole map
