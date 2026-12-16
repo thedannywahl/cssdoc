@@ -24,6 +24,7 @@ import {
   validateProjectModelInput,
   type InterpolationResolver,
   type JavaScriptCssScanner,
+  type RecordMetadataResolver,
 } from "@cssdoc/embedded";
 import {
   entriesForProject,
@@ -136,6 +137,8 @@ export interface BuildCssApiOptions extends RenderEntryOptions, RenderIndexOptio
   resolveInterpolations?: InterpolationResolver;
   /** Discover CSS templates using an injected JavaScript parser. */
   scanJavaScript?: JavaScriptCssScanner;
+  /** Attach host binding metadata to parsed JavaScript records. */
+  applyTemplateMetadata?: RecordMetadataResolver;
   /** The sidebar file name (defaults to `css-sidebar.json`). */
   sidebarFileName?: string;
   /** Explicit portable output slugs keyed by record reference. */
@@ -338,6 +341,7 @@ function parseSourceInput(options: BuildCssApiOptions): CssDocEntry[] {
           parse,
           resolveInterpolations: options.resolveInterpolations,
           scanJavaScript: options.scanJavaScript,
+          applyTemplateMetadata: options.applyTemplateMetadata,
         })
       : parseCssDocs(css, {
           configuration: options.configuration,
@@ -354,6 +358,9 @@ function validateSourceParsers(options: BuildCssApiOptions): void {
   }
   if (options.scanJavaScript && options.lang !== "js") {
     throw new TypeError("JavaScript scanning requires a JavaScript source.");
+  }
+  if (options.applyTemplateMetadata && options.lang !== "js") {
+    throw new TypeError("Template metadata requires a JavaScript source.");
   }
 }
 

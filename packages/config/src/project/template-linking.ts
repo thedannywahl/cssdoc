@@ -1,4 +1,5 @@
 import { isPortableSourceKey, type CssDocEntry } from "@cssdoc/core";
+import { assertRecordIdentities } from "@cssdoc/embedded";
 import {
   CssDocIndex,
   resolveTemplateImports,
@@ -34,21 +35,10 @@ export function replaceSourceEntries(
   index: CssDocIndex,
   entries: readonly CssDocEntry[],
 ): CssDocIndex {
-  if (
-    entries.length !== index.records.length ||
-    entries.some((entry, position) => {
-      const original = index.records[position].entry;
-      return (
-        entry.name !== original.name ||
-        entry.kind !== original.kind ||
-        entry.source?.file !== original.source?.file ||
-        entry.source?.line !== original.source?.line ||
-        entry.source?.column !== original.source?.column
-      );
-    })
-  ) {
-    throw new TypeError("Host analysis must preserve record identities and order.");
-  }
+  assertRecordIdentities(
+    index.records.map((record) => record.entry),
+    entries,
+  );
   return new CssDocIndex(
     index.records.map((record, position) => ({ ...record, entry: entries[position] })),
     index.file,

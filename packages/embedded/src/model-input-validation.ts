@@ -4,6 +4,7 @@ import type { CssDialect } from "@cssdoc/dialects";
 import type { EmbeddedHost } from "./host-types.ts";
 import type { InterpolationResolver } from "./interpolation-ranges.ts";
 import type { JavaScriptCssScanner } from "./javascript-scanner.ts";
+import type { RecordMetadataResolver } from "./record-metadata.ts";
 
 /** A parsed model or source input shared by the output adapters. */
 export interface ModelInput {
@@ -23,12 +24,17 @@ export interface ModelInput {
   resolveInterpolations?: InterpolationResolver;
   /** Discover CSS templates using an injected JavaScript parser. */
   scanJavaScript?: JavaScriptCssScanner;
+  /** Attach host binding metadata to parsed JavaScript records. */
+  applyTemplateMetadata?: RecordMetadataResolver;
 }
 
 /** Ensures a resolver has embedded source to operate on. */
 export function validateInterpolationResolverInput(input: ModelInput): void {
   if (input.scanJavaScript && (input.entries || input.lang !== "js")) {
     throw new TypeError("JavaScript scanning requires a JavaScript source, not parsed entries.");
+  }
+  if (input.applyTemplateMetadata && (input.entries || input.lang !== "js")) {
+    throw new TypeError("Template metadata requires a JavaScript source, not parsed entries.");
   }
   if (!input.resolveInterpolations) return;
   if (input.entries) {
@@ -47,7 +53,8 @@ export function hasModelSourceOptions(input: ModelInput): boolean {
     input.lang !== undefined ||
     input.dialect !== undefined ||
     input.resolveInterpolations !== undefined ||
-    input.scanJavaScript !== undefined
+    input.scanJavaScript !== undefined ||
+    input.applyTemplateMetadata !== undefined
   );
 }
 

@@ -51,7 +51,8 @@ parsed source between scanning, interpolation resolution, and `getProgram(source
 Their `analyzeTemplates` callback derives selector imports and documented exports for project linking
 without parsing the host source again.
 `applyLocalSelectorContexts` attaches same-file selector references to source records.
-`applyTemplateMetadata` attaches the same unambiguous binding metadata in project loaders.
+`applyTemplateMetadata` attaches the same unambiguous binding metadata in project loaders and
+direct JavaScript source parsing, including emitter inputs.
 Node hosts can use `createNodeEmbeddedOptionsLoader()` from `@cssdoc/embedded-estree/node` to
 choose Oxc, falling back to Babel only if Oxc's native binding can't load. Install both peers.
 

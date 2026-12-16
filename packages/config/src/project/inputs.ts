@@ -50,7 +50,7 @@ export interface ProjectInputs extends ReferenceLookup {
 /** Selects parser-backed embedded options for one source path. */
 export type ProjectEmbeddedOptions = (path: string) => Pick<
   EmbeddedOptions,
-  "resolveInterpolations" | "scanJavaScript"
+  "resolveInterpolations" | "scanJavaScript" | "applyTemplateMetadata"
 > & {
   /** Optional host analysis, using the same parsed source as the scanner and resolver. */
   analyzeTemplates?: (
@@ -59,12 +59,6 @@ export type ProjectEmbeddedOptions = (path: string) => Pick<
     entries: readonly CssDocEntry[],
     options: EmbeddedOptions,
   ) => { imports: readonly TemplateModuleImport[]; exports: readonly TemplateModuleExport[] };
-  /** Optional host binding metadata. Entries must retain their order and identity fields. */
-  applyTemplateMetadata?: (
-    source: string,
-    projection: CssProjection,
-    entries: readonly CssDocEntry[],
-  ) => CssDocEntry[];
   /** Optional same-file selector analysis. Entries must retain their order and identity fields. */
   applyLocalSelectorContexts?: (
     source: string,

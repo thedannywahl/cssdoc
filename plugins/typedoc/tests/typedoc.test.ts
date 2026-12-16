@@ -83,6 +83,31 @@ test("emitCssApi forwards the JavaScript template scanner", () => {
   }
 });
 
+test("emitCssApi forwards host template metadata", () => {
+  const css = "/** @component card */ const Card = css`.card {}`;";
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-metadata-"));
+  try {
+    const result = emitCssApi({
+      outputDirectory: out,
+      css,
+      sourceKey: "card.js",
+      lang: "js",
+      applyTemplateMetadata: (_source, _projection, entries) =>
+        entries.map((entry) => ({
+          ...entry,
+          source: {
+            ...entry.source,
+            binding: { name: "Card", kind: "component", exportedNames: [] },
+          },
+        })),
+    });
+
+    expect(result.entries[0].source?.binding?.name).toBe("Card");
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test("TypeDoc validates the registered modifier precedence option", async () => {
   const app = await Application.bootstrap({ plugin: [], tsconfig });
   load(app);

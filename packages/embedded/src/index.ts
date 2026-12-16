@@ -69,6 +69,7 @@ import {
 } from "./model-input-validation.ts";
 import { createDialectProjectionParser } from "./projection-parser.ts";
 import { writeProjectionRange } from "./projection-text.ts";
+import { applyRecordMetadata, type RecordMetadataResolver } from "./record-metadata.ts";
 import { nearestDocComment, recoverCssDocs, type EmbeddedRecoveryResult } from "./recovery.ts";
 
 export { scanClassUsages, type ClassToken, type ClassUsageSite } from "./class-usage.ts";
@@ -80,6 +81,7 @@ export type {
 export { projectionRecordEnds, resolveInterpolationRanges } from "./interpolation-ranges.ts";
 export type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
 export { detectEmbeddedHost } from "./host-detection.ts";
+export { assertRecordIdentities, type RecordMetadataResolver } from "./record-metadata.ts";
 export type { EmbeddedRecoveryResult, EmbeddedSyntaxDiagnostic } from "./recovery.ts";
 export type {
   JavaScriptCssScan,
@@ -112,6 +114,7 @@ export function resolveModelInput(input: ModelInput): CssDocEntry[] {
         parse,
         resolveInterpolations: input.resolveInterpolations,
         scanJavaScript: input.scanJavaScript,
+        applyTemplateMetadata: input.applyTemplateMetadata,
       })
     : parseCssDocs(css, { configuration: input.configuration, fileName: input.sourceKey, parse });
 }
@@ -176,6 +179,8 @@ export interface EmbeddedOptions {
   resolveInterpolations?: InterpolationResolver;
   /** Optional parser-backed scanner for a complete JavaScript host source. */
   scanJavaScript?: JavaScriptCssScanner;
+  /** Attach host binding metadata without changing parsed record identities. */
+  applyTemplateMetadata?: RecordMetadataResolver;
 }
 
 /** One embedded CSS region discovered in a host source. */
@@ -730,6 +735,7 @@ function prepareEmbeddedSource<
   const ranges = resolveInterpolationRanges(source, projection, opts);
   return {
     css: projection.css,
+    projection,
     options: {
       ...opts,
       parse,
@@ -752,8 +758,9 @@ export function parseCssDocsFromSource(
   source: string,
   opts: EmbeddedOptions & ParseOptions = {},
 ): CssDocEntry[] {
-  const { css, options } = prepareEmbeddedSource(source, opts);
-  return parseCssDocs(css, options);
+  const { css, options, projection } = prepareEmbeddedSource(source, opts);
+  const entries = parseCssDocs(css, options);
+  return applyRecordMetadata(source, projection, entries, opts);
 }
 
 /** Parse embedded CSS while reporting and recovering unfinished block comments. */
@@ -764,11 +771,12 @@ export function recoverCssDocsFromSource(
   const { regions, comments } = scan(source, opts);
   const projection = projectCssWithInterpolations(source, opts);
   const ranges = resolveInterpolationRanges(source, projection, opts);
-  return recoverCssDocs(source, projection.css, regions, comments, {
+  const result = recoverCssDocs(source, projection.css, regions, comments, {
     ...opts,
     interpolations: ranges,
     recordEndOffsets: opts.recordEndOffsets ?? projectionRecordEnds(projection),
   });
+  return { ...result, entries: applyRecordMetadata(source, projection, result.entries, opts) };
 }
 
 /**

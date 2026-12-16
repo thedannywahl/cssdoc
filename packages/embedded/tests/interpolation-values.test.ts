@@ -129,6 +129,45 @@ test("shared model input validates and forwards an injected JavaScript scanner",
   );
 });
 
+test("direct and shared parsing apply host metadata without changing record identity", () => {
+  const css = "/** @component card */ const Card = css`.card {}`;";
+  const applyTemplateMetadata = (
+    _source: string,
+    _projection: ReturnType<typeof projectCssWithInterpolations>,
+    entries: ReadonlyArray<ReturnType<typeof parseCssDocsFromSource>[number]>,
+  ) =>
+    entries.map((entry) => ({
+      ...entry,
+      source: {
+        ...entry.source,
+        binding: { name: "Card", kind: "component" as const, exportedNames: [] },
+      },
+    }));
+
+  expect(
+    parseCssDocsFromSource(css, { host: "js", applyTemplateMetadata })[0].source?.binding,
+  ).toMatchObject({ name: "Card" });
+  expect(
+    resolveModelInput({ css, lang: "js", applyTemplateMetadata })[0].source?.binding,
+  ).toMatchObject({ name: "Card" });
+  expect(
+    recoverCssDocsFromSource(css, { host: "js", applyTemplateMetadata }).entries[0].source?.binding,
+  ).toMatchObject({ name: "Card" });
+  expect(() => resolveModelInput({ css, applyTemplateMetadata })).toThrow(/JavaScript source/u);
+  expect(() => resolveModelInput({ entries: [], lang: "js", applyTemplateMetadata })).toThrow(
+    /parsed entries/u,
+  );
+  expect(() =>
+    parseCssDocsFromSource(css, {
+      host: "js",
+      applyTemplateMetadata: (_source, _projection, entries) => {
+        entries[0].name = "changed";
+        return [...entries];
+      },
+    }),
+  ).toThrow(/preserve record identities/u);
+});
+
 test("embedded projection exposes dynamic value sites without masked values", () => {
   const source = [
     "const styles = css`",
