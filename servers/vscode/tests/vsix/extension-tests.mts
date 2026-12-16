@@ -19,8 +19,12 @@ import {
 
 import { VsixManifest, VsixTestEnvironment, VSIX_PROBE_CSS } from "./contract.mts";
 
-/** Extracts decorator token text from VS Code's line-relative five-integer encoding. */
-function semanticTagTexts(document: TextDocument, tokens: SemanticTokens): string[] {
+/** Extracts token text by legend index from VS Code's line-relative five-integer encoding. */
+function semanticTokenTexts(
+  document: TextDocument,
+  tokens: SemanticTokens,
+  tokenType: number,
+): string[] {
   const { data } = tokens;
   assert.equal(data.length % 5, 0, "Semantic-token data must contain complete token tuples.");
   const lines = document.getText().split(/\r?\n/u);
@@ -32,14 +36,14 @@ function semanticTagTexts(document: TextDocument, tokens: SemanticTokens): strin
     const deltaLine = data[index];
     const deltaStart = data[index + 1];
     const length = data[index + 2];
-    const tokenType = data[index + 3];
+    const actualTokenType = data[index + 3];
     assert.notEqual(deltaLine, undefined);
     assert.notEqual(deltaStart, undefined);
     assert.notEqual(length, undefined);
-    assert.notEqual(tokenType, undefined);
+    assert.notEqual(actualTokenType, undefined);
     line += deltaLine;
     character = deltaLine === 0 ? character + deltaStart : deltaStart;
-    if (tokenType !== 4) continue;
+    if (actualTokenType !== tokenType) continue;
     const lineText = lines[line];
     assert.notEqual(lineText, undefined, "A semantic token must stay within the document.");
     assert.ok(character + length <= lineText.length, "A semantic token must stay within its line.");
@@ -48,8 +52,8 @@ function semanticTagTexts(document: TextDocument, tokens: SemanticTokens): strin
   return tags;
 }
 
-/** Requests semantic tags from the active VS Code provider. */
-async function getSemanticTagTexts(document: TextDocument): Promise<string[]> {
+/** Requests semantic token text of one type from the active VS Code provider. */
+async function getSemanticTokenTexts(document: TextDocument, tokenType: number): Promise<string[]> {
   const tokens = await commands.executeCommand<SemanticTokens>(
     "vscode.provideDocumentSemanticTokens",
     document.uri,
@@ -59,7 +63,25 @@ async function getSemanticTagTexts(document: TextDocument): Promise<string[]> {
     undefined,
     "The installed language server didn't provide semantic tokens.",
   );
-  return semanticTagTexts(document, tokens);
+  return semanticTokenTexts(document, tokens, tokenType);
+}
+
+/** Requests decorator token text from the active VS Code provider. */
+const getSemanticTagTexts = (document: TextDocument) => getSemanticTokenTexts(document, 4);
+
+/** Checks installed semantic spans for valid header values and a prose divider. */
+async function assertHeaderSemanticSpans(document: TextDocument): Promise<void> {
+  const values = await getSemanticTokenTexts(document, 1);
+  assert.ok(values.includes("beta"), "The packaged server omitted an undivided argument.");
+  assert.ok(
+    values.includes("Form Controls"),
+    "The packaged server omitted a space-containing header argument.",
+  );
+  assert.ok(values.includes("phrasing"), "The packaged server omitted a metadata value.");
+  assert.ok(
+    (await getSemanticTokenTexts(document, 0)).includes("—"),
+    "The packaged server omitted the one-character prose divider.",
+  );
 }
 
 /** Install through VS Code's URI-based API and wait for its extension registry update. */
@@ -111,9 +133,18 @@ export async function run(): Promise<void> {
     "The installed bundled server didn't supply CSSDoc hover.",
   );
 
-  const expectedTags = ["@component", "@remarks", "@link"];
+  const expectedTags = [
+    "@component",
+    "@stage",
+    "@group",
+    "@element",
+    "@profile",
+    "@remarks",
+    "@link",
+  ];
   const firstTags = await getSemanticTagTexts(document);
   assert.deepEqual(firstTags, expectedTags, "The packaged server returned unexpected tag spans.");
+  await assertHeaderSemanticSpans(document);
 
   const secondPath = join(dirname(input.CSSDOC_VSIX_DOCUMENT), "second.css");
   writeFileSync(secondPath, "/** @component second-button */\n.second-button {}\n", { flag: "wx" });
@@ -132,7 +163,7 @@ export async function run(): Promise<void> {
   assert.equal(await workspace.applyEdit(edit), true, "The test document edit wasn't applied.");
   assert.deepEqual(
     await getSemanticTagTexts(document),
-    ["@utility", "@remarks", "@link"],
+    ["@utility", "@stage", "@group", "@element", "@profile", "@remarks", "@link"],
     "The packaged server didn't refresh semantic spans after a document change.",
   );
 

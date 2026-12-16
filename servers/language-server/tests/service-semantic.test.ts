@@ -222,7 +222,7 @@ test("semantic tokens use line-relative UTF-16 positions in multiline and inline
     ]),
   );
   expect(tokenText.map((token) => token.text)).not.toContain("Click me");
-  expect(tokenText.map((token) => token.text)).not.toContain("Old");
+  expect(tokenText.map((token) => token.text)).toContain("Old");
 });
 
 test("semantic tokens follow configured block ownership in embedded CSS and incomplete fences", () => {
@@ -322,6 +322,41 @@ test("semantic tokens include shared header arguments and dividers without overl
         i === 0 || tokens[i - 1].startCharacter + tokens[i - 1].length <= token.startCharacter,
     ),
   ).toBe(true);
+});
+
+test("semantic tokens retain undivided and multi-value header argument spans", () => {
+  const text = [
+    "/**",
+    " * @stage beta",
+    " * @group Form Controls",
+    " * @layer components, theme",
+    " * @container (width > 1px) — Query.",
+    " */",
+  ].join("\n");
+  const service = new CssDocLanguageService(createIndex(""));
+  const lines = text.split("\n");
+  const tokens = service
+    .semanticTokens(text)
+    .toSorted(
+      (left, right) => left.line - right.line || left.startCharacter - right.startCharacter,
+    );
+
+  expect(
+    tokens.map((token) => ({
+      text: lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
+      type: token.tokenType,
+    })),
+  ).toEqual([
+    { text: "@stage", type: 4 },
+    { text: "beta", type: 1 },
+    { text: "@group", type: 4 },
+    { text: "Form Controls", type: 1 },
+    { text: "@layer", type: 4 },
+    { text: "components, theme", type: 1 },
+    { text: "@container", type: 4 },
+    { text: "(width > 1px)", type: 1 },
+    { text: "—", type: 0 },
+  ]);
 });
 
 test("semantic tokens expose shared Markdown spans without overlapping inline tags", () => {

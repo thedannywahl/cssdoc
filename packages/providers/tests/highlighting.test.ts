@@ -1,4 +1,4 @@
-import { CssDocConfiguration } from "@cssdoc/core/lite";
+import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core/lite";
 import { expect, test } from "vite-plus/test";
 
 import { highlightDocComment, highlightDocComments } from "../src/highlighting.ts";
@@ -58,6 +58,154 @@ test("highlights undivided subjects and header-only metadata without overlap", (
     ["inlinePunctuation", "}"],
   ]);
   expect(spans.every((span, i) => i === 0 || spans[i - 1].end <= span.start)).toBe(true);
+});
+
+const HEADER_ARGUMENT_CASES: ReadonlyArray<{
+  header: string;
+  args: readonly string[];
+  divider?: string;
+}> = [
+  { header: "@component card - Component.", args: ["card"], divider: "-" },
+  { header: "@name card", args: ["card"] },
+  { header: "@utility helper - Utility.", args: ["helper"], divider: "-" },
+  { header: "@declaration --color - Color.", args: ["--color"], divider: "-" },
+  { header: '@selector [data-theme="night"]', args: ['[data-theme="night"]'] },
+  { header: "@stage beta", args: ["beta"] },
+  { header: "@remarks a11y - Guidance.", args: ["a11y"], divider: "-" },
+  { header: "@deprecated legacy", args: ["legacy"] },
+  { header: "@example docs, demo - Example.", args: ["docs, demo"], divider: "-" },
+  { header: "@since 1.1", args: ["1.1"] },
+  { header: "@group Form Controls", args: ["Form Controls"] },
+  { header: "@annotation keyboard - Keyboard guidance.", args: ["keyboard"], divider: "-" },
+  { header: "@ref 1.", args: ["1."] },
+  {
+    header: "@modifier .button--busy {@interaction} — Busy.",
+    args: [".button--busy"],
+    divider: "—",
+  },
+  {
+    header: "@affects modifier(.button--busy) -> button - Affects the button.",
+    args: ["modifier(.button--busy) -> button"],
+    divider: "-",
+  },
+  {
+    header: '@part [data-slot="action"] {@as action} - Action.',
+    args: ['[data-slot="action"]'],
+    divider: "-",
+  },
+  { header: "@csspart header", args: ["header"] },
+  {
+    header: '@property --color {@syntax "<color>"} - Color.',
+    args: ["--color"],
+    divider: "-",
+  },
+  { header: '@cssstate [aria-sort="ascending"]', args: ['[aria-sort="ascending"]'] },
+  { header: "@pseudo ::before", args: ["::before"] },
+  { header: "@wrapper .button-wrapper", args: [".button-wrapper"] },
+  { header: "@slot actions", args: ["actions"] },
+  { header: "@token --color, --space", args: ["--color, --space"] },
+  { header: "@function --theme", args: ["--theme"] },
+  { header: "@keyframes fade", args: ["fade"] },
+  { header: "@layer components, theme", args: ["components, theme"] },
+  { header: "@scope (.card) to (.page)", args: ["(.card) to (.page)"] },
+  { header: "@container (width > 1px)", args: ["(width > 1px)"] },
+  { header: "@supports (display: grid)", args: ["(display: grid)"] },
+  { header: "@media (width > 1px)", args: ["(width > 1px)"] },
+  {
+    header: "@element button, input {@profile phrasing} - Elements.",
+    args: ["button, input"],
+    divider: "-",
+  },
+  { header: "@related other", args: ["other"] },
+  { header: "@extends base", args: ["base"] },
+  { header: "@memberOf parent {@restricted}", args: ["parent"] },
+  { header: "@member side-nav, toolbar {@restricted}", args: ["side-nav, toolbar"] },
+];
+
+test.each(HEADER_ARGUMENT_CASES)(
+  "highlights the complete header argument for $header",
+  ({ header, args, divider }) => {
+    const source = `/** ${header} */`;
+    const spans = highlightDocComment(source);
+
+    expect(
+      spans
+        .filter((span) => span.role === "argument")
+        .map((span) => source.slice(span.start, span.end)),
+    ).toEqual(args);
+    expect(
+      spans
+        .filter((span) => span.role === "divider")
+        .map((span) => source.slice(span.start, span.end)),
+    ).toEqual(divider === undefined ? [] : [divider]);
+    expect(spans.every((span, index) => index === 0 || spans[index - 1].end <= span.start)).toBe(
+      true,
+    );
+  },
+);
+
+test.each(["readonly", "global", "preventExtensions", "sealed", "frozen", "structure"])(
+  "does not invent a header argument for @%s",
+  (tag) => {
+    const source = `/** @${tag} */`;
+    const spans = highlightDocComment(source);
+
+    expect(spans.filter((span) => span.role === "argument")).toEqual([]);
+  },
+);
+
+test("highlights explicitly typed header values but not body-placed values", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["low", "high"] },
+      },
+    }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "payload",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/payload",
+        revision: 1,
+        placement: "body",
+        value: { kind: "string" },
+      },
+    }),
+  );
+  const header = "/** @priority high */";
+  const body = "/** @payload - high */";
+
+  expect(
+    highlightDocComment(header, configuration)
+      .filter((span) => span.role === "argument")
+      .map((span) => header.slice(span.start, span.end)),
+  ).toEqual(["high"]);
+  expect(
+    highlightDocComment(body, configuration).filter((span) => span.role === "argument"),
+  ).toEqual([]);
+});
+
+test("keeps header metadata payloads distinct from block arguments and links", () => {
+  const source = '/** @part [data-slot="action"] {@as action} — Action. */';
+  const tokens = highlightDocComment(source);
+
+  expect(tokens.map(({ role, start, end }) => [role, source.slice(start, end)])).toEqual([
+    ["blockTag", "@part"],
+    ["argument", '[data-slot="action"]'],
+    ["inlinePunctuation", "{"],
+    ["inlineTag", "@as"],
+    ["inlineContent", "action"],
+    ["inlinePunctuation", "}"],
+    ["divider", "—"],
+  ]);
 });
 
 test("highlights prose custom properties outside inline code", () => {

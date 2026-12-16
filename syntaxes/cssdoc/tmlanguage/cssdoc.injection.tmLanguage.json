@@ -40,6 +40,9 @@
           "include": "#inline-code"
         },
         {
+          "include": "#header-metadata"
+        },
+        {
           "include": "#inline-tag"
         },
         {
@@ -132,9 +135,37 @@
         }
       ]
     },
+    "header-metadata": {
+      "name": "meta.header-metadata.cssdoc",
+      "begin": "(\\{)(@(?:deprecated|global|private|as|interaction|alias|replacement|restricted|syntax|initial|inherits|profile|for))\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.begin.cssdoc"
+        },
+        "2": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "(\\})",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.end.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "match": "[ \\t]*([^\\s}](?:[^}]*[^\\s}])?)[ \\t]*",
+          "captures": {
+            "1": {
+              "name": "variable.parameter.cssdoc"
+            }
+          }
+        }
+      ]
+    },
     "inline-tag": {
       "name": "meta.inline-tag.cssdoc",
-      "begin": "(\\{)(@(?:deprecated|global|link|private|as|interaction|alias|replacement|restricted|syntax|initial|inherits|profile|for))\\b",
+      "begin": "(\\{)(@(?:link|private))\\b",
       "beginCaptures": {
         "1": {
           "name": "punctuation.definition.tag.begin.cssdoc"
@@ -468,6 +499,9 @@
         },
         {
           "include": "#inline-code"
+        },
+        {
+          "include": "#header-metadata"
         },
         {
           "include": "#inline-tag"

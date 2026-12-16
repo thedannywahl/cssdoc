@@ -23,13 +23,22 @@ ordinary CSS/SCSS/Less at-rules as documentation tags outside comments.
 Protected code isn't interpreted as block tags. Nested structure at-rules retain structure ownership.
 Line-by-line TextMate tokenization can still be ambiguous when a top-level CSS-named tag's opening
 brace occurs on a later line; parsing remains the authority for syntax and semantic results.
+Header metadata values use the `variable.parameter.cssdoc` scope, while prose link payloads use
+`markup.underline.link.cssdoc`. TextMate remains a lexical fallback and doesn't validate all
+parent-specific metadata placements, scope prose dividers consistently, or recover every complex
+header argument boundary.
 
 ## Tag boundaries and customization
 
 The language server's semantic decorator tokens cover the full tag name, including its leading
 `@` (`@component`, `@link`), but not inline-tag braces. This differs from 1.0, where semantic tag
 tokens omitted `@`; integrations that inspect or transform semantic-token ranges should account for
-the wider range. CodeMirror's exported token types and `cm-cssdoc-*` classes are unchanged.
+the wider range. CodeMirror's exported category names and `cm-cssdoc-*` classes are unchanged,
+though header-metadata payloads now use the generic argument category instead of `link`.
+Provider-backed highlighters give syntactically valid header subjects an argument span whether or
+not the tag uses a prose divider. When present, `-` or `—` is a separate one-character divider
+span. Header-metadata payloads remain distinct from `{@link}` content; CodeMirror reserves its
+`link` token category for link content.
 
 The TextMate grammar recognizes built-in tags at the start of a doc comment or a doc-comment line.
 It leaves mentions such as `@component` in prose unscoped. TextMate is static: it can't read a

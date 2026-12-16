@@ -121,6 +121,7 @@ function docCommentPatterns(): TmRule[] {
     { include: "#tilde-fence" },
     { include: "#indented-code" },
     { include: "#inline-code" },
+    { include: "#header-metadata" },
     { include: "#inline-tag" },
     ...DOC_COMMENT_TAG_RULE_NAMES.map((name) => ({ include: `#doc-${name}` })),
     { include: "#custom-property" },
@@ -245,17 +246,39 @@ function inlineRules(): InjectionGrammar["repository"] {
         },
       ],
     },
+    "header-metadata": headerMetadataRule(),
     "inline-tag": inlineTagRule(),
   };
 }
 
-/** Builds the brace-delimited inline-tag rule from the canonical vocabulary. */
+/** Builds the brace-delimited header-metadata rule from the canonical vocabulary. */
+function headerMetadataRule(): TmRule {
+  const names = CSSDOC_TAGS.filter(
+    (tag) => tag.headerOnly || tag.headerMetadata || tag.name === "private",
+  ).map((tag) => tag.name);
+  return braceDelimitedTagRule("meta.header-metadata.cssdoc", names, [
+    {
+      match: String.raw`[ \t]*([^\s}](?:[^}]*[^\s}])?)[ \t]*`,
+      captures: { "1": { name: "variable.parameter.cssdoc" } },
+    },
+  ]);
+}
+
+/** Builds the brace-delimited prose inline-tag rule from the canonical vocabulary. */
 function inlineTagRule(): TmRule {
-  const names = CSSDOC_TAGS.filter((tag) => tag.kind === "inline" || tag.headerMetadata).map(
+  const names = CSSDOC_TAGS.filter((tag) => tag.kind === "inline" && !tag.headerOnly).map(
     (tag) => tag.name,
   );
+  return braceDelimitedTagRule("meta.inline-tag.cssdoc", names, [
+    { match: PIPE.source, name: "punctuation.separator.cssdoc" },
+    { match: `[^${BRACE_CLOSE_CHAR}${PIPE_CHAR}]+`, name: "markup.underline.link.cssdoc" },
+  ]);
+}
+
+/** Builds a brace-delimited tag context with shared punctuation and tag captures. */
+function braceDelimitedTagRule(name: string, names: readonly string[], patterns: TmRule[]): TmRule {
   return {
-    name: "meta.inline-tag.cssdoc",
+    name,
     begin: `(${BRACE_OPEN.source})(${createTagAlternation(names)})${WORD_BOUNDARY.source}`,
     beginCaptures: {
       "1": { name: "punctuation.definition.tag.begin.cssdoc" },
@@ -263,10 +286,7 @@ function inlineTagRule(): TmRule {
     },
     end: `(${BRACE_CLOSE.source})`,
     endCaptures: { "1": { name: "punctuation.definition.tag.end.cssdoc" } },
-    patterns: [
-      { match: PIPE.source, name: "punctuation.separator.cssdoc" },
-      { match: `[^${BRACE_CLOSE_CHAR}${PIPE_CHAR}]+`, name: "markup.underline.link.cssdoc" },
-    ],
+    patterns,
   };
 }
 

@@ -148,10 +148,41 @@ test("tokenizes modifier deprecation metadata as an inline tag", async () => {
     expect(
       deprecated.some((token) =>
         token.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "meta.inline-tag.cssdoc"),
+          part.scopes.some((scope) => scope.scopeName === "meta.header-metadata.cssdoc"),
         ),
       ),
     ).toBe(true);
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("tokenizes header-metadata values as arguments rather than links", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const source = "/** @element button {@profile phrasing} — Elements. {@link docs} */";
+    const tokens = highlighter
+      .codeToTokensBase(source, {
+        lang: "css",
+        theme: "github-light",
+        includeExplanation: "scopeName",
+      })
+      .flat();
+    const value = tokens.find((token) => token.content === "phrasing");
+    const scopes = value?.explanation?.flatMap((part) =>
+      part.scopes.map((scope) => scope.scopeName),
+    );
+    const link = tokens.find((token) => token.content.includes("docs"));
+    const linkScopes = link?.explanation?.flatMap((part) =>
+      part.scopes.map((scope) => scope.scopeName),
+    );
+
+    expect(scopes).toContain("variable.parameter.cssdoc");
+    expect(scopes).not.toContain("markup.underline.link.cssdoc");
+    expect(linkScopes).toContain("markup.underline.link.cssdoc");
   } finally {
     highlighter.dispose();
   }
