@@ -1,9 +1,38 @@
+import { createOxcEmbeddedOptions } from "@cssdoc/embedded-estree/oxc";
 import { createIndex } from "@cssdoc/index";
 import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
 import { expect, test, vi } from "vite-plus/test";
 
 import { CssDocLanguageService } from "../../src/service.ts";
 import type { EmbeddedOptionsProvider } from "../../src/service/embedded-options.ts";
+
+test("navigates local selector interpolations without a project configuration", () => {
+  const service = new CssDocLanguageService(
+    createIndex(""),
+    DEFAULT_RULE_SEVERITIES,
+    createOxcEmbeddedOptions,
+  );
+  const path = "/app/card.ts";
+  const text = [
+    "/** @component button {@private} - Local button. */",
+    "const Button = styled.button`.button {}`;",
+    "/** @component card */",
+    "const Card = styled.div`${Button}:hover .card {}`;",
+  ].join("\n");
+  const position = { line: 3, character: text.split("\n")[3].indexOf("${Button}") + 3 };
+  service.openDocument(path);
+
+  expect(service.hover(text, position, path, "typescript")?.contents).toContain("Local button.");
+  expect(service.definition(text, position, path, "typescript")).toMatchObject({
+    uri: path,
+    range: { start: { line: 0 } },
+  });
+  expect(
+    service.definition(text.replace("${Button}", "${Unknown}"), position, path, "typescript"),
+  ).toBeUndefined();
+
+  service.closeDocument(path);
+});
 
 test("injected interpolation resolution is used for embedded diagnostics", () => {
   const provider: EmbeddedOptionsProvider = () => ({

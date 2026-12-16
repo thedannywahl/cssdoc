@@ -11,9 +11,9 @@ If the host source has a syntax error, analysis uses the baseline scanner and re
 
 The standalone server selects Oxc and falls back to Babel if its native binding is unavailable.
 The bundled VS Code server uses Babel so the extension doesn't need a native binary.
-For configured project sources, hover and go-to-definition follow uniquely resolved local and
-relative-imported component selector interpolations, including unsaved edits. Ambiguous or unresolved
-references don't produce a navigation target.
+Hover and go-to-definition follow uniquely resolved local component selector interpolations,
+including unsaved edits. For configured project sources, they also follow relative imports.
+Ambiguous or unresolved references don't produce a navigation target.
 
 For VS Code and compatible editors, install the bundled extension from
 [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=cssdoc.cssdoc-vscode)

@@ -35,6 +35,7 @@ import {
   hoverForSelectorContext,
   definitionForSelectorContext,
   resolveNaming,
+  type SelectorContextTarget,
 } from "@cssdoc/providers";
 import type { NamedRegExp } from "@cssdoc/regex";
 
@@ -68,7 +69,13 @@ import {
 import { attributeFamilyHover, refHoverAt, unmaskContent } from "./service/hover.ts";
 import { propertyInlayHints } from "./service/inlay.ts";
 import { offsetAt, positionMapper } from "./service/position.ts";
-import { containsPath, workspaceScopes } from "./service/scopes.ts";
+import {
+  authorHoverReferences,
+  completionReferences,
+  scopeForBase,
+  scopeForPath,
+  workspaceScopes,
+} from "./service/scopes.ts";
 import { selectorTarget } from "./service/selector-context.ts";
 import {
   propertyAt,
@@ -205,16 +212,7 @@ export class CssDocLanguageService {
 
   /** The scope governing `path` — the deepest `cssdoc.json` dir containing it, else the default. */
   private scopeForPath(path?: string): ConfigScope {
-    let best: ConfigScope | undefined;
-    const scopes = this.workspaceScopes(path);
-    if (path) {
-      for (const s of scopes) {
-        if (s.dir && containsPath(s.dir, path) && (!best || s.dir.length > best.dir.length)) {
-          best = s;
-        }
-      }
-    }
-    return best ?? scopes.find((s) => !s.dir) ?? scopes[0];
+    return scopeForPath(this.scopes, this.outsideWorkspace, path);
   }
 
   /**
@@ -241,14 +239,6 @@ export class CssDocLanguageService {
         ),
       },
     ];
-  }
-
-  /** The scope whose index defines one of `tokens` as a component (which owns the referenced class). */
-  private scopeForBase(
-    tokens: string[],
-    scopes: ConfigScope[] = this.scopes,
-  ): ConfigScope | undefined {
-    return scopes.find((s) => tokens.some((t) => s.index.componentForClass(t)));
   }
 
   /**
@@ -298,14 +288,14 @@ export class CssDocLanguageService {
   ): LspCompletion[] {
     const governing = this.scopeForPath(path);
     const scope =
-      this.scopeForBase(tokens, scopes) ??
+      scopeForBase(tokens, scopes) ??
       (tokens.some((token) => governing.siblingIndex?.componentForClass(token))
         ? governing
         : undefined) ??
       governing;
     const index = scope.siblingIndex ?? scope.index;
     const base = tokens.find((token) => index.componentForClass(token));
-    const references = this.completionReferences(scope, scopes);
+    const references = completionReferences(scope, scopes);
     return completeClasses(base, index, references).map((completion) => toCompletion(completion));
   }
 
@@ -318,7 +308,7 @@ export class CssDocLanguageService {
     ];
     return indexes
       .flatMap(({ scope, index }) =>
-        completeCustomProperties(index, this.completionReferences(scope, scopes)),
+        completeCustomProperties(index, completionReferences(scope, scopes)),
       )
       .filter((completion) => {
         if (seen.has(completion.label)) return false;
@@ -326,25 +316,6 @@ export class CssDocLanguageService {
         return true;
       })
       .map((completion) => toCompletion(completion));
-  }
-
-  private completionReferences(scope: ConfigScope, scopes: ConfigScope[]): HoverReferenceContext {
-    const projectEntries = new Set(scopes.flatMap((item) => item.index.entries));
-    const references = this.authorHoverReferences(scope);
-    return {
-      ...references,
-      viewForEntry: (entry) => (projectEntries.has(entry) ? "author" : "public"),
-      lookupFor: (context) => {
-        if (!projectEntries.has(context.entry)) {
-          return { workspace: { complete: false, sources: [] } };
-        }
-        return (
-          references.lookupFor?.(context) ?? {
-            workspace: { complete: true, sources: [{ index: scope.index }] },
-          }
-        );
-      },
-    };
   }
 
   /**
@@ -394,18 +365,15 @@ export class CssDocLanguageService {
     // passing the original text so masked `${…}` interpolations are restored in the card.
     const embedded = embeddedAuthoring(text, path, languageId, this.embeddedOptions);
     if (embedded) {
-      const target = selectorTarget(text, offset, path, embedded.interpolations, governing);
-      if (target) {
-        return hoverForSelectorContext(
-          target,
-          this.hoverDetail,
-          this.hoverSections,
-          this.hoverSectionOrder,
-          exampleFilter,
-          this.hoverPresentation,
-          this.authorHoverReferences(governing),
-        );
-      }
+      const target = selectorTarget(
+        text,
+        offset,
+        path,
+        embedded.interpolations,
+        governing,
+        this.embeddedOptions,
+      );
+      if (target) return this.selectorHover(target, governing, exampleFilter);
       const h = this.authoringHover(
         embedded.text,
         offset,
@@ -422,6 +390,22 @@ export class CssDocLanguageService {
     }
 
     return this.usageHover(text, offset, path, governing, exampleFilter);
+  }
+
+  private selectorHover(
+    target: SelectorContextTarget,
+    scope: ConfigScope,
+    filter?: ExampleFilter | null,
+  ): LspHover | undefined {
+    return hoverForSelectorContext(
+      target,
+      this.hoverDetail,
+      this.hoverSections,
+      this.hoverSectionOrder,
+      filter,
+      this.hoverPresentation,
+      authorHoverReferences(scope),
+    );
   }
 
   private usageHover(
@@ -453,7 +437,7 @@ export class CssDocLanguageService {
         propertyName,
         scope.index,
         scope.index,
-        this.authorHoverReferences(scope),
+        authorHoverReferences(scope),
       );
       if (hover) return { contents: hover.contents };
     }
@@ -467,7 +451,7 @@ export class CssDocLanguageService {
     exampleFilter?: ExampleFilter | null,
   ): LspHover | undefined {
     const base = token.base ?? token.token;
-    const scope = this.scopeForBase([base], scopes) ?? governing;
+    const scope = scopeForBase([base], scopes) ?? governing;
     const providerOnly =
       scope.index === governing.siblingIndex && !governing.index.componentForClass(base);
     const hover = hoverForClass(
@@ -479,13 +463,9 @@ export class CssDocLanguageService {
       this.hoverSectionOrder,
       exampleFilter,
       this.hoverPresentation,
-      providerOnly ? undefined : this.authorHoverReferences(scope),
+      providerOnly ? undefined : authorHoverReferences(scope),
     );
     return hover ? { contents: hover.contents } : undefined;
-  }
-
-  private authorHoverReferences(scope: ConfigScope): HoverReferenceContext {
-    return scope.hoverReferences?.() ?? { baseHref: "/", extension: ".md", view: "author" };
   }
 
   /**
@@ -529,7 +509,7 @@ export class CssDocLanguageService {
         this.hoverSectionOrder,
         exampleFilter,
         this.hoverPresentation,
-        this.authorHoverReferences(this.scopeForPath(path)),
+        authorHoverReferences(this.scopeForPath(path)),
       );
       return h ? card(h.contents) : undefined;
     };
@@ -540,7 +520,7 @@ export class CssDocLanguageService {
         prop.name,
         index,
         project ?? index,
-        this.authorHoverReferences(this.scopeForPath(path)),
+        authorHoverReferences(this.scopeForPath(path)),
       );
       if (h) return card(h.contents);
     }
@@ -552,7 +532,7 @@ export class CssDocLanguageService {
     const resolved = resolveCssClass(cls, index);
     if (resolved) return clsCard(resolved.base, resolved.token, index);
     return this.externalClassHover(cls, index, siblings, project, exampleFilter, () =>
-      this.authorHoverReferences(this.scopeForPath(path)),
+      authorHoverReferences(this.scopeForPath(path)),
     );
   }
 
@@ -629,7 +609,14 @@ export class CssDocLanguageService {
     const embedded = embeddedAuthoring(text, path, languageId, this.embeddedOptions);
     const target =
       embedded &&
-      selectorTarget(text, offset, path, embedded.interpolations, this.scopeForPath(path));
+      selectorTarget(
+        text,
+        offset,
+        path,
+        embedded.interpolations,
+        this.scopeForPath(path),
+        this.embeddedOptions,
+      );
     if (target) return toLocation(definitionForSelectorContext(target));
     if (embedded) {
       const d = authoringDefinition(
@@ -651,7 +638,7 @@ export class CssDocLanguageService {
     if (token) {
       return classDefinition(
         token,
-        this.scopeForBase([token.base ?? token.token], scopes) ?? this.scopeForPath(path),
+        scopeForBase([token.base ?? token.token], scopes) ?? this.scopeForPath(path),
       );
     }
     return undefined;
