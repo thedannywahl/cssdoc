@@ -36,6 +36,24 @@ test("collects direct value imports with scanner-owned UTF-16 ranges", () => {
   }
 });
 
+test("resolves string-literal export names in imports", () => {
+  const source = [
+    'import { "button-view" as Button } from "./button";',
+    "const sheet = css`${Button}:hover .card {}`;",
+  ].join("\n");
+  const projection = projectCssWithInterpolations(source, { host: "js" });
+  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
+  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
+
+  expect(oxc.errors).toEqual([]);
+
+  for (const program of [oxc.program, babel]) {
+    expect(findEstreeImportReferences(program, projection)).toMatchObject([
+      { localName: "Button", importedName: "button-view", specifier: "./button" },
+    ]);
+  }
+});
+
 test.each([
   "function render(Button: unknown) { return Button; }",
   "Button = other;",

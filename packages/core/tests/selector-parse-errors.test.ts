@@ -11,6 +11,7 @@ vi.mock(import("css-tree/selector-parser"), () => {
   function parseSelector(selector: string, options: ParseOptions & { list: false }): CssNodePlain;
   function parseSelector(selector: string, options?: ParseOptions): CssNode;
   function parseSelector(selector: string, options?: ParseOptions): CssNode | CssNodePlain {
+    if (selector === ".unexpected-root") return { type: "Raw", value: selector };
     if (selector === ".without-locations") {
       return options?.list === false
         ? parseCssTree(selector, { context: "selector", list: false })
@@ -41,6 +42,7 @@ test("selector consumers reject parser fallback errors instead of accepting raw 
   expect(doc.className).toBeUndefined();
   expect(selectorPartClassNames(".broken")).toEqual([]);
   expect(selectorClassNames(".broken")).toEqual([]);
+  expect(selectorClassNames(".unexpected-root")).toEqual([]);
   expect(isStandalonePartUnion(".broken")).toBe(false);
 });
 
