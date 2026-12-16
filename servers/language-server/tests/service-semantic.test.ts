@@ -66,6 +66,32 @@ test("semantic tokens ignore comment-like text in CSS strings", () => {
   expect(tags).toEqual(["component"]);
 });
 
+test("semantic tokens for the same documented tags stay stable across files and edits", () => {
+  const text = `/** @component segmented-control {@private} - Description.
+ * @remarks a11y - Text.
+ * @cssstate :disabled — Text.
+ * @part .viewport — Clips. {@link foo}
+ * @remarks - Mention @component inside prose.
+ */ .segmented-control {}`;
+  const service = new CssDocLanguageService(createIndex(""));
+  const tokens = (fileName: string) => service.semanticTokens(text, fileName);
+  const first = tokens("/first.css");
+
+  service.semanticTokens("/** @component edited */ .edited {}", "/first.css");
+
+  expect(tokens("/second.css")).toEqual(first);
+  expect(tokens("/first.css")).toEqual(first);
+
+  const lines = text.split("\n");
+  const decorators = first
+    .filter(({ tokenType }) => tokenType === 4)
+    .map(({ line, startCharacter, length }) =>
+      lines[line].slice(startCharacter, startCharacter + length),
+    );
+
+  expect(decorators.filter((tag) => tag === "component")).toHaveLength(1);
+});
+
 test("semantic tokens highlight directives in embedded CSS but not strings or host markup", () => {
   const text = [
     "<p>/* cssdoc-disable outside */</p>",

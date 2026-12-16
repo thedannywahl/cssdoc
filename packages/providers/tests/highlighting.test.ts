@@ -3,6 +3,49 @@ import { expect, test } from "vite-plus/test";
 
 import { highlightDocComment, highlightDocComments } from "../src/highlighting.ts";
 
+test("classifies reported tag examples and leaves tag mentions in prose alone", () => {
+  const source = `/**
+ * @component segmented-control {@private} - Description.
+ * @remarks a11y - Text.
+ * @cssstate :disabled — Text.
+ * @part .viewport — Clips.
+ * @part .overflow-end {@deprecated} — Text. {@link foo}
+ * @remarks - Mention @component inside prose.
+ */`;
+
+  expect(
+    highlightDocComment(source).map(({ role, start, end }) => [role, source.slice(start, end)]),
+  ).toEqual([
+    ["blockTag", "@component"],
+    ["argument", "segmented-control"],
+    ["inlinePunctuation", "{"],
+    ["inlineTag", "@private"],
+    ["inlinePunctuation", "}"],
+    ["divider", "-"],
+    ["blockTag", "@remarks"],
+    ["argument", "a11y"],
+    ["divider", "-"],
+    ["blockTag", "@cssstate"],
+    ["argument", ":disabled"],
+    ["divider", "—"],
+    ["blockTag", "@part"],
+    ["argument", ".viewport"],
+    ["divider", "—"],
+    ["blockTag", "@part"],
+    ["argument", ".overflow-end"],
+    ["inlinePunctuation", "{"],
+    ["inlineTag", "@deprecated"],
+    ["inlinePunctuation", "}"],
+    ["divider", "—"],
+    ["inlinePunctuation", "{"],
+    ["inlineTag", "@link"],
+    ["inlineContent", "foo"],
+    ["inlinePunctuation", "}"],
+    ["blockTag", "@remarks"],
+    ["divider", "-"],
+  ]);
+});
+
 test("highlights undivided subjects and header-only metadata without overlap", () => {
   const source = "/** @memberOf panel {@restricted} */";
   const spans = highlightDocComment(source);
