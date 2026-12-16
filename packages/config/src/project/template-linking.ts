@@ -47,7 +47,7 @@ export function replaceSourceEntries(
       );
     })
   ) {
-    throw new TypeError("Host selector analysis must preserve record identities and order.");
+    throw new TypeError("Host analysis must preserve record identities and order.");
   }
   return new CssDocIndex(
     index.records.map((record, position) => ({ ...record, entry: entries[position] })),

@@ -59,6 +59,12 @@ export type ProjectEmbeddedOptions = (path: string) => Pick<
     entries: readonly CssDocEntry[],
     options: EmbeddedOptions,
   ) => { imports: readonly TemplateModuleImport[]; exports: readonly TemplateModuleExport[] };
+  /** Optional host binding metadata. Entries must retain their order and identity fields. */
+  applyTemplateMetadata?: (
+    source: string,
+    projection: CssProjection,
+    entries: readonly CssDocEntry[],
+  ) => CssDocEntry[];
   /** Optional same-file selector analysis. Entries must retain their order and identity fields. */
   applyLocalSelectorContexts?: (
     source: string,
@@ -142,7 +148,7 @@ function indexProjectSource(
     recordEndOffsets,
     deferInheritance: true,
   });
-  const index = withLocalContexts(parsedIndex, text, projection, sourceKey, embeddedOptions);
+  const index = withHostMetadata(parsedIndex, text, projection, sourceKey, embeddedOptions);
   const templates =
     host === "js" && projection && embeddedOptions.analyzeTemplates
       ? embeddedOptions.analyzeTemplates(text, projection, index.entries, embeddedOptions)
@@ -156,29 +162,25 @@ function indexProjectSource(
 }
 
 /** Applies injected same-file analysis only to portable JavaScript sources. */
-function withLocalContexts(
+function withHostMetadata(
   index: CssDocIndex,
   text: string,
   projection: CssProjection | undefined,
   sourceKey: string,
   options: ReturnType<ProjectEmbeddedOptions> & EmbeddedOptions,
 ): CssDocIndex {
-  if (
-    options.host !== "js" ||
-    !projection ||
-    !isPortableSourceKey(sourceKey) ||
-    !options.applyLocalSelectorContexts
-  ) {
+  if (options.host !== "js" || !projection || !isPortableSourceKey(sourceKey)) {
     return index;
   }
-  const entries = options.applyLocalSelectorContexts(
-    text,
-    projection,
-    index.entries,
-    sourceKey,
-    options,
-  );
-  return replaceSourceEntries(index, entries);
+  const annotated = options.applyTemplateMetadata
+    ? replaceSourceEntries(index, options.applyTemplateMetadata(text, projection, index.entries))
+    : index;
+  return options.applyLocalSelectorContexts
+    ? replaceSourceEntries(
+        annotated,
+        options.applyLocalSelectorContexts(text, projection, annotated.entries, sourceKey, options),
+      )
+    : annotated;
 }
 
 /** Indexes each discovered source, retaining successful files when others fail. */

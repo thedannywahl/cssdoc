@@ -467,6 +467,15 @@ export interface CssSource {
   line?: number;
   /** The 1-based column of the record's opening doc comment. */
   column?: number;
+  /** Named host binding containing or directly documented by this record. */
+  binding?: {
+    /** Local binding name. */
+    name: string;
+    /** Whether the binding denotes a component or reusable composition. */
+    kind: "component" | "composition";
+    /** Names under which the host module exports this binding. */
+    exportedNames: readonly string[];
+  };
 }
 
 /** A 1-based source range for a CSS-authored modifier relationship. */

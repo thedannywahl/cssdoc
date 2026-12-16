@@ -18,6 +18,8 @@ value imports. It reports the authored module specifier and imported name withou
 same file. It reports template bindings, not linked documentation records.
 `findEstreeRecordOwners` associates records parsed from the same source with named host templates
 without changing the records or their visibility.
+`withEstreeRecordMetadata` attaches binding names, kinds, and module export names only for templates
+with a single documented record; ambiguous templates remain unannotated.
 `findEstreeRecordExports` identifies exported names for uniquely documented, unambiguous templates;
 it retains private records and omits bindings that may have changed.
 `findEstreeRecordImports` associates direct imported interpolations with their documented owners
@@ -49,6 +51,7 @@ parsed source between scanning, interpolation resolution, and `getProgram(source
 Their `analyzeTemplates` callback derives selector imports and documented exports for project linking
 without parsing the host source again.
 `applyLocalSelectorContexts` attaches same-file selector references to source records.
+`applyTemplateMetadata` attaches the same unambiguous binding metadata in project loaders.
 Node hosts can use `createNodeEmbeddedOptionsLoader()` from `@cssdoc/embedded-estree/node` to
 choose Oxc, falling back to Babel only if Oxc's native binding can't load. Install both peers.
 

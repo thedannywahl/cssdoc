@@ -6,6 +6,7 @@ import { createEstreeInterpolationResolver } from "./index.ts";
 import { createEstreeJavaScriptScanner } from "./javascript-scanner.ts";
 import { findEstreeRecordExports } from "./record-exports.ts";
 import { findEstreeSelectorImports, type EstreeSelectorImport } from "./record-imports.ts";
+import { withEstreeRecordMetadata } from "./record-metadata.ts";
 import { withEstreeSelectorContexts } from "./selector-contexts.ts";
 
 /** Template facts derived from one parsed host source, before module resolution. */
@@ -39,6 +40,12 @@ export interface EstreeHostOptions extends Required<
     entries: readonly CssDocEntry[],
     options: EmbeddedOptions,
   ) => EstreeTemplateEvidence;
+  /** Attach syntactic host binding metadata to records owned by named templates. */
+  applyTemplateMetadata: (
+    source: string,
+    projection: CssProjection,
+    entries: readonly CssDocEntry[],
+  ) => CssDocEntry[];
   /** Attach unambiguous same-file selector contexts to the supplied source records. */
   applyLocalSelectorContexts: (
     source: string,
@@ -71,6 +78,8 @@ export function createHostAdapter(parse: (source: string) => ParsedHost): Estree
   };
   return {
     getProgram: (source) => callbacks(source).program,
+    applyTemplateMetadata: (source, projection, entries) =>
+      withEstreeRecordMetadata(source, projection, callbacks(source).program, entries),
     applyLocalSelectorContexts: (source, projection, entries, sourceKey, options) =>
       withEstreeSelectorContexts(
         source,

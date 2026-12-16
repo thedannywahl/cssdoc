@@ -26,7 +26,7 @@ test("keeps the published model schema immutable for each format version", () =>
     "1.0.0-preview.16": "8ca43a397beb61a4f473abe6ba1d94cf295ad5895e5eccdb40b048883e9cd58a",
     "1.0.0-preview.17": "773f18e1871e9ae66d7c167944eff49fa4def9c52de12c411082f353228918ff",
     "1.0.0": "95f75db8d01c533e414c249499f85a7677ef345e4041a5171938b854eedb7f9f",
-    "1.1.0": "8671d59f5ea6decd967cced4df5456cca811a1dd8b4b829676e312bf38d49512",
+    "1.1.0": "1184776e5c998bb59f1a742fd372399e58c4c58e5d98b5bd88ee6cc4dd5e1593",
   };
   const root = fileURLToPath(new URL("../../..", import.meta.url));
   const id = schemaId(rootPackageVersion(root)).replace(
@@ -89,6 +89,25 @@ test("validates source-qualified selector context shapes", () => {
   expect(
     validateCssDocModel([
       { ...entry, selectorContexts: [{ ...context, target: { ...context.target, extra: true } }] },
+    ]),
+  ).toBeInstanceOf(ArkErrors);
+});
+
+test("validates host binding metadata", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  const binding = { name: "Card", kind: "component", exportedNames: ["Card", "default"] };
+
+  expect(
+    validateCssDocModel([{ ...entry, source: { ...entry.source, binding } }]),
+  ).not.toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModel([
+      { ...entry, source: { ...entry.source, binding: { ...binding, kind: "other" } } },
+    ]),
+  ).toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModel([
+      { ...entry, source: { ...entry.source, binding: { ...binding, exportedNames: [1] } } },
     ]),
   ).toBeInstanceOf(ArkErrors);
 });

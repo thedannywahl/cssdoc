@@ -166,19 +166,19 @@ const definitions = {
         "$ref": "#/definitions/intersection75"
       },
       "structure": {
-        "$ref": "#/definitions/intersection76"
+        "$ref": "#/definitions/intersection77"
       },
       "structureDescription": {
         "type": "string"
       },
       "structureVariants": {
-        "$ref": "#/definitions/intersection80"
+        "$ref": "#/definitions/intersection81"
       },
       "summary": {
         "type": "string"
       },
       "visibility": {
-        "$ref": "#/definitions/union19"
+        "$ref": "#/definitions/union20"
       }
     },
     "required": [
@@ -1454,6 +1454,9 @@ const definitions = {
   "intersection75": {
     "type": "object",
     "properties": {
+      "binding": {
+        "$ref": "#/definitions/intersection76"
+      },
       "column": {
         "$ref": "#/definitions/intersection9"
       },
@@ -1467,6 +1470,33 @@ const definitions = {
     "additionalProperties": false
   },
   "intersection76": {
+    "type": "object",
+    "properties": {
+      "exportedNames": {
+        "$ref": "#/definitions/intersection33"
+      },
+      "kind": {
+        "$ref": "#/definitions/union19"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "exportedNames",
+      "kind",
+      "name"
+    ],
+    "additionalProperties": false
+  },
+  "union19": {
+    "type": "string",
+    "enum": [
+      "component",
+      "composition"
+    ]
+  },
+  "intersection77": {
     "type": "array",
     "items": {
       "$ref": "#/definitions/StructureNode"
@@ -1476,13 +1506,13 @@ const definitions = {
     "type": "object",
     "properties": {
       "children": {
-        "$ref": "#/definitions/intersection77"
+        "$ref": "#/definitions/intersection78"
       },
       "selector": {
         "type": "string"
       },
       "cardinality": {
-        "$ref": "#/definitions/intersection78"
+        "$ref": "#/definitions/intersection79"
       },
       "colocated": {
         "type": "string"
@@ -1497,7 +1527,7 @@ const definitions = {
         "type": "string"
       },
       "variants": {
-        "$ref": "#/definitions/intersection79"
+        "$ref": "#/definitions/intersection80"
       }
     },
     "required": [
@@ -1506,17 +1536,17 @@ const definitions = {
     ],
     "additionalProperties": false
   },
-  "intersection77": {
+  "intersection78": {
     "type": "array",
     "items": {
       "$ref": "#/definitions/StructureNode"
     }
   },
-  "intersection78": {
+  "intersection79": {
     "type": "string",
     "pattern": "^(?:optional|many|one-or-more|max-\\d+|one-or-more-max-\\d+)$"
   },
-  "intersection79": {
+  "intersection80": {
     "type": "array",
     "items": {
       "$ref": "#/definitions/StructureVariant"
@@ -1526,7 +1556,7 @@ const definitions = {
     "type": "object",
     "properties": {
       "nodes": {
-        "$ref": "#/definitions/intersection77"
+        "$ref": "#/definitions/intersection78"
       },
       "name": {
         "type": "string"
@@ -1537,13 +1567,13 @@ const definitions = {
     ],
     "additionalProperties": false
   },
-  "intersection80": {
+  "intersection81": {
     "type": "array",
     "items": {
       "$ref": "#/definitions/StructureVariant"
     }
   },
-  "union19": {
+  "union20": {
     "type": "string",
     "enum": [
       "internal",

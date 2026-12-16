@@ -11,6 +11,7 @@ resolution, and template analysis. When every JavaScript source supplies templat
 the loader links relative imported component selectors across project records. Incomplete
 source sets and unsupported imports remain unlinked; public output still applies visibility.
 Adapters can also supply same-file selector contexts without requiring other project sources.
+Parser-backed adapters attach source binding metadata when a template has one documented record.
 Set `resolveTemplateModule` on project loading options to resolve aliases to portable source keys.
 The reusable project loader caches default template links for projects of up to 256 sources and
 relinks affected importers when a source changes. Custom module resolvers run on every load.

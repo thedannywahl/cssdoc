@@ -21,6 +21,7 @@ export type { EstreeLocalReference } from "./local-references.ts";
 export { createEstreeJavaScriptScanner } from "./javascript-scanner.ts";
 export { findEstreeRecordOwners } from "./record-owners.ts";
 export type { EstreeRecordOwner } from "./record-owners.ts";
+export { withEstreeRecordMetadata } from "./record-metadata.ts";
 export { findEstreeRecordExports } from "./record-exports.ts";
 export type { EstreeRecordExport } from "./record-exports.ts";
 export { findEstreeRecordImports, findEstreeSelectorImports } from "./record-imports.ts";

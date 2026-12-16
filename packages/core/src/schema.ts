@@ -296,6 +296,12 @@ const model = scope(
       "file?": "string",
       "line?": "FiniteNumber",
       "column?": "FiniteNumber",
+      "binding?": {
+        "+": "reject",
+        name: "string",
+        kind: "'component' | 'composition'",
+        exportedNames: "string[]",
+      },
     },
     SourcePosition: { "+": "reject", line: "number.integer >= 1", column: "number.integer >= 1" },
     CssSourceSpan: { "+": "reject", start: "SourcePosition", end: "SourcePosition" },

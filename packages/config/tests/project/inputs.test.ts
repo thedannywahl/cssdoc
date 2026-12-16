@@ -156,6 +156,19 @@ test("project loaders link imported selector contexts and re-link live changes",
     const disk = load(config);
 
     expect(disk.messages).toEqual([]);
+    expect(findCard(disk)?.source?.binding).toEqual({
+      name: "Card",
+      kind: "component",
+      exportedNames: [],
+    });
+
+    const button = disk.workspace.sources.find(({ sourceKey }) => sourceKey === "button.ts");
+
+    expect(button?.index.entries[0].source?.binding).toEqual({
+      name: "Button",
+      kind: "component",
+      exportedNames: ["Button"],
+    });
     expect(findCard(disk)?.selectorContexts).toMatchObject([
       { target: { name: "button", sourceKey: "button.ts" } },
     ]);
@@ -242,7 +255,7 @@ test("project loaders report host selector analysis that changes record identiti
 
     expect(project.workspace.complete).toBe(false);
     expect(project.messages).toEqual([
-      expect.stringContaining("Host selector analysis must preserve record identities and order"),
+      expect.stringContaining("Host analysis must preserve record identities and order"),
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });
