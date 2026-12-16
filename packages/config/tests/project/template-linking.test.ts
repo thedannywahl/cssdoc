@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -107,6 +107,7 @@ test("custom template module resolvers are rerun even when sources don't change"
       embedded: createOxcEmbeddedOptions,
       resolveTemplateModule: () => target,
     });
+
     const context = () =>
       load(config).workspace.sources.find(({ sourceKey }) => sourceKey === "card.ts")?.index
         .entries[0].selectorContexts;
@@ -120,6 +121,93 @@ test("custom template module resolvers are rerun even when sources don't change"
     target = "button.ts";
 
     expect(context()).toHaveLength(1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("reuses unchanged source parses and links in projects larger than 256 sources", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-large-template-cache-"));
+  const resolve = vi.spyOn(indexApi, "resolveTemplateImports");
+  const embedded = vi.fn<typeof createOxcEmbeddedOptions>(createOxcEmbeddedOptions);
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+    for (let index = 0; index < 260; index++) {
+      writeFileSync(join(root, `unused-${index}.ts`), `const value${index} = ${index};`);
+    }
+    writeFileSync(
+      join(root, "button.ts"),
+      "/** @component button */ export const Button = styled.div`.button {}`;",
+    );
+    writeFileSync(
+      join(root, "card.ts"),
+      'import { Button } from "./button"; /** @component card */ const Card = styled.div`${Button} .card {}`;',
+    );
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const load = createProjectLoader({ embedded });
+    const context = (project: ReturnType<typeof load>) =>
+      project.workspace.sources.find(({ sourceKey }) => sourceKey === "card.ts")?.index.entries[0]
+        .selectorContexts;
+
+    expect(context(load(config))).toMatchObject([{ target: { name: "button" } }]);
+    expect(embedded).toHaveBeenCalledTimes(262);
+    expect(resolve).toHaveBeenCalledOnce();
+
+    expect(context(load(config))).toMatchObject([{ target: { name: "button" } }]);
+    expect(embedded).toHaveBeenCalledTimes(262);
+    expect(resolve).toHaveBeenCalledOnce();
+
+    const edited = load(
+      config,
+      new Map([
+        [
+          join(root, "button.ts"),
+          "/** @component updated */ export const Button = styled.div`.updated {}`;",
+        ],
+      ]),
+    );
+
+    expect(context(edited)).toMatchObject([{ target: { name: "updated" } }]);
+    expect(embedded).toHaveBeenCalledTimes(263);
+    expect(
+      resolve.mock.calls[1][0]
+        .filter((module) => module.imports.length)
+        .map((module) => module.sourceKey),
+    ).toEqual(["card.ts"]);
+  } finally {
+    resolve.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("releases cached sources when discovery or the active project changes", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-cache-lifecycle-"));
+  const embedded = vi.fn<typeof createOxcEmbeddedOptions>(createOxcEmbeddedOptions);
+  try {
+    const other = join(root, "other");
+    mkdirSync(other);
+    for (const dir of [root, other]) {
+      writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+      writeFileSync(join(dir, "card.ts"), "const Card = styled.div`color:red;`;");
+    }
+    const first = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const second = CssDocConfigFile.loadFile(join(other, "cssdoc.json"));
+    const load = createProjectLoader({ embedded });
+    load(first);
+
+    expect(embedded).toHaveBeenCalledOnce();
+
+    unlinkSync(join(root, "card.ts"));
+    load(first);
+    writeFileSync(join(root, "card.ts"), "const Card = styled.div`color:red;`;");
+    load(first);
+
+    expect(embedded).toHaveBeenCalledTimes(2);
+
+    load(second);
+    load(first);
+
+    expect(embedded).toHaveBeenCalledTimes(4);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

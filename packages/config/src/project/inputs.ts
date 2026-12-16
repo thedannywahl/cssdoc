@@ -33,7 +33,6 @@ import {
 import { readUtf8File } from "../read-utf8.ts";
 import { discoverProjectSources } from "./sources.ts";
 import {
-  PROJECT_SOURCE_CACHE_LIMIT,
   createProjectTemplateLinker,
   replaceSourceEntries,
   type ProjectSource,
@@ -273,10 +272,33 @@ interface ProjectInputLoader {
   forgetOverride: (path: string) => void;
 }
 
-/** Refreshes an entry's least-recently-used position. */
-function refreshCachedSource<T>(cache: Map<string, T>, path: string, value: T): void {
-  cache.delete(path);
-  cache.set(path, value);
+/** Discards sources no longer belonging to the active project. */
+function pruneSourceCache<T>(cache: Map<string, T>, keep: (path: string) => boolean): void {
+  for (const path of cache.keys()) {
+    if (!keep(path)) cache.delete(path);
+  }
+}
+
+/** Reuses parsed overrides until their text or owning configuration changes. */
+function createLiveSourceLoader(embedded?: ProjectEmbeddedOptions) {
+  const cache = new Map<
+    string,
+    { config: CssDocConfigFile; text: string; source: ProjectSource }
+  >();
+  const load = (
+    path: string,
+    root: string,
+    configuration: ReturnType<CssDocConfigFile["toConfiguration"]>,
+    config: CssDocConfigFile,
+    text: string,
+  ): ProjectSource => {
+    const cached = cache.get(path);
+    if (cached?.config === config && cached.text === text) return cached.source;
+    const source = indexProjectSource(path, root, configuration, text, embedded);
+    cache.set(path, { config, text, source });
+    return source;
+  };
+  return { cache, load };
 }
 
 /** Caches successfully parsed sources while rechecking discovery and file versions on each call. */
@@ -290,51 +312,43 @@ export function createProjectInputLoader(
     string,
     { config: CssDocConfigFile; version: string; source: ProjectSource }
   >();
-  const live = new Map<string, { config: CssDocConfigFile; text: string; source: ProjectSource }>();
-  const loadLiveSource = (
-    path: string,
-    root: string,
-    configuration: ReturnType<CssDocConfigFile["toConfiguration"]>,
-    config: CssDocConfigFile,
-    text: string,
-  ): ProjectSource => {
-    const cached = live.get(path);
-    if (cached?.config === config && cached.text === text) {
-      refreshCachedSource(live, path, cached);
-      return cached.source;
-    }
-    const source = indexProjectSource(path, root, configuration, text, embedded);
-    live.set(path, { config, text, source });
-    if (live.size > PROJECT_SOURCE_CACHE_LIMIT) live.delete(live.keys().next().value!);
-    return source;
-  };
+  const live = createLiveSourceLoader(embedded);
+  let currentConfig: CssDocConfigFile | undefined;
   const load: ProjectInputLoader = (config, overrides) => {
-    if (config.fileNotFound || config.hasErrors) linkTemplates.clear();
-    return collectProjectInputs(
+    if (currentConfig !== config || config.fileNotFound || config.hasErrors) {
+      cache.clear();
+      live.cache.clear();
+      linkTemplates.clear();
+      currentConfig = config;
+    }
+    const visited = new Set<string>();
+    const result = collectProjectInputs(
       config,
       (path, root, configuration) => {
+        visited.add(path);
         const override = overrides?.get(path);
         if (override !== undefined) {
-          return loadLiveSource(path, root, configuration, config, override);
+          return live.load(path, root, configuration, config, override);
         }
         const version = configFileVersion(path);
         const cached = cache.get(path);
         if (cached?.config === config && cached.version === version) {
-          refreshCachedSource(cache, path, cached);
           return cached.source;
         }
         const source = indexProjectSource(path, root, configuration, undefined, embedded);
         cache.set(path, { config, version, source });
-        if (cache.size > PROJECT_SOURCE_CACHE_LIMIT) cache.delete(cache.keys().next().value!);
         return source;
       },
       loadProviders,
       config.toConfiguration(),
       (sources, complete) => linkTemplates(sources, complete).map((source) => copySource(source)),
     );
+    pruneSourceCache(cache, (path) => visited.has(path));
+    pruneSourceCache(live.cache, (path) => visited.has(path) && overrides?.has(path) === true);
+    return result;
   };
   load.forgetOverride = (path) => {
-    live.delete(path);
+    live.cache.delete(path);
     linkTemplates.clear();
   };
   return load;

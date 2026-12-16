@@ -157,13 +157,14 @@ export function loadProject(
  * Create a project loader that reuses unchanged source parses.
  *
  * Discovery, provider resolution, inheritance, and prose resolution are rerun for each call.
- * Default template links are cached for projects of up to 256 sources; custom module resolvers
- * run again on every call. Optional source overrides use absolute paths and apply only to
+ * Default template links are cached for the current project; custom module resolvers run again
+ * on every call. Switching configurations releases the previous project's cached sources. Optional
+ * source overrides use absolute paths and apply only to
  * discovered sources. Call `forgetOverride` when a live source closes to release its cached text
  * and index.
  * Callers should reload the config after its file or any inherited layer changes.
  *
- * @returns A loader whose bounded cache is private to the caller.
+ * @returns A loader whose current-project cache is private to the caller.
  */
 export function createProjectLoader(options: ProjectParsingOptions = {}): ProjectLoader {
   const loadInputs = createProjectInputLoader(options.embedded, options.resolveTemplateModule);

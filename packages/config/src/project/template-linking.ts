@@ -11,9 +11,6 @@ import {
   type TemplateModuleResolver,
 } from "@cssdoc/index";
 
-/** Maximum number of sources retained by each project source cache. */
-export const PROJECT_SOURCE_CACHE_LIMIT = 256;
-
 /** Source index and non-public host evidence, retained together in the parse cache. */
 export interface ProjectSource extends ReferenceSource {
   sourceKey: string;
@@ -180,7 +177,7 @@ export function createProjectTemplateLinker(
       return sources.map(({ sourceKey, index }) => ({ sourceKey, index }));
     }
 
-    const cacheable = resolveModule === undefined && sources.length <= PROJECT_SOURCE_CACHE_LIMIT;
+    const cacheable = resolveModule === undefined;
     if (!cacheable) clear();
     const stale = staleSources(sources, previous);
     if (stale.size === 0) {

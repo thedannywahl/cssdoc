@@ -13,8 +13,9 @@ source sets and unsupported imports remain unlinked; public output still applies
 Adapters can also supply same-file selector contexts without requiring other project sources.
 Parser-backed adapters attach source binding metadata when a template has one documented record.
 Set `resolveTemplateModule` on project loading options to resolve aliases to portable source keys.
-The reusable project loader caches default template links for projects of up to 256 sources and
-relinks affected importers when a source changes. Custom module resolvers run on every load.
+The reusable project loader caches the current project's sources and default template links, and
+relinks affected importers when a source changes. It releases removed sources and clears its cache
+when switching configurations. Custom module resolvers run on every load.
 
 <!-- cssdoc-docs-link -->
 
