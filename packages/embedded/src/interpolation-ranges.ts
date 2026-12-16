@@ -15,6 +15,24 @@ export interface CssProjection {
   regions?: EmbeddedCssRegion[];
 }
 
+/** Finds the scanner-owned interpolation containing a source span. */
+export function containingInterpolation(
+  projection: CssProjection,
+  span: { start: number; end: number },
+): CssInterpolationRange | undefined {
+  const { interpolations } = projection;
+  let low = 0;
+  let high = interpolations.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (interpolations[middle].start <= span.start) low = middle + 1;
+    else high = middle;
+  }
+  if (low === 0) return undefined;
+  const range = interpolations[low - 1];
+  return range.end >= span.end ? range : undefined;
+}
+
 /** Rejects region coordinates outside the source projection. */
 function validateRegion(region: EmbeddedCssRegion, length: number): void {
   if (
