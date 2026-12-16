@@ -497,22 +497,21 @@ function headerSelectorRule(tags: readonly string[]): TmRule {
 
 /** Builds a property header context that keeps the value, metadata, and divider distinct. */
 function headerPropertyRule(): TmRule {
-  return headerArgumentContext(["property"], String.raw`(?![-—](?=[ \t]|$))`, [
-    { include: "#inline-code" },
-    { include: "#header-metadata" },
-    {
-      match: `(${buildCustomProperty()})`,
-      captures: { "1": { name: "support.type.custom-property.cssdoc" } },
-    },
-  ]);
+  return headerTypedValueRule(["property"], buildCustomProperty());
 }
 
 /** Builds a state header context that scopes a complete state value and any prose divider. */
 function headerStateRule(): TmRule {
-  return headerArgumentContext(["cssstate"], String.raw`(?![-—](?=[ \t]|$))`, [
+  return headerTypedValueRule(["cssstate"], buildStateValue());
+}
+
+/** Builds a typed-value header context with shared metadata, code, and divider boundaries. */
+function headerTypedValueRule(tags: readonly string[], valuePattern: string): TmRule {
+  return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`, [
     { include: "#inline-code" },
+    { include: "#header-metadata" },
     {
-      match: `(${buildStateValue()})`,
+      match: `(${valuePattern})`,
       captures: { "1": { name: "support.type.custom-property.cssdoc" } },
     },
   ]);
