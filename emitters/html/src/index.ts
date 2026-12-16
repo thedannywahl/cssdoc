@@ -52,6 +52,7 @@ import { renderLinkedProse, renderProse } from "./prose.ts";
 import {
   code,
   htmlConditionSections,
+  htmlCustomBlocks,
   pageSection,
   pageIndexLink,
   pageMeta,
@@ -201,6 +202,10 @@ function renderProjectedPage(
   const sections = new Map<SectionKey, string>();
   const dynamic = remarksSections(entry, targetedSpans, references, sections);
   const section = pageSection(sections);
+  section(
+    "Custom blocks",
+    htmlCustomBlocks(entry, (text) => linkedDescription(entry, text, references)),
+  );
   htmlMemberSections(entry, section, targeted.byModifier, references);
   htmlStateSections(entry, section, references);
   htmlDeclarationSections(entry, section, references);

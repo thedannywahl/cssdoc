@@ -2,13 +2,48 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CssDocConfiguration, parseCssDocs } from "@cssdoc/core";
+import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/core";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { renderProse } from "../src/prose.ts";
 import { CSS } from "./html-fixture.ts";
+
+test("renders custom-block states and escapes values without exposing private occurrences", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      allowMultiple: true,
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["good"] },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @priority good - Public note.
+ * @priority "<script>" - Invalid note.
+ * @priority hidden {@private} - Secret note.
+ */ .card {}`,
+    { configuration },
+  );
+  const html = renderPage(entry);
+
+  expect(html).toContain("<h2>Custom blocks</h2>");
+  expect(html).toContain("<td>valid</td>");
+  expect(html).toContain("<td>invalid</td>");
+  expect(html).toContain("&lt;script&gt;");
+  expect(html).not.toContain("<script>");
+  expect(html).not.toContain("Secret note");
+  expect(html).not.toContain("hidden");
+});
 
 test("renders selector contexts only from the selected projection", () => {
   const [entry] = parseCssDocs("/** @component card */ .card {}");

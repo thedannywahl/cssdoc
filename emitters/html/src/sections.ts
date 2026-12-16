@@ -5,6 +5,7 @@ import {
   type CssRelated,
 } from "@cssdoc/core";
 import {
+  customBlockDisplay,
   remarkSectionTitle,
   renderReference,
   type ReferenceRenderContext,
@@ -58,6 +59,7 @@ export function htmlConditionSections(
 /** Titles of the built-in HTML sections. */
 export type HtmlSectionTitle =
   | "Annotations"
+  | "Custom blocks"
   | "Modifiers"
   | "Parts"
   | "Shadow parts"
@@ -86,6 +88,7 @@ export type RelatedResolver = (
 /** Maps HTML section titles to shared ordering keys. */
 const HTML_SECTION_KEYS: Record<HtmlSectionTitle, SectionKey> = {
   Annotations: "annotations",
+  "Custom blocks": "customBlocks",
   Modifiers: "modifiers",
   Parts: "parts",
   "Shadow parts": "shadowParts",
@@ -104,6 +107,22 @@ const HTML_SECTION_KEYS: Record<HtmlSectionTitle, SectionKey> = {
   "CSS scopes": "scopes",
   Related: "related",
 };
+
+/** Renders generic projected custom-block data as an accessible table. */
+export function htmlCustomBlocks(
+  entry: CssDocEntry,
+  description: (text: string | undefined) => string,
+): string {
+  return table(
+    ["Tag", "State", "Value", "Description"],
+    customBlockDisplay(entry).map((row) => [
+      escapeHtml(row.tag),
+      escapeHtml(row.state),
+      row.value === undefined ? "—" : escapeHtml(row.value),
+      description(row.prose) || "—",
+    ]),
+  );
+}
 
 /** Returns the shared ordering key for an HTML section. */
 function htmlSectionKey(title: HtmlSectionTitle): SectionKey {

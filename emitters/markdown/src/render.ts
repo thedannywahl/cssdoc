@@ -27,6 +27,7 @@ import {
 } from "@cssdoc/index";
 import { LESS_THAN_CHAR, MARKDOWN_BACKTICK_FENCE_LINE_PREFIX, PIPE_CHAR } from "@cssdoc/regex";
 
+import { customBlockSection } from "./custom-blocks.ts";
 import { fencedBlock } from "./fence.ts";
 import { code, surfaceLabel, table, tag } from "./format.ts";
 import { groupEntries } from "./group.ts";
@@ -573,6 +574,7 @@ function emptyFragments(): Fragments {
     examples: [],
     usage: [],
     annotations: [],
+    customBlocks: [],
     modifiers: [],
     parts: [],
     shadowParts: [],
@@ -636,6 +638,7 @@ export function renderEntry(
     references,
   );
   introductorySections(entry, options, fragments, references);
+  fragments.customBlocks.push(...customBlockSection(entry, references));
   modifierSections(entry, options, fragments, targeted.byModifier, references);
   memberSections(entry, fragments, references);
   structureSections(entry, options, fragments);

@@ -2,11 +2,42 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { parseCssDocs } from "@cssdoc/core";
+import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/core";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { renderLlms, writeLlms } from "../src/index.ts";
+
+test("includes public typed and declared-untyped custom blocks in the digest", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "boolean" },
+      },
+    }),
+  );
+  configuration.addTagDefinition(new CssDocTagDefinition({ tagName: "note", syntaxKind: "block" }));
+  const entries = parseCssDocs(
+    `/** @component card
+ * @priority true - Public explanation.
+ * @note - More context.
+ */ .card {}`,
+    { configuration },
+  );
+  const output = renderLlms(entries, { configuration });
+
+  expect(output).toContain("Custom blocks:");
+  expect(output).toContain("(valid) true");
+  expect(output).toContain("Public explanation.");
+  expect(output).toContain("(untyped)");
+  expect(output).toContain("More context&#46;");
+});
 
 test("includes public selector contexts and omits private or unresolved targets", () => {
   const [owner, visible, hidden] = parseCssDocs(
