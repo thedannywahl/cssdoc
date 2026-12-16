@@ -65,7 +65,7 @@ test("renders custom-block states and escapes values without exposing private oc
   );
   const html = renderPage(entry);
 
-  expect(html).toContain("<h2>Custom blocks</h2>");
+  expect(html).toContain("Custom blocks</h2>");
   expect(html).toContain("<td>valid</td>");
   expect(html).toContain("<td>invalid</td>");
   expect(html).toContain("&lt;script&gt;");
@@ -148,7 +148,7 @@ test("orders remark kinds and sections like Markdown, including explicit aliases
   );
   const html = renderPage(entry);
   const positions = ["Examples", "Usage", "Remarks", "Browser support", "Troubleshooting"].map(
-    (title) => html.indexOf(`<h2>${title}</h2>`),
+    (title) => html.indexOf(`>${title}</h2>`),
   );
 
   expect(positions).not.toContain(-1);
@@ -158,12 +158,10 @@ test("orders remark kinds and sections like Markdown, including explicit aliases
     sectionOrder: ["remarks:compat", "usage", "remarks:usage"],
   });
 
-  expect(selected.indexOf("<h2>Browser support</h2>")).toBeLessThan(
-    selected.indexOf("<h2>Usage</h2>"),
-  );
-  expect(selected.match(/<h2>Usage<\/h2>/gu)).toHaveLength(1);
-  expect(selected).not.toContain("<h2>Examples</h2>");
-  expect(selected).not.toContain("<h2>Troubleshooting</h2>");
+  expect(selected.indexOf("Browser support</h2>")).toBeLessThan(selected.indexOf("Usage</h2>"));
+  expect(selected.match(/<h2\b[^>]*>Usage<\/h2>/gu)).toHaveLength(1);
+  expect(selected).not.toContain("Examples</h2>");
+  expect(selected).not.toContain("Troubleshooting</h2>");
 });
 
 test("buildHtml forwards sectionOrder to generated pages", () => {
@@ -177,8 +175,8 @@ test("buildHtml forwards sectionOrder to generated pages", () => {
     });
     const page = readFileSync(join(outDir, "card.html"), "utf8");
 
-    expect(page).toContain("<h2>Usage</h2>");
-    expect(page).not.toContain("<h2>Examples</h2>");
+    expect(page).toContain("Usage</h2>");
+    expect(page).not.toContain("Examples</h2>");
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
@@ -212,8 +210,8 @@ test("HTML combines structural and resolved members in the requested section ord
     expect(page).toContain('<a href="../child.html">child</a>');
     expect(page).toContain('<a href="../structural.html">structural</a>');
     expect(page).not.toContain('href="../disputed.html"');
-    expect(page.indexOf("<h2>Subcomponents</h2>")).toBeLessThan(page.indexOf("<h2>Remarks</h2>"));
-    expect(page.indexOf("<h2>Remarks</h2>")).toBeLessThan(page.indexOf("<h2>Structure</h2>"));
+    expect(page.indexOf("Subcomponents</h2>")).toBeLessThan(page.indexOf("Remarks</h2>"));
+    expect(page.indexOf("Remarks</h2>")).toBeLessThan(page.indexOf("Structure</h2>"));
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
@@ -276,7 +274,7 @@ test("HTML related records use safe relative links and omit private targets", ()
     });
     const page = readFileSync(join(outDir, "nested", "card.html"), "utf8");
 
-    expect(page).toContain("<h2>Related</h2>");
+    expect(page).toContain("Related</h2>");
     expect(page).toContain('<a href="../other.html">other</a>');
     expect(page).toContain("Read the guide.");
     expect(page).not.toContain("secret");
@@ -417,7 +415,7 @@ test("renders consumed tokens and their guidance without duplicating declaration
     buildHtml({ css, sourceKey: "card.css", outDir });
     const page = readFileSync(join(outDir, "card.html"), "utf8");
 
-    expect(page).toContain("<h2>Tokens consumed</h2>");
+    expect(page).toContain("Tokens consumed</h2>");
     expect(page).toContain("<code>--card-radius</code>");
     expect(page).toContain('<a href="./other.html">Guide</a>');
     expect(page).toContain("See Hidden.");
@@ -598,7 +596,7 @@ test("HTML respects prose modes for remarks and filtered examples", () => {
   });
 
   expect(html).toContain("<strong>Rendered</strong>");
-  expect(html).toContain('class="prose-plain">**Literal** &#x3C;script>');
+  expect(html).toContain('class="prose-plain cssdoc-prose-plain">**Literal** &#x3C;script>');
   expect(html).not.toContain("<strong>Literal</strong>");
   expect(html).not.toContain("**Shown**");
   expect(html).not.toContain("<script>");
@@ -663,7 +661,7 @@ test("repeated remarks retain each occurrence's mode", () => {
   const html = renderPage(entry);
 
   expect(html).toContain("<strong>Same</strong>");
-  expect(html).toContain('class="prose-plain">**Same**');
+  expect(html).toContain('class="prose-plain cssdoc-prose-plain">**Same**');
   expect(html).not.toContain("Private");
 });
 
@@ -746,7 +744,7 @@ test("renders declaration, state, and member facets with missing and supplied de
   const html = renderPage(entry, { indexHref: "https://example.com/index" });
   for (const expected of [
     "::part(label)",
-    '<span class="badge">preview</span>',
+    '<span class="badge cssdoc-badge">preview</span>',
     "Migrate to new card.",
     "Use new styles",
     "Same as new",
@@ -840,7 +838,9 @@ test("HTML navigation links reject unsafe destinations", () => {
     "java\nscript:alert(1)",
     String.raw`\\example.test`,
   ]) {
-    expect(renderPage(entry, { indexHref: href })).toContain("<p>← Index</p>");
+    expect(renderPage(entry, { indexHref: href })).toContain(
+      '<p class="cssdoc-index-link">← Index</p>',
+    );
   }
   for (const href of [
     "../index.html",

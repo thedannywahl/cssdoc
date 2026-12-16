@@ -14,9 +14,10 @@ import {
 import { escapeHtml, renderDocument } from "./document.ts";
 import { renderLinkedProse, renderProse } from "./prose.ts";
 import { code, table } from "./sections.ts";
+import type { HtmlDocumentOptions } from "./theme.ts";
 
 /** Options accepted by index-page rendering. */
-interface RenderIndexOptions {
+interface RenderIndexOptions extends HtmlDocumentOptions {
   title?: string;
   includeInternal?: boolean;
   includePrivate?: boolean;
@@ -67,7 +68,8 @@ export function renderIndexPage(
   });
   return renderDocument(
     title,
-    `<h1>${escapeHtml(title)}</h1>\n${table(["Name", "Class", "Summary"], rows)}`,
+    `<h1 class="cssdoc-title">${escapeHtml(title)}</h1>\n${table(["Name", "Class", "Summary"], rows)}`,
+    options,
   );
 }
 

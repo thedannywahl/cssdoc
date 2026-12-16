@@ -24,7 +24,7 @@ export function table(headers: string[], rows: string[][]): string {
   if (rows.length === 0) return "";
   const head = `<tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr>`;
   const body = rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("\n");
-  return `<table>${head}\n${body}</table>`;
+  return `<table class="cssdoc-table">${head}\n${body}</table>`;
 }
 
 /** Renders condition and scope tables. */
@@ -129,12 +129,31 @@ function htmlSectionKey(title: HtmlSectionTitle): SectionKey {
   return HTML_SECTION_KEYS[title];
 }
 
+/** Returns a stable, CSS-selector-safe anchor derived from a canonical section key. */
+export function sectionAnchorId(key: SectionKey): string {
+  const encoded = Array.from(key, (character) => {
+    const codePoint = character.codePointAt(0) ?? 0;
+    const alphaNumeric =
+      (codePoint >= 0x30 && codePoint <= 0x39) ||
+      (codePoint >= 0x41 && codePoint <= 0x5a) ||
+      (codePoint >= 0x61 && codePoint <= 0x7a);
+    return alphaNumeric || codePoint === 0x2d ? character : `_u${codePoint.toString(16)}_`;
+  }).join("");
+  return `cssdoc-section-${encoded}`;
+}
+
 /** Adds nonempty HTML sections by their shared ordering key. */
 export function pageSection(
   sections: Map<SectionKey, string>,
 ): (title: HtmlSectionTitle, html: string) => void {
   return (title, html) => {
-    if (html) sections.set(htmlSectionKey(title), `<h2>${title}</h2>\n${html}`);
+    const key = htmlSectionKey(title);
+    if (html) {
+      sections.set(
+        key,
+        `<h2 class="cssdoc-section-heading" id="${sectionAnchorId(key)}">${escapeHtml(title)}</h2>\n${html}`,
+      );
+    }
   };
 }
 
@@ -144,7 +163,7 @@ export function pageIndexLink(indexHref: string | undefined): string[] {
   const link = safeProseUrl(indexHref)
     ? `<a href="${escapeHtml(indexHref)}">← Index</a>`
     : "← Index";
-  return [`<p>${link}</p>`];
+  return [`<p class="cssdoc-index-link">${link}</p>`];
 }
 
 /** Renders optional since and group metadata. */
@@ -153,7 +172,7 @@ export function pageMeta(entry: CssDocEntry): string[] {
     entry.since && `<strong>Since:</strong> ${escapeHtml(entry.since)}`,
     entry.group && `<strong>Group:</strong> ${escapeHtml(entry.group)}`,
   ].filter(Boolean);
-  return meta.length > 0 ? [`<p>${meta.join(" · ")}</p>`] : [];
+  return meta.length > 0 ? [`<p class="cssdoc-meta">${meta.join(" · ")}</p>`] : [];
 }
 
 /** Groups rendered remarks without duplicating modifier-targeted guidance. */
@@ -198,7 +217,10 @@ export function remarksSections(
   addModelRemarks(entry, grouped);
   for (const [kind, bodies] of grouped) {
     const key = kind === undefined ? "remarks" : (`remarks:${kind}` as const);
-    sections.set(key, `<h2>${escapeHtml(remarkSectionTitle(kind))}</h2>\n${bodies.join("\n")}`);
+    sections.set(
+      key,
+      `<h2 class="cssdoc-section-heading" id="${sectionAnchorId(key)}">${escapeHtml(remarkSectionTitle(kind))}</h2>\n${bodies.join("\n")}`,
+    );
     if (kind !== undefined) dynamic.push(`remarks:${kind}`);
   }
   return dynamic;

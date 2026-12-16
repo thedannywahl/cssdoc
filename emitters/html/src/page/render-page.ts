@@ -23,6 +23,7 @@ import {
   type RelatedResolver,
 } from "../sections.ts";
 import { subcomponents, type Subcomponent } from "../subcomponents.ts";
+import type { HtmlDocumentOptions } from "../theme.ts";
 import { linkedDescription } from "./description.ts";
 import {
   htmlClosingSections,
@@ -35,7 +36,7 @@ import {
 } from "./sections.ts";
 
 /** Options shared by the direct and workspace-projected record renderers. */
-interface ProjectedPageOptions {
+interface ProjectedPageOptions extends HtmlDocumentOptions {
   indexHref?: string;
   exampleFilter?: ExampleFilter | null;
   includePrivate?: boolean;
@@ -109,7 +110,7 @@ export function renderProjectedPage(
     const content = sections.get(key);
     if (content) parts.push(content);
   }
-  return renderDocument(entry.name, parts.join("\n"));
+  return renderDocument(entry.name, parts.join("\n"), options);
 }
 
 /** Renders the selector and summary line below a record title. */
@@ -123,12 +124,13 @@ function headingClassLine(entry: CssDocEntry, hasSummaryBody: boolean): string[]
 /** Renders a record title, release metadata, class, and summary. */
 function pageHeading(entry: CssDocEntry, references: ReferenceRenderContext): string {
   const stage = entry.releaseStage
-    ? ` <span class="badge">${escapeHtml(entry.releaseStage)}</span>`
+    ? ` <span class="badge cssdoc-badge">${escapeHtml(entry.releaseStage)}</span>`
     : "";
-  const visibility = entry.visibility === "internal" ? ' <span class="badge">internal</span>' : "";
+  const visibility =
+    entry.visibility === "internal" ? ' <span class="badge cssdoc-badge">internal</span>' : "";
   const summary = entry.prose?.find((body) => body.field === "summary");
   return [
-    `<h1>${escapeHtml(entry.name)}${stage}${visibility}</h1>`,
+    `<h1 class="cssdoc-title">${escapeHtml(entry.name)}${stage}${visibility}</h1>`,
     ...headingClassLine(entry, Boolean(summary)),
     ...(entry.summary && summary
       ? [
@@ -148,7 +150,7 @@ function deprecatedSection(entry: CssDocEntry, references: ReferenceRenderContex
   const reason = entry.deprecated
     ? ` — ${linkedDescription(entry, entry.deprecated, references)}`
     : "";
-  return [`<div class="warn"><strong>Deprecated</strong>${reason}</div>`];
+  return [`<div class="warn cssdoc-warning"><strong>Deprecated</strong>${reason}</div>`];
 }
 
 /** Builds the record page introduction and metadata. */

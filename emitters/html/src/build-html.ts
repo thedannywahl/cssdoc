@@ -35,12 +35,17 @@ import { renderIndexPage } from "./index-page.ts";
 import { renderProjectedPage } from "./page/render-page.ts";
 import type { RelatedResolver } from "./sections.ts";
 import { pageSubcomponents } from "./subcomponents.ts";
+import {
+  resolveHtmlDocumentOptions,
+  type HtmlDocumentOptions,
+  type ResolvedHtmlDocumentOptions,
+} from "./theme.ts";
 
 /** Tracks generated HTML pages for safe output cleanup. */
 const PAGE_MANIFEST = ".cssdoc-html-pages.json";
 
 /** Options for {@link buildHtml}. */
-export interface BuildHtmlOptions extends Omit<ModelInput, "css"> {
+export interface BuildHtmlOptions extends Omit<ModelInput, "css">, HtmlDocumentOptions {
   /** One CSS source; omit when passing a project or entries. */
   css?: string;
   /** Resolved authoring project from `@cssdoc/config`. */
@@ -84,6 +89,7 @@ export interface BuildHtmlResult {
  * @throws If parsing plain CSS or a filesystem operation fails. Embedded-source parsing failures propagate to the caller.
  */
 export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
+  const documentOptions = resolveHtmlDocumentOptions(options);
   const originalEntries = entriesFromBuildInput(options);
   const projectedEntries = projectRenderSnapshot(originalEntries, {
     includePrivate: options.includePrivate,
@@ -112,7 +118,7 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
   );
   const membersByParent = resolvedMembers(entries);
   const pages = entries.map((entry) =>
-    writePage(entry, entries, membersByParent, options, resolveRelated),
+    writePage(entry, entries, membersByParent, options, resolveRelated, documentOptions),
   );
   const indexPath = join(options.outDir, "index.html");
   writeFileSync(
@@ -124,6 +130,7 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
         includeInternal: true,
         includePrivate: true,
         destinations: options.destinations,
+        ...documentOptions,
       },
       {
         baseHref: "./",
@@ -133,14 +140,24 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
       },
     ),
   );
+  updatePageManifest(options.outDir, previous, entries, options.destinations);
+  return { entries, pages, indexPath };
+}
+
+/** Updates generated-file ownership after all pages have been written. */
+function updatePageManifest(
+  outDir: string,
+  previous: ReturnType<typeof readGeneratedPages>,
+  entries: readonly CssDocEntry[],
+  destinations: Readonly<Record<string, string>> | undefined,
+): void {
   writeGeneratedPages(
-    options.outDir,
+    outDir,
     PAGE_MANIFEST,
     previous,
-    entries.map((entry) => `${resolveEntryDestination(entry, options.destinations)}.html`),
+    entries.map((entry) => `${resolveEntryDestination(entry, destinations)}.html`),
     ["index.html", PAGE_MANIFEST],
   );
-  return { entries, pages, indexPath };
 }
 
 /** Writes a record page with workspace links relative to its output directory. */
@@ -150,6 +167,7 @@ function writePage(
   membersByParent: ReadonlyMap<CssDocEntry, CssDocEntry[]>,
   options: BuildHtmlOptions,
   resolveRelated: RelatedResolver,
+  documentOptions: ResolvedHtmlDocumentOptions,
 ): string {
   const path = join(options.outDir, `${resolveEntryDestination(entry, options.destinations)}.html`);
   mkdirSync(dirname(path), { recursive: true });
@@ -166,6 +184,7 @@ function writePage(
         exampleFilter: options.exampleFilter,
         sectionOrder: options.sectionOrder,
         includePrivate: true,
+        ...documentOptions,
       },
       {
         baseHref,

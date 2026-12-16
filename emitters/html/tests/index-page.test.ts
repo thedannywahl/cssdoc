@@ -5,5 +5,5 @@ import { renderIndex } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
 
 test("renderIndex uses a custom title", () => {
-  expect(renderIndex(parseCssDocs(CSS), { title: "My CSS" })).toContain("<h1>My CSS</h1>");
+  expect(renderIndex(parseCssDocs(CSS), { title: "My CSS" })).toContain(">My CSS</h1>");
 });
