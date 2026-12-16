@@ -56,6 +56,88 @@ test("rejects misplaced and invalid values at their source range", () => {
   expect(parse("/** @priority\thigh */").value).toBe("high");
 });
 
+test.each([
+  ["header", "placement", "high", "high"],
+  ["body", "high", "placement", "placement"],
+  ["either", "high", "high", "high"],
+] as const)(
+  "applies %s placement consistently with and without a divider",
+  (placement, bodyExpected, headerExpected, bareExpected) => {
+    const cases = [
+      ["/** @priority - high */", bodyExpected],
+      ["/** @priority high - Primary action. */", headerExpected],
+      ["/** @priority high */", bareExpected],
+    ] as const;
+    for (const [source, expected] of cases) {
+      const result = parse(source, placement);
+
+      expect(result.value).toBe(expected === "placement" ? undefined : expected);
+      expect(result.issues.map((issue) => issue.reason)).toEqual(
+        expected === "placement" ? ["placement"] : [],
+      );
+    }
+
+    expect(parse("/** @priority */", placement).issues.map((issue) => issue.reason)).toEqual([
+      "missing",
+    ]);
+  },
+);
+
+test("keeps quoted dividers in the value and multiline continuation in prose", () => {
+  for (const placement of ["header", "body", "either"] as const) {
+    const body = parse('/** @priority - "high - urgent"\n * Extra context.\n */', placement);
+    const header = parse(
+      '/** @priority "high - urgent" - Primary action.\n * Extra context.\n */',
+      placement,
+    );
+
+    expect(body.value).toBe(placement === "header" ? undefined : "high - urgent");
+    expect(body.prose).toBe("Extra context.");
+    expect(body.issues.map((issue) => issue.reason)).toEqual(
+      placement === "header" ? ["placement"] : [],
+    );
+    expect(header.value).toBe(placement === "body" ? undefined : "high - urgent");
+    expect(header.prose).toBe("Primary action.\nExtra context.");
+    expect(header.issues.map((issue) => issue.reason)).toEqual(
+      placement === "body" ? ["placement"] : [],
+    );
+  }
+});
+
+test("distinguishes an optional missing argument from an empty quoted string", () => {
+  const configuration = new CssDocConfiguration();
+  const definition = new CssDocTagDefinition({
+    tagName: "label",
+    syntaxKind: "block",
+    customBlock: {
+      identity: "example/label",
+      revision: 1,
+      placement: "either",
+      value: { kind: "string" },
+      optional: true,
+    },
+  });
+  configuration.addTagDefinition(definition);
+  const read = (source: string) =>
+    parseCustomBlock(
+      collectDocCommentBlocks(source, configuration)[0],
+      "label",
+      definition,
+      configuration,
+    );
+
+  const missing = read("/** @label */");
+
+  expect(missing.issues).toEqual([]);
+  expect(missing.value).toBeUndefined();
+  expect(read('/** @label - "" */')).toMatchObject({ value: "", issues: [] });
+  expect(read('/** @label "" - Empty label. */')).toMatchObject({
+    value: "",
+    prose: "Empty label.",
+    issues: [],
+  });
+});
+
 test("marks private metadata per occurrence and fails closed on malformed metadata", () => {
   expect(parse("/** @priority {@private} - low */")).toMatchObject({
     value: "low",
