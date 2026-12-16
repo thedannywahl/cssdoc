@@ -505,6 +505,41 @@ test("the bundled ESM server handles IPC, CSS syntax, and JSONC workspace config
   }
 }, 20_000);
 
+test("the bundled server resolves imported TypeScript literal types", async () => {
+  execFileSync("node", ["scripts/build.mts"], { cwd: root });
+  const fixture = mkdtempSync(join(tmpdir(), "cssdoc-checker-bundle-"));
+  const host = join(fixture, "card.ts");
+  const uri = pathToFileURL(host).href;
+  const source = [
+    'import type { Size } from "./types";',
+    "declare const css: (parts: TemplateStringsArray, ...values: unknown[]) => unknown;",
+    "const sheet = css`/** @component card",
+    " * @modifier .card--wide - Wide.",
+    " */ .card {} .card--${(p: { size: Size }) => p.size} {}`;",
+  ].join("\n");
+  writeFileSync(join(fixture, "tsconfig.json"), '{"compilerOptions":{"strict":true}}');
+  writeFileSync(join(fixture, "types.ts"), "export type Size = 'wide';");
+  writeFileSync(host, source);
+  const { server, request } = ipcServer();
+  try {
+    await request("initialize", {
+      processId: process.pid,
+      rootUri: pathToFileURL(fixture).href,
+      capabilities: {},
+    });
+    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    const diagnostics = await diagnosticsForDocument(server, uri, "typescript", source);
+
+    expect(diagnostics.map(({ code }) => code)).not.toContain("surface-not-found");
+
+    await request("shutdown", null);
+    server.send({ jsonrpc: "2.0", method: "exit" });
+  } finally {
+    if (server.exitCode === null) server.kill();
+    rmSync(fixture, { recursive: true, force: true });
+  }
+}, 20_000);
+
 test("the standalone server resolves local host interpolations", async () => {
   const entry = join(root, "../language-server/bin/cssdoc-language-server.mjs");
   const { server, request } = ipcServer(undefined, entry);

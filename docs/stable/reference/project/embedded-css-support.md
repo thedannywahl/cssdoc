@@ -63,6 +63,11 @@ cssdoc derives each valid class alternative; if an alternative is invalid, there
 non-singleton ranges in a selector, or expansion would exceed 256 combinations, it keeps the
 conservative family instead. This avoids inventing combinations of potentially correlated values.
 The default scanner doesn't resolve expression values.
+For open JavaScript and TypeScript templates in a workspace with a matching `tsconfig.json`, the
+language server can also resolve props-function return types to finite string literal alternatives.
+It includes unsaved imported-type edits and keeps the family when the type is broad or contains more
+than 256 alternatives. This checker support is specific to the language server; direct APIs still
+need a supplied resolver.
 For parsing, recovery, and linting, `resolveInterpolations` can receive the host source and scanner
 projection and return resolved ranges. Each returned range must exactly match a scanner mask;
 conflicting literal values are rejected. The callback runs synchronously and its errors propagate.

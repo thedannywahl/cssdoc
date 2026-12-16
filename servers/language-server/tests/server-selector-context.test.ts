@@ -54,6 +54,7 @@ test("language server publishes configured undocumented selector diagnostics", a
         expect.objectContaining({ code: "undocumented-template-selector", severity: 1 }),
       ),
     );
+    await client.sendRequest("shutdown");
   } finally {
     disposeServer(client, dir);
   }
@@ -99,6 +100,8 @@ test("standalone language server navigates local selector interpolations", async
 
     expect(hover?.contents.value).toContain("Local action.");
     expect(definition?.uri).toBe(uri);
+
+    await client.sendRequest("shutdown");
   } finally {
     disposeServer(client, dir);
   }

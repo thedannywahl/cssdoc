@@ -1734,6 +1734,9 @@ importers:
       oxc-parser:
         specifier: catalog:root
         version: 0.161.0
+      typescript-checker:
+        specifier: npm:typescript@^6.0.3
+        version: typescript@6.0.3
       vscode-languageserver:
         specifier: 'catalog:'
         version: 11.0.2

@@ -18,7 +18,7 @@ test("uses a broad watcher when relative patterns aren't available", () => {
   };
 
   expect(watcherPatterns(context)).toEqual([
-    "**/*.{css,scss,less,vue,svelte,astro,html,js,jsx,ts,tsx,md,mdx,json,jsonc}",
+    "**/*.{css,scss,less,vue,svelte,astro,html,js,jsx,ts,tsx,mjs,cjs,mts,cts,md,mdx,json,jsonc}",
   ]);
   expect(
     watcherPatterns({ ...context, supportsRelativePatterns: true, workspaceRoots: [] }),

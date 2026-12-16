@@ -28,6 +28,85 @@ import {
 const waitForDiagnostics = (uris: string[], previous: number) =>
   vi.waitFor(() => expect(uris.length).toBeGreaterThan(previous), { timeout: 10_000 });
 
+test("refreshes checker-backed diagnostics when an imported type changes", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-checker-server-"));
+  const host = join(dir, "card.ts");
+  const types = join(dir, "types.ts");
+  const source = [
+    'import type { Size } from "./types";',
+    "declare const css: (parts: TemplateStringsArray, ...values: unknown[]) => unknown;",
+    "const sheet = css`/** @component card",
+    " * @modifier .card--wide - Wide.",
+    " */ .card {} .card--${(p: { size: Size }) => p.size} {}`;",
+  ].join("\n");
+  writeFileSync(join(dir, "tsconfig.json"), '{"compilerOptions":{"strict":true}}');
+  writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+  writeFileSync(host, source);
+  writeFileSync(types, "export type Size = 'wide';");
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer(createBabelEmbeddedOptions);
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  const uri = pathToFileURL(host).href;
+  const typeUri = pathToFileURL(types).href;
+  const publications: Array<{ uri: string; diagnostics: Array<{ code?: string }> }> = [];
+  client.onNotification(
+    "textDocument/publishDiagnostics",
+    (params: { uri: string; diagnostics: Array<{ code?: string }> }) => {
+      publications.push(params);
+    },
+  );
+  const diagnostics = () => publications.findLast((item) => item.uri === uri)?.diagnostics;
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri, languageId: "typescript", version: 1, text: source },
+    });
+    await vi.waitFor(() => expect(publications.some((item) => item.uri === uri)).toBe(true), {
+      timeout: 10_000,
+    });
+
+    expect(diagnostics()).not.toContainEqual(
+      expect.objectContaining({ code: "surface-not-found" }),
+    );
+
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: {
+        uri: typeUri,
+        languageId: "typescript",
+        version: 1,
+        text: "export type Size = 'small';",
+      },
+    });
+    await vi.waitFor(
+      () =>
+        expect(diagnostics()).toContainEqual(
+          expect.objectContaining({ code: "surface-not-found" }),
+        ),
+      { timeout: 10_000 },
+    );
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri: typeUri } });
+    await vi.waitFor(
+      () =>
+        expect(diagnostics()).not.toContainEqual(
+          expect.objectContaining({ code: "surface-not-found" }),
+        ),
+      { timeout: 10_000 },
+    );
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
 async function openUnsavedButton(
   client: ReturnType<typeof createMessageConnection>,
   uri: string,

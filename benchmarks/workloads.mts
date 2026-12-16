@@ -34,6 +34,8 @@ export const BENCHMARK_WORKLOADS = {
   templateEditUncached100: "template-edit-uncached-100",
   templateEditCached300: "template-edit-cached-300",
   templateEditUncached300: "template-edit-uncached-300",
+  checkerEditCached100: "checker-edit-cached-100",
+  checkerEditUncached100: "checker-edit-uncached-100",
   compositionEdit100: "composition-edit-100",
   compositionEdit300: "composition-edit-300",
   cliLint300Files: "cli-lint-300-files",

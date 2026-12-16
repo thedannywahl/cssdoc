@@ -15,6 +15,11 @@ Hover and go-to-definition follow uniquely resolved local component selector int
 including unsaved edits. For configured project sources, they also follow relative imports.
 Ambiguous or unresolved references don't produce a navigation target.
 
+For open JavaScript and TypeScript templates under a workspace `tsconfig.json`, the server also
+uses TypeScript to resolve props-function returns with a finite set of string literal types.
+It uses unsaved source and imported-type edits, and falls back to a family when the type isn't
+finite or has more than 256 alternatives. The checker loads only when a matching project exists.
+
 For VS Code and compatible editors, install the bundled extension from
 [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=cssdoc.cssdoc-vscode)
 or [Open VSX](https://open-vsx.org/extension/cssdoc/cssdoc-vscode).
