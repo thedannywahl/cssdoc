@@ -4,6 +4,7 @@ import { expect, test, vi } from "vite-plus/test";
 
 import { parsePlainDocComment } from "../src/grammar.ts";
 import { isStandalonePartUnion, selectorPartClassNames } from "../src/part-identity.ts";
+import { selectorClassNames } from "../src/selector-classes.ts";
 import { resolveSelectorHeader } from "../src/selector-header.ts";
 
 vi.mock(import("css-tree/selector-parser"), () => {
@@ -39,6 +40,7 @@ test("selector consumers reject parser fallback errors instead of accepting raw 
 
   expect(doc.className).toBeUndefined();
   expect(selectorPartClassNames(".broken")).toEqual([]);
+  expect(selectorClassNames(".broken")).toEqual([]);
   expect(isStandalonePartUnion(".broken")).toBe(false);
 });
 
@@ -48,6 +50,7 @@ test("selector consumers propagate non-syntax parser failures", () => {
 
   expect(() => resolveSelectorHeader(doc)).toThrow("Parser malfunction");
   expect(() => selectorPartClassNames(".internal-error")).toThrow("Parser malfunction");
+  expect(() => selectorClassNames(".internal-error")).toThrow("Parser malfunction");
   expect(() => isStandalonePartUnion(".internal-error")).toThrow("Parser malfunction");
 });
 

@@ -2,10 +2,24 @@ import { CssDocIndex, createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import {
+  checkUndocumentedSelectorReferences,
   definitionForSelectorContext,
   hoverForSelectorContext,
+  resolveRuleSeverities,
   selectorContextTarget,
 } from "../src/index.ts";
+
+test("undocumented selector evidence respects disabled rules and rejects invalid ranges", () => {
+  const source = "${Button}:hover";
+  const invalid = [{ name: "Button", start: -1, end: 9 }];
+  const disabled = resolveRuleSeverities({ "undocumented-template-selector": "off" });
+  const enabled = resolveRuleSeverities({ "undocumented-template-selector": "warn" });
+
+  expect(checkUndocumentedSelectorReferences(source, invalid, disabled)).toEqual([]);
+  expect(() => checkUndocumentedSelectorReferences(source, invalid, enabled)).toThrow(
+    "Undocumented selector references must have valid source ranges.",
+  );
+});
 
 test("selector references require a unique source-qualified record and an in-range offset", () => {
   const parsed = createIndex("/** @component card */ .card {}", { file: "card.ts" });

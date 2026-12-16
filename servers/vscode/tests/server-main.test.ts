@@ -10,5 +10,10 @@ test("the bundled server entry starts the shared language server", async () => {
   await import("../src/server-main.ts");
 
   expect(startLanguageServer).toHaveBeenCalledOnce();
-  expect(vi.mocked(startLanguageServer).mock.calls[0][0]).toBeTypeOf("function");
+
+  const embedded = vi.mocked(startLanguageServer).mock.calls[0][0];
+  if (!embedded) throw new Error("Missing embedded options provider");
+
+  expect(embedded("/workspace/component.ts").resolveInterpolations).toBeTypeOf("function");
+  expect(embedded("/workspace/component.css")).toEqual({});
 });
