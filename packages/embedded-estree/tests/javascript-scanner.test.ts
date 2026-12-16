@@ -60,6 +60,28 @@ const sharedScannerFixtures = [
   },
 ];
 
+test("rejects malformed injected ESTree templates instead of inventing source ranges", () => {
+  const source = "css`x`";
+  const scan = (quasi: unknown) => {
+    const program = {
+      type: "Program" as const,
+      body: [{ type: "TaggedTemplateExpression", tag: { type: "Identifier", name: "css" }, quasi }],
+    };
+    return createEstreeJavaScriptScanner(program, [])(source, ["css"]);
+  };
+
+  expect(() => scan(null)).toThrow("Template scanner requires a template node");
+  expect(() => scan({ type: "TemplateLiteral", start: 3, end: 6 })).toThrow(
+    "Template scanner requires quasis and expressions",
+  );
+  expect(() =>
+    scan({ type: "TemplateLiteral", start: 3, end: 6, quasis: [], expressions: [] }),
+  ).toThrow("Template scanner requires one more quasi than expressions");
+  expect(() =>
+    scan({ type: "TemplateLiteral", quasis: [{ type: "TemplateElement" }], expressions: [] }),
+  ).toThrow("Template scanner requires UTF-16 source offsets");
+});
+
 test.each(
   parsers.flatMap((parser) => sharedScannerFixtures.map((fixture) => ({ parser, fixture }))),
 )("$parser.name matches the baseline scanner for $fixture.name", ({ parser, fixture }) => {
