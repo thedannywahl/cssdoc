@@ -1,6 +1,12 @@
+import { createBabelEmbeddedOptions } from "@cssdoc/embedded-estree/babel";
 import { createIndex } from "@cssdoc/index";
+import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
+import { indexForInlayHints } from "../../src/service/embedded-index.ts";
+import { EmbeddedOptionsCache } from "../../src/service/embedded-options.ts";
+import { localSelectorTarget } from "../../src/service/local-selector-context.ts";
+import { selectorTarget } from "../../src/service/selector-context.ts";
 import {
   baseComponentInSelector,
   cssClassAttrSelectorAt,
@@ -59,4 +65,66 @@ test("selector lookup ignores noncomponent classes and sibling prefixes without 
   expect(siblingComponentClass("button", unprefixed, project)).toBeUndefined();
   expect(cssClassAttrSelectorAt("[class~='card']", 0)?.value).toBe("card");
   expect(cssClassAttrSelectorAt('[class="card"]', 7)?.op).toBe("");
+});
+
+test("uses local authoring only for JavaScript interpolations without a project target", () => {
+  const cache = new EmbeddedOptionsCache();
+  const scope = {
+    dir: "",
+    index: createIndex(""),
+    severities: DEFAULT_RULE_SEVERITIES,
+    naming: {},
+  };
+  const text = "const sheet = css`${missing} .card {}`;";
+  const start = text.indexOf("${");
+  const ranges = [{ start, end: start + "${missing}".length, kind: "dynamic" as const }];
+
+  expect(selectorTarget(text, start, "/workspace/card.ts", ranges, scope, cache)).toBeUndefined();
+  expect(selectorTarget(text, start, "/workspace/card.css", ranges, scope, cache)).toBeUndefined();
+  expect(selectorTarget(text, 0, "/workspace/card.ts", ranges, scope, cache)).toBeUndefined();
+  expect(localSelectorTarget(text, start, "/workspace/\u0001.ts", scope, cache)).toBeUndefined();
+});
+
+test("keeps local selector lookup conservative when metadata is unavailable", () => {
+  const scope = {
+    dir: "",
+    index: createIndex(""),
+    severities: DEFAULT_RULE_SEVERITIES,
+    naming: {},
+  };
+  const text = "const sheet = css`${missing} .card {}`;";
+  const start = text.indexOf("${");
+  const withoutMetadata = new EmbeddedOptionsCache((path) => ({
+    ...createBabelEmbeddedOptions(path),
+    applyTemplateMetadata: undefined,
+  }));
+
+  expect(
+    localSelectorTarget(text, start, "/workspace/card.ts", scope, withoutMetadata),
+  ).toBeUndefined();
+});
+
+test("builds inlay hint indexes for standalone CSS and embedded documents", () => {
+  const cache = new EmbeddedOptionsCache();
+  const scope = {
+    dir: "",
+    index: createIndex(""),
+    perFileOnly: true,
+    severities: DEFAULT_RULE_SEVERITIES,
+    naming: {},
+  };
+  const css = "/** @component card */ .card {}";
+
+  expect(indexForInlayHints(css, "/workspace/card.css", "css", scope, cache).entries[0]?.name).toBe(
+    "card",
+  );
+  expect(
+    indexForInlayHints(
+      `const sheet = css\`${css}\`;`,
+      "/workspace/card.ts",
+      "typescript",
+      scope,
+      cache,
+    ).entries[0]?.name,
+  ).toBe("card");
 });

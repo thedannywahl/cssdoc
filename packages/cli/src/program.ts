@@ -350,12 +350,14 @@ function registerLintCommand(program: Command, runtime: CliRuntime): void {
       -1,
     )
     .option("--fix", "apply safe deterministic fixes", false)
+    .option("--no-resolve-interpolations", "skip parser-backed JavaScript interpolation resolution")
     .action((globs, options) => {
       runLintAction(runtime, globs, {
         format: options.format,
         quiet: options.quiet,
         maxWarnings: options.maxWarnings,
         fix: options.fix,
+        resolveInterpolations: options.resolveInterpolations,
       });
     });
 }

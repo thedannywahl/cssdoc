@@ -195,6 +195,21 @@ function matchesAuthoredSurface(
   return !existingSelector || matchSelectorSubject(existingSelector, [subject], kind) === "found";
 }
 
+/** Recognizes a CSS-derived family whose synthetic selector names the authored subject. */
+function matchesAuthoredFamily(
+  existing: CssModifier | undefined,
+  existingSelector: string | undefined,
+  subject: string,
+  matcher: ModifierMatcher,
+): boolean {
+  return Boolean(
+    matcher.convention.structure === "attribute" &&
+    existing?.pattern &&
+    existingSelector &&
+    matchSelectorSubject(subject, [existingSelector], "modifier") === "found",
+  );
+}
+
 /** Replaces a derived model name while preserving its underlying selector. */
 function renameSurface<T extends { name: string }>(
   surfaces: Map<string, T>,
@@ -227,7 +242,11 @@ function mergeAuthoredModifier(
   const existingSelector = existing
     ? (existing.selector ?? matcher.selectorFor(existing.name))
     : undefined;
-  if (!matchesAuthoredSurface(subject, selector, existingSelector, matchSurface, "modifier")) {
+  const sameFamily = matchesAuthoredFamily(existing, existingSelector, subject, matcher);
+  if (
+    !sameFamily &&
+    !matchesAuthoredSurface(subject, selector, existingSelector, matchSurface, "modifier")
+  ) {
     return;
   }
   const documentation = modifierDocumentation(mdoc);

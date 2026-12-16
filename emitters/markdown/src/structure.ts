@@ -188,7 +188,9 @@ function renderStructureContent(
   const { variants, normalizedStructure } = normalizedStructureContent(entry);
   // Both views classify each node (root / part / slot / sibling component): `self` keeps the record's
   // own class from reading as a sibling, and `resolveComponent` resolves siblings to component names.
-  const self = entry.className.startsWith(DOT_CHAR) ? entry.className.slice(1) : entry.className;
+  const self = entry.className?.startsWith(DOT_CHAR)
+    ? entry.className.slice(1)
+    : (entry.className ?? "");
   const view = options.structureView ?? "both";
   renderStructureViews(variants, normalizedStructure, self, view, options, fragments.structure);
   return options.resolveComponent ? structureComponents(entry, options.resolveComponent) : [];

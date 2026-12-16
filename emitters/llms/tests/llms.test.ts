@@ -8,6 +8,54 @@ import { expect, test } from "vite-plus/test";
 
 import { renderLlms, writeLlms } from "../src/index.ts";
 
+test("includes public selector contexts and omits private or unresolved targets", () => {
+  const [owner, visible, hidden] = parseCssDocs(
+    `/** @component card */ .card {}
+/** @component button */ .button {}
+/** @component secret {@private} */ .secret {}`,
+    { fileName: "components.css" },
+  );
+  owner.selectorContexts = ["button", "secret", "missing"].map((name) => ({
+    target: { name, kind: "component", sourceKey: "components.css" },
+    start: 5,
+    end: 14,
+  }));
+  const output = renderLlms([owner, visible, hidden]);
+
+  expect(output).toContain("Selector contexts: button");
+  expect(output).not.toContain("secret");
+  expect(output).not.toContain("missing");
+});
+
+test("resolves embedded interpolations before writing the digest", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-llms-interpolation-"));
+  try {
+    const result = writeLlms({
+      css: "/** @component card */ const style = css`.card {} .card--${size} {}`;",
+      sourceKey: "card.js",
+      lang: "js",
+      outFile: join(outDir, "llms.txt"),
+      resolveInterpolations: (_source, projection) =>
+        projection.interpolations.map((range) => ({ ...range, kind: "literal", value: "big" })),
+    });
+
+    expect(readFileSync(result.outFile, "utf8")).toContain("card--big");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("renders dynamic part families and their descriptions", () => {
+  const css =
+    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
+  const start = css.indexOf("aaaa");
+  const entries = parseCssDocs(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(renderLlms(entries)).toContain("`.card__item-*` (Dynamic items.)");
+});
+
 test("renders a bare deprecation notice", () => {
   const entries = parseCssDocs("/** @component card\n * @deprecated\n */ .card {}");
 

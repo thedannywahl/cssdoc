@@ -493,12 +493,17 @@ export const modifier = {
       );
     if (!original?.modifiers.some(matchesToken)) return undefined;
     const entry = editorViewEntry(original, index, references);
-    const m = entry?.modifiers.find(matchesToken);
+    const m =
+      entry?.modifiers.find(
+        (item) =>
+          index.matcher.normalizeMember(modifierUsageName(item)) ===
+          index.matcher.normalizeMember(token),
+      ) ?? entry?.modifiers.find(matchesToken);
     if (!entry || !m) return undefined;
     const ownerReferences = referencesForEntry(references, original);
     const description = (text: string) => hoverDescription(entry, text, ownerReferences);
     const lines = [
-      `${codeSpan(m.selector ?? index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry.className)}`,
+      `${codeSpan(m.selector ?? index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry.className ?? entry.name)}`,
       ...modifierHoverDetails(m, index, description),
     ];
     return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
@@ -507,8 +512,18 @@ export const modifier = {
   /** Find a modifier's source location, when indexed. */
   definition(base: string, token: string, index: CssDocIndex): Location | undefined {
     const entry = index.componentForClass(base);
-    return entry
-      ? index.location(entry.name, memberKey("modifier", index.matcher.normalizeMember(token)))
-      : undefined;
+    if (!entry) return undefined;
+    const normalized = index.matcher.normalizeMember(token);
+    const matched =
+      entry.modifiers.find(
+        (item) => index.matcher.normalizeMember(modifierUsageName(item)) === normalized,
+      ) ??
+      entry.modifiers.find((item) =>
+        index.matcher.matchesModifier(
+          index.matcher.normalizeMember(modifierUsageName(item)),
+          normalized,
+        ),
+      );
+    return index.location(entry.name, memberKey("modifier", matched?.name ?? normalized));
   },
 };

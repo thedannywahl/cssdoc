@@ -14,6 +14,9 @@
     "../packages/core/src/prose.ts",
     "../packages/core/src/schema.ts",
     "../packages/core/src/selectors.ts",
+    "../packages/embedded-estree/src/babel.ts",
+    "../packages/embedded-estree/src/node.ts",
+    "../packages/embedded-estree/src/oxc.ts",
     "../packages/index/src/output.ts",
     "../packages/providers/src/highlighting.ts",
     "../packages/rules/src/docs.ts"
@@ -38,6 +41,7 @@
     "@cssdoc/index",
     "@cssdoc/config",
     "@cssdoc/embedded",
+    "@cssdoc/embedded-estree",
     "@cssdoc/providers",
     "@cssdoc/dialects",
     "@cssdoc/lint-core",

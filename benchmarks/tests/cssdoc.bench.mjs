@@ -14,7 +14,11 @@ import {
   renderIndex as renderMarkdownIndex,
 } from "../../emitters/markdown/dist/index.mjs";
 import { lintFiles } from "../../packages/cli/dist/index.mjs";
-import { CssDocConfigFile, loadProject } from "../../packages/config/dist/index.mjs";
+import {
+  createProjectLoader,
+  CssDocConfigFile,
+  loadProject,
+} from "../../packages/config/dist/index.mjs";
 import {
   parseDocComment as parseFullDocComment,
   parseCssDocs,
@@ -23,7 +27,13 @@ import {
   CssDocConfiguration,
   parseDocComment as parseLiteDocComment,
 } from "../../packages/core/dist/lite.mjs";
-import { createIndex, indexFromEntries } from "../../packages/index/dist/index.mjs";
+import { createOxcEmbeddedOptions } from "../../packages/embedded-estree/dist/oxc.mjs";
+import {
+  createIndex,
+  indexFromEntries,
+  resolveTemplateImports,
+  withImportedSelectorContextsBySource,
+} from "../../packages/index/dist/index.mjs";
 import { lintCssDocs } from "../../packages/lint-core/dist/index.mjs";
 import { highlightDocComment } from "../../packages/providers/dist/index.mjs";
 import { CssDocLanguageService } from "../../servers/language-server/dist/index.mjs";
@@ -122,6 +132,175 @@ function lookupBatch(index, count) {
     checksum += index.componentForClass(name)?.name.length ?? 0;
   }
   return checksum;
+}
+
+function templateLinkFixture(count) {
+  const [base] = parseCssDocs("/** @component base */ .base {}");
+  return Array.from({ length: count }, (_, index) => {
+    const sourceKey = `components/item-${index}.ts`;
+    const entry = {
+      ...base,
+      name: `item-${index}`,
+      source: { file: sourceKey, line: 1, column: 1 },
+    };
+    return {
+      sourceKey,
+      entries: [entry],
+      exports: [{ exportedName: "Item", entry, kind: "component" }],
+      imports:
+        index === 0
+          ? []
+          : [
+              {
+                owner: entry,
+                importedName: "Item",
+                specifier: `./item-${index - 1}`,
+                start: 5,
+                end: 12,
+                context: "selector",
+              },
+            ],
+    };
+  });
+}
+
+function linkTemplateFixture(sources) {
+  const resolutions = resolveTemplateImports(sources, { complete: true });
+  return withImportedSelectorContextsBySource(sources, resolutions);
+}
+
+function makeLinkedTemplateSource(index) {
+  return `import { Item } from "./item-0"; /** @component item-${index} */ const Local = styled.div\`\${Item} .item-${index} {}\`;`;
+}
+
+function compositionBaseSource(name) {
+  return `/** @component base */ export const base = css\`@property ${name} { syntax: '*'; inherits: true; }\`;`;
+}
+
+function expectMatchingSources(project, predicate, count) {
+  expect(project.messages).toEqual([]);
+  expect(project.workspace.sources.filter(predicate)).toHaveLength(count);
+}
+
+test("template linking scales across project sources", async ({ bench }) => {
+  const small = templateLinkFixture(100);
+  const large = templateLinkFixture(1000);
+
+  expect(linkTemplateFixture(small).get("components/item-99.ts")[0].selectorContexts).toHaveLength(
+    1,
+  );
+  expect(linkTemplateFixture(large).get("components/item-999.ts")[0].selectorContexts).toHaveLength(
+    1,
+  );
+
+  await bench(workloads.templateLink100, () => linkTemplateFixture(small)).run(BENCHMARK_SAMPLING);
+  await bench(workloads.templateLink1000, () => linkTemplateFixture(large)).run(BENCHMARK_SAMPLING);
+});
+
+/* oxlint-disable vitest/prefer-each -- Vitest's benchmark fixture isn't injected into test.each callbacks. */
+for (const [count, cachedId, uncachedId] of [
+  [100, workloads.templateEditCached100, workloads.templateEditUncached100],
+  [300, workloads.templateEditCached300, workloads.templateEditUncached300],
+]) {
+  test(`live template edits reuse unaffected links across ${count} sources`, async ({ bench }) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-bench-template-edit-"));
+    try {
+      writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+      writeFileSync(
+        join(dir, "item-0.ts"),
+        "/** @component item-0 */ export const Item = styled.div`.item-0 {}`;",
+      );
+      for (let index = 1; index < count; index++) {
+        writeFileSync(join(dir, `item-${index}.ts`), makeLinkedTemplateSource(index));
+      }
+      /* oxlint-enable vitest/prefer-each */
+      const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+      const cached = createProjectLoader({ embedded: createOxcEmbeddedOptions });
+      const uncached = createProjectLoader({
+        embedded: createOxcEmbeddedOptions,
+        resolveTemplateModule: () => undefined,
+      });
+      const file = join(dir, `item-${count - 1}.ts`);
+      const changes = [
+        makeLinkedTemplateSource(count - 1),
+        `${makeLinkedTemplateSource(count - 1)}\n// edited`,
+      ];
+      const makeEdit = (load) => {
+        let version = 0;
+        return () => {
+          version = 1 - version;
+          return load(config, new Map([[file, changes[version]]]));
+        };
+      };
+      const editCached = makeEdit(cached);
+      const editUncached = makeEdit(uncached);
+
+      for (const edit of [editCached, editUncached]) {
+        const project = edit();
+
+        expectMatchingSources(
+          project,
+          (source) => source.index.entries[0]?.selectorContexts?.[0]?.target.name === "item-0",
+          count - 1,
+        );
+      }
+      for (let iteration = 0; iteration < 10; iteration++) {
+        editCached();
+        editUncached();
+      }
+
+      await bench(cachedId, editCached).run(BENCHMARK_SAMPLING);
+      await bench(uncachedId, editUncached).run(BENCHMARK_SAMPLING);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
+
+/* oxlint-disable vitest/prefer-each -- Vitest's benchmark fixture isn't injected into test.each callbacks. */
+for (const [count, workload] of [
+  [100, workloads.compositionEdit100],
+  [300, workloads.compositionEdit300],
+]) {
+  test(`live composition edits refresh properties across ${count} sources`, async ({ bench }) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-bench-composition-edit-"));
+    try {
+      writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+      const file = join(dir, "base.ts");
+      writeFileSync(file, compositionBaseSource("--tone"));
+      for (let index = 1; index < count; index++) {
+        writeFileSync(
+          join(dir, `item-${index}.ts`),
+          `import { base } from "./base"; /** @component item-${index} */ const Item = styled.div\`\${base};\`;`,
+        );
+      }
+      /* oxlint-enable vitest/prefer-each */
+      const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+      const load = createProjectLoader({ embedded: createOxcEmbeddedOptions });
+      let version = 0;
+      const edit = () => {
+        version = 1 - version;
+        return load(
+          config,
+          new Map([[file, compositionBaseSource(version ? "--tone" : "--color")]]),
+        );
+      };
+      for (const expected of ["--tone", "--color"]) {
+        const project = edit();
+
+        expectMatchingSources(
+          project,
+          (source) =>
+            source.index.entries[0]?.cssPropertiesDeclared.some(({ name }) => name === expected),
+          count,
+        );
+      }
+      for (let iteration = 0; iteration < 10; iteration++) edit();
+      await bench(workload, edit).run(BENCHMARK_SAMPLING);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 }
 
 test("full and lite core parse equivalent plain comments", async ({ bench }) => {

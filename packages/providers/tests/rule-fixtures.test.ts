@@ -9,11 +9,27 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createIndex, cssValueSites, type ClassUsage, type CssDocIndex } from "@cssdoc/index";
+import { parseSync } from "oxc-parser";
 import { afterAll, describe, expect, test } from "vite-plus/test";
 
 import { CSSDOC_CONFIG_FILENAME, CssDocConfigFile } from "../../config/src/index.ts";
+import {
+  createEstreeInterpolationResolver,
+  createEstreeJavaScriptScanner,
+  createEstreeUndocumentedSelectorResolver,
+} from "../../embedded-estree/src/index.ts";
 import { scanClassUsages } from "../../embedded/src/class-usage.ts";
-import { lintOptionsForFile } from "../../lint-core/src/index.ts";
+import {
+  projectCssWithInterpolations,
+  projectionParser,
+  projectionRecordEnds,
+  resolveInterpolationRanges,
+} from "../../embedded/src/index.ts";
+import {
+  lintIndexedCssDocs,
+  lintOptionsForFile,
+  type LintOptions,
+} from "../../lint-core/src/index.ts";
 import { RULE_DOCS, type FailingRuleFixture, type RuleFixture } from "../../rules/src/docs.ts";
 import { isRuleId, RULE_CATALOG, type RuleId } from "../../rules/src/index.ts";
 import {
@@ -68,6 +84,42 @@ function consumerUsages(source: string, index: CssDocIndex): ClassUsage[] {
   return usages;
 }
 
+/** Runs a parser-backed JavaScript fixture through the authoring pipeline. */
+function javascriptDiagnostics(
+  source: string,
+  options: LintOptions,
+  severities: RuleSeverities,
+): Diagnostic[] {
+  const parsed = parseSync("fixture.js", source);
+  if (parsed.errors.length > 0) {
+    throw new Error(parsed.errors.map((error) => error.message).join("\n"));
+  }
+  const embedded = {
+    host: "js" as const,
+    scanJavaScript: createEstreeJavaScriptScanner(parsed.program, parsed.comments),
+    resolveInterpolations: createEstreeInterpolationResolver(parsed.program),
+  };
+  const projection = projectCssWithInterpolations(source, embedded);
+  const parse = projectionParser(source, embedded);
+  const interpolations = resolveInterpolationRanges(source, projection, embedded);
+  const index = createIndex(projection.css, {
+    configuration: options.configuration,
+    parse,
+    interpolations,
+    recordEndOffsets: projectionRecordEnds(projection),
+  });
+  const find = createEstreeUndocumentedSelectorResolver(parsed.program);
+  return lintIndexedCssDocs(projection.css, {
+    index,
+    siblingIndex: index,
+    severities,
+    naming: resolveNaming(options.naming),
+    parse,
+    interpolations,
+    undocumentedSelectorReferences: (entries) => find(source, projection, entries, embedded),
+  });
+}
+
 /** Runs one fixture and returns every diagnostic for the rule under test. */
 function diagnosticsFor(rule: RuleId, fixture: RuleFixture): Diagnostic[] {
   const config: RunnerConfig & Record<string, unknown> = fixture.config ?? {};
@@ -77,6 +129,11 @@ function diagnosticsFor(rule: RuleId, fixture: RuleFixture): Diagnostic[] {
     rules[rule] = "warn";
   }
   const severities: RuleSeverities = resolveRuleSeverities(rules);
+  if (fixture.language === "javascript") {
+    return javascriptDiagnostics(fixture.css, options, severities).filter(
+      (diagnostic) => diagnostic.rule === rule,
+    );
+  }
   const index = createIndex(fixture.css, {
     configuration: options.configuration,
     modifierConvention: options.modifierConvention,

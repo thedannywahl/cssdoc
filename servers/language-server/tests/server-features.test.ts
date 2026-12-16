@@ -5,6 +5,8 @@ import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";
 
 import { CssDocConfigFile } from "@cssdoc/config";
+import { createBabelEmbeddedOptions } from "@cssdoc/embedded-estree/babel";
+import { createOxcEmbeddedOptions } from "@cssdoc/embedded-estree/oxc";
 import { ruleDocsUrl } from "@cssdoc/rules/docs";
 import { expect, test, vi } from "vite-plus/test";
 import {
@@ -25,6 +27,190 @@ import {
 
 const waitForDiagnostics = (uris: string[], previous: number) =>
   vi.waitFor(() => expect(uris.length).toBeGreaterThan(previous), { timeout: 10_000 });
+
+test("refreshes checker-backed diagnostics when an imported type changes", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-checker-server-"));
+  const host = join(dir, "card.ts");
+  const types = join(dir, "types.ts");
+  const source = [
+    'import type { Size } from "./types";',
+    "declare const css: (parts: TemplateStringsArray, ...values: unknown[]) => unknown;",
+    "const sheet = css`/** @component card",
+    " * @modifier .card--wide - Wide.",
+    " */ .card {} .card--${(p: { size: Size }) => p.size} {}`;",
+  ].join("\n");
+  writeFileSync(join(dir, "tsconfig.json"), '{"compilerOptions":{"strict":true}}');
+  writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+  writeFileSync(host, source);
+  writeFileSync(types, "export type Size = 'wide';");
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer(createBabelEmbeddedOptions);
+  const client = createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+  const uri = pathToFileURL(host).href;
+  const typeUri = pathToFileURL(types).href;
+  const publications: Array<{ uri: string; diagnostics: Array<{ code?: string }> }> = [];
+  client.onNotification(
+    "textDocument/publishDiagnostics",
+    (params: { uri: string; diagnostics: Array<{ code?: string }> }) => {
+      publications.push(params);
+    },
+  );
+  const diagnostics = () => publications.findLast((item) => item.uri === uri)?.diagnostics;
+  client.listen();
+  try {
+    await client.sendRequest("initialize", {
+      processId: null,
+      rootUri: pathToFileURL(dir).href,
+      capabilities: {},
+    });
+    await client.sendNotification("initialized", {});
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: { uri, languageId: "typescript", version: 1, text: source },
+    });
+    await vi.waitFor(() => expect(publications.some((item) => item.uri === uri)).toBe(true), {
+      timeout: 10_000,
+    });
+
+    expect(diagnostics()).not.toContainEqual(
+      expect.objectContaining({ code: "surface-not-found" }),
+    );
+
+    await client.sendNotification("textDocument/didOpen", {
+      textDocument: {
+        uri: typeUri,
+        languageId: "typescript",
+        version: 1,
+        text: "export type Size = 'small';",
+      },
+    });
+    await vi.waitFor(
+      () =>
+        expect(diagnostics()).toContainEqual(
+          expect.objectContaining({ code: "surface-not-found" }),
+        ),
+      { timeout: 10_000 },
+    );
+    await client.sendNotification("textDocument/didClose", { textDocument: { uri: typeUri } });
+    await vi.waitFor(
+      () =>
+        expect(diagnostics()).not.toContainEqual(
+          expect.objectContaining({ code: "surface-not-found" }),
+        ),
+      { timeout: 10_000 },
+    );
+    await client.sendRequest("shutdown");
+  } finally {
+    disposeServer(client, dir);
+  }
+});
+
+async function openUnsavedButton(
+  client: ReturnType<typeof createMessageConnection>,
+  uri: string,
+  text: string,
+): Promise<void> {
+  await client.sendNotification("textDocument/didOpen", {
+    textDocument: {
+      uri,
+      languageId: "typescript",
+      version: 1,
+      text: text.replace("Primary action.", "Unsaved action."),
+    },
+  });
+}
+
+test.each([
+  ["Oxc", createOxcEmbeddedOptions],
+  ["Babel", createBabelEmbeddedOptions],
+])(
+  "selector interpolation navigation uses live linked host records with %s",
+  async (_name, adapter) => {
+    const dir = mkdtempSync(join(tmpdir(), "cssdoc-selector-navigation-"));
+    const button = join(dir, "button.ts");
+    const card = join(dir, "card.ts");
+    const buttonText =
+      "/** @component button - Primary action. */\nexport const Button = styled.button`.button {}`;";
+    const cardText = [
+      'import { Button } from "./button";',
+      "/** @component local {@private} - Local secret. */",
+      "const Local = styled.div`.local {}`;",
+      "/** @component card */",
+      "const Card = styled.div`${Button}:hover .card {} ${Local}:focus .card {}`;",
+    ].join("\n");
+    writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+    writeFileSync(button, buttonText);
+    writeFileSync(card, cardText);
+    transport.streams = { input: new PassThrough(), output: new PassThrough() };
+    startLanguageServer(adapter);
+    const client = createMessageConnection(
+      new StreamMessageReader(transport.streams.output),
+      new StreamMessageWriter(transport.streams.input),
+    );
+    const diagnosticUris: string[] = [];
+    client.onNotification("textDocument/publishDiagnostics", (params: { uri: string }) => {
+      diagnosticUris.push(params.uri);
+    });
+    client.listen();
+    const uri = pathToFileURL(card).href;
+    const buttonUri = pathToFileURL(button).href;
+    try {
+      await client.sendRequest("initialize", {
+        processId: null,
+        rootUri: pathToFileURL(dir).href,
+        capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
+      });
+      await client.sendNotification("initialized", {});
+      await client.sendNotification("textDocument/didOpen", {
+        textDocument: { uri, languageId: "typescript", version: 1, text: cardText },
+      });
+      await waitForDiagnostics(diagnosticUris, 0);
+      const line = cardText.split("\n")[4];
+      const imported = { line: 4, character: line.indexOf("${Button}") + 3 };
+      const local = { line: 4, character: line.indexOf("${Local}") + 3 };
+      const hover = (position: typeof imported) =>
+        client.sendRequest<{ contents: { value: string } } | null>("textDocument/hover", {
+          textDocument: { uri },
+          position,
+        });
+      const definition = (position: typeof imported) =>
+        client.sendRequest<{ uri: string; range: { start: { line: number } } } | null>(
+          "textDocument/definition",
+          { textDocument: { uri }, position },
+        );
+
+      expect((await hover(imported))?.contents.value).toContain("Primary action.");
+      await expect(definition(imported)).resolves.toMatchObject({
+        uri: buttonUri,
+        range: { start: { line: 0 } },
+      });
+      expect((await hover(local))?.contents.value).toContain("Local secret.");
+      await expect(definition(local)).resolves.toMatchObject({
+        uri,
+        range: { start: { line: 1 } },
+      });
+
+      const beforeOpen = diagnosticUris.length;
+      await openUnsavedButton(client, buttonUri, buttonText);
+      await waitForDiagnostics(diagnosticUris, beforeOpen);
+
+      expect((await hover(imported))?.contents.value).toContain("Unsaved action.");
+
+      const before = diagnosticUris.length;
+      await client.sendNotification("textDocument/didChange", {
+        textDocument: { uri, version: 2 },
+        contentChanges: [{ text: cardText.replace("${Button}", "${Missing}") }],
+      });
+      await waitForDiagnostics(diagnosticUris, before);
+
+      await expect(definition(imported)).resolves.toBeNull();
+    } finally {
+      disposeServer(client, dir);
+    }
+  },
+);
 
 async function waitForSettingsRegistration(
   configurations: unknown[],

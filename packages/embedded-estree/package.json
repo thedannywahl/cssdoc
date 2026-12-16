@@ -1,0 +1,66 @@
+{
+  "name": "@cssdoc/embedded-estree",
+  "version": "1.0.0",
+  "description": "Resolve embedded CSS interpolations from an injected ESTree program.",
+  "keywords": [
+    "css",
+    "css-in-js",
+    "cssdoc",
+    "estree"
+  ],
+  "homepage": "https://cssdoc.dev",
+  "bugs": "https://github.com/thedannywahl/cssdoc/issues",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thedannywahl/cssdoc.git",
+    "directory": "packages/embedded-estree"
+  },
+  "files": [
+    "src",
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./babel": "./dist/babel.mjs",
+    "./node": "./dist/node.mjs",
+    "./oxc": "./dist/oxc.mjs",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepublishOnly": "vp run build"
+  },
+  "dependencies": {
+    "@cssdoc/core": "workspace:*",
+    "@cssdoc/embedded": "workspace:*"
+  },
+  "devDependencies": {
+    "@babel/parser": "catalog:root",
+    "@types/node": "catalog:",
+    "oxc-parser": "catalog:root",
+    "publint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "@babel/parser": "^7.29.17",
+    "oxc-parser": "^0.161.0"
+  },
+  "peerDependenciesMeta": {
+    "@babel/parser": {
+      "optional": true
+    },
+    "oxc-parser": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  }
+}

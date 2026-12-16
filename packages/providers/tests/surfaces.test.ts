@@ -847,6 +847,52 @@ test("hover and definition resolve a modifier to its docs and its rule location"
   expect(def?.span.start.line).toBe(8); // the .button.-color-secondary rule
 });
 
+test("modifier hovers and definitions prefer exact names and fall back to dynamic families", () => {
+  const css = [
+    "/**",
+    " * @component card",
+    " * @modifier card--* - Size family.",
+    " * @modifier card--small - Small size.",
+    " */",
+    ".card {}",
+    ".card--aaaa {}",
+    ".card--small {}",
+  ].join("\n");
+  const start = css.indexOf("aaaa");
+  const idx = createIndex(css, {
+    file: "card.css",
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(hoverForClass("card", "card--small", idx)?.contents).toContain("Small size.");
+  expect(hoverForClass("card", "card--large", idx)?.contents).toContain("Size family.");
+  expect(definitionForClass("card", "card--small", idx)?.span.start.line).toBe(8);
+  expect(definitionForClass("card", "card--large", idx)?.span.start.line).toBe(7);
+});
+
+test("attribute-family usages resolve to their documentation and source rule", () => {
+  const css = [
+    "/** @component card",
+    ' * @modifier [data-variant="*"] - Visual variant.',
+    " */",
+    ".card {}",
+    ".card[data-variant=aaaa] {}",
+  ].join("\n");
+  const start = css.indexOf("aaaa");
+  const idx = createIndex(css, {
+    file: "card.css",
+    modifierConvention: { structure: "attribute", separator: "data-" },
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+  const token = '[data-variant="large"]';
+
+  expect(hoverForClass("card", token, idx)?.contents).toContain("Visual variant.");
+  expect(definitionForClass("card", token, idx)?.span.start.line).toBe(5);
+  expect(checkClassUsage([{ base: "card", tokens: ["card"], token }], idx)).toEqual([]);
+  expect(lintModel(idx).filter((diagnostic) => diagnostic.rule === "unknown-modifier")).toEqual([]);
+  expect(lintModel(idx).filter((diagnostic) => diagnostic.tag === "modifier")).toEqual([]);
+});
+
 test("var(--…) completions include declared custom properties", () => {
   const props = completeCustomProperties(index).map((c) => c.label);
 

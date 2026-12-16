@@ -9,6 +9,25 @@ import { migrateCssDocDirectivesText, migrateConfigText } from "../src/migrate.t
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
 
+test.each(["card--size-*", ".card--size-*"])(
+  "does not rewrite an authored BEM modifier family: %s",
+  (family) => {
+    const source = [
+      "/** @component card",
+      ` * @modifier ${family} - Size variants.`,
+      " */",
+      ".card {}",
+      ".card--size-small {}",
+    ].join("\n");
+    const result = migrateCssDocDirectivesText(source, {
+      sourceVersion: "0.20.x",
+      path: "card.css",
+    });
+
+    expect(result.content).toBe(source);
+  },
+);
+
 test("migrates configured custom records without mutating their grammar context", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(

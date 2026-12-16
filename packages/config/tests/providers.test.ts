@@ -50,6 +50,100 @@ test("reports ArkType 3 provider validation issues with JSON pointer paths", () 
   ]);
 });
 
+test("loads a 1.0 provider snapshot with the published model contract", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const entries = parseCssDocs("/** @component button - Starts an action. */ .button {}");
+  writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0", entries }));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(true);
+  expect(result.messages).toEqual([]);
+  expect(result.entries).toEqual(entries);
+});
+
+test("reports a missing root property in a 1.0 provider snapshot", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0" }));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.messages).toEqual([
+    expect.stringContaining("/: must have required property 'entries'"),
+  ]);
+});
+
+test("round-trips generated roots in 1.1 providers but rejects them as 1.0", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json", baseHref: "/docs/" }]);
+  const entries = parseCssDocs("/** @component card */ &:disabled {}", {
+    generatedRootOffsets: [0],
+  });
+  const path = join(dir, "model.json");
+  writeFileSync(path, JSON.stringify(modelSnapshot(entries)));
+
+  const current = resolveProviders(config);
+
+  expect(current.complete).toBe(true);
+  expect(current.messages).toEqual([]);
+  expect(current.entries).toEqual(entries);
+  expect(current.entries[0]).not.toHaveProperty("className");
+  expect(current.href("card")).toBeUndefined();
+
+  writeFileSync(path, JSON.stringify({ modelSchemaVersion: "1.0.0", entries }));
+  const legacy = resolveProviders(config);
+
+  expect(legacy.complete).toBe(false);
+  expect(legacy.entries).toEqual([]);
+  expect(legacy.messages).toEqual([expect.stringContaining("Invalid provider model:")]);
+});
+
+test("does not accept 1.1-only data under the 1.0 provider model version", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.parts = [{ name: "card__*", pattern: true }];
+  writeFileSync(
+    join(dir, "model.json"),
+    JSON.stringify({ modelSchemaVersion: "1.0.0", entries: [entry] }),
+  );
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual([expect.stringContaining("Invalid provider model:")]);
+});
+
+test("still rejects unsafe source keys in a 1.0 provider model", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const entries = parseCssDocs("/** @component card */ .card {}", { fileName: "../private.css" });
+  writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0", entries }));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual([expect.stringContaining("source keys must be portable")]);
+});
+
+test("rejects unsafe composition provenance in provider models", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.cssPropertiesDeclared = [
+    {
+      name: "--tone",
+      composedFrom: [{ name: "shared", kind: "component", sourceKey: "../secret" }],
+    },
+  ];
+  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([entry])));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual([expect.stringContaining("source keys must be portable")]);
+});
+
 test("cached provider files refresh on source, config-chain, and glob changes", () => {
   const { dir, config } = fixture([{ id: "ui", path: "./vendor/*.css" }]);
   const vendor = join(dir, "vendor");
@@ -179,6 +273,20 @@ test.each(["provider.css", "model.json"])(
     expect(result.messages).toEqual([expect.stringContaining(`Cannot load provider "./${file}"`)]);
   },
 );
+
+test("rejects non-portable selector context provenance in provider snapshots", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const [entry] = parseCssDocs("/** @component button */ .button {}");
+  entry.selectorContexts = [
+    { target: { name: "base", kind: "component", sourceKey: "../base.css" }, start: 0, end: 1 },
+  ];
+  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([entry])));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.messages.join("\n")).toContain("source keys must be portable");
+});
 
 test("rejects provider snapshots with non-portable source provenance", () => {
   const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);

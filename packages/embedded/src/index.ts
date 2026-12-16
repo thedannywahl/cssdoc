@@ -14,10 +14,9 @@
  * @module \@cssdoc/embedded
  */
 import {
-  type CssDocConfiguration,
   type CssDocEntry,
+  type CssInterpolationRange,
   type ParseOptions,
-  isPortableSourceKey,
   parseCssDocs,
 } from "@cssdoc/core";
 import {
@@ -36,7 +35,6 @@ import {
   BRACE_OPEN_CHAR,
   CARRIAGE_RETURN_CHAR,
   DOLLAR_CHAR,
-  FILE_EXTENSION,
   FORWARD_SLASH_CHAR,
   JAVASCRIPT_TAGGED_TEMPLATE_BOUNDARY,
   JAVASCRIPT_TAGGED_TEMPLATE_CHAIN_SEGMENT,
@@ -46,34 +44,72 @@ import {
 } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { skipInterpolation, skipString, skipTemplate } from "./js-lexemes.ts";
+import { detectEmbeddedHost } from "./host-detection.ts";
+import type { EmbeddedOptions } from "./host-options.ts";
+import type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
+import { blankStatements, statementInterpolations } from "./interpolation-context.ts";
+import {
+  projectionRecordEnds,
+  resolveInterpolationRanges,
+  type CssProjection,
+} from "./interpolation-ranges.ts";
+import { validateJavaScriptCssScan } from "./javascript-scanner.ts";
+import {
+  skipBlockComment,
+  skipInterpolation,
+  skipLineComment,
+  skipString,
+  skipTemplate,
+} from "./js-lexemes.ts";
+import {
+  hasModelSourceOptions,
+  validateInterpolationResolverInput,
+  validateModelSource,
+  validateSingleModelInput,
+  type ModelInput,
+} from "./model-input-validation.ts";
 import { createDialectProjectionParser } from "./projection-parser.ts";
+import { writeProjectionRange } from "./projection-text.ts";
+import { resolveGeneratedRootOffsets, withGeneratedRoots } from "./record-metadata.ts";
 import { nearestDocComment, recoverCssDocs, type EmbeddedRecoveryResult } from "./recovery.ts";
 
 export { scanClassUsages, type ClassToken, type ClassUsageSite } from "./class-usage.ts";
+export type {
+  CssProjection,
+  InterpolationRange,
+  InterpolationResolver,
+} from "./interpolation-ranges.ts";
+export {
+  containingInterpolation,
+  projectionRecordEnds,
+  resolveInterpolationRanges,
+} from "./interpolation-ranges.ts";
+export type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
+export type {
+  EmbeddedOptions,
+  UndocumentedSelectorReference,
+  UndocumentedSelectorReferenceResolver,
+} from "./host-options.ts";
+export { detectEmbeddedHost } from "./host-detection.ts";
+export {
+  assertRecordIdentities,
+  generatedRootOffsets,
+  recordCommentOffset,
+  resolveGeneratedRootOffsets,
+  sourceLineStarts,
+  type RecordMetadataResolver,
+} from "./record-metadata.ts";
 export type { EmbeddedRecoveryResult, EmbeddedSyntaxDiagnostic } from "./recovery.ts";
-
-/** A host language cssdoc can pull embedded CSS out of. */
-export type EmbeddedHost = "js" | "html" | "markdown";
-
-/** A stylesheet dialect identified in an embedded region. `sass` is parsed as SCSS syntax. */
-export type CssDialect = "css" | "scss" | "sass" | "less";
-
-/** A parsed model or source input shared by the output adapters. */
-export interface ModelInput {
-  /** Source strings to concatenate with newlines and parse; defaults to an empty string. */
-  css?: string | string[];
-  /** Parsed entries; when supplied, they take precedence over source and parser options. */
-  entries?: CssDocEntry[];
-  /** Tag configuration used when parsing CSS. */
-  configuration?: CssDocConfiguration;
-  /** Portable source key recorded on parsed entries. */
-  sourceKey?: string;
-  /** Non-CSS hosts extract embedded CSS first. Defaults to CSS. */
-  lang?: EmbeddedHost | "css";
-  /** Stylesheet dialect used to select the parser. Defaults to CSS. */
-  dialect?: ParserDialect;
-}
+export type {
+  JavaScriptCssScan,
+  JavaScriptCssScanner,
+  JavaScriptSourceRange,
+} from "./javascript-scanner.ts";
+export {
+  hasModelSourceOptions,
+  validateProjectModelInput,
+  type ModelInput,
+} from "./model-input-validation.ts";
 
 /**
  * Resolve source input to the documentation model without applying output projection.
@@ -82,6 +118,7 @@ export interface ModelInput {
  * @returns The supplied entries or the parsed model.
  */
 export function resolveModelInput(input: ModelInput): CssDocEntry[] {
+  validateInterpolationResolverInput(input);
   if (input.entries) return input.entries;
   validateModelSource(input);
   const css = Array.isArray(input.css) ? input.css.join("\n") : (input.css ?? "");
@@ -92,18 +129,11 @@ export function resolveModelInput(input: ModelInput): CssDocEntry[] {
         configuration: input.configuration,
         fileName: input.sourceKey,
         parse,
+        resolveInterpolations: input.resolveInterpolations,
+        scanJavaScript: input.scanJavaScript,
+        applyTemplateMetadata: input.applyTemplateMetadata,
       })
     : parseCssDocs(css, { configuration: input.configuration, fileName: input.sourceKey, parse });
-}
-
-/** Validates the identity of a source input before parsing. */
-function validateModelSource(input: ModelInput): void {
-  if (input.sourceKey !== undefined && !isPortableSourceKey(input.sourceKey)) {
-    throw new TypeError("sourceKey must be a portable source key.");
-  }
-  if (input.sourceKey !== undefined && Array.isArray(input.css)) {
-    throw new TypeError("A sourceKey identifies one CSS source, not an array.");
-  }
 }
 
 /**
@@ -119,43 +149,13 @@ export function resolveProjectModelInput<T extends object>(
   if (
     input.project !== undefined &&
     input.project !== null &&
-    (input.css !== undefined ||
-      input.sourceKey !== undefined ||
-      input.entries !== undefined ||
-      input.lang !== undefined ||
-      input.dialect !== undefined)
+    (hasModelSourceOptions(input) || input.entries !== undefined)
   ) {
     throw new TypeError("Pass either a project or source entries and parser options, not both.");
   }
   if (input.project !== undefined && input.project !== null) return input.project;
   validateSingleModelInput(input);
   return resolveModelInput(input);
-}
-
-/** Validates the single-source input accepted by output adapters. */
-function validateSingleModelInput(input: Omit<ModelInput, "css"> & { css?: string }): void {
-  if (input.entries !== undefined && (input.css !== undefined || input.sourceKey !== undefined)) {
-    throw new TypeError("Pass either entries or a CSS source, not both.");
-  }
-  if (input.entries === undefined && input.css === undefined) {
-    throw new TypeError("A project, entries, or CSS source is required.");
-  }
-  if (input.css !== undefined) {
-    if (typeof input.css !== "string") throw new TypeError("CSS must be a single source string.");
-    if (!isPortableSourceKey(input.sourceKey)) {
-      throw new TypeError("A portable sourceKey is required with CSS.");
-    }
-  }
-}
-
-/** Options for the extraction/projection. Extra `ParseOptions`/`LintOptions` fields pass through. */
-export interface EmbeddedOptions {
-  /** Which host scanner to run. `"auto"` (default) picks by {@link EmbeddedOptions.filename}, else runs all. */
-  host?: EmbeddedHost | "auto";
-  /** The source's filename, used by `host: "auto"` to choose a scanner. */
-  filename?: string;
-  /** JS tag identifiers that introduce a CSS template. Defaults to the common CSS-in-JS set. */
-  tags?: readonly string[];
 }
 
 /** One embedded CSS region discovered in a host source. */
@@ -192,12 +192,7 @@ const LANG_ATTRIBUTE = /\blang\s*=\s*["']?(?<language>[a-z]+)/iu as NamedRegExp<
 >;
 /* oxlint-enable typescript/no-unsafe-type-assertion */
 /** Stores the source range, host type, and dialect of an embedded CSS region. */
-interface Region {
-  start: number;
-  end: number;
-  host: EmbeddedHost;
-  dialect: CssDialect;
-}
+type Region = EmbeddedCssRegion;
 /** Stores a source range whose contents are masked during scanning or projection. */
 interface Mask {
   start: number;
@@ -209,22 +204,6 @@ interface Mask {
 const dialectFromLang = (lang: string | undefined): CssDialect => {
   const l = lang?.toLowerCase();
   return l === "scss" || l === "sass" || l === "less" ? l : "css";
-};
-
-/**
- * Detect the embedded host for a filename, or `undefined` when it isn't one cssdoc extracts from
- * (including plain `.css`/`.scss`/`.less`, which callers should feed through as-is rather than project).
- */
-export const detectEmbeddedHost = (filename?: string): EmbeddedHost | undefined => {
-  const ext =
-    filename === undefined
-      ? undefined
-      : FILE_EXTENSION.exec(filename.toLowerCase())?.groups.extension;
-  if (!ext) return undefined;
-  if (["js", "jsx", "ts", "tsx", "mjs", "cjs", "mts", "cts"].includes(ext)) return "js";
-  if (["html", "htm", "vue", "svelte", "astro"].includes(ext)) return "html";
-  if (["md", "mdx", "markdown"].includes(ext)) return "markdown";
-  return undefined;
 };
 
 /** Skips a JavaScript regular-expression literal, returning undefined for division or an unclosed literal. */
@@ -305,14 +284,11 @@ function regexMayFollowKeyword(word: string): boolean {
 
 /** Skips a block comment and records doc-comment ranges. */
 function scanBlockComment(src: string, start: number, comments: Mask[]): number {
-  let end = start + 2;
-  while (end < src.length && !(src[end] === ASTERISK_CHAR && src[end + 1] === FORWARD_SLASH_CHAR)) {
-    end++;
-  }
+  const end = skipBlockComment(src, start);
   if (src[start + 2] === ASTERISK_CHAR) {
-    comments.push({ start, end: Math.min(end + 2, src.length), incomplete: end >= src.length });
+    comments.push({ start, end: Math.min(end + 1, src.length), incomplete: end >= src.length });
   }
-  return end + 1;
+  return end;
 }
 
 /** Scans a tagged CSS template and records interpolation masks. */
@@ -322,21 +298,12 @@ function scanCssTemplate(src: string, start: number, masks: Mask[]): Region {
     if (src[end] === BACKSLASH_CHAR) end++;
     else if (src[end] === BACKTICK_CHAR) break;
     else if (src[end] === DOLLAR_CHAR && src[end + 1] === BRACE_OPEN_CHAR) {
-      const next = skipInterpolation(src, end);
+      const next = Math.min(skipInterpolation(src, end), src.length);
       masks.push({ start: end, end: next });
       end = next - 1;
     }
   }
   return { start, end, host: "js", dialect: "css" };
-}
-
-/** Returns the position at the end of a JavaScript line comment. */
-function skipLineComment(src: string, start: number): number {
-  let end = start;
-  while (end < src.length && src[end] !== LINE_FEED_CHAR && src[end] !== CARRIAGE_RETURN_CHAR) {
-    end++;
-  }
-  return end;
 }
 
 /** Skips JavaScript comments and quoted strings during template scanning. */
@@ -590,6 +557,12 @@ function scan(
 ): { regions: Region[]; masks: Mask[]; comments: Mask[]; blanks: Mask[] } {
   const host = opts.host && opts.host !== "auto" ? opts.host : detectEmbeddedHost(opts.filename);
   const tags = opts.tags ?? DEFAULT_TAGS;
+  if (opts.scanJavaScript) {
+    if (host && host !== "js") throw new TypeError("JavaScript scanners require a JS host.");
+    const result = opts.scanJavaScript(source, tags);
+    validateJavaScriptCssScan(source, result);
+    return { ...result, blanks: [] };
+  }
   if (host === "js") return { ...scanJs(source, tags), blanks: [] };
   if (host === "html") {
     return { regions: scanHtml(source).regions, masks: [], comments: [], blanks: [] };
@@ -608,48 +581,6 @@ function scan(
   };
 }
 
-/** Copies or masks a source range, decoding template backticks without changing offsets. */
-function writeProjectionRange(
-  out: string[],
-  source: string,
-  range: Mask,
-  mask: boolean,
-  decodeTemplateBackticks = false,
-): void {
-  for (let i = range.start; i < range.end && i < source.length; i++) {
-    const char = source[i];
-    if (decodeTemplateBackticks && isEscapedTemplateBacktick(source, i, range.end)) {
-      i = writeEscapedTemplateBacktickRun(out, source, i, range.end) - 1;
-      continue;
-    }
-    out[i] = mask && char !== LINE_FEED_CHAR && char !== CARRIAGE_RETURN_CHAR ? "a" : char;
-  }
-}
-
-/** Returns whether an escaped backtick starts within the projection range. */
-function isEscapedTemplateBacktick(source: string, index: number, limit: number): boolean {
-  return (
-    source[index] === BACKSLASH_CHAR && source[index + 1] === BACKTICK_CHAR && index + 1 < limit
-  );
-}
-
-/** Compacts a source run of escaped backticks while padding to keep later offsets unchanged. */
-function writeEscapedTemplateBacktickRun(
-  out: string[],
-  source: string,
-  start: number,
-  limit: number,
-): number {
-  let end = start;
-  while (source[end] === BACKSLASH_CHAR && source[end + 1] === BACKTICK_CHAR && end + 1 < limit) {
-    end += 2;
-  }
-  const count = (end - start) / 2;
-  for (let offset = 0; offset < count; offset++) out[start + offset] = BACKTICK_CHAR;
-  for (let offset = count; offset < count * 2; offset++) out[start + offset] = " ";
-  return end;
-}
-
 /**
  * Project a host source down to a CSS string: same length and line structure, with embedded-CSS
  * regions and outer `/** … *\/` doc comments kept in place, everything else blanked, and JS `${…}`
@@ -657,10 +588,18 @@ function writeEscapedTemplateBacktickRun(
  *
  * @param source - The complete host-language source.
  * @param opts - Host detection and CSS template tag options.
- * @returns The projected CSS, with source offsets and line breaks preserved.
+ * @returns The projected CSS and interpolation ranges in host-source offsets.
  */
-export function projectCss(source: string, opts: EmbeddedOptions = {}): string {
+export function projectCssWithInterpolations(
+  source: string,
+  opts: EmbeddedOptions = {},
+): CssProjection {
   const { regions, masks, comments, blanks } = scan(source, opts);
+  const statements = statementInterpolations(
+    source,
+    regions.filter((region) => region.host === "js"),
+    masks,
+  );
   // Only keep the last doc comment before each CSS region — the one that documents that template.
   // Keeping all comments lets TSDoc prose containing `@component`-like examples trigger false records.
   const commentSet = new Set<Mask>();
@@ -676,8 +615,22 @@ export function projectCss(source: string, opts: EmbeddedOptions = {}): string {
   }
   for (const comment of commentSet) writeProjectionRange(out, source, comment, false);
   for (const range of masks) writeProjectionRange(out, source, range, true);
+  blankStatements(out, source, statements);
   for (const range of blanks) out.fill(" ", range.start, range.end);
-  return out.join("");
+  return {
+    css: out.join(""),
+    regions: regions.map((region) => ({ ...region })),
+    interpolations: masks.map((mask) => ({
+      start: mask.start,
+      end: mask.end,
+      kind: statements.has(mask) ? "statement" : "dynamic",
+    })),
+  };
+}
+
+/** Project embedded CSS while preserving the host source's offsets and line endings. */
+export function projectCss(source: string, opts: EmbeddedOptions = {}): string {
+  return projectCssWithInterpolations(source, opts).css;
 }
 
 /**
@@ -744,6 +697,29 @@ export function projectionParser(source: string, opts: EmbeddedOptions = {}): Cs
   return createDialectProjectionParser(projection, regions, projectionDialect(source, opts));
 }
 
+/** Prepares a projection and its parser for embedded parsing or linting. */
+function prepareEmbeddedSource<
+  T extends EmbeddedOptions & {
+    parse?: CssParse;
+    interpolations?: readonly CssInterpolationRange[];
+    recordEndOffsets?: readonly number[];
+  },
+>(source: string, opts: T) {
+  const parse = opts.parse ?? projectionParser(source, opts);
+  const projection = projectCssWithInterpolations(source, opts);
+  const ranges = resolveInterpolationRanges(source, projection, opts);
+  return {
+    css: projection.css,
+    projection,
+    options: {
+      ...opts,
+      parse,
+      interpolations: ranges,
+      recordEndOffsets: opts.recordEndOffsets ?? projectionRecordEnds(projection),
+    },
+  };
+}
+
 /**
  * Project a host source and parse its cssdoc records. Unless `opts.parse` is provided, the parser is
  * selected independently for each detected dialect.
@@ -757,8 +733,13 @@ export function parseCssDocsFromSource(
   source: string,
   opts: EmbeddedOptions & ParseOptions = {},
 ): CssDocEntry[] {
-  const parse = opts.parse ?? projectionParser(source, opts);
-  return parseCssDocs(projectCss(source, opts), { ...opts, parse });
+  const { css, options, projection } = prepareEmbeddedSource(source, opts);
+  return withGeneratedRoots(source, projection, opts, (roots) => ({
+    entries: parseCssDocs(css, {
+      ...options,
+      generatedRootOffsets: [...(options.generatedRootOffsets ?? []), ...roots],
+    }),
+  })).entries;
 }
 
 /** Parse embedded CSS while reporting and recovering unfinished block comments. */
@@ -767,7 +748,19 @@ export function recoverCssDocsFromSource(
   opts: EmbeddedOptions & ParseOptions = {},
 ): EmbeddedRecoveryResult {
   const { regions, comments } = scan(source, opts);
-  return recoverCssDocs(source, projectCss(source, opts), regions, comments, opts);
+  const projection = projectCssWithInterpolations(source, opts);
+  const ranges = resolveInterpolationRanges(source, projection, opts);
+  const options = {
+    ...opts,
+    interpolations: ranges,
+    recordEndOffsets: opts.recordEndOffsets ?? projectionRecordEnds(projection),
+  };
+  return withGeneratedRoots(source, projection, opts, (roots) =>
+    recoverCssDocs(source, projection.css, regions, comments, {
+      ...options,
+      generatedRootOffsets: [...(options.generatedRootOffsets ?? []), ...roots],
+    }),
+  );
 }
 
 /**
@@ -783,6 +776,20 @@ export function lintCssDocsFromSource(
   source: string,
   opts: EmbeddedOptions & LintOptions = {},
 ): Violation[] {
-  const parse = opts.parse ?? projectionParser(source, opts);
-  return lintCssDocs(projectCss(source, opts), { ...opts, parse });
+  const { css, options, projection } = prepareEmbeddedSource(source, opts);
+  const resolver = opts.findUndocumentedSelectorReferences;
+  const roots = opts.applyTemplateMetadata
+    ? resolveGeneratedRootOffsets(source, projection, parseCssDocs(css, options), opts)
+    : [];
+  return lintCssDocs(css, {
+    ...options,
+    ...(roots.length > 0
+      ? { generatedRootOffsets: [...(options.generatedRootOffsets ?? []), ...roots] }
+      : {}),
+    ...(resolver
+      ? {
+          undocumentedSelectorReferences: (entries) => resolver(source, projection, entries, opts),
+        }
+      : {}),
+  });
 }

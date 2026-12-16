@@ -19,6 +19,9 @@
   "type": "module",
   "main": "./dist/extension.cjs",
   "dependencies": {
+    "@babel/parser": "catalog:root",
+    "@cssdoc/embedded": "workspace:*",
+    "@cssdoc/embedded-estree": "workspace:*",
     "@cssdoc/language-server": "workspace:*",
     "css-tree": "catalog:",
     "vscode-languageclient": "catalog:"

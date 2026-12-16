@@ -69,13 +69,24 @@ export {
   checkPropertyUsage,
 } from "./lint.ts";
 export { completeClasses, completeCustomProperties, completeFunctions } from "./completion.ts";
-export { hoverForClass, hoverForCustomProperty, hoverForFunction } from "./hover.ts";
+export {
+  hoverForClass,
+  hoverForCustomProperty,
+  hoverForFunction,
+  hoverForSelectorContext,
+} from "./hover.ts";
+export { selectorContextTarget, type SelectorContextTarget } from "./selector-context.ts";
 export {
   definitionForClass,
   definitionForCustomProperty,
   definitionForFunction,
+  definitionForSelectorContext,
 } from "./definition.ts";
 export {
   customPropertyReferenceSites,
   type CustomPropertyReferenceSite,
 } from "./custom-property-sites.ts";
+export {
+  checkUndocumentedSelectorReferences,
+  type UndocumentedSelectorReference,
+} from "./undocumented-selector.ts";

@@ -522,6 +522,16 @@
           "description": "Component class names must match the configured naming convention.",
           "markdownDescription": "Component class names must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#component-name-case)"
         },
+        "undocumented-template-selector": {
+          "enum": [
+            "off",
+            "warn",
+            "error",
+            null
+          ],
+          "description": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.",
+          "markdownDescription": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#undocumented-template-selector)"
+        },
         "part-name-case": {
           "enum": [
             "off",
@@ -1130,6 +1140,16 @@
                 ],
                 "description": "Component class names must match the configured naming convention.",
                 "markdownDescription": "Component class names must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#component-name-case)"
+              },
+              "undocumented-template-selector": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ],
+                "description": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.",
+                "markdownDescription": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#undocumented-template-selector)"
               },
               "part-name-case": {
                 "enum": [
@@ -1762,6 +1782,16 @@
                 "description": "Component class names must match the configured naming convention.",
                 "markdownDescription": "Component class names must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#component-name-case)"
               },
+              "undocumented-template-selector": {
+                "enum": [
+                  "off",
+                  "warn",
+                  "error",
+                  null
+                ],
+                "description": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.",
+                "markdownDescription": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#undocumented-template-selector)"
+              },
               "part-name-case": {
                 "enum": [
                   "off",
@@ -2370,6 +2400,16 @@
                       ],
                       "description": "Component class names must match the configured naming convention.",
                       "markdownDescription": "Component class names must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#component-name-case)"
+                    },
+                    "undocumented-template-selector": {
+                      "enum": [
+                        "off",
+                        "warn",
+                        "error",
+                        null
+                      ],
+                      "description": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.",
+                      "markdownDescription": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#undocumented-template-selector)"
                     },
                     "part-name-case": {
                       "enum": [

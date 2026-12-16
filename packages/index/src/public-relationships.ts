@@ -1,8 +1,34 @@
-import type { CssDocEntry, CssDocReference, CssModifier } from "@cssdoc/core";
-import { parseAffectsHeader, parseReference, redactSurfaceOrigins } from "@cssdoc/core/lite";
+import type { CssDocEntry, CssDocReference, CssModifier, CssSelectorContext } from "@cssdoc/core";
+import {
+  isPortableSourceKey,
+  parseAffectsHeader,
+  parseReference,
+  redactSurfaceOrigins,
+} from "@cssdoc/core/lite";
 
 import type { PublicModelOptions } from "./public-model.ts";
 import { resolveRecordReference } from "./reference.ts";
+
+/** Checks a composition origin in the original record's lookup scope. */
+export function compositionOriginIsPublic(
+  target: CssSelectorContext["target"],
+  entry: CssDocEntry,
+  options: PublicModelOptions,
+): boolean {
+  return (
+    isPortableSourceKey(target.sourceKey) &&
+    identityIsPublic(
+      target.name,
+      target.kind,
+      target.providerId,
+      target.sourceKey,
+      entry,
+      "cssPropertiesDeclared",
+      options,
+      options.includeInternal,
+    )
+  );
+}
 
 /** Removes references whose target is internal or cannot be safely resolved. */
 export function projectPublicRelationships(
@@ -10,7 +36,22 @@ export function projectPublicRelationships(
   original: CssDocEntry,
   options: PublicModelOptions,
 ): CssDocEntry {
-  if (options.includeInternal) return entry;
+  const selectorContexts = original.selectorContexts?.filter(({ target }) =>
+    isPortableSourceKey(target.sourceKey)
+      ? identityIsPublic(
+          target.name,
+          target.kind,
+          target.providerId,
+          target.sourceKey,
+          original,
+          "selectorContexts",
+          options,
+          options.includeInternal,
+        )
+      : false,
+  );
+  const withContexts = selectorContexts?.length ? { ...entry, selectorContexts } : entry;
+  if (options.includeInternal) return withContexts;
   const hiddenRelated = new Set<string>();
   const related = entry.related.filter((item, index) => {
     const visible = relationshipIsVisible(
@@ -23,7 +64,7 @@ export function projectPublicRelationships(
     if (!visible) hiddenRelated.add(item.name);
     return visible;
   });
-  const result = { ...entry, ...projectEffectTargets(entry, original, options), related };
+  const result = { ...withContexts, ...projectEffectTargets(entry, original, options), related };
   const hiddenMembership = projectMembership(result, entry, original, options);
   if (
     result.membership?.status === "resolved" &&
@@ -238,18 +279,23 @@ function identityIsPublic(
   entry: CssDocEntry,
   path: string,
   options: PublicModelOptions,
+  includeInternal = false,
 ): boolean {
-  const scope: CssDocReference["scope"] = providerId
-    ? {
-        kind: "provider",
-        providerId,
-        ...(sourceKey ? { sourceKey } : {}),
-      }
-    : sourceKey
-      ? { kind: "source", sourceKey }
-      : { kind: "workspace" };
+  const scope: CssDocReference["scope"] =
+    providerId === undefined
+      ? sourceKey
+        ? { kind: "source", sourceKey }
+        : { kind: "workspace" }
+      : {
+          kind: "provider",
+          providerId,
+          ...(sourceKey ? { sourceKey } : {}),
+        };
   const result = resolveRecordReference({ name, kind, scope }, options.lookupFor({ entry, path }));
-  return result.status === "resolved" && result.candidate.record.entry.visibility !== "internal";
+  return (
+    result.status === "resolved" &&
+    (includeInternal || result.candidate.record.entry.visibility !== "internal")
+  );
 }
 
 /** Keeps a reference only when its owning record is uniquely known and public. */

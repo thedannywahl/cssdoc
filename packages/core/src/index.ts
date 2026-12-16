@@ -54,7 +54,28 @@
 // Consumers who never parse should use the lite entry to keep PostCSS out of their bundle.
 export * from "./lite.ts";
 export { parseDocComment } from "./full-grammar.ts";
-export { isStandalonePartUnion, selectorPartClassNames, splitAstPartArg } from "./part-identity.ts";
+export {
+  hasDynamicAtRulePrelude,
+  hasDynamicDeclarationName,
+  hasDynamicDeclarationValue,
+  hasDynamicInterpolation,
+  validateInterpolationRanges,
+} from "./interpolation.ts";
+export {
+  dynamicModifierFamilies,
+  dynamicPartFamilies,
+  dynamicPartModifierFamilies,
+  staticSelectorForRule,
+} from "./interpolated-selector.ts";
+export {
+  isStandalonePartUnion,
+  selectorElements,
+  selectorPartClassNames,
+  selectorPartFamilyName,
+  splitAstPartArg,
+} from "./part-identity.ts";
+export { selectorClassNames } from "./selector-classes.ts";
+export { selectorModifiers } from "./selector-modifiers.ts";
 export { rootCompound } from "./parse/scope.ts";
 export {
   containsStyleRule,

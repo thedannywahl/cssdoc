@@ -203,24 +203,29 @@ function recordMetadataDiagnostics(info: RecordInfo, context: RecordModelContext
       }),
     );
   }
-  const { naming } = context;
-  if (
-    naming?.component &&
-    info.entry.kind === "component" &&
-    info.entry.className.startsWith(DOT_CHAR) &&
-    !naming.component.test(stripDot(info.entry.className))
-  ) {
+  if (violatesComponentNaming(info, context)) {
     result.push(
       warn({
         aspect: "record",
         rule: "component-name-case",
-        message: `Component class "${info.entry.className}" doesn't match the configured name case.`,
+        message: `Component class "${info.entry.className ?? info.entry.name}" doesn't match the configured name case.`,
         record: info.entry.name,
         span: info.span,
       }),
     );
   }
   return result;
+}
+
+/** Checks a real component class against the configured naming rule. */
+function violatesComponentNaming(info: RecordInfo, context: RecordModelContext): boolean {
+  const { className, kind } = info.entry;
+  return Boolean(
+    context.naming?.component &&
+    kind === "component" &&
+    className?.startsWith(DOT_CHAR) &&
+    !context.naming.component.test(stripDot(className)),
+  );
 }
 
 /** Reports a bare record-level deprecation when replacement text is required. */
@@ -296,7 +301,7 @@ export const record = {
   ): Completion[] {
     return index.entries.flatMap((original) => {
       const entry = editorViewEntry(original, index, references);
-      if (!entry) return [];
+      if (!entry?.className) return [];
       const view = references.viewForEntry?.(original) ?? references.view;
       const summary = recordSummary(entry, { ...references, view });
       const internal = entry.visibility === "internal";

@@ -1,4 +1,4 @@
-import type { CssDocEntry } from "./model.ts";
+import type { CssDocEntry, CssSelectorContext } from "./model.ts";
 
 /** Label selection for examples, including whether to keep unlabeled examples. */
 export interface ExampleFilter {
@@ -75,14 +75,45 @@ export function projectPublicExamples(entry: CssDocEntry): CssDocEntry {
   };
 }
 
+/** Removes composed properties unless all origins are known to be public. */
+function publicCompositionProperties(
+  entry: CssDocEntry,
+  isPublic?: (origin: CssSelectorContext["target"]) => boolean,
+): CssDocEntry {
+  const properties = entry.cssPropertiesDeclared.filter(
+    (property) =>
+      !property.composedFrom ||
+      (property.composedFrom.length > 0 &&
+        property.composedFrom.every((origin) => isPublic?.(origin) === true)),
+  );
+  return properties.length === entry.cssPropertiesDeclared.length
+    ? entry
+    : { ...entry, cssPropertiesDeclared: properties };
+}
+
+/** Removes contexts until their targets can be checked by the project projector. */
+function withoutSelectorContexts(entry: CssDocEntry): CssDocEntry {
+  if (!entry.selectorContexts) return entry;
+  const { selectorContexts: _selectorContexts, ...copy } = entry;
+  return copy;
+}
+
 /**
  * Remove currently modeled private content from an entry for public serialization.
  *
  * @param entry - A parsed record, including internal authoring content.
+ * @param options - Resolves each composition origin's visibility; absent evidence is private.
  * @returns A non-mutating projection without private examples, prose, remarks, or to-dos.
  */
-export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
-  const projected = publicSurfaceDescriptions(projectPublicExamples(entry));
+export function projectPublicEntry(
+  entry: CssDocEntry,
+  options: { isCompositionPublic?: (origin: CssSelectorContext["target"]) => boolean } = {},
+): CssDocEntry {
+  const safe = publicCompositionProperties(
+    withoutSelectorContexts(entry),
+    options.isCompositionPublic,
+  );
+  const projected = publicSurfaceDescriptions(projectPublicExamples(safe));
   const privateFields = new Set([
     ...(entry.privateFields ?? []),
     ...(entry.prose?.flatMap((body) => (body.private && body.field ? [body.field] : [])) ?? []),

@@ -10,6 +10,47 @@ import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { renderProse } from "../src/prose.ts";
 import { CSS } from "./html-fixture.ts";
 
+test("renders selector contexts only from the selected projection", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.selectorContexts = [
+    { target: { name: "<button>", kind: "component", sourceKey: "card.ts" }, start: 5, end: 14 },
+  ];
+
+  expect(renderPage(entry)).not.toContain("Selector contexts");
+  expect(renderPage(entry, { includePrivate: true })).toContain("<li>&lt;button&gt;</li>");
+});
+
+test("resolves embedded interpolations before building HTML", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-interpolation-"));
+  try {
+    const result = buildHtml({
+      css: "/** @component card */ const style = css`.card {} .card--${size} {}`;",
+      sourceKey: "card.js",
+      lang: "js",
+      outDir,
+      resolveInterpolations: (_source, projection) =>
+        projection.interpolations.map((range) => ({ ...range, kind: "literal", value: "big" })),
+    });
+
+    expect(readFileSync(result.pages[0], "utf8")).toContain("card--big");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("renders dynamic part families and their descriptions", () => {
+  const css =
+    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
+  const start = css.indexOf("aaaa");
+  const [entry] = parseCssDocs(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+  const html = renderPage(entry);
+
+  expect(html).toContain("<code>.card__item-*</code>");
+  expect(html).toContain("Dynamic items.");
+});
+
 test("renders attribute state selectors instead of class names", () => {
   const [entry] = parseCssDocs("/** @component card */ .card {}");
   entry.states = [

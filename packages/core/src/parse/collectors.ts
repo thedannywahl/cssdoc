@@ -1,10 +1,8 @@
 import {
-  CSSDOC_BASE_CLASS_REFERENCE,
   CSSDOC_ATTRIBUTE_SELECTOR,
   CSSDOC_ATTRIBUTE_STATE_SELECTOR,
   CSSDOC_CUSTOM_FUNCTION_PREFIX,
   CSSDOC_CUSTOM_STATE_SELECTOR,
-  CSSDOC_FINAL_COMPOUND,
   CSSDOC_SCANNED_PSEUDO_SELECTOR,
   CSSDOC_SHADOW_PART_SELECTOR,
   WHITESPACE_RUN,
@@ -14,12 +12,15 @@ import {
   PAREN_OPEN_CHAR,
   type NamedRegExp,
 } from "@cssdoc/regex";
-import type { ChildNode, Comment } from "postcss";
+import { ident } from "css-tree";
+import { list, type ChildNode, type Comment } from "postcss";
 
 import type { InlineCommentMode } from "../configuration.ts";
 import { parseCssString } from "../css-string.ts";
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
 import { stripCommentFraming } from "../grammar.ts";
+import { dynamicModifierFamilies, staticSelectorForRule } from "../interpolated-selector.ts";
+import { hasDynamicAtRulePrelude, hasDynamicInterpolation } from "../interpolation.ts";
 import type {
   CssAnimation,
   CssCondition,
@@ -32,12 +33,14 @@ import type {
   CssScope,
   CssSourceSpan,
   CssState,
+  ParseOptions,
 } from "../model.ts";
 import type { ModifierMatcher } from "../modifier.ts";
 import { parseCssDocPropertyName } from "../property-name.ts";
+import { selectorModifiers } from "../selector-modifiers.ts";
+import { collectDynamicParts, collectScopedParts, collectSelectorElements } from "./parts.ts";
 import {
   ampStaysAtScope,
-  neutralizeAmp,
   rootCompound,
   scopeMatchesBase,
   scopePreludeBase,
@@ -69,8 +72,6 @@ const TODO_PREFIX: RegExp = /^@todo\b[:\s]*/u;
 const CSSDOC_DIRECTIVE: RegExp = /^\s*cssdoc-/u;
 /** Parses a true value in a CSS property descriptor. */
 const TRUE: RegExp = /^true$/iu;
-/** Reuses the shared final-compound selector pattern. */
-const FINAL_COMPOUND: typeof CSSDOC_FINAL_COMPOUND = CSSDOC_FINAL_COMPOUND;
 /** Removes complete attribute selectors before matching chained state classes. */
 const ATTRIBUTE_SELECTOR = new RegExp(CSSDOC_ATTRIBUTE_SELECTOR, "gu");
 /* oxlint-enable typescript/no-unsafe-type-assertion */
@@ -141,7 +142,11 @@ function addCondition(acc: Collected, condition: CssCondition): void {
 }
 
 /** Derive a CSS custom function from an `@function` at-rule. */
-function collectFunction(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
+function collectFunction(
+  node: Extract<ChildNode, { type: "atrule" }>,
+  acc: Collected,
+  interpolations?: ParseOptions["interpolations"],
+): void {
   /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
   const PARAMETER = /(?<name>--[\w-]+)/gu as NamedRegExp<
     LocalCaptureNames["parse/collectors.PARAMETER"]
@@ -163,13 +168,19 @@ function collectFunction(node: Extract<ChildNode, { type: "atrule" }>, acc: Coll
   let result = returns?.groups.result?.trim();
   if (!result) {
     const resultDecl = node.nodes?.find((n) => n.type === "decl" && n.prop === "result");
-    if (resultDecl && "value" in resultDecl) result = resultDecl.value.trim();
+    if (
+      resultDecl &&
+      "value" in resultDecl &&
+      !hasDynamicInterpolation(resultDecl, interpolations)
+    ) {
+      result = resultDecl.value.trim();
+    }
   }
   acc.functions.set(name, { name, parameters, result });
 }
 
 /** Holds traversal-local selector, scope, and inline-comment settings. */
-interface CollectionContext {
+export interface CollectionContext {
   matcher: ModifierMatcher;
   baseNoDot: string;
   typeRoot: boolean;
@@ -185,6 +196,7 @@ interface CollectionContext {
   // Descendant @selector compounds must not borrow their parent's truncated base.
   ownScopeEligible: boolean;
   globalUtility: boolean;
+  interpolations?: ParseOptions["interpolations"];
 }
 
 /** Holds prose and deprecation data until the next CSS rule consumes it. */
@@ -244,20 +256,35 @@ function collectConsumedTokens(value: string, acc: Collected): void {
   }
 }
 
+/** Avoids inferring token references from a declaration containing dynamic source. */
+function collectDeclaration(
+  node: Extract<ChildNode, { type: "decl" }>,
+  acc: Collected,
+  context: CollectionContext,
+): void {
+  if (hasDynamicInterpolation(node, context.interpolations)) return;
+  collectConsumedTokens(node.value, acc);
+}
+
 /** Decodes CSS string escapes in a registered syntax descriptor. */
 function decodePropertySyntax(syntax: string | undefined): string | undefined {
   return syntax === undefined ? undefined : (parseCssString(syntax) ?? unquote(syntax));
 }
 
 /** Collects the descriptors declared by an `@property` rule. */
-function collectProperty(node: Extract<ChildNode, { type: "atrule" }>, acc: Collected): void {
-  const property = readCssPropertyRegistration(node);
+function collectProperty(
+  node: Extract<ChildNode, { type: "atrule" }>,
+  acc: Collected,
+  interpolations?: ParseOptions["interpolations"],
+): void {
+  const property = readCssPropertyRegistration(node, interpolations);
   acc.declared.set(property.name, property);
 }
 
 /** Converts CSS registration descriptors into model fields. */
 export function readCssPropertyRegistration(
   node: Extract<ChildNode, { type: "atrule" }>,
+  interpolations?: ParseOptions["interpolations"],
 ): CssPropertyDeclared {
   const rawName = node.params.trim();
   const parsedName = parseCssDocPropertyName(rawName);
@@ -265,7 +292,11 @@ export function readCssPropertyRegistration(
     parsedName?.prefixed && parsedName.authoredName === rawName
       ? parsedName.canonicalName
       : rawName;
-  const { inherits, initialValue: initial, syntax } = readCssPropertyDescriptors(node);
+  const {
+    inherits,
+    initialValue: initial,
+    syntax,
+  } = readCssPropertyDescriptors(node, interpolations);
   return {
     name,
     syntax: decodePropertySyntax(syntax),
@@ -281,16 +312,20 @@ export function readCssPropertyRegistration(
  * Read the authored descriptor values from a CSS property registration.
  *
  * @param node - Parsed property at-rule.
+ * @param interpolations - Dynamic source ranges excluded from descriptor values.
  * @returns Raw syntax, inheritance, and initial-value descriptors without model normalization.
  */
-export function readCssPropertyDescriptors(node: Extract<ChildNode, { type: "atrule" }>): {
+export function readCssPropertyDescriptors(
+  node: Extract<ChildNode, { type: "atrule" }>,
+  interpolations?: ParseOptions["interpolations"],
+): {
   syntax: string | undefined;
   inherits: string | undefined;
   initialValue: string | undefined;
 } {
   const decl = (prop: string): string | undefined => {
     const d = node.nodes?.find((n) => n.type === "decl" && n.prop === prop);
-    return d && "value" in d ? d.value : undefined;
+    return d && "value" in d && !hasDynamicInterpolation(d, interpolations) ? d.value : undefined;
   };
   return {
     syntax: decl("syntax"),
@@ -318,6 +353,7 @@ function collectAtRule(
   node: Extract<ChildNode, { type: "atrule" }>,
   acc: Collected,
   inStyleRule: boolean,
+  interpolations?: ParseOptions["interpolations"],
 ): void {
   if (
     node.name.toLowerCase() === "scope" &&
@@ -328,10 +364,10 @@ function collectAtRule(
   }
   switch (node.name) {
     case "property":
-      collectProperty(node, acc);
+      collectProperty(node, acc, interpolations);
       break;
     case "function":
-      collectFunction(node, acc);
+      collectFunction(node, acc, interpolations);
       break;
     case "keyframes": {
       const name = node.params.trim();
@@ -362,6 +398,9 @@ function atRuleContext(
   context: CollectionContext,
 ): CollectionContext {
   if (node.name !== "scope") return context;
+  if (hasDynamicAtRulePrelude(node, context.interpolations)) {
+    return { ...context, inScope: true, ampBase: undefined, surfaceAmpBase: undefined };
+  }
   const ampBase =
     context.ownScopeEligible && scopeMatchesBase(scopePreludeBase(node.params), context.baseNoDot)
       ? context.baseNoDot
@@ -471,6 +510,20 @@ function collectSelectorPseudos(
   return selector.replaceAll(PSEUDO, "");
 }
 
+/** Builds a modifier entry with a valid escaped class selector when needed. */
+function createModifierEntry(mod: CssModifier, matcher: ModifierMatcher): CssModifier {
+  const encoded = ident.encode(mod.name);
+  return {
+    name: mod.name,
+    prop: mod.prop,
+    value: mod.value,
+    ...(mod.pattern ? { pattern: true } : {}),
+    ...(matcher.convention.structure !== "attribute" && !mod.pattern && encoded !== mod.name
+      ? { selector: `.${encoded}` }
+      : {}),
+  };
+}
+
 /** Collects modifiers found in a selector and returns their names. */
 function collectSelectorModifiers(
   selector: string,
@@ -480,22 +533,36 @@ function collectSelectorModifiers(
   pending: PendingMemberDocumentation,
 ): Set<string> {
   const mods = [
-    ...context.matcher.modifiersIn(selector, context.baseNoDot),
+    ...selectorModifiers(
+      selector,
+      context.baseNoDot,
+      context.matcher,
+      context.ampBase === context.baseNoDot,
+    ),
     ...(context.globalUtility && !context.inStyleRule && !context.inScope
       ? context.matcher.standaloneModifiersIn(originalSelector)
       : []),
   ];
   for (const mod of mods) {
-    const entry: CssModifier = acc.modifiers.get(mod.name) ?? {
-      name: mod.name,
-      prop: mod.prop,
-      value: mod.value,
-      ...(mod.pattern ? { pattern: true } : {}),
-    };
-    applyPendingModifierDocumentation(entry, pending);
-    acc.modifiers.set(mod.name, entry);
+    recordSelectorModifier(mod, acc, context.matcher, pending);
   }
   return new Set(mods.map((mod) => mod.name));
+}
+
+/** Merges selector evidence and pending documentation into one modifier. */
+function recordSelectorModifier(
+  mod: CssModifier,
+  acc: Collected,
+  matcher: ModifierMatcher,
+  pending: PendingMemberDocumentation,
+): void {
+  const entry = acc.modifiers.get(mod.name) ?? createModifierEntry(mod, matcher);
+  if (matcher.convention.structure === "attribute" && mod.pattern) {
+    entry.pattern = true;
+    entry.value = mod.value;
+  }
+  applyPendingModifierDocumentation(entry, pending);
+  acc.modifiers.set(mod.name, entry);
 }
 
 /** Applies the inline CSS comment that immediately precedes a modifier. */
@@ -514,74 +581,20 @@ function applyPendingModifierDocumentation(
   if (pending.description && !entry.description) entry.description = pending.description;
 }
 
-/** Collects class-based parts and their modifier variants. */
-function collectSelectorElements(
-  selector: string,
-  acc: Collected,
-  context: CollectionContext,
-  description?: string,
-): void {
-  for (const el of context.matcher.elementsIn(selector, context.baseNoDot)) {
-    const part = acc.parts.get(el.name) ?? { name: el.name };
-    if (description && !part.description) part.description = description;
-    for (const m of el.modifiers) {
-      part.modifiers ??= [];
-      if (!part.modifiers.some((x) => x.name === m.name)) {
-        part.modifiers.push({ name: m.name, prop: m.prop, value: m.value });
-      }
-    }
-    acc.parts.set(el.name, part);
-  }
-}
-
-/** Return the final compound selector, leaving ancestor compounds as scope only. */
-function finalCompoundSelector(selector: string): string {
-  const match = FINAL_COMPOUND.exec(selector);
-  return match ? requiredCapture(match.groups.selector) : selector;
-}
-
-/** Add a scoped class as a part only when it isn't a modifier, base, or configured prefix. */
-function recordScopedPart(
-  name: string,
-  modNames: Set<string>,
-  acc: Collected,
-  context: CollectionContext,
-  description?: string,
-): void {
-  if (modNames.has(name) || name === context.baseNoDot) return;
-  if (context.prefixNoDot && name.startsWith(context.prefixNoDot)) return;
-  if (!acc.parts.has(name)) acc.parts.set(name, { name, description });
-}
-
-/** Collect class parts from only the final compound of a scoped selector. */
-function collectScopedParts(
-  selector: string,
-  modNames: Set<string>,
-  acc: Collected,
-  context: CollectionContext,
-  description?: string,
-): void {
-  // Ancestor compounds provide scope, not parts.
-  const finalBare = finalCompoundSelector(selector);
-  /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
-  const CLASS_REF = new RegExp(
-    CSSDOC_BASE_CLASS_REFERENCE,
-    "gu",
-  ) as typeof CSSDOC_BASE_CLASS_REFERENCE;
-  /* oxlint-enable typescript/no-unsafe-type-assertion */
-  for (let match = CLASS_REF.exec(finalBare); match; match = CLASS_REF.exec(finalBare)) {
-    recordScopedPart(requiredCapture(match.groups.name), modNames, acc, context, description);
-  }
-}
-
 /** Finds the record root or one of its suffix-modifier variants. */
 function selectedRootCompound(selector: string, context: CollectionContext): string | undefined {
+  if (
+    context.rootSelector === "&" &&
+    (context.surfaceAmpBase ?? context.ampBase) !== context.baseNoDot
+  ) {
+    return undefined;
+  }
   return rootCompound(
     selector,
     context.baseNoDot,
     context.surfaceAmpBase ?? context.ampBase,
     context.matcher.convention.structure === "suffix"
-      ? context.matcher.modifiersIn(selector, context.baseNoDot).map(({ name }) => name)
+      ? selectorModifiers(selector, context.baseNoDot, context.matcher).map(({ name }) => name)
       : [],
     context.typeRoot,
     context.rootSelector,
@@ -602,10 +615,8 @@ function collectSelector(
     collectSelectorStates(root, acc, context.matcher);
     collectSelectorPseudos(root, acc, context.matcher, pending.description);
   }
-  const bare = selector.replaceAll(new RegExp(CSSDOC_SCANNED_PSEUDO_SELECTOR, "gu"), "");
-  const matchable = context.ampBase === context.baseNoDot ? bare : neutralizeAmp(bare);
-  const modNames = collectSelectorModifiers(matchable, selector, acc, context, pending);
-  collectSelectorElements(bare, acc, context, pending.description);
+  const modNames = collectSelectorModifiers(selector, selector, acc, context, pending);
+  collectSelectorElements(selector, acc, context, pending.description);
   for (const state of context.matcher.statesIn(
     (root ?? "")
       .replaceAll(new RegExp(CSSDOC_SCANNED_PSEUDO_SELECTOR, "gu"), "")
@@ -616,7 +627,7 @@ function collectSelector(
       acc.states.set(state.name, { name: state.name, kind: "class" });
     }
   }
-  if (context.inScope) collectScopedParts(bare, modNames, acc, context, pending.description);
+  if (context.inScope) collectScopedParts(selector, modNames, acc, context, pending.description);
 }
 
 /** Processes a CSS rule and traverses its children with updated scope. */
@@ -626,11 +637,14 @@ function collectRule(
   context: CollectionContext,
   pending: PendingMemberDocumentation,
 ): void {
-  acc.selectors.push(node.selector);
-  const { selectors } = node;
+  const selectorText = staticSelectorForRule(node, context.interpolations);
+  acc.selectors.push(selectorText);
+  const selectors = list.comma(selectorText);
   for (const selector of selectors) collectSelector(selector, acc, context, pending);
+  collectDynamicModifiers(node, acc, context, pending);
+  collectDynamicParts(node, acc, context, pending.description);
   for (const child of node.nodes ?? []) {
-    if (child.type === "decl") collectConsumedTokens(child.value, acc);
+    if (child.type === "decl") collectDeclaration(child, acc, context);
   }
   if (node.nodes !== undefined) {
     // Every branch must keep the same root; a descendant compound changes what nested & means.
@@ -646,6 +660,25 @@ function collectRule(
   }
 }
 
+/** Adds wildcard modifiers derived from dynamic class nodes. */
+function collectDynamicModifiers(
+  node: Extract<ChildNode, { type: "rule" }>,
+  acc: Collected,
+  context: CollectionContext,
+  pending: PendingMemberDocumentation,
+): void {
+  for (const mod of dynamicModifierFamilies(
+    node,
+    context.interpolations,
+    context.baseNoDot,
+    context.matcher,
+    context.ampBase === context.baseNoDot,
+    context.globalUtility && !context.inStyleRule && !context.inScope,
+  )) {
+    recordSelectorModifier(mod, acc, context.matcher, pending);
+  }
+}
+
 /** Extract facts with traversal-local scope and pending prose. Only a rule consumes pending prose. */
 export function collect(nodes: ChildNode[], acc: Collected, context: CollectionContext): void {
   const pending: PendingMemberDocumentation = {};
@@ -655,10 +688,12 @@ export function collect(nodes: ChildNode[], acc: Collected, context: CollectionC
         collectComment(node, acc, context, pending);
         break;
       case "decl":
-        collectConsumedTokens(node.value, acc);
+        collectDeclaration(node, acc, context);
         break;
       case "atrule":
-        collectAtRule(node, acc, context.inStyleRule);
+        if (!hasDynamicAtRulePrelude(node, context.interpolations)) {
+          collectAtRule(node, acc, context.inStyleRule, context.interpolations);
+        }
         if (node.nodes) collect(node.nodes, acc, atRuleContext(node, context));
         break;
       case "rule":

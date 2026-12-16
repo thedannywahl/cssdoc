@@ -10,7 +10,8 @@ import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from
 
 import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
-import { detectEmbeddedHost, projectCss, projectionParser } from "@cssdoc/embedded";
+import { detectEmbeddedHost, lintCssDocsFromSource } from "@cssdoc/embedded";
+import { createNodeEmbeddedOptionsLoader } from "@cssdoc/embedded-estree/node";
 import { lintCssDocs, lintOptionsForFile, type Violation } from "@cssdoc/lint-core";
 
 /** One file's lint results. */
@@ -38,6 +39,8 @@ export interface LintCliOptions {
   fix?: boolean;
   /** Working directory for resolving paths; defaults to the process working directory. */
   cwd?: string;
+  /** Parse JavaScript hosts and resolve supported interpolations; defaults to true. */
+  resolveInterpolations?: boolean;
 }
 
 /** Output, per-file violations, counts, and exit code from a CLI lint run. */
@@ -208,9 +211,11 @@ export class CssDocProjectLoadError extends Error {
 export function lintFiles(
   globs: string[],
   cwd: string,
-  options: Pick<LintCliOptions, "fix"> = {},
+  options: Pick<LintCliOptions, "fix" | "resolveInterpolations"> = {},
 ): FileResult[] {
-  const loadProject = createProjectLoader();
+  const embedded =
+    options.resolveInterpolations === false ? undefined : createNodeEmbeddedOptionsLoader();
+  const loadProject = createProjectLoader({ embedded });
   const projects = new Map<string, ReturnType<typeof loadProject>>();
   return resolveFiles(globs, cwd).map((file) => {
     const configFile = loadConfig(dirname(file));
@@ -229,14 +234,13 @@ export function lintFiles(
       return lintOptionsForFile(configFile, file, projectLintContext(project, configFile, file));
     };
     let source = readFileSync(file, "utf8");
+    const host = detectEmbeddedHost(file);
+    const embeddedOptions = { filename: file, host, ...embedded?.(file) };
     const lint = (text: string): Violation[] => {
-      const host = detectEmbeddedHost(file);
-      const embeddedOptions = { filename: file, host };
-      const css = host ? projectCss(text, embeddedOptions) : text;
-      const parse = host
-        ? projectionParser(text, embeddedOptions)
-        : resolveParser(dialectForFilename(file));
-      return lintCssDocs(css, { ...optionsForSource(), parse });
+      const lintOptions = optionsForSource();
+      return host
+        ? lintCssDocsFromSource(text, { ...lintOptions, ...embeddedOptions })
+        : lintCssDocs(text, { ...lintOptions, parse: resolveParser(dialectForFilename(file)) });
     };
     let violations = lint(source);
     if (options.fix) {
@@ -336,7 +340,10 @@ export function formatResults(results: FileResult[], format: OutputFormat): stri
 export function runLint(options: LintCliOptions): LintCliResult {
   const cwd = options.cwd ?? process.cwd();
   const format = options.format ?? "pretty";
-  let results = lintFiles(options.globs, cwd, { fix: options.fix });
+  let results = lintFiles(options.globs, cwd, {
+    fix: options.fix,
+    resolveInterpolations: options.resolveInterpolations,
+  });
   if (options.quiet) {
     results = results.map((r) => ({
       file: r.file,

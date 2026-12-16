@@ -1,8 +1,8 @@
 /**
  * `@cssdoc/eslint-plugin` — ESLint rules for CSS documentation.
  *
- * - `cssdoc/doc-errors` and `cssdoc/doc-warnings` (on the `@eslint/css` language) check the
- *   stylesheet's own doc-comment hygiene via `@cssdoc/lint-core`.
+ * - `cssdoc/doc-errors` and `cssdoc/doc-warnings` check stylesheet and JavaScript-template
+ *   doc-comment hygiene via `@cssdoc/lint-core`.
  * - `cssdoc/valid-class-usage` (on JS/JSX and HTML) checks that the classes consumers apply — including
  *   chained modifiers like `class="btn -color-secondary"` — match the documented CSS surface, via
  *   `@cssdoc/providers`. It uses the nearest configured CSSDoc project. In JSX it reads dynamic bindings
@@ -57,6 +57,7 @@ interface Plugin {
   rules: Record<string, RuleModule>;
   configs: Record<string, Linter.Config[] | ConfigFactory> & {
     recommended: Linter.Config[];
+    embedded: ConfigFactory;
     classUsage: ConfigFactory;
     full: ConfigFactory;
   };
@@ -74,6 +75,7 @@ const plugin: Plugin = {
   },
   configs: {
     recommended: [],
+    embedded,
     classUsage,
     full,
   },
@@ -96,6 +98,17 @@ plugin.configs.recommended = [
     },
   },
 ];
+
+/** Doc-comment hygiene for JavaScript and TypeScript CSS templates. */
+function embedded(): Linter.Config[] {
+  return [
+    {
+      files: ["**/*.{js,jsx,ts,tsx}"],
+      plugins: { cssdoc: plugin },
+      rules: { "cssdoc/doc-errors": "error", "cssdoc/doc-warnings": "warn" },
+    },
+  ];
+}
 
 /**
  * Class-usage config: validates consumer-side class applications in JS/TS/JSX/HTML.
@@ -133,7 +146,7 @@ function classUsage(): Linter.Config[] {
 }
 
 /**
- * Full preset: recommended doc-comment validation + class-usage checks.
+ * Full preset: CSS and embedded doc-comment validation + class-usage checks.
  * Use for complete cssdoc coverage (authors + consumers).
  *
  * @example
@@ -147,7 +160,11 @@ function classUsage(): Linter.Config[] {
  * ```
  */
 function full(): Linter.Config[] {
-  return [...plugin.configs.recommended, ...plugin.configs.classUsage()];
+  return [
+    ...plugin.configs.recommended,
+    ...plugin.configs.embedded(),
+    ...plugin.configs.classUsage(),
+  ];
 }
 
 export default plugin;

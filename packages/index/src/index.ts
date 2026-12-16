@@ -93,6 +93,8 @@ export type {
   ClassUsage,
   PropertyUsage,
   PropertyAssignment,
+  DynamicPropertyAssignment,
+  DynamicDeclaration,
   CssValueSites,
   MemberKind,
   RecordInfo,
@@ -180,3 +182,19 @@ export { relatedReferenceResolver } from "./related-reference.ts";
 export { resolveMembershipEntries, resolveMembershipGraph } from "./membership.ts";
 export type { MembershipClaim, MembershipPolicy, MembershipResolution } from "./membership.ts";
 export { resolvedMembers, structureComponents, unresolvedMemberNames } from "./subcomponents.ts";
+export { resolveTemplateImports } from "./template-imports.ts";
+export {
+  withImportedSelectorContexts,
+  withImportedSelectorContextsBySource,
+} from "./template-contexts.ts";
+export type { TemplateContextSource } from "./template-contexts.ts";
+export { withTemplateCompositions } from "./template-compositions.ts";
+export type { TemplateCompositionSource } from "./template-compositions.ts";
+export type {
+  TemplateImportResolution,
+  TemplateLocalComposition,
+  TemplateModuleExport,
+  TemplateModuleImport,
+  TemplateModuleResolver,
+  TemplateModuleSource,
+} from "./template-imports.ts";

@@ -12,7 +12,7 @@ import {
 
 import { matchingProseBodies } from "./prose-origin.ts";
 import { projectResolvedProse } from "./prose-projection.ts";
-import { projectPublicRelationships } from "./public-relationships.ts";
+import { compositionOriginIsPublic, projectPublicRelationships } from "./public-relationships.ts";
 import type { ReferenceLookup } from "./reference.ts";
 
 /** Source context for a prose field being projected. */
@@ -428,7 +428,9 @@ function fieldOrigin(
 
 /** Projects one entry's prose, references, and members for public serialization. */
 function projectPublicRecord(original: CssDocEntry, options: PublicModelOptions): CssDocEntry {
-  const entry = projectPublicEntry(original);
+  const entry = projectPublicEntry(original, {
+    isCompositionPublic: (origin) => compositionOriginIsPublic(origin, original, options),
+  });
   const exampleIndices = selectExampleIndices(original);
   const proseIndices =
     original.prose?.flatMap((body, index) => (body.private ? [] : [index])) ?? [];

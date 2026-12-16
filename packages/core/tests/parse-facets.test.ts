@@ -5,6 +5,29 @@ import { CssDocConfiguration } from "../src/configuration.ts";
 import { isCssDocComment, parseCssDocs } from "../src/parse.ts";
 import { scopeKey, supportsKey } from "../src/selectors.ts";
 
+test("collects generated-root states and declarations without inventing a selector", () => {
+  const css = `/** @component card */
+color: var(--card-color);
+&:disabled { color: var(--disabled-color); }
+& > .label { &:checked { color: red; } }`;
+  const [entry] = parseCssDocs(css, { generatedRootOffsets: [0] });
+
+  expect(entry.className).toBeUndefined();
+  expect(entry.states.map((state) => state.name)).toContain("disabled");
+  expect(entry.states.map((state) => state.name)).not.toContain("checked");
+  expect(entry.cssPropertiesConsumed.map((property) => property.name)).toEqual([
+    "--card-color",
+    "--disabled-color",
+  ]);
+  expect(entry.parts.map((part) => part.name)).toContain("label");
+});
+
+test("keeps explicitly authored selectors on generated-root evidence", () => {
+  const css = "/** @component card\n * @selector .card\n */ .card {}";
+
+  expect(parseCssDocs(css, { generatedRootOffsets: [0] })[0].className).toBe(".card");
+});
+
 test("functional selectors remain valid in scope and supports queries", () => {
   expect(scopeKey("(:is(.card, .panel))").status).toBe("valid");
   expect(supportsKey("selector(:is(.card, .panel))").status).toBe("valid");
@@ -164,6 +187,26 @@ test("collects nested record boundaries without mixing their CSS", () => {
   expect(card.layers.map(({ name }) => name)).toContain("components");
   expect(menu.conditions).toContainEqual(expect.objectContaining({ type: "media" }));
   expect(panel.conditions).toContainEqual(expect.objectContaining({ type: "supports" }));
+});
+
+test("record end offsets prevent following embedded regions from contributing facts", () => {
+  const first = "/** @component card */ .card {} .card--large {}";
+  const css = `${first}\n.card--foreign { color: var(--foreign); }`;
+  const [unbounded] = parseCssDocs(css);
+  const [bounded] = parseCssDocs(css, { recordEndOffsets: [first.length] });
+
+  expect(unbounded.modifiers.map(({ name }) => name)).toContain("card--foreign");
+  expect(bounded.modifiers.map(({ name }) => name)).toEqual(["card--large"]);
+  expect(bounded.cssPropertiesConsumed).toEqual([]);
+  expect(() => parseCssDocs(css, { recordEndOffsets: [css.length + 1] })).toThrow(
+    "Record end offsets",
+  );
+  expect(() => parseCssDocs(css, { recordEndOffsets: [first.length, first.length] })).toThrow(
+    "Record end offsets",
+  );
+  expect(() => parseCssDocs(css, { recordEndOffsets: [first.indexOf("large")] })).toThrow(
+    "crosses a record end offset",
+  );
 });
 
 test("annotation privacy comes from header metadata, not prose", () => {

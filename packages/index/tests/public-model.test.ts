@@ -1,8 +1,76 @@
-import { CssDocConfiguration, mergeInheritedEntry, parseCssDocs } from "@cssdoc/core";
+import { CssDocConfiguration, mergeInheritedEntry, parseCssDocs, toJson } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
 import { createIndex, projectPublicSnapshot, resolveEntryProseLinks } from "../src/index.ts";
 import { projectPublicModel } from "../src/public-model.ts";
+
+test("projects composed properties only when every origin is uniquely public", () => {
+  const [owner, visible, hidden] = parseCssDocs(
+    `/** @component card */ .card {}
+/** @component shared */ .shared {}
+/** @component secret {@private} */ .secret {}`,
+    { fileName: "components.css" },
+  );
+  const target = (name: string) => ({
+    name,
+    kind: "component" as const,
+    sourceKey: "components.css",
+  });
+  owner.cssPropertiesDeclared = [
+    { name: "--own" },
+    { name: "--visible", composedFrom: [target("shared")] },
+    { name: "--hidden", composedFrom: [target("shared"), target("secret")] },
+    { name: "--unknown", composedFrom: [target("missing")] },
+  ];
+  const entries = [owner, visible, hidden];
+
+  expect(projectPublicSnapshot(entries)[0].cssPropertiesDeclared.map(({ name }) => name)).toEqual([
+    "--own",
+    "--visible",
+  ]);
+  expect(JSON.stringify(projectPublicSnapshot(entries))).not.toContain("secret");
+  expect(
+    projectPublicSnapshot(entries, { includePrivate: true })[0].cssPropertiesDeclared,
+  ).toHaveLength(4);
+  expect(toJson(entries)).toContain('"name": "--visible"');
+  expect(toJson(entries)).not.toContain('"name": "--hidden"');
+  expect(projectPublicSnapshot([owner, visible, hidden, visible])[0].cssPropertiesDeclared).toEqual(
+    [{ name: "--own" }],
+  );
+});
+
+test("projects selector contexts only for uniquely resolved public targets", () => {
+  const [owner, visible, hidden] = parseCssDocs(
+    `/** @component card */ .card {}
+/** @component visible */ .visible {}
+/** @component secret {@private} */ .secret {}`,
+    { fileName: "components.css" },
+  );
+  owner.selectorContexts = ["visible", "secret", "missing"].map((name) => ({
+    target: { name, kind: "component", sourceKey: "components.css" },
+    start: 5,
+    end: 15,
+  }));
+  const [publicOwner] = projectPublicSnapshot([owner, visible, hidden]);
+
+  expect(publicOwner.selectorContexts?.map(({ target }) => target.name)).toEqual(["visible"]);
+  expect(JSON.stringify(publicOwner)).not.toContain("secret");
+  expect(
+    projectPublicSnapshot([owner, visible, hidden, visible])[0].selectorContexts,
+  ).toBeUndefined();
+  expect(
+    projectPublicSnapshot([owner, visible, hidden], { includePrivate: true })[0].selectorContexts,
+  ).toHaveLength(3);
+
+  owner.selectorContexts[0].target.sourceKey = "";
+
+  expect(projectPublicSnapshot([owner, visible, hidden])[0].selectorContexts).toBeUndefined();
+
+  owner.selectorContexts[0].target.sourceKey = "components.css";
+  owner.selectorContexts[0].target.providerId = "";
+
+  expect(projectPublicSnapshot([owner, visible, hidden])[0].selectorContexts).toBeUndefined();
+});
 
 test("reconciles membership for closed public snapshots", () => {
   const entries = parseCssDocs(`/** @component parent

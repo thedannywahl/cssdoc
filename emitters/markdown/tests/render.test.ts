@@ -5,6 +5,29 @@ import { compileTemplate } from "vue/compiler-sfc";
 
 import { renderEntry, renderIndex } from "../src/render.ts";
 
+test("renders projected selector contexts separately from authored related records", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.selectorContexts = [
+    { target: { name: "button", kind: "component", sourceKey: "card.ts" }, start: 5, end: 14 },
+  ];
+
+  expect(renderEntry(entry)).not.toContain("button");
+  expect(renderEntry(entry, { includePrivate: true })).toContain(
+    "## Selector contexts\n\n- button",
+  );
+});
+
+test("renders dynamic part families and their descriptions", () => {
+  const css =
+    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
+  const start = css.indexOf("aaaa");
+  const [entry] = parseCssDocs(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(renderEntry(entry)).toContain("| `.card__item-*` | Dynamic items. |");
+});
+
 test("resolved restricted membership renders a parent notice", () => {
   const [item] = parseCssDocs("/** @component item */ .item {}");
   item.membership = {
