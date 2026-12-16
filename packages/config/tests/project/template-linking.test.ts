@@ -9,6 +9,40 @@ import { createOxcEmbeddedOptions } from "../../../embedded-estree/src/oxc.ts";
 import { CssDocConfigFile } from "../../src/CssDocConfigFile.ts";
 import { createProjectLoader } from "../../src/project/load.ts";
 
+test("resolves standalone imported statements against documented composition templates", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-composition-link-"));
+  const resolve = vi.spyOn(indexApi, "resolveTemplateImports");
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+    writeFileSync(
+      join(root, "shared.ts"),
+      "/** @component shared */ export const shared = css`.shared { --tone: red; }`;",
+    );
+    writeFileSync(
+      join(root, "card.ts"),
+      'import { shared } from "./shared"; /** @component card */ const Card = styled.div`${shared};`;',
+    );
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const load = createProjectLoader({ embedded: createOxcEmbeddedOptions });
+    const project = load(config);
+
+    expect(project.messages).toEqual([]);
+    expect(resolve).toHaveBeenCalledOnce();
+    expect(resolve.mock.results[0].value).toMatchObject([
+      {
+        status: "resolved",
+        sourceKey: "card.ts",
+        targetSourceKey: "shared.ts",
+        reference: { context: "statement", owner: { name: "card" } },
+        target: { kind: "composition", entry: { name: "shared" } },
+      },
+    ]);
+  } finally {
+    resolve.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("relinks changed templates and their importers without relinking unrelated sources", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-template-link-cache-"));
   const resolve = vi.spyOn(indexApi, "resolveTemplateImports");

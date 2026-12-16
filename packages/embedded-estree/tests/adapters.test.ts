@@ -132,3 +132,30 @@ test.each([
     { exportedName: "Card", entry: { name: "card" }, kind: "component" },
   ]);
 });
+
+test.each([
+  ["Babel", createBabelEmbeddedOptions],
+  ["Oxc", createOxcEmbeddedOptions],
+])("%s distinguishes imported statements from selectors and values", (_name, createOptions) => {
+  const options = createOptions("fixture.ts");
+  const source = [
+    'import Button from "./button";',
+    'import { shared } from "./shared";',
+    "/** @component card */",
+    "const Card = styled.div`",
+    "  ${shared};",
+    "  ${Button}:hover .card { color: ${shared}; }",
+    "  .card-${shared} {}",
+    "`;",
+  ].join("\n");
+  const projection = projectCssWithInterpolations(source, options);
+  const entries = parseCssDocsFromSource(source, { ...options, fileName: "fixture.ts" });
+  const { imports } = options.analyzeTemplates(source, projection, entries, options);
+
+  expect(imports.map(({ importedName, context, start }) => [importedName, context, start])).toEqual(
+    [
+      ["shared", "statement", source.indexOf("${shared}")],
+      ["default", "selector", source.indexOf("${Button}")],
+    ],
+  );
+});

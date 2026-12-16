@@ -5,15 +5,16 @@ import type { EstreeProgram } from "./estree.ts";
 import { createEstreeInterpolationResolver } from "./index.ts";
 import { createEstreeJavaScriptScanner } from "./javascript-scanner.ts";
 import { findEstreeRecordExports } from "./record-exports.ts";
-import { findEstreeSelectorImports, type EstreeSelectorImport } from "./record-imports.ts";
+import { findEstreeRecordImports, type EstreeRecordImport } from "./record-imports.ts";
 import { withEstreeRecordMetadata } from "./record-metadata.ts";
 import { withEstreeSelectorContexts } from "./selector-contexts.ts";
+import { standaloneReferences, statementReferences } from "./standalone-references.ts";
 import { createEstreeUndocumentedSelectorResolver } from "./undocumented-references.ts";
 
 /** Template facts derived from one parsed host source, before module resolution. */
 export interface EstreeTemplateEvidence {
-  /** Imported selectors attributed to their records. */
-  imports: EstreeSelectorImport[];
+  /** Imported selectors and standalone statements attributed to their records. */
+  imports: Array<EstreeRecordImport & { context: "selector" | "statement" }>;
   /** Names and records exported by documented templates. */
   exports: Array<{
     exportedName: string;
@@ -26,6 +27,25 @@ export interface EstreeTemplateEvidence {
 interface ParsedHost {
   program: EstreeProgram;
   comments: readonly unknown[];
+}
+
+/** Classifies only imports in complete selector or standalone statement positions. */
+function classifiedImports(
+  source: string,
+  projection: CssProjection,
+  program: EstreeProgram,
+  entries: readonly CssDocEntry[],
+  options: EmbeddedOptions,
+): EstreeTemplateEvidence["imports"] {
+  const references = findEstreeRecordImports(source, projection, program, entries);
+  const selectors = standaloneReferences(source, projection, options, references).map(
+    (reference) => ({ ...reference, context: "selector" as const }),
+  );
+  const statements = statementReferences(projection, references).map((reference) => ({
+    ...reference,
+    context: "statement" as const,
+  }));
+  return [...selectors, ...statements].sort((a, b) => a.start - b.start);
 }
 
 /** Parser-backed embedded options and access to their shared ESTree program. */
@@ -103,7 +123,7 @@ export function createHostAdapter(parse: (source: string) => ParsedHost): Estree
     analyzeTemplates: (source, projection, entries, options) => {
       const { program } = callbacks(source);
       return {
-        imports: findEstreeSelectorImports(source, projection, program, entries, options),
+        imports: classifiedImports(source, projection, program, entries, options),
         exports: findEstreeRecordExports(source, projection, program, entries).map(
           ({ exportedName, entry, template }) => ({ exportedName, entry, kind: template.kind }),
         ),
