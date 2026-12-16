@@ -135,6 +135,35 @@ test("build forwards theme and hooks through nested pages and the index", () => 
   }
 });
 
+test("pure renderers and builds agree for a themed nested record and index", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-parity-"));
+  const entries = parseCssDocs("/** @component card - A card. */ .card {}");
+  const destinations = { card: "nested/card" };
+  const hooks: HtmlRenderHooks = {
+    sections: [
+      {
+        key: "custom:note",
+        title: "Note",
+        render: ({ entry, escapeHtml }) => `<p>${escapeHtml(entry.name)}</p>`,
+      },
+    ],
+  };
+  try {
+    const result = buildHtml({ entries, outDir, destinations, theme, hooks });
+    const page = renderPage(
+      entries[0],
+      { indexHref: "../index.html", theme, hooks },
+      { baseHref: "..", extension: ".html", destinations },
+    );
+    const index = renderIndex(entries, { destinations, theme, hooks });
+
+    expect(readFileSync(join(outDir, "nested/card.html"), "utf8")).toBe(page);
+    expect(readFileSync(result.indexPath, "utf8")).toBe(index);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("hook failures identify the page and happen before build writes", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-hook-error-"));
   const cause = new Error("index callback failed");
