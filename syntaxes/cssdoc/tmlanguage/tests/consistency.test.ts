@@ -265,6 +265,26 @@ const ATTRIBUTE_STATE_CASES = [
   },
 ] as const;
 
+const QUERY_HEADER_CASES = [
+  {
+    source: "/** @media screen and (min-width: 20rem) - Medium screens. */",
+    argument: "screen and (min-width: 20rem)",
+    divider: "-",
+  },
+  {
+    source: '/** @supports selector([data-label=" - "]) */',
+    argument: 'selector([data-label=" - "])',
+    divider: "",
+  },
+  {
+    source: "/** @container card (width > calc(100vw - 1px)) */",
+    argument: "card (width > calc(100vw - 1px))",
+    divider: "",
+  },
+  { source: "/** @scope (.card) to (.panel) */", argument: "(.card) to (.panel)", divider: "" },
+  { source: "/** @scope - Scope only. */", argument: "", divider: "" },
+] as const;
+
 function textInScope(
   parts: ReadonlyArray<{ content: string; scopes: readonly string[] }>,
   scope: string,
@@ -368,6 +388,47 @@ test("tokenizes complete attribute-reflected state values", async () => {
 
     for (const { source, state } of ATTRIBUTE_STATE_CASES) {
       expect(textInScope(partsFor(source), "support.type.custom-property.cssdoc")).toBe(state);
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("tokenizes complete query-prelude header values", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const partsFor = (source: string) =>
+      highlighter
+        .codeToTokensBase(source, {
+          lang: "css",
+          theme: "github-light",
+          includeExplanation: "scopeName",
+        })
+        .flat()
+        .flatMap((token) => token.explanation ?? [])
+        .map((part) => ({
+          content: part.content,
+          scopes: part.scopes.map((scope) => scope.scopeName),
+        }));
+
+    for (const { source, argument, divider } of QUERY_HEADER_CASES) {
+      const parts = partsFor(source);
+
+      expect({
+        source,
+        argument: textInScope(parts, "variable.parameter.cssdoc"),
+        divider: textInScope(parts, "punctuation.separator.cssdoc"),
+      }).toEqual({ source, argument, divider });
+    }
+
+    for (const source of [
+      ["/**", " * @media (width > 20rem", " * @component sample", " */"].join("\n"),
+      ["/**", ' * @supports selector([data-label=" - ', " * @component sample", " */"].join("\n"),
+    ]) {
+      expect(textInScope(partsFor(source), "storage.type.class.cssdoc")).toContain("@component");
     }
   } finally {
     highlighter.dispose();

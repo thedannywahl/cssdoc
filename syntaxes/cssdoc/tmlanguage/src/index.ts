@@ -101,6 +101,7 @@ const TEXTMATE_SELECTOR_VALUE = String.raw`${TEXTMATE_SELECTOR_TOKEN}(?:[ \t]+(?
 /** Rules that recognize block-tag names and header subjects inside doc comments. */
 const DOC_COMMENT_TAG_RULE_NAMES = [
   "header-selector",
+  "header-query",
   "header-argument",
   "header-argument-line",
   "header-argument-required-divider",
@@ -132,6 +133,8 @@ const HEADER_ARGUMENT_TAGS = new Set([
 ]);
 /** Built-in tags whose simple selector/name value fits the TextMate selector-token grammar. */
 const HEADER_SELECTOR_TAGS = ["part", "wrapper", "selector", "pseudo", "csspart", "slot"];
+/** Built-in tags whose header values are selectors or CSS condition preludes. */
+const HEADER_QUERY_TAGS = ["scope", "container", "supports", "media"];
 /** Built-in tags whose nonempty header values require a prose divider. */
 const REQUIRED_DIVIDER_HEADER_TAGS = ["annotation", "remarks"] as const;
 
@@ -364,6 +367,10 @@ function valueRules(): InjectionGrammar["repository"] {
   const blockTags = blockTagAlternation();
   return {
     "header-selector": headerSelectorRule(HEADER_SELECTOR_TAGS),
+    "header-query": headerQueryRule(HEADER_QUERY_TAGS),
+    "query-header-argument": queryHeaderArgumentRule(),
+    "query-parentheses": queryParenthesesRule(),
+    "query-quoted-string": queryQuotedStringRule(),
     "header-argument": headerArgumentRule([...HEADER_ARGUMENT_TAGS]),
     "header-argument-line": headerArgumentLineRule(["extends"]),
     "header-argument-required-divider": headerArgumentRequiredDividerRule(
@@ -459,6 +466,41 @@ function headerSelectorRule(tags: readonly string[]): TmRule {
       captures: { "1": { name: "entity.other.attribute-name.part.cssdoc" } },
     },
   ]);
+}
+
+/** Builds a query-header context whose nested groups shield inner dividers from the outer rule. */
+function headerQueryRule(tags: readonly string[]): TmRule {
+  return headerArgumentContext(tags, String.raw`(?![-—](?=[ \t]|$))`, [
+    { include: "#query-header-argument" },
+  ]);
+}
+
+/** Scopes a query prelude until a top-level divider or the end of the comment line. */
+function queryHeaderArgumentRule(): TmRule {
+  return {
+    name: "variable.parameter.cssdoc",
+    begin: String.raw`(?=\S)`,
+    end: String.raw`(?=[ \t]+[-—](?=[ \t]|\*/|$)|[ \t]*(?:\*/|\r?$))`,
+    patterns: [{ include: "#query-parentheses" }, { include: "#query-quoted-string" }],
+  };
+}
+
+/** Shields nested parentheses and their contents from the query header's divider rule. */
+function queryParenthesesRule(): TmRule {
+  return {
+    begin: String.raw`\(`,
+    end: String.raw`\)|(?=\*/)|(?=\r?$)`,
+    patterns: [{ include: "#query-parentheses" }, { include: "#query-quoted-string" }],
+  };
+}
+
+/** Shields quoted query content from the surrounding header divider rule. */
+function queryQuotedStringRule(): TmRule {
+  return {
+    begin: '"',
+    end: String.raw`(?<!\\)"|(?=\*/)|(?=\r?$)`,
+    patterns: [{ match: String.raw`\\.` }],
+  };
 }
 
 /** Builds a header context for simple references whose grammar has no prose divider. */

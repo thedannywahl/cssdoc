@@ -49,6 +49,9 @@
           "include": "#doc-header-selector"
         },
         {
+          "include": "#doc-header-query"
+        },
+        {
           "include": "#doc-header-argument"
         },
         {
@@ -263,6 +266,59 @@
               "name": "entity.other.attribute-name.part.cssdoc"
             }
           }
+        }
+      ]
+    },
+    "header-query": {
+      "begin": "(@(?:scope|container|supports|media))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#query-header-argument"
+        }
+      ]
+    },
+    "query-header-argument": {
+      "name": "variable.parameter.cssdoc",
+      "begin": "(?=\\S)",
+      "end": "(?=[ \\t]+[-—](?=[ \\t]|\\*/|$)|[ \\t]*(?:\\*/|\\r?$))",
+      "patterns": [
+        {
+          "include": "#query-parentheses"
+        },
+        {
+          "include": "#query-quoted-string"
+        }
+      ]
+    },
+    "query-parentheses": {
+      "begin": "\\(",
+      "end": "\\)|(?=\\*/)|(?=\\r?$)",
+      "patterns": [
+        {
+          "include": "#query-parentheses"
+        },
+        {
+          "include": "#query-quoted-string"
+        }
+      ]
+    },
+    "query-quoted-string": {
+      "begin": "\"",
+      "end": "(?<!\\\\)\"|(?=\\*/)|(?=\\r?$)",
+      "patterns": [
+        {
+          "match": "\\\\."
         }
       ]
     },
@@ -634,6 +690,9 @@
           "include": "#doc-header-selector"
         },
         {
+          "include": "#doc-header-query"
+        },
+        {
           "include": "#doc-header-argument"
         },
         {
@@ -772,6 +831,25 @@
               "name": "entity.other.attribute-name.part.cssdoc"
             }
           }
+        }
+      ]
+    },
+    "doc-header-query": {
+      "begin": "(?:\\G[ \\t]*|^[ \\t]*(?:\\*[ \\t]?)?)(@(?:scope|container|supports|media))\\b[ \\t]+(?![-—](?=[ \\t]|$))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.class.cssdoc"
+        }
+      },
+      "end": "[ \\t]+([-—])(?=[ \\t]|\\*/|$)|(?=\\*/)|(?=\\r?$)",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.separator.cssdoc"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#query-header-argument"
         }
       ]
     },

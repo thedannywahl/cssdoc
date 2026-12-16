@@ -29,9 +29,10 @@ parent-specific metadata placements, or recover every complex header argument bo
 simple single-line built-in headers it scopes the argument as `variable.parameter.cssdoc` and `-`/`—`
 as `punctuation.separator.cssdoc`. Selector/name subjects for `@part`, `@wrapper`, `@selector`,
 `@pseudo`, `@csspart`, and `@slot` use the existing part-value scope, including multi-token selectors
-and bracketed attribute selectors with quoted whitespace. Query arguments remain a fallback
-limitation. Attribute-reflected `@cssstate` values use the same custom-property scope as named and
-pseudo states.
+and bracketed attribute selectors with quoted whitespace. `@scope`, `@container`, `@supports`, and
+`@media` scope the full prelude through parentheses and quoted strings up to a top-level divider;
+this remains lexical and doesn't validate CSS conditions. Attribute-reflected `@cssstate` values
+use the same custom-property scope as named and pseudo states.
 
 ## Tag boundaries and customization
 
