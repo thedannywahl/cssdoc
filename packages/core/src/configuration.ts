@@ -15,6 +15,10 @@
 import { LOWERCASE_HYPHENATED_NAME, AT_CHAR } from "@cssdoc/regex";
 import { CSSDOC_TAGS, CSSDOC_TAG_NAMES } from "@cssdoc/spec";
 
+import {
+  copyCustomBlockContract,
+  type CssDocCustomBlockContract,
+} from "./custom-block-contract.ts";
 import type { CssRecordKind } from "./model.ts";
 import {
   DEFAULT_MODIFIER_CONVENTION,
@@ -79,6 +83,8 @@ export interface CssDocTagDefinitionOptions {
   description?: string;
   /** Optional header-metadata behavior for custom inline tags. */
   metadata?: CssDocInlineMetadataOptions;
+  /** Optional explicit value contract for a custom block tag. */
+  customBlock?: CssDocCustomBlockContract;
 }
 
 /** Validates tag names with an optional leading at sign. */
@@ -105,6 +111,8 @@ export class CssDocTagDefinition {
   readonly description?: string;
   /** Header-metadata behavior for a custom inline tag, when configured. */
   readonly metadata?: CssDocInlineMetadataOptions;
+  /** Explicit value contract for a custom block tag, when configured. */
+  readonly customBlock?: CssDocCustomBlockContract;
 
   /**
    * Normalize and validate a tag definition.
@@ -125,6 +133,16 @@ export class CssDocTagDefinition {
     this.aliasFor = options.aliasFor;
     this.description = options.description;
     if (options.metadata !== undefined) this.metadata = validateTagMetadata(options, this.tagName);
+    if (options.customBlock !== undefined) {
+      if (
+        options.syntaxKind !== "block" ||
+        options.aliasFor !== undefined ||
+        CSSDOC_TAG_NAMES.some((name) => name === this.tagNameWithoutAt)
+      ) {
+        throw new Error("Custom block contracts must be declared on canonical block tags.");
+      }
+      this.customBlock = copyCustomBlockContract(options.customBlock);
+    }
   }
 
   /** The tag this definition resolves to when handled — its alias target, or itself. */

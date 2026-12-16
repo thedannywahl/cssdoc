@@ -11,11 +11,7 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 
-import {
-  CSSDOC_HEADER_METADATA_PARENTS,
-  CssDocConfiguration,
-  CssDocTagDefinition,
-} from "@cssdoc/core";
+import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core";
 import type {
   InlineCommentMode,
   ModifierConventionInput,
@@ -42,6 +38,10 @@ import {
   resolveSources,
 } from "./config/overrides.ts";
 import { readConfig } from "./config/reader.ts";
+import {
+  validatedTagDefinitions,
+  validateCustomBlockIdentities,
+} from "./config/tag-definitions.ts";
 import type {
   RuleSeverityOverride,
   MembershipConfig,
@@ -143,9 +143,14 @@ function resolvedTagDefinitions(
   extendsFiles: CssDocConfigFile[],
   messages: string[],
 ): CssDocTagDefinition[] {
+  const authored = readTagDefinitions(raw, messages);
   const definitions = validatedTagDefinitions(
-    readTagDefinitions(raw, messages),
-    extendsFiles,
+    authored,
+    effectiveTagConfiguration(extendsFiles, authored),
+    messages,
+  );
+  validateCustomBlockIdentities(
+    [...configLayers(extendsFiles).flatMap((file) => file.tagDefinitions), ...definitions],
     messages,
   );
   validateTagSupport(
@@ -154,60 +159,6 @@ function resolvedTagDefinitions(
     messages,
   );
   return definitions;
-}
-
-/** Resolves custom metadata parents after all inherited and local definitions are registered. */
-function validatedTagDefinitions(
-  definitions: CssDocTagDefinition[],
-  extendsFiles: CssDocConfigFile[],
-  messages: string[],
-): CssDocTagDefinition[] {
-  const configuration = effectiveTagConfiguration(extendsFiles, definitions);
-  return definitions.flatMap((definition) => {
-    if (!definition.metadata) return [definition];
-    const parents: string[] = [];
-    const seen = new Set<string>();
-    let valid = true;
-    for (const authoredParent of definition.metadata.parents) {
-      const parent = configuration.tryGetTagDefinition(authoredParent);
-      if (!parent) {
-        messages.push(
-          `Unknown metadata parent ${JSON.stringify(authoredParent)} for ${JSON.stringify(definition.tagName)}.`,
-        );
-        valid = false;
-        continue;
-      }
-      const canonical = parent.canonicalName;
-      if (seen.has(canonical)) {
-        messages.push(
-          `Duplicate metadata parent ${JSON.stringify(canonical)} for ${JSON.stringify(definition.tagName)} after alias resolution.`,
-        );
-        valid = false;
-        continue;
-      }
-      seen.add(canonical);
-      if (!CSSDOC_HEADER_METADATA_PARENTS.has(canonical)) {
-        messages.push(
-          `Metadata parent ${JSON.stringify(canonical)} for ${JSON.stringify(definition.tagName)} doesn't support header metadata.`,
-        );
-        valid = false;
-        continue;
-      }
-      parents.push(canonical);
-    }
-    if (!valid) return [];
-    return [
-      new CssDocTagDefinition({
-        tagName: definition.tagName,
-        syntaxKind: definition.syntaxKind,
-        allowMultiple: definition.allowMultiple,
-        recordKind: definition.recordKind,
-        aliasFor: definition.aliasFor,
-        description: definition.description,
-        metadata: { ...definition.metadata, parents },
-      }),
-    ];
-  });
 }
 
 /** Validates parser settings with the effective inherited tag vocabulary. */

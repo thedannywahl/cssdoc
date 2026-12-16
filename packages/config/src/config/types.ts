@@ -1,5 +1,6 @@
 import type {
   CssDocInlineMetadataOptions,
+  CssDocCustomBlockContract,
   CssDocSyntaxKind,
   CssRecordKind,
   ExampleFilter,
@@ -226,6 +227,7 @@ interface RawTagDefinition {
   recordKind?: CssRecordKind;
   aliasFor?: string;
   metadata?: CssDocInlineMetadataOptions;
+  customBlock?: CssDocCustomBlockContract;
 }
 /** Ordered release-stage vocabulary operations authored by one config layer. */
 export interface AuthoredStages {

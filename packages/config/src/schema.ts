@@ -35,6 +35,56 @@ const exampleFilter: Record<string, unknown> = {
 /** Reuses the canonical release-stage identifier pattern from the regex package. */
 const releaseStagePattern = LOWERCASE_HYPHENATED_NAME.source;
 
+/** Value kinds accepted in an explicit custom-block declaration. */
+const customScalarDescriptor: Record<string, unknown> = {
+  oneOf: [
+    {
+      type: "object",
+      additionalProperties: false,
+      required: ["kind"],
+      properties: { kind: { enum: ["string", "boolean", "number", "integer"] } },
+    },
+    {
+      type: "object",
+      additionalProperties: false,
+      required: ["kind", "values"],
+      properties: {
+        kind: { const: "enum" },
+        values: { type: "array", minItems: 1, uniqueItems: true, items: { type: "string" } },
+      },
+    },
+  ],
+};
+
+/** Portable typed custom-block contract. */
+const customBlockContract: Record<string, unknown> = {
+  type: "object",
+  additionalProperties: false,
+  required: ["identity", "revision", "placement", "value"],
+  properties: {
+    identity: { type: "string" },
+    revision: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+    placement: { enum: ["header", "body", "either"] },
+    value: {
+      oneOf: [
+        customScalarDescriptor,
+        {
+          type: "object",
+          additionalProperties: false,
+          required: ["kind", "items"],
+          properties: { kind: { const: "list" }, items: customScalarDescriptor },
+        },
+      ],
+    },
+    optional: { type: "boolean" },
+    inlineTags: {
+      type: "array",
+      uniqueItems: true,
+      items: { type: "string", minLength: 1 },
+    },
+  },
+};
+
 /** JSON Schema fragment enumerating supported lint-rule severity overrides. */
 const ruleSeverities: Record<string, unknown> = Object.fromEntries(
   Object.keys(RULE_CATALOG)
@@ -117,6 +167,7 @@ export const cssDocSchema: Record<string, unknown> = {
             enum: ["component", "utility", "declaration"],
           },
           aliasFor: { type: "string" },
+          customBlock: customBlockContract,
           metadata: {
             description: "Header-metadata grammar for a custom inline tag; prose use is unchanged.",
             type: "object",

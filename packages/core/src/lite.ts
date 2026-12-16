@@ -89,6 +89,11 @@ export {
   DEFAULT_RELEASE_STAGES,
 } from "./configuration.ts";
 export type {
+  CssDocCustomBlockContract,
+  CssDocCustomScalarDescriptor,
+  CssDocCustomValueDescriptor,
+} from "./custom-block-contract.ts";
+export type {
   CssDocInlineMetadataArgument,
   CssDocInlineMetadataOptions,
   CssDocSyntaxKind,

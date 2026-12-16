@@ -71,6 +71,53 @@ test("keeps explicitly declared untyped block occurrences as raw text", () => {
   });
 });
 
+test("validates and copies explicit custom-block contracts", () => {
+  const values = ["low", "normal", "high"];
+  const inlineTags = ["private"];
+  const definition = new CssDocTagDefinition({
+    tagName: "priority",
+    syntaxKind: "block",
+    customBlock: {
+      identity: "example/priority",
+      revision: 1,
+      placement: "either",
+      value: { kind: "enum", values },
+      inlineTags,
+    },
+  });
+  values.push("urgent");
+  inlineTags.push("link");
+
+  expect(definition.customBlock).toEqual({
+    identity: "example/priority",
+    revision: 1,
+    placement: "either",
+    value: { kind: "enum", values: ["low", "normal", "high"] },
+    inlineTags: ["private"],
+  });
+  expect(
+    () =>
+      new CssDocTagDefinition({
+        tagName: "priority",
+        syntaxKind: "inline",
+        customBlock: definition.customBlock,
+      }),
+  ).toThrow("canonical block");
+  expect(
+    () =>
+      new CssDocTagDefinition({
+        tagName: "priority",
+        syntaxKind: "block",
+        customBlock: {
+          identity: "example/priority",
+          revision: 1,
+          placement: "body",
+          value: { kind: "enum", values: ["high", "high"] },
+        },
+      }),
+  ).toThrow("unique");
+});
+
 test("release-stage vocabulary supports ordered additions and removals", () => {
   const configuration = new CssDocConfiguration();
 
