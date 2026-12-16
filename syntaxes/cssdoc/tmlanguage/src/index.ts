@@ -92,8 +92,10 @@ export interface InjectionLanguageRegistration extends InjectionGrammar {
 const TAG_SCOPE = "storage.type.class.cssdoc";
 /** Tag rules are valid at the comment's first token or at the start of a subsequent tag line. */
 const DOC_COMMENT_TAG_PREFIX = String.raw`(?:\G[ \t]*|^[ \t]*(?:\*[ \t]?)?)`;
+/** Oniguruma-compatible attribute selector, including escaped and quoted values. */
+const TEXTMATE_ATTRIBUTE_SELECTOR = String.raw`\[(?:[^\]"'\\]|\\.|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')*\]`;
 /** Oniguruma-compatible selector token, including quoted whitespace in attribute selectors. */
-const TEXTMATE_SELECTOR_TOKEN = String.raw`(?:\[(?:[^\]"'\\]|\\.|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')*\]|(?!\*/)[^\s\[{])+`;
+const TEXTMATE_SELECTOR_TOKEN = String.raw`(?:${TEXTMATE_ATTRIBUTE_SELECTOR}|(?!\*/)[^\s\[{])+`;
 /** Selector sequence that stops before header metadata and prose dividers. */
 const TEXTMATE_SELECTOR_VALUE = String.raw`${TEXTMATE_SELECTOR_TOKEN}(?:[ \t]+(?![-—](?=[ \t]|\*/|$)|\{@)${TEXTMATE_SELECTOR_TOKEN})*`;
 /** Rules that recognize block-tag names and header subjects inside doc comments. */
@@ -180,7 +182,7 @@ const buildCustomProperty = (): string =>
   `${DOUBLE_DASH.source}${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*`;
 /** Builds the regex source for a state name with an optional function argument. */
 const buildStateValue = (): string =>
-  `${COLON.source}?${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*(?:${PAREN_OPEN.source}${ALPHANUMERIC_EXTENDED.source}*${PAREN_CLOSE.source})?`;
+  `(?:${TEXTMATE_ATTRIBUTE_SELECTOR}|${COLON.source}?${ALPHA.source}${ALPHANUMERIC_EXTENDED.source}*(?:${PAREN_OPEN.source}${ALPHANUMERIC_EXTENDED.source}*${PAREN_CLOSE.source})?)`;
 
 /**
  * Build the cssdoc injection grammar from the canonical `@cssdoc/spec` vocabulary. The argument-bearing

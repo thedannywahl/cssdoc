@@ -254,6 +254,17 @@ const SELECTOR_HEADER_CASES = [
   { source: "/** @part - Description only. */", argument: "", divider: "" },
 ] as const;
 
+const ATTRIBUTE_STATE_CASES = [
+  {
+    source: '/** @cssstate [aria-sort="ascending"] */',
+    state: '[aria-sort="ascending"]',
+  },
+  {
+    source: '/** @cssstate [aria-label="foo - bar"] - Accessible state. */',
+    state: '[aria-label="foo - bar"]',
+  },
+] as const;
+
 function textInScope(
   parts: ReadonlyArray<{ content: string; scopes: readonly string[] }>,
   scope: string,
@@ -329,6 +340,34 @@ test("tokenizes selector-shaped header values without swallowing metadata or pro
         argument: textInScope(parts, "entity.other.attribute-name.part.cssdoc"),
         divider: textInScope(parts, "punctuation.separator.cssdoc"),
       }).toEqual({ source, argument, divider });
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("tokenizes complete attribute-reflected state values", async () => {
+  const highlighter = await createHighlighter({
+    langs: [cssdocGrammar, "css"],
+    themes: ["github-light"],
+  });
+  try {
+    const partsFor = (source: string) =>
+      highlighter
+        .codeToTokensBase(source, {
+          lang: "css",
+          theme: "github-light",
+          includeExplanation: "scopeName",
+        })
+        .flat()
+        .flatMap((token) => token.explanation ?? [])
+        .map((part) => ({
+          content: part.content,
+          scopes: part.scopes.map((scope) => scope.scopeName),
+        }));
+
+    for (const { source, state } of ATTRIBUTE_STATE_CASES) {
+      expect(textInScope(partsFor(source), "support.type.custom-property.cssdoc")).toBe(state);
     }
   } finally {
     highlighter.dispose();

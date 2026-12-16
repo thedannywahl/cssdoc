@@ -30,7 +30,8 @@ simple single-line built-in headers it scopes the argument as `variable.paramete
 as `punctuation.separator.cssdoc`. Selector/name subjects for `@part`, `@wrapper`, `@selector`,
 `@pseudo`, `@csspart`, and `@slot` use the existing part-value scope, including multi-token selectors
 and bracketed attribute selectors with quoted whitespace. Query arguments remain a fallback
-limitation.
+limitation. Attribute-reflected `@cssstate` values use the same custom-property scope as named and
+pseudo states.
 
 ## Tag boundaries and customization
 
