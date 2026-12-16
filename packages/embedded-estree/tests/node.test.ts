@@ -1,3 +1,4 @@
+import type { RecordMetadataResolver } from "@cssdoc/embedded";
 import { expect, test, vi } from "vite-plus/test";
 
 import { createNodeEmbeddedOptionsLoader } from "../src/node.ts";
@@ -15,6 +16,18 @@ test("loads Oxc lazily and reuses its adapter factory", () => {
 
   expect(load).toHaveBeenCalledOnce();
   expect(createOxcEmbeddedOptions).toHaveBeenCalledTimes(2);
+});
+
+test("exposes host metadata callbacks from the selected adapter", () => {
+  const applyTemplateMetadata: RecordMetadataResolver = (_source, _projection, entries) => [
+    ...entries,
+  ];
+  const embedded = createNodeEmbeddedOptionsLoader(() => ({
+    createOxcEmbeddedOptions: () => ({ applyTemplateMetadata }),
+  }));
+
+  expect(embedded("card.ts").applyTemplateMetadata).toBe(applyTemplateMetadata);
+  expect(embedded("card.css").applyTemplateMetadata).toBeUndefined();
 });
 
 test("falls back to Babel only when Oxc's native binding cannot load", () => {

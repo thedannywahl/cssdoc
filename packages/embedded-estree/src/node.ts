@@ -16,7 +16,10 @@ type AdapterFactory = (
   filename: string,
 ) => Pick<EmbeddedOptions, "scanJavaScript" | "resolveInterpolations"> &
   Partial<
-    Pick<EstreeHostOptions, "getProgram" | "analyzeTemplates" | "applyLocalSelectorContexts">
+    Pick<
+      EstreeHostOptions,
+      "getProgram" | "analyzeTemplates" | "applyLocalSelectorContexts" | "applyTemplateMetadata"
+    >
   >;
 
 /** Checks a loaded module for its expected adapter factory. */
