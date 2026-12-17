@@ -6,9 +6,14 @@ import {
   type CssDocReference,
   type StructureNode,
 } from "@cssdoc/core";
-import { matchSelectorSubject, modifiersMatchingSelector } from "@cssdoc/core/selectors";
+import {
+  matchSelectorSubject,
+  modifiersMatchingSelector,
+  partPseudoSurfaces,
+} from "@cssdoc/core/selectors";
 import {
   memberKey,
+  partPseudoMemberKey,
   normalizeSelectorMemberSubject,
   resolveContainerMemberReference,
   resolveMediaMemberReference,
@@ -444,6 +449,11 @@ function effectSource(source: ReferenceSource): ReferenceSource {
           kind: "pseudo-element" as const,
           selector: `::${item.name}`,
         })),
+      ...partPseudoSurfaces(info.entry.parts).flatMap(({ part, pseudo, selector }) => {
+        const key = partPseudoMemberKey(part, pseudo);
+        const span = key === undefined ? undefined : info.memberSpans.get(key);
+        return span ? [{ kind: "pseudo-element" as const, selector, span }] : [];
+      }),
     ]);
     named.set(info, [
       ...info.entry.shadowParts.map((member) => ({ kind: "csspart" as const, member })),

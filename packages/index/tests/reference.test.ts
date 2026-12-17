@@ -20,6 +20,80 @@ import {
   resolveSelectorMemberReference,
 } from "../src/index.ts";
 
+test("resolves part-qualified pseudo references without conflating root and other parts", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Decoration.
+ */ .card {}
+.card::before {}
+.card__body::before {}
+.card__footer::before {}`);
+  const record = index.records[0];
+  const occurrences: SelectorMemberOccurrence[] = [
+    { kind: "pseudo-element", selector: "::before" },
+    { kind: "pseudo-element", selector: ".card__body::before" },
+    { kind: "pseudo-element", selector: ".card__footer::before" },
+  ];
+  const lookup = {
+    workspace: {
+      complete: true,
+      sources: [
+        {
+          index,
+          selectorMembersComplete: true,
+          selectorMemberOccurrences: new Map([[record, occurrences]]),
+        },
+      ],
+    },
+  };
+  const resolve = (text: string) => {
+    const parsed = parseReference(text);
+    if (!parsed.ok) throw new Error("Invalid test reference");
+    return resolveSelectorMemberReference(parsed.reference, lookup);
+  };
+
+  expect(resolve("card#pseudo-element(body::before)")).toMatchObject({
+    status: "resolved",
+    candidate: { occurrence: { selector: ".card__body::before" } },
+  });
+  expect(resolve("card#pseudo-element(.card__footer::before)")).toMatchObject({
+    status: "resolved",
+    candidate: { occurrence: { selector: ".card__footer::before" } },
+  });
+  expect(resolve("card#pseudo-element(::before)")).toMatchObject({
+    status: "resolved",
+    candidate: { occurrence: { selector: "::before" } },
+  });
+  expect(resolve("card#pseudo-element(body::after)")).toEqual({ status: "missing" });
+
+  const footer = record.entry.parts.find((part) => part.name === "card__footer")!;
+  footer.selector = ".card__footer";
+  footer.name = "body";
+
+  expect(resolve("card#pseudo-element(body::before)")).toMatchObject({
+    status: "ambiguous",
+    stage: "member",
+    candidates: [
+      { occurrence: { selector: ".card__body::before" } },
+      { occurrence: { selector: ".card__footer::before" } },
+    ],
+  });
+
+  footer.pseudoElements = [];
+
+  expect(resolve("card#pseudo-element(body::before)")).toMatchObject({
+    status: "ambiguous",
+    stage: "member",
+  });
+
+  record.entry.parts = [];
+
+  expect(resolve("card#pseudo-element(.card__footer::before)")).toMatchObject({
+    status: "resolved",
+    candidate: { occurrence: { selector: ".card__footer::before" } },
+  });
+});
+
 test("renders structured references using safe consumer-side destinations", () => {
   const index = createIndex("/** @component card */ .card {}");
   const scope = { sources: [{ index }], complete: true, baseHref: "https://docs.example/ui" };

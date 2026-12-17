@@ -708,6 +708,25 @@ test("reference-not-found doesn't fire when the @affects target is documented", 
   expect(diagnostics.map((d) => d.rule)).not.toContain("reference-not-found");
 });
 
+test("@affects resolves part-owned pseudo targets by owner and CSS selector", () => {
+  const index = createIndex(`/** @component table
+ * @affects modifier(.table--wide) -> cell#pseudo-element(body::before) - Effect.
+ * @affects modifier(.table--wide) -> cell#pseudo-element(.cell__body::after) - Missing.
+ */
+.table {}
+.table--wide {}
+/** @component cell
+ * @part .cell__body {@as body} - Body.
+ */
+.cell {}
+.cell__body::before {}`);
+  const diagnostics = lintModel(index).filter((diagnostic) => diagnostic.tag === "affects");
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({ rule: "reference-not-found" });
+  expect(diagnostics[0].span?.start.line).toBe(3);
+});
+
 test("@affects validates each authored target and retains its source line", () => {
   const css = `/** @component table
  * @affects modifier(.table--stacked) -> cell#pseudo-element(::before), cell#pseudo-element(::after), missing, provider(remote)::component:missing - Effects.
