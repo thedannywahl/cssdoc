@@ -282,7 +282,8 @@ remark when a deprecation or alias needs a separate note:
 CSS-backed modifier in the current record, and that modifier must have the corresponding relationship
 metadata. For a part modifier, use an owner-qualified subject such as `{@for body.-compact}` when
 the modifier selector alone is ambiguous. An untargeted `@remarks deprecation` or `@remarks alias`
-remains record-level.
+remains record-level. Deprecated part modifiers need a replacement, a note, or deprecation guidance
+targeted to that modifier, just like root modifiers.
 
 ## Multi-line tag descriptions
 

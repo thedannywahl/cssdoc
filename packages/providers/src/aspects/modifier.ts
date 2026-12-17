@@ -1,7 +1,11 @@
 import { splitModifierArg } from "@cssdoc/core";
 import { parsePartModifierArg } from "@cssdoc/core/lite";
 import { sanitizeMarkdownLinks } from "@cssdoc/core/prose";
-import { explicitModifierTarget, resolvePartModifierSubject } from "@cssdoc/core/selectors";
+import {
+  classSelector,
+  explicitModifierTarget,
+  resolvePartModifierSubject,
+} from "@cssdoc/core/selectors";
 import {
   memberKey,
   partModifierMemberKey,
@@ -135,6 +139,7 @@ function modifierDeprecationDiagnostics(
   modifier: RecordInfo["entry"]["modifiers"][number],
   selector: string,
   index: CssDocIndex,
+  span: SourceSpan | undefined,
 ): Diagnostic[] {
   const targetedGuidance = info.authoredDocTags?.some((tag) => {
     if (
@@ -167,7 +172,7 @@ function modifierDeprecationDiagnostics(
       rule: "deprecated-requires-canonical",
       message: `Deprecated modifier "${selector}" of "${info.entry.name}" needs a ${BRACE_OPEN_CHAR}${AT_CHAR}replacement …${BRACE_CLOSE_CHAR} target or a note.`,
       record: info.entry.name,
-      span: modifierSpan(info, modifier.name),
+      span,
     }),
   ];
 }
@@ -219,9 +224,28 @@ function modifierMemberDiagnostics(
   const selector = modifier.selector ?? index.matcher.selectorFor(modifier.name);
   return [
     ...undocumentedModifierDiagnostic(info, modifier, selector, index),
-    ...modifierDeprecationDiagnostics(info, modifier, selector, index),
+    ...modifierDeprecationDiagnostics(
+      info,
+      modifier,
+      selector,
+      index,
+      modifierSpan(info, modifier.name),
+    ),
     ...globalModifierConflicts(info, modifier, selector, index),
   ];
+}
+
+/** Reports deprecations for source-backed modifiers owned by parts. */
+function partModifierDeprecationDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
+  return info.entry.parts.flatMap((part) =>
+    (part.modifiers ?? []).flatMap((item) => {
+      const key = partModifierMemberKey(part, item);
+      const span = key ? info.memberSpans.get(key) : undefined;
+      if (!span) return [];
+      const selector = `${part.selector ?? classSelector(part.name)}${item.selector ?? index.matcher.selectorFor(item.name)}`;
+      return modifierDeprecationDiagnostics(info, item, selector, index, span);
+    }),
+  );
 }
 
 /** Reports authored modifier names not represented by owned selectors. */
@@ -399,6 +423,7 @@ export const modifier = {
         out.push(...modifierMemberDiagnostics(info, item, index));
       }
       out.push(
+        ...partModifierDeprecationDiagnostics(info, index),
         ...undocumentedPartModifierDiagnostics(info, index),
         ...authoredModifierDiagnostics(info, index),
       );
