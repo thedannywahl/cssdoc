@@ -92,6 +92,59 @@ test("indexes matching states separately for each owning part", () => {
   expect(index.location("card", memberKey("state", "disabled"))?.span.start.line).toBe(5);
 });
 
+test("indexes each kind of state on its own root or part selector", () => {
+  const lines = [
+    "/** @component card",
+    " * @part .card__body {@as body}",
+    " * @part .card__footer {@as footer}",
+    " */",
+    ".card {}",
+    ".card:disabled {}",
+    ".card__body:disabled {}",
+    ".card__footer:disabled {}",
+    ".card.is-open {}",
+    ".card__body.is-open {}",
+    ".card__footer.is-open {}",
+    '.card[aria-expanded="true"] {}',
+    '.card__body[aria-expanded="true"] {}',
+    '.card__footer[aria-expanded="true"] {}',
+    ".card:state(active) {}",
+    ".card__body:state(active) {}",
+    ".card__footer:state(active) {}",
+  ];
+  const index = createIndex(lines.join("\n"), {
+    modifierConvention: {
+      structure: "chained",
+      separator: "",
+      statePrefixes: ["is-"],
+      statePseudoClasses: ["disabled"],
+    },
+  });
+  const entry = index.entries[0];
+  const body = entry.parts.find((part) => part.name === "body")!;
+  const footer = entry.parts.find((part) => part.name === "footer")!;
+
+  for (const [name, suffix] of [
+    ["disabled", ":disabled"],
+    ["is-open", ".is-open"],
+    ["aria-expanded=true", '[aria-expanded="true"]'],
+    ["active", ":state(active)"],
+  ]) {
+    const bodyState = body.states!.find((state) => state.name === name)!;
+    const footerState = footer.states!.find((state) => state.name === name)!;
+
+    expect(index.location("card", memberKey("state", name))?.span.start.line).toBe(
+      lines.indexOf(`.card${suffix} {}`) + 1,
+    );
+    expect(index.location("card", partStateMemberKey(body, bodyState))?.span.start.line).toBe(
+      lines.indexOf(`.card__body${suffix} {}`) + 1,
+    );
+    expect(index.location("card", partStateMemberKey(footer, footerState))?.span.start.line).toBe(
+      lines.indexOf(`.card__footer${suffix} {}`) + 1,
+    );
+  }
+});
+
 test("indexes part pseudo locations by owner and CSS identity rather than alias", () => {
   const index = createIndex(`/** @component card
  * @part .card__body {@as body} - Body.
