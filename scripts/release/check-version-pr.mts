@@ -23,7 +23,7 @@ import { validateCandidate } from "./version-candidate.mts";
 /** Artifact metadata is untrusted until its patch and tree are validated. */
 const Metadata = type({
   source: "string",
-  mode: "'rc' | 'stable'",
+  mode: "'beta' | 'rc' | 'stable'",
   tree: "string",
   patchSha256: "string",
 });
