@@ -354,6 +354,48 @@ test("tokenizes selector-shaped header values without swallowing metadata or pro
   }
 });
 
+test("keeps repeated subject text in prose outside exact header scopes", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    for (const { source, scope, subject } of [
+      {
+        source: "/** @pseudo body::before - body::before 😀 */",
+        scope: "entity.other.attribute-name.part.cssdoc",
+        subject: "body::before",
+      },
+      {
+        source: "/** @member item, button - item, button 😀 */",
+        scope: "entity.name.type.cssdoc",
+        subject: "item, button",
+      },
+      {
+        source: "/** @remarks a11y - a11y 😀 */",
+        scope: "variable.parameter.cssdoc",
+        subject: "a11y",
+      },
+    ]) {
+      const parts = partsFor(highlighter, source);
+      let offset = 0;
+      const spans: Array<{ from: number; to: number }> = [];
+      for (const part of parts) {
+        const from = offset;
+        offset += part.content.length;
+        if (!part.scopes.includes(scope)) continue;
+        const previous = spans.at(-1);
+        if (previous?.to === from) previous.to = offset;
+        else spans.push({ from, to: offset });
+      }
+
+      expect(offset).toBe(source.length);
+      expect(spans).toEqual([
+        { from: source.indexOf(subject), to: source.indexOf(subject) + subject.length },
+      ]);
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
 test("keeps following tags active after an incomplete selector attribute", async () => {
   const highlighter = await createTestHighlighter();
   try {
