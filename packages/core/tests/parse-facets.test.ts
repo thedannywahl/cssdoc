@@ -54,6 +54,16 @@ test("root states and pseudo-elements exclude descendant subjects and relational
   expect(entry.pseudoElements.map(({ name }) => name)).toEqual(["after"]);
 });
 
+test("a missing part pseudo annotation does not document a root pseudo or invent a part", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @pseudo missing::before - Missing part.
+ */
+.card::before {}`);
+
+  expect(entry.parts).toEqual([]);
+  expect(entry.pseudoElements).toEqual([{ name: "before", description: undefined }]);
+});
+
 test("global prefixed utilities own standalone modifier classes, not descendant or unrelated classes", () => {
   const configuration = new CssDocConfiguration();
   configuration.setModifierConvention("rscss");
