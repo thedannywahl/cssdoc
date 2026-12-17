@@ -135,7 +135,8 @@ modifier conventions — see [modifier and state conventions](/reference/project
 For a CSS-backed BEM part modifier, use its full selector, such as
 `@modifier .card__body--compact — Compact body.` cssdoc attaches the description to the part's
 modifier. You can also use `{@as name}`, `{@interaction}`, and `{@deprecated}`; the tag doesn't
-create a modifier without a matching selector in CSS.
+create a modifier without a matching selector in CSS. `{@alias ...}` and `{@replacement ...}`
+can refer to uniquely identified CSS-backed part modifiers.
 
 | Tag                                                    | Documents                                                                 | Derived from           |
 | ------------------------------------------------------ | ------------------------------------------------------------------------- | ---------------------- |

@@ -493,6 +493,35 @@ test("preserves the CSS selector when naming a part modifier", () => {
   ]);
 });
 
+test("resolves authored relationships between CSS-backed part modifiers", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier .card__body--old {@as old-body} {@deprecated} {@replacement .card__body--new} - Old.
+ * @modifier .card__body--alias {@alias .card__body--new} - Alias.
+ * @modifier .card__body--broken {@alias .card__body--absent} - Broken.
+ */
+.card {}
+.card__body {}
+.card__body--old {}
+.card__body--new {}
+.card__body--alias {}
+.card__body--broken {}`);
+
+  const modifiers = entry.parts[0].modifiers ?? [];
+
+  expect(modifiers.find(({ name }) => name === "old-body")?.deprecated).toMatchObject({
+    canonical: "card__body--new",
+    target: ".card__body--new",
+    canonicalSource: "authored",
+  });
+  expect(modifiers.find(({ name }) => name === "card__body--alias")?.alias).toMatchObject({
+    canonical: "card__body--new",
+    target: ".card__body--new",
+    canonicalSource: "authored",
+  });
+  expect(modifiers.find(({ name }) => name === "card__body--broken")?.alias).toBeUndefined();
+  expect(entry.modifiers).toEqual([]);
+});
+
 test("does not apply attribute documentation to a different same-named class", () => {
   const [entry] = parseCssDocs(
     `/** @component menu - Menu.
