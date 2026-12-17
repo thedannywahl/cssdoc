@@ -130,19 +130,25 @@ test.each([
   expect(values).not.toContain("script");
 });
 
-test("semantic tokens map qualified part modifiers in embedded CSS to host offsets", () => {
-  const text = 'const icon = "😀"; const styles = css`/** @modifier body.-compact - Compact. */`;';
-  const service = new CssDocLanguageService(createIndex(""));
-  const subject = "body.-compact";
+test.each([
+  ["modifier", "body.-compact", 2],
+  ["pseudo", "body::before", 0],
+  ["cssstate", "body:disabled", 0],
+])(
+  "semantic tokens map qualified part %s subjects to embedded host offsets",
+  (tag, subject, modifiers) => {
+    const text = `const icon = "😀"; const styles = css\`/** @${tag} ${subject} - Description. */\`;`;
+    const service = new CssDocLanguageService(createIndex(""));
 
-  expect(service.semanticTokens(text, "/example.ts")).toContainEqual({
-    line: 0,
-    startCharacter: text.indexOf(subject),
-    length: subject.length,
-    tokenType: 1,
-    tokenModifiers: 2,
-  });
-});
+    expect(service.semanticTokens(text, "/example.ts")).toContainEqual({
+      line: 0,
+      startCharacter: text.indexOf(subject),
+      length: subject.length,
+      tokenType: 1,
+      tokenModifiers: modifiers,
+    });
+  },
+);
 
 test("semantic tokens separate directive rules and scoped tags across lines", () => {
   const text = "/* cssdoc-disable undocumented-surface(@modifier,\n part) - generated */";

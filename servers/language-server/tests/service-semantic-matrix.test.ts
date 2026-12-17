@@ -98,6 +98,18 @@ const HEADER_CASES: readonly HeaderCase[] = [
   },
   { tag: "cssstate", header: "@cssstate body:state(active)", argument: "body:state(active)" },
   { tag: "pseudo", header: "@pseudo ::before", argument: "::before" },
+  {
+    tag: "pseudo",
+    header: "@pseudo body::before {@as decoration} - Icon.",
+    argument: "body::before",
+    metadata: { tag: "as", value: "decoration" },
+    divider: "-",
+  },
+  {
+    tag: "pseudo",
+    header: '@pseudo [data-slot="body"]::after',
+    argument: '[data-slot="body"]::after',
+  },
   { tag: "wrapper", header: "@wrapper .button-wrapper", argument: ".button-wrapper" },
   { tag: "slot", header: "@slot actions", argument: "actions" },
   { tag: "token", header: "@token --color, --space", argument: "--color, --space" },
