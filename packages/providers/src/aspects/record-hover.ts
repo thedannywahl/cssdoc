@@ -9,6 +9,7 @@ import { sanitizeMarkdownLinks, unescapeInlineOpeners } from "@cssdoc/core/prose
 import { partPseudoSurfaces, partStateSurfaces } from "@cssdoc/core/selectors";
 import {
   formatModifierRelationship,
+  formatPartModifierLabel,
   formatPartSurfaceRows,
   linkedProseBody,
   mapProseReferences,
@@ -264,7 +265,11 @@ function hoverFacet(label: string, count: number): string | undefined {
 /** Collects counts for the record's non-empty hover facets. */
 function recordHoverFacets(entry: RecordHoverEntry): string[] {
   return [
-    hoverFacet("modifiers", entry.modifiers.length),
+    hoverFacet(
+      "modifiers",
+      entry.modifiers.length +
+        entry.parts.reduce((count, part) => count + (part.modifiers?.length ?? 0), 0),
+    ),
     hoverFacet("parts", entry.parts.length),
     hoverFacet("shadow parts", entry.shadowParts.length),
     hoverFacet(
@@ -445,8 +450,9 @@ function modifierHoverRow(
   modifier: RecordHoverEntry["modifiers"][number],
   entry: RecordHoverEntry,
   context: RecordHoverContext,
+  label?: string,
 ): string {
-  const selector = context.styled(context.selectorFor(modifier.name), "field");
+  const selector = label ?? context.styled(context.selectorFor(modifier.name), "field");
   if (!modifier.deprecated) {
     return `- ${selector}${hoverDescriptionDash(entry, modifier.description, context)}`;
   }
@@ -495,13 +501,19 @@ function hoverDescriptionDash(
 
 /** Adds modifier, part, state, and property lists to the hover. */
 function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverContext): void {
-  setHoverList(
-    context,
-    "modifiers",
-    "symbol-property",
-    "Modifiers",
-    entry.modifiers.map((item) => modifierHoverRow(item, entry, context)),
-  );
+  setHoverList(context, "modifiers", "symbol-property", "Modifiers", [
+    ...entry.modifiers.map((item) => modifierHoverRow(item, entry, context)),
+    ...entry.parts.flatMap((part) =>
+      (part.modifiers ?? []).map((modifier) =>
+        modifierHoverRow(
+          modifier,
+          entry,
+          context,
+          formatPartModifierLabel(part, modifier, (text) => context.styled(text, "field")),
+        ),
+      ),
+    ),
+  ]);
   setHoverList(
     context,
     "parts",

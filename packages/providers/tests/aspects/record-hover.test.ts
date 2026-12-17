@@ -49,6 +49,31 @@ test("record hover counts and displays part states with their owner", () => {
   expect(full).toContain("Body disabled.");
 });
 
+test("record hover counts part modifiers and shows their CSS selectors and owners", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier .card__body--compact {@as condensed} - Compact body.
+ */ .card {}
+.card--wide {}
+.card__body {}
+.card__body--compact {}`);
+  const compact = hoverForClass("card", "card", index, "compact")?.contents;
+  const full = hoverForClass(
+    "card",
+    "card",
+    index,
+    "full",
+    undefined,
+    undefined,
+    undefined,
+    "markdown",
+  )?.contents;
+
+  expect(compact).toContain("2 modifiers");
+  expect(full).toContain("`condensed` (`.card__body--compact`) (part: `body`)");
+  expect(full).toContain("Compact body.");
+});
+
 test("record hovers render missing prose references as labels", () => {
   const index = createIndex("/** @component button - See {@link elsewhere}. */ .button {}");
 
