@@ -10,6 +10,7 @@ import {
   docCommentPreludeRange,
   isCssDocComment,
   parseDocComment,
+  partModifierOccurrences,
   partPseudoOccurrences,
   partStateOccurrences,
   recordNameOf,
@@ -44,7 +45,13 @@ import {
 } from "postcss";
 
 import { authoredDocTags, scanAuthoredTagLines, sourcePositionAt } from "./authored.ts";
-import { memberKey, partPseudoMemberKey, partStateMemberKey, stripDot } from "./member-key.ts";
+import {
+  memberKey,
+  partModifierMemberKey,
+  partPseudoMemberKey,
+  partStateMemberKey,
+  stripDot,
+} from "./member-key.ts";
 import type {
   RecordInfo,
   SourceSpan,
@@ -606,6 +613,10 @@ function scanPartSurfaceSpans(nodes: ChildNode[], build: Build, matcher: Modifie
   const { parts, className } = build.entry;
   const args = [nodes, parts, matcher, build.interpolations, className === undefined] as const;
   const surfaces = [
+    ...partModifierOccurrences(...args).map(({ part, modifier, rule }) => ({
+      key: partModifierMemberKey(part, modifier),
+      rule,
+    })),
     ...partPseudoOccurrences(...args).map(({ part, name, rule }) => ({
       key: partPseudoMemberKey(part, { name }),
       rule,

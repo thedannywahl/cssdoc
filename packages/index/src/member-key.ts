@@ -1,5 +1,10 @@
 import type { CssPart } from "@cssdoc/core";
-import { partPseudoKey, partStateKey, type SelectorKey } from "@cssdoc/core/selectors";
+import {
+  partModifierKey,
+  partPseudoKey,
+  partStateKey,
+  type SelectorKey,
+} from "@cssdoc/core/selectors";
 import { DOT_CHAR } from "@cssdoc/regex";
 
 import type { MemberKind } from "./model-types.ts";
@@ -35,6 +40,20 @@ export function partStateMemberKey(
   state: NonNullable<CssPart["states"]>[number],
 ): string | undefined {
   return surfaceKey("part-state", partStateKey(part, state));
+}
+
+/**
+ * Builds an owner-aware span key from a part and modifier CSS identities.
+ *
+ * @param part - Owning part.
+ * @param modifier - Part-owned modifier.
+ * @returns The key, or undefined when either selector identity is invalid.
+ */
+export function partModifierMemberKey(
+  part: CssPart,
+  modifier: NonNullable<CssPart["modifiers"]>[number],
+): string | undefined {
+  return surfaceKey("part-modifier", partModifierKey(part, modifier));
 }
 
 /** Formats an owner-aware member key only for a valid identity. */

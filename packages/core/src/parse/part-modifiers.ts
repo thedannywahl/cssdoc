@@ -1,5 +1,5 @@
 import { generate, ident, type CssNode } from "css-tree";
-import type { ChildNode } from "postcss";
+import type { ChildNode, Rule } from "postcss";
 
 import type { ParsedDoc } from "../grammar.ts";
 import type { CssModifier, CssPart, ParseOptions } from "../model.ts";
@@ -96,6 +96,53 @@ function hasModifier(part: CssPart, key: string, matcher: ModifierMatcher): bool
       return current.status === "valid" && current.key === key;
     }),
   );
+}
+
+/** Finds source rules matching CSS-backed modifier identities on uniquely owned parts. */
+export function partModifierOccurrences(
+  nodes: readonly ChildNode[],
+  parts: readonly CssPart[],
+  matcher: ModifierMatcher,
+  interpolations?: ParseOptions["interpolations"],
+  generatedRoot = false,
+): Array<{ part: CssPart; modifier: CssModifier; rule: Rule }> {
+  const occurrences: Array<{ part: CssPart; modifier: CssModifier; rule: Rule }> = [];
+  for (const { branch, rule } of partSurfaceBranches(nodes, interpolations, generatedRoot)) {
+    const candidates = selectorCompounds(branch).flatMap((compound) =>
+      partSurfaceCandidates(compound),
+    );
+    for (const { node, other } of candidates) {
+      const found = matchingPartModifier(node, other, parts, matcher);
+      if (found) occurrences.push({ ...found, rule });
+    }
+  }
+  return occurrences;
+}
+
+/** Resolves one selector node against the model without choosing among owners. */
+function matchingPartModifier(
+  node: CssNode,
+  other: CssNode[],
+  parts: readonly CssPart[],
+  matcher: ModifierMatcher,
+): { part: CssPart; modifier: CssModifier } | undefined {
+  const key = selectorKey(generate(node), "modifier");
+  if (key.status !== "valid") return undefined;
+  const owners =
+    matcher.convention.structure === "suffix"
+      ? parts
+      : parts.filter((part) => partOwnsCompound(part, other, matcher));
+  if (matcher.convention.structure !== "suffix" && owners.length !== 1) return undefined;
+  const candidates = owners.flatMap((part) =>
+    (part.modifiers ?? []).flatMap((modifier) => {
+      const selector = selectorKey(
+        modifier.selector ?? matcher.selectorFor(modifier.name),
+        "modifier",
+      );
+      return selector.status === "valid" && selector.key === key.key ? [{ part, modifier }] : [];
+    }),
+  );
+  return candidates.length === 1 ? candidates[0] : undefined;
 }
 
 /** Collects chained and attribute modifiers on unambiguously identified parts. */

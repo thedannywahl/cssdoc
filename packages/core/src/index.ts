@@ -82,6 +82,7 @@ export { selectorModifiers } from "./selector-modifiers.ts";
 export { rootCompound } from "./parse/scope.ts";
 export { partPseudoOccurrences } from "./parse/part-pseudos.ts";
 export { partStateOccurrences } from "./parse/part-states.ts";
+export { partModifierOccurrences } from "./parse/part-modifiers.ts";
 export {
   containsStyleRule,
   isCssDocComment,
