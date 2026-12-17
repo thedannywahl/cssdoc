@@ -19,7 +19,7 @@ export type SelectorKey =
   | { status: "unsupported" };
 
 /** Decodes a single CSS identifier, permitting surrounding whitespace and comments. */
-function selectorIdentifier(input: string): string[] | undefined {
+export function selectorIdentifier(input: string): string[] | undefined {
   const values: string[] = [];
   let invalid = false;
   tokenize(input, (kind, start, end) => {

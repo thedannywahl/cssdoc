@@ -1,4 +1,4 @@
-import { CSSDOC_ATTRIBUTE_STATE_SELECTOR, CSSDOC_CUSTOM_STATE_SELECTOR } from "@cssdoc/regex";
+import { CSSDOC_ATTRIBUTE_STATE_SELECTOR } from "@cssdoc/regex";
 import { generate, ident, type CssNode } from "css-tree";
 import type { ChildNode, Rule } from "postcss";
 
@@ -7,6 +7,7 @@ import type { ParsedDoc } from "../grammar.ts";
 import type { CssPart, CssState, ParseOptions } from "../model.ts";
 import type { ModifierMatcher } from "../modifier.ts";
 import { resolvePartStateSubject } from "../part-state-identity.ts";
+import { selectorIdentifier } from "../selector-identity.ts";
 import { selectorKey } from "../selector-normalization.ts";
 import { stateSelector } from "../state.ts";
 import { requiredCapture, unquote, type Collected } from "./collectors.ts";
@@ -41,13 +42,24 @@ function pseudoState(
   selector: string,
   matcher: ModifierMatcher,
 ): CssState | undefined {
-  const custom = CSSDOC_CUSTOM_STATE_SELECTOR.exec(selector);
-  if (custom?.[0] === selector) {
-    return { name: requiredCapture(custom.groups?.name), kind: "custom" };
+  if (ident.decode(node.name).toLowerCase() === "state") {
+    return customState(node, selector);
   }
   if (node.children || matcher.pseudoStatesIn(selector).length === 0) return undefined;
   const name = ident.decode(node.name).toLowerCase();
   return { name, kind: "pseudo-class", ...(selector === `:${name}` ? {} : { selector }) };
+}
+
+/** Reads the identifier argument of a custom state pseudo-class. */
+function customState(
+  node: Extract<CssNode, { type: "PseudoClassSelector" }>,
+  selector: string,
+): CssState | undefined {
+  const raw = node.children?.first;
+  if (node.children?.size !== 1 || raw?.type !== "Raw") return undefined;
+  const name = selectorIdentifier(raw.value)?.[0];
+  if (!name) return undefined;
+  return { name, kind: "custom", ...(selector === `:state(${name})` ? {} : { selector }) };
 }
 
 /** Finds states on compounds owned by exactly one part. */

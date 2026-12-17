@@ -86,6 +86,25 @@ test("collects part states through nested selectors and scope without inventing 
   ]);
 });
 
+test("discovers escaped custom states by CSS identifier identity", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:state(active) - Active.
+ */
+.card {}
+.card__body:state(\\61 ctive) {}
+.card__body:state(active extra) {}`);
+
+  expect(entry.parts[0].states).toEqual([
+    {
+      name: "active",
+      kind: "custom",
+      selector: String.raw`:state(\61 ctive)`,
+      description: "Active.",
+    },
+  ]);
+});
+
 test("inherits part-state prose by CSS identity and redacts private descriptions", () => {
   const [base, child] = parseCssDocs(`/** @component base
  * @cssstate body:disabled {@private} - Internal state.
