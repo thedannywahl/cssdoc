@@ -270,6 +270,23 @@ test.each(CSSDOC_TAGS.filter(({ kind }) => kind !== "inline"))(
   },
 );
 
+test("recovers the next tag after incomplete built-in header metadata", () => {
+  for (const { name } of CSSDOC_TAGS.filter(
+    (tag) => tag.kind !== "inline" && tag.name !== "structure",
+  )) {
+    const text = ["/**", ` * @${name} {@`, " * @component sample", " */"].join("\n");
+    const next = text.indexOf("@component sample");
+
+    expect({
+      name,
+      recovered: tokenizeComment(text).some(
+        ({ type, from, to }) =>
+          type === "tag" && from === next && text.slice(from, to) === "@component",
+      ),
+    }).toEqual({ name, recovered: true });
+  }
+});
+
 test.each(HEADER_CASES)(
   "classifies the complete built-in @$tag header",
   ({ tag, header, argument, metadata, divider }) => {

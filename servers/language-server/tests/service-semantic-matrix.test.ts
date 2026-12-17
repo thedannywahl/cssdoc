@@ -256,6 +256,25 @@ test.each(CSSDOC_TAGS.filter(({ kind }) => kind !== "inline"))(
   },
 );
 
+test("recovers the next semantic tag after incomplete built-in header metadata", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  for (const { name } of CSSDOC_TAGS.filter(
+    (tag) => tag.kind !== "inline" && tag.name !== "structure",
+  )) {
+    const text = ["/**", ` * @${name} {@`, " * @component sample", " */"].join("\n");
+
+    expect({
+      name,
+      recovered: service
+        .semanticTokens(text)
+        .some(
+          ({ line, startCharacter, length, tokenType }) =>
+            line === 2 && startCharacter === 3 && length === 10 && tokenType === 4,
+        ),
+    }).toEqual({ name, recovered: true });
+  }
+});
+
 test.each(HEADER_CASES)(
   "maps the complete @$tag header to exact semantic-token spans",
   ({ tag, header, argument, metadata, divider }) => {

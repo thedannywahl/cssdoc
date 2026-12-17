@@ -275,12 +275,15 @@ function partsFor(highlighter: Awaited<ReturnType<typeof createTestHighlighter>>
       theme: "github-light",
       includeExplanation: "scopeName",
     })
-    .flat()
-    .flatMap((token) => token.explanation ?? [])
-    .map((part) => ({
-      content: part.content,
-      scopes: part.scopes.map((scope) => scope.scopeName),
-    }));
+    .flatMap((line, index) => [
+      ...(index === 0 ? [] : [{ content: "\n", scopes: [] }]),
+      ...line
+        .flatMap((token) => token.explanation ?? [])
+        .map((part) => ({
+          content: part.content,
+          scopes: part.scopes.map((scope) => scope.scopeName),
+        })),
+    ]);
 }
 
 function textInScope(
@@ -494,6 +497,27 @@ test("keeps following tags active after incomplete header metadata", async () =>
     const parts = partsFor(highlighter, source);
 
     expect(textInScope(parts, "storage.type.class.cssdoc")).toContain("@component");
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("recovers the next tag after incomplete built-in header metadata", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    for (const { name } of CSSDOC_TAGS.filter(
+      (tag) => tag.kind !== "inline" && tag.name !== "structure",
+    )) {
+      const source = ["/**", ` * @${name} {@`, " * @component sample", " */"].join("\n");
+      const next = source.indexOf("@component sample");
+
+      expect({
+        name,
+        recovered: rangesInScope(partsFor(highlighter, source), "storage.type.class.cssdoc").some(
+          ({ from, to }) => from === next && to === next + "@component".length,
+        ),
+      }).toEqual({ name, recovered: true });
+    }
   } finally {
     highlighter.dispose();
   }

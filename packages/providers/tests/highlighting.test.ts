@@ -1,4 +1,5 @@
 import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core/lite";
+import { CSSDOC_TAGS } from "@cssdoc/spec";
 import { expect, test } from "vite-plus/test";
 
 import { highlightDocComment, highlightDocComments } from "../src/highlighting.ts";
@@ -185,6 +186,23 @@ test("does not invent a header argument for an incomplete @ref", () => {
   const spans = highlightDocComment("/** @ref */");
 
   expect(spans.filter((span) => span.role === "argument")).toEqual([]);
+});
+
+test("recovers the next tag after incomplete header metadata for built-in tags", () => {
+  for (const { name } of CSSDOC_TAGS.filter(
+    (tag) => tag.kind !== "inline" && tag.name !== "structure",
+  )) {
+    const source = ["/**", ` * @${name} {@`, " * @component sample", " */"].join("\n");
+    const next = source.indexOf("@component sample");
+
+    expect({
+      name,
+      recovered: highlightDocComment(source).some(
+        ({ role, start, end }) =>
+          role === "blockTag" && start === next && source.slice(start, end) === "@component",
+      ),
+    }).toEqual({ name, recovered: true });
+  }
 });
 
 test("highlights explicitly typed header values but not body-placed values", () => {
