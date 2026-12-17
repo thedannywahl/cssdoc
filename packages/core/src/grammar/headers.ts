@@ -10,6 +10,8 @@ import {
   LINE_ENDING as FIRST_LINE_END,
   type NamedRegExp,
 } from "@cssdoc/regex";
+import parse from "css-tree/selector-parser";
+import { ident } from "css-tree/utils";
 
 import type { CssDocConfiguration } from "../configuration.ts";
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
@@ -17,7 +19,7 @@ import { isCssIdentifier } from "../identifier.ts";
 import { type scanInlineMetadata, scanSelectorHeaderMetadata, type InlineTag } from "../inline.ts";
 import type { StructureNode } from "../model.ts";
 import { analyzeDocCommentHeader, finalSelectorCompound } from "../structure-boundaries.ts";
-import type { DocModifier } from "./model.ts";
+import type { DocModifier, ParsedDoc } from "./model.ts";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Captures an attribute selector name before its value operator. */
@@ -219,6 +221,39 @@ export function parsePartArg(
     description,
     ...(named.name === undefined ? {} : { explicitName: named.name }),
   };
+}
+
+/** Reads a part-qualified pseudo-element without interpreting nested selector arguments. */
+export function parsePartPseudoArg(
+  rest: string,
+  configuration?: CssDocConfiguration,
+): NonNullable<ParsedDoc["partPseudoElements"]>[number] | undefined {
+  const { selector, explicitName, description } = parsePartArg(rest, configuration);
+  try {
+    const ast = parse(selector, {
+      context: "selector",
+      positions: true,
+      onParseError(error) {
+        throw error;
+      },
+    });
+    if (ast.type !== "Selector") return undefined;
+    const pseudo = ast.children.last;
+    if (pseudo?.type !== "PseudoElementSelector" || pseudo.children) return undefined;
+    if (!pseudo.loc) throw new Error("Pseudo-element selector source positions are missing.");
+    const owner = selector.slice(0, pseudo.loc.start.offset).trimEnd();
+    if (!owner) return undefined;
+    return {
+      owner,
+      pseudo: ident.decode(pseudo.name),
+      selector,
+      ...(explicitName ? { name: explicitName } : {}),
+      ...(description ? { description } : {}),
+    };
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
 }
 
 /** Split a modifier tag argument into its selector, documented name, and optional description. */

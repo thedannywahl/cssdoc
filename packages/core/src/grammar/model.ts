@@ -149,6 +149,19 @@ export interface ParsedDoc {
   cssParts: Map<string, string>;
   /** `@pseudo` descriptions (native pseudo-elements), keyed by the bare name (e.g. `before`). */
   pseudoElements: Map<string, string>;
+  /** Part-qualified pseudo-element annotations in source order. */
+  partPseudoElements?: Array<{
+    /** Authored part selector or documentation name. */
+    owner: string;
+    /** Native pseudo-element name without its leading colons. */
+    pseudo: string;
+    /** Original qualified selector, before documentation metadata. */
+    selector: string;
+    /** Explicit documentation name, if supplied. */
+    name?: string;
+    /** Authored description, if supplied. */
+    description?: string;
+  }>;
   /** `@wrapper` descriptions, keyed by the derived selector name (e.g. `badge-wrapper`, `data-slot`). */
   wrappers: Map<string, string>;
   /**

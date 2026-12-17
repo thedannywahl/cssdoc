@@ -60,6 +60,7 @@ import {
   SELECTOR,
   modifierHeader,
   parsePartArg,
+  parsePartPseudoArg,
   removeHeaderMetadata,
   splitModifierArg,
   splitQuery,
@@ -646,8 +647,13 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     // A shadow-DOM `::part()` name — a bare identifier (tolerate a stray leading dot).
     applyNamedDescription(doc.cssParts, rest, LEADING_DOT);
   },
-  pseudo: (doc, rest) => {
+  pseudo: (doc, rest, _parse, _canonical, configuration) => {
     // A native pseudo-element, named as `::before` or `before` (tolerate the leading `::`).
+    const partPseudo = parsePartPseudoArg(rest, configuration);
+    if (partPseudo) {
+      (doc.partPseudoElements ??= []).push(partPseudo);
+      return;
+    }
     applyNamedDescription(doc.pseudoElements, rest, LEADING_PSEUDO);
   },
   wrapper: (doc, rest, _parse, _canonical, configuration) => {

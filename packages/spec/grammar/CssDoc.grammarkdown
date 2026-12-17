@@ -507,9 +507,17 @@ PseudoElementSubject :
     Identifier
     `::` Identifier
 
+PartPseudoElementSubject :
+    PartSelector `::` Identifier
+    Identifier `::` Identifier
+
 PseudoTag :
     `@pseudo` WhiteSpace PseudoElementSubject
     `@pseudo` WhiteSpace PseudoElementSubject WhiteSpace Separator WhiteSpace Description
+    `@pseudo` WhiteSpace PartPseudoElementSubject
+    `@pseudo` WhiteSpace PartPseudoElementSubject WhiteSpace AsMetadata
+    `@pseudo` WhiteSpace PartPseudoElementSubject WhiteSpace Separator WhiteSpace Description
+    `@pseudo` WhiteSpace PartPseudoElementSubject WhiteSpace AsMetadata WhiteSpace Separator WhiteSpace Description
 
 CssPropertyKeyword :
     `@property`
