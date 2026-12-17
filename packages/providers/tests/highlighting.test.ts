@@ -93,6 +93,12 @@ const HEADER_ARGUMENT_CASES: ReadonlyArray<{
     args: [".button--busy"],
     divider: "—",
   },
+  { header: "@modifier body.-compact - Compact.", args: ["body.-compact"], divider: "-" },
+  {
+    header: '@modifier body[data-size="extra large"] - Large.',
+    args: ['body[data-size="extra large"]'],
+    divider: "-",
+  },
   {
     header: "@affects modifier(.button--busy) -> button - Affects the button.",
     args: ["modifier(.button--busy) -> button"],

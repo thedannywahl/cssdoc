@@ -52,6 +52,18 @@ const HEADER_CASES: readonly HeaderCase[] = [
     divider: "—",
   },
   {
+    tag: "modifier",
+    header: "@modifier body.-compact - Compact.",
+    argument: "body.-compact",
+    divider: "-",
+  },
+  {
+    tag: "modifier",
+    header: '@modifier body[data-size="extra large"] - Large.',
+    argument: 'body[data-size="extra large"]',
+    divider: "-",
+  },
+  {
     tag: "affects",
     header: "@affects modifier(.button--busy) -> button - Affects.",
     argument: "modifier(.button--busy) -> button",

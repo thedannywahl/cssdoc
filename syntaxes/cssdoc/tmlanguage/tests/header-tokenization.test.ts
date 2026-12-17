@@ -30,6 +30,16 @@ const SELECTOR_HEADER_CASES = [
     argument: ".button--busy",
     divider: "—",
   },
+  {
+    source: "/** @modifier body.-compact - Compact. */",
+    argument: "body.-compact",
+    divider: "-",
+  },
+  {
+    source: '/** @modifier body[data-size="extra large"] - Large. */',
+    argument: 'body[data-size="extra large"]',
+    divider: "-",
+  },
   { source: "/** @pseudo ::before - Pseudo. */", argument: "::before", divider: "-" },
   {
     source: "/** @pseudo body::before {@as decoration} - Icon. */",
