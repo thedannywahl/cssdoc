@@ -1,3 +1,4 @@
+import { CSSDOC_TAGS } from "@cssdoc/spec";
 import { expect, test } from "vite-plus/test";
 
 import { tokenizeComment } from "../src/index.ts";
@@ -242,6 +243,12 @@ const HEADER_METADATA_CASES: readonly HeaderMetadataCase[] = [
     metadata: { tag: "restricted" },
   },
 ];
+
+test("covers every standard non-inline tag in the header role matrix", () => {
+  const expected = CSSDOC_TAGS.filter(({ kind }) => kind !== "inline").map(({ name }) => name);
+
+  expect([...new Set(HEADER_CASES.map(({ tag }) => tag))].toSorted()).toEqual(expected.toSorted());
+});
 
 test.each(HEADER_CASES)(
   "classifies the complete built-in @$tag header",

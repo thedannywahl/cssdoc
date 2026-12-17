@@ -1,6 +1,7 @@
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { CSSDOC_TAGS } from "../../../packages/spec/src/index.ts";
 import { CssDocLanguageService } from "../src/service.ts";
 
 interface HeaderCase {
@@ -224,6 +225,12 @@ const HEADER_METADATA_CASES: readonly HeaderMetadataCase[] = [
     metadata: { tag: "restricted" },
   },
 ];
+
+test("covers every standard non-inline tag in the semantic role matrix", () => {
+  const expected = CSSDOC_TAGS.filter(({ kind }) => kind !== "inline").map(({ name }) => name);
+
+  expect([...new Set(HEADER_CASES.map(({ tag }) => tag))].toSorted()).toEqual(expected.toSorted());
+});
 
 test.each(HEADER_CASES)(
   "maps the complete @$tag header to exact semantic-token spans",
