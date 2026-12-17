@@ -1,11 +1,11 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { highlightDocComments } from "@cssdoc/providers/highlighting";
 import { expect, test } from "vite-plus/test";
 
-import { renderPage } from "../../../../emitters/html/src/index.ts";
+import { buildHtml, renderPage } from "../../../../emitters/html/src/index.ts";
 import { renderJson } from "../../../../emitters/json/src/index.ts";
 import { renderLlms } from "../../../../emitters/llms/src/index.ts";
 import { renderEntry } from "../../../../emitters/markdown/src/index.ts";
@@ -124,6 +124,66 @@ test("combines interpolation, providers, typed privacy, part surfaces, highlight
       expect(rendered).not.toContain("Secret priority.");
       expect(rendered).not.toContain("classified-priority");
     }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("builds customized nested HTML from the combined project without leaking private data", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-release-html-"));
+  try {
+    writeFixture(root);
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const project = createProjectLoader({ embedded: createOxcEmbeddedOptions })(config);
+    const outDir = join(root, "site");
+    const observed: string[] = [];
+    const result = buildHtml({
+      project,
+      outDir,
+      destinations: { card: "components/card" },
+      theme: {
+        id: "integration",
+        contractVersion: 1,
+        css: ":root { --cssdoc-color-background: #fff; }",
+      },
+      hooks: {
+        sections: [
+          {
+            key: "parts",
+            render: ({ entry, defaultContent }) => {
+              if (entry.name === "card") {
+                observed.push(JSON.stringify(entry));
+              }
+              return defaultContent;
+            },
+          },
+        ],
+        document: ({ kind, baseHref, defaultHtml }) =>
+          defaultHtml.replace(
+            "</body>",
+            `<footer data-kind="${kind}" data-base="${baseHref}"></footer></body>`,
+          ),
+      },
+    });
+    const page = readFileSync(join(outDir, "components/card.html"), "utf8");
+    const index = readFileSync(result.indexPath, "utf8");
+
+    expect(project.messages).toEqual([]);
+    expect(observed).toHaveLength(1);
+
+    for (const rendered of [page, observed[0]]) {
+      expect(rendered).toContain("Decoration.");
+      expect(rendered).toContain("Disabled.");
+      expect(rendered).toContain("Compact.");
+      expect(rendered).not.toContain("Secret priority.");
+      expect(rendered).not.toContain("classified-priority");
+    }
+
+    expect(page).toContain('href="../index.html"');
+    expect(page).toContain('data-kind="record" data-base=".."');
+    expect(index).toContain('href="components/card.html"');
+    expect(index).toContain('data-kind="index" data-base="./"');
+    expect(index).not.toContain("classified-priority");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
