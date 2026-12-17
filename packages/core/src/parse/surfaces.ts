@@ -319,13 +319,9 @@ export function mergeAuthoredEffects(
   matcher: ModifierMatcher,
 ): void {
   for (const effect of doc.affects) {
-    const source = selectorKey(effect.source, "modifier");
-    if (source.status !== "valid") continue;
-    const matches = modifiersMatchingSelector(acc.modifiers.values(), source.key, (name) =>
-      matcher.selectorFor(name),
-    );
-    if (matches.length !== 1) continue;
-    const modifier = matches[0];
+    if (selectorKey(effect.source, "modifier").status !== "valid") continue;
+    const modifier = resolveAuthoredModifier(effect.source, acc, matcher);
+    if (!modifier) continue;
     for (const target of effect.targets) {
       if (!parseReference(target).ok) continue;
       modifier.affects ??= [];

@@ -642,8 +642,10 @@ export function affectsDiagnostics(info: RecordInfo, context: RecordModelContext
     const source = normalizeSelectorMemberSubject(header.source, "modifier");
     const matches =
       source.status === "valid"
-        ? modifiersMatchingSelector(info.entry.modifiers, source.key, (name) =>
-            context.siblingIndex.matcher.selectorFor(name),
+        ? modifiersMatchingSelector(
+            [...info.entry.modifiers, ...info.entry.parts.flatMap((part) => part.modifiers ?? [])],
+            source.key,
+            (name) => context.siblingIndex.matcher.selectorFor(name),
           )
         : [];
     const sourceDiagnostic =

@@ -142,7 +142,9 @@ reader at that effect. Use a separate `@affects` block with a source modifier an
 
 <<< ../../../../examples/table-affects/table.css#components{css}
 
-The source modifier must resolve in the current record. The target record and typed surface are
+The source modifier must resolve uniquely in the current record, including its part-owned
+modifiers. Use the CSS selector even if the modifier has a documentation name.
+The target record and typed surface are
 checked when their source evidence is available. You can list targets separated by top-level commas;
 they share the description. Repeat the block for different descriptions. An effect is authored
 documentation and doesn't require a CSS selector connecting its endpoints.
