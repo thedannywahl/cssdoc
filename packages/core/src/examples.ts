@@ -1,7 +1,7 @@
 import type { CssDocEntry, CssPart, CssSelectorContext } from "./model.ts";
-import { partPseudoBodyKey, partPseudoKey } from "./part-pseudo-identity.ts";
+import { headerSubject, partPseudoBodyKey, partPseudoKey } from "./part-pseudo-identity.ts";
 import { partStateBodyKey, partStateKey } from "./part-state-identity.ts";
-import type { SelectorKey } from "./selector-identity.ts";
+import { classSelector, selectorKey, type SelectorKey } from "./selector-identity.ts";
 
 /** Removes private occurrences and declarations that no public occurrence uses. */
 function publicCustomBlocks(entry: CssDocEntry): CssDocEntry {
@@ -201,7 +201,7 @@ function publicPartSurface<
   item: T,
   part: CssPart,
   original: CssDocEntry,
-  tag: "pseudo" | "cssstate",
+  tag: "pseudo" | "cssstate" | "modifier",
   key: (part: CssPart, item: T) => SelectorKey,
   bodyKey: (entry: CssDocEntry, body: NonNullable<CssDocEntry["prose"]>[number]) => SelectorKey,
 ): T {
@@ -226,7 +226,21 @@ function publicPartSurface<
 function publicPart(item: CssPart, original: CssDocEntry): CssPart {
   return {
     ...described(item),
-    ...(item.modifiers ? { modifiers: item.modifiers.map(described) } : {}),
+    ...(item.modifiers
+      ? {
+          modifiers: item.modifiers.map((modifier) =>
+            publicPartSurface(
+              modifier,
+              item,
+              original,
+              "modifier",
+              (_part, surface) =>
+                selectorKey(surface.selector ?? classSelector(surface.name), "modifier"),
+              (_entry, body) => selectorKey(headerSubject(body.header), "modifier"),
+            ),
+          ),
+        }
+      : {}),
     ...(item.pseudoElements
       ? {
           pseudoElements: item.pseudoElements.map((pseudo) =>
@@ -268,7 +282,8 @@ function publicSurfaceDescriptions(entry: CssDocEntry, original: CssDocEntry): C
     ...entry.scopes,
   ];
   const privateSurface = original.prose?.some(
-    (body) => (body.tag === "pseudo" || body.tag === "cssstate") && body.private,
+    (body) =>
+      (body.tag === "pseudo" || body.tag === "cssstate" || body.tag === "modifier") && body.private,
   );
   if (!privateSurface && !surfaces.some((item) => item.inheritedDescription?.private)) return entry;
   return {

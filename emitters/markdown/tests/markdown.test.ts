@@ -71,6 +71,24 @@ test("renders part states with their owners and keeps private state prose out", 
   expect(output).not.toContain("Secret state.");
 });
 
+test("renders part modifiers with ownership, status, and public prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier .card__body--compact {@as condensed} {@interaction} - Compact body.
+ * @modifier .card__body--secret {@private} - Secret modifier.
+ */ .card {}
+.card__body {}
+.card__body--compact {}
+.card__body--secret {}`);
+  const output = renderEntry(entry);
+
+  expect(output).toContain("`condensed` (`.card__body--compact`) (part: `body`)");
+  expect(output).toContain("Interaction");
+  expect(output).toContain("Compact body.");
+  expect(output).toContain("`.card__body--secret` (part: `body`)");
+  expect(output).not.toContain("Secret modifier.");
+});
+
 test("renders public structured links in record deprecation guidance", () => {
   const index = createIndex(`/** @component card
  * @deprecated - Use {@link component:other | Other}; ask {@link component:secret | Hidden}.

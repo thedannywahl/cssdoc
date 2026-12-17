@@ -18,6 +18,16 @@ export type SelectorKey =
   | { status: "invalid" }
   | { status: "unsupported" };
 
+/**
+ * Formats a CSS class selector from its decoded identifier.
+ *
+ * @param name - Decoded class name.
+ * @returns The escaped class selector.
+ */
+export function classSelector(name: string): string {
+  return `.${ident.encode(name)}`;
+}
+
 /** Decodes a single CSS identifier, permitting surrounding whitespace and comments. */
 export function selectorIdentifier(input: string): string[] | undefined {
   const values: string[] = [];

@@ -42,6 +42,26 @@ test("renders part states with their owners and keeps private state prose out", 
   expect(html).not.toContain("Secret state.");
 });
 
+test("renders part modifiers with ownership, status, and public prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier .card__body--compact {@as condensed} {@interaction} - Compact body.
+ * @modifier .card__body--secret {@private} - Secret modifier.
+ */ .card {}
+.card__body {}
+.card__body--compact {}
+.card__body--secret {}`);
+  const html = renderPage(entry);
+
+  expect(html).toContain(
+    "<code>condensed</code> (<code>.card__body--compact</code>) (part: <code>body</code>)",
+  );
+  expect(html).toContain("Interaction");
+  expect(html).toContain("Compact body.");
+  expect(html).toContain("<code>.card__body--secret</code> (part: <code>body</code>)");
+  expect(html).not.toContain("Secret modifier.");
+});
+
 test("uses configured inline aliases to project custom block links", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(

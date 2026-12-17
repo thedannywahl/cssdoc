@@ -15,6 +15,7 @@ export {
   type SelectorMemberKind,
   type SelectorSubjectMatch,
 } from "./selector-normalization.ts";
+export { classSelector } from "./selector-identity.ts";
 export {
   indeterminatePreludeKeys,
   queryKey,

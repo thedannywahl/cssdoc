@@ -38,6 +38,24 @@ test("includes part states with their owners and keeps private state prose out",
   expect(output).not.toContain("Secret state.");
 });
 
+test("includes part modifiers with ownership and public prose", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier .card__body--compact {@as condensed} {@interaction} - Compact body.
+ * @modifier .card__body--secret {@private} - Secret modifier.
+ */ .card {}
+.card__body {}
+.card__body--compact {}
+.card__body--secret {}`);
+  const output = renderLlms(entries);
+
+  expect(output).toContain("`condensed` (`.card__body--compact`) (part: `body`)");
+  expect(output).toContain("Compact body.");
+  expect(output).toContain("interaction");
+  expect(output).toContain("`.card__body--secret` (part: `body`)");
+  expect(output).not.toContain("Secret modifier.");
+});
+
 test("includes public typed and declared-untyped custom blocks in the digest", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(

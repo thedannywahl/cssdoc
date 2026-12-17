@@ -26,6 +26,7 @@ import {
   customBlockDisplay,
   entriesForProject,
   formatModifierRelationship,
+  formatPartModifierLabel,
   formatPartSurfaceRows,
   linkedProseBody,
   mapProseReferences,
@@ -137,9 +138,11 @@ function modifier(
   targeted: readonly TargetedModifierRemark[],
   description: (text: string | undefined) => string,
   references: ReferenceRenderContext,
+  partLabel?: string,
 ): string {
-  const label = m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`${m.name}\``;
+  const label = partLabel ?? (m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`${m.name}\``);
   const tags = modifierTags(m, targeted, description, references);
+  if (partLabel && m.interaction) tags.push("interaction");
   if (m.description) tags.push(description(m.description));
   if (m.affects?.length) {
     tags.push(
@@ -319,13 +322,22 @@ function appendDigestCommonFacets(
   const description = (text: string | undefined) => digestDescription(e, text, references);
   const annotations = e.annotations ?? [];
   const refs = e.refs ?? [];
-  appendDigestFacet(
-    lines,
-    "Modifiers",
-    e.modifiers.map((item) =>
+  appendDigestFacet(lines, "Modifiers", [
+    ...e.modifiers.map((item) =>
       modifier(item, targeted.get(item.name) ?? [], description, references),
     ),
-  );
+    ...e.parts.flatMap((owner) =>
+      (owner.modifiers ?? []).map((item) =>
+        modifier(
+          item,
+          [],
+          description,
+          references,
+          formatPartModifierLabel(owner, item, (text) => `\`${text}\``),
+        ),
+      ),
+    ),
+  ]);
   appendDigestFacet(
     lines,
     "Annotations",

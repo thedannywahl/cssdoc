@@ -1,6 +1,7 @@
 import type { CssDocEntry } from "@cssdoc/core";
 import {
   formatModifierRelationship,
+  formatPartModifierLabel,
   type TargetedModifierRemark,
   type ReferenceRenderContext,
 } from "@cssdoc/index";
@@ -22,11 +23,20 @@ export function modifierSections(
   targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
   references: ReferenceRenderContext,
 ): void {
-  if (entry.modifiers.length > 0) {
+  if (entry.modifiers.length > 0 || entry.parts.some((part) => part.modifiers?.length)) {
     const description = (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) =>
       proseCell(entry, text, references, origin ?? null);
     const rows = entry.modifiers.map((m) =>
       modifierRow(m, options, targeted.get(m.name) ?? [], description, references),
+    );
+    rows.push(
+      ...entry.parts.flatMap((part) =>
+        (part.modifiers ?? []).map((modifier) => {
+          const row = modifierRow(modifier, options, [], description, references);
+          row[0] = formatPartModifierLabel(part, modifier, code);
+          return row;
+        }),
+      ),
     );
     fragments.modifiers.push("## Modifiers", "", ...table(["Modifier", "Description"], rows));
   }

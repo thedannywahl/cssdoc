@@ -1,10 +1,29 @@
 import type { CssDocEntry, CssPart } from "@cssdoc/core";
 import {
+  classSelector,
   partPseudoSelector,
   partPseudoSurfaces,
   partStateSelector,
   partStateSurfaces,
 } from "@cssdoc/core/selectors";
+
+/**
+ * Formats a part modifier's name, CSS selector, and owner.
+ *
+ * @param part - Owning part.
+ * @param modifier - Part-owned modifier.
+ * @param code - Formatter for selector and name text.
+ * @returns The formatted label.
+ */
+export function formatPartModifierLabel(
+  part: CssPart,
+  modifier: NonNullable<CssPart["modifiers"]>[number],
+  code: (text: string) => string,
+): string {
+  const selector = modifier.selector ?? classSelector(modifier.name);
+  const label = modifier.selector ? `${code(modifier.name)} (${code(selector)})` : code(selector);
+  return `${label} (part: ${code(part.name)})`;
+}
 
 /**
  * Formats a part pseudo's CSS selector, owner, and optional documentation alias.

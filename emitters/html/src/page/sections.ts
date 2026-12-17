@@ -6,6 +6,7 @@ import {
 } from "@cssdoc/core";
 import {
   formatModifierRelationship,
+  formatPartModifierLabel,
   formatPartPseudoRows,
   formatPartSurfaceRows,
   linkedProseBody,
@@ -104,6 +105,24 @@ function modifierRow(
   return [label, detailsText];
 }
 
+/** Builds rows for modifiers owned by parts. */
+function partModifierRows(
+  entry: CssDocEntry,
+  description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
+  references: ReferenceRenderContext,
+): string[][] {
+  return entry.parts.flatMap((part) =>
+    (part.modifiers ?? []).map((modifier) => {
+      const row = modifierRow(modifier, [], description, references);
+      row[0] = formatPartModifierLabel(part, modifier, code);
+      if (modifier.interaction) {
+        row[1] = row[1] === "—" ? "<em>Interaction</em>" : `<em>Interaction</em> — ${row[1]}`;
+      }
+      return row;
+    }),
+  );
+}
+
 /** Renders annotation, modifier, part, and pseudo-element tables. */
 export function htmlMemberSections(
   entry: CssDocEntry,
@@ -119,9 +138,12 @@ export function htmlMemberSections(
     "Modifiers",
     table(
       ["Modifier", "Description"],
-      entry.modifiers.map((modifier) =>
-        modifierRow(modifier, targeted.get(modifier.name) ?? [], description, references),
-      ),
+      [
+        ...entry.modifiers.map((modifier) =>
+          modifierRow(modifier, targeted.get(modifier.name) ?? [], description, references),
+        ),
+        ...partModifierRows(entry, description, references),
+      ],
     ),
   );
   section(

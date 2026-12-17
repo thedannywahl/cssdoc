@@ -81,6 +81,7 @@
 export { sourcePositionAt } from "./authored.ts";
 export { memberKey, partPseudoMemberKey, partStateMemberKey } from "./member-key.ts";
 export {
+  formatPartModifierLabel,
   formatPartPseudoLabel,
   formatPartPseudoRows,
   formatPartStateLabel,
