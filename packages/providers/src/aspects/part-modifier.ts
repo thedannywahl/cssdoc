@@ -57,6 +57,18 @@ function hasPrivateDescription(
   return hasPrivateSurfaceProse(tag);
 }
 
+/** Returns the modifier selector, qualified by its owner when the convention requires it. */
+export function partModifierSubject(
+  part: CssPart,
+  modifier: CssModifier,
+  index: CssDocIndex,
+): string {
+  const selector = modifier.selector ?? index.matcher.selectorFor(modifier.name);
+  return index.matcher.convention.structure === "suffix"
+    ? selector
+    : `${part.selector ?? classSelector(part.name)}${selector}`;
+}
+
 /** Reports undocumented part modifiers using owner-aware source spans. */
 export function undocumentedPartModifierDiagnostics(
   info: RecordInfo,
@@ -66,7 +78,7 @@ export function undocumentedPartModifierDiagnostics(
     (part.modifiers ?? []).map((modifier) => ({
       part,
       modifier,
-      selector: `${part.selector ?? classSelector(part.name)}${modifier.selector ?? index.matcher.selectorFor(modifier.name)}`,
+      selector: partModifierSubject(part, modifier, index),
     })),
   );
   return undocumentedPartSurfaces(info, "modifier", surfaces, ({ modifier }) =>

@@ -16,8 +16,8 @@ avoids loading a second CodeMirror runtime.
 ## TextMate and Shiki
 
 The main @cssdoc/tmlanguage export is a Shiki-compatible doc-comment injection with scope
-text.cssdoc. Its raw asset is cssdoc.injection.tmLanguage.json. The legacy cssdocAtRules export and
-cssdoc.atrules.injection.tmLanguage.json remain compatibility registrations; they no longer mark
+text.cssdoc. Its raw asset is cssdoc.injection.tmLanguage.json. The cssdocAtRules export and
+cssdoc.atrules.injection.tmLanguage.json are compatibility registrations; they don't mark
 ordinary CSS/SCSS/Less at-rules as documentation tags outside comments.
 
 Protected code isn't interpreted as block tags. Nested structure at-rules retain structure ownership.
@@ -28,7 +28,8 @@ Header metadata values use the `variable.parameter.cssdoc` scope, while prose li
 parent-specific metadata placements, or recover every complex header argument boundary. For selected
 single-line built-in headers it scopes the argument and `-`/`—` prose divider separately.
 An unclosed header-metadata brace yields at the next line-start built-in block tag so it doesn't
-absorb subsequent headers.
+absorb subsequent headers. In an unfinished `@structure` body, parser-backed highlighting keeps
+nested content in the structure; TextMate can scope a following tag before the body closes.
 For valid description-only headers, it scopes the divider without inventing an argument.
 Record opener names (`@component`, `@name`, `@utility`, and `@declaration`) and `@memberOf`
 references use the type-name scope while retaining metadata and divider boundaries.
@@ -48,10 +49,8 @@ single-reference header; a following dash isn't treated as a prose divider or pa
 ## Tag boundaries and customization
 
 The language server's semantic decorator tokens cover the full tag name, including its leading
-`@` (`@component`, `@link`), but not inline-tag braces. This differs from 1.0, where semantic tag
-tokens omitted `@`; integrations that inspect or transform semantic-token ranges should account for
-the wider range. CodeMirror's exported category names and `cm-cssdoc-*` classes are unchanged,
-though header-metadata payloads now use the generic argument category instead of `link`.
+`@` (`@component`, `@link`), but not inline-tag braces. CodeMirror uses the `keyword` category
+for header-metadata payloads.
 Provider-backed highlighters give syntactically valid header subjects an argument span whether or
 not the tag uses a prose divider. When present, `-` or `—` is a separate one-character divider
 span. Header-metadata payloads remain distinct from `{@link}` content; CodeMirror reserves its

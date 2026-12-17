@@ -103,11 +103,10 @@ precedence, including an empty array; source arrays join with newlines. `lang` s
 `dialect` the stylesheet parser. This helper doesn't project private content.
 
 When parser-backed template metadata uniquely identifies a component with a generated base class,
-cssdoc collects its root declarations and `&` states without inventing a selector. Its 1.1 model
-record omits `className`; consumers of `CssDocEntry` must handle an absent selector and use the
+cssdoc collects its root declarations and `&` states without inventing a selector. Its model record
+omits `className`; consumers of `CssDocEntry` must handle an absent selector and use the
 record's identity or host binding instead. An explicit `@selector` still takes precedence.
-Composition templates and ambiguous owners don't receive generated-root treatment. The provider
-reader continues to accept 1.0 snapshots with their original required selectors.
+Composition templates and ambiguous owners don't receive generated-root treatment.
 
 If JSDoc tooling reads a cssdoc comment above the JavaScript declaration,
 move the comment inside the template or allow the cssdoc tags in your JSDoc or TSDoc configuration.

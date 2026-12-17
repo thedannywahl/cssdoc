@@ -1,6 +1,7 @@
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { CSSDOC_TAGS } from "../../../packages/spec/src/index.ts";
 import { CssDocLanguageService } from "../src/service.ts";
 
 interface HeaderCase {
@@ -98,6 +99,18 @@ const HEADER_CASES: readonly HeaderCase[] = [
   },
   { tag: "cssstate", header: "@cssstate body:state(active)", argument: "body:state(active)" },
   { tag: "pseudo", header: "@pseudo ::before", argument: "::before" },
+  {
+    tag: "pseudo",
+    header: "@pseudo body::before {@as decoration} - Icon.",
+    argument: "body::before",
+    metadata: { tag: "as", value: "decoration" },
+    divider: "-",
+  },
+  {
+    tag: "pseudo",
+    header: '@pseudo [data-slot="body"]::after',
+    argument: '[data-slot="body"]::after',
+  },
   { tag: "wrapper", header: "@wrapper .button-wrapper", argument: ".button-wrapper" },
   { tag: "slot", header: "@slot actions", argument: "actions" },
   { tag: "token", header: "@token --color, --space", argument: "--color, --space" },
@@ -213,17 +226,67 @@ const HEADER_METADATA_CASES: readonly HeaderMetadataCase[] = [
   },
 ];
 
+function expectedTokenRanges(text: string, tokens: ReadonlyArray<{ text: string; type: number }>) {
+  let end = 0;
+  return tokens.map(({ text: value, type }) => {
+    const startCharacter = text.indexOf(value, end);
+    end = startCharacter + value.length;
+    return { line: 0, startCharacter, length: value.length, type };
+  });
+}
+
+test("covers every standard non-inline tag in the semantic role matrix", () => {
+  const expected = CSSDOC_TAGS.filter(({ kind }) => kind !== "inline").map(({ name }) => name);
+
+  expect([...new Set(HEADER_CASES.map(({ tag }) => tag))].toSorted()).toEqual(expected.toSorted());
+});
+
+test.each(CSSDOC_TAGS.filter(({ kind }) => kind !== "inline"))(
+  "does not invent a semantic subject for empty @$name",
+  ({ name }) => {
+    const text = `/** @${name} */`;
+    const service = new CssDocLanguageService(createIndex(""));
+
+    expect(
+      service.semanticTokens(text).map((token) => ({
+        text: text.slice(token.startCharacter, token.startCharacter + token.length),
+        type: token.tokenType,
+      })),
+    ).toEqual([{ text: `@${name}`, type: 4 }]);
+  },
+);
+
+test("handles following semantic tags after incomplete built-in headers", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  for (const { name } of CSSDOC_TAGS.filter((tag) => tag.kind !== "inline")) {
+    const header = name === "structure" ? "@structure\n * .card { [data-open" : `@${name} {@`;
+    const text = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
+    const expectedLine = name === "structure" ? 3 : 2;
+
+    expect({
+      name,
+      recovered: service
+        .semanticTokens(text)
+        .some(
+          ({ line, startCharacter, length, tokenType }) =>
+            line === expectedLine && startCharacter === 3 && length === 10 && tokenType === 4,
+        ),
+    }).toEqual({ name, recovered: name !== "structure" });
+  }
+});
+
 test.each(HEADER_CASES)(
   "maps the complete @$tag header to exact semantic-token spans",
   ({ tag, header, argument, metadata, divider }) => {
     const text = `/** ${header} */`;
-    const line = text.split("\n");
     const service = new CssDocLanguageService(createIndex(""));
     const actual = service
       .semanticTokens(text)
       .toSorted((left, right) => left.startCharacter - right.startCharacter)
       .map((token) => ({
-        text: line[token.line].slice(token.startCharacter, token.startCharacter + token.length),
+        line: token.line,
+        startCharacter: token.startCharacter,
+        length: token.length,
         type: token.tokenType,
       }));
     const expected = [
@@ -240,7 +303,7 @@ test.each(HEADER_CASES)(
       ...(divider === undefined ? [] : [{ text: divider, type: 0 }]),
     ];
 
-    expect(actual).toEqual(expected);
+    expect(actual).toEqual(expectedTokenRanges(text, expected));
   },
 );
 
@@ -248,13 +311,14 @@ test.each(HEADER_METADATA_CASES)(
   "maps @$tag header metadata to exact semantic-token spans",
   ({ tag, header, argument, metadata, divider }) => {
     const text = `/** ${header} */`;
-    const line = text.split("\n");
     const service = new CssDocLanguageService(createIndex(""));
     const actual = service
       .semanticTokens(text)
       .toSorted((left, right) => left.startCharacter - right.startCharacter)
       .map((token) => ({
-        text: line[token.line].slice(token.startCharacter, token.startCharacter + token.length),
+        line: token.line,
+        startCharacter: token.startCharacter,
+        length: token.length,
         type: token.tokenType,
       }));
     const expected = [
@@ -267,6 +331,6 @@ test.each(HEADER_METADATA_CASES)(
       ...(divider === undefined ? [] : [{ text: divider, type: 0 }]),
     ];
 
-    expect(actual).toEqual(expected);
+    expect(actual).toEqual(expectedTokenRanges(text, expected));
   },
 );

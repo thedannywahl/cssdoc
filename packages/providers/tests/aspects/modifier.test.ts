@@ -19,6 +19,22 @@ test("validates legacy modifier metadata when authored tags aren't available", (
   expect(missing[0].message).toContain("card--missing");
 });
 
+test("documented dynamic modifier families cover matching concrete modifiers only", () => {
+  const css = `/** @component card
+ * @modifier card--size-* - Size family.
+ */ .card {}
+.card--size-dynamic {}
+.card--size-large {}
+.card--other {}`;
+  const start = css.indexOf("dynamic");
+  const index = createIndex(css, {
+    interpolations: [{ start, end: start + "dynamic".length, kind: "dynamic" }],
+  });
+  const warnings = modifier.model(index).filter(({ rule }) => rule === "undocumented-surface");
+
+  expect(warnings.map(({ message }) => message)).toEqual([expect.stringContaining(".card--other")]);
+});
+
 test("resolves modifier guidance only to valid CSS-backed subjects", () => {
   const index = createIndex("/** @component card */ .card {} .card--large {}");
   const info = index.records[0];
@@ -104,6 +120,24 @@ test("private bare BEM modifier annotations do not produce undocumented warnings
   expect(modifier.model(index).filter(({ rule }) => rule === "undocumented-surface")).toEqual([]);
 });
 
+test("uses standalone BEM selectors in part modifier diagnostics and scaffolds", () => {
+  const index = createIndex(`/** @component card
+ * @modifier card__body--old {@deprecated}
+ */ .card {}
+.card__body {}
+.card__body--old {}
+.card__body--new {}`);
+  const diagnostics = modifier.model(index);
+  const deprecated = diagnostics.find(({ rule }) => rule === "deprecated-requires-canonical");
+  const undocumented = diagnostics.find(
+    ({ rule, message }) => rule === "undocumented-surface" && message.includes("card__body--new"),
+  );
+
+  expect(deprecated?.message).toContain('".card__body--old"');
+  expect(undocumented?.message).toContain('".card__body--new"');
+  expect(undocumented?.fix?.edits[0].text).toContain("@modifier .card__body--new — TODO.");
+});
+
 test("targeted modifier guidance resolves its owner and rejects ambiguous selectors", () => {
   const index = createIndex(
     `/** @component card
@@ -125,6 +159,66 @@ test("targeted modifier guidance resolves its owner and rejects ambiguous select
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0]).toMatchObject({ rule: "ambiguous-surface" });
   expect(diagnostics[0].span?.start.line).toBe(7);
+});
+
+test("requires deprecation guidance for each part modifier at its own selector", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ * @modifier body.-old {@deprecated}
+ * @modifier label.-old {@deprecated}
+ * @remarks deprecation {@for body.-old} - Use the new body.
+ * @remarks deprecation {@for .-old} - Ambiguous.
+ */ .card {}
+.card .body.-old {}
+.card .label.-old {}`,
+    { modifierConvention: "rscss" },
+  );
+  const diagnostics = modifier
+    .model(index)
+    .filter(({ rule }) => rule === "deprecated-requires-canonical");
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0].message).toContain(".label.-old");
+  expect(diagnostics[0].span?.start.line).toBe(10);
+});
+
+test("accepts replacement metadata on a part modifier", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @modifier body.-old {@deprecated} {@replacement body.-new}
+ */ .card {}
+.card .body.-old {}
+.card .body.-new {}`,
+    { modifierConvention: "rscss" },
+  );
+
+  expect(
+    modifier.model(index).filter(({ rule }) => rule === "deprecated-requires-canonical"),
+  ).toEqual([]);
+});
+
+test("does not accept untargeted guidance or report part modifiers without source evidence", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @modifier body.-old {@deprecated}
+ * @remarks deprecation - General guidance.
+ */ .card {}
+.card .body.-old {}`,
+    { modifierConvention: "rscss" },
+  );
+  const info = index.records[0];
+  const diagnostics = () =>
+    modifier.model(index).filter(({ rule }) => rule === "deprecated-requires-canonical");
+
+  expect(diagnostics()).toHaveLength(1);
+
+  info.memberSpans.clear();
+
+  expect(diagnostics()).toEqual([]);
 });
 
 test("modifier hover reports alias, deprecation, interaction, and affected members", () => {

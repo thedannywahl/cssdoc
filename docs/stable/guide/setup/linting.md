@@ -110,6 +110,17 @@ doc-hygiene rules need ESLint or Stylelint instead.
 
 <<< ../../../../examples/documentation/guide-setup-linting/require-component-docs-3.jsonc{jsonc}
 
+## Use Fallow alongside cssdoc
+
+Run Fallow's dead-code analysis and cssdoc lint as separate CI checks. For example, after installing
+both tools, run `npx fallow dead-code` and `npx cssdoc lint 'src/**/*.css'` in separate steps.
+You can use the Stylelint or ESLint adapter above instead of the CLI check.
+
+With Fallow 3.53.0, a package referenced only by `providers[].path` can appear unused even when
+cssdoc resolves it. Review those findings against your cssdoc configuration before removing a
+dependency. An `ignoreDependencies` entry would also hide the package if you later remove its
+provider reference, so it isn't a reliable unused-dependency check.
+
 ## Set rule severity
 
 To require summaries, add this to `cssdoc.json` beside your stylesheet:

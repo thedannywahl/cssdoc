@@ -143,7 +143,8 @@ part's selector compound. Qualify an annotation with the part's documentation na
 example `@modifier body.-compact — Compact body.` or
 `@modifier .card__body[data-size="compact"] — Compact body.` The part and modifier must both be
 backed by CSS; ambiguous owners aren't assigned. You can also use the qualified subject as an
-`@affects` source, such as `modifier(body.-compact)`.
+`@affects` source, such as `modifier(body.-compact)`. Editor hovers show the modifier's effects,
+relationship metadata, and targeted guidance.
 
 | Tag                                                    | Documents                                                                 | Derived from             |
 | ------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------ |
@@ -240,7 +241,6 @@ A class usage check reports [`disallowed-element`](/reference/project/lint#disal
 `<div class="notice-dismiss">`. List several elements with commas, or use `any` to allow all
 known HTML elements. Prefix an element or group with `!` to exclude it. Attach a named profile with
 `{@profile compact}`, as in `@element button, a {@profile compact} - Compact controls.`
-The legacy `@element compact: button` form isn't supported; the source migrator reports it for review.
 See [ElementTag](/reference/specification/grammar#production-elementtag) for the formal syntax.
 
 ## Declaring individual members
@@ -281,7 +281,8 @@ remark when a deprecation or alias needs a separate note:
 CSS-backed modifier in the current record, and that modifier must have the corresponding relationship
 metadata. For a part modifier, use an owner-qualified subject such as `{@for body.-compact}` when
 the modifier selector alone is ambiguous. An untargeted `@remarks deprecation` or `@remarks alias`
-remains record-level.
+remains record-level. Deprecated part modifiers need a replacement, a note, or deprecation guidance
+targeted to that modifier, just like root modifiers.
 
 ## Multi-line tag descriptions
 

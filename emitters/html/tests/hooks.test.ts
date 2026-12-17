@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { parseCssDocs } from "@cssdoc/core";
+import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
 import {
@@ -148,6 +148,62 @@ test("modifier hooks redact owner-qualified private prose", () => {
 
   expect(called).toBe(true);
   expect(html).not.toContain("Secret prose.");
+});
+
+test("hooks receive public part surfaces without private typed block values", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["high", "low"] },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @priority low {@private} - Secret priority.
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before - Decoration.
+ * @cssstate body:disabled - Disabled.
+ * @modifier .card__body--compact - Compact.
+ */ .card {}
+.card__body::before {}
+.card__body:disabled {}
+.card__body--compact {}`,
+    { configuration },
+  );
+  let called = false;
+  const html = renderPage(entry, {
+    hooks: {
+      sections: [
+        {
+          key: "parts",
+          render: ({ entry: projected, defaultContent }) => {
+            called = true;
+
+            expect(JSON.stringify(projected)).not.toContain("Secret priority.");
+            expect(projected.parts[0]).toMatchObject({
+              pseudoElements: [{ name: "before", description: "Decoration." }],
+              states: [{ name: "disabled", description: "Disabled." }],
+              modifiers: [{ name: "card__body--compact", description: "Compact." }],
+            });
+
+            return defaultContent;
+          },
+        },
+      ],
+    },
+  });
+
+  expect(called).toBe(true);
+  expect(html).not.toContain("Secret priority.");
+  expect(JSON.stringify(entry)).toContain("Secret priority.");
 });
 
 test("replaces built-in sections and inserts custom sections before Related", () => {
@@ -383,6 +439,59 @@ test("pure renderers and builds agree for a themed nested record and index", () 
 
     expect(readFileSync(join(outDir, "nested/card.html"), "utf8")).toBe(page);
     expect(readFileSync(result.indexPath, "utf8")).toBe(index);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("retained hook data cannot change another page, the index, or the input", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-hook-isolation-"));
+  const entries = parseCssDocs(`/** @component alpha
+ * @part .alpha__body - Alpha body.
+ */ .alpha {} .alpha__body {}
+/** @component beta
+ * @part .beta__body - Beta body.
+ */ .beta {} .beta__body {}`);
+  const original = JSON.stringify(entries);
+  let retainedPart: object | undefined;
+  const visited: string[] = [];
+  const mutations: boolean[] = [];
+
+  try {
+    const result = buildHtml({
+      entries,
+      outDir,
+      hooks: {
+        sections: [
+          {
+            key: "parts",
+            render: ({ entry, defaultContent }) => {
+              visited.push(entry.name);
+              if (retainedPart) mutations.push(Reflect.set(retainedPart, "name", "changed"));
+              retainedPart = entry.parts[0];
+              mutations.push(Reflect.set(retainedPart, "description", "changed"));
+              return defaultContent;
+            },
+          },
+        ],
+        index: ({ entries: projected, body }) => {
+          expect(retainedPart).toBeDefined();
+
+          mutations.push(Reflect.set(retainedPart!, "name", "changed"));
+
+          expect(projected.map(({ name }) => name)).toEqual(["alpha", "beta"]);
+
+          return body;
+        },
+      },
+    });
+
+    expect(visited).toEqual(["alpha", "beta"]);
+    expect(mutations).toEqual([false, false, false, false]);
+    expect(readFileSync(join(outDir, "alpha.html"), "utf8")).toContain("Alpha body.");
+    expect(readFileSync(join(outDir, "beta.html"), "utf8")).toContain("Beta body.");
+    expect(readFileSync(result.indexPath, "utf8")).not.toContain("changed");
+    expect(JSON.stringify(entries)).toBe(original);
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }

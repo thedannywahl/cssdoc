@@ -28,7 +28,7 @@ Look up syntax and settings, or explore how cssdoc handles more involved cases.
 
 For installation and programmatic APIs, see [Packages and API](/api/).
 
-## 1.0 behavior
+## Behavior
 
 - [Prose and examples](/reference/authoring/prose-and-examples),
   [reference targets](/reference/authoring/references), and

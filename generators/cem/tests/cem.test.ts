@@ -54,6 +54,27 @@ test("doesn't present dynamic class-part families as shadow parts", () => {
   expect(toCem(index).modules[0].declarations[0].cssParts).toEqual([]);
 });
 
+test("keeps part-owned pseudo-elements and custom states out of component CEM surfaces", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before - Decoration.
+ * @cssstate body:state(active) - Active body.
+ * @cssstate loading - Root loading.
+ * @csspart label - Shadow label.
+ */ .card {}
+.card:state(loading) {}
+.card::part(label) {}
+.card__body::before {}
+.card__body:state(active) {}`);
+  const entry = index.entries[0];
+  const declaration = toCem(index).modules[0].declarations[0];
+
+  expect(entry.parts[0].pseudoElements?.map(({ name }) => name)).toEqual(["before"]);
+  expect(entry.parts[0].states?.map(({ name }) => name)).toEqual(["active"]);
+  expect(declaration.cssParts.map(({ name }) => name)).toEqual(["label"]);
+  expect(declaration.cssStates.map(({ name }) => name)).toEqual(["loading"]);
+});
+
 test("uses the source path or fallback, while preserving non-class selectors", () => {
   const index = createIndex(CSS);
 

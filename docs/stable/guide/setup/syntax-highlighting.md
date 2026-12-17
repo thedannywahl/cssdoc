@@ -29,8 +29,8 @@ Register the cssdoc injection with Shiki or VitePress:
 
 The raw grammar is exported as `@cssdoc/tmlanguage/cssdoc.injection.tmLanguage.json`, with scope
 `text.cssdoc`; inject it into `source.css` in a TextMate host. It highlights cssdoc syntax inside
-doc comments, not source-language at-rules. The legacy `cssdocAtRules` injection remains available
-for compatibility but no longer matches anything.
+doc comments, not source-language at-rules. The `cssdocAtRules` compatibility injection doesn't
+match anything.
 
 For grammarkdown, the default export of `@cssdoc/grammarkdown-tmlanguage` is a Shiki language.
 The package also exports `grammarkdown.tmLanguage.json` with scope `source.grammarkdown`.

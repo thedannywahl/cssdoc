@@ -1,4 +1,5 @@
 import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core/lite";
+import { CSSDOC_TAGS } from "@cssdoc/spec";
 import { expect, test } from "vite-plus/test";
 
 import { highlightDocComment, highlightDocComments } from "../src/highlighting.ts";
@@ -143,42 +144,77 @@ const HEADER_ARGUMENT_CASES: ReadonlyArray<{
   { header: "@member side-nav, toolbar {@restricted}", args: ["side-nav, toolbar"] },
 ];
 
+const NO_ARGUMENT_TAGS = [
+  "readonly",
+  "global",
+  "preventExtensions",
+  "sealed",
+  "frozen",
+  "structure",
+];
+
+test("covers every standard non-inline tag in the provider header role matrix", () => {
+  const tags = HEADER_ARGUMENT_CASES.map(({ header }) => header.split(" ")[0].slice(1));
+  const expected = CSSDOC_TAGS.filter(({ kind }) => kind !== "inline").map(({ name }) => name);
+
+  expect([...new Set([...tags, ...NO_ARGUMENT_TAGS])].toSorted()).toEqual(expected.toSorted());
+});
+
 test.each(HEADER_ARGUMENT_CASES)(
   "highlights the complete header argument for $header",
   ({ header, args, divider }) => {
     const source = `/** ${header} */`;
     const spans = highlightDocComment(source);
+    const expectedArguments = args.map((argument) => {
+      const start = source.indexOf(argument, source.indexOf(" ") + 1);
+      return { start, end: start + argument.length };
+    });
+    const dividerStart =
+      divider === undefined
+        ? -1
+        : source.indexOf(` ${divider} `, expectedArguments.at(-1)?.end ?? 0) + 1;
 
     expect(
-      spans
-        .filter((span) => span.role === "argument")
-        .map((span) => source.slice(span.start, span.end)),
-    ).toEqual(args);
+      spans.filter((span) => span.role === "argument").map(({ start, end }) => ({ start, end })),
+    ).toEqual(expectedArguments);
     expect(
-      spans
-        .filter((span) => span.role === "divider")
-        .map((span) => source.slice(span.start, span.end)),
-    ).toEqual(divider === undefined ? [] : [divider]);
+      spans.filter((span) => span.role === "divider").map(({ start, end }) => ({ start, end })),
+    ).toEqual(
+      divider === undefined ? [] : [{ start: dividerStart, end: dividerStart + divider.length }],
+    );
     expect(spans.every((span, index) => index === 0 || spans[index - 1].end <= span.start)).toBe(
       true,
     );
   },
 );
 
-test.each(["readonly", "global", "preventExtensions", "sealed", "frozen", "structure"])(
-  "does not invent a header argument for @%s",
-  (tag) => {
-    const source = `/** @${tag} */`;
-    const spans = highlightDocComment(source);
+test.each(NO_ARGUMENT_TAGS)("does not invent a header argument for @%s", (tag) => {
+  const source = `/** @${tag} */`;
+  const spans = highlightDocComment(source);
 
-    expect(spans.filter((span) => span.role === "argument")).toEqual([]);
-  },
-);
+  expect(spans.filter((span) => span.role === "argument")).toEqual([]);
+});
 
 test("does not invent a header argument for an incomplete @ref", () => {
   const spans = highlightDocComment("/** @ref */");
 
   expect(spans.filter((span) => span.role === "argument")).toEqual([]);
+});
+
+test("handles following tags after incomplete built-in headers", () => {
+  for (const { name } of CSSDOC_TAGS.filter((tag) => tag.kind !== "inline")) {
+    const header = name === "structure" ? "@structure\n * .card { [data-open" : `@${name} {@`;
+    const source = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
+    const next = source.indexOf("@component sample");
+
+    expect({
+      name,
+      recovered: highlightDocComment(source).some(
+        ({ role, start, end }) =>
+          role === "blockTag" && start === next && source.slice(start, end) === "@component",
+      ),
+    }).toEqual({ name, recovered: name !== "structure" });
+  }
 });
 
 test("highlights explicitly typed header values but not body-placed values", () => {

@@ -31,12 +31,11 @@ separator. `isRegExp: true` makes `from` a start-anchored regex source. Omit `to
 Rewriting classes doesn't rename authored record identities.
 
 Provider models must match the supported [model revision](/reference/specification/model-format).
-The 1.1 provider reader accepts both `1.0.0` and `1.1.0` snapshots, validating each format before
-loading it. Upgrade consumers before producers: a 1.0 consumer doesn't accept a 1.1 model.
-Legacy arrays, unversioned envelopes, unsupported revisions, malformed entries, or invalid provenance
-produce regeneration/loading errors. Failed inputs retain availability information instead of being
-silently treated as empty, complete scopes. Strict hosts reject incomplete providers; editor logs
-report failures while retaining usable context.
+The provider reader validates supported snapshots before loading them. Arrays without an envelope,
+unversioned envelopes, unsupported revisions, malformed entries, or invalid provenance produce
+loading errors. Failed inputs retain availability information instead of being silently treated as
+empty, complete scopes. Strict hosts reject incomplete providers; editor logs report failures while
+retaining usable context.
 
 `resolveProviders` returns records, messages, resolved paths, and scopes by ID.
 `resolveProvidersOrThrow` rejects messages. `loadProject` combines discovery, providers, inheritance,

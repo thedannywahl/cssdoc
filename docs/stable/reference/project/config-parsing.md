@@ -19,7 +19,7 @@ header metadata are separate. Adding a tag doesn't add consumer-specific renderi
 
 #### Typed custom blocks
 
-In 1.1, a block definition can opt into a portable value contract:
+A block definition can opt into a portable value contract:
 
 ```json
 {
@@ -74,9 +74,6 @@ schema checks the model shape; resolved contract validation also checks values a
 The JSON emitter validates and projects typed blocks before publishing. Core's `toJson` rejects
 typed-block snapshots; use `@cssdoc/json` instead. For programmatic parsing and direct renderers,
 pass the active configuration so custom tags and inline aliases are interpreted consistently.
-
-Upgrade model consumers before producers: 1.1 readers accept supported 1.0 snapshots as untyped
-data, but 1.0 readers aren't guaranteed to accept 1.1 snapshots.
 
 ### supportForTags
 
@@ -145,5 +142,5 @@ default. See [membership outcomes](/reference/authoring/relationships#resolution
 
 When a record/global modifier competes with a local definition, base (default) prefers the explicit
 local definition and global prefers the global one. Null clears an inherited choice. Mark global
-modifiers with `{@global}` in the header; don't use an old `@global name prose` modifier declaration.
+modifiers with `{@global}` in the header.
 Record-level `@global` flags a global record and is a different grammar position.

@@ -150,7 +150,14 @@ test("round-trips public typed and untyped blocks through a provider without inh
  * @priority urgent - Invalid.
  * @priority low {@private} - Secret.
  * @boilerplate - Reusable wording.
- */ .base {}`,
+ * @part .base__body {@as body} - Body.
+ * @pseudo body::before - Decoration.
+ * @cssstate body:disabled {@private} - Secret state.
+ * @modifier .base__body--compact - Compact.
+ */ .base {}
+.base__body::before {}
+.base__body:disabled {}
+.base__body--compact {}`,
     { configuration },
   );
   const projected = projectPublicSnapshot(entries, { configuration });
@@ -166,6 +173,13 @@ test("round-trips public typed and untyped blocks through a provider without inh
     "invalid",
     "untyped",
   ]);
+  expect(result.entries[0].parts[0]).toMatchObject({
+    name: "body",
+    pseudoElements: [{ name: "before", description: "Decoration." }],
+    states: [{ name: "disabled" }],
+    modifiers: [{ name: "base__body--compact", description: "Compact." }],
+  });
+  expect(result.entries[0].parts[0].states?.[0].description).toBeUndefined();
   expect(JSON.stringify(result.entries)).not.toContain("Secret");
 
   const [child] = parseCssDocs("/** @component child */ .child {}");

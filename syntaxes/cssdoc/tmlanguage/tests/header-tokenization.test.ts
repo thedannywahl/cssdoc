@@ -1,3 +1,4 @@
+import { CSSDOC_TAGS } from "@cssdoc/spec";
 import { createHighlighter } from "shiki";
 import { expect, test } from "vite-plus/test";
 
@@ -257,6 +258,8 @@ const NO_ARGUMENT_HEADER_CASES = [
   "structure",
 ];
 
+const PROPERTY_HEADER = '/** @property --color {@syntax "<color>"} — Color. */';
+
 async function createTestHighlighter() {
   const highlighter = await createHighlighter({
     langs: [cssdocGrammar, "css"],
@@ -272,12 +275,15 @@ function partsFor(highlighter: Awaited<ReturnType<typeof createTestHighlighter>>
       theme: "github-light",
       includeExplanation: "scopeName",
     })
-    .flat()
-    .flatMap((token) => token.explanation ?? [])
-    .map((part) => ({
-      content: part.content,
-      scopes: part.scopes.map((scope) => scope.scopeName),
-    }));
+    .flatMap((line, index) => [
+      ...(index === 0 ? [] : [{ content: "\n", scopes: [] }]),
+      ...line
+        .flatMap((token) => token.explanation ?? [])
+        .map((part) => ({
+          content: part.content,
+          scopes: part.scopes.map((scope) => scope.scopeName),
+        })),
+    ]);
 }
 
 function textInScope(
@@ -290,6 +296,119 @@ function textInScope(
     .join("");
 }
 
+function rangesInScope(
+  parts: ReadonlyArray<{ content: string; scopes: readonly string[] }>,
+  scope: string,
+): Array<{ from: number; to: number }> {
+  let offset = 0;
+  const ranges: Array<{ from: number; to: number }> = [];
+  for (const part of parts) {
+    const from = offset;
+    offset += part.content.length;
+    if (!part.scopes.includes(scope) || part.scopes.includes("meta.header-metadata.cssdoc")) {
+      continue;
+    }
+    const previous = ranges.at(-1);
+    if (previous?.to === from) previous.to = offset;
+    else ranges.push({ from, to: offset });
+  }
+  return ranges;
+}
+
+test("covers every standard non-inline tag in the TextMate header role matrix", () => {
+  const sources = [
+    ...SELECTOR_HEADER_CASES,
+    ...ATTRIBUTE_STATE_CASES,
+    ...QUERY_HEADER_CASES,
+    ...MULTI_VALUE_HEADER_CASES,
+    ...REFERENCE_HEADER_CASES,
+    ...RECORD_HEADER_CASES,
+    ...GENERIC_HEADER_CASES,
+  ].map(({ source }) => source);
+  sources.push(PROPERTY_HEADER);
+  const tags = sources.map((source) => source.split(" ")[1].slice(1));
+  const expected = CSSDOC_TAGS.filter(({ kind }) => kind !== "inline").map(({ name }) => name);
+
+  expect([...new Set([...tags, ...NO_ARGUMENT_HEADER_CASES])].toSorted()).toEqual(
+    expected.toSorted(),
+  );
+});
+
+test("keeps all header matrix subjects and dividers at their exact source ranges", async () => {
+  const highlighter = await createTestHighlighter();
+  const cases = [
+    ...SELECTOR_HEADER_CASES.map((item) => ({
+      ...item,
+      scope: "entity.other.attribute-name.part.cssdoc",
+    })),
+    ...ATTRIBUTE_STATE_CASES.map(({ state, ...item }) => ({
+      ...item,
+      argument: state,
+      scope: "support.type.custom-property.cssdoc",
+    })),
+    ...QUERY_HEADER_CASES.map((item) => ({ ...item, scope: "variable.parameter.cssdoc" })),
+    ...RECORD_HEADER_CASES.map((item) => ({ ...item, scope: "entity.name.type.cssdoc" })),
+    ...GENERIC_HEADER_CASES.map((item) => ({ ...item, scope: "variable.parameter.cssdoc" })),
+    ...MULTI_VALUE_HEADER_CASES,
+    ...REFERENCE_HEADER_CASES.map(({ number, identifier, ...item }) => ({
+      ...item,
+      argument: number || identifier,
+      scope: number ? "constant.numeric.cssdoc" : "variable.parameter.cssdoc",
+    })),
+    {
+      source: PROPERTY_HEADER,
+      argument: "--color",
+      divider: "—",
+      scope: "support.type.custom-property.cssdoc",
+    },
+  ];
+  try {
+    for (const { source, argument, divider, scope } of cases) {
+      const parts = partsFor(highlighter, source);
+      const start = argument ? source.indexOf(argument) : -1;
+      const dividerStart = divider
+        ? source.indexOf(` ${divider} `, start + argument.length) + 1
+        : -1;
+
+      expect({ source, ranges: rangesInScope(parts, scope) }).toEqual({
+        source,
+        ranges: argument ? [{ from: start, to: start + argument.length }] : [],
+      });
+      expect({ source, ranges: rangesInScope(parts, "punctuation.separator.cssdoc") }).toEqual({
+        source,
+        ranges: divider ? [{ from: dividerStart, to: dividerStart + divider.length }] : [],
+      });
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("does not invent subjects for empty built-in headers", async () => {
+  const highlighter = await createTestHighlighter();
+  const subjectScopes = [
+    "entity.name.type.cssdoc",
+    "entity.other.attribute-name.part.cssdoc",
+    "support.type.custom-property.cssdoc",
+    "variable.parameter.cssdoc",
+    "constant.numeric.cssdoc",
+    "punctuation.separator.cssdoc",
+  ];
+  try {
+    for (const { name } of CSSDOC_TAGS.filter(({ kind }) => kind !== "inline")) {
+      const source = `/** @${name} */`;
+      const parts = partsFor(highlighter, source);
+
+      expect(textInScope(parts, "storage.type.class.cssdoc")).toBe(`@${name}`);
+      expect(subjectScopes.map((scope) => textInScope(parts, scope))).toEqual(
+        subjectScopes.map(() => ""),
+      );
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
 test("tokenizes selector-shaped header values without swallowing metadata or prose", async () => {
   const highlighter = await createTestHighlighter();
   try {
@@ -301,6 +420,48 @@ test("tokenizes selector-shaped header values without swallowing metadata or pro
         argument: textInScope(parts, "entity.other.attribute-name.part.cssdoc"),
         divider: textInScope(parts, "punctuation.separator.cssdoc"),
       }).toEqual({ source, argument, divider });
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("keeps repeated subject text in prose outside exact header scopes", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    for (const { source, scope, subject } of [
+      {
+        source: "/** @pseudo body::before - body::before 😀 */",
+        scope: "entity.other.attribute-name.part.cssdoc",
+        subject: "body::before",
+      },
+      {
+        source: "/** @member item, button - item, button 😀 */",
+        scope: "entity.name.type.cssdoc",
+        subject: "item, button",
+      },
+      {
+        source: "/** @remarks a11y - a11y 😀 */",
+        scope: "variable.parameter.cssdoc",
+        subject: "a11y",
+      },
+    ]) {
+      const parts = partsFor(highlighter, source);
+      let offset = 0;
+      const spans: Array<{ from: number; to: number }> = [];
+      for (const part of parts) {
+        const from = offset;
+        offset += part.content.length;
+        if (!part.scopes.includes(scope)) continue;
+        const previous = spans.at(-1);
+        if (previous?.to === from) previous.to = offset;
+        else spans.push({ from, to: offset });
+      }
+
+      expect(offset).toBe(source.length);
+      expect(spans).toEqual([
+        { from: source.indexOf(subject), to: source.indexOf(subject) + subject.length },
+      ]);
     }
   } finally {
     highlighter.dispose();
@@ -336,6 +497,46 @@ test("keeps following tags active after incomplete header metadata", async () =>
     const parts = partsFor(highlighter, source);
 
     expect(textInScope(parts, "storage.type.class.cssdoc")).toContain("@component");
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("recovers the next tag after incomplete built-in headers", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    for (const { name } of CSSDOC_TAGS.filter((tag) => tag.kind !== "inline")) {
+      const header = name === "structure" ? "@structure\n * .card { [data-open" : `@${name} {@`;
+      const source = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
+      const next = source.indexOf("@component sample");
+
+      expect({
+        name,
+        recovered: rangesInScope(partsFor(highlighter, source), "storage.type.class.cssdoc").some(
+          ({ from, to }) => from === next && to === next + "@component".length,
+        ),
+      }).toEqual({ name, recovered: true });
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
+test("recovers later tags after incomplete part surface headers", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    for (const header of [
+      '@part [data-slot="body',
+      "@pseudo body::",
+      "@cssstate body:state(",
+      '@cssstate body[aria-expanded="',
+      '@modifier body[data-size="',
+    ]) {
+      const source = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
+      const tags = textInScope(partsFor(highlighter, source), "storage.type.class.cssdoc");
+
+      expect(tags).toContain("@component");
+    }
   } finally {
     highlighter.dispose();
   }
@@ -481,8 +682,7 @@ test("tokenizes generic, list-valued, and metadata-bearing header arguments", as
 test("tokenizes property values and prose dividers around header metadata", async () => {
   const highlighter = await createTestHighlighter();
   try {
-    const source = '/** @property --color {@syntax "<color>"} — Color. */';
-    const parts = partsFor(highlighter, source);
+    const parts = partsFor(highlighter, PROPERTY_HEADER);
 
     expect(textInScope(parts, "support.type.custom-property.cssdoc")).toBe("--color");
     expect(textInScope(parts, "variable.parameter.cssdoc")).toContain("<color>");

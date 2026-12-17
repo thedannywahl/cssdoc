@@ -120,3 +120,21 @@ test("qualified modifier hover shows the owning part and its description", () =>
   expect(hover?.contents).toContain("card__body--compact");
   expect(hover?.contents).toContain("Compact body");
 });
+
+test("qualified modifier hover includes its replacement and targeted guidance", () => {
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier body.card__body--old {@deprecated} {@replacement .card__body--new} - Old.
+ * @remarks deprecation {@for body.card__body--old} - Use the new variant.
+ */
+.card {}
+.card__body {}
+.card__body--old {}
+.card__body--new {}`;
+  const service = new CssDocLanguageService(createIndex(""));
+  const hover = service.hover(text, { line: 2, character: 20 }, "card.css", "css");
+
+  expect(hover?.contents).toContain("**Deprecated**");
+  expect(hover?.contents).toContain("`.card__body--new`");
+  expect(hover?.contents).toContain("Use the new variant.");
+});

@@ -75,6 +75,56 @@ test("discovers states only on the owning compound and attaches qualified prose"
   expect(entry.states).toEqual([]);
 });
 
+test("keeps every state kind separate on the root and multiple parts", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @part .card__footer {@as footer} - Footer.
+ * @cssstate :disabled - Root disabled.
+ * @cssstate .is-open - Root open.
+ * @cssstate [aria-expanded="true"] - Root expanded.
+ * @cssstate :state(active) - Root active.
+ * @cssstate body:disabled - Body disabled.
+ * @cssstate body.is-open - Body open.
+ * @cssstate body[aria-expanded="true"] - Body expanded.
+ * @cssstate body:state(active) - Body active.
+ * @cssstate footer:disabled - Footer disabled.
+ * @cssstate footer.is-open - Footer open.
+ * @cssstate footer[aria-expanded="true"] - Footer expanded.
+ * @cssstate footer:state(active) - Footer active.
+ */
+.card:disabled, .card__body:disabled, .card__footer:disabled {}
+.card.is-open, .card__body.is-open, .card__footer.is-open {}
+.card[aria-expanded="true"], .card__body[aria-expanded="true"], .card__footer[aria-expanded="true"] {}
+.card:state(active), .card__body:state(active), .card__footer:state(active) {}`,
+    {
+      modifierConvention: {
+        structure: "chained",
+        separator: "",
+        statePrefixes: ["is-"],
+        statePseudoClasses: ["disabled"],
+      },
+    },
+  );
+  const states = (owner: string) => [
+    { name: "active", kind: "custom", description: `${owner} active.` },
+    {
+      name: "aria-expanded=true",
+      kind: "attribute",
+      selector: '[aria-expanded="true"]',
+      description: `${owner} expanded.`,
+    },
+    { name: "disabled", kind: "pseudo-class", description: `${owner} disabled.` },
+    { name: "is-open", kind: "class", description: `${owner} open.` },
+  ];
+
+  expect(entry.states).toMatchObject(states("Root"));
+  expect(entry.parts.find((part) => part.name === "body")?.states).toMatchObject(states("Body"));
+  expect(entry.parts.find((part) => part.name === "footer")?.states).toMatchObject(
+    states("Footer"),
+  );
+});
+
 test("collects part states through nested selectors and scope without inventing state prose", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @part .card__body {@as body} - Body.
@@ -112,6 +162,28 @@ test("discovers escaped custom states by CSS identifier identity", () => {
     },
   ]);
 });
+
+test.each([":host(.icon)", "#icon", '[data-slot="icon"]'])(
+  "keeps pseudo-elements and states on the %s part",
+  (selector) => {
+    const [entry] = parseCssDocs(`/** @component card
+ * @part ${selector} {@as icon} - Icon.
+ * @pseudo icon::before - Decoration.
+ * @cssstate icon:disabled - Disabled.
+ */
+.card {}
+${selector}::before {}
+${selector}:disabled {}`);
+
+    expect(entry.parts.find((part) => part.name === "icon")).toMatchObject({
+      selector,
+      pseudoElements: [{ name: "before", description: "Decoration." }],
+      states: [{ name: "disabled", kind: "pseudo-class", description: "Disabled." }],
+    });
+    expect(entry.pseudoElements).toEqual([]);
+    expect(entry.states).toEqual([]);
+  },
+);
 
 test("inherits part-state prose by CSS identity and redacts private descriptions", () => {
   const [base, child] = parseCssDocs(`/** @component base

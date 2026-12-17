@@ -348,3 +348,15 @@ test("keeps following tags active after incomplete header metadata", () => {
 
   expect(label(src)).toContainEqual({ type: "tag", text: "@component" });
 });
+
+test.each([
+  '@part [data-slot="body',
+  "@pseudo body::",
+  "@cssstate body:state(",
+  '@cssstate body[aria-expanded="',
+  '@modifier body[data-size="',
+])("retains a following tag after incomplete %s", (header) => {
+  const src = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
+
+  expect(label(src)).toContainEqual({ type: "tag", text: "@component" });
+});

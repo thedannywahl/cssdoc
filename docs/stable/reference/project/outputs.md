@@ -56,8 +56,8 @@ an I/O failure can still interrupt writes.
 
 Markdown tracks .cssdoc-pages.json, HTML .cssdoc-html-pages.json, and JSON .cssdoc-json-pages.json.
 Only previously tracked generated files are removed when no longer produced. Other files remain.
-The first build after upgrading cannot identify older untracked generated pages; review those
-manually. Turning off JSON per-record/schema options removes previously tracked optional files.
+Review untracked generated pages manually. Turning off JSON per-record/schema options removes
+previously tracked optional files.
 
 Pass baseHref/destinations consistently to pages, digests, and generators. CEM/custom-data defaults
 use relative Markdown links; choose an appropriate published prefix or empty prefix for unlinked
