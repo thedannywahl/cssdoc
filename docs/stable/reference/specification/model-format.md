@@ -25,8 +25,8 @@ and per-record JSON use this same envelope; per-record files contain exactly one
 emitter's optional `index.json` is a separate list of name/kind/class/summary/path rows whose paths
 are relative to that index. It isn't itself a provider model.
 
-The loader accepts the current revision and `1.0.0` models and validates entries. Unversioned files
-and unsupported revisions are rejected.
+The loader validates supported model revisions and their entries. Unversioned files and unsupported
+revisions are rejected.
 
 ## Authoring and public views
 
@@ -34,8 +34,7 @@ Parsing/project loading retains authored private content, provenance, unresolved
 structured prose. `prose` carries remark kinds, source spans, modes, links, and inheritance origins.
 Examples are objects with text and optional labels/privacy/prose/origin. Property registrations use
 `initialValue` plus descriptor provenance. Membership separates authored declarations from resolved
-outcomes. The `usage`, `accessibility`, `privateRemarks`, `see`, `compat`, `demo`, and
-`defaultValue` fields aren't part of the model.
+outcomes.
 
 Public emitters omit internal records and private prose by default and project private references.
 Pass the original resolved project for cross-file/provider projection. A severity override doesn't

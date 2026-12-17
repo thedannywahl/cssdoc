@@ -25,7 +25,7 @@ providers.
 
 ### Public entry points
 
-These docs describe cssdoc 1.0, which requires Node.js 26 or later.
+cssdoc requires Node.js 26 or later.
 
 | Entry                          | Use                                                                         |
 | ------------------------------ | --------------------------------------------------------------------------- |
