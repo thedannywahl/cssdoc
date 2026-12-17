@@ -4,6 +4,9 @@ import { join } from "node:path";
 
 import * as babelParser from "@babel/eslint-parser";
 import * as embedded from "@cssdoc/embedded";
+import { createEstreeInterpolationResolver, type EstreeProgram } from "@cssdoc/embedded-estree";
+import { createBabelInterpolationResolver } from "@cssdoc/embedded-estree/babel";
+import { createOxcInterpolationResolver } from "@cssdoc/embedded-estree/oxc";
 import * as lintCore from "@cssdoc/lint-core";
 import { Linter } from "eslint";
 import { expect, test, vi } from "vite-plus/test";
@@ -146,6 +149,64 @@ test("embedded preset accepts the configured TypeScript ESLint parser", () => {
   expect(messages.some((message) => message.message.includes("card--missing"))).toBe(true);
   expect(messages.some((message) => message.message.includes("card--big"))).toBe(false);
   expect(messages.some((message) => message.fatal)).toBe(false);
+});
+
+test("ESLint-provided programs resolve interpolations like the standalone adapters", () => {
+  const source = [
+    'const label = "é😀";',
+    'const size = "big";',
+    'const tone = "soft";',
+    "/** @component card */",
+    "const style = css`.card {} .card--${size} {} .card--${tone} {}`;",
+  ].join("\n");
+  const projection = embedded.projectCssWithInterpolations(source, { host: "js" });
+  const expected = ["size", "tone"].map((name) => {
+    const start = source.indexOf(`\${${name}}`);
+    return {
+      start,
+      end: start + name.length + 3,
+      kind: "literal",
+      value: name === "size" ? "big" : "soft",
+    };
+  });
+  const resolutions: unknown[] = [];
+  const isProgram = (value: unknown): value is EstreeProgram =>
+    typeof value === "object" && value !== null && "type" in value && value.type === "Program";
+  const config: Linter.Config = {
+    plugins: {
+      probe: {
+        rules: {
+          resolve: {
+            create(context) {
+              return {
+                Program() {
+                  const program = context.sourceCode.ast;
+                  if (!isProgram(program)) {
+                    throw new TypeError("ESLint did not provide an ESTree program");
+                  }
+                  resolutions.push(createEstreeInterpolationResolver(program)(source, projection));
+                },
+              };
+            },
+          },
+        },
+      },
+    },
+    rules: { "probe/resolve": "error" },
+  };
+  for (const parser of [undefined, babelParser]) {
+    const options = parser
+      ? { languageOptions: { parser, parserOptions: { requireConfigFile: false } } }
+      : {};
+
+    expect(new Linter().verify(source, { ...config, ...options }, "test.js")).toEqual([]);
+  }
+  resolutions.push(
+    createBabelInterpolationResolver("test.js")(source, projection),
+    createOxcInterpolationResolver("test.js")(source, projection),
+  );
+
+  expect(resolutions).toEqual([expected, expected, expected, expected]);
 });
 
 test("a fully documented stylesheet produces no messages", () => {
