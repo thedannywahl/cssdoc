@@ -444,6 +444,59 @@ test("pure renderers and builds agree for a themed nested record and index", () 
   }
 });
 
+test("retained hook data cannot change another page, the index, or the input", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-hook-isolation-"));
+  const entries = parseCssDocs(`/** @component alpha
+ * @part .alpha__body - Alpha body.
+ */ .alpha {} .alpha__body {}
+/** @component beta
+ * @part .beta__body - Beta body.
+ */ .beta {} .beta__body {}`);
+  const original = JSON.stringify(entries);
+  let retainedPart: object | undefined;
+  const visited: string[] = [];
+  const mutations: boolean[] = [];
+
+  try {
+    const result = buildHtml({
+      entries,
+      outDir,
+      hooks: {
+        sections: [
+          {
+            key: "parts",
+            render: ({ entry, defaultContent }) => {
+              visited.push(entry.name);
+              if (retainedPart) mutations.push(Reflect.set(retainedPart, "name", "changed"));
+              retainedPart = entry.parts[0];
+              mutations.push(Reflect.set(retainedPart, "description", "changed"));
+              return defaultContent;
+            },
+          },
+        ],
+        index: ({ entries: projected, body }) => {
+          expect(retainedPart).toBeDefined();
+
+          mutations.push(Reflect.set(retainedPart!, "name", "changed"));
+
+          expect(projected.map(({ name }) => name)).toEqual(["alpha", "beta"]);
+
+          return body;
+        },
+      },
+    });
+
+    expect(visited).toEqual(["alpha", "beta"]);
+    expect(mutations).toEqual([false, false, false, false]);
+    expect(readFileSync(join(outDir, "alpha.html"), "utf8")).toContain("Alpha body.");
+    expect(readFileSync(join(outDir, "beta.html"), "utf8")).toContain("Beta body.");
+    expect(readFileSync(result.indexPath, "utf8")).not.toContain("changed");
+    expect(JSON.stringify(entries)).toBe(original);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
 test("hook failures identify the page and happen before build writes", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-hook-error-"));
   const cause = new Error("index callback failed");
