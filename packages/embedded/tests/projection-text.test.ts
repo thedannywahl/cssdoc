@@ -45,3 +45,11 @@ test("recognizes standalone interpolations between escaped template newlines", (
   );
   expect(parseCssDocsFromSource(source, { host: "js" })[0].className).toBe(".card");
 });
+
+test("resumes whitespace projection after quoted content and comments", () => {
+  const source = "const styles = css`" + String.raw`/* " */\n.x{content:"\"\\n";}\n.y{}` + "`;";
+  const projection = projectCss(source, { host: "js" });
+
+  expect(projection).toContain(String.raw`/* " */  .x{content:"\"\\n";}  .y{}`);
+  expect(projection).toHaveLength(source.length);
+});

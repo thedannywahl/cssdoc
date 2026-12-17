@@ -43,14 +43,9 @@ function writeEscapedTemplateBacktickRun(
 }
 
 /** Keeps line-break evidence for interpolation classification without shifting projection offsets. */
-function projectWhitespaceEscape(
-  out: string[],
-  index: number,
-  quote: string,
-  lineBreaks: number[],
-): void {
+function projectWhitespaceEscape(out: string[], index: number, lineBreaks: number[]): void {
   const next = out[index + 1];
-  if (quote || !["n", "r", "t", "f"].includes(next)) return;
+  if (!["n", "r", "t", "f"].includes(next)) return;
   if (next === "n" || next === "r") lineBreaks.push(index);
   out[index] = " ";
   out[index + 1] = " ";
@@ -69,32 +64,40 @@ export function templateInterpolationSource(
   return chars.join("");
 }
 
+/** Skips a CSS comment without interpreting its contents as template escapes. */
+function skipCssComment(out: readonly string[], start: number, end: number): number {
+  for (let i = start + 2; i < end; i++) {
+    if (out[i] === "*" && out[i + 1] === "/" && i + 1 < end) return i + 2;
+  }
+  return end;
+}
+
+/** Skips a CSS string, including escaped quotes. */
+function skipCssString(out: readonly string[], start: number, end: number): number {
+  const quote = out[start];
+  for (let i = start + 1; i < end; i++) {
+    if (out[i] === BACKSLASH_CHAR && i + 1 < end) i++;
+    else if (out[i] === quote) return i + 1;
+  }
+  return end;
+}
+
 /** Replaces JavaScript whitespace escapes outside CSS strings and comments with offset-safe spaces. */
 export function projectTemplateWhitespace(
   out: string[],
   range: { start: number; end: number },
   lineBreaks: number[],
 ): void {
-  let quote = "";
-  let comment = false;
   for (let i = range.start; i < range.end; i++) {
     const char = out[i];
     const next = out[i + 1];
-    if (comment) {
-      if (char === "*" && next === "/") {
-        comment = false;
-        i++;
-      }
-    } else if (char === BACKSLASH_CHAR && i + 1 < range.end) {
-      projectWhitespaceEscape(out, i, quote, lineBreaks);
-      i++;
-    } else if (quote) {
-      if (char === quote) quote = "";
-    } else if (char === "/" && next === "*") {
-      comment = true;
-      i++;
+    if (char === "/" && next === "*") {
+      i = skipCssComment(out, i, range.end) - 1;
     } else if (['"', "'"].includes(char)) {
-      quote = char;
+      i = skipCssString(out, i, range.end) - 1;
+    } else if (char === BACKSLASH_CHAR && i + 1 < range.end) {
+      projectWhitespaceEscape(out, i, lineBreaks);
+      i++;
     }
   }
 }
