@@ -44,7 +44,7 @@ import { requiredCapture, unquote, type Collected } from "./collectors.ts";
  * {@link InlineCommentMode}. Either side may be absent; when both are present, `append`/`prepend` join
  * them (tag-first / comment-first), `replace` takes the comment, and `ignore` keeps only the tag.
  */
-function combineDescription(
+export function combineDescription(
   mode: InlineCommentMode,
   tag: string | undefined,
   inline: string | undefined,

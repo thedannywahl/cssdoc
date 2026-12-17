@@ -26,6 +26,17 @@ export function partPseudoKey(part: CssPart, pseudo: CssPseudoElement): Selector
     : { status: "invalid" };
 }
 
+/** Resolves a part documentation name or selector without choosing among collisions. */
+export function partOwnersForSubject(parts: readonly CssPart[], subject: string): CssPart[] {
+  const selector = [".", "#", "[", ":"].some((prefix) => subject.startsWith(prefix));
+  const key = selector ? selectorKey(subject, "part") : undefined;
+  return parts.filter((part) => {
+    if (!selector) return part.name === subject;
+    const candidate = selectorKey(part.selector ?? `.${part.name}`, "part");
+    return key?.status === "valid" && candidate.status === "valid" && key.key === candidate.key;
+  });
+}
+
 /** Resolves an authored part pseudo subject without guessing between owners. */
 export function partPseudoBodyKey(
   entry: CssDocEntry,
@@ -33,13 +44,7 @@ export function partPseudoBodyKey(
 ): SelectorKey {
   const parsed = parsePartPseudoArg(headerSubject(body.header));
   if (!parsed) return { status: "invalid" };
-  const selector = [".", "#", "[", ":"].some((prefix) => parsed.owner.startsWith(prefix));
-  const key = selector ? selectorKey(parsed.owner, "part") : undefined;
-  const owners = entry.parts.filter((part) => {
-    if (!selector) return part.name === parsed.owner;
-    const candidate = selectorKey(part.selector ?? `.${part.name}`, "part");
-    return key?.status === "valid" && candidate.status === "valid" && key.key === candidate.key;
-  });
+  const owners = partOwnersForSubject(entry.parts, parsed.owner);
   return owners.length === 1
     ? partPseudoKey(owners[0], { name: parsed.pseudo })
     : { status: "invalid" };

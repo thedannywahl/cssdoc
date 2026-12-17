@@ -42,7 +42,8 @@ import type {
   ParseOptions,
 } from "./model.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
-import { collect, type Collected } from "./parse/collectors.ts";
+import { collect, createCollected, type Collected } from "./parse/collectors.ts";
+import { collectPartPseudos } from "./parse/part-pseudos.ts";
 import {
   mergeRegistrations,
   registrationRegion,
@@ -231,6 +232,7 @@ function buildEntry(
   mergeAuthoredRelationships(selectedDoc, acc, matcher);
   mergeAuthoredEffects(selectedDoc, acc, matcher);
   mergePartDescriptions(selectedDoc, acc, inlineMode, matchSurface);
+  collectPartPseudos(selectedDoc, acc, matcher, inlineMode, nodes, interpolations, generatedRoot);
   mergeDirectDescriptions(selectedDoc.cssParts, acc.shadowParts);
   mergePseudoDescriptions(selectedDoc, acc, inlineMode);
   mergeStateDescriptions(selectedDoc, acc);
@@ -623,31 +625,6 @@ function bareSelectors(
     }
     return node.type === "atrule" && node.nodes ? bareSelectors(node.nodes, interpolations) : [];
   });
-}
-
-/** Creates an empty accumulator for one record's derived CSS facts. */
-function createCollected(className: string): Collected {
-  return {
-    className,
-    selectors: [],
-    rootSelectors: [],
-    modifiers: new Map(),
-    parts: new Map(),
-    shadowParts: new Map(),
-    pseudoElements: new Map(),
-    states: new Map(),
-    consumed: new Set(),
-    declared: new Map(),
-    functions: new Map(),
-    animations: new Map(),
-    layers: new Map(),
-    conditions: [],
-    conditionOccurrences: [],
-    scopes: [],
-    todos: [],
-    annotations: new Map(),
-    refs: [],
-  };
 }
 
 /**

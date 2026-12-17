@@ -2,6 +2,7 @@ import { comment } from "postcss";
 import { expect, test } from "vite-plus/test";
 
 import { CssDocConfiguration } from "../src/configuration.ts";
+import { projectPublicEntry } from "../src/examples.ts";
 import { isCssDocComment, parseCssDocs } from "../src/parse.ts";
 import { scopeKey, supportsKey } from "../src/selectors.ts";
 
@@ -62,6 +63,146 @@ test("a missing part pseudo annotation does not document a root pseudo or invent
 
   expect(entry.parts).toEqual([]);
   expect(entry.pseudoElements).toEqual([{ name: "before", description: undefined }]);
+});
+
+test("discovers distinct root and part pseudo-elements and resolves aliases in either tag order", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @pseudo body::before {@as swatch} - Body decoration.
+ * @part .card__body {@as body} - Body.
+ * @pseudo .card__footer::before - Footer decoration.
+ * @pseudo ::before - Root decoration.
+ */
+.card::before {}
+.card__body::before, .card__footer::before {}
+.card__footer::after {}
+.card__body::not-a-native-pseudo {}
+.card__body:has(.card__footer::marker) {}
+.card__body .unrelated::selection {}`);
+
+  expect(entry.pseudoElements).toEqual([{ name: "before", description: "Root decoration." }]);
+  expect(entry.parts.find((part) => part.name === "body")?.pseudoElements).toEqual([
+    { name: "swatch", selector: "::before", description: "Body decoration." },
+  ]);
+  expect(entry.parts.find((part) => part.name === "card__footer")?.pseudoElements).toEqual([
+    { name: "after" },
+    { name: "before", description: "Footer decoration." },
+  ]);
+});
+
+test("matches escaped and attribute part identities without treating annotations as CSS evidence", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body\\.wide {@as body} - Wide body.
+ * @part [data-slot="label"] {@as label} - Label.
+ * @pseudo body::before - Body decoration.
+ * @pseudo [data-slot="label"]::after - Label decoration.
+ * @pseudo label::marker - Missing marker.
+ */
+.card__body\\.wide::before {}
+.card [data-slot="label"]::after {}`);
+
+  expect(entry.parts.find((part) => part.name === "body")?.pseudoElements).toEqual([
+    { name: "before", description: "Body decoration." },
+  ]);
+  expect(entry.parts.find((part) => part.name === "label")?.pseudoElements).toEqual([
+    { name: "after", description: "Label decoration." },
+  ]);
+});
+
+test("does not apply pseudo aliases that collide within one part", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @pseudo .card__body::before {@as decoration} - Before.
+ * @pseudo .card__body::after {@as decoration} - After.
+ */
+.card__body::before, .card__body::after {}`);
+
+  expect(entry.parts[0].pseudoElements).toEqual([{ name: "after" }, { name: "before" }]);
+});
+
+test("discovers part pseudos in nested rules, selector lists, and scopes", () => {
+  const [entry] = parseCssDocs(`/** @component card */
+.card {}
+.card__body, .card__footer {
+  &::before {}
+  &:disabled { &::after {} }
+  & > .other { &::selection {} }
+}
+@scope (.card) { .card__body::marker {} }`);
+
+  for (const name of ["card__body", "card__footer"]) {
+    const pseudoElements = entry.parts.find((part) => part.name === name)?.pseudoElements ?? [];
+
+    expect(pseudoElements.map((pseudo) => pseudo.name)).toEqual(
+      name === "card__body" ? ["after", "before", "marker"] : ["after", "before"],
+    );
+  }
+});
+
+test("derives part-owned pseudos from a part's scope root", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body}
+ * @pseudo body::before - Body.
+ * @part [data-slot="label"] {@as label}
+ * @pseudo label::after - Label.
+ */
+.card {}
+@scope (.card__body) {
+  :scope::before {}
+  &::after {}
+}
+@scope ([data-slot="label"]) {
+  :scope::after {}
+}`);
+
+  expect(entry.parts.find((part) => part.name === "body")?.pseudoElements).toEqual([
+    { name: "after" },
+    { name: "before", description: "Body." },
+  ]);
+  expect(entry.parts.find((part) => part.name === "label")?.pseudoElements).toEqual([
+    { name: "after", description: "Label." },
+  ]);
+});
+
+test("collects part pseudos under generated root evidence", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card */
+& > .body { &::before {} }`,
+    { generatedRootOffsets: [0] },
+  );
+
+  expect(entry.parts.find((part) => part.name === "body")?.pseudoElements).toEqual([
+    { name: "before" },
+  ]);
+});
+
+test("does not attribute a pseudo on a compound with multiple part owners", () => {
+  const [entry] = parseCssDocs(`/** @component card */
+.card__body.card__footer::before {}`);
+
+  expect(entry.parts.every((part) => !part.pseudoElements?.length)).toBe(true);
+});
+
+test("discovers a pseudo from a BEM part modifier without creating a root pseudo", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @pseudo .card__body::before - Body decoration.
+ */ .card {}
+.card__body--compact::before {}`);
+
+  expect(entry.pseudoElements).toEqual([]);
+  expect(entry.parts.find((part) => part.name === "card__body")?.pseudoElements).toEqual([
+    { name: "before", description: "Body decoration." },
+  ]);
+});
+
+test("keeps private CSS-backed pseudo prose out of public projections", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body}
+ * @pseudo body::before {@private} - Private decoration.
+ */ .card {} .card__body::before {}`);
+
+  expect(entry.prose?.some((body) => body.private && body.text === "Private decoration.")).toBe(
+    true,
+  );
+  expect(JSON.stringify(projectPublicEntry(entry))).not.toContain("Private decoration.");
 });
 
 test("global prefixed utilities own standalone modifier classes, not descendant or unrelated classes", () => {
