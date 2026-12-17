@@ -37,6 +37,7 @@ import {
   completeCustomProperties,
   hoverForClass,
   hoverForCustomProperty,
+  hoverForPartSurface,
   hoverForSelectorContext,
   definitionForSelectorContext,
   resolveNaming,
@@ -45,10 +46,16 @@ import {
 import type { NamedRegExp } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { directiveTagCompletions, docTagCompletions } from "./service/completions.ts";
+import {
+  directiveTagCompletions,
+  docTagCompletions,
+  partPseudoCompletions,
+  toCompletion,
+} from "./service/completions.ts";
 import {
   authoringDefinition,
   classDefinition,
+  partSurfaceTarget,
   propertyDefinition,
   toLocation,
 } from "./service/definition.ts";
@@ -276,6 +283,15 @@ export class CssDocLanguageService {
       () => this.scopeForPath(path).configuration ?? new CssDocConfiguration(),
     );
     if (tags !== undefined) return tags;
+    const pseudos = partPseudoCompletions(
+      text,
+      offset,
+      path,
+      languageId,
+      this.scopeForPath(path),
+      this.embeddedOptions,
+    );
+    if (pseudos !== undefined) return pseudos;
 
     const isCustomProperty = COMPLETION_VAR.exec(before) !== null;
     // Class completion — in a `class`/`className` attribute, or a usage helper (`clsx(…)`, Vue
@@ -507,6 +523,10 @@ export class CssDocLanguageService {
     };
     const index = tryCreateAuthoringIndex(text, indexOptions, generatedRoots);
     if (!index) return undefined;
+    const surface = partSurfaceTarget(text, offset, index, scope.configuration);
+    if (surface) {
+      return hoverForPartSurface(surface.info, surface.subject, surface.tag);
+    }
     // Restore any `${…}` the projection masked (a no-op for a real stylesheet, where source === text).
     const card = (contents: string): LspHover => ({
       contents: unmaskContent(contents, text, source),
@@ -526,16 +546,8 @@ export class CssDocLanguageService {
       return h ? card(h.contents) : undefined;
     };
 
-    const prop = propertyAt(text, offset);
-    if (prop) {
-      const h = hoverForCustomProperty(
-        prop.name,
-        index,
-        project ?? index,
-        authorHoverReferences(this.scopeForPath(path)),
-      );
-      if (h) return card(h.contents);
-    }
+    const propertyHover = this.authoringPropertyHover(text, offset, index, project, path);
+    if (propertyHover) return card(propertyHover.contents);
 
     const family = attributeFamilyHover(text, offset, index, clsCard);
     if (family) return family;
@@ -546,6 +558,24 @@ export class CssDocLanguageService {
     return this.externalClassHover(cls, index, siblings, project, exampleFilter, () =>
       authorHoverReferences(this.scopeForPath(path)),
     );
+  }
+
+  private authoringPropertyHover(
+    text: string,
+    offset: number,
+    index: CssDocIndex,
+    project?: CssDocIndex,
+    path?: string,
+  ): LspHover | undefined {
+    const prop = propertyAt(text, offset);
+    return prop
+      ? hoverForCustomProperty(
+          prop.name,
+          index,
+          project ?? index,
+          authorHoverReferences(this.scopeForPath(path)),
+        )
+      : undefined;
   }
 
   private externalClassHover(
@@ -766,21 +796,4 @@ export class CssDocLanguageService {
       dialect !== "css",
     );
   }
-}
-
-/** Copies provider completion data into the LSP completion shape. */
-function toCompletion(c: {
-  label: string;
-  detail?: string;
-  documentation?: string;
-  deprecated?: boolean;
-  sortText?: string;
-}): LspCompletion {
-  return {
-    label: c.label,
-    detail: c.detail,
-    documentation: c.documentation,
-    deprecated: c.deprecated,
-    sortText: c.sortText,
-  };
 }

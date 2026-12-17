@@ -1,16 +1,31 @@
 import type { CssDocConfiguration } from "@cssdoc/core";
+import { resolveParser } from "@cssdoc/dialects";
 import { detectEmbeddedHost, extractCssBlocks, projectCss } from "@cssdoc/embedded";
+import type { CssDocIndex } from "@cssdoc/index";
 import {
+  PART_SURFACE_TAGS,
+  completePartModifierSubjects,
+  completePartPseudoSubjects,
+  completePartStateSubjects,
   completeCustomBlockMetadata,
   completeCustomBlockValue,
   completeDirectiveTags,
+  partSurfaceCompletionAt,
   releaseStageCompletions,
 } from "@cssdoc/providers";
 import { COMMENT_END_TEXT, DOC_COMMENT_START_TEXT } from "@cssdoc/regex";
 
-import { CSS_LANGUAGES, hostForLanguageId } from "./embedded-authoring.ts";
+import { authoringRecordAt } from "./authoring-record.ts";
+import {
+  CSS_LANGUAGES,
+  embeddedAuthoring,
+  hostForLanguageId,
+  stylesheetDialect,
+} from "./embedded-authoring.ts";
+import { tryCreateAuthoringIndex } from "./embedded-index.ts";
+import type { EmbeddedOptionsCache } from "./embedded-options.ts";
 import { rangeOf } from "./position.ts";
-import type { LspCompletion } from "./types.ts";
+import type { ConfigScope, LspCompletion } from "./types.ts";
 
 /** Recognizes a partially typed documentation tag at the cursor. */
 const COMPLETION_TAG = /(?:^|[\s*])@[\w-]*$/u;
@@ -20,6 +35,35 @@ const COMPLETION_INLINE_TAG = /\{@[\w-]*$/u;
 const COMPLETION_TAG_SUFFIX = /^[\w-]*/u;
 /** Recognizes a release-stage value at the cursor. */
 const RELEASE_STAGE_VALUE = /@stage[ \t]+[\w-]*$/u;
+/** Selects subject completions by part surface tag. */
+const PART_COMPLETIONS = {
+  pseudo: completePartPseudoSubjects,
+  cssstate: completePartStateSubjects,
+  modifier: completePartModifierSubjects,
+};
+/** Labels completion items by part surface tag. */
+const PART_COMPLETION_DETAILS = {
+  pseudo: "part pseudo-element",
+  cssstate: "part CSS state",
+  modifier: "part modifier",
+};
+
+/** Copies provider completion data into the LSP completion shape. */
+export function toCompletion(c: {
+  label: string;
+  detail?: string;
+  documentation?: string;
+  deprecated?: boolean;
+  sortText?: string;
+}): LspCompletion {
+  return {
+    label: c.label,
+    detail: c.detail,
+    documentation: c.documentation,
+    deprecated: c.deprecated,
+    sortText: c.sortText,
+  };
+}
 
 /** Checks for a tag or stage value before projecting an embedded document. */
 function isDocCompletionCandidate(before: string, open: number): boolean {
@@ -101,6 +145,76 @@ export function docTagCompletions(
   if (values !== undefined) return values;
   if (!tagCandidate) return undefined;
   return tagCompletions(text, before, offset, config, false);
+}
+
+/** Complete part pseudo subjects using the current document's CSS-backed surfaces. */
+export function partPseudoCompletions(
+  text: string,
+  offset: number,
+  path: string | undefined,
+  languageId: string | undefined,
+  scope: ConfigScope,
+  options: EmbeddedOptionsCache,
+): LspCompletion[] | undefined {
+  if (!isPseudoCompletionCandidate(text, offset)) return undefined;
+  if (!isAuthoringPosition(text, offset, path, languageId)) return undefined;
+  const embedded = embeddedAuthoring(text, path, languageId, options);
+  const css = embedded?.text ?? text;
+  const index = tryCreateAuthoringIndex(
+    css,
+    {
+      file: path,
+      configuration: scope.configuration,
+      parse: embedded?.parse ?? resolveParser(stylesheetDialect(path, languageId)),
+      interpolations: embedded?.interpolations,
+      recordEndOffsets: embedded?.recordEndOffsets,
+    },
+    embedded?.generatedRoots,
+  );
+  return index && partPseudoCompletionsInIndex(css, text, offset, index, scope.configuration);
+}
+
+/** Skip index construction outside an unfinished documentation header. */
+function isPseudoCompletionCandidate(text: string, offset: number): boolean {
+  const before = text.slice(0, offset);
+  const open = before.lastIndexOf(DOC_COMMENT_START_TEXT);
+  return (
+    open !== -1 &&
+    open > before.lastIndexOf(COMMENT_END_TEXT) &&
+    before.slice(before.lastIndexOf("\n") + 1).includes("@")
+  );
+}
+
+/** Translate a matching record's pseudo suggestions into editor completion items. */
+function partPseudoCompletionsInIndex(
+  css: string,
+  text: string,
+  offset: number,
+  index: CssDocIndex,
+  configuration: CssDocConfiguration | undefined,
+): LspCompletion[] | undefined {
+  const record = authoringRecordAt(css, offset, index);
+  if (!record) return undefined;
+  const { info, start, end } = record;
+  for (const tag of PART_SURFACE_TAGS) {
+    const context = partSurfaceCompletionAt(
+      css.slice(start, end),
+      offset - start,
+      configuration,
+      tag,
+    );
+    if (!context) continue;
+    const range = rangeOf(text, start + context.start, start + context.end);
+    const subjects = PART_COMPLETIONS[tag](info, context.prefix);
+    if (tag === "modifier" && subjects.length === 0) return undefined;
+    return subjects.map((label) => ({
+      label,
+      kind: 14,
+      detail: PART_COMPLETION_DETAILS[tag],
+      textEdit: { range, newText: label },
+    }));
+  }
+  return undefined;
 }
 
 /** Translate shared custom-block suggestions into editor completion items. */

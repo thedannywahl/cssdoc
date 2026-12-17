@@ -30,7 +30,27 @@ const SELECTOR_HEADER_CASES = [
     argument: ".button--busy",
     divider: "—",
   },
+  {
+    source: "/** @modifier body.-compact - Compact. */",
+    argument: "body.-compact",
+    divider: "-",
+  },
+  {
+    source: '/** @modifier body[data-size="extra large"] - Large. */',
+    argument: 'body[data-size="extra large"]',
+    divider: "-",
+  },
   { source: "/** @pseudo ::before - Pseudo. */", argument: "::before", divider: "-" },
+  {
+    source: "/** @pseudo body::before {@as decoration} - Icon. */",
+    argument: "body::before",
+    divider: "-",
+  },
+  {
+    source: '/** @pseudo [data-slot="body"]::after */',
+    argument: '[data-slot="body"]::after',
+    divider: "",
+  },
   { source: "/** @csspart header */", argument: "header", divider: "" },
   { source: "/** @slot actions */", argument: "actions", divider: "" },
   { source: "/** @wrapper :host-context(.page) */", argument: ":host-context(.page)", divider: "" },
@@ -40,6 +60,21 @@ const SELECTOR_HEADER_CASES = [
 
 const ATTRIBUTE_STATE_CASES = [
   { source: "/** @cssstate :disabled */", state: ":disabled", divider: "" },
+  {
+    source: "/** @cssstate body:disabled - Disabled. */",
+    state: "body:disabled",
+    divider: "-",
+  },
+  {
+    source: '/** @cssstate body[aria-expanded="true"] */',
+    state: 'body[aria-expanded="true"]',
+    divider: "",
+  },
+  {
+    source: "/** @cssstate body:state(active) */",
+    state: "body:state(active)",
+    divider: "",
+  },
   {
     source: "/** @cssstate :state(open) - Expanded. */",
     state: ":state(open)",

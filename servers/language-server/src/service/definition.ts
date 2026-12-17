@@ -1,7 +1,15 @@
 import type { CssDocEntry, CssInterpolationRange } from "@cssdoc/core";
 import { dialectForFilename, resolveParser, type CssParse } from "@cssdoc/dialects";
-import { definitionForClass, definitionForCustomProperty } from "@cssdoc/providers";
+import type { CssDocIndex, RecordInfo } from "@cssdoc/index";
+import {
+  PART_SURFACE_TAGS,
+  definitionForClass,
+  definitionForCustomProperty,
+  definitionForPartSurface,
+  partSurfaceSubjectAt,
+} from "@cssdoc/providers";
 
+import { authoringRecordAt } from "./authoring-record.ts";
 import { tryCreateAuthoringIndex } from "./embedded-index.ts";
 import { cssClassTokenAt, propertyAt, resolveCssClass } from "./selectors.ts";
 import type { ConfigScope, LspLocation } from "./types.ts";
@@ -55,6 +63,11 @@ export function authoringDefinition(
     generatedRoots,
   );
   if (!index) return undefined;
+  const surface = partSurfaceTarget(text, offset, index, scopeForPath(path).configuration);
+  if (surface) {
+    const location = definitionForPartSurface(surface.info, surface.subject, index, surface.tag);
+    return toLocation(location);
+  }
   const prop = propertyAt(text, offset);
   if (prop) {
     const loc = definitionForCustomProperty(prop.name, index);
@@ -63,6 +76,28 @@ export function authoringDefinition(
   const cls = cssClassTokenAt(text, offset);
   const resolved = cls ? resolveCssClass(cls, index) : undefined;
   if (resolved) return toLocation(definitionForClass(resolved.base, resolved.token, index));
+  return undefined;
+}
+
+/** Finds a qualified part surface argument in the current record's documentation comment. */
+export function partSurfaceTarget(
+  text: string,
+  offset: number,
+  index: CssDocIndex,
+  configuration: ConfigScope["configuration"],
+): { info: RecordInfo; subject: string; tag: "pseudo" | "cssstate" | "modifier" } | undefined {
+  const record = authoringRecordAt(text, offset, index);
+  if (!record) return undefined;
+  const { info, start, end } = record;
+  for (const tag of PART_SURFACE_TAGS) {
+    const subject = partSurfaceSubjectAt(
+      text.slice(start, end),
+      offset - start,
+      configuration,
+      tag,
+    );
+    if (subject) return { info, subject, tag };
+  }
   return undefined;
 }
 

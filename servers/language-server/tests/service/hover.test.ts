@@ -71,3 +71,52 @@ test("custom block hover uses the configured declaration in CSS but not host tex
   );
   expect(service.hover(text, position, "a.ts", "typescript")).toBeUndefined();
 });
+
+test("qualified pseudo hover shows the CSS surface and its own description", () => {
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Background.
+ * @pseudo body::after - Missing.
+ */
+.card {}
+.card__body::before {}`;
+  const service = new CssDocLanguageService(createIndex(""));
+  const hover = service.hover(text, { line: 2, character: 15 }, "card.css", "css");
+
+  expect(hover?.contents).toContain(".card__body::before");
+  expect(hover?.contents).toContain("decoration");
+  expect(hover?.contents).toContain("Background");
+  expect(service.hover(text, { line: 3, character: 15 }, "card.css", "css")).toBeUndefined();
+});
+
+test("qualified state hover shows its CSS surface and description", () => {
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled - Body disabled.
+ * @cssstate body:checked - Missing.
+ */
+.card {}
+.card__body:disabled {}`;
+  const service = new CssDocLanguageService(createIndex(""));
+  const hover = service.hover(text, { line: 2, character: 16 }, "card.css", "css");
+
+  expect(hover?.contents).toContain(".card__body:disabled");
+  expect(hover?.contents).toContain("Body disabled");
+  expect(service.hover(text, { line: 3, character: 16 }, "card.css", "css")).toBeUndefined();
+});
+
+test("qualified modifier hover shows the owning part and its description", () => {
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier body.card__body--compact - Compact body.
+ */
+.card {}
+.card__body {}
+.card__body--compact {}`;
+  const service = new CssDocLanguageService(createIndex(""));
+  const hover = service.hover(text, { line: 2, character: 16 }, "card.css", "css");
+
+  expect(hover?.contents).toContain("body");
+  expect(hover?.contents).toContain("card__body--compact");
+  expect(hover?.contents).toContain("Compact body");
+});

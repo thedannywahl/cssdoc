@@ -8,6 +8,54 @@ import { expect, test } from "vite-plus/test";
 
 import { renderLlms, writeLlms } from "../src/index.ts";
 
+test("includes part pseudo selectors and aliases without exposing private prose", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Public decoration.
+ * @pseudo body::after {@private} - Secret decoration.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+  const output = renderLlms(entries);
+
+  expect(output).toContain("`.card__body::before` (part: `body`; as `decoration`)");
+  expect(output).toContain("Public decoration.");
+  expect(output).toContain("`.card__body::after` (part: `body`)");
+  expect(output).not.toContain("Secret decoration.");
+});
+
+test("includes part states with their owners and keeps private state prose out", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled - Body disabled.
+ * @cssstate .card__footer:disabled {@private} - Secret state.
+ */ .card:disabled {}
+.card__body:disabled, .card__footer:disabled {}`);
+  const output = renderLlms(entries);
+
+  expect(output).toContain("`:disabled`");
+  expect(output).toContain("`.card__body:disabled` (part: `body`) (Body disabled.)");
+  expect(output).toContain("`.card__footer:disabled` (part: `card__footer`)");
+  expect(output).not.toContain("Secret state.");
+});
+
+test("includes part modifiers with ownership and public prose", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier .card__body--compact {@as condensed} {@interaction} - Compact body.
+ * @modifier .card__body--secret {@private} - Secret modifier.
+ */ .card {}
+.card__body {}
+.card__body--compact {}
+.card__body--secret {}`);
+  const output = renderLlms(entries);
+
+  expect(output).toContain("`condensed` (`.card__body--compact`) (part: `body`)");
+  expect(output).toContain("Compact body.");
+  expect(output).toContain("interaction");
+  expect(output).toContain("`.card__body--secret` (part: `body`)");
+  expect(output).not.toContain("Secret modifier.");
+});
+
 test("includes public typed and declared-untyped custom blocks in the digest", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
@@ -414,6 +462,20 @@ test("targeted remarks render beside their modifier without private leakage", ()
   const privateDigest = renderLlms([entry], { includePrivate: true });
 
   expect(privateDigest).toContain("Private migration detail.");
+});
+
+test("targeted part modifier remarks render beside their owner", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier body.card__body--old {@deprecated}
+ * @remarks deprecation {@for body.card__body--old} - Body guidance.
+ */ .card {}
+.card__body {}
+.card__body--old {}`);
+  const digest = renderLlms([entry]);
+
+  expect(digest).toContain("deprecated Body guidance.");
+  expect(digest.match(/Body guidance\./gu)).toHaveLength(1);
 });
 
 test("targeted remarks retain links when the same prose occurs elsewhere", () => {

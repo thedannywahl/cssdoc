@@ -30,6 +30,126 @@ const theme: HtmlTheme = {
   css: ":root { --cssdoc-color-background: #fff; }",
 };
 
+test("pseudo-element hooks receive only projected part pseudo descriptions", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @pseudo .card__body::before {@private} - Secret prose.
+ */ .card {}
+.card__body::before {}`);
+  entry.parts[0].pseudoElements![0].description = "Secret prose.";
+  let called = false;
+  const html = renderPage(entry, {
+    hooks: {
+      sections: [
+        {
+          key: "pseudoElements",
+          render: ({ entry: projected, defaultContent }) => {
+            called = true;
+
+            expect(projected.parts[0].pseudoElements?.[0].description).toBeUndefined();
+            expect(defaultContent).not.toContain("Secret prose.");
+
+            return defaultContent;
+          },
+        },
+      ],
+    },
+  });
+
+  expect(called).toBe(true);
+  expect(html).not.toContain("Secret prose.");
+});
+
+test("state hooks receive only projected part state descriptions", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @cssstate .card__body:disabled {@private} - Secret prose.
+ */ .card {}
+.card__body:disabled {}`);
+  entry.parts[0].states![0].description = "Secret prose.";
+  let called = false;
+  const html = renderPage(entry, {
+    hooks: {
+      sections: [
+        {
+          key: "states",
+          render: ({ entry: projected, defaultContent }) => {
+            called = true;
+
+            expect(projected.parts[0].states?.[0].description).toBeUndefined();
+            expect(defaultContent).not.toContain("Secret prose.");
+
+            return defaultContent;
+          },
+        },
+      ],
+    },
+  });
+
+  expect(called).toBe(true);
+  expect(html).not.toContain("Secret prose.");
+});
+
+test("modifier hooks receive only projected part modifier descriptions", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier .card__body--secret {@private} - Secret prose.
+ */ .card {}
+.card__body--secret {}`);
+  entry.parts[0].modifiers![0].description = "Secret prose.";
+  let called = false;
+  const html = renderPage(entry, {
+    hooks: {
+      sections: [
+        {
+          key: "modifiers",
+          render: ({ entry: projected, defaultContent }) => {
+            called = true;
+
+            expect(projected.parts[0].modifiers?.[0].description).toBeUndefined();
+            expect(defaultContent).not.toContain("Secret prose.");
+
+            return defaultContent;
+          },
+        },
+      ],
+    },
+  });
+
+  expect(called).toBe(true);
+  expect(html).not.toContain("Secret prose.");
+});
+
+test("modifier hooks redact owner-qualified private prose", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @modifier body.-secret {@private} - Secret prose.
+ */ .card {}
+.card .body.-secret {}`,
+    { modifierConvention: "rscss" },
+  );
+  entry.parts[0].modifiers![0].description = "Secret prose.";
+  let called = false;
+  const html = renderPage(entry, {
+    hooks: {
+      sections: [
+        {
+          key: "modifiers",
+          render: ({ entry: projected, defaultContent }) => {
+            called = true;
+
+            expect(projected.parts[0].modifiers?.[0].description).toBeUndefined();
+            expect(defaultContent).not.toContain("Secret prose.");
+
+            return defaultContent;
+          },
+        },
+      ],
+    },
+  });
+
+  expect(called).toBe(true);
+  expect(html).not.toContain("Secret prose.");
+});
+
 test("replaces built-in sections and inserts custom sections before Related", () => {
   const [entry] = parseCssDocs(css);
   const rendered = renderPage(entry, {

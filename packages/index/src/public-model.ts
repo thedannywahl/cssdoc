@@ -140,15 +140,18 @@ function projectStructured(
   });
 }
 
+/** Projects the description and inheritance origin of a model surface. */
+type DescribedProjector = <
+  T extends { description?: string; inheritedDescription?: CssDocEntry["inheritedFrom"] },
+>(
+  item: T,
+  path: string,
+  surface?: boolean,
+) => T;
+
 /** Builds recursive projectors for prose-bearing member and structure model objects. */
 function memberProjectors(project: ReturnType<typeof proseProjector>) {
-  const described = <
-    T extends { description?: string; inheritedDescription?: CssDocEntry["inheritedFrom"] },
-  >(
-    item: T,
-    path: string,
-    surface = false,
-  ): T => ({
+  const described: DescribedProjector = (item, path, surface = false) => ({
     ...item,
     description: project(
       item.description,
@@ -182,7 +185,25 @@ function memberProjectors(project: ReturnType<typeof proseProjector>) {
           modifiers: item.modifiers.map((child, i) => modifier(child, `${path}.modifiers[${i}]`)),
         }
       : {}),
+    ...(item.pseudoElements
+      ? {
+          pseudoElements: item.pseudoElements.map((child, i) =>
+            described(child, `${path}.pseudoElements[${i}]`, true),
+          ),
+        }
+      : {}),
+    ...(item.states
+      ? {
+          states: item.states.map((child, i) => described(child, `${path}.states[${i}]`, true)),
+        }
+      : {}),
   });
+  const { structure, variant } = structureProjectors(described);
+  return { described, modifier, part, structure, variant };
+}
+
+/** Builds the mutually recursive structure and variant projectors. */
+function structureProjectors(described: DescribedProjector) {
   function variant(item: StructureVariant, path: string): StructureVariant {
     return { ...item, nodes: item.nodes.map((node, i) => structure(node, `${path}.nodes[${i}]`)) };
   }
@@ -197,7 +218,7 @@ function memberProjectors(project: ReturnType<typeof proseProjector>) {
         : {}),
     };
   }
-  return { described, modifier, part, structure, variant };
+  return { structure, variant };
 }
 
 /** Projects example bodies while preserving the original example index. */

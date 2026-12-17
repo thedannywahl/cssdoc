@@ -1,4 +1,5 @@
 import { stateSelector } from "@cssdoc/core";
+import { parsePartPseudoArg, parsePartStateArg } from "@cssdoc/core/lite";
 import { identifierKey } from "@cssdoc/core/selectors";
 import {
   memberKey,
@@ -24,6 +25,8 @@ import {
 import { headerArgumentWithoutMetadata } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
+import { authoredPartPseudoDiagnostic, undocumentedPartPseudoDiagnostics } from "./part-pseudo.ts";
+import { authoredPartStateDiagnostic, undocumentedPartStateDiagnostics } from "./part-state.ts";
 
 // ── shadow parts (`::part()`) ─────────────────────────────────────────────────────────────────────
 
@@ -286,6 +289,24 @@ function authoredPseudoElementDiagnostic(
   }
 }
 
+/** Routes qualified pseudo subjects separately from root pseudo-elements. */
+function authoredAnyPseudoDiagnostic(
+  info: RecordInfo,
+  tag: AuthoredRecordTag,
+  lookup: ReferenceLookup,
+): Diagnostic | undefined {
+  if (
+    tag.canonicalName === "pseudo" &&
+    tag.known &&
+    tag.enabled &&
+    tag.hasDivider &&
+    parsePartPseudoArg(headerArgumentWithoutMetadata(tag))
+  ) {
+    return authoredPartPseudoDiagnostic(info, tag, lookup);
+  }
+  return authoredPseudoElementDiagnostic(info, tag, lookup);
+}
+
 /** Reports AST-derived pseudo-elements that have no authored description. */
 function undocumentedPseudoElementDiagnostics(info: RecordInfo): Diagnostic[] {
   return undocumentedNamedSurfaces(info, info.entry.pseudoElements, {
@@ -342,6 +363,9 @@ function authoredStateDiagnostic(
 ): Diagnostic | undefined {
   if (tag.canonicalName !== "cssstate" || !tag.known || !tag.enabled || !tag.hasDivider) {
     return undefined;
+  }
+  if (parsePartStateArg(headerArgumentWithoutMetadata(tag))) {
+    return authoredPartStateDiagnostic(info, tag, lookup);
   }
   const authoredSubject = tag.argument.trim();
   if (!authoredSubject || !info.selectorText.trim()) return undefined;
@@ -630,14 +654,12 @@ export function createRecordSurfaceDiagnostics(
   const pseudoElementReferenceLookup = pseudoElementLookup(index);
   const stateLookup = stateSurfaceLookup(index);
   return (info) => [
-    ...authoredSurfaceDiagnostics(
-      info,
-      pseudoElementReferenceLookup,
-      authoredPseudoElementDiagnostic,
-    ),
+    ...authoredSurfaceDiagnostics(info, pseudoElementReferenceLookup, authoredAnyPseudoDiagnostic),
     ...undocumentedPseudoElementDiagnostics(info),
+    ...undocumentedPartPseudoDiagnostics(info),
     ...authoredSurfaceDiagnostics(info, stateLookup, authoredStateDiagnostic),
     ...undocumentedStateDiagnostics(info),
+    ...undocumentedPartStateDiagnostics(info),
     ...authoredAtRuleSurfaceDiagnostics(info, atRuleLookup),
     ...undocumentedAtRuleSurfaceDiagnostics(info),
     ...undocumentedCssPropertyDiagnostics(info),

@@ -708,6 +708,97 @@ test("reference-not-found doesn't fire when the @affects target is documented", 
   expect(diagnostics.map((d) => d.rule)).not.toContain("reference-not-found");
 });
 
+test("@affects resolves part-owned pseudo targets by owner and CSS selector", () => {
+  const index = createIndex(`/** @component table
+ * @affects modifier(.table--wide) -> cell#pseudo-element(body::before) - Effect.
+ * @affects modifier(.table--wide) -> cell#pseudo-element(.cell__body::after) - Missing.
+ */
+.table {}
+.table--wide {}
+/** @component cell
+ * @part .cell__body {@as body} - Body.
+ */
+.cell {}
+.cell__body::before {}`);
+  const diagnostics = lintModel(index).filter((diagnostic) => diagnostic.tag === "affects");
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({ rule: "reference-not-found" });
+  expect(diagnostics[0].span?.start.line).toBe(3);
+});
+
+test("@affects resolves part-owned state targets by owner and CSS selector", () => {
+  const index = createIndex(`/** @component table
+ * @affects modifier(.table--wide) -> cell#state(body:disabled) - Effect.
+ * @affects modifier(.table--wide) -> cell#state(.cell__body:checked) - Missing.
+ */
+.table {}
+.table--wide {}
+/** @component cell
+ * @part .cell__body {@as body} - Body.
+ */
+.cell:disabled {}
+.cell__body:disabled {}`);
+  const diagnostics = lintModel(index).filter((diagnostic) => diagnostic.tag === "affects");
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({ rule: "reference-not-found" });
+  expect(diagnostics[0].span?.start.line).toBe(3);
+});
+
+test("@affects resolves part-owned modifier targets without choosing ambiguous owners", () => {
+  const index = createIndex(
+    `/** @component table
+ * @affects modifier(.-wide) -> cell#modifier(body.-compact) - Effect.
+ * @affects modifier(.-wide) -> cell#modifier(label.-compact) - Effect.
+ * @affects modifier(.-wide) -> cell#modifier(.-compact) - Ambiguous.
+ * @affects modifier(.-wide) -> cell#modifier(body.-missing) - Missing.
+ */ .table {}
+.table.-wide {}
+/** @component cell
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ */ .cell {}
+.cell .body.-compact {}
+.cell .label.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+  const diagnostics = lintModel(index).filter((diagnostic) => diagnostic.tag === "affects");
+
+  expect(diagnostics.map(({ rule }) => rule)).toEqual(["ambiguous-surface", "reference-not-found"]);
+  expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([4, 5]);
+});
+
+test("@affects validates CSS-backed part modifier sources", () => {
+  const index = createIndex(`/** @component card
+ * @modifier .card__body--compact {@as condensed} - Compact body.
+ * @affects modifier(.card__body--compact) -> card - Changes the card.
+ * @affects modifier(.card__body--missing) -> card - Missing modifier.
+ */
+.card {}
+.card__body {}
+.card__body--compact {}`);
+  const diagnostics = lintModel(index).filter((diagnostic) => diagnostic.tag === "affects");
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({ rule: "surface-not-found" });
+  expect(diagnostics[0].span?.start.line).toBe(4);
+});
+
+test("@affects reports a modifier source shared by multiple owners as ambiguous", () => {
+  const index = createIndex(`/** @component card
+ * @affects modifier(.card__body--compact) -> card - Changes the card.
+ */
+.card {}
+.card__body--compact {}`);
+  const part = index.entries[0].parts[0];
+  index.entries[0].parts.push({ name: "other", modifiers: structuredClone(part.modifiers) });
+
+  const diagnostics = lintModel(index).filter((diagnostic) => diagnostic.tag === "affects");
+
+  expect(diagnostics.map(({ rule }) => rule)).toEqual(["ambiguous-surface"]);
+});
+
 test("@affects validates each authored target and retains its source line", () => {
   const css = `/** @component table
  * @affects modifier(.table--stacked) -> cell#pseudo-element(::before), cell#pseudo-element(::after), missing, provider(remote)::component:missing - Effects.

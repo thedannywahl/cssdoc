@@ -58,3 +58,11 @@ export function offsetAt(text: string, position: LspPosition): number {
   if (line < position.line) offset = text.length;
   return offset + position.character;
 }
+
+/** Converts an inclusive one-based model span to document offsets. */
+export function offsetsOfSpan(text: string, span: SourceSpan): { start: number; end: number } {
+  return {
+    start: offsetAt(text, { line: span.start.line - 1, character: span.start.column - 1 }),
+    end: offsetAt(text, { line: span.end.line - 1, character: span.end.column - 1 }) + 1,
+  };
+}

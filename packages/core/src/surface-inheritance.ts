@@ -1,8 +1,7 @@
-import { WHITESPACE_RUN } from "@cssdoc/regex";
-
-import { removeHeaderMetadata } from "./grammar/headers.ts";
-import { scanSelectorHeaderMetadata } from "./inline.ts";
 import type { CssDocEntry, CssInheritedDescription, CssPart } from "./model.ts";
+import { partModifierBodyKey, partModifierKey } from "./part-modifier-identity.ts";
+import { headerSubject, partPseudoBodyKey, partPseudoKey } from "./part-pseudo-identity.ts";
+import { partStateBodyKey, partStateKey } from "./part-state-identity.ts";
 import {
   indeterminatePreludeKeys,
   queryKey,
@@ -31,6 +30,7 @@ type Inherit = <T extends Surface>(
   key: (item: T) => Key,
   tag: string,
   kind?: "media" | "container" | "supports",
+  bodyKeyFor?: (body: ProseBody) => Key,
 ) => T[];
 
 /** Tags whose prose can describe CSS-derived surfaces. */
@@ -56,14 +56,6 @@ const SURFACE_TAGS = new Set([
 export function isSurfaceProse(body: ProseBody): boolean {
   if (!SURFACE_TAGS.has(body.tag)) return false;
   return body.tag !== "token" || headerSubject(body.header) !== "";
-}
-
-/** Extracts a prose header's subject without metadata. */
-function headerSubject(header: string): string {
-  const end = header.search(WHITESPACE_RUN);
-  if (end < 0) return "";
-  const subject = header.slice(end).trim();
-  return removeHeaderMetadata(subject, scanSelectorHeaderMetadata(subject)).trim();
 }
 
 /** Normalizes a prose subject according to its surface kind. */
@@ -130,13 +122,14 @@ function selectedSurfaceBodies(
   description: string,
   target: Key,
   selected: Set<ProseBody>,
+  bodyKeyFor: (body: ProseBody) => Key = bodyKey,
 ): boolean {
   let isPrivate = false;
   const bodies = (entry.prose ?? []).filter(
     (body) => body.tag === tag && body.text.trim() === description.trim(),
   );
   for (const body of bodies) {
-    const subject = bodyKey(body);
+    const subject = bodyKeyFor(body);
     const matches = matchingSurfaceKey(subject, target);
     if (matches) selected.add(body);
     if (body.private && (matches || subject.status !== "valid")) isPrivate = true;
@@ -164,6 +157,7 @@ function surfaceDescription<T extends Surface>(
     providerId: string | undefined,
   ) => NonNullable<CssDocEntry["inheritedFrom"]>,
   conditionKind?: "media" | "container" | "supports",
+  bodyKeyFor?: (body: ProseBody) => Key,
 ): T[] {
   return local.map((surface, index) => {
     if (surface.description?.trim()) return surface;
@@ -176,6 +170,7 @@ function surfaceDescription<T extends Surface>(
       match.description,
       key(match),
       selectedBodies,
+      bodyKeyFor,
     );
     const isPrivate =
       previous?.private ||
@@ -210,8 +205,20 @@ export function inheritSurfaceDescriptions(
     key: (item: T) => Key,
     tag: string,
     kind?: "media" | "container" | "supports",
+    bodyKeyFor?: (body: ProseBody) => Key,
   ) =>
-    surfaceDescription(local, inherited, key, base, providerId, tag, selectedBodies, origin, kind);
+    surfaceDescription(
+      local,
+      inherited,
+      key,
+      base,
+      providerId,
+      tag,
+      selectedBodies,
+      origin,
+      kind,
+      bodyKeyFor,
+    );
   inheritSelectorDescriptions(copy, base, inherit);
   inheritNamedDescriptions(copy, base, inherit);
   inheritConditionDescriptions(copy, base, inherit);
@@ -235,26 +242,61 @@ function inheritSelectorDescriptions(copy: CssDocEntry, base: CssDocEntry, inher
     (item) => selectorKey(item.selector ?? `.${item.name}`, "part"),
     "part",
   );
-  copy.parts = copy.parts.map((part, index, all) => {
-    if (!part.modifiers) return part;
-    const inheritedPart = uniqueMatch(all, base.parts, index, partKey);
-    if (!inheritedPart?.modifiers) return part;
-    return {
-      ...part,
-      modifiers: inherit(
-        part.modifiers,
-        inheritedPart.modifiers,
-        (item) => selectorKey(item.selector ?? `.${item.name}`, "modifier"),
-        "modifier",
-      ),
-    };
-  });
+  copy.parts = inheritPartMembers(copy.parts, base, inherit);
   copy.states = inherit(
     copy.states,
     base.states,
     (item) => selectorKey(stateSelector(item), "state"),
     "cssstate",
   );
+}
+
+/** Inherits only members of locally present, uniquely matching parts. */
+function inheritPartMembers(parts: CssPart[], base: CssDocEntry, inherit: Inherit): CssPart[] {
+  return parts.map((part, index, all) => {
+    if (!part.modifiers && !part.pseudoElements && !part.states) return part;
+    const inheritedPart = uniqueMatch(all, base.parts, index, partKey);
+    if (!inheritedPart) return part;
+    return {
+      ...part,
+      ...(part.modifiers && inheritedPart.modifiers
+        ? {
+            modifiers: inherit(
+              part.modifiers,
+              inheritedPart.modifiers,
+              (item) => partModifierKey(part, item),
+              "modifier",
+              undefined,
+              (body) => partModifierBodyKey(base, body),
+            ),
+          }
+        : {}),
+      ...(part.pseudoElements && inheritedPart.pseudoElements
+        ? {
+            pseudoElements: inherit(
+              part.pseudoElements,
+              inheritedPart.pseudoElements,
+              (item) => partPseudoKey(part, item),
+              "pseudo",
+              undefined,
+              (body) => partPseudoBodyKey(base, body),
+            ),
+          }
+        : {}),
+      ...(part.states && inheritedPart.states
+        ? {
+            states: inherit(
+              part.states,
+              inheritedPart.states,
+              (item) => partStateKey(part, item),
+              "cssstate",
+              undefined,
+              (body) => partStateBodyKey(base, body),
+            ),
+          }
+        : {}),
+    };
+  });
 }
 
 /** Inherits descriptions for named CSS surfaces. */

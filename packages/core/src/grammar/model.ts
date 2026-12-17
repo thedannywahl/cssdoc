@@ -149,6 +149,19 @@ export interface ParsedDoc {
   cssParts: Map<string, string>;
   /** `@pseudo` descriptions (native pseudo-elements), keyed by the bare name (e.g. `before`). */
   pseudoElements: Map<string, string>;
+  /** Part-qualified pseudo-element annotations in source order. */
+  partPseudoElements?: Array<{
+    /** Authored part selector or documentation name. */
+    owner: string;
+    /** Native pseudo-element name without its leading colons. */
+    pseudo: string;
+    /** Original qualified selector, before documentation metadata. */
+    selector: string;
+    /** Explicit documentation name, if supplied. */
+    name?: string;
+    /** Authored description, if supplied. */
+    description?: string;
+  }>;
   /** `@wrapper` descriptions, keyed by the derived selector name (e.g. `badge-wrapper`, `data-slot`). */
   wrappers: Map<string, string>;
   /**
@@ -162,6 +175,17 @@ export interface ParsedDoc {
   cssProperties: DocCssProperty[];
   /** `@cssstate` descriptions, keyed by state name. */
   cssStates: Map<string, string>;
+  /** Part-qualified state annotations in source order. */
+  partStates?: Array<{
+    /** Authored part selector or documentation name. */
+    owner: string;
+    /** CSS selector for the state on the owning compound. */
+    state: string;
+    /** Original qualified selector. */
+    selector: string;
+    /** Authored description, if supplied. */
+    description?: string;
+  }>;
   /** `@slot` descriptions, keyed by slot name (empty string for the default slot). */
   slots: Map<string, string>;
   /** Raw `@element` declarations keyed by profile (`""` for default), in author order. */

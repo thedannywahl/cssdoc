@@ -6,7 +6,11 @@ import {
 } from "@cssdoc/core";
 import {
   formatModifierRelationship,
+  formatPartModifierLabel,
+  formatPartPseudoRows,
+  formatPartSurfaceRows,
   linkedProseBody,
+  partModifierRemarks,
   type ReferenceRenderContext,
   type TargetedModifierRemark,
 } from "@cssdoc/index";
@@ -102,6 +106,30 @@ function modifierRow(
   return [label, detailsText];
 }
 
+/** Builds rows for modifiers owned by parts. */
+function partModifierRows(
+  entry: CssDocEntry,
+  targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+  description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
+  references: ReferenceRenderContext,
+): string[][] {
+  return entry.parts.flatMap((part) =>
+    (part.modifiers ?? []).map((modifier) => {
+      const row = modifierRow(
+        modifier,
+        partModifierRemarks(targeted, part, modifier),
+        description,
+        references,
+      );
+      row[0] = formatPartModifierLabel(part, modifier, code);
+      if (modifier.interaction) {
+        row[1] = row[1] === "—" ? "<em>Interaction</em>" : `<em>Interaction</em> — ${row[1]}`;
+      }
+      return row;
+    }),
+  );
+}
+
 /** Renders annotation, modifier, part, and pseudo-element tables. */
 export function htmlMemberSections(
   entry: CssDocEntry,
@@ -117,9 +145,12 @@ export function htmlMemberSections(
     "Modifiers",
     table(
       ["Modifier", "Description"],
-      entry.modifiers.map((modifier) =>
-        modifierRow(modifier, targeted.get(modifier.name) ?? [], description, references),
-      ),
+      [
+        ...entry.modifiers.map((modifier) =>
+          modifierRow(modifier, targeted.get(modifier.name) ?? [], description, references),
+        ),
+        ...partModifierRows(entry, targeted, description, references),
+      ],
     ),
   );
   section(
@@ -146,10 +177,17 @@ export function htmlMemberSections(
     "Pseudo-elements",
     table(
       ["Pseudo-element", "Description"],
-      entry.pseudoElements.map((p) => [
-        code(`::${p.name}`),
-        description(p.description, p.inheritedDescription) || "—",
-      ]),
+      [
+        ...entry.pseudoElements.map((p) => [
+          code(`::${p.name}`),
+          description(p.description, p.inheritedDescription) || "—",
+        ]),
+        ...formatPartPseudoRows(
+          entry.parts,
+          code,
+          (text, origin) => description(text, origin) || "—",
+        ),
+      ],
     ),
   );
 }
@@ -190,10 +228,18 @@ export function htmlStateSections(
     "States",
     table(
       ["State", "Description"],
-      entry.states.map((s) => [
-        code(stateSelector(s)),
-        description(s.description, s.inheritedDescription) || "—",
-      ]),
+      [
+        ...entry.states.map((s) => [
+          code(stateSelector(s)),
+          description(s.description, s.inheritedDescription) || "—",
+        ]),
+        ...formatPartSurfaceRows(
+          entry.parts,
+          code,
+          (text, origin) => description(text, origin) || "—",
+          "state",
+        ),
+      ],
     ),
   );
   section(

@@ -67,6 +67,52 @@ Recognition is a curated allow-list, so vendor/experimental pseudo-elements (`::
 become API; extend it with `pseudoElements` in the modifier convention. Shadow `::part()` stays its own
 thing (`@csspart`).
 
+To describe a pseudo-element on a part, qualify the subject with the part's selector or documentation
+name. An optional `{@as ...}` changes the pseudo-element's documentation name, not its CSS selector:
+
+```css
+/**
+ * @component card
+ * @part .card__body {@as body} — The card body.
+ * @pseudo body::before {@as decoration} — The decoration.
+ * @pseudo .card__body::after — The trailing mark.
+ */
+.card {
+}
+.card__body::before {
+}
+.card__body::after {
+}
+```
+
+The part and pseudo-element must both be backed by CSS. A part can have its own `::before` even when
+the root or another part has one. cssdoc discovers supported pseudo-elements on the part's own
+compound, including nested selectors and scoped rules; a descendant or a relational-selector
+argument doesn't count as the part's pseudo-element. Missing or ambiguous targets produce
+diagnostics instead of attaching prose to an arbitrary surface.
+
+To describe a state on a part, qualify the state with the part's selector or documentation name:
+
+```css
+/**
+ * @component card
+ * @part .card__body {@as body} — The card body.
+ * @cssstate body:disabled — The unavailable body.
+ * @cssstate .card__body[aria-expanded="true"] — The expanded body.
+ */
+.card {
+}
+.card__body:disabled {
+}
+.card__body[aria-expanded="true"] {
+}
+```
+
+Part-qualified states must occur on the part's own selector compound. The active modifier convention
+controls which native pseudo-classes and state-class prefixes cssdoc recognizes. Custom `:state()`
+and supported attribute states are also recognized. A qualified tag adds prose only when its part
+and state have a unique CSS-backed match.
+
 ## Deprecating a modifier
 
 Mark a modifier deprecated in its header and point at its replacement with `{@replacement ...}`:
@@ -96,7 +142,9 @@ reader at that effect. Use a separate `@affects` block with a source modifier an
 
 <<< ../../../../examples/table-affects/table.css#components{css}
 
-The source modifier must resolve in the current record. The target record and typed surface are
+The source modifier must resolve uniquely in the current record, including its part-owned
+modifiers. Use the CSS selector even if the modifier has a documentation name.
+The target record and typed surface are
 checked when their source evidence is available. You can list targets separated by top-level commas;
 they share the description. Repeat the block for different descriptions. An effect is authored
 documentation and doesn't require a CSS selector connecting its endpoints.

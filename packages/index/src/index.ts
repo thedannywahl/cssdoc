@@ -79,7 +79,19 @@
  * @module \@cssdoc/index
  */
 export { sourcePositionAt } from "./authored.ts";
-export { memberKey } from "./member-key.ts";
+export {
+  memberKey,
+  partModifierMemberKey,
+  partPseudoMemberKey,
+  partStateMemberKey,
+} from "./member-key.ts";
+export {
+  formatPartModifierLabel,
+  formatPartPseudoLabel,
+  formatPartPseudoRows,
+  formatPartStateLabel,
+  formatPartSurfaceRows,
+} from "./surface-display.ts";
 export { cssValueSites, normalizeCssPropertyValue } from "./values.ts";
 export type {
   Position,
@@ -112,6 +124,7 @@ export {
   resolveSupportsMemberReference,
   normalizeSelectorMemberSubject,
   resolveTargetedModifierRemarks,
+  partModifierRemarks,
   targetedModifierRemarkSpans,
   validateSelectorMemberSubject,
 } from "./reference.ts";

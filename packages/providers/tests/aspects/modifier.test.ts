@@ -28,6 +28,105 @@ test("resolves modifier guidance only to valid CSS-backed subjects", () => {
   expect(resolveAstBackedModifier(index, info, "[").status).toBe("invalid-subject");
 });
 
+test("validates owner-qualified modifier annotations against their CSS-backed part", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body {@as content} - Body.
+ * @modifier content.-compact - Compact.
+ * @modifier content.-missing - Missing.
+ * @modifier unknown.-compact - Missing owner.
+ * @affects modifier(content.-compact) -> card - Changes the card.
+ * @affects modifier(content.-missing) -> card - Missing modifier.
+ */ .card {}
+.card .body.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+  const diagnostics = lintModel(index).filter((item) => item.tag === "modifier");
+
+  expect(diagnostics).toHaveLength(2);
+  expect(diagnostics.map((item) => item.rule)).toEqual(["surface-not-found", "surface-not-found"]);
+  expect(diagnostics.map((item) => item.span?.start.line)).toEqual([4, 5]);
+  expect(
+    lintModel(index)
+      .filter((item) => item.tag === "affects")
+      .map(({ rule }) => rule),
+  ).toEqual(["surface-not-found"]);
+});
+
+test("requires source evidence for qualified modifiers and rejects ambiguous bare selectors", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ */ .card {}
+.card .body.-compact {}
+.card .label.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+  const info = index.records[0];
+
+  expect(resolveAstBackedModifier(index, info, "body.-compact").status).toBe("resolved");
+  expect(resolveAstBackedModifier(index, info, ".-compact").status).toBe("ambiguous");
+
+  info.memberSpans.clear();
+
+  expect(resolveAstBackedModifier(index, info, "body.-compact").status).toBe("missing");
+  expect(resolveAstBackedModifier(index, info, ".-compact").status).toBe("missing");
+});
+
+test("scaffolds undocumented part modifiers at their own CSS rules without exposing private prose", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ * @modifier body.-compact {@private} - Private.
+ */ .card {}
+.card .body.-compact {}
+.card .label.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+  const diagnostics = modifier.model(index).filter(({ rule }) => rule === "undocumented-surface");
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0].span?.start.line).toBe(7);
+  expect(diagnostics[0].fix?.edits[0].text).toContain("@modifier .label.-compact — TODO.");
+  expect(modifier.model(index).filter(({ rule }) => rule === "invalid-surface-subject")).toEqual(
+    [],
+  );
+});
+
+test("private bare BEM modifier annotations do not produce undocumented warnings", () => {
+  const index = createIndex(`/** @component card
+ * @modifier card__body--compact {@private} - Private.
+ */ .card {}
+.card__body--compact {}`);
+
+  expect(modifier.model(index).filter(({ rule }) => rule === "undocumented-surface")).toEqual([]);
+});
+
+test("targeted modifier guidance resolves its owner and rejects ambiguous selectors", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ * @modifier body.-old {@deprecated} - Old body.
+ * @modifier label.-old {@deprecated} - Old label.
+ * @remarks deprecation {@for body.-old} - Body guidance.
+ * @remarks deprecation {@for .-old} - Ambiguous.
+ */ .card {}
+.card .body.-old {}
+.card .label.-old {}`,
+    { modifierConvention: "rscss" },
+  );
+  const diagnostics = lintModel(index).filter(
+    ({ rule }) => rule === "invalid-surface-subject" || rule === "ambiguous-surface",
+  );
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({ rule: "ambiguous-surface" });
+  expect(diagnostics[0].span?.start.line).toBe(7);
+});
+
 test("modifier hover reports alias, deprecation, interaction, and affected members", () => {
   const index = createIndex(`/** @component card
  * @modifier card--old {@deprecated} {@replacement .card--new} - Use the new variant.

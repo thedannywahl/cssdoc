@@ -10,6 +10,9 @@ import {
   docCommentPreludeRange,
   isCssDocComment,
   parseDocComment,
+  partModifierOccurrences,
+  partPseudoOccurrences,
+  partStateOccurrences,
   recordNameOf,
   readCssPropertyDescriptors,
   rootCompound,
@@ -42,7 +45,13 @@ import {
 } from "postcss";
 
 import { authoredDocTags, scanAuthoredTagLines, sourcePositionAt } from "./authored.ts";
-import { memberKey, stripDot } from "./member-key.ts";
+import {
+  memberKey,
+  partModifierMemberKey,
+  partPseudoMemberKey,
+  partStateMemberKey,
+  stripDot,
+} from "./member-key.ts";
 import type {
   RecordInfo,
   SourceSpan,
@@ -593,7 +602,31 @@ export function collectBuilds(
         base === "&" ? base : undefined,
         base === "&",
       );
+      scanPartSurfaceSpans(segment.nodes, build, matcher);
     }
   }
   return builds;
+}
+
+/** Records each part surface's first CSS rule using core's selector ownership. */
+function scanPartSurfaceSpans(nodes: ChildNode[], build: Build, matcher: ModifierMatcher): void {
+  const { parts, className } = build.entry;
+  const args = [nodes, parts, matcher, build.interpolations, className === undefined] as const;
+  const surfaces = [
+    ...partModifierOccurrences(...args).map(({ part, modifier, rule }) => ({
+      key: partModifierMemberKey(part, modifier),
+      rule,
+    })),
+    ...partPseudoOccurrences(...args).map(({ part, name, rule }) => ({
+      key: partPseudoMemberKey(part, { name }),
+      rule,
+    })),
+    ...partStateOccurrences(...args).map(({ part, state, rule }) => ({
+      key: partStateMemberKey(part, state),
+      rule,
+    })),
+  ];
+  for (const { key, rule } of surfaces) {
+    if (key) setMemberSpan(build, key, rule);
+  }
 }

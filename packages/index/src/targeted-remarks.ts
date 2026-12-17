@@ -2,9 +2,18 @@ import {
   CssDocConfiguration,
   scanInlineMetadata,
   type CssDocEntry,
+  type CssPart,
   type CssDocProseLink,
 } from "@cssdoc/core";
-import { explicitModifierTarget, selectorKey, type SelectorKey } from "@cssdoc/core/selectors";
+import { parsePartModifierArg } from "@cssdoc/core/lite";
+import {
+  explicitModifierTarget,
+  resolvePartModifierSubject,
+  selectorKey,
+  type SelectorKey,
+} from "@cssdoc/core/selectors";
+
+import { partModifierMemberKey } from "./member-key.ts";
 
 /** Formats a modifier relationship using the caller's selector and prose conventions. */
 export function formatModifierRelationship(
@@ -36,10 +45,27 @@ export interface TargetedModifierRemark {
 
 /** Targeted modifier remarks resolved for rendering. */
 export interface TargetedModifierRemarks {
-  /** Guidance associated with each model modifier name. */
+  /** Guidance keyed by a root modifier name or owner-aware part modifier key. */
   byModifier: ReadonlyMap<string, readonly TargetedModifierRemark[]>;
   /** True when the effective record remarks were consumed by a valid targeted modifier remark. */
   omitRecordRemarks: boolean;
+}
+
+/**
+ * Selects targeted guidance for one part-owned modifier.
+ *
+ * @param byModifier - Guidance keyed by modifier identity.
+ * @param part - Owning part.
+ * @param modifier - Part-owned modifier.
+ * @returns Guidance for that owner and selector.
+ */
+export function partModifierRemarks(
+  byModifier: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+  part: CssPart,
+  modifier: NonNullable<CssPart["modifiers"]>[number],
+): readonly TargetedModifierRemark[] {
+  const key = partModifierMemberKey(part, modifier);
+  return key ? (byModifier.get(key) ?? []) : [];
 }
 
 /** Lists source spans consumed by targeted modifier guidance. */
@@ -82,15 +108,33 @@ function resolveTargetedRemarkModifier(
   entry: CssDocEntry,
   kind: "deprecation" | "alias",
   subject: string,
-): CssDocEntry["modifiers"][number] | undefined {
+): { modifier: CssDocEntry["modifiers"][number]; key: string } | undefined {
+  const qualified = parsePartModifierArg(subject);
+  if (qualified) {
+    const found = resolvePartModifierSubject(entry.parts, qualified.owner, qualified.modifier);
+    if (found.status !== "resolved" || !hasModifierRelationship(found.modifier, kind)) {
+      return undefined;
+    }
+    const key = partModifierMemberKey(found.part, found.modifier);
+    return key ? { modifier: found.modifier, key } : undefined;
+  }
   const subjectKey = selectorKey(subject, "modifier");
   if (subjectKey.status !== "valid") return undefined;
-  const candidates = entry.modifiers.filter((modifier) => {
-    if (!hasModifierRelationship(modifier, kind)) return false;
+  const candidates = [
+    ...entry.modifiers.map((modifier) => ({ modifier, key: modifier.name })),
+    ...entry.parts.flatMap((part) =>
+      (part.modifiers ?? []).flatMap((modifier) => {
+        const key = partModifierMemberKey(part, modifier);
+        return key ? [{ modifier, key }] : [];
+      }),
+    ),
+  ].filter(({ modifier }) => {
     const key = modifierSelectorKey(modifier);
     return key.status === "valid" && key.key === subjectKey.key;
   });
-  return candidates.length === 1 ? candidates[0] : undefined;
+  return candidates.length === 1 && hasModifierRelationship(candidates[0].modifier, kind)
+    ? candidates[0]
+    : undefined;
 }
 
 /** Narrows one remarks body to public targeted modifier guidance. */
@@ -154,9 +198,9 @@ function appendTargetedModifierRemark(
   if (!kind) return false;
   const subject = targetedModifierSubject(body.header, configuration);
   if (!subject) return false;
-  const modifier = resolveTargetedRemarkModifier(entry, kind, subject);
-  if (modifier === undefined) return false;
-  const remarks = byModifier.get(modifier.name) ?? [];
+  const target = resolveTargetedRemarkModifier(entry, kind, subject);
+  if (target === undefined) return false;
+  const remarks = byModifier.get(target.key) ?? [];
   remarks.push({
     kind,
     text: body.text,
@@ -164,6 +208,6 @@ function appendTargetedModifierRemark(
     span: body.span,
     ...(body.links ? { links: body.links } : {}),
   });
-  byModifier.set(modifier.name, remarks);
+  byModifier.set(target.key, remarks);
   return true;
 }

@@ -138,46 +138,55 @@ modifier. You can also use `{@as name}`, `{@interaction}`, and `{@deprecated}`; 
 create a modifier without a matching selector in CSS. `{@alias ...}` and `{@replacement ...}`
 can refer to uniquely identified CSS-backed part modifiers.
 
-| Tag                                                    | Documents                                                                 | Derived from           |
-| ------------------------------------------------------ | ------------------------------------------------------------------------- | ---------------------- |
-| `@modifier <x> — <desc>`                               | A modifier on the base class (class / bare name)                          | modifier selectors     |
-| `@modifier [attr="val"] — <desc>`                      | An attribute-selector modifier; key is the inner attribute expression     | modifier selectors     |
-| `@modifier #id — <desc>`                               | An ID-selector modifier; name derived by stripping `#`                    | CSS selectors          |
-| `@modifier <sel> {@as name} — <desc>`                  | Override the documentation name of an existing modifier                   | modifier selectors     |
-| `@part .<x> — <desc>`                                  | A class-based sub-element part                                            | scoped child selectors |
-| `@part [attr="val"] — <desc>`                          | An attribute-selector part; name derived as the first attribute key       | CSS selectors          |
-| `@part #id — <desc>`                                   | An ID-selector part; name derived by stripping `#`                        | CSS selectors          |
-| `@part :host — <desc>`                                 | The shadow host itself as a documented part                               | CSS selectors          |
-| `@part <sel> {@as name} — <desc>`                      | Override the documentation name of an existing part                       | CSS selectors          |
-| `@csspart <x> — <desc>`                                | A shadow-DOM exposed part (`::part(x)`)                                   | `::part(x)` selectors  |
-| `@pseudo ::<x> — <desc>`                               | A native pseudo-element (`::before`, `::marker`, …)                       | `::x` selectors        |
-| `@cssstate <x> — <desc>`                               | A custom `:state(x)` state                                                | `:state(x)` selectors  |
-| `@cssstate :<x> — <desc>`                              | A native pseudo-class state (`:disabled`)                                 | pseudo-class selectors |
-| `@cssstate [attr="val"] — <desc>`                      | An attribute-reflected state (ARIA/data-*, e.g. `[aria-sort="asc"]`)      | attribute selectors    |
-| `@cssstate .<x> — <desc>`                              | A state class matching a configured state prefix (`is-busy`, for example) | state-class selectors  |
-| `@slot <x> — <desc>`                                   | A named slot                                                              | authored (CEM)         |
-| `@property [--]<x> [{@syntax <syntax>}] — <desc>`      | A registered custom property; CSS escapes normalize to its canonical name | `@property` at-rules   |
-| `@token [--<x>[, --<y>…]] — <desc>`                    | Descriptions for consumed design tokens                                   | `var(--x)` usages      |
-| `@token — <desc>`                                      | General token guidance                                                    | authored               |
-| `@function --<x> — <desc>`                             | A CSS custom function                                                     | `@function` at-rules   |
-| `@keyframes <x> — <desc>`                              | An exposed animation                                                      | `@keyframes` at-rules  |
-| `@layer <x> — <desc>`                                  | A cascade layer                                                           | `@layer` at-rules      |
-| `@scope [<prelude>] — <desc>`                          | A CSS scope enclosing the component's rules                               | `@scope` at-rules      |
-| `@container` / `@supports` / `@media <query> — <desc>` | A conditional block                                                       | those at-rules         |
-| `@remarks a11y - <text>`                               | Accessibility guidance                                                    | authored               |
-| `@structure`                                           | A nested-CSS element tree                                                 | authored               |
-| `@wrapper .<x> — <desc>`                               | Prose for a class-selector wrapper node in `@structure`                   | authored               |
-| `@wrapper [attr="val"] — <desc>`                       | Prose for an attribute-selector wrapper node; name is the attr key        | authored               |
-| `@wrapper #id — <desc>`                                | Prose for an ID-selector wrapper node                                     | authored               |
-| `@wrapper :host — <desc>`                              | Prose for a `:host` wrapper node                                          | authored               |
-| `@wrapper <sel> {@as name} — <desc>`                   | Override the documentation name of a wrapper node                         | structure and CSS      |
-| `@property --x {@initial value} — <desc>`              | Annotate a registration's initial value                                   | `@property` at-rules   |
-| `@remarks usage - <text>`                              | How to include the stylesheet / use the component                         | authored               |
-| `@remarks compat - <text>`                             | A browser-support / feature-compatibility note                            | authored               |
-| `@related <name> — <desc>`                             | A related component cross-reference                                       | authored               |
-| `@extends <name>`                                      | Inherits prose from another record                                        | authored               |
-| `@memberOf <name> {@restricted}`                       | Declares this record a member of `<name>`'s family, restricted to it      | authored               |
-| `@member <name>, <name>, …`                            | Declares one or more members from the parent's side                       | authored               |
+For chained and attribute conventions, cssdoc also discovers modifiers on a uniquely identified
+part's selector compound. Qualify an annotation with the part's documentation name or selector, for
+example `@modifier body.-compact — Compact body.` or
+`@modifier .card__body[data-size="compact"] — Compact body.` The part and modifier must both be
+backed by CSS; ambiguous owners aren't assigned. You can also use the qualified subject as an
+`@affects` source, such as `modifier(body.-compact)`.
+
+| Tag                                                    | Documents                                                                 | Derived from             |
+| ------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------ |
+| `@modifier <x> — <desc>`                               | A modifier on the base class (class / bare name)                          | modifier selectors       |
+| `@modifier [attr="val"] — <desc>`                      | An attribute-selector modifier; key is the inner attribute expression     | modifier selectors       |
+| `@modifier #id — <desc>`                               | An ID-selector modifier; name derived by stripping `#`                    | CSS selectors            |
+| `@modifier <sel> {@as name} — <desc>`                  | Override the documentation name of an existing modifier                   | modifier selectors       |
+| `@part .<x> — <desc>`                                  | A class-based sub-element part                                            | scoped child selectors   |
+| `@part [attr="val"] — <desc>`                          | An attribute-selector part; name derived as the first attribute key       | CSS selectors            |
+| `@part #id — <desc>`                                   | An ID-selector part; name derived by stripping `#`                        | CSS selectors            |
+| `@part :host — <desc>`                                 | The shadow host itself as a documented part                               | CSS selectors            |
+| `@part <sel> {@as name} — <desc>`                      | Override the documentation name of an existing part                       | CSS selectors            |
+| `@csspart <x> — <desc>`                                | A shadow-DOM exposed part (`::part(x)`)                                   | `::part(x)` selectors    |
+| `@pseudo ::<x> — <desc>`                               | A native pseudo-element (`::before`, `::marker`, …)                       | `::x` selectors          |
+| `@pseudo <part>::<x> [{@as name}] — <desc>`            | A native pseudo-element on a CSS-backed part                              | part and `::x` selectors |
+| `@cssstate <x> — <desc>`                               | A custom `:state(x)` state                                                | `:state(x)` selectors    |
+| `@cssstate :<x> — <desc>`                              | A native pseudo-class state (`:disabled`)                                 | pseudo-class selectors   |
+| `@cssstate [attr="val"] — <desc>`                      | An attribute-reflected state (ARIA/data-*, e.g. `[aria-sort="asc"]`)      | attribute selectors      |
+| `@cssstate .<x> — <desc>`                              | A state class matching a configured state prefix (`is-busy`, for example) | state-class selectors    |
+| `@cssstate <part>:<x> — <desc>`                        | A recognized state on a CSS-backed part                                   | part and state selectors |
+| `@slot <x> — <desc>`                                   | A named slot                                                              | authored (CEM)           |
+| `@property [--]<x> [{@syntax <syntax>}] — <desc>`      | A registered custom property; CSS escapes normalize to its canonical name | `@property` at-rules     |
+| `@token [--<x>[, --<y>…]] — <desc>`                    | Descriptions for consumed design tokens                                   | `var(--x)` usages        |
+| `@token — <desc>`                                      | General token guidance                                                    | authored                 |
+| `@function --<x> — <desc>`                             | A CSS custom function                                                     | `@function` at-rules     |
+| `@keyframes <x> — <desc>`                              | An exposed animation                                                      | `@keyframes` at-rules    |
+| `@layer <x> — <desc>`                                  | A cascade layer                                                           | `@layer` at-rules        |
+| `@scope [<prelude>] — <desc>`                          | A CSS scope enclosing the component's rules                               | `@scope` at-rules        |
+| `@container` / `@supports` / `@media <query> — <desc>` | A conditional block                                                       | those at-rules           |
+| `@remarks a11y - <text>`                               | Accessibility guidance                                                    | authored                 |
+| `@structure`                                           | A nested-CSS element tree                                                 | authored                 |
+| `@wrapper .<x> — <desc>`                               | Prose for a class-selector wrapper node in `@structure`                   | authored                 |
+| `@wrapper [attr="val"] — <desc>`                       | Prose for an attribute-selector wrapper node; name is the attr key        | authored                 |
+| `@wrapper #id — <desc>`                                | Prose for an ID-selector wrapper node                                     | authored                 |
+| `@wrapper :host — <desc>`                              | Prose for a `:host` wrapper node                                          | authored                 |
+| `@wrapper <sel> {@as name} — <desc>`                   | Override the documentation name of a wrapper node                         | structure and CSS        |
+| `@property --x {@initial value} — <desc>`              | Annotate a registration's initial value                                   | `@property` at-rules     |
+| `@remarks usage - <text>`                              | How to include the stylesheet / use the component                         | authored                 |
+| `@remarks compat - <text>`                             | A browser-support / feature-compatibility note                            | authored                 |
+| `@related <name> — <desc>`                             | A related component cross-reference                                       | authored                 |
+| `@extends <name>`                                      | Inherits prose from another record                                        | authored                 |
+| `@memberOf <name> {@restricted}`                       | Declares this record a member of `<name>`'s family, restricted to it      | authored                 |
+| `@member <name>, <name>, …`                            | Declares one or more members from the parent's side                       | authored                 |
 
 `@csspart`, `@pseudo`, `@cssstate`, `@function`, `@keyframes`, `@layer`, and `@scope`
 add prose to surfaces found in CSS; they don't create model entries. `@property` adds property
@@ -193,8 +202,10 @@ CSS surface reports `surface-not-found`, while an AST-derived surface without au
 Repeated CSS-equivalent condition occurrences share their authored description. Indeterminate
 condition identities still leave prose unattached; named containers remain distinct.
 
-States and pseudo-elements belong to the selected root compound, including type-selector roots and
-root-preserving nesting. A descendant's `:disabled` or `::before` doesn't become a root surface.
+Root states and pseudo-elements belong to the selected root compound, including type-selector roots
+and root-preserving nesting. A descendant's `:disabled` or `::before` doesn't become a root surface.
+Native pseudo-elements on CSS-backed parts are stored on their owning part and can be documented
+with a qualified `@pseudo` subject.
 Relational arguments such as `:has(button:checked)` don't declare root states either.
 An explicit root such as `.list > li` retains its surfaces when the ancestor gains a modifier,
 including through a matching `@scope`; it doesn't inherit that ancestor's modifiers.
@@ -268,7 +279,9 @@ remark when a deprecation or alias needs a separate note:
 
 `{@for ...}` is valid on `deprecation` and `alias` remark headers. Its selector must identify one
 CSS-backed modifier in the current record, and that modifier must have the corresponding relationship
-metadata. An untargeted `@remarks deprecation` or `@remarks alias` remains record-level.
+metadata. For a part modifier, use an owner-qualified subject such as `{@for body.-compact}` when
+the modifier selector alone is ambiguous. An untargeted `@remarks deprecation` or `@remarks alias`
+remains record-level.
 
 ## Multi-line tag descriptions
 

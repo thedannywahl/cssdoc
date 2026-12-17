@@ -9,6 +9,59 @@ import { expect, test } from "vite-plus/test";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
 
+test("renders part pseudo selectors and aliases without exposing private prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Public decoration.
+ * @pseudo body::after {@private} - Secret decoration.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+  const html = renderPage(entry);
+
+  expect(html).toContain(
+    "<code>.card__body::before</code> (part: <code>body</code>; as <code>decoration</code>)",
+  );
+  expect(html).toContain("Public decoration.");
+  expect(html).toContain("<code>.card__body::after</code> (part: <code>body</code>)");
+  expect(html).not.toContain("Secret decoration.");
+});
+
+test("renders part states with their owners and keeps private state prose out", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled - Body disabled.
+ * @cssstate .card__footer:disabled {@private} - Secret state.
+ */ .card:disabled {}
+.card__body:disabled, .card__footer:disabled {}`);
+  const html = renderPage(entry);
+
+  expect(html).toContain("<code>:disabled</code>");
+  expect(html).toContain("<code>.card__body:disabled</code> (part: <code>body</code>)");
+  expect(html).toContain("Body disabled.");
+  expect(html).toContain("<code>.card__footer:disabled</code> (part: <code>card__footer</code>)");
+  expect(html).not.toContain("Secret state.");
+});
+
+test("renders part modifiers with ownership, status, and public prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier .card__body--compact {@as condensed} {@interaction} - Compact body.
+ * @modifier .card__body--secret {@private} - Secret modifier.
+ */ .card {}
+.card__body {}
+.card__body--compact {}
+.card__body--secret {}`);
+  const html = renderPage(entry);
+
+  expect(html).toContain(
+    "<code>condensed</code> (<code>.card__body--compact</code>) (part: <code>body</code>)",
+  );
+  expect(html).toContain("Interaction");
+  expect(html).toContain("Compact body.");
+  expect(html).toContain("<code>.card__body--secret</code> (part: <code>body</code>)");
+  expect(html).not.toContain("Secret modifier.");
+});
+
 test("uses configured inline aliases to project custom block links", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
@@ -619,6 +672,23 @@ test("targeted remarks render beside their modifier without duplication or priva
   const privateHtml = renderPage(entry, { includePrivate: true });
 
   expect(privateHtml).toContain("Private migration detail.");
+});
+
+test("targeted part modifier remarks render beside their owner", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier body.card__body--old {@deprecated}
+ * @remarks deprecation {@for body.card__body--old} - Body guidance.
+ * @remarks deprecation {@for body.card__body--old} {@private} - Private guidance.
+ */ .card {}
+.card__body {}
+.card__body--old {}`);
+  const html = renderPage(entry);
+
+  expect(html).toContain("<em>Deprecated</em> — Body guidance.");
+  expect(html.match(/Body guidance\./gu)).toHaveLength(1);
+  expect(html).not.toContain("Private guidance.");
+  expect(renderPage(entry, { includePrivate: true })).toContain("Private guidance.");
 });
 
 test.each(["markdown", "plain"] as const)(

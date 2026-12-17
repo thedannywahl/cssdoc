@@ -288,6 +288,13 @@ exports[`resolves the migrated frozen 0.20 corpus > resolved models, lint diagno
             "tag": "cssstate",
           },
           {
+            "message": "CSS state ".tab:state(selected)" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
             "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
             "record": "tabs",
             "rule": "undocumented-surface",
@@ -327,6 +334,13 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
 | \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`.tab:state(disabled)\` (part: \`tab\`) | No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector. |
+| \`.tab:state(selected)\` (part: \`tab\`) | — |
 
 ## Slots
 
@@ -383,7 +397,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "326cade1c5076445e77526e69e9c4700b612168a8181d08ec07a86f5072be34c",
+        "modelSha256": "86a48fd31047b9bbe80b74476c543c4d95db02f188fc4a5932713c6929a6d709",
         "records": [
           {
             "className": ".tabs",
@@ -486,6 +500,17 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
               {
                 "description": "A single tab control.",
                 "name": "tab",
+                "states": [
+                  {
+                    "description": "No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector.",
+                    "kind": "custom",
+                    "name": "disabled",
+                  },
+                  {
+                    "kind": "custom",
+                    "name": "selected",
+                  },
+                ],
               },
             ],
             "states": [],
@@ -531,6 +556,13 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
             "tag": "cssstate",
           },
           {
+            "message": "CSS state ".tab:state(selected)" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
             "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
             "record": "tabs",
             "rule": "undocumented-surface",
@@ -570,6 +602,13 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
 | \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`.tab:state(disabled)\` (part: \`tab\`) | No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector. |
+| \`.tab:state(selected)\` (part: \`tab\`) | — |
 
 ## Slots
 
@@ -626,7 +665,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "96bc7ac4b290f386da06278ada247ca0b6e258f8998a64301208a3b8664f7652",
+        "modelSha256": "361df3a9a73dc2d033b452da088f14f5e259d41021ebe9404f2871324a0910ad",
         "records": [
           {
             "className": ".tabs",
@@ -730,6 +769,17 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
               {
                 "description": "A single tab control.",
                 "name": "tab",
+                "states": [
+                  {
+                    "description": "No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector.",
+                    "kind": "custom",
+                    "name": "disabled",
+                  },
+                  {
+                    "kind": "custom",
+                    "name": "selected",
+                  },
+                ],
               },
             ],
             "states": [],
@@ -775,6 +825,13 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
             "tag": "cssstate",
           },
           {
+            "message": "CSS state ".tab:state(selected)" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
             "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
             "record": "tabs",
             "rule": "undocumented-surface",
@@ -814,6 +871,13 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
 | \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`.tab:state(disabled)\` (part: \`tab\`) | No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector. |
+| \`.tab:state(selected)\` (part: \`tab\`) | — |
 
 ## Slots
 
@@ -870,7 +934,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "f25de5b42b6f9ae441ce61409b137ec230aaa6dfa3e7fb1b4aeaedc70fe453ad",
+        "modelSha256": "b5034d4d4449d7b3f44f7da1ea87a6509a2cede027782c2e86f3406db28f14f5",
         "records": [
           {
             "className": ".tabs",
@@ -973,6 +1037,17 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
               {
                 "description": "A single tab control.",
                 "name": "tab",
+                "states": [
+                  {
+                    "description": "No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector.",
+                    "kind": "custom",
+                    "name": "disabled",
+                  },
+                  {
+                    "kind": "custom",
+                    "name": "selected",
+                  },
+                ],
               },
             ],
             "states": [],
@@ -1169,6 +1244,13 @@ flowchart TD
             "tag": "cssstate",
           },
           {
+            "message": "CSS state ".tab:state(selected)" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
             "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
             "record": "tabs",
             "rule": "undocumented-surface",
@@ -1208,6 +1290,13 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
 | \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`.tab:state(disabled)\` (part: \`tab\`) | No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector. |
+| \`.tab:state(selected)\` (part: \`tab\`) | — |
 
 ## Slots
 
@@ -1264,7 +1353,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "f364bee27a6a40eee81ccc4829534f9e6fcf565fd2e9fdb5d30793af5d8235c7",
+        "modelSha256": "8522ccd02b8a4278b47d2254be11f89f482a1fb5add304d82bb0e4297a29c6ad",
         "records": [
           {
             "className": ".tabs",
@@ -1368,6 +1457,17 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
               {
                 "description": "A single tab control.",
                 "name": "tab",
+                "states": [
+                  {
+                    "description": "No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector.",
+                    "kind": "custom",
+                    "name": "disabled",
+                  },
+                  {
+                    "kind": "custom",
+                    "name": "selected",
+                  },
+                ],
               },
             ],
             "states": [],
@@ -1413,6 +1513,13 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
             "tag": "cssstate",
           },
           {
+            "message": "CSS state ".tab:state(selected)" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
             "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
             "record": "tabs",
             "rule": "undocumented-surface",
@@ -1452,6 +1559,13 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
 | \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`.tab:state(disabled)\` (part: \`tab\`) | No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector. |
+| \`.tab:state(selected)\` (part: \`tab\`) | — |
 
 ## Slots
 
@@ -1508,7 +1622,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "d4eab79ae7cd8ed14a1fa93cd399fea32f930f3933174289949daed88a864912",
+        "modelSha256": "ba691a95100b4a6f6681366147d292613592df26d96db30fc5c3131bc3ae3b67",
         "records": [
           {
             "className": ".tabs",
@@ -1611,6 +1725,17 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
               {
                 "description": "A single tab control.",
                 "name": "tab",
+                "states": [
+                  {
+                    "description": "No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector.",
+                    "kind": "custom",
+                    "name": "disabled",
+                  },
+                  {
+                    "kind": "custom",
+                    "name": "selected",
+                  },
+                ],
               },
             ],
             "states": [],
@@ -1656,6 +1781,13 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
             "tag": "cssstate",
           },
           {
+            "message": "CSS state ".tab:state(selected)" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
             "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
             "record": "tabs",
             "rule": "undocumented-surface",
@@ -1695,6 +1827,13 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
 | \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`.tab:state(disabled)\` (part: \`tab\`) | No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector. |
+| \`.tab:state(selected)\` (part: \`tab\`) | — |
 
 ## Slots
 
@@ -1751,7 +1890,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "94504f58da5563e2bd4daf289dbf1a1a424e8e4cb11b6bdc9a2011f87fd272fc",
+        "modelSha256": "25ba785de7666577550fdb8cd52df2e3d1d3c73fd86044c4a50d701015ccc718",
         "records": [
           {
             "className": ".tabs",
@@ -1855,6 +1994,17 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
               {
                 "description": "A single tab control.",
                 "name": "tab",
+                "states": [
+                  {
+                    "description": "No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector.",
+                    "kind": "custom",
+                    "name": "disabled",
+                  },
+                  {
+                    "kind": "custom",
+                    "name": "selected",
+                  },
+                ],
               },
             ],
             "states": [],
@@ -2051,6 +2201,13 @@ flowchart TD
             "tag": "cssstate",
           },
           {
+            "message": "CSS state ".tab:state(selected)" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
             "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
             "record": "tabs",
             "rule": "undocumented-surface",
@@ -2090,6 +2247,13 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
 | \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`.tab:state(disabled)\` (part: \`tab\`) | No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector. |
+| \`.tab:state(selected)\` (part: \`tab\`) | — |
 
 ## Slots
 
@@ -2146,7 +2310,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "f364bee27a6a40eee81ccc4829534f9e6fcf565fd2e9fdb5d30793af5d8235c7",
+        "modelSha256": "8522ccd02b8a4278b47d2254be11f89f482a1fb5add304d82bb0e4297a29c6ad",
         "records": [
           {
             "className": ".tabs",
@@ -2250,6 +2414,17 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
               {
                 "description": "A single tab control.",
                 "name": "tab",
+                "states": [
+                  {
+                    "description": "No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector.",
+                    "kind": "custom",
+                    "name": "disabled",
+                  },
+                  {
+                    "kind": "custom",
+                    "name": "selected",
+                  },
+                ],
               },
             ],
             "states": [],
@@ -2295,6 +2470,13 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
             "tag": "cssstate",
           },
           {
+            "message": "CSS state ".tab:state(selected)" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
             "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
             "record": "tabs",
             "rule": "undocumented-surface",
@@ -2334,6 +2516,13 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
 | \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`.tab:state(disabled)\` (part: \`tab\`) | No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector. |
+| \`.tab:state(selected)\` (part: \`tab\`) | — |
 
 ## Slots
 
@@ -2390,7 +2579,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "53f104e1e5727308f9fb6481081f5a47d76ac02e5a4e5090351bb8c85cc4bdc3",
+        "modelSha256": "149c0c309bd96a799f5abd643a8eaf6bc4c0ddfb7f3336453e7c7d9a5f21720d",
         "records": [
           {
             "className": ".tabs",
@@ -2494,6 +2683,17 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
               {
                 "description": "A single tab control.",
                 "name": "tab",
+                "states": [
+                  {
+                    "description": "No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector.",
+                    "kind": "custom",
+                    "name": "disabled",
+                  },
+                  {
+                    "kind": "custom",
+                    "name": "selected",
+                  },
+                ],
               },
             ],
             "states": [],
@@ -2539,6 +2739,13 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
             "tag": "cssstate",
           },
           {
+            "message": "CSS state ".tab:state(selected)" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
             "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
             "record": "tabs",
             "rule": "undocumented-surface",
@@ -2578,6 +2785,13 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
 | \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`.tab:state(disabled)\` (part: \`tab\`) | No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector. |
+| \`.tab:state(selected)\` (part: \`tab\`) | — |
 
 ## Slots
 
@@ -2634,7 +2848,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "4dfb0a4da63dde8a0b885ce259fa6e084d3ecc8c4b4c846c6971447011c2a169",
+        "modelSha256": "d4cf4a72e08211248e361a9849ab437e6b589ebbe7ca6e4526085c81fdeb7941",
         "records": [
           {
             "className": ".tabs",
@@ -2737,6 +2951,17 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
               {
                 "description": "A single tab control.",
                 "name": "tab",
+                "states": [
+                  {
+                    "description": "No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector.",
+                    "kind": "custom",
+                    "name": "disabled",
+                  },
+                  {
+                    "kind": "custom",
+                    "name": "selected",
+                  },
+                ],
               },
             ],
             "states": [],
@@ -2933,6 +3158,13 @@ flowchart TD
             "tag": "cssstate",
           },
           {
+            "message": "CSS state ".tab:state(selected)" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
             "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
             "record": "tabs",
             "rule": "undocumented-surface",
@@ -2972,6 +3204,13 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
 | \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`.tab:state(disabled)\` (part: \`tab\`) | No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector. |
+| \`.tab:state(selected)\` (part: \`tab\`) | — |
 
 ## Slots
 
@@ -3028,7 +3267,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "326cade1c5076445e77526e69e9c4700b612168a8181d08ec07a86f5072be34c",
+        "modelSha256": "86a48fd31047b9bbe80b74476c543c4d95db02f188fc4a5932713c6929a6d709",
         "records": [
           {
             "className": ".tabs",
@@ -3131,6 +3370,17 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
               {
                 "description": "A single tab control.",
                 "name": "tab",
+                "states": [
+                  {
+                    "description": "No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector.",
+                    "kind": "custom",
+                    "name": "disabled",
+                  },
+                  {
+                    "kind": "custom",
+                    "name": "selected",
+                  },
+                ],
               },
             ],
             "states": [],
@@ -3176,6 +3426,13 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
             "tag": "cssstate",
           },
           {
+            "message": "CSS state ".tab:state(selected)" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
             "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
             "record": "tabs",
             "rule": "undocumented-surface",
@@ -3215,6 +3472,13 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
 | \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`.tab:state(disabled)\` (part: \`tab\`) | No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector. |
+| \`.tab:state(selected)\` (part: \`tab\`) | — |
 
 ## Slots
 
@@ -3271,7 +3535,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "96bc7ac4b290f386da06278ada247ca0b6e258f8998a64301208a3b8664f7652",
+        "modelSha256": "361df3a9a73dc2d033b452da088f14f5e259d41021ebe9404f2871324a0910ad",
         "records": [
           {
             "className": ".tabs",
@@ -3375,6 +3639,17 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
               {
                 "description": "A single tab control.",
                 "name": "tab",
+                "states": [
+                  {
+                    "description": "No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector.",
+                    "kind": "custom",
+                    "name": "disabled",
+                  },
+                  {
+                    "kind": "custom",
+                    "name": "selected",
+                  },
+                ],
               },
             ],
             "states": [],
@@ -3420,6 +3695,13 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
             "tag": "cssstate",
           },
           {
+            "message": "CSS state ".tab:state(selected)" of "tabs" has no @cssstate description.",
+            "record": "tabs",
+            "rule": "undocumented-surface",
+            "severity": "warning",
+            "tag": "cssstate",
+          },
+          {
             "message": "Registered custom property "--tabs-active-color" of "tabs" has no @property description.",
             "record": "tabs",
             "rule": "undocumented-surface",
@@ -3459,6 +3741,13 @@ A tabbed interface — a labelled list of tabs, each revealing a panel.
 | \`.list\` | The tablist row. |
 | \`.panel\` | The content panel for the selected tab. |
 | \`.tab\` | A single tab control. |
+
+## States
+
+| State | Description |
+| --- | --- |
+| \`.tab:state(disabled)\` (part: \`tab\`) | No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector. |
+| \`.tab:state(selected)\` (part: \`tab\`) | — |
 
 ## Slots
 
@@ -3515,7 +3804,7 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
 
 ",
         ],
-        "modelSha256": "f25de5b42b6f9ae441ce61409b137ec230aaa6dfa3e7fb1b4aeaedc70fe453ad",
+        "modelSha256": "b5034d4d4449d7b3f44f7da1ea87a6509a2cede027782c2e86f3406db28f14f5",
         "records": [
           {
             "className": ".tabs",
@@ -3618,6 +3907,17 @@ The list is \`role="tablist"\`; each \`.tab\` is \`role="tab"\` and each \`.pane
               {
                 "description": "A single tab control.",
                 "name": "tab",
+                "states": [
+                  {
+                    "description": "No @cssstate tag: cssdoc picks up \`:state(disabled)\` as a state straight from the selector.",
+                    "kind": "custom",
+                    "name": "disabled",
+                  },
+                  {
+                    "kind": "custom",
+                    "name": "selected",
+                  },
+                ],
               },
             ],
             "states": [],

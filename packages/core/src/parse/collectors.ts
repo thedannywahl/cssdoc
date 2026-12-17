@@ -13,7 +13,7 @@ import {
   type NamedRegExp,
 } from "@cssdoc/regex";
 import { ident } from "css-tree";
-import { list, type ChildNode, type Comment } from "postcss";
+import { list, type ChildNode, type Comment, type Rule } from "postcss";
 
 import type { InlineCommentMode } from "../configuration.ts";
 import { parseCssString } from "../css-string.ts";
@@ -38,6 +38,7 @@ import type {
 import type { ModifierMatcher } from "../modifier.ts";
 import { parseCssDocPropertyName } from "../property-name.ts";
 import { selectorModifiers } from "../selector-modifiers.ts";
+import { scopeRoots } from "./part-pseudo-selectors.ts";
 import { collectDynamicParts, collectScopedParts, collectSelectorElements } from "./parts.ts";
 import {
   ampStaysAtScope,
@@ -97,6 +98,7 @@ export interface Collected {
   parts: Map<string, CssPart>;
   shadowParts: Map<string, CssPart>;
   pseudoElements: Map<string, CssPseudoElement>;
+  partPseudoRuleDescriptions: Map<Rule, string>;
   states: Map<string, CssState>;
   consumed: Set<string>;
   declared: Map<string, CssPropertyDeclared>;
@@ -109,6 +111,32 @@ export interface Collected {
   todos: string[];
   annotations: Map<number, string>;
   refs: number[];
+}
+
+/** Creates an empty accumulator for one record's derived CSS facts. */
+export function createCollected(className: string): Collected {
+  return {
+    className,
+    selectors: [],
+    rootSelectors: [],
+    partPseudoRuleDescriptions: new Map(),
+    modifiers: new Map(),
+    parts: new Map(),
+    shadowParts: new Map(),
+    pseudoElements: new Map(),
+    states: new Map(),
+    consumed: new Set(),
+    declared: new Map(),
+    functions: new Map(),
+    animations: new Map(),
+    layers: new Map(),
+    conditions: [],
+    conditionOccurrences: [],
+    scopes: [],
+    todos: [],
+    annotations: new Map(),
+    refs: [],
+  };
 }
 
 /** Parse inline refs from plain text, capturing optional prose (`@ref 1. Prevent…`). */
@@ -392,6 +420,25 @@ function collectAtRule(
   }
 }
 
+/** Collects CSS-backed parts from explicit scope roots. */
+function collectScopeRootParts(
+  node: Extract<ChildNode, { type: "atrule" }>,
+  acc: Collected,
+  context: CollectionContext,
+): void {
+  if (
+    node.name.toLowerCase() !== "scope" ||
+    !node.nodes ||
+    !containsStyleRule(node.nodes, context.inStyleRule)
+  ) {
+    return;
+  }
+  for (const root of scopeRoots(node.params) ?? []) {
+    acc.selectors.push(root);
+    collectSelectorElements(root, acc, context);
+  }
+}
+
 /** Updates selector-scope context when traversing an `@scope` rule. */
 function atRuleContext(
   node: Extract<ChildNode, { type: "atrule" }>,
@@ -637,6 +684,7 @@ function collectRule(
   context: CollectionContext,
   pending: PendingMemberDocumentation,
 ): void {
+  recordPartPseudoDescription(node, acc, pending);
   const selectorText = staticSelectorForRule(node, context.interpolations);
   acc.selectors.push(selectorText);
   const selectors = list.comma(selectorText);
@@ -658,6 +706,15 @@ function collectRule(
     const ampBase = context.ownScopeEligible ? surfaceAmpBase : undefined;
     collect(node.nodes, acc, { ...context, ampBase, surfaceAmpBase, inStyleRule: true });
   }
+}
+
+/** Retains the pending inline prose for a rule's part pseudo-elements. */
+function recordPartPseudoDescription(
+  node: Rule,
+  acc: Collected,
+  pending: PendingMemberDocumentation,
+): void {
+  if (pending.description) acc.partPseudoRuleDescriptions.set(node, pending.description);
 }
 
 /** Adds wildcard modifiers derived from dynamic class nodes. */
@@ -692,6 +749,7 @@ export function collect(nodes: ChildNode[], acc: Collected, context: CollectionC
         break;
       case "atrule":
         if (!hasDynamicAtRulePrelude(node, context.interpolations)) {
+          collectScopeRootParts(node, acc, context);
           collectAtRule(node, acc, context.inStyleRule, context.interpolations);
         }
         if (node.nodes) collect(node.nodes, acc, atRuleContext(node, context));

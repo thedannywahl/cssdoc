@@ -1,9 +1,11 @@
 import { splitModifierArg } from "@cssdoc/core";
+import { parsePartModifierArg } from "@cssdoc/core/lite";
 import { sanitizeMarkdownLinks } from "@cssdoc/core/prose";
-import { explicitModifierTarget } from "@cssdoc/core/selectors";
+import { explicitModifierTarget, resolvePartModifierSubject } from "@cssdoc/core/selectors";
 import {
   formatModifierRelationship,
   memberKey,
+  partModifierMemberKey,
   normalizeSelectorMemberSubject,
   type ClassUsage,
   type CssDocIndex,
@@ -16,6 +18,7 @@ import { AT_CHAR, BRACE_CLOSE_CHAR, BRACE_OPEN_CHAR } from "@cssdoc/regex";
 import type { Completion, Diagnostic, Hover } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
 import { bold, codeSpan, dash, escapeHoverProse } from "./hover-format.ts";
+import { undocumentedPartModifierDiagnostics } from "./part-modifier.ts";
 import {
   DEFAULT_HOVER_REFERENCES,
   editorViewEntry,
@@ -67,22 +70,52 @@ function undocumentedModifierDiagnostic(
   ];
 }
 
+/** A modifier lookup that preserves unavailable and ambiguous outcomes. */
+type AstModifierResolution =
+  | { status: "resolved"; modifier: RecordInfo["entry"]["modifiers"][number] }
+  | { status: "invalid-subject" }
+  | { status: "unavailable" }
+  | { status: "missing" }
+  | { status: "ambiguous" };
+
+/** Resolves one qualified subject against owner-aware CSS evidence. */
+function resolveQualifiedAstModifier(
+  info: RecordInfo,
+  qualified: NonNullable<ReturnType<typeof parsePartModifierArg>>,
+): AstModifierResolution {
+  const found = resolvePartModifierSubject(info.entry.parts, qualified.owner, qualified.modifier);
+  if (found.status !== "resolved") return found;
+  const key = partModifierMemberKey(found.part, found.modifier);
+  return key && info.memberSpans.has(key)
+    ? { status: "resolved", modifier: found.modifier }
+    : { status: "missing" };
+}
+
 /** Resolves a selector to one AST-backed modifier on the current record. */
 export function resolveAstBackedModifier(
   index: CssDocIndex,
   info: RecordInfo,
   subject: string,
-):
-  | { status: "resolved"; modifier: RecordInfo["entry"]["modifiers"][number] }
-  | { status: "invalid-subject" }
-  | { status: "unavailable" }
-  | { status: "missing" }
-  | { status: "ambiguous" } {
+): AstModifierResolution {
+  const qualified = parsePartModifierArg(subject);
+  if (qualified) return resolveQualifiedAstModifier(info, qualified);
   const subjectKey = normalizeSelectorMemberSubject(subject, "modifier");
   if (subjectKey.status === "invalid") return { status: "invalid-subject" };
   if (subjectKey.status === "unsupported") return { status: "unavailable" };
-  const matches = info.entry.modifiers.filter((candidate) => {
-    if (!info.memberSpans.has(memberKey("modifier", candidate.name))) return false;
+  const candidates = [
+    ...info.entry.modifiers.map((modifier) => ({
+      modifier,
+      key: memberKey("modifier", modifier.name),
+    })),
+    ...info.entry.parts.flatMap((part) =>
+      (part.modifiers ?? []).map((modifier) => ({
+        modifier,
+        key: partModifierMemberKey(part, modifier),
+      })),
+    ),
+  ];
+  const matches = candidates.filter(({ modifier: candidate, key }) => {
+    if (!key || !info.memberSpans.has(key)) return false;
     const candidateKey = normalizeSelectorMemberSubject(
       candidate.selector ?? index.matcher.selectorFor(candidate.name),
       "modifier",
@@ -93,7 +126,7 @@ export function resolveAstBackedModifier(
   if (matches.length > 1) return { status: "ambiguous" };
   const modifier = matches[0];
   if (modifier === undefined) return { status: "missing" };
-  return { status: "resolved", modifier };
+  return { status: "resolved", modifier: modifier.modifier };
 }
 
 /** Reports deprecated modifiers missing a replacement or note. */
@@ -118,7 +151,7 @@ function modifierDeprecationDiagnostics(
       .slice(target.nameEnd, target.end - (target.closed ? 1 : 0))
       .trim();
     const resolution = resolveAstBackedModifier(index, info, subject);
-    return resolution.status === "resolved" && resolution.modifier.name === modifier.name;
+    return resolution.status === "resolved" && resolution.modifier === modifier;
   });
   if (
     !modifier.deprecated ||
@@ -219,12 +252,38 @@ function isModifierFamily(name: string, selector: string, index: CssDocIndex): b
   );
 }
 
+/** Validates an owner-qualified modifier against its part. */
+function qualifiedModifierDiagnostic(
+  info: RecordInfo,
+  authored: { selector: string; span?: SourceSpan },
+  qualified: NonNullable<ReturnType<typeof parsePartModifierArg>>,
+): Diagnostic | undefined {
+  const result = resolvePartModifierSubject(info.entry.parts, qualified.owner, qualified.modifier);
+  if (result.status === "resolved" || !info.selectorText.trim()) return undefined;
+  const rule =
+    result.status === "ambiguous"
+      ? "ambiguous-surface"
+      : result.status === "invalid-subject"
+        ? "invalid-surface-subject"
+        : "surface-not-found";
+  return warn({
+    aspect: "modifier",
+    rule,
+    tag: "modifier",
+    message: `Documented modifier "${authored.selector}" of "${info.entry.name}" does not identify a unique part modifier.`,
+    record: info.entry.name,
+    span: authored.span ?? info.span,
+  });
+}
+
 /** Validates one authored modifier subject against its record's CSS. */
 function authoredModifierDiagnostic(
   info: RecordInfo,
   index: CssDocIndex,
   authored: { name: string; selector: string; span?: SourceSpan },
 ): Diagnostic | undefined {
+  const qualified = parsePartModifierArg(authored.selector);
+  if (qualified) return qualifiedModifierDiagnostic(info, authored, qualified);
   const name = index.matcher.normalizeMember(authored.name);
   const selector = modifierTargetSelector(index, authored.selector);
   const key = normalizeSelectorMemberSubject(selector, "modifier");
@@ -386,7 +445,10 @@ export const modifier = {
       for (const item of info.entry.modifiers) {
         out.push(...modifierMemberDiagnostics(info, item, index));
       }
-      out.push(...authoredModifierDiagnostics(info, index));
+      out.push(
+        ...undocumentedPartModifierDiagnostics(info, index),
+        ...authoredModifierDiagnostics(info, index),
+      );
     }
     return out;
   },

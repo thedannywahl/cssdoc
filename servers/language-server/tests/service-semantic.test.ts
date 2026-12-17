@@ -130,6 +130,20 @@ test.each([
   expect(values).not.toContain("script");
 });
 
+test("semantic tokens map qualified part modifiers in embedded CSS to host offsets", () => {
+  const text = 'const icon = "😀"; const styles = css`/** @modifier body.-compact - Compact. */`;';
+  const service = new CssDocLanguageService(createIndex(""));
+  const subject = "body.-compact";
+
+  expect(service.semanticTokens(text, "/example.ts")).toContainEqual({
+    line: 0,
+    startCharacter: text.indexOf(subject),
+    length: subject.length,
+    tokenType: 1,
+    tokenModifiers: 2,
+  });
+});
+
 test("semantic tokens separate directive rules and scoped tags across lines", () => {
   const text = "/* cssdoc-disable undocumented-surface(@modifier,\n part) - generated */";
   const lines = text.split("\n");
