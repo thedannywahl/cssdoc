@@ -32,8 +32,8 @@ tokensConsumed, related, remarks, and `remarks:<kind>`. Built-in kinds include u
 see, todo, deprecation, and alias; enabled custom kinds use the same notation. Default custom remark
 sections follow built-in remarks in first-occurrence order. Markdown and HTML share section keys.
 
-A nonempty explicit order selects the sections shown. Use current `remarks:a11y` rather than legacy
-accessibility. The TypeDoc integration forwards Markdown render options, including annotation
+A nonempty explicit order selects the sections shown. Use `remarks:a11y` for accessibility remarks.
+The TypeDoc integration forwards Markdown render options, including annotation
 inclusion and custom marker classes. Public annotations render by default; `includeAnnotations`
 and `includeDecorators` are API options, not accepted render config properties.
 

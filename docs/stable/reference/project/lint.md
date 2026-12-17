@@ -124,7 +124,6 @@ Its configured severity controls that report, and directives can suppress it by 
 Unknown rule names and rules that don't apply to CSS authoring also produce `cssdoc-directive`
 diagnostics. Valid names in the same directive keep their scope; invalid names never suppress
 unrelated rules.
-The migration command rewrites legacy rule names to their equivalent scoped directives.
 The `surface-not-found` rule also checks documented `@pseudo` descriptions against CSS selectors.
 
 <style module>

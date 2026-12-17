@@ -1,7 +1,8 @@
-# Migrate to cssdoc 1.0
+# Migrate to cssdoc 1.x
 
-Upgrade a version-controlled project using 0.18.x, 0.19.x, or 0.20.x syntax. The migrator rewrites
-safe cases and reports decisions that need your review. Use Node.js 26 or later.
+For a 1.0 project, see [upgrade from cssdoc 1.0](#upgrade-from-cssdoc-10). To migrate a
+version-controlled project using 0.18.x, 0.19.x, or 0.20.x syntax, follow the steps below. The
+migrator rewrites safe cases and reports decisions that need your review. Use Node.js 26 or later.
 
 ## Install the CLI
 
@@ -35,6 +36,9 @@ npx cssdoc migrate-host-config .stylelintrc.json --host stylelint --source-versi
 Dynamic JavaScript host configs need manual changes. Replace boolean cssdoc severities with off,
 warn, or error, and move parser/project settings into cssdoc.json.
 
+Review legacy `@global name prose` modifier declarations and use header `{@global}` metadata
+instead. The source migrator reports the unsupported `@element compact: button` form for review.
+
 ## Review and resume
 
 Review the source diff and generated reports. Each file is migrated, unchanged, or needs-review.
@@ -64,3 +68,37 @@ Run your documentation build and inspect the rendered pages. Regenerate saved mo
 the old model isn't an accepted provider input. Update custom integrations for removed model fields
 and demo hooks. See [model format](/reference/specification/model-format) and
 [the publishing guide](/guide/publish/emitters).
+
+## Upgrade from cssdoc 1.0
+
+Upgrade model consumers before producers. A 1.1 provider reader accepts supported 1.0 snapshots as
+untyped data, but a 1.0 consumer doesn't accept a 1.1 model. Generated-root records can omit
+`className`; update integrations to use the record identity or host binding when no selector exists.
+After upgrading, review older untracked generated pages manually: the output manifest can't identify
+files it didn't track.
+
+### Syntax highlighting integrations
+
+| Integration                 | 1.0                                                 | 1.1                                                 | Action                                                                                                                |
+| --------------------------- | --------------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| LSP semantic tag range      | `component` in `@component`                         | `@component`                                        | Include the leading `@` when inspecting tag text. The token type remains `decorator`; the legend is unchanged.        |
+| CodeMirror metadata payload | `cm-cssdoc-link`                                    | `cm-cssdoc-keyword`                                 | Update themes that styled metadata as a link. The keyword class also applies to other arguments.                      |
+| TextMate metadata payload   | Not consistently separate from other inline content | `variable.parameter.cssdoc`                         | Add that scope to a theme if metadata needs distinct styling. `{@link}` content keeps `markup.underline.link.cssdoc`. |
+| Provider argument spans     | Some undivided subjects had no argument span        | Valid undivided subjects receive an `argument` span | Handle the additional spans; existing role names are unchanged.                                                       |
+
+For example, a CodeMirror theme that used to color a metadata value through the link class:
+
+```css
+.cm-cssdoc-link {
+  color: teal;
+}
+```
+
+can also style its 1.1 category. This affects other keyword arguments as well:
+
+```css
+.cm-cssdoc-link,
+.cm-cssdoc-keyword {
+  color: teal;
+}
+```

@@ -187,7 +187,7 @@ parent (so there's nothing to infer from), the parent can declare them directly 
 Each name is validated the same way `@memberOf`'s parent reference is — it must be a documented
 record, or linting flags it. `@member` and `@memberOf` both feed the same Subcomponents section; a
 member doesn't need to declare `@memberOf` back. A comma-separated `@member` list shares its
-restriction marker. The source migrator converts valid legacy `@members` lists to `@member` lists.
+restriction marker.
 
 Use `{@restricted}` when the relationship is only valid inside the parent. This affects usage
 validation, not output visibility. Public output omits `@member`, `@memberOf`, and `@related`
@@ -198,8 +198,7 @@ establish target visibility.
 
 Inside `@structure`, mark a nested `@member` reference with the trailing keyword `restricted` when
 that member is only valid under the declared parent (for example, `@member tab restricted {}`). This
-uses the same restriction vocabulary as `@member` and `@memberOf` metadata. The source migrator
-rewrites the legacy trailing `private` keyword to `restricted`.
+uses the same restriction vocabulary as `@member` and `@memberOf` metadata.
 
 <<< ../../../../examples/tabs-structure/tabs.css#component{css}
 

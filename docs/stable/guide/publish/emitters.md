@@ -37,7 +37,7 @@ Use the project loader in your build script:
 
 The resolved project supplies cross-file references and the original context for private links.
 Fix project loading errors before publishing. Builds remove only previously tracked generated pages;
-review older untracked output yourself after upgrading.
+review untracked output yourself.
 
 ## Choose an output
 

@@ -241,7 +241,6 @@ A class usage check reports [`disallowed-element`](/reference/project/lint#disal
 `<div class="notice-dismiss">`. List several elements with commas, or use `any` to allow all
 known HTML elements. Prefix an element or group with `!` to exclude it. Attach a named profile with
 `{@profile compact}`, as in `@element button, a {@profile compact} - Compact controls.`
-The legacy `@element compact: button` form isn't supported; the source migrator reports it for review.
 See [ElementTag](/reference/specification/grammar#production-elementtag) for the formal syntax.
 
 ## Declaring individual members
