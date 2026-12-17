@@ -525,7 +525,7 @@ export class CssDocLanguageService {
     if (!index) return undefined;
     const surface = partSurfaceTarget(text, offset, index, scope.configuration);
     if (surface) {
-      return hoverForPartSurface(surface.info, surface.subject, surface.tag);
+      return hoverForPartSurface(surface.info, surface.subject, surface.tag, index);
     }
     // Restore any `${…}` the projection masked (a no-op for a real stylesheet, where source === text).
     const card = (contents: string): LspHover => ({

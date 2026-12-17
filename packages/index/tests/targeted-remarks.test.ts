@@ -2,9 +2,23 @@ import { expect, test } from "vite-plus/test";
 
 import {
   createIndex,
+  formatModifierRelationship,
   partModifierMemberKey,
   resolveTargetedModifierRemarks,
 } from "../src/index.ts";
+
+test("formats qualified relationship targets without inventing CSS selectors from aliases", () => {
+  const relationship = { canonical: "content.-new", target: "content.-new" };
+
+  expect(
+    formatModifierRelationship(
+      relationship,
+      (name) => `.${name}`,
+      (target) => target,
+      (note) => note ?? "",
+    ),
+  ).toBe("content.-new");
+});
 
 test("targeted modifier guidance keeps identical selectors on different owners separate", () => {
   const index = createIndex(

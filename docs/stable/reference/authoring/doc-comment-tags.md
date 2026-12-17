@@ -143,7 +143,8 @@ part's selector compound. Qualify an annotation with the part's documentation na
 example `@modifier body.-compact — Compact body.` or
 `@modifier .card__body[data-size="compact"] — Compact body.` The part and modifier must both be
 backed by CSS; ambiguous owners aren't assigned. You can also use the qualified subject as an
-`@affects` source, such as `modifier(body.-compact)`.
+`@affects` source, such as `modifier(body.-compact)`. Editor hovers show the modifier's effects,
+relationship metadata, and targeted guidance.
 
 | Tag                                                    | Documents                                                                 | Derived from             |
 | ------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------ |

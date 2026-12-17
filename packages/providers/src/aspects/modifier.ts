@@ -3,7 +3,6 @@ import { parsePartModifierArg } from "@cssdoc/core/lite";
 import { sanitizeMarkdownLinks } from "@cssdoc/core/prose";
 import { explicitModifierTarget, resolvePartModifierSubject } from "@cssdoc/core/selectors";
 import {
-  formatModifierRelationship,
   memberKey,
   partModifierMemberKey,
   normalizeSelectorMemberSubject,
@@ -17,7 +16,8 @@ import { AT_CHAR, BRACE_CLOSE_CHAR, BRACE_OPEN_CHAR } from "@cssdoc/regex";
 
 import type { Completion, Diagnostic, Hover } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
-import { bold, codeSpan, dash, escapeHoverProse } from "./hover-format.ts";
+import { codeSpan } from "./hover-format.ts";
+import { modifierHoverDetails } from "./modifier-hover.ts";
 import { undocumentedPartModifierDiagnostics } from "./part-modifier.ts";
 import {
   DEFAULT_HOVER_REFERENCES,
@@ -334,53 +334,6 @@ function modifierSurfaceDefined(
 
 // ── modifier ────────────────────────────────────────────────────────────────────────────────────
 
-/** Formats the modifiers affected by a modifier as a hover line. */
-function modifierAffectsHoverLine(
-  affects: RecordInfo["entry"]["modifiers"][number]["affects"],
-): string | undefined {
-  if (!affects?.length) return undefined;
-  const notes = affects.map((affect) => `${codeSpan(affect.target)}${dash(affect.description)}`);
-  return `${bold("Affects")} — ${notes.join("; ")}`;
-}
-
-/** Formats an alias or deprecation line for modifier hover. */
-function modifierStatusHoverLine(
-  label: string,
-  verb: string,
-  status: { canonical?: string; target?: string; note?: string },
-  index: CssDocIndex,
-): string {
-  const advice = formatModifierRelationship(
-    status,
-    (canonical) => index.matcher.selectorFor(canonical),
-    (target) => `${verb} ${codeSpan(target)}`,
-    (note) => escapeHoverProse(note ?? ""),
-  );
-  return `${bold(label)} — ${advice}`;
-}
-
-/** Builds the interaction, affects, description, alias, and deprecation hover lines. */
-function modifierHoverDetails(
-  modifier: RecordInfo["entry"]["modifiers"][number],
-  index: CssDocIndex,
-  description: (text: string) => string,
-): string[] {
-  const lines: string[] = [];
-  if (modifier.interaction) {
-    lines.push("", `${bold("Interaction")} — a JS-toggled hook, not styled directly.`);
-  }
-  const affectsLine = modifierAffectsHoverLine(modifier.affects);
-  if (affectsLine) lines.push("", affectsLine);
-  if (modifier.description) lines.push("", description(modifier.description));
-  if (modifier.alias) {
-    lines.push("", modifierStatusHoverLine("Alias", "maps to", modifier.alias, index));
-  }
-  if (modifier.deprecated) {
-    lines.push("", modifierStatusHoverLine("Deprecated", "use", modifier.deprecated, index));
-  }
-  return lines;
-}
-
 /** Returns the modifier's CSS member name rather than its documentation name. */
 function modifierUsageName(modifier: RecordInfo["entry"]["modifiers"][number]): string {
   return modifier.selector ? splitModifierArg(modifier.selector).name : modifier.name;
@@ -566,7 +519,7 @@ export const modifier = {
     const description = (text: string) => hoverDescription(entry, text, ownerReferences);
     const lines = [
       `${codeSpan(m.selector ?? index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry.className ?? entry.name)}`,
-      ...modifierHoverDetails(m, index, description),
+      ...modifierHoverDetails(m, (canonical) => index.matcher.selectorFor(canonical), description),
     ];
     return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
   },

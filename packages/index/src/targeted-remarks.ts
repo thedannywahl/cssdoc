@@ -22,9 +22,12 @@ export function formatModifierRelationship(
   formatTarget: (target: string) => string,
   formatNote: (note: string | undefined) => string,
 ): string {
+  const qualified =
+    relationship.target !== undefined && parsePartModifierArg(relationship.target) !== undefined;
   return relationship.canonical
     ? formatTarget(
-        explicitModifierTarget(relationship.target) ?? selectorFor(relationship.canonical),
+        (qualified ? relationship.target : explicitModifierTarget(relationship.target)) ??
+          selectorFor(relationship.canonical),
       )
     : formatNote(relationship.note);
 }

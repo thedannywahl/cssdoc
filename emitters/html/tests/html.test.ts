@@ -691,6 +691,19 @@ test("targeted part modifier remarks render beside their owner", () => {
   expect(renderPage(entry, { includePrivate: true })).toContain("Private guidance.");
 });
 
+test("preserves qualified part modifier relationship targets", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as content} - Body.
+ * @modifier content.card__body--old {@deprecated} {@replacement content.card__body--new}
+ */ .card {}
+.card__body {}
+.card__body--old {}
+.card__body--new {}`);
+
+  expect(renderPage(entry)).toContain("content.card__body--new");
+  expect(renderPage(entry)).not.toContain(".content.card__body--new");
+});
+
 test.each(["markdown", "plain"] as const)(
   "targeted remarks render resolved links in %s mode",
   (mode) => {

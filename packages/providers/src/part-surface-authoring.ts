@@ -30,6 +30,7 @@ import {
 import { LINE_ENDING } from "@cssdoc/regex";
 
 import { codeSpan, escapeHoverProse } from "./aspects/hover-format.ts";
+import { partModifierHoverDetails } from "./aspects/modifier-hover.ts";
 import { highlightDocComment } from "./highlighting.ts";
 
 /** Tags that accept owner-qualified part surface subjects. */
@@ -291,27 +292,27 @@ export function hoverForPartPseudo(
  * @param info - Record containing the authored subject.
  * @param subject - Qualified surface subject.
  * @param tag - The part surface tag.
+ * @param index - Index supplying the active modifier selector convention.
  * @returns A hover card, or undefined when resolution is incomplete or ambiguous.
  */
 export function hoverForPartSurface(
   info: RecordInfo,
   subject: string,
   tag: PartSurfaceTag,
+  index?: CssDocIndex,
 ): { contents: string } | undefined {
   const found = resolveSurface(info, subject, tag);
   if (!found) return undefined;
+  if (found.tag === "modifier") {
+    const label = formatPartModifierLabel(found.part, found.modifier, codeSpan);
+    const details = partModifierHoverDetails(info, found.part, found.modifier, index);
+    return { contents: sanitizeMarkdownLinks([label, ...details].join("\n")) };
+  }
   const label =
     found.tag === "pseudo"
       ? formatPartPseudoLabel(found.part, found.pseudo, codeSpan)
-      : found.tag === "cssstate"
-        ? formatPartStateLabel(found.part, found.state, codeSpan)
-        : formatPartModifierLabel(found.part, found.modifier, codeSpan);
-  const description =
-    found.tag === "pseudo"
-      ? found.pseudo.description
-      : found.tag === "cssstate"
-        ? found.state.description
-        : found.modifier.description;
+      : formatPartStateLabel(found.part, found.state, codeSpan);
+  const description = found.tag === "pseudo" ? found.pseudo.description : found.state.description;
   return {
     contents: sanitizeMarkdownLinks(
       description ? `${label}\n\n${escapeHoverProse(description)}` : label,
