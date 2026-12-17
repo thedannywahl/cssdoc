@@ -17,7 +17,7 @@ current browser.
 
 ## Migrate configs and CSS
 
-Install the 1.0 prerelease of `@cssdoc/cli`, then pass the paths you want to migrate:
+Install `@cssdoc/cli`, then pass the paths you want to migrate:
 
 ```sh
 cssdoc migrate --source-version 0.20.x \

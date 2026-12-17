@@ -2,6 +2,10 @@
 aside: false
 ---
 
+<script setup lang="ts">
+import { data } from "../../../.vitepress/data/model-schema.data";
+</script>
+
 # Published model format
 
 cssdoc has several independent version numbers. Don't substitute a package version for a schema
@@ -9,9 +13,8 @@ revision or put an index manifest into a provider model slot.
 
 | Version              | Current value | Meaning                                        |
 | -------------------- | ------------- | ---------------------------------------------- |
-| npm packages         | 1.0           | Installed implementation release line          |
 | `configVersion`      | `1`           | Authored project configuration format          |
-| `modelSchemaVersion` | `1.0.0`       | Current serialized documentation model         |
+| `modelSchemaVersion` | `1.1.0`       | Current serialized documentation model         |
 | `reportVersion`      | `1`           | Persisted migration report format              |
 | JSON Schema draft    | draft-07      | Schema notation, independent of cssdoc formats |
 
@@ -22,9 +25,8 @@ and per-record JSON use this same envelope; per-record files contain exactly one
 emitter's optional `index.json` is a separate list of name/kind/class/summary/path rows whose paths
 are relative to that index. It isn't itself a provider model.
 
-The loader accepts explicitly supported revisions and validates entries. Regenerate unsupported
-preview, legacy, or unversioned files with the current producer. Stable `1.0.0` is the published
-model contract.
+The loader accepts the current revision and `1.0.0` models and validates entries. Unversioned files
+and unsupported revisions are rejected.
 
 ## Authoring and public views
 
@@ -32,8 +34,8 @@ Parsing/project loading retains authored private content, provenance, unresolved
 structured prose. `prose` carries remark kinds, source spans, modes, links, and inheritance origins.
 Examples are objects with text and optional labels/privacy/prose/origin. Property registrations use
 `initialValue` plus descriptor provenance. Membership separates authored declarations from resolved
-outcomes. Removed `usage`, `accessibility`, `privateRemarks`, `see`, `compat`, `demo`, and
-`defaultValue` fields must not be recreated by consumers.
+outcomes. The `usage`, `accessibility`, `privateRemarks`, `see`, `compat`, `demo`, and
+`defaultValue` fields aren't part of the model.
 
 Public emitters omit internal records and private prose by default and project private references.
 Pass the original resolved project for cross-file/provider projection. A severity override doesn't
@@ -56,14 +58,14 @@ Alias same-named schema imports when using both configuration and model schemas 
 [JSON and other outputs](/reference/project/outputs) and
 [the generated runtime schema API](/api/packages/@cssdoc/core/schema/).
 
-Model validation errors are ArkType 3 `ArkErrors` objects. Read individual errors from `issues`
-and their descriptions from `message`; the former array-like API and `problem` field aren't available.
+Model validation errors are ArkType `ArkErrors` objects. Read individual errors from `issues`
+and their descriptions from `message`.
 
 ## JSON Schema
 
-[Download schema](https://cssdoc.dev/schemas/1.0.0/model.schema.json)
+[Download schema](https://cssdoc.dev/schemas/next/model.schema.json)
 
-The draft-07 JSON Schema below validates published model snapshots from cssdoc 1.0.0, including
-the versioned envelope and its entries.
+The draft-07 JSON Schema below validates published model snapshots, including the versioned
+envelope and its entries.
 
-<<< @/releases/1.0.0/snapshot/model.schema.json{json}
+<pre><code>{{ data }}</code></pre>
