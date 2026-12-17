@@ -139,7 +139,11 @@ create a modifier without a matching selector in CSS. `{@alias ...}` and `{@repl
 can refer to uniquely identified CSS-backed part modifiers.
 
 For chained and attribute conventions, cssdoc also discovers modifiers on a uniquely identified
-part's selector compound. Ambiguous owners aren't assigned.
+part's selector compound. Qualify an annotation with the part's documentation name or selector, for
+example `@modifier body.-compact — Compact body.` or
+`@modifier .card__body[data-size="compact"] — Compact body.` The part and modifier must both be
+backed by CSS; ambiguous owners aren't assigned. You can also use the qualified subject as an
+`@affects` source, such as `modifier(body.-compact)`.
 
 | Tag                                                    | Documents                                                                 | Derived from             |
 | ------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------ |

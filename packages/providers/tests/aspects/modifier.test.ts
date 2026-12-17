@@ -28,6 +28,31 @@ test("resolves modifier guidance only to valid CSS-backed subjects", () => {
   expect(resolveAstBackedModifier(index, info, "[").status).toBe("invalid-subject");
 });
 
+test("validates owner-qualified modifier annotations against their CSS-backed part", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body {@as content} - Body.
+ * @modifier content.-compact - Compact.
+ * @modifier content.-missing - Missing.
+ * @modifier unknown.-compact - Missing owner.
+ * @affects modifier(content.-compact) -> card - Changes the card.
+ * @affects modifier(content.-missing) -> card - Missing modifier.
+ */ .card {}
+.card .body.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+  const diagnostics = lintModel(index).filter((item) => item.tag === "modifier");
+
+  expect(diagnostics).toHaveLength(2);
+  expect(diagnostics.map((item) => item.rule)).toEqual(["surface-not-found", "surface-not-found"]);
+  expect(diagnostics.map((item) => item.span?.start.line)).toEqual([4, 5]);
+  expect(
+    lintModel(index)
+      .filter((item) => item.tag === "affects")
+      .map(({ rule }) => rule),
+  ).toEqual(["surface-not-found"]);
+});
+
 test("modifier hover reports alias, deprecation, interaction, and affected members", () => {
   const index = createIndex(`/** @component card
  * @modifier card--old {@deprecated} {@replacement .card--new} - Use the new variant.

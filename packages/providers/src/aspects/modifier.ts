@@ -1,6 +1,7 @@
 import { splitModifierArg } from "@cssdoc/core";
+import { parsePartModifierArg } from "@cssdoc/core/lite";
 import { sanitizeMarkdownLinks } from "@cssdoc/core/prose";
-import { explicitModifierTarget } from "@cssdoc/core/selectors";
+import { explicitModifierTarget, resolvePartModifierSubject } from "@cssdoc/core/selectors";
 import {
   formatModifierRelationship,
   memberKey,
@@ -219,12 +220,38 @@ function isModifierFamily(name: string, selector: string, index: CssDocIndex): b
   );
 }
 
+/** Validates an owner-qualified modifier against its part. */
+function qualifiedModifierDiagnostic(
+  info: RecordInfo,
+  authored: { selector: string; span?: SourceSpan },
+  qualified: NonNullable<ReturnType<typeof parsePartModifierArg>>,
+): Diagnostic | undefined {
+  const result = resolvePartModifierSubject(info.entry.parts, qualified.owner, qualified.modifier);
+  if (result.status === "resolved" || !info.selectorText.trim()) return undefined;
+  const rule =
+    result.status === "ambiguous"
+      ? "ambiguous-surface"
+      : result.status === "invalid-subject"
+        ? "invalid-surface-subject"
+        : "surface-not-found";
+  return warn({
+    aspect: "modifier",
+    rule,
+    tag: "modifier",
+    message: `Documented modifier "${authored.selector}" of "${info.entry.name}" does not identify a unique part modifier.`,
+    record: info.entry.name,
+    span: authored.span ?? info.span,
+  });
+}
+
 /** Validates one authored modifier subject against its record's CSS. */
 function authoredModifierDiagnostic(
   info: RecordInfo,
   index: CssDocIndex,
   authored: { name: string; selector: string; span?: SourceSpan },
 ): Diagnostic | undefined {
+  const qualified = parsePartModifierArg(authored.selector);
+  if (qualified) return qualifiedModifierDiagnostic(info, authored, qualified);
   const name = index.matcher.normalizeMember(authored.name);
   const selector = modifierTargetSelector(index, authored.selector);
   const key = normalizeSelectorMemberSubject(selector, "modifier");

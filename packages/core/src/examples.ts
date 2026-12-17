@@ -1,7 +1,8 @@
 import type { CssDocEntry, CssPart, CssSelectorContext } from "./model.ts";
-import { headerSubject, partPseudoBodyKey, partPseudoKey } from "./part-pseudo-identity.ts";
+import { partModifierBodyKey, partModifierKey } from "./part-modifier-identity.ts";
+import { partPseudoBodyKey, partPseudoKey } from "./part-pseudo-identity.ts";
 import { partStateBodyKey, partStateKey } from "./part-state-identity.ts";
-import { classSelector, selectorKey, type SelectorKey } from "./selector-identity.ts";
+import type { SelectorKey } from "./selector-identity.ts";
 
 /** Removes private occurrences and declarations that no public occurrence uses. */
 function publicCustomBlocks(entry: CssDocEntry): CssDocEntry {
@@ -234,9 +235,8 @@ function publicPart(item: CssPart, original: CssDocEntry): CssPart {
               item,
               original,
               "modifier",
-              (_part, surface) =>
-                selectorKey(surface.selector ?? classSelector(surface.name), "modifier"),
-              (_entry, body) => selectorKey(headerSubject(body.header), "modifier"),
+              partModifierKey,
+              partModifierBodyKey,
             ),
           ),
         }

@@ -17,6 +17,11 @@ export {
 } from "./selector-normalization.ts";
 export { classSelector } from "./selector-identity.ts";
 export {
+  partModifierKey,
+  resolvePartModifierSubject,
+  type PartModifierResolution,
+} from "./part-modifier-identity.ts";
+export {
   indeterminatePreludeKeys,
   queryKey,
   supportsKey,

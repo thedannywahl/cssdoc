@@ -27,7 +27,7 @@ export function partPseudoKey(part: CssPart, pseudo: CssPseudoElement): Selector
 export function partSurfaceKey(
   part: CssPart,
   selector: string,
-  kind: "pseudo-element" | "state",
+  kind: "pseudo-element" | "state" | "modifier",
 ): SelectorKey {
   const owner = selectorKey(part.selector ?? `.${ident.encode(part.name)}`, "part");
   const surface = selectorKey(selector, kind);
@@ -126,7 +126,7 @@ export function resolvePartSurfaceSubject<T>(
   parts: readonly CssPart[],
   owner: string,
   selector: string,
-  kind: "pseudo-element" | "state",
+  kind: "pseudo-element" | "state" | "modifier",
   members: (part: CssPart) => readonly T[],
   selectorOf: (item: T) => string,
 ):
@@ -162,7 +162,7 @@ export function partSubjectKey(
   entry: CssDocEntry,
   owner: string,
   selector: string,
-  kind: "pseudo-element" | "state",
+  kind: "pseudo-element" | "state" | "modifier",
 ): SelectorKey {
   const owners = partOwnersForSubject(entry.parts, owner);
   return owners.length === 1 ? partSurfaceKey(owners[0], selector, kind) : { status: "invalid" };

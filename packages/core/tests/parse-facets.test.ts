@@ -685,6 +685,107 @@ test("discovers a modifier on an explicitly documented part without a standalone
   expect(entry.modifiers).toEqual([]);
 });
 
+test("attaches qualified modifier prose to the named owner without affecting siblings", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @modifier body.-compact {@as condensed} {@interaction} - Compact body.
+ * @modifier .label.-compact - Compact label.
+ * @affects modifier(body.-compact) -> card - Changes the card.
+ * @part .body {@as body} - Body.
+ * @part .label - Label.
+ */ .card {}
+.card .body.-compact {}
+.card .label.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+
+  expect(entry.parts.find((part) => part.name === "body")?.modifiers).toMatchObject([
+    {
+      name: "condensed",
+      selector: ".-compact",
+      description: "Compact body.",
+      interaction: true,
+      affects: [{ target: "card", description: "Changes the card." }],
+    },
+  ]);
+  expect(entry.parts.find((part) => part.name === "label")?.modifiers).toMatchObject([
+    { name: "-compact", description: "Compact label." },
+  ]);
+  expect(entry.parts.find((part) => part.name === "label")?.modifiers?.[0].affects).toBeUndefined();
+  expect(entry.modifiers).toEqual([]);
+});
+
+test("attaches qualified attribute modifier prose without creating missing modifiers", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .body {@as content} - Body.
+ * @modifier content[data-size="compact"] - Compact.
+ * @modifier content[data-size="missing"] - Missing.
+ */ .card {}
+.card .body[data-size="compact"] {}`,
+    { modifierConvention: { structure: "attribute", separator: "data-" } },
+  );
+
+  expect(entry.parts[0].modifiers).toMatchObject([
+    { selector: '[data-size="compact"]', description: "Compact." },
+  ]);
+  expect(entry.parts[0].modifiers).toHaveLength(1);
+});
+
+test("resolves qualified modifier relationships without choosing a same-named sibling", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ * @modifier body.-old {@deprecated} {@replacement body.-new} - Old.
+ * @modifier label.-old {@alias body.-new} - Alias.
+ */ .card {}
+.card .body.-old {}
+.card .body.-new {}
+.card .label.-old {}
+.card .label.-new {}`,
+    { modifierConvention: "rscss" },
+  );
+  const body = entry.parts.find((part) => part.name === "body");
+  const label = entry.parts.find((part) => part.name === "label");
+
+  expect(body?.modifiers?.find((modifier) => modifier.name === "-old")?.deprecated).toMatchObject({
+    target: "body.-new",
+    canonicalSource: "authored",
+  });
+  expect(label?.modifiers?.find((modifier) => modifier.name === "-old")?.alias).toMatchObject({
+    target: "body.-new",
+    canonicalSource: "authored",
+  });
+});
+
+test("projects private qualified modifier prose by owner, not just modifier spelling", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ * @modifier body.-compact {@private} - Shared prose.
+ * @modifier label.-compact - Shared prose.
+ */ .card {}
+.card .body.-compact {}
+.card .label.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+  const body = entry.parts.find((part) => part.name === "body")!;
+  const label = entry.parts.find((part) => part.name === "label")!;
+  body.modifiers![0].description = "Shared prose.";
+
+  const projected = projectPublicEntry(entry);
+
+  expect(
+    projected.parts.find((part) => part.name === "body")?.modifiers?.[0].description,
+  ).toBeUndefined();
+  expect(projected.parts.find((part) => part.name === "label")?.modifiers?.[0].description).toBe(
+    "Shared prose.",
+  );
+  expect(label.modifiers?.[0].description).toBe("Shared prose.");
+});
+
 test("collects scoped and nested part modifiers without entering pseudo-element selectors", () => {
   const [entry] = parseCssDocs(
     `/** @component card

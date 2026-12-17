@@ -305,6 +305,20 @@ export function parsePartStateArg(
   }
 }
 
+/**
+ * Parses a part-qualified class or attribute modifier subject.
+ *
+ * @param rest - The subject and optional prose.
+ * @returns The owner and modifier selector, or undefined for an unqualified subject.
+ */
+export function parsePartModifierArg(
+  rest: string,
+): { owner: string; modifier: string; selector: string } | undefined {
+  const parsed = parsePartStateArg(rest);
+  if (!parsed || ![".", "["].some((prefix) => parsed.state.startsWith(prefix))) return undefined;
+  return { owner: parsed.owner, modifier: parsed.state, selector: parsed.selector };
+}
+
 /** Stores part-qualified state descriptions separately from root state descriptions. */
 export function applyStateDescription(doc: ParsedDoc, rest: string): void {
   const partState = parsePartStateArg(rest);
