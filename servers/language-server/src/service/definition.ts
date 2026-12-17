@@ -4,12 +4,12 @@ import type { CssDocIndex, RecordInfo } from "@cssdoc/index";
 import {
   definitionForClass,
   definitionForCustomProperty,
-  definitionForPartPseudo,
-  partPseudoSubjectAt,
+  definitionForPartSurface,
+  partSurfaceSubjectAt,
 } from "@cssdoc/providers";
 
+import { authoringRecordAt } from "./authoring-record.ts";
 import { tryCreateAuthoringIndex } from "./embedded-index.ts";
-import { offsetAt } from "./position.ts";
 import { cssClassTokenAt, propertyAt, resolveCssClass } from "./selectors.ts";
 import type { ConfigScope, LspLocation } from "./types.ts";
 
@@ -62,8 +62,11 @@ export function authoringDefinition(
     generatedRoots,
   );
   if (!index) return undefined;
-  const pseudo = partPseudoTarget(text, offset, index, scopeForPath(path).configuration);
-  if (pseudo) return toLocation(definitionForPartPseudo(pseudo.info, pseudo.subject, index));
+  const surface = partSurfaceTarget(text, offset, index, scopeForPath(path).configuration);
+  if (surface) {
+    const location = definitionForPartSurface(surface.info, surface.subject, index, surface.tag);
+    return toLocation(location);
+  }
   const prop = propertyAt(text, offset);
   if (prop) {
     const loc = definitionForCustomProperty(prop.name, index);
@@ -75,21 +78,24 @@ export function authoringDefinition(
   return undefined;
 }
 
-/** Finds a qualified pseudo argument in the current record's documentation comment. */
-export function partPseudoTarget(
+/** Finds a qualified part surface argument in the current record's documentation comment. */
+export function partSurfaceTarget(
   text: string,
   offset: number,
   index: CssDocIndex,
   configuration: ConfigScope["configuration"],
-): { info: RecordInfo; subject: string } | undefined {
-  for (const info of index.records) {
-    const span = info.docCommentSpan;
-    if (!span) continue;
-    const start = offsetAt(text, { line: span.start.line - 1, character: span.start.column - 1 });
-    const end = offsetAt(text, { line: span.end.line - 1, character: span.end.column - 1 }) + 1;
-    if (offset < start || offset >= end) continue;
-    const subject = partPseudoSubjectAt(text.slice(start, end), offset - start, configuration);
-    return subject ? { info, subject } : undefined;
+): { info: RecordInfo; subject: string; tag: "pseudo" | "cssstate" } | undefined {
+  const record = authoringRecordAt(text, offset, index);
+  if (!record) return undefined;
+  const { info, start, end } = record;
+  for (const tag of ["pseudo", "cssstate"] as const) {
+    const subject = partSurfaceSubjectAt(
+      text.slice(start, end),
+      offset - start,
+      configuration,
+      tag,
+    );
+    if (subject) return { info, subject, tag };
   }
   return undefined;
 }

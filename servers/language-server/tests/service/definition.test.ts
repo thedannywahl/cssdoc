@@ -96,6 +96,31 @@ test("qualified pseudo subjects navigate to the matching part's rule", () => {
   expect(lookup("Decoration")).toBeUndefined();
 });
 
+test("qualified state subjects navigate only to their own CSS-backed rule", () => {
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled - Disabled.
+ * @cssstate body:checked - Missing.
+ */
+.card:disabled {}
+.card__body:disabled {}`;
+  const scope = {
+    dir: "",
+    index: createIndex(""),
+    severities: DEFAULT_RULE_SEVERITIES,
+    naming: {},
+  };
+  const lookup = (needle: string) =>
+    authoringDefinition(text, text.indexOf(needle) + 2, "card.css", undefined, () => scope);
+
+  expect(lookup("body:disabled")).toMatchObject({
+    uri: "card.css",
+    range: { start: { line: 6 } },
+  });
+  expect(lookup("body:checked")).toBeUndefined();
+  expect(lookup("Disabled")).toBeUndefined();
+});
+
 test("qualified pseudo navigation does not choose an ambiguous owner", () => {
   const text = `/** @component card
  * @part .card__head {@as content}

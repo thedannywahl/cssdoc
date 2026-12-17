@@ -37,7 +37,7 @@ import {
   completeCustomProperties,
   hoverForClass,
   hoverForCustomProperty,
-  hoverForPartPseudo,
+  hoverForPartSurface,
   hoverForSelectorContext,
   definitionForSelectorContext,
   resolveNaming,
@@ -55,7 +55,7 @@ import {
 import {
   authoringDefinition,
   classDefinition,
-  partPseudoTarget,
+  partSurfaceTarget,
   propertyDefinition,
   toLocation,
 } from "./service/definition.ts";
@@ -523,8 +523,10 @@ export class CssDocLanguageService {
     };
     const index = tryCreateAuthoringIndex(text, indexOptions, generatedRoots);
     if (!index) return undefined;
-    const pseudo = partPseudoTarget(text, offset, index, scope.configuration);
-    if (pseudo) return hoverForPartPseudo(pseudo.info, pseudo.subject);
+    const surface = partSurfaceTarget(text, offset, index, scope.configuration);
+    if (surface) {
+      return hoverForPartSurface(surface.info, surface.subject, surface.tag);
+    }
     // Restore any `${…}` the projection masked (a no-op for a real stylesheet, where source === text).
     const card = (contents: string): LspHover => ({
       contents: unmaskContent(contents, text, source),

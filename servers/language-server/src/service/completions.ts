@@ -4,14 +4,16 @@ import { detectEmbeddedHost, extractCssBlocks, projectCss } from "@cssdoc/embedd
 import type { CssDocIndex } from "@cssdoc/index";
 import {
   completePartPseudoSubjects,
+  completePartStateSubjects,
   completeCustomBlockMetadata,
   completeCustomBlockValue,
   completeDirectiveTags,
-  partPseudoCompletionAt,
+  partSurfaceCompletionAt,
   releaseStageCompletions,
 } from "@cssdoc/providers";
 import { COMMENT_END_TEXT, DOC_COMMENT_START_TEXT } from "@cssdoc/regex";
 
+import { authoringRecordAt } from "./authoring-record.ts";
 import {
   CSS_LANGUAGES,
   embeddedAuthoring,
@@ -20,7 +22,7 @@ import {
 } from "./embedded-authoring.ts";
 import { tryCreateAuthoringIndex } from "./embedded-index.ts";
 import type { EmbeddedOptionsCache } from "./embedded-options.ts";
-import { offsetAt, rangeOf } from "./position.ts";
+import { rangeOf } from "./position.ts";
 import type { ConfigScope, LspCompletion } from "./types.ts";
 
 /** Recognizes a partially typed documentation tag at the cursor. */
@@ -177,19 +179,26 @@ function partPseudoCompletionsInIndex(
   index: CssDocIndex,
   configuration: CssDocConfiguration | undefined,
 ): LspCompletion[] | undefined {
-  for (const info of index.records) {
-    const span = info.docCommentSpan;
-    if (!span) continue;
-    const start = offsetAt(css, { line: span.start.line - 1, character: span.start.column - 1 });
-    const end = offsetAt(css, { line: span.end.line - 1, character: span.end.column - 1 }) + 1;
-    if (offset < start || offset >= end) continue;
-    const context = partPseudoCompletionAt(css.slice(start, end), offset - start, configuration);
-    if (!context) return undefined;
+  const record = authoringRecordAt(css, offset, index);
+  if (!record) return undefined;
+  const { info, start, end } = record;
+  for (const tag of ["pseudo", "cssstate"] as const) {
+    const context = partSurfaceCompletionAt(
+      css.slice(start, end),
+      offset - start,
+      configuration,
+      tag,
+    );
+    if (!context) continue;
     const range = rangeOf(text, start + context.start, start + context.end);
-    return completePartPseudoSubjects(info, context.prefix).map((label) => ({
+    const subjects =
+      tag === "pseudo"
+        ? completePartPseudoSubjects(info, context.prefix)
+        : completePartStateSubjects(info, context.prefix);
+    return subjects.map((label) => ({
       label,
       kind: 14,
-      detail: "part pseudo-element",
+      detail: tag === "pseudo" ? "part pseudo-element" : "part CSS state",
       textEdit: { range, newText: label },
     }));
   }

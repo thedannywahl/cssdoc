@@ -234,6 +234,44 @@ test("qualified pseudo completions use CSS-backed part surfaces and replace the 
   expect(service.completions(text, { line: 4, character: 4 }, "card.css", "css")).toEqual([]);
 });
 
+test("qualified state completions use CSS-backed surfaces and replace the subject", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:
+ */
+.card {}
+.card__body:disabled {}
+.card__body:checked {}`;
+  const result = service.completions(text, { line: 2, character: 18 }, "card.css", "css");
+
+  expect(result.map((item) => item.label)).toEqual(["body:checked", "body:disabled"]);
+  expect(result.find((item) => item.label === "body:disabled")?.textEdit).toEqual({
+    range: { start: { line: 2, character: 13 }, end: { line: 2, character: 18 } },
+    newText: "body:disabled",
+  });
+});
+
+test("qualified state completions work in embedded CSS and do not suggest ambiguous aliases", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const text = `<style>/** @component card
+ * @part .card__head {@as content}
+ * @part .card__body {@as content}
+ * @cssstate 
+ */
+.card {}
+.card__head:disabled {}
+.card__body:checked {}</style>`;
+  const result = service.completions(text, { line: 3, character: 13 }, "card.html", "html");
+
+  expect(result.map((item) => item.label)).toEqual([
+    "card__body:checked",
+    ".card__body:checked",
+    "card__head:disabled",
+    ".card__head:disabled",
+  ]);
+});
+
 test("pseudo completions avoid ambiguous aliases and work in embedded CSS", () => {
   const service = new CssDocLanguageService(createIndex(""));
   const text = `<style>/** @component card

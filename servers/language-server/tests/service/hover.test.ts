@@ -88,3 +88,19 @@ test("qualified pseudo hover shows the CSS surface and its own description", () 
   expect(hover?.contents).toContain("Background");
   expect(service.hover(text, { line: 3, character: 15 }, "card.css", "css")).toBeUndefined();
 });
+
+test("qualified state hover shows its CSS surface and description", () => {
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled - Body disabled.
+ * @cssstate body:checked - Missing.
+ */
+.card {}
+.card__body:disabled {}`;
+  const service = new CssDocLanguageService(createIndex(""));
+  const hover = service.hover(text, { line: 2, character: 16 }, "card.css", "css");
+
+  expect(hover?.contents).toContain(".card__body:disabled");
+  expect(hover?.contents).toContain("Body disabled");
+  expect(service.hover(text, { line: 3, character: 16 }, "card.css", "css")).toBeUndefined();
+});

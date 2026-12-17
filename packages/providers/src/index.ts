@@ -88,11 +88,16 @@ export {
 export { selectorContextTarget, type SelectorContextTarget } from "./selector-context.ts";
 export {
   completePartPseudoSubjects,
+  completePartStateSubjects,
   definitionForPartPseudo,
+  definitionForPartSurface,
   hoverForPartPseudo,
+  hoverForPartSurface,
   partPseudoCompletionAt,
   partPseudoSubjectAt,
-} from "./part-pseudo-authoring.ts";
+  partSurfaceCompletionAt,
+  partSurfaceSubjectAt,
+} from "./part-surface-authoring.ts";
 export {
   definitionForClass,
   definitionForCustomProperty,
