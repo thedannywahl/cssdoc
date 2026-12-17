@@ -29,7 +29,7 @@ function writeFixture(root: string): string {
             identity: "example/priority",
             revision: 1,
             placement: "header",
-            value: { kind: "enum", values: ["high", "low"] },
+            value: { kind: "enum", values: ["high", "classified-priority"] },
             inlineTags: ["private"],
           },
         },
@@ -45,7 +45,7 @@ function writeFixture(root: string): string {
     "const shared = css`@property --tone { syntax: '*'; inherits: true; }`;",
     "/** @component card",
     " * @extends provider(ui)::component:base",
-    " * @priority low {@private} - Secret priority.",
+    " * @priority classified-priority {@private} - Secret priority.",
     " * @part .card__body {@as body} - Body.",
     " * @pseudo body::before - Decoration.",
     " * @cssstate body:disabled - Disabled.",
@@ -75,7 +75,7 @@ test("combines interpolation, providers, typed privacy, part surfaces, highlight
     expect(project.messages).toEqual([]);
     expect(card.summary?.trim()).toBe("Provider base.");
     expect(card.customBlockData?.occurrences).toContainEqual(
-      expect.objectContaining({ state: "valid", value: "low", private: true }),
+      expect.objectContaining({ state: "valid", value: "classified-priority", private: true }),
     );
 
     const body = card.parts.find(({ name }) => name === "body");
@@ -99,10 +99,18 @@ test("combines interpolation, providers, typed privacy, part surfaces, highlight
       config.toConfiguration(),
     );
 
-    expect(tokens.some(({ start, end }) => source.slice(start, end) === "body::before")).toBe(true);
-    expect(tokens.some(({ start, end }) => source.slice(start, end) === "body:disabled")).toBe(
-      true,
-    );
+    expect(
+      tokens.some(
+        ({ start, end, role }) =>
+          role === "argument" && source.slice(start, end) === "body::before",
+      ),
+    ).toBe(true);
+    expect(
+      tokens.some(
+        ({ start, end, role }) =>
+          role === "argument" && source.slice(start, end) === "body:disabled",
+      ),
+    ).toBe(true);
 
     for (const rendered of [
       renderEntry(card, { lookupFor: project.lookupFor }),
@@ -114,6 +122,7 @@ test("combines interpolation, providers, typed privacy, part surfaces, highlight
       expect(rendered).toContain("Disabled.");
       expect(rendered).toContain("Compact.");
       expect(rendered).not.toContain("Secret priority.");
+      expect(rendered).not.toContain("classified-priority");
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
