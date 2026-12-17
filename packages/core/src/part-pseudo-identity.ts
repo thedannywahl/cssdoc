@@ -27,7 +27,7 @@ export function partPseudoKey(part: CssPart, pseudo: CssPseudoElement): Selector
 }
 
 /** Resolves a part documentation name or selector without choosing among collisions. */
-export function partOwnersForSubject(parts: readonly CssPart[], subject: string): CssPart[] {
+function partOwnersForSubject(parts: readonly CssPart[], subject: string): CssPart[] {
   const selector = [".", "#", "[", ":"].some((prefix) => subject.startsWith(prefix));
   const key = selector ? selectorKey(subject, "part") : undefined;
   return parts.filter((part) => {
@@ -35,6 +35,39 @@ export function partOwnersForSubject(parts: readonly CssPart[], subject: string)
     const candidate = selectorKey(part.selector ?? `.${part.name}`, "part");
     return key?.status === "valid" && candidate.status === "valid" && key.key === candidate.key;
   });
+}
+
+/** Result of resolving a part-qualified pseudo-element against CSS-backed model surfaces. */
+export type PartPseudoResolution =
+  | { status: "resolved"; part: CssPart; pseudo: CssPseudoElement }
+  | { status: "missing" | "ambiguous" | "invalid-subject" };
+
+/**
+ * Resolves a qualified pseudo against unique part and CSS pseudo identities.
+ *
+ * @param parts - CSS-backed parts from one record.
+ * @param owner - A part selector or documentation name.
+ * @param pseudo - The CSS pseudo-element name without its leading colons.
+ * @returns The unique matching surface or its failure status.
+ */
+export function resolvePartPseudoSubject(
+  parts: readonly CssPart[],
+  owner: string,
+  pseudo: string,
+): PartPseudoResolution {
+  const owners = partOwnersForSubject(parts, owner);
+  if (owners.length === 0) return { status: "missing" };
+  if (owners.length !== 1) return { status: "ambiguous" };
+  const part = owners[0];
+  const target = partPseudoKey(part, { name: pseudo });
+  if (target.status !== "valid") return { status: "invalid-subject" };
+  const candidates = (part.pseudoElements ?? []).filter((item) => {
+    const key = partPseudoKey(part, item);
+    return key.status === "valid" && key.key === target.key;
+  });
+  if (candidates.length === 0) return { status: "missing" };
+  if (candidates.length !== 1) return { status: "ambiguous" };
+  return { status: "resolved", part, pseudo: candidates[0] };
 }
 
 /** Resolves an authored part pseudo subject without guessing between owners. */

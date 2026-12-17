@@ -5,9 +5,9 @@ import type { InlineCommentMode } from "../configuration.ts";
 import type { ParsedDoc } from "../grammar.ts";
 import type { CssPart, CssPseudoElement, ParseOptions } from "../model.ts";
 import type { ModifierMatcher } from "../modifier.ts";
-import { partOwnersForSubject, partPseudoKey } from "../part-pseudo-identity.ts";
+import { resolvePartPseudoSubject } from "../part-pseudo-identity.ts";
 import { selectorBranches } from "../selector-classes.ts";
-import { selectorKey } from "../selector-normalization.ts";
+import { identifierKey, selectorKey } from "../selector-normalization.ts";
 import type { Collected } from "./collectors.ts";
 import { partPseudoSelectors } from "./part-pseudo-selectors.ts";
 import { combineDescription } from "./surfaces.ts";
@@ -74,18 +74,9 @@ type Annotation = {
 function annotations(doc: ParsedDoc, parts: readonly CssPart[]): Annotation[] {
   const selected = new Map<CssPseudoElement, Annotation>();
   for (const authored of doc.partPseudoElements ?? []) {
-    const owners = partOwnersForSubject(parts, authored.owner);
-    if (owners.length !== 1) continue;
-    const part = owners[0];
-    const target = partPseudoKey(part, { name: authored.pseudo });
-    if (target.status !== "valid") continue;
-    const candidates = (part.pseudoElements ?? []).filter((pseudo) => {
-      const key = partPseudoKey(part, pseudo);
-      return key.status === "valid" && key.key === target.key;
-    });
-    if (candidates.length === 1) {
-      selected.set(candidates[0], { part, pseudo: candidates[0], authored });
-    }
+    const resolution = resolvePartPseudoSubject(parts, authored.owner, authored.pseudo);
+    if (resolution.status !== "resolved") continue;
+    selected.set(resolution.pseudo, { ...resolution, authored });
   }
   return [...selected.values()];
 }
@@ -93,12 +84,17 @@ function annotations(doc: ParsedDoc, parts: readonly CssPart[]): Annotation[] {
 /** Applies unambiguous aliases and prose to CSS-derived part pseudo-elements. */
 function applyAnnotations(items: readonly Annotation[], inlineMode: InlineCommentMode): void {
   const names = new Map(
-    items.map(({ pseudo, authored }) => [pseudo, authored.name ?? pseudo.name]),
+    items.map(({ pseudo, authored }) => [
+      pseudo,
+      JSON.stringify(identifierKey(authored.name ?? pseudo.name, false, false)),
+    ]),
   );
   for (const { part, pseudo, authored } of items) {
     const name = names.get(pseudo);
     const conflicts = (part.pseudoElements ?? []).some(
-      (other) => other !== pseudo && (names.get(other) ?? other.name) === name,
+      (other) =>
+        other !== pseudo &&
+        (names.get(other) ?? JSON.stringify(identifierKey(other.name, false, false))) === name,
     );
     if (conflicts) continue;
     if (authored.name && authored.name !== pseudo.name) {

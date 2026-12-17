@@ -1,4 +1,5 @@
 import { stateSelector } from "@cssdoc/core";
+import { parsePartPseudoArg } from "@cssdoc/core/lite";
 import { identifierKey } from "@cssdoc/core/selectors";
 import {
   memberKey,
@@ -24,6 +25,7 @@ import {
 import { headerArgumentWithoutMetadata } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
+import { authoredPartPseudoDiagnostic } from "./part-pseudo.ts";
 
 // ── shadow parts (`::part()`) ─────────────────────────────────────────────────────────────────────
 
@@ -284,6 +286,24 @@ function authoredPseudoElementDiagnostic(
     default:
       return undefined;
   }
+}
+
+/** Routes qualified pseudo subjects separately from root pseudo-elements. */
+function authoredAnyPseudoDiagnostic(
+  info: RecordInfo,
+  tag: AuthoredRecordTag,
+  lookup: ReferenceLookup,
+): Diagnostic | undefined {
+  if (
+    tag.canonicalName === "pseudo" &&
+    tag.known &&
+    tag.enabled &&
+    tag.hasDivider &&
+    parsePartPseudoArg(headerArgumentWithoutMetadata(tag))
+  ) {
+    return authoredPartPseudoDiagnostic(info, tag, lookup);
+  }
+  return authoredPseudoElementDiagnostic(info, tag, lookup);
 }
 
 /** Reports AST-derived pseudo-elements that have no authored description. */
@@ -630,11 +650,7 @@ export function createRecordSurfaceDiagnostics(
   const pseudoElementReferenceLookup = pseudoElementLookup(index);
   const stateLookup = stateSurfaceLookup(index);
   return (info) => [
-    ...authoredSurfaceDiagnostics(
-      info,
-      pseudoElementReferenceLookup,
-      authoredPseudoElementDiagnostic,
-    ),
+    ...authoredSurfaceDiagnostics(info, pseudoElementReferenceLookup, authoredAnyPseudoDiagnostic),
     ...undocumentedPseudoElementDiagnostics(info),
     ...authoredSurfaceDiagnostics(info, stateLookup, authoredStateDiagnostic),
     ...undocumentedStateDiagnostics(info),

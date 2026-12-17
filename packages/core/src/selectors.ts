@@ -22,4 +22,5 @@ export {
   type QueryKey,
   type SupportsKey,
 } from "./query-normalization.ts";
+export { resolvePartPseudoSubject, type PartPseudoResolution } from "./part-pseudo-identity.ts";
 export { standaloneSelectorInterpolations } from "./interpolation-selector-context.ts";

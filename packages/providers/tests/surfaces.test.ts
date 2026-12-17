@@ -341,6 +341,77 @@ test("surface-not-found flags documented pseudo-elements absent from CSS", () =>
   ).not.toContain("surface-not-found");
 });
 
+test("validates part-qualified pseudo subjects against their owning part", () => {
+  const indexed = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Decoration.
+ * @pseudo body::after - Missing.
+ * @pseudo missing::before - Missing owner.
+ */ .card {}
+.card__body::before {}`);
+  const diagnostics = lintModel(indexed).filter(
+    (diagnostic) =>
+      diagnostic.tag === "pseudo" &&
+      ["invalid-surface-subject", "surface-not-found", "ambiguous-surface"].includes(
+        diagnostic.rule,
+      ),
+  );
+
+  expect(diagnostics).toHaveLength(2);
+  expect(diagnostics.every((diagnostic) => diagnostic.rule === "surface-not-found")).toBe(true);
+  expect(diagnostics.map((diagnostic) => diagnostic.message).join("\n")).toContain("body::after");
+  expect(diagnostics.map((diagnostic) => diagnostic.message).join("\n")).toContain(
+    "missing::before",
+  );
+  expect(lintModel(indexed).map((diagnostic) => diagnostic.rule)).not.toContain(
+    "invalid-inline-tag",
+  );
+});
+
+test("keeps part pseudo aliases separate from root pseudo annotations", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo ::before {@as decoration} - Root.
+ */ .card::before {}`);
+
+  expect(lintModel(indexed)).toContainEqual(
+    expect.objectContaining({ tag: "pseudo", rule: "invalid-inline-tag" }),
+  );
+});
+
+test("reports collisions between pseudo documentation aliases on one part", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo .card__body::before {@as decoration} - Before.
+ * @pseudo .card__body::after {@as decoration} - After.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+
+  const diagnostics = lintModel(indexed).filter(
+    (diagnostic) => diagnostic.tag === "pseudo" && diagnostic.rule === "ambiguous-surface",
+  );
+
+  expect(diagnostics).toHaveLength(2);
+});
+
+test("treats equivalent escaped aliases as conflicts only within the same part", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo .card__body::before {@as decoration} - Before.
+ * @pseudo .card__body::after {@as decor\\61 tion} - After.
+ * @pseudo .card__footer::before {@as decoration} - Footer.
+ */ .card {}
+.card__body::before, .card__body::after, .card__footer::before {}`);
+  const diagnostics = lintModel(indexed).filter(
+    (diagnostic) => diagnostic.tag === "pseudo" && diagnostic.rule === "ambiguous-surface",
+  );
+
+  expect(diagnostics).toHaveLength(2);
+  expect(
+    indexed.records[0].entry.parts.find((part) => part.name === "card__footer")?.pseudoElements,
+  ).toMatchObject([{ name: "decoration" }]);
+  expect(
+    indexed.records[0].entry.parts.find((part) => part.name === "card__body")?.pseudoElements,
+  ).toMatchObject([{ name: "after" }, { name: "before" }]);
+});
+
 test("pseudo-element subjects are validated and AST-derived pseudo-elements need documentation", () => {
   const invalid = lintModel(
     createIndex(`/** @component switch - A toggle.

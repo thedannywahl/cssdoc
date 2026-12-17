@@ -32,6 +32,7 @@ export {
   stripCommentFraming,
 } from "./grammar.ts";
 export { splitAstPartArg as splitPartArg } from "./part-identity.ts";
+export { parsePartPseudoArg } from "./grammar/headers.ts";
 export type { ParsedDoc, DocCssProperty, DocModifier, DocCondition, DocScope } from "./grammar.ts";
 export {
   blockSourceRange,

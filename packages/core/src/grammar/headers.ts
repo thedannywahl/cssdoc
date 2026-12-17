@@ -223,7 +223,13 @@ export function parsePartArg(
   };
 }
 
-/** Reads a part-qualified pseudo-element without interpreting nested selector arguments. */
+/**
+ * Reads a part-qualified pseudo-element without interpreting nested selector arguments.
+ *
+ * @param rest - The subject and optional documentation metadata or prose.
+ * @param configuration - The active tag configuration.
+ * @returns The qualified subject, or undefined for an unqualified or invalid subject.
+ */
 export function parsePartPseudoArg(
   rest: string,
   configuration?: CssDocConfiguration,
