@@ -10,6 +10,7 @@ import {
   formatPartPseudoRows,
   formatPartSurfaceRows,
   linkedProseBody,
+  partModifierRemarks,
   type ReferenceRenderContext,
   type TargetedModifierRemark,
 } from "@cssdoc/index";
@@ -108,12 +109,18 @@ function modifierRow(
 /** Builds rows for modifiers owned by parts. */
 function partModifierRows(
   entry: CssDocEntry,
+  targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
   description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
   references: ReferenceRenderContext,
 ): string[][] {
   return entry.parts.flatMap((part) =>
     (part.modifiers ?? []).map((modifier) => {
-      const row = modifierRow(modifier, [], description, references);
+      const row = modifierRow(
+        modifier,
+        partModifierRemarks(targeted, part, modifier),
+        description,
+        references,
+      );
       row[0] = formatPartModifierLabel(part, modifier, code);
       if (modifier.interaction) {
         row[1] = row[1] === "—" ? "<em>Interaction</em>" : `<em>Interaction</em> — ${row[1]}`;
@@ -142,7 +149,7 @@ export function htmlMemberSections(
         ...entry.modifiers.map((modifier) =>
           modifierRow(modifier, targeted.get(modifier.name) ?? [], description, references),
         ),
-        ...partModifierRows(entry, description, references),
+        ...partModifierRows(entry, targeted, description, references),
       ],
     ),
   );

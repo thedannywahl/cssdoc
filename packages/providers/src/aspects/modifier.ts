@@ -5,6 +5,7 @@ import { explicitModifierTarget, resolvePartModifierSubject } from "@cssdoc/core
 import {
   formatModifierRelationship,
   memberKey,
+  partModifierMemberKey,
   normalizeSelectorMemberSubject,
   type ClassUsage,
   type CssDocIndex,
@@ -69,22 +70,52 @@ function undocumentedModifierDiagnostic(
   ];
 }
 
+/** A modifier lookup that preserves unavailable and ambiguous outcomes. */
+type AstModifierResolution =
+  | { status: "resolved"; modifier: RecordInfo["entry"]["modifiers"][number] }
+  | { status: "invalid-subject" }
+  | { status: "unavailable" }
+  | { status: "missing" }
+  | { status: "ambiguous" };
+
+/** Resolves one qualified subject against owner-aware CSS evidence. */
+function resolveQualifiedAstModifier(
+  info: RecordInfo,
+  qualified: NonNullable<ReturnType<typeof parsePartModifierArg>>,
+): AstModifierResolution {
+  const found = resolvePartModifierSubject(info.entry.parts, qualified.owner, qualified.modifier);
+  if (found.status !== "resolved") return found;
+  const key = partModifierMemberKey(found.part, found.modifier);
+  return key && info.memberSpans.has(key)
+    ? { status: "resolved", modifier: found.modifier }
+    : { status: "missing" };
+}
+
 /** Resolves a selector to one AST-backed modifier on the current record. */
 export function resolveAstBackedModifier(
   index: CssDocIndex,
   info: RecordInfo,
   subject: string,
-):
-  | { status: "resolved"; modifier: RecordInfo["entry"]["modifiers"][number] }
-  | { status: "invalid-subject" }
-  | { status: "unavailable" }
-  | { status: "missing" }
-  | { status: "ambiguous" } {
+): AstModifierResolution {
+  const qualified = parsePartModifierArg(subject);
+  if (qualified) return resolveQualifiedAstModifier(info, qualified);
   const subjectKey = normalizeSelectorMemberSubject(subject, "modifier");
   if (subjectKey.status === "invalid") return { status: "invalid-subject" };
   if (subjectKey.status === "unsupported") return { status: "unavailable" };
-  const matches = info.entry.modifiers.filter((candidate) => {
-    if (!info.memberSpans.has(memberKey("modifier", candidate.name))) return false;
+  const candidates = [
+    ...info.entry.modifiers.map((modifier) => ({
+      modifier,
+      key: memberKey("modifier", modifier.name),
+    })),
+    ...info.entry.parts.flatMap((part) =>
+      (part.modifiers ?? []).map((modifier) => ({
+        modifier,
+        key: partModifierMemberKey(part, modifier),
+      })),
+    ),
+  ];
+  const matches = candidates.filter(({ modifier: candidate, key }) => {
+    if (!key || !info.memberSpans.has(key)) return false;
     const candidateKey = normalizeSelectorMemberSubject(
       candidate.selector ?? index.matcher.selectorFor(candidate.name),
       "modifier",
@@ -95,7 +126,7 @@ export function resolveAstBackedModifier(
   if (matches.length > 1) return { status: "ambiguous" };
   const modifier = matches[0];
   if (modifier === undefined) return { status: "missing" };
-  return { status: "resolved", modifier };
+  return { status: "resolved", modifier: modifier.modifier };
 }
 
 /** Reports deprecated modifiers missing a replacement or note. */
@@ -120,7 +151,7 @@ function modifierDeprecationDiagnostics(
       .slice(target.nameEnd, target.end - (target.closed ? 1 : 0))
       .trim();
     const resolution = resolveAstBackedModifier(index, info, subject);
-    return resolution.status === "resolved" && resolution.modifier.name === modifier.name;
+    return resolution.status === "resolved" && resolution.modifier === modifier;
   });
   if (
     !modifier.deprecated ||

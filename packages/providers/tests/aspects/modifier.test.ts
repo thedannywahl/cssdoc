@@ -83,6 +83,29 @@ test("private bare BEM modifier annotations do not produce undocumented warnings
   expect(modifier.model(index).filter(({ rule }) => rule === "undocumented-surface")).toEqual([]);
 });
 
+test("targeted modifier guidance resolves its owner and rejects ambiguous selectors", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ * @modifier body.-old {@deprecated} - Old body.
+ * @modifier label.-old {@deprecated} - Old label.
+ * @remarks deprecation {@for body.-old} - Body guidance.
+ * @remarks deprecation {@for .-old} - Ambiguous.
+ */ .card {}
+.card .body.-old {}
+.card .label.-old {}`,
+    { modifierConvention: "rscss" },
+  );
+  const diagnostics = lintModel(index).filter(
+    ({ rule }) => rule === "invalid-surface-subject" || rule === "ambiguous-surface",
+  );
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({ rule: "ambiguous-surface" });
+  expect(diagnostics[0].span?.start.line).toBe(7);
+});
+
 test("modifier hover reports alias, deprecation, interaction, and affected members", () => {
   const index = createIndex(`/** @component card
  * @modifier card--old {@deprecated} {@replacement .card--new} - Use the new variant.

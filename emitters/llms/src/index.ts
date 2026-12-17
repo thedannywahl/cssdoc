@@ -27,6 +27,7 @@ import {
   entriesForProject,
   formatModifierRelationship,
   formatPartModifierLabel,
+  partModifierRemarks,
   formatPartSurfaceRows,
   linkedProseBody,
   mapProseReferences,
@@ -330,7 +331,7 @@ function appendDigestCommonFacets(
       (owner.modifiers ?? []).map((item) =>
         modifier(
           item,
-          [],
+          partModifierRemarks(targeted, owner, item),
           description,
           references,
           formatPartModifierLabel(owner, item, (text) => `\`${text}\``),

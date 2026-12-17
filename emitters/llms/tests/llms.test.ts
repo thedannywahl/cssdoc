@@ -464,6 +464,20 @@ test("targeted remarks render beside their modifier without private leakage", ()
   expect(privateDigest).toContain("Private migration detail.");
 });
 
+test("targeted part modifier remarks render beside their owner", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier body.card__body--old {@deprecated}
+ * @remarks deprecation {@for body.card__body--old} - Body guidance.
+ */ .card {}
+.card__body {}
+.card__body--old {}`);
+  const digest = renderLlms([entry]);
+
+  expect(digest).toContain("deprecated Body guidance.");
+  expect(digest.match(/Body guidance\./gu)).toHaveLength(1);
+});
+
 test("targeted remarks retain links when the same prose occurs elsewhere", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @modifier card--old {@deprecated}

@@ -124,6 +124,7 @@ export {
   resolveSupportsMemberReference,
   normalizeSelectorMemberSubject,
   resolveTargetedModifierRemarks,
+  partModifierRemarks,
   targetedModifierRemarkSpans,
   validateSelectorMemberSubject,
 } from "./reference.ts";

@@ -1229,6 +1229,21 @@ test("targeted remarks render beside their modifier without duplication or priva
   expect(privateMd).toContain("Private migration detail.");
 });
 
+test("targeted part modifier remarks render beside their owner", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier body.card__body--old {@deprecated}
+ * @remarks deprecation {@for body.card__body--old} - Body guidance.
+ */ .card {}
+.card__body {}
+.card__body--old {}`);
+  const md = renderEntry(entry);
+  const row = md.split("\n").find((line) => line.includes("card__body--old"));
+
+  expect(row).toContain("Body guidance.");
+  expect(md.match(/Body guidance\./gu)).toHaveLength(1);
+});
+
 test("targeted remarks respect plain prose mode in modifier rows", () => {
   const configuration = new CssDocConfiguration();
   configuration.setProseSettings({ mode: "plain" });

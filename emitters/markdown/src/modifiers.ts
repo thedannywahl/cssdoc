@@ -2,6 +2,7 @@ import type { CssDocEntry } from "@cssdoc/core";
 import {
   formatModifierRelationship,
   formatPartModifierLabel,
+  partModifierRemarks,
   type TargetedModifierRemark,
   type ReferenceRenderContext,
 } from "@cssdoc/index";
@@ -32,7 +33,13 @@ export function modifierSections(
     rows.push(
       ...entry.parts.flatMap((part) =>
         (part.modifiers ?? []).map((modifier) => {
-          const row = modifierRow(modifier, options, [], description, references);
+          const row = modifierRow(
+            modifier,
+            options,
+            partModifierRemarks(targeted, part, modifier),
+            description,
+            references,
+          );
           row[0] = formatPartModifierLabel(part, modifier, code);
           return row;
         }),

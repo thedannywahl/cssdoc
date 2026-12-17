@@ -42,6 +42,7 @@ import type {
 
 export {
   formatModifierRelationship,
+  partModifierRemarks,
   resolveTargetedModifierRemarks,
   targetedModifierRemarkSpans,
 } from "./targeted-remarks.ts";

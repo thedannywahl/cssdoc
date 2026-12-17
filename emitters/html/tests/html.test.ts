@@ -674,6 +674,23 @@ test("targeted remarks render beside their modifier without duplication or priva
   expect(privateHtml).toContain("Private migration detail.");
 });
 
+test("targeted part modifier remarks render beside their owner", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier body.card__body--old {@deprecated}
+ * @remarks deprecation {@for body.card__body--old} - Body guidance.
+ * @remarks deprecation {@for body.card__body--old} {@private} - Private guidance.
+ */ .card {}
+.card__body {}
+.card__body--old {}`);
+  const html = renderPage(entry);
+
+  expect(html).toContain("<em>Deprecated</em> — Body guidance.");
+  expect(html.match(/Body guidance\./gu)).toHaveLength(1);
+  expect(html).not.toContain("Private guidance.");
+  expect(renderPage(entry, { includePrivate: true })).toContain("Private guidance.");
+});
+
 test.each(["markdown", "plain"] as const)(
   "targeted remarks render resolved links in %s mode",
   (mode) => {
