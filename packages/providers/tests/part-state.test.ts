@@ -55,6 +55,20 @@ test("reports ambiguous part-state owners without choosing a match", () => {
   ]);
 });
 
+test("reports malformed qualified state subjects as invalid", () => {
+  const index = createIndex(`/** @component card
+ * @cssstate body: - Invalid.
+ */
+.card {}
+.card__body:disabled {}`);
+  const diagnostic = lintModel(index).find((item) => item.tag === "cssstate");
+
+  expect(diagnostic).toMatchObject({
+    rule: "invalid-surface-subject",
+    tag: "cssstate",
+  });
+});
+
 test("does not mistake a private root state for a part-state description", () => {
   const index = createIndex(`/** @component card
  * @cssstate :disabled {@private} - Root.
