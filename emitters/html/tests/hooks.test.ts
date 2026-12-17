@@ -20,9 +20,9 @@ const css = `/** @component card - A documented card.
  */ .card {}
 .card--busy {}
 /** @component button - A button. */ .button {}
-/** @component hidden
+/** @component private-card
  * @internal
- */ .hidden {}`;
+ */ .private-card {}`;
 
 const theme: HtmlTheme = {
   id: "hook-test",
@@ -345,7 +345,7 @@ test("wraps a non-string hook result with the page and validation error", () => 
 
 test("index hooks receive frozen public projections after internal filtering", () => {
   const entries = parseCssDocs(css);
-  const internalEntry = entries.find((entry) => entry.name === "hidden");
+  const internalEntry = entries.find((entry) => entry.name === "private-card");
   if (internalEntry) internalEntry.visibility = "internal";
   const rendered = renderIndex(entries, {
     includeInternal: false,
@@ -366,7 +366,7 @@ test("index hooks receive frozen public projections after internal filtering", (
   });
 
   expect(rendered).toContain('<p id="index-hook">card, button</p>');
-  expect(rendered).not.toContain("hidden");
+  expect(rendered).not.toContain("private-card");
   expect(entries.find((entry) => entry.name === "card")?.name).toBe("card");
 });
 
@@ -389,7 +389,7 @@ test("build forwards theme and hooks through nested pages and the index", () => 
     ],
   };
   const entries = parseCssDocs(css);
-  const internalEntry = entries.find((entry) => entry.name === "hidden");
+  const internalEntry = entries.find((entry) => entry.name === "private-card");
   if (internalEntry) internalEntry.visibility = "internal";
 
   try {

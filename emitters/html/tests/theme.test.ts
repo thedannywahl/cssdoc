@@ -196,3 +196,15 @@ test("keeps English as the default document language", () => {
   expect(renderPage(entry)).toContain('<html lang="en">');
   expect(renderIndex([entry])).toContain('<html lang="en">');
 });
+
+test("contains hidden captions and uses the page background for reduced transparency", () => {
+  const [entry] = parseCssDocs(css);
+  const html = renderPage(entry);
+
+  expect(html).toContain(
+    ".cssdoc-sr-only {\n  position: absolute;\n  inline-size: 1px;\n  block-size: 1px;\n  padding: 0;\n  margin: -1px;\n  overflow: hidden;",
+  );
+  expect(html).toContain(
+    "@media (prefers-reduced-transparency: reduce) {\n  code, pre, .warn, .cssdoc-warning { background: var(--cssdoc-color-background, Canvas); }",
+  );
+});

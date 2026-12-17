@@ -99,6 +99,7 @@ a:focus-visible, .cssdoc-table-scroll:focus-visible { outline: var(--cssdoc-focu
   block-size: 1px;
   padding: 0;
   margin: -1px;
+  overflow: hidden;
   clip: rect(0, 0, 0, 0);
   clip-path: inset(50%);
   white-space: nowrap;
@@ -108,6 +109,9 @@ a:focus-visible, .cssdoc-table-scroll:focus-visible { outline: var(--cssdoc-focu
 @media (max-width: 40rem) {
   body { margin-block: 1rem; }
   th, td { padding: 0.35em 0.45em; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  code, pre, .warn, .cssdoc-warning { background: var(--cssdoc-color-background, Canvas); }
 }
 @media (forced-colors: active) {
   .cssdoc-warning, .cssdoc-badge { border-color: CanvasText; }
