@@ -113,6 +113,28 @@ test("discovers escaped custom states by CSS identifier identity", () => {
   ]);
 });
 
+test.each([":host(.icon)", "#icon", '[data-slot="icon"]'])(
+  "keeps pseudo-elements and states on the %s part",
+  (selector) => {
+    const [entry] = parseCssDocs(`/** @component card
+ * @part ${selector} {@as icon} - Icon.
+ * @pseudo icon::before - Decoration.
+ * @cssstate icon:disabled - Disabled.
+ */
+.card {}
+${selector}::before {}
+${selector}:disabled {}`);
+
+    expect(entry.parts.find((part) => part.name === "icon")).toMatchObject({
+      selector,
+      pseudoElements: [{ name: "before", description: "Decoration." }],
+      states: [{ name: "disabled", kind: "pseudo-class", description: "Disabled." }],
+    });
+    expect(entry.pseudoElements).toEqual([]);
+    expect(entry.states).toEqual([]);
+  },
+);
+
 test("inherits part-state prose by CSS identity and redacts private descriptions", () => {
   const [base, child] = parseCssDocs(`/** @component base
  * @cssstate body:disabled {@private} - Internal state.
