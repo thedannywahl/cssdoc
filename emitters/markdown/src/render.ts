@@ -19,6 +19,7 @@ import {
 import {
   canonicalSectionKey,
   defaultSectionOrder,
+  formatPartPseudoRows,
   projectRenderSnapshot,
   resolveTargetedModifierRemarks,
   type PublicProseContext,
@@ -415,10 +416,13 @@ function memberSections(
     fragments.pseudoElements,
     "Pseudo-elements",
     ["Pseudo-element", "Description"],
-    entry.pseudoElements.map((element) => [
-      code(`::${element.name}`),
-      description(element.description, element.inheritedDescription),
-    ]),
+    [
+      ...entry.pseudoElements.map((element) => [
+        code(`::${element.name}`),
+        description(element.description, element.inheritedDescription),
+      ]),
+      ...formatPartPseudoRows(entry.parts, code, description),
+    ],
   );
   appendTableSection(
     fragments.states,

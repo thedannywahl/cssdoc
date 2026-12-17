@@ -24,6 +24,8 @@ export {
 } from "./query-normalization.ts";
 export {
   partPseudoKey,
+  partPseudoSelector,
+  partPseudoSurfaces,
   resolvePartPseudoSubject,
   type PartPseudoResolution,
 } from "./part-pseudo-identity.ts";

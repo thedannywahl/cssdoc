@@ -9,6 +9,23 @@ import { expect, test } from "vite-plus/test";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
 
+test("renders part pseudo selectors and aliases without exposing private prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Public decoration.
+ * @pseudo body::after {@private} - Secret decoration.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+  const html = renderPage(entry);
+
+  expect(html).toContain(
+    "<code>.card__body::before</code> (part: <code>body</code>; as <code>decoration</code>)",
+  );
+  expect(html).toContain("Public decoration.");
+  expect(html).toContain("<code>.card__body::after</code> (part: <code>body</code>)");
+  expect(html).not.toContain("Secret decoration.");
+});
+
 test("uses configured inline aliases to project custom block links", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(

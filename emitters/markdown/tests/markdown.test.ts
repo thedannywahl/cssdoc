@@ -40,6 +40,21 @@ const CSS = `
 .m-sm { margin: var(--spacing-sm); }
 `;
 
+test("renders part pseudo selectors and aliases without exposing private prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Public decoration.
+ * @pseudo body::after {@private} - Secret decoration.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+  const output = renderEntry(entry);
+
+  expect(output).toContain("`.card__body::before` (part: `body`; as `decoration`)");
+  expect(output).toContain("Public decoration.");
+  expect(output).toContain("`.card__body::after` (part: `body`)");
+  expect(output).not.toContain("Secret decoration.");
+});
+
 test("renders public structured links in record deprecation guidance", () => {
   const index = createIndex(`/** @component card
  * @deprecated - Use {@link component:other | Other}; ask {@link component:secret | Hidden}.

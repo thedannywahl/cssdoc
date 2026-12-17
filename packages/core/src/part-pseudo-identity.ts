@@ -16,7 +16,7 @@ export function headerSubject(header: string): string {
 
 /** Combines a part's CSS identity with the identity of its native pseudo-element. */
 export function partPseudoKey(part: CssPart, pseudo: CssPseudoElement): SelectorKey {
-  const owner = selectorKey(part.selector ?? `.${part.name}`, "part");
+  const owner = selectorKey(part.selector ?? `.${ident.encode(part.name)}`, "part");
   const surface = selectorKey(
     pseudo.selector ?? `::${ident.encode(pseudo.name)}`,
     "pseudo-element",
@@ -26,13 +26,44 @@ export function partPseudoKey(part: CssPart, pseudo: CssPseudoElement): Selector
     : { status: "invalid" };
 }
 
+/**
+ * Renders the CSS selectors for a part and one of its pseudo-elements.
+ *
+ * @param part - Owning part.
+ * @param pseudo - Part-owned pseudo-element.
+ * @returns The qualified CSS selector, independent of documentation aliases.
+ */
+export function partPseudoSelector(part: CssPart, pseudo: CssPseudoElement): string {
+  return `${part.selector ?? `.${ident.encode(part.name)}`}${pseudo.selector ?? `::${ident.encode(pseudo.name)}`}`;
+}
+
+/**
+ * Lists part-owned pseudo-elements with their owner and CSS selector.
+ *
+ * @param parts - Parts of a record.
+ * @returns One item for each part-owned pseudo-element.
+ */
+export function partPseudoSurfaces(parts: readonly CssPart[]): Array<{
+  part: CssPart;
+  pseudo: CssPseudoElement;
+  selector: string;
+}> {
+  return parts.flatMap((part) =>
+    (part.pseudoElements ?? []).map((pseudo) => ({
+      part,
+      pseudo,
+      selector: partPseudoSelector(part, pseudo),
+    })),
+  );
+}
+
 /** Resolves a part documentation name or selector without choosing among collisions. */
 function partOwnersForSubject(parts: readonly CssPart[], subject: string): CssPart[] {
   const selector = [".", "#", "[", ":"].some((prefix) => subject.startsWith(prefix));
   const key = selector ? selectorKey(subject, "part") : undefined;
   return parts.filter((part) => {
     if (!selector) return part.name === subject;
-    const candidate = selectorKey(part.selector ?? `.${part.name}`, "part");
+    const candidate = selectorKey(part.selector ?? `.${ident.encode(part.name)}`, "part");
     return key?.status === "valid" && candidate.status === "valid" && key.key === candidate.key;
   });
 }

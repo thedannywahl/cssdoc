@@ -30,6 +30,35 @@ const theme: HtmlTheme = {
   css: ":root { --cssdoc-color-background: #fff; }",
 };
 
+test("pseudo-element hooks receive only projected part pseudo descriptions", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @pseudo .card__body::before {@private} - Secret prose.
+ */ .card {}
+.card__body::before {}`);
+  entry.parts[0].pseudoElements![0].description = "Secret prose.";
+  let called = false;
+  const html = renderPage(entry, {
+    hooks: {
+      sections: [
+        {
+          key: "pseudoElements",
+          render: ({ entry: projected, defaultContent }) => {
+            called = true;
+
+            expect(projected.parts[0].pseudoElements?.[0].description).toBeUndefined();
+            expect(defaultContent).not.toContain("Secret prose.");
+
+            return defaultContent;
+          },
+        },
+      ],
+    },
+  });
+
+  expect(called).toBe(true);
+  expect(html).not.toContain("Secret prose.");
+});
+
 test("replaces built-in sections and inserts custom sections before Related", () => {
   const [entry] = parseCssDocs(css);
   const rendered = renderPage(entry, {

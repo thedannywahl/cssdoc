@@ -6,6 +6,7 @@ import {
 } from "@cssdoc/core";
 import {
   formatModifierRelationship,
+  formatPartPseudoRows,
   linkedProseBody,
   type ReferenceRenderContext,
   type TargetedModifierRemark,
@@ -146,10 +147,17 @@ export function htmlMemberSections(
     "Pseudo-elements",
     table(
       ["Pseudo-element", "Description"],
-      entry.pseudoElements.map((p) => [
-        code(`::${p.name}`),
-        description(p.description, p.inheritedDescription) || "—",
-      ]),
+      [
+        ...entry.pseudoElements.map((p) => [
+          code(`::${p.name}`),
+          description(p.description, p.inheritedDescription) || "—",
+        ]),
+        ...formatPartPseudoRows(
+          entry.parts,
+          code,
+          (text, origin) => description(text, origin) || "—",
+        ),
+      ],
     ),
   );
 }

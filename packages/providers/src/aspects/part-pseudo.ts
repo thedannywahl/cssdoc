@@ -1,12 +1,15 @@
 import { isCssIdentifier, parsePartPseudoArg, type CssPart } from "@cssdoc/core/lite";
-import { identifierKey, resolvePartPseudoSubject } from "@cssdoc/core/selectors";
+import {
+  identifierKey,
+  partPseudoSelector,
+  resolvePartPseudoSubject,
+} from "@cssdoc/core/selectors";
 import {
   partPseudoMemberKey,
   resolveRecordReference,
   type RecordInfo,
   type ReferenceLookup,
 } from "@cssdoc/index";
-import { ident } from "css-tree";
 
 import { headerArgumentWithoutMetadata } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
@@ -133,9 +136,7 @@ export function undocumentedPartPseudoDiagnostics(info: RecordInfo): Diagnostic[
       if (!span || pseudo.description?.trim() || hasPrivateDescription(info, part, pseudo)) {
         return [];
       }
-      const owner = part.selector ?? `.${ident.encode(part.name)}`;
-      const selector = pseudo.selector ?? `::${ident.encode(pseudo.name)}`;
-      const subject = `${owner}${selector}`;
+      const subject = partPseudoSelector(part, pseudo);
       return [
         warn({
           aspect: "record",

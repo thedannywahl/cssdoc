@@ -21,11 +21,13 @@ import {
   markdownCodeRanges,
   sanitizeMarkdownLinks,
 } from "@cssdoc/core/prose";
+import { partPseudoSurfaces } from "@cssdoc/core/selectors";
 import { type ModelInput, resolveProjectModelInput } from "@cssdoc/embedded";
 import {
   customBlockDisplay,
   entriesForProject,
   formatModifierRelationship,
+  formatPartPseudoLabel,
   linkedProseBody,
   mapProseReferences,
   markdownReference,
@@ -349,15 +351,21 @@ function appendDigestCommonFacets(
         : `\`::part(${p.name})\``,
     ),
   );
-  appendDigestFacet(
-    lines,
-    "Pseudo-elements",
-    e.pseudoElements.map((p) =>
+  appendDigestFacet(lines, "Pseudo-elements", [
+    ...e.pseudoElements.map((p) =>
       description(p.description)
         ? `\`::${p.name}\` (${description(p.description)})`
         : `\`::${p.name}\``,
     ),
-  );
+    ...partPseudoSurfaces(e.parts).map(({ part: owner, pseudo }) =>
+      [
+        formatPartPseudoLabel(owner, pseudo, (text) => `\`${text}\``),
+        description(pseudo.description) ? `(${description(pseudo.description)})` : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    ),
+  ]);
   appendDigestStatesAndSlots(e, lines);
 }
 

@@ -8,6 +8,21 @@ import { expect, test } from "vite-plus/test";
 
 import { renderLlms, writeLlms } from "../src/index.ts";
 
+test("includes part pseudo selectors and aliases without exposing private prose", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Public decoration.
+ * @pseudo body::after {@private} - Secret decoration.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+  const output = renderLlms(entries);
+
+  expect(output).toContain("`.card__body::before` (part: `body`; as `decoration`)");
+  expect(output).toContain("Public decoration.");
+  expect(output).toContain("`.card__body::after` (part: `body`)");
+  expect(output).not.toContain("Secret decoration.");
+});
+
 test("includes public typed and declared-untyped custom blocks in the digest", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
