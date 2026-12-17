@@ -232,6 +232,21 @@ test("covers every standard non-inline tag in the semantic role matrix", () => {
   expect([...new Set(HEADER_CASES.map(({ tag }) => tag))].toSorted()).toEqual(expected.toSorted());
 });
 
+test.each(CSSDOC_TAGS.filter(({ kind }) => kind !== "inline"))(
+  "does not invent a semantic subject for empty @$name",
+  ({ name }) => {
+    const text = `/** @${name} */`;
+    const service = new CssDocLanguageService(createIndex(""));
+
+    expect(
+      service.semanticTokens(text).map((token) => ({
+        text: text.slice(token.startCharacter, token.startCharacter + token.length),
+        type: token.tokenType,
+      })),
+    ).toEqual([{ text: `@${name}`, type: 4 }]);
+  },
+);
+
 test.each(HEADER_CASES)(
   "maps the complete @$tag header to exact semantic-token spans",
   ({ tag, header, argument, metadata, divider }) => {

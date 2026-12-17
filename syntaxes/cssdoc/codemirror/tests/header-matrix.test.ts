@@ -250,6 +250,17 @@ test("covers every standard non-inline tag in the header role matrix", () => {
   expect([...new Set(HEADER_CASES.map(({ tag }) => tag))].toSorted()).toEqual(expected.toSorted());
 });
 
+test.each(CSSDOC_TAGS.filter(({ kind }) => kind !== "inline"))(
+  "does not invent a subject for empty @$name",
+  ({ name }) => {
+    const text = `/** @${name} */`;
+
+    expect(
+      tokenizeComment(text).map(({ type, from, to }) => ({ type, text: text.slice(from, to) })),
+    ).toEqual([{ type: "tag", text: `@${name}` }]);
+  },
+);
+
 test.each(HEADER_CASES)(
   "classifies the complete built-in @$tag header",
   ({ tag, header, argument, metadata, divider }) => {

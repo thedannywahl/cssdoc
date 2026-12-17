@@ -312,6 +312,31 @@ test("covers every standard non-inline tag in the TextMate header role matrix", 
   );
 });
 
+test("does not invent subjects for empty built-in headers", async () => {
+  const highlighter = await createTestHighlighter();
+  const subjectScopes = [
+    "entity.name.type.cssdoc",
+    "entity.other.attribute-name.part.cssdoc",
+    "support.type.custom-property.cssdoc",
+    "variable.parameter.cssdoc",
+    "constant.numeric.cssdoc",
+    "punctuation.separator.cssdoc",
+  ];
+  try {
+    for (const { name } of CSSDOC_TAGS.filter(({ kind }) => kind !== "inline")) {
+      const source = `/** @${name} */`;
+      const parts = partsFor(highlighter, source);
+
+      expect(textInScope(parts, "storage.type.class.cssdoc")).toBe(`@${name}`);
+      expect(subjectScopes.map((scope) => textInScope(parts, scope))).toEqual(
+        subjectScopes.map(() => ""),
+      );
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
 test("tokenizes selector-shaped header values without swallowing metadata or prose", async () => {
   const highlighter = await createTestHighlighter();
   try {
