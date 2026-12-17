@@ -4,6 +4,28 @@ import type { CssPart } from "../model.ts";
 import type { ModifierMatcher } from "../modifier.ts";
 import { selectorKey } from "../selector-normalization.ts";
 
+/** Splits a selector into compounds without entering functional selector arguments. */
+export function selectorCompounds(branch: Extract<CssNode, { type: "Selector" }>): CssNode[][] {
+  const result: CssNode[][] = [[]];
+  for (const node of branch.children) {
+    if (node.type === "Combinator") result.push([]);
+    else result.at(-1)!.push(node);
+  }
+  return result.filter((compound) => compound.length > 0);
+}
+
+/** Pairs each eligible compound node with the remaining owner candidates. */
+export function partSurfaceCandidates(compound: readonly CssNode[]): Array<{
+  node: CssNode;
+  other: CssNode[];
+}> {
+  const end = compound.findIndex((node) => node.type === "PseudoElementSelector");
+  return compound.slice(0, end === -1 ? compound.length : end).map((node, index) => ({
+    node,
+    other: compound.filter((_, position) => position !== index),
+  }));
+}
+
 /** Whether a part selector occurs on the selected compound. */
 function containsPartSubject(selector: string, nodes: readonly CssNode[]): boolean {
   const subject = selectorKey(selector, "part");

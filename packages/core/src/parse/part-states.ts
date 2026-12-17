@@ -12,7 +12,11 @@ import { selectorKey } from "../selector-normalization.ts";
 import { stateSelector } from "../state.ts";
 import { requiredCapture, unquote, type Collected } from "./collectors.ts";
 import { partSurfaceBranches } from "./part-pseudo-selectors.ts";
-import { partOwnsCompound } from "./part-surface-ownership.ts";
+import {
+  partOwnsCompound,
+  partSurfaceCandidates,
+  selectorCompounds,
+} from "./part-surface-ownership.ts";
 import { combineDescription } from "./surfaces.ts";
 
 /** Classifies one top-level selector node using the active state convention. */
@@ -69,23 +73,14 @@ function statesInBranch(
   matcher: ModifierMatcher,
 ): Array<{ part: CssPart; state: CssState }> {
   const found: Array<{ part: CssPart; state: CssState }> = [];
-  let compound: CssNode[] = [];
-  const flush = () => {
-    for (const [index, node] of compound.entries()) {
-      if (compound.slice(0, index).some((item) => item.type === "PseudoElementSelector")) continue;
+  for (const compound of selectorCompounds(branch)) {
+    for (const { node, other } of partSurfaceCandidates(compound)) {
       const state = stateFromNode(node, matcher);
       if (!state) continue;
-      const other = compound.filter((_, position) => position !== index);
       const owners = parts.filter((part) => partOwnsCompound(part, other, matcher));
       if (owners.length === 1) found.push({ part: owners[0], state });
     }
-    compound = [];
-  };
-  for (const node of branch.children) {
-    if (node.type === "Combinator") flush();
-    else compound.push(node);
   }
-  flush();
   return found;
 }
 

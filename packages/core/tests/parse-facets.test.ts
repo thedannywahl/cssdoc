@@ -625,6 +625,87 @@ test("attaches CSS-backed BEM part modifier prose to its owning part", () => {
   ]);
 });
 
+test.each([
+  ["bare", ".compact", "compact"],
+  ["rscss", ".-compact", "-compact"],
+  [
+    { structure: "attribute", separator: "data-" } as const,
+    '[data-size="compact"]',
+    'data-size="compact"',
+  ],
+] as const)(
+  "discovers a CSS-backed part modifier with the %s convention",
+  (modifierConvention, suffix, name) => {
+    const [entry] = parseCssDocs(
+      `/** @component card
+ * @part .body {@as content} - Body.
+ */ .card {}
+.card .body {}
+.card .body${suffix} {}
+.card .body${suffix}:hover {}
+.card .body .child${suffix} {}`,
+      { modifierConvention },
+    );
+    const body = entry.parts.find((part) => part.name === "content");
+
+    expect(body?.modifiers).toMatchObject([{ name }]);
+    expect(body?.modifiers).toHaveLength(1);
+    expect(entry.modifiers).toEqual([]);
+  },
+);
+
+test("does not guess between independently evidenced parts in one compound", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .body - Body.
+ * @part .label - Label.
+ */ .card {}
+.card .body {}
+.card .label {}
+.card .body.label {}`,
+    { modifierConvention: "bare" },
+  );
+
+  expect(entry.parts.flatMap((part) => part.modifiers ?? [])).toEqual([]);
+});
+
+test("discovers a modifier on an explicitly documented part without a standalone rule", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .body {@as content} - Body.
+ * @modifier .-compact - Compact.
+ */ .card {}
+.card .body.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+
+  expect(entry.parts).toMatchObject([
+    { name: "content", modifiers: [{ name: "-compact", description: "Compact." }] },
+  ]);
+  expect(entry.modifiers).toEqual([]);
+});
+
+test("collects scoped and nested part modifiers without entering pseudo-element selectors", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .body - Body.
+ */ .card {}
+@scope (.card) {
+  :scope .body {
+    &.-compact {}
+    &::before.-invalid {}
+    &:is(.-nested) {}
+  }
+}`,
+    { modifierConvention: "rscss" },
+  );
+
+  expect(entry.parts.find((part) => part.name === "body")?.modifiers).toMatchObject([
+    { name: "-compact" },
+  ]);
+  expect(entry.parts.find((part) => part.name === "body")?.modifiers).toHaveLength(1);
+});
+
 test("preserves the CSS selector when naming a part modifier", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @modifier .card__body--compact {@as condensed} {@deprecated} - Use the default body.

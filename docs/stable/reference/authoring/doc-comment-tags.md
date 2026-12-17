@@ -138,6 +138,9 @@ modifier. You can also use `{@as name}`, `{@interaction}`, and `{@deprecated}`; 
 create a modifier without a matching selector in CSS. `{@alias ...}` and `{@replacement ...}`
 can refer to uniquely identified CSS-backed part modifiers.
 
+For chained and attribute conventions, cssdoc also discovers modifiers on a uniquely identified
+part's selector compound. Ambiguous owners aren't assigned.
+
 | Tag                                                    | Documents                                                                 | Derived from             |
 | ------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------ |
 | `@modifier <x> — <desc>`                               | A modifier on the base class (class / bare name)                          | modifier selectors       |

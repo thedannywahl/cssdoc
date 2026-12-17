@@ -43,6 +43,7 @@ import type {
 } from "./model.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
 import { collect, createCollected, type Collected } from "./parse/collectors.ts";
+import { collectPartModifiers } from "./parse/part-modifiers.ts";
 import { collectPartPseudos } from "./parse/part-pseudos.ts";
 import { collectPartStates } from "./parse/part-states.ts";
 import {
@@ -229,10 +230,11 @@ function buildEntry(
   const partNames = [...acc.parts.keys()];
   const matchSurface = createSelectorSubjectMatcher(acc.selectors);
   const selectedDoc = selectUniqueSurfaceDeclarations(doc, acc, matcher, matchSurface);
+  mergePartDescriptions(selectedDoc, acc, inlineMode, matchSurface);
+  collectPartModifiers(selectedDoc, acc, matcher, nodes, interpolations, generatedRoot);
   mergeAuthoredModifiers(selectedDoc, acc, matcher, inlineMode, matchSurface);
   mergeAuthoredRelationships(selectedDoc, acc, matcher);
   mergeAuthoredEffects(selectedDoc, acc, matcher);
-  mergePartDescriptions(selectedDoc, acc, inlineMode, matchSurface);
   collectPartPseudos(selectedDoc, acc, matcher, inlineMode, nodes, interpolations, generatedRoot);
   collectPartStates(selectedDoc, acc, matcher, inlineMode, nodes, interpolations, generatedRoot);
   mergeDirectDescriptions(selectedDoc.cssParts, acc.shadowParts);
