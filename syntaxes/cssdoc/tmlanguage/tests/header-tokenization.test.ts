@@ -502,13 +502,12 @@ test("keeps following tags active after incomplete header metadata", async () =>
   }
 });
 
-test("recovers the next tag after incomplete built-in header metadata", async () => {
+test("recovers the next tag after incomplete built-in headers", async () => {
   const highlighter = await createTestHighlighter();
   try {
-    for (const { name } of CSSDOC_TAGS.filter(
-      (tag) => tag.kind !== "inline" && tag.name !== "structure",
-    )) {
-      const source = ["/**", ` * @${name} {@`, " * @component sample", " */"].join("\n");
+    for (const { name } of CSSDOC_TAGS.filter((tag) => tag.kind !== "inline")) {
+      const header = name === "structure" ? "@structure\n * .card { [data-open" : `@${name} {@`;
+      const source = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
       const next = source.indexOf("@component sample");
 
       expect({

@@ -256,12 +256,12 @@ test.each(CSSDOC_TAGS.filter(({ kind }) => kind !== "inline"))(
   },
 );
 
-test("recovers the next semantic tag after incomplete built-in header metadata", () => {
+test("handles following semantic tags after incomplete built-in headers", () => {
   const service = new CssDocLanguageService(createIndex(""));
-  for (const { name } of CSSDOC_TAGS.filter(
-    (tag) => tag.kind !== "inline" && tag.name !== "structure",
-  )) {
-    const text = ["/**", ` * @${name} {@`, " * @component sample", " */"].join("\n");
+  for (const { name } of CSSDOC_TAGS.filter((tag) => tag.kind !== "inline")) {
+    const header = name === "structure" ? "@structure\n * .card { [data-open" : `@${name} {@`;
+    const text = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
+    const expectedLine = name === "structure" ? 3 : 2;
 
     expect({
       name,
@@ -269,9 +269,9 @@ test("recovers the next semantic tag after incomplete built-in header metadata",
         .semanticTokens(text)
         .some(
           ({ line, startCharacter, length, tokenType }) =>
-            line === 2 && startCharacter === 3 && length === 10 && tokenType === 4,
+            line === expectedLine && startCharacter === 3 && length === 10 && tokenType === 4,
         ),
-    }).toEqual({ name, recovered: true });
+    }).toEqual({ name, recovered: name !== "structure" });
   }
 });
 

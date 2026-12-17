@@ -28,7 +28,8 @@ Header metadata values use the `variable.parameter.cssdoc` scope, while prose li
 parent-specific metadata placements, or recover every complex header argument boundary. For selected
 single-line built-in headers it scopes the argument and `-`/`—` prose divider separately.
 An unclosed header-metadata brace yields at the next line-start built-in block tag so it doesn't
-absorb subsequent headers.
+absorb subsequent headers. In an unfinished `@structure` body, parser-backed highlighting keeps
+nested content in the structure; TextMate can scope a following tag before the body closes.
 For valid description-only headers, it scopes the divider without inventing an argument.
 Record opener names (`@component`, `@name`, `@utility`, and `@declaration`) and `@memberOf`
 references use the type-name scope while retaining metadata and divider boundaries.

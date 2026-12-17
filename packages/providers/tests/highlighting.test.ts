@@ -188,11 +188,10 @@ test("does not invent a header argument for an incomplete @ref", () => {
   expect(spans.filter((span) => span.role === "argument")).toEqual([]);
 });
 
-test("recovers the next tag after incomplete header metadata for built-in tags", () => {
-  for (const { name } of CSSDOC_TAGS.filter(
-    (tag) => tag.kind !== "inline" && tag.name !== "structure",
-  )) {
-    const source = ["/**", ` * @${name} {@`, " * @component sample", " */"].join("\n");
+test("handles following tags after incomplete built-in headers", () => {
+  for (const { name } of CSSDOC_TAGS.filter((tag) => tag.kind !== "inline")) {
+    const header = name === "structure" ? "@structure\n * .card { [data-open" : `@${name} {@`;
+    const source = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
     const next = source.indexOf("@component sample");
 
     expect({
@@ -201,7 +200,7 @@ test("recovers the next tag after incomplete header metadata for built-in tags",
         ({ role, start, end }) =>
           role === "blockTag" && start === next && source.slice(start, end) === "@component",
       ),
-    }).toEqual({ name, recovered: true });
+    }).toEqual({ name, recovered: name !== "structure" });
   }
 });
 

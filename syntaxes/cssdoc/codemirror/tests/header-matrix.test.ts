@@ -270,11 +270,10 @@ test.each(CSSDOC_TAGS.filter(({ kind }) => kind !== "inline"))(
   },
 );
 
-test("recovers the next tag after incomplete built-in header metadata", () => {
-  for (const { name } of CSSDOC_TAGS.filter(
-    (tag) => tag.kind !== "inline" && tag.name !== "structure",
-  )) {
-    const text = ["/**", ` * @${name} {@`, " * @component sample", " */"].join("\n");
+test("handles following tags after incomplete built-in headers", () => {
+  for (const { name } of CSSDOC_TAGS.filter((tag) => tag.kind !== "inline")) {
+    const header = name === "structure" ? "@structure\n * .card { [data-open" : `@${name} {@`;
+    const text = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
     const next = text.indexOf("@component sample");
 
     expect({
@@ -283,7 +282,7 @@ test("recovers the next tag after incomplete built-in header metadata", () => {
         ({ type, from, to }) =>
           type === "tag" && from === next && text.slice(from, to) === "@component",
       ),
-    }).toEqual({ name, recovered: true });
+    }).toEqual({ name, recovered: name !== "structure" });
   }
 });
 
