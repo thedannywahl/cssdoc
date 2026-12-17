@@ -85,6 +85,7 @@ const model = scope(
       "selector?": "string",
       "modifiers?": "Modifier[]",
       "pseudoElements?": "PseudoElement[]",
+      "states?": "State[]",
     },
     Property: {
       "...": "Named",

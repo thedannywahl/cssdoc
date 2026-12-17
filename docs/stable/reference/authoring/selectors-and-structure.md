@@ -91,6 +91,28 @@ compound, including nested selectors and scoped rules; a descendant or a relatio
 argument doesn't count as the part's pseudo-element. Missing or ambiguous targets produce
 diagnostics instead of attaching prose to an arbitrary surface.
 
+To describe a state on a part, qualify the state with the part's selector or documentation name:
+
+```css
+/**
+ * @component card
+ * @part .card__body {@as body} — The card body.
+ * @cssstate body:disabled — The unavailable body.
+ * @cssstate .card__body[aria-expanded="true"] — The expanded body.
+ */
+.card {
+}
+.card__body:disabled {
+}
+.card__body[aria-expanded="true"] {
+}
+```
+
+Part-qualified states must occur on the part's own selector compound. The active modifier convention
+controls which native pseudo-classes and state-class prefixes cssdoc recognizes. Custom `:state()`
+and supported attribute states are also recognized. A qualified tag adds prose only when its part
+and state have a unique CSS-backed match.
+
 ## Deprecating a modifier
 
 Mark a modifier deprecated in its header and point at its replacement with `{@replacement ...}`:

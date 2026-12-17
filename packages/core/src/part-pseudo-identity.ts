@@ -16,11 +16,21 @@ export function headerSubject(header: string): string {
 
 /** Combines a part's CSS identity with the identity of its native pseudo-element. */
 export function partPseudoKey(part: CssPart, pseudo: CssPseudoElement): SelectorKey {
-  const owner = selectorKey(part.selector ?? `.${ident.encode(part.name)}`, "part");
-  const surface = selectorKey(
+  return partSurfaceKey(
+    part,
     pseudo.selector ?? `::${ident.encode(pseudo.name)}`,
     "pseudo-element",
   );
+}
+
+/** Combines a part's CSS selector identity with a selected surface identity. */
+export function partSurfaceKey(
+  part: CssPart,
+  selector: string,
+  kind: "pseudo-element" | "state",
+): SelectorKey {
+  const owner = selectorKey(part.selector ?? `.${ident.encode(part.name)}`, "part");
+  const surface = selectorKey(selector, kind);
   return owner.status === "valid" && surface.status === "valid"
     ? { status: "valid", key: JSON.stringify([owner.key, surface.key]) }
     : { status: "invalid" };
@@ -58,7 +68,7 @@ export function partPseudoSurfaces(parts: readonly CssPart[]): Array<{
 }
 
 /** Resolves a part documentation name or selector without choosing among collisions. */
-function partOwnersForSubject(parts: readonly CssPart[], subject: string): CssPart[] {
+export function partOwnersForSubject(parts: readonly CssPart[], subject: string): CssPart[] {
   const selector = [".", "#", "[", ":"].some((prefix) => subject.startsWith(prefix));
   const key = selector ? selectorKey(subject, "part") : undefined;
   return parts.filter((part) => {
@@ -108,8 +118,16 @@ export function partPseudoBodyKey(
 ): SelectorKey {
   const parsed = parsePartPseudoArg(headerSubject(body.header));
   if (!parsed) return { status: "invalid" };
-  const owners = partOwnersForSubject(entry.parts, parsed.owner);
-  return owners.length === 1
-    ? partPseudoKey(owners[0], { name: parsed.pseudo })
-    : { status: "invalid" };
+  return partSubjectKey(entry, parsed.owner, `::${ident.encode(parsed.pseudo)}`, "pseudo-element");
+}
+
+/** Resolves an authored owner and surface to a unique CSS identity. */
+export function partSubjectKey(
+  entry: CssDocEntry,
+  owner: string,
+  selector: string,
+  kind: "pseudo-element" | "state",
+): SelectorKey {
+  const owners = partOwnersForSubject(entry.parts, owner);
+  return owners.length === 1 ? partSurfaceKey(owners[0], selector, kind) : { status: "invalid" };
 }

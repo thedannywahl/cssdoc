@@ -156,6 +156,7 @@ can refer to uniquely identified CSS-backed part modifiers.
 | `@cssstate :<x> — <desc>`                              | A native pseudo-class state (`:disabled`)                                 | pseudo-class selectors   |
 | `@cssstate [attr="val"] — <desc>`                      | An attribute-reflected state (ARIA/data-*, e.g. `[aria-sort="asc"]`)      | attribute selectors      |
 | `@cssstate .<x> — <desc>`                              | A state class matching a configured state prefix (`is-busy`, for example) | state-class selectors    |
+| `@cssstate <part>:<x> — <desc>`                        | A recognized state on a CSS-backed part                                   | part and state selectors |
 | `@slot <x> — <desc>`                                   | A named slot                                                              | authored (CEM)           |
 | `@property [--]<x> [{@syntax <syntax>}] — <desc>`      | A registered custom property; CSS escapes normalize to its canonical name | `@property` at-rules     |
 | `@token [--<x>[, --<y>…]] — <desc>`                    | Descriptions for consumed design tokens                                   | `var(--x)` usages        |

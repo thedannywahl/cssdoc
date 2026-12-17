@@ -192,6 +192,11 @@ function memberProjectors(project: ReturnType<typeof proseProjector>) {
           ),
         }
       : {}),
+    ...(item.states
+      ? {
+          states: item.states.map((child, i) => described(child, `${path}.states[${i}]`, true)),
+        }
+      : {}),
   });
   const { structure, variant } = structureProjectors(described);
   return { described, modifier, part, structure, variant };

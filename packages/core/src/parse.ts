@@ -44,6 +44,7 @@ import type {
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
 import { collect, createCollected, type Collected } from "./parse/collectors.ts";
 import { collectPartPseudos } from "./parse/part-pseudos.ts";
+import { collectPartStates } from "./parse/part-states.ts";
 import {
   mergeRegistrations,
   registrationRegion,
@@ -233,6 +234,7 @@ function buildEntry(
   mergeAuthoredEffects(selectedDoc, acc, matcher);
   mergePartDescriptions(selectedDoc, acc, inlineMode, matchSurface);
   collectPartPseudos(selectedDoc, acc, matcher, inlineMode, nodes, interpolations, generatedRoot);
+  collectPartStates(selectedDoc, acc, matcher, inlineMode, nodes, interpolations, generatedRoot);
   mergeDirectDescriptions(selectedDoc.cssParts, acc.shadowParts);
   mergePseudoDescriptions(selectedDoc, acc, inlineMode);
   mergeStateDescriptions(selectedDoc, acc);

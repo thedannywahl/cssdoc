@@ -171,6 +171,8 @@ export interface CssPart extends CssDescribedSurface {
   modifiers?: CssModifier[];
   /** Native pseudo-elements styled on this part. Present when non-empty. */
   pseudoElements?: CssPseudoElement[];
+  /** States selected on this part. Present when non-empty. */
+  states?: CssState[];
 }
 
 /**
@@ -192,7 +194,7 @@ export interface CssState extends CssDescribedSurface {
   kind: CssStateKind;
   /** Prose from a `@cssstate` doc tag, when authored. */
   description?: string;
-  /** The full bracketed selector for an `attribute` state, e.g. `[aria-sort="ascending"]`. */
+  /** The CSS selector when needed to preserve attribute values or escaped identifiers. */
   selector?: string;
 }
 

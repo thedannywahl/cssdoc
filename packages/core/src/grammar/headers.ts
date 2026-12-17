@@ -262,6 +262,58 @@ export function parsePartPseudoArg(
   }
 }
 
+/**
+ * Parses a part-qualified state while leaving single root-state selectors unqualified.
+ *
+ * @param rest - The subject and optional prose.
+ * @returns The owner and state, or undefined for an unqualified or invalid subject.
+ */
+export function parsePartStateArg(
+  rest: string,
+): NonNullable<ParsedDoc["partStates"]>[number] | undefined {
+  const { query: selector, description } = splitQuery(rest);
+  try {
+    const ast = parse(selector, {
+      context: "selector",
+      positions: true,
+      onParseError(error) {
+        throw error;
+      },
+    });
+    if (ast.type !== "Selector" || ast.children.size < 2) return undefined;
+    const state = ast.children.last;
+    if (
+      !state ||
+      !["PseudoClassSelector", "ClassSelector", "AttributeSelector"].includes(state.type)
+    ) {
+      return undefined;
+    }
+    if (!state.loc) throw new Error("State selector source positions are missing.");
+    const owner = selector.slice(0, state.loc.start.offset).trimEnd();
+    if (!owner) return undefined;
+    return {
+      owner,
+      state: selector.slice(state.loc.start.offset),
+      selector,
+      ...(description ? { description } : {}),
+    };
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+}
+
+/** Stores part-qualified state descriptions separately from root state descriptions. */
+export function applyStateDescription(doc: ParsedDoc, rest: string): void {
+  const partState = parsePartStateArg(rest);
+  if (partState) {
+    (doc.partStates ??= []).push(partState);
+  } else {
+    const { query, description } = splitQuery(rest);
+    doc.cssStates.set(query, description ?? "");
+  }
+}
+
 /** Split a modifier tag argument into its selector, documented name, and optional description. */
 export function splitModifierArg(
   rest: string,

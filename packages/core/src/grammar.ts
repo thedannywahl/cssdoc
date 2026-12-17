@@ -61,6 +61,7 @@ import {
   modifierHeader,
   parsePartArg,
   parsePartPseudoArg,
+  applyStateDescription,
   removeHeaderMetadata,
   splitModifierArg,
   splitQuery,
@@ -662,10 +663,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   property: (doc, rest, _parse, _canonical, configuration) => {
     applyCssProperty(doc, rest, configuration);
   },
-  cssstate: (doc, rest) => {
-    const { query, description } = splitQuery(rest);
-    doc.cssStates.set(query, description ?? "");
-  },
+  cssstate: applyStateDescription,
   slot: (doc, rest) => {
     const { query, description } = splitQuery(` ${rest}`);
     doc.slots.set(query.replace(LEADING_DOT, ""), description ?? "");

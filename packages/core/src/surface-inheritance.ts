@@ -1,5 +1,6 @@
 import type { CssDocEntry, CssInheritedDescription, CssPart } from "./model.ts";
 import { headerSubject, partPseudoBodyKey, partPseudoKey } from "./part-pseudo-identity.ts";
+import { partStateBodyKey, partStateKey } from "./part-state-identity.ts";
 import {
   indeterminatePreludeKeys,
   queryKey,
@@ -240,8 +241,19 @@ function inheritSelectorDescriptions(copy: CssDocEntry, base: CssDocEntry, inher
     (item) => selectorKey(item.selector ?? `.${item.name}`, "part"),
     "part",
   );
-  copy.parts = copy.parts.map((part, index, all) => {
-    if (!part.modifiers && !part.pseudoElements) return part;
+  copy.parts = inheritPartMembers(copy.parts, base, inherit);
+  copy.states = inherit(
+    copy.states,
+    base.states,
+    (item) => selectorKey(stateSelector(item), "state"),
+    "cssstate",
+  );
+}
+
+/** Inherits only members of locally present, uniquely matching parts. */
+function inheritPartMembers(parts: CssPart[], base: CssDocEntry, inherit: Inherit): CssPart[] {
+  return parts.map((part, index, all) => {
+    if (!part.modifiers && !part.pseudoElements && !part.states) return part;
     const inheritedPart = uniqueMatch(all, base.parts, index, partKey);
     if (!inheritedPart) return part;
     return {
@@ -268,14 +280,20 @@ function inheritSelectorDescriptions(copy: CssDocEntry, base: CssDocEntry, inher
             ),
           }
         : {}),
+      ...(part.states && inheritedPart.states
+        ? {
+            states: inherit(
+              part.states,
+              inheritedPart.states,
+              (item) => partStateKey(part, item),
+              "cssstate",
+              undefined,
+              (body) => partStateBodyKey(base, body),
+            ),
+          }
+        : {}),
     };
   });
-  copy.states = inherit(
-    copy.states,
-    base.states,
-    (item) => selectorKey(stateSelector(item), "state"),
-    "cssstate",
-  );
 }
 
 /** Inherits descriptions for named CSS surfaces. */

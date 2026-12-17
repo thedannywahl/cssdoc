@@ -1,0 +1,121 @@
+import { expect, test } from "vite-plus/test";
+
+import { CssDocConfiguration } from "../src/configuration.ts";
+import { projectPublicEntry } from "../src/examples.ts";
+import { parseCssDocs, parseDocComment } from "../src/index.ts";
+import { mergeInheritedEntry } from "../src/inheritance.ts";
+
+test("parses qualified state subjects without changing root subjects", () => {
+  const parsed = parseDocComment(`/** @component card
+ * @cssstate :disabled - Root.
+ * @cssstate body:focus - Focus.
+ * @cssstate .card__body.is-open - Open.
+ * @cssstate body[aria-expanded="true"] - Expanded.
+ * @cssstate body:state(active) - Active.
+ */`);
+
+  expect([...parsed.cssStates.keys()]).toEqual([":disabled"]);
+  expect(parsed.partStates).toMatchObject([
+    { owner: "body", state: ":focus", description: "Focus." },
+    { owner: ".card__body", state: ".is-open", description: "Open." },
+    { owner: "body", state: '[aria-expanded="true"]', description: "Expanded." },
+    { owner: "body", state: ":state(active)", description: "Active." },
+  ]);
+});
+
+test("discovers states only on the owning compound and attaches qualified prose", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:focus - Focused body.
+ * @cssstate body.is-open - Open body.
+ * @cssstate body[aria-expanded="true"] - Expanded body.
+ * @cssstate body:state(active) - Active body.
+ * @cssstate body:disabled - Missing.
+ */
+.card {}
+.card__body {}
+.card__body:focus {}
+.card__body.is-open {}
+.card__body[aria-expanded="true"] {}
+.card__body:state(active) {}
+.card__body .child:disabled {}
+.card__body::before:checked {}
+.card__body:has(.child:checked) {}`,
+    {
+      modifierConvention: {
+        structure: "chained",
+        separator: "",
+        statePrefixes: ["is-"],
+        statePseudoClasses: ["focus", "disabled", "checked"],
+      },
+    },
+  );
+  const body = entry.parts.find((part) => part.name === "body");
+
+  expect(body?.states).toEqual([
+    { name: "active", kind: "custom", description: "Active body." },
+    {
+      name: "aria-expanded=true",
+      kind: "attribute",
+      selector: '[aria-expanded="true"]',
+      description: "Expanded body.",
+    },
+    { name: "focus", kind: "pseudo-class", description: "Focused body." },
+    { name: "is-open", kind: "class", description: "Open body." },
+  ]);
+  expect(entry.states).toEqual([]);
+});
+
+test("collects part states through nested selectors and scope without inventing state prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:checked - Missing.
+ */
+.card {}
+.card__body {
+  &:disabled, &[aria-expanded="true"] {}
+}
+@scope (.card__body) { &:state(active) {} }`);
+  const body = entry.parts.find((part) => part.name === "body");
+
+  expect(body?.states).toEqual([
+    { name: "active", kind: "custom" },
+    { name: "aria-expanded=true", kind: "attribute", selector: '[aria-expanded="true"]' },
+    { name: "disabled", kind: "pseudo-class" },
+  ]);
+});
+
+test("inherits part-state prose by CSS identity and redacts private descriptions", () => {
+  const [base, child] = parseCssDocs(`/** @component base
+ * @cssstate body:disabled {@private} - Internal state.
+ */ .base {}
+ /** @component child */ .child {}`);
+  base.parts = [
+    {
+      name: "body",
+      selector: ".shared",
+      states: [{ name: "disabled", kind: "pseudo-class", description: "Internal state." }],
+    },
+  ];
+  child.parts = [
+    {
+      name: "content",
+      selector: ".shared",
+      states: [
+        { name: "disabled", kind: "pseudo-class" },
+        { name: "checked", kind: "pseudo-class" },
+      ],
+    },
+  ];
+
+  const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration());
+
+  expect(inherited.parts[0].states?.[0]).toMatchObject({
+    description: "Internal state.",
+    inheritedDescription: { private: true },
+  });
+  expect(inherited.parts[0].states?.[1].description).toBeUndefined();
+  expect(projectPublicEntry(base).parts[0].states?.[0].description).toBeUndefined();
+  expect(projectPublicEntry(inherited).parts[0].states?.[0].description).toBeUndefined();
+});

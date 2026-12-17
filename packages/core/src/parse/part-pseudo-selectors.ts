@@ -65,7 +65,7 @@ export function scopeRoots(params: string): string[] | undefined {
 }
 
 /** Collects expanded selectors from style rules without treating keyframes as selectors. */
-export function partPseudoSelectors(
+function partPseudoSelectors(
   nodes: readonly ChildNode[],
   interpolations?: ParseOptions["interpolations"],
   parents?: readonly string[],
@@ -84,6 +84,17 @@ export function partPseudoSelectors(
     }
   }
   return selectors;
+}
+
+/** Expands eligible source selectors into top-level branches with their originating rule. */
+export function partSurfaceBranches(
+  nodes: readonly ChildNode[],
+  interpolations: ParseOptions["interpolations"],
+  generatedRoot: boolean,
+): Array<{ branch: Extract<CssNode, { type: "Selector" }>; rule: Rule }> {
+  return partPseudoSelectors(nodes, interpolations, generatedRoot ? ["&"] : undefined).flatMap(
+    ({ selector, rule }) => selectorBranches(selector).map((branch) => ({ branch, rule })),
+  );
 }
 
 /** Traverses eligible at-rules with the appropriate scope context. */
