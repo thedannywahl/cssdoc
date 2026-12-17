@@ -17,6 +17,7 @@ import { AT_CHAR, BRACE_CLOSE_CHAR, BRACE_OPEN_CHAR } from "@cssdoc/regex";
 import type { Completion, Diagnostic, Hover } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
 import { bold, codeSpan, dash, escapeHoverProse } from "./hover-format.ts";
+import { undocumentedPartModifierDiagnostics } from "./part-modifier.ts";
 import {
   DEFAULT_HOVER_REFERENCES,
   editorViewEntry,
@@ -413,7 +414,10 @@ export const modifier = {
       for (const item of info.entry.modifiers) {
         out.push(...modifierMemberDiagnostics(info, item, index));
       }
-      out.push(...authoredModifierDiagnostics(info, index));
+      out.push(
+        ...undocumentedPartModifierDiagnostics(info, index),
+        ...authoredModifierDiagnostics(info, index),
+      );
     }
     return out;
   },

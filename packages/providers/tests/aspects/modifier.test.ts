@@ -53,6 +53,36 @@ test("validates owner-qualified modifier annotations against their CSS-backed pa
   ).toEqual(["surface-not-found"]);
 });
 
+test("scaffolds undocumented part modifiers at their own CSS rules without exposing private prose", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ * @modifier body.-compact {@private} - Private.
+ */ .card {}
+.card .body.-compact {}
+.card .label.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+  const diagnostics = modifier.model(index).filter(({ rule }) => rule === "undocumented-surface");
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0].span?.start.line).toBe(7);
+  expect(diagnostics[0].fix?.edits[0].text).toContain("@modifier .label.-compact — TODO.");
+  expect(modifier.model(index).filter(({ rule }) => rule === "invalid-surface-subject")).toEqual(
+    [],
+  );
+});
+
+test("private bare BEM modifier annotations do not produce undocumented warnings", () => {
+  const index = createIndex(`/** @component card
+ * @modifier card__body--compact {@private} - Private.
+ */ .card {}
+.card__body--compact {}`);
+
+  expect(modifier.model(index).filter(({ rule }) => rule === "undocumented-surface")).toEqual([]);
+});
+
 test("modifier hover reports alias, deprecation, interaction, and affected members", () => {
   const index = createIndex(`/** @component card
  * @modifier card--old {@deprecated} {@replacement .card--new} - Use the new variant.
