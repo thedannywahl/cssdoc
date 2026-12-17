@@ -1,12 +1,15 @@
 import { parsePartPseudoArg, type CssDocConfiguration } from "@cssdoc/core/lite";
+import { sanitizeMarkdownLinks } from "@cssdoc/core/prose";
 import { resolvePartPseudoSubject } from "@cssdoc/core/selectors";
 import {
+  formatPartPseudoLabel,
   partPseudoMemberKey,
   type CssDocIndex,
   type Location,
   type RecordInfo,
 } from "@cssdoc/index";
 
+import { codeSpan, escapeHoverProse } from "./aspects/hover-format.ts";
 import { highlightDocComment } from "./highlighting.ts";
 
 /**
@@ -54,4 +57,29 @@ export function definitionForPartPseudo(
   const key = partPseudoMemberKey(found.part, found.pseudo);
   const span = key === undefined ? undefined : info.memberSpans.get(key);
   return span ? { file: index.file, span } : undefined;
+}
+
+/**
+ * Renders an authoring hover for a uniquely resolved part pseudo subject.
+ *
+ * @param info - Record containing the authored subject.
+ * @param subject - Qualified pseudo subject.
+ * @returns A hover card, or undefined when resolution is incomplete or ambiguous.
+ */
+export function hoverForPartPseudo(
+  info: RecordInfo,
+  subject: string,
+): { contents: string } | undefined {
+  const parsed = parsePartPseudoArg(subject);
+  if (!parsed) return undefined;
+  const found = resolvePartPseudoSubject(info.entry.parts, parsed.owner, parsed.pseudo);
+  if (found.status !== "resolved") return undefined;
+  const label = formatPartPseudoLabel(found.part, found.pseudo, codeSpan);
+  return {
+    contents: sanitizeMarkdownLinks(
+      found.pseudo.description
+        ? `${label}\n\n${escapeHoverProse(found.pseudo.description)}`
+        : label,
+    ),
+  };
 }

@@ -76,7 +76,7 @@ export function authoringDefinition(
 }
 
 /** Finds a qualified pseudo argument in the current record's documentation comment. */
-function partPseudoTarget(
+export function partPseudoTarget(
   text: string,
   offset: number,
   index: CssDocIndex,

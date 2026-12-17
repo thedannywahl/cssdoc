@@ -37,6 +37,7 @@ import {
   completeCustomProperties,
   hoverForClass,
   hoverForCustomProperty,
+  hoverForPartPseudo,
   hoverForSelectorContext,
   definitionForSelectorContext,
   resolveNaming,
@@ -49,6 +50,7 @@ import { directiveTagCompletions, docTagCompletions } from "./service/completion
 import {
   authoringDefinition,
   classDefinition,
+  partPseudoTarget,
   propertyDefinition,
   toLocation,
 } from "./service/definition.ts";
@@ -507,6 +509,8 @@ export class CssDocLanguageService {
     };
     const index = tryCreateAuthoringIndex(text, indexOptions, generatedRoots);
     if (!index) return undefined;
+    const pseudo = partPseudoTarget(text, offset, index, scope.configuration);
+    if (pseudo) return hoverForPartPseudo(pseudo.info, pseudo.subject);
     // Restore any `${…}` the projection masked (a no-op for a real stylesheet, where source === text).
     const card = (contents: string): LspHover => ({
       contents: unmaskContent(contents, text, source),
@@ -526,16 +530,8 @@ export class CssDocLanguageService {
       return h ? card(h.contents) : undefined;
     };
 
-    const prop = propertyAt(text, offset);
-    if (prop) {
-      const h = hoverForCustomProperty(
-        prop.name,
-        index,
-        project ?? index,
-        authorHoverReferences(this.scopeForPath(path)),
-      );
-      if (h) return card(h.contents);
-    }
+    const propertyHover = this.authoringPropertyHover(text, offset, index, project, path);
+    if (propertyHover) return card(propertyHover.contents);
 
     const family = attributeFamilyHover(text, offset, index, clsCard);
     if (family) return family;
@@ -546,6 +542,24 @@ export class CssDocLanguageService {
     return this.externalClassHover(cls, index, siblings, project, exampleFilter, () =>
       authorHoverReferences(this.scopeForPath(path)),
     );
+  }
+
+  private authoringPropertyHover(
+    text: string,
+    offset: number,
+    index: CssDocIndex,
+    project?: CssDocIndex,
+    path?: string,
+  ): LspHover | undefined {
+    const prop = propertyAt(text, offset);
+    return prop
+      ? hoverForCustomProperty(
+          prop.name,
+          index,
+          project ?? index,
+          authorHoverReferences(this.scopeForPath(path)),
+        )
+      : undefined;
   }
 
   private externalClassHover(
