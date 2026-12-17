@@ -120,6 +120,24 @@ test("private bare BEM modifier annotations do not produce undocumented warnings
   expect(modifier.model(index).filter(({ rule }) => rule === "undocumented-surface")).toEqual([]);
 });
 
+test("uses standalone BEM selectors in part modifier diagnostics and scaffolds", () => {
+  const index = createIndex(`/** @component card
+ * @modifier card__body--old {@deprecated}
+ */ .card {}
+.card__body {}
+.card__body--old {}
+.card__body--new {}`);
+  const diagnostics = modifier.model(index);
+  const deprecated = diagnostics.find(({ rule }) => rule === "deprecated-requires-canonical");
+  const undocumented = diagnostics.find(
+    ({ rule, message }) => rule === "undocumented-surface" && message.includes("card__body--new"),
+  );
+
+  expect(deprecated?.message).toContain('".card__body--old"');
+  expect(undocumented?.message).toContain('".card__body--new"');
+  expect(undocumented?.fix?.edits[0].text).toContain("@modifier .card__body--new — TODO.");
+});
+
 test("targeted modifier guidance resolves its owner and rejects ambiguous selectors", () => {
   const index = createIndex(
     `/** @component card

@@ -1,11 +1,7 @@
 import { splitModifierArg } from "@cssdoc/core";
 import { parsePartModifierArg } from "@cssdoc/core/lite";
 import { sanitizeMarkdownLinks } from "@cssdoc/core/prose";
-import {
-  classSelector,
-  explicitModifierTarget,
-  resolvePartModifierSubject,
-} from "@cssdoc/core/selectors";
+import { explicitModifierTarget, resolvePartModifierSubject } from "@cssdoc/core/selectors";
 import {
   memberKey,
   partModifierMemberKey,
@@ -22,7 +18,7 @@ import type { Completion, Diagnostic, Hover } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
 import { codeSpan } from "./hover-format.ts";
 import { modifierHoverDetails } from "./modifier-hover.ts";
-import { undocumentedPartModifierDiagnostics } from "./part-modifier.ts";
+import { partModifierSubject, undocumentedPartModifierDiagnostics } from "./part-modifier.ts";
 import {
   DEFAULT_HOVER_REFERENCES,
   editorViewEntry,
@@ -242,7 +238,7 @@ function partModifierDeprecationDiagnostics(info: RecordInfo, index: CssDocIndex
       const key = partModifierMemberKey(part, item);
       const span = key ? info.memberSpans.get(key) : undefined;
       if (!span) return [];
-      const selector = `${part.selector ?? classSelector(part.name)}${item.selector ?? index.matcher.selectorFor(item.name)}`;
+      const selector = partModifierSubject(part, item, index);
       return modifierDeprecationDiagnostics(info, item, selector, index, span);
     }),
   );
