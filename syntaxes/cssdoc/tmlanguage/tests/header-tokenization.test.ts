@@ -363,6 +363,26 @@ test("keeps following tags active after incomplete header metadata", async () =>
   }
 });
 
+test("recovers later tags after incomplete part surface headers", async () => {
+  const highlighter = await createTestHighlighter();
+  try {
+    for (const header of [
+      '@part [data-slot="body',
+      "@pseudo body::",
+      "@cssstate body:state(",
+      '@cssstate body[aria-expanded="',
+      '@modifier body[data-size="',
+    ]) {
+      const source = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
+      const tags = textInScope(partsFor(highlighter, source), "storage.type.class.cssdoc");
+
+      expect(tags).toContain("@component");
+    }
+  } finally {
+    highlighter.dispose();
+  }
+});
+
 test("tokenizes complete state values and their dividers", async () => {
   const highlighter = await createTestHighlighter();
   try {
