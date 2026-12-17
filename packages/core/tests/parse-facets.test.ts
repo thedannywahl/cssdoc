@@ -452,6 +452,47 @@ test("keeps unmatched modifier and part annotations out of CSS surfaces", () => 
   expect(entry.prose?.filter(({ tag }) => tag === "modifier")).toHaveLength(2);
 });
 
+test("attaches CSS-backed BEM part modifier prose to its owning part", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier .card__body--compact {@interaction} - Compact body.
+ * @modifier .card--dense - Dense card.
+ * @modifier .card__missing--small - Missing part.
+ */
+.card {}
+.card--dense {}
+.card__body {}
+.card__body--compact {}`);
+
+  expect(entry.modifiers).toMatchObject([{ name: "card--dense", description: "Dense card." }]);
+  expect(entry.modifiers).toHaveLength(1);
+  expect(entry.parts).toMatchObject([
+    {
+      name: "body",
+      modifiers: [{ name: "card__body--compact", description: "Compact body.", interaction: true }],
+    },
+  ]);
+});
+
+test("preserves the CSS selector when naming a part modifier", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier .card__body--compact {@as condensed} {@deprecated} - Use the default body.
+ */
+.card {}
+.card__body {}
+.card__body--compact {}`);
+
+  expect(entry.modifiers).toEqual([]);
+  expect(entry.parts[0].modifiers).toMatchObject([
+    {
+      name: "condensed",
+      selector: ".card__body--compact",
+      description: "Use the default body.",
+      deprecated: {},
+    },
+  ]);
+});
+
 test("does not apply attribute documentation to a different same-named class", () => {
   const [entry] = parseCssDocs(
     `/** @component menu - Menu.
