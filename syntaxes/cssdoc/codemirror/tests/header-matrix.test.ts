@@ -72,6 +72,18 @@ const HEADER_CASES: readonly HeaderCase[] = [
     divider: "—",
   },
   { tag: "cssstate", header: "@cssstate :disabled", argument: ":disabled" },
+  {
+    tag: "cssstate",
+    header: "@cssstate body:disabled - Disabled.",
+    argument: "body:disabled",
+    divider: "-",
+  },
+  {
+    tag: "cssstate",
+    header: '@cssstate body[aria-expanded="true"]',
+    argument: 'body[aria-expanded="true"]',
+  },
+  { tag: "cssstate", header: "@cssstate body:state(active)", argument: "body:state(active)" },
   { tag: "pseudo", header: "@pseudo ::before", argument: "::before" },
   {
     tag: "pseudo",

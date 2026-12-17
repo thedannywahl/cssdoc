@@ -51,6 +51,21 @@ const SELECTOR_HEADER_CASES = [
 const ATTRIBUTE_STATE_CASES = [
   { source: "/** @cssstate :disabled */", state: ":disabled", divider: "" },
   {
+    source: "/** @cssstate body:disabled - Disabled. */",
+    state: "body:disabled",
+    divider: "-",
+  },
+  {
+    source: '/** @cssstate body[aria-expanded="true"] */',
+    state: 'body[aria-expanded="true"]',
+    divider: "",
+  },
+  {
+    source: "/** @cssstate body:state(active) */",
+    state: "body:state(active)",
+    divider: "",
+  },
+  {
     source: "/** @cssstate :state(open) - Expanded. */",
     state: ":state(open)",
     divider: "-",
