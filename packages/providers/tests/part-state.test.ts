@@ -1,0 +1,44 @@
+import { createIndex } from "@cssdoc/index";
+import { expect, test } from "vite-plus/test";
+
+import { lintModel } from "../src/index.ts";
+
+test("validates part-state subjects and scaffolds undocumented CSS states at their rules", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled {@private} - Private.
+ * @cssstate body:checked - Missing.
+ * @cssstate missing:disabled - Missing owner.
+ */
+.card {}
+.card__body:disabled {}
+.card__body:checked {}
+.card__footer:disabled {}`);
+  const diagnostics = lintModel(index).filter((item) => item.tag === "cssstate");
+  const missing = diagnostics.filter((item) => item.rule === "surface-not-found");
+  const undocumented = diagnostics.filter((item) => item.rule === "undocumented-surface");
+
+  expect(missing.map((item) => item.message)).toEqual([
+    expect.stringContaining("missing:disabled"),
+  ]);
+  expect(undocumented.map((item) => item.span?.start.line)).toEqual([10]);
+  expect(undocumented[0].fix?.edits[0].text).toContain("@cssstate .card__footer:disabled — TODO.");
+  expect(diagnostics.map((item) => item.rule)).not.toContain("invalid-surface-subject");
+});
+
+test("reports ambiguous part-state owners without choosing a match", () => {
+  const index = createIndex(`/** @component card
+ * @cssstate content:disabled - Ambiguous.
+ */
+.card {}
+.card__body:disabled {}
+.card__footer:disabled {}`);
+  for (const part of index.entries[0].parts) part.name = "content";
+  const diagnostics = lintModel(index).filter((item) => item.tag === "cssstate");
+
+  expect(diagnostics).toContainEqual(expect.objectContaining({ rule: "ambiguous-surface" }));
+  expect(index.entries[0].parts.flatMap((part) => part.states ?? [])).toEqual([
+    { name: "disabled", kind: "pseudo-class" },
+    { name: "disabled", kind: "pseudo-class" },
+  ]);
+});

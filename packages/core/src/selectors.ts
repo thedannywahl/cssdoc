@@ -29,4 +29,11 @@ export {
   resolvePartPseudoSubject,
   type PartPseudoResolution,
 } from "./part-pseudo-identity.ts";
+export {
+  partStateKey,
+  partStateSelector,
+  partStateSurfaces,
+  resolvePartStateSubject,
+  type PartStateResolution,
+} from "./part-state-identity.ts";
 export { standaloneSelectorInterpolations } from "./interpolation-selector-context.ts";

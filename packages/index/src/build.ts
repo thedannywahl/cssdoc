@@ -11,6 +11,7 @@ import {
   isCssDocComment,
   parseDocComment,
   partPseudoOccurrences,
+  partStateOccurrences,
   recordNameOf,
   readCssPropertyDescriptors,
   rootCompound,
@@ -43,7 +44,7 @@ import {
 } from "postcss";
 
 import { authoredDocTags, scanAuthoredTagLines, sourcePositionAt } from "./authored.ts";
-import { memberKey, partPseudoMemberKey, stripDot } from "./member-key.ts";
+import { memberKey, partPseudoMemberKey, partStateMemberKey, stripDot } from "./member-key.ts";
 import type {
   RecordInfo,
   SourceSpan,
@@ -594,22 +595,27 @@ export function collectBuilds(
         base === "&" ? base : undefined,
         base === "&",
       );
-      scanPartPseudoSpans(segment.nodes, build, matcher);
+      scanPartSurfaceSpans(segment.nodes, build, matcher);
     }
   }
   return builds;
 }
 
-/** Records each part pseudo's first CSS rule using core's selector ownership. */
-function scanPartPseudoSpans(nodes: ChildNode[], build: Build, matcher: ModifierMatcher): void {
-  for (const { part, name, rule } of partPseudoOccurrences(
-    nodes,
-    build.entry.parts,
-    matcher,
-    build.interpolations,
-    build.entry.className === undefined,
-  )) {
-    const key = partPseudoMemberKey(part, { name });
+/** Records each part surface's first CSS rule using core's selector ownership. */
+function scanPartSurfaceSpans(nodes: ChildNode[], build: Build, matcher: ModifierMatcher): void {
+  const { parts, className } = build.entry;
+  const args = [nodes, parts, matcher, build.interpolations, className === undefined] as const;
+  const surfaces = [
+    ...partPseudoOccurrences(...args).map(({ part, name, rule }) => ({
+      key: partPseudoMemberKey(part, { name }),
+      rule,
+    })),
+    ...partStateOccurrences(...args).map(({ part, state, rule }) => ({
+      key: partStateMemberKey(part, state),
+      rule,
+    })),
+  ];
+  for (const { key, rule } of surfaces) {
     if (key) setMemberSpan(build, key, rule);
   }
 }

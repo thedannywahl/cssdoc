@@ -1,5 +1,5 @@
 import type { CssPart } from "@cssdoc/core";
-import { partPseudoKey } from "@cssdoc/core/selectors";
+import { partPseudoKey, partStateKey, type SelectorKey } from "@cssdoc/core/selectors";
 import { DOT_CHAR } from "@cssdoc/regex";
 
 import type { MemberKind } from "./model-types.ts";
@@ -20,8 +20,26 @@ export function partPseudoMemberKey(
   part: CssPart,
   pseudo: NonNullable<CssPart["pseudoElements"]>[number],
 ): string | undefined {
-  const identity = partPseudoKey(part, pseudo);
-  return identity.status === "valid" ? `part-pseudo-element:${identity.key}` : undefined;
+  return surfaceKey("part-pseudo-element", partPseudoKey(part, pseudo));
+}
+
+/**
+ * Builds an owner-aware span key from a part and state CSS identities.
+ *
+ * @param part - Owning part.
+ * @param state - Part-owned state.
+ * @returns The key, or undefined when either selector identity is invalid.
+ */
+export function partStateMemberKey(
+  part: CssPart,
+  state: NonNullable<CssPart["states"]>[number],
+): string | undefined {
+  return surfaceKey("part-state", partStateKey(part, state));
+}
+
+/** Formats an owner-aware member key only for a valid identity. */
+function surfaceKey(kind: string, identity: SelectorKey): string | undefined {
+  return identity.status === "valid" ? `${kind}:${identity.key}` : undefined;
 }
 
 /** Removes one leading class-selector dot. */

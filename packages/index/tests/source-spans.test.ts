@@ -1,7 +1,28 @@
 import { CssDocConfiguration } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
-import { createIndex, memberKey, partPseudoMemberKey } from "../src/index.ts";
+import { createIndex, memberKey, partPseudoMemberKey, partStateMemberKey } from "../src/index.ts";
+
+test("indexes matching states separately for each owning part", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ */
+.card {}
+.card:disabled {}
+.card__body:disabled {}
+.card__footer:disabled {}`);
+  const body = index.entries[0].parts.find((part) => part.name === "body")!;
+  const footer = index.entries[0].parts.find((part) => part.name === "card__footer")!;
+
+  const bodyKey = partStateMemberKey(body, body.states![0]);
+  const footerKey = partStateMemberKey(footer, footer.states![0]);
+
+  expect(bodyKey).toBeDefined();
+  expect(footerKey).toBeDefined();
+  expect(index.location("card", bodyKey)?.span.start.line).toBe(6);
+  expect(index.location("card", footerKey)?.span.start.line).toBe(7);
+  expect(index.location("card", memberKey("state", "disabled"))?.span.start.line).toBe(5);
+});
 
 test("indexes part pseudo locations by owner and CSS identity rather than alias", () => {
   const index = createIndex(`/** @component card

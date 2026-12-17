@@ -1,19 +1,19 @@
 import { isCssIdentifier, parsePartPseudoArg, type CssPart } from "@cssdoc/core/lite";
 import {
   identifierKey,
-  partPseudoSelector,
+  partPseudoSurfaces,
   resolvePartPseudoSubject,
 } from "@cssdoc/core/selectors";
-import {
-  partPseudoMemberKey,
-  resolveRecordReference,
-  type RecordInfo,
-  type ReferenceLookup,
-} from "@cssdoc/index";
+import type { RecordInfo, ReferenceLookup } from "@cssdoc/index";
 
 import { headerArgumentWithoutMetadata } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
-import { scaffoldDocLine, warn } from "./diagnostics.ts";
+import { warn } from "./diagnostics.ts";
+import {
+  hasPrivateSurfaceProse,
+  partSurfaceRecord,
+  undocumentedPartSurfaces,
+} from "./part-surface.ts";
 import type { AuthoredRecordTag } from "./surface.ts";
 
 /** A CSS-backed pseudo-element on a part. */
@@ -77,25 +77,12 @@ export function authoredPartPseudoDiagnostic(
   const subject = headerArgumentWithoutMetadata(tag);
   const parsed = parsePartPseudoArg(subject);
   if (!parsed) return undefined;
-  const record = resolveRecordReference(
-    { scope: { kind: "workspace" }, name: info.entry.name },
-    lookup,
-  );
+  const record = partSurfaceRecord(info, tag, lookup, "pseudo");
   const span = tag.span ?? info.docCommentSpan ?? info.span;
-  if (record.status === "ambiguous") {
-    return warn({
-      aspect: "record",
-      rule: "ambiguous-reference",
-      tag: "pseudo",
-      message: `Record "${info.entry.name}" is ambiguous in the CSS index.`,
-      record: info.entry.name,
-      span,
-    });
-  }
-
-  if (record.status !== "resolved") return undefined;
+  if (!record) return undefined;
+  if ("diagnostic" in record) return record.diagnostic;
   const resolution = resolvePartPseudoSubject(
-    record.candidate.record.entry.parts,
+    record.record.entry.parts,
     parsed.owner,
     parsed.pseudo,
   );
@@ -120,34 +107,15 @@ function hasPrivateDescription(info: RecordInfo, part: CssPart, pseudo: CssPseud
     const resolved = authoredPseudoName(info, item);
     return resolved?.part === part && resolved.pseudo === pseudo;
   });
-  if (!tag?.hasDivider || !tag.prose?.text.trim()) return false;
-  return tag.headerMetadata.some(
-    (metadata) =>
-      metadata.tag === "private" && metadata.closed && metadata.nameEnd === metadata.end - 1,
-  );
+  return hasPrivateSurfaceProse(tag);
 }
 
 /** Reports CSS-backed part pseudo-elements without descriptions and offers a scaffold. */
 export function undocumentedPartPseudoDiagnostics(info: RecordInfo): Diagnostic[] {
-  return info.entry.parts.flatMap((part) =>
-    (part.pseudoElements ?? []).flatMap((pseudo) => {
-      const key = partPseudoMemberKey(part, pseudo);
-      const span = key === undefined ? undefined : info.memberSpans.get(key);
-      if (!span || pseudo.description?.trim() || hasPrivateDescription(info, part, pseudo)) {
-        return [];
-      }
-      const subject = partPseudoSelector(part, pseudo);
-      return [
-        warn({
-          aspect: "record",
-          rule: "undocumented-surface",
-          tag: "pseudo",
-          message: `Pseudo-element "${subject}" of "${info.entry.name}" has no @pseudo description.`,
-          record: info.entry.name,
-          span,
-          fix: scaffoldDocLine(info.docCommentSpan, `@pseudo ${subject} — TODO.`),
-        }),
-      ];
-    }),
+  return undocumentedPartSurfaces(
+    info,
+    "pseudo",
+    partPseudoSurfaces(info.entry.parts),
+    ({ part, pseudo }) => hasPrivateDescription(info, part, pseudo),
   );
 }

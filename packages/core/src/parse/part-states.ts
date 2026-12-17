@@ -6,7 +6,7 @@ import type { InlineCommentMode } from "../configuration.ts";
 import type { ParsedDoc } from "../grammar.ts";
 import type { CssPart, CssState, ParseOptions } from "../model.ts";
 import type { ModifierMatcher } from "../modifier.ts";
-import { partOwnersForSubject } from "../part-pseudo-identity.ts";
+import { resolvePartStateSubject } from "../part-state-identity.ts";
 import { selectorKey } from "../selector-normalization.ts";
 import { stateSelector } from "../state.ts";
 import { requiredCapture, unquote, type Collected } from "./collectors.ts";
@@ -106,11 +106,9 @@ function applyStateAnnotations(
   inlineMode: InlineCommentMode,
 ): void {
   for (const authored of authoredStates) {
-    const owners = partOwnersForSubject(parts, authored.owner);
-    if (owners.length !== 1) continue;
-    const candidates = matchingStates(owners[0], authored.state);
-    if (candidates.length !== 1) continue;
-    const state = candidates[0];
+    const resolution = resolvePartStateSubject(parts, authored.owner, authored.state);
+    if (resolution.status !== "resolved") continue;
+    const { state } = resolution;
     const description = combineDescription(inlineMode, authored.description, state.description);
     if (description) state.description = description;
   }
@@ -126,7 +124,7 @@ function applyStateAnnotations(
  * @param generatedRoot - Whether the record has a generated nesting root.
  * @returns One item per matching state and selector branch.
  */
-function partStateOccurrences(
+export function partStateOccurrences(
   nodes: readonly ChildNode[],
   parts: readonly CssPart[],
   matcher: ModifierMatcher,
@@ -134,6 +132,7 @@ function partStateOccurrences(
   generatedRoot = false,
 ): Array<{ part: CssPart; state: CssState; rule: Rule }> {
   const occurrences: Array<{ part: CssPart; state: CssState; rule: Rule }> = [];
+  if (parts.length === 0) return occurrences;
   for (const { branch, rule } of partSurfaceBranches(nodes, interpolations, generatedRoot)) {
     occurrences.push(...statesInBranch(branch, parts, matcher).map((item) => ({ ...item, rule })));
   }

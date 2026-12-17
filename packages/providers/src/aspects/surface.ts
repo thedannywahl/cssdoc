@@ -1,5 +1,5 @@
 import { stateSelector } from "@cssdoc/core";
-import { parsePartPseudoArg } from "@cssdoc/core/lite";
+import { parsePartPseudoArg, parsePartStateArg } from "@cssdoc/core/lite";
 import { identifierKey } from "@cssdoc/core/selectors";
 import {
   memberKey,
@@ -26,6 +26,7 @@ import { headerArgumentWithoutMetadata } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
 import { authoredPartPseudoDiagnostic, undocumentedPartPseudoDiagnostics } from "./part-pseudo.ts";
+import { authoredPartStateDiagnostic, undocumentedPartStateDiagnostics } from "./part-state.ts";
 
 // ── shadow parts (`::part()`) ─────────────────────────────────────────────────────────────────────
 
@@ -363,6 +364,9 @@ function authoredStateDiagnostic(
   if (tag.canonicalName !== "cssstate" || !tag.known || !tag.enabled || !tag.hasDivider) {
     return undefined;
   }
+  if (parsePartStateArg(headerArgumentWithoutMetadata(tag))) {
+    return authoredPartStateDiagnostic(info, tag, lookup);
+  }
   const authoredSubject = tag.argument.trim();
   if (!authoredSubject || !info.selectorText.trim()) return undefined;
   const span = tag.span ?? info.docCommentSpan ?? info.span;
@@ -655,6 +659,7 @@ export function createRecordSurfaceDiagnostics(
     ...undocumentedPartPseudoDiagnostics(info),
     ...authoredSurfaceDiagnostics(info, stateLookup, authoredStateDiagnostic),
     ...undocumentedStateDiagnostics(info),
+    ...undocumentedPartStateDiagnostics(info),
     ...authoredAtRuleSurfaceDiagnostics(info, atRuleLookup),
     ...undocumentedAtRuleSurfaceDiagnostics(info),
     ...undocumentedCssPropertyDiagnostics(info),

@@ -44,7 +44,23 @@ export function partSurfaceKey(
  * @returns The qualified CSS selector, independent of documentation aliases.
  */
 export function partPseudoSelector(part: CssPart, pseudo: CssPseudoElement): string {
-  return `${part.selector ?? `.${ident.encode(part.name)}`}${pseudo.selector ?? `::${ident.encode(pseudo.name)}`}`;
+  return partSurfaceSelector(part, pseudo.selector ?? `::${ident.encode(pseudo.name)}`);
+}
+
+/** Concatenates a part selector with the CSS spelling of an owned surface. */
+export function partSurfaceSelector(part: CssPart, selector: string): string {
+  return `${part.selector ?? `.${ident.encode(part.name)}`}${selector}`;
+}
+
+/** Enumerates owned surfaces without mixing identities across parts. */
+export function partSurfaces<T>(
+  parts: readonly CssPart[],
+  members: (part: CssPart) => readonly T[],
+  selector: (part: CssPart, item: T) => string,
+): Array<{ part: CssPart; item: T; selector: string }> {
+  return parts.flatMap((part) =>
+    members(part).map((item) => ({ part, item, selector: selector(part, item) })),
+  );
 }
 
 /**
@@ -58,17 +74,13 @@ export function partPseudoSurfaces(parts: readonly CssPart[]): Array<{
   pseudo: CssPseudoElement;
   selector: string;
 }> {
-  return parts.flatMap((part) =>
-    (part.pseudoElements ?? []).map((pseudo) => ({
-      part,
-      pseudo,
-      selector: partPseudoSelector(part, pseudo),
-    })),
+  return partSurfaces(parts, (part) => part.pseudoElements ?? [], partPseudoSelector).map(
+    ({ part, item, selector }) => ({ part, pseudo: item, selector }),
   );
 }
 
 /** Resolves a part documentation name or selector without choosing among collisions. */
-export function partOwnersForSubject(parts: readonly CssPart[], subject: string): CssPart[] {
+function partOwnersForSubject(parts: readonly CssPart[], subject: string): CssPart[] {
   const selector = [".", "#", "[", ":"].some((prefix) => subject.startsWith(prefix));
   const key = selector ? selectorKey(subject, "part") : undefined;
   return parts.filter((part) => {
@@ -96,19 +108,43 @@ export function resolvePartPseudoSubject(
   owner: string,
   pseudo: string,
 ): PartPseudoResolution {
+  const found = resolvePartSurfaceSubject(
+    parts,
+    owner,
+    `::${ident.encode(pseudo)}`,
+    "pseudo-element",
+    (part) => part.pseudoElements ?? [],
+    (item) => item.selector ?? `::${ident.encode(item.name)}`,
+  );
+  return found.status === "resolved"
+    ? { status: "resolved", part: found.part, pseudo: found.item }
+    : found;
+}
+
+/** Resolves one surface without choosing among colliding owners or CSS identities. */
+export function resolvePartSurfaceSubject<T>(
+  parts: readonly CssPart[],
+  owner: string,
+  selector: string,
+  kind: "pseudo-element" | "state",
+  members: (part: CssPart) => readonly T[],
+  selectorOf: (item: T) => string,
+):
+  | { status: "resolved"; part: CssPart; item: T }
+  | { status: "missing" | "ambiguous" | "invalid-subject" } {
   const owners = partOwnersForSubject(parts, owner);
   if (owners.length === 0) return { status: "missing" };
   if (owners.length !== 1) return { status: "ambiguous" };
   const part = owners[0];
-  const target = partPseudoKey(part, { name: pseudo });
+  const target = selectorKey(selector, kind);
   if (target.status !== "valid") return { status: "invalid-subject" };
-  const candidates = (part.pseudoElements ?? []).filter((item) => {
-    const key = partPseudoKey(part, item);
+  const candidates = members(part).filter((item) => {
+    const key = selectorKey(selectorOf(item), kind);
     return key.status === "valid" && key.key === target.key;
   });
   if (candidates.length === 0) return { status: "missing" };
   if (candidates.length !== 1) return { status: "ambiguous" };
-  return { status: "resolved", part, pseudo: candidates[0] };
+  return { status: "resolved", part, item: candidates[0] };
 }
 
 /** Resolves an authored part pseudo subject without guessing between owners. */
