@@ -471,8 +471,12 @@ function reviewFrozenExample(source: string, scenario: string): string {
       "@part .tab — A single tab control. `:state(selected)` shows its panel; `:state(disabled)` prevents interaction.",
     ],
     [
-      "/* No @cssstate tag: cssdoc picks up `:state(disabled)` as a state straight from the selector. */",
-      "/* Disabled tabs cannot receive interaction. */",
+      "@part .panel — The content panel for the selected tab.",
+      "@part .panel — The content panel for the selected tab.\n * @cssstate .tab:state(selected) — The active tab (its panel is shown).\n * @cssstate .tab:state(disabled) — Disabled tabs cannot receive interaction.",
+    ],
+    [
+      "  /* No @cssstate tag: cssdoc picks up `:state(disabled)` as a state straight from the selector. */\n",
+      "",
     ],
     [
       "/* No @cssproperty tag: cssdoc still registers this from the @property at-rule, syntax and all. */",

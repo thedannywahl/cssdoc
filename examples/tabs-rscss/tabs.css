@@ -5,6 +5,8 @@
  * @part .list — The tablist row.
  * @part .tab — A single tab control. `:state(selected)` shows its panel; `:state(disabled)` prevents interaction.
  * @part .panel — The content panel for the selected tab.
+ * @cssstate .tab:state(selected) — The active tab (its panel is shown).
+ * @cssstate .tab:state(disabled) — Disabled tabs cannot receive interaction.
  * @slot label — A tab's visible label.
  * @property --tabs-gap — Space between the tabs.
  * @property --tabs-active-color - Foreground colour for the selected tab.
@@ -62,7 +64,6 @@
     font-weight: 700;
     color: var(--tabs-active-color);
   }
-  /* Disabled tabs cannot receive interaction. */
   :scope .tab:state(disabled) {
     opacity: 0.4;
   }

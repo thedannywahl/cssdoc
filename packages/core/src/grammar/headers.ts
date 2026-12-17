@@ -281,9 +281,11 @@ export function parsePartStateArg(
       },
     });
     if (ast.type !== "Selector" || ast.children.size < 2) return undefined;
-    const state = ast.children.last;
+    const nodes = ast.children.toArray();
+    const state = nodes.at(-1);
     if (
       !state ||
+      nodes.at(-2)?.type === "Combinator" ||
       !["PseudoClassSelector", "ClassSelector", "AttributeSelector"].includes(state.type)
     ) {
       return undefined;
