@@ -26,6 +26,7 @@ export {
   partPseudoKey,
   partPseudoSelector,
   partPseudoSurfaces,
+  partSurfaceKey,
   resolvePartPseudoSubject,
   type PartPseudoResolution,
 } from "./part-pseudo-identity.ts";

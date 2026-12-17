@@ -94,6 +94,59 @@ test("resolves part-qualified pseudo references without conflating root and othe
   });
 });
 
+test("resolves part-qualified states without conflating root and other parts", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ */ .card:disabled {}
+.card__body:disabled {}
+.card__footer:disabled {}`);
+  const record = index.records[0];
+  const occurrences: SelectorMemberOccurrence[] = [
+    { kind: "state", selector: ":disabled" },
+    { kind: "state", selector: ".card__body:disabled" },
+    { kind: "state", selector: ".card__footer:disabled" },
+  ];
+  const lookup = {
+    workspace: {
+      complete: true,
+      sources: [
+        {
+          index,
+          selectorMembersComplete: true,
+          selectorMemberOccurrences: new Map([[record, occurrences]]),
+        },
+      ],
+    },
+  };
+  const resolve = (text: string) => {
+    const parsed = parseReference(text);
+    if (!parsed.ok) throw new Error("Invalid test reference");
+    return resolveSelectorMemberReference(parsed.reference, lookup);
+  };
+
+  expect(resolve("card#state(body:disabled)")).toMatchObject({
+    status: "resolved",
+    candidate: { occurrence: { selector: ".card__body:disabled" } },
+  });
+  expect(resolve("card#state(.card__footer:disabled)")).toMatchObject({
+    status: "resolved",
+    candidate: { occurrence: { selector: ".card__footer:disabled" } },
+  });
+  expect(resolve("card#state(:disabled)")).toMatchObject({
+    status: "resolved",
+    candidate: { occurrence: { selector: ":disabled" } },
+  });
+  expect(resolve("card#state(body:checked)")).toEqual({ status: "missing" });
+
+  const footer = record.entry.parts.find((part) => part.name === "card__footer")!;
+  footer.name = "body";
+
+  expect(resolve("card#state(body:disabled)")).toMatchObject({
+    status: "ambiguous",
+    stage: "member",
+  });
+});
+
 test("renders structured references using safe consumer-side destinations", () => {
   const index = createIndex("/** @component card */ .card {}");
   const scope = { sources: [{ index }], complete: true, baseHref: "https://docs.example/ui" };

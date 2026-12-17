@@ -14,10 +14,10 @@ import {
 import { resolveMemberCandidates } from "./member-resolution.ts";
 import type { RecordInfo, SourceSpan } from "./model-types.ts";
 import {
-  qualifiedPseudoKey,
-  qualifiedPseudoSubject,
-  resolveQualifiedPseudo,
-} from "./part-pseudo-reference.ts";
+  qualifiedSurfaceKey,
+  qualifiedSurfaceSubject,
+  resolveQualifiedSurface,
+} from "./part-surface-reference.ts";
 import type {
   SelectorMemberOccurrence,
   ReferenceSource,
@@ -372,8 +372,9 @@ export function normalizeSelectorMemberSubject(
   kind: SelectorMemberOccurrence["kind"],
 ): SelectorMemberSubjectKey {
   return (
-    (kind === "pseudo-element" ? qualifiedPseudoKey(subject) : undefined) ??
-    selectorKey(subject, kind)
+    (kind === "pseudo-element" || kind === "state"
+      ? qualifiedSurfaceKey(subject, kind)
+      : undefined) ?? selectorKey(subject, kind)
   );
 }
 
@@ -456,8 +457,11 @@ export function resolveSelectorMemberReference(
     normalizeSelectorMemberSubject(member.subject, member.kind),
   );
   if (prepared.status !== "resolved") return prepared;
-  if (member.kind === "pseudo-element" && qualifiedPseudoSubject(member.subject)) {
-    return resolveQualifiedPseudo(prepared.candidate, member.subject);
+  if (
+    (member.kind === "pseudo-element" || member.kind === "state") &&
+    qualifiedSurfaceSubject(member.subject, member.kind)
+  ) {
+    return resolveQualifiedSurface(prepared.candidate, member.subject, member.kind);
   }
   return resolveSelectorOccurrences(prepared.candidate, member.kind, prepared.key.key);
 }

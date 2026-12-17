@@ -727,6 +727,25 @@ test("@affects resolves part-owned pseudo targets by owner and CSS selector", ()
   expect(diagnostics[0].span?.start.line).toBe(3);
 });
 
+test("@affects resolves part-owned state targets by owner and CSS selector", () => {
+  const index = createIndex(`/** @component table
+ * @affects modifier(.table--wide) -> cell#state(body:disabled) - Effect.
+ * @affects modifier(.table--wide) -> cell#state(.cell__body:checked) - Missing.
+ */
+.table {}
+.table--wide {}
+/** @component cell
+ * @part .cell__body {@as body} - Body.
+ */
+.cell:disabled {}
+.cell__body:disabled {}`);
+  const diagnostics = lintModel(index).filter((diagnostic) => diagnostic.tag === "affects");
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0]).toMatchObject({ rule: "reference-not-found" });
+  expect(diagnostics[0].span?.start.line).toBe(3);
+});
+
 test("@affects validates each authored target and retains its source line", () => {
   const css = `/** @component table
  * @affects modifier(.table--stacked) -> cell#pseudo-element(::before), cell#pseudo-element(::after), missing, provider(remote)::component:missing - Effects.

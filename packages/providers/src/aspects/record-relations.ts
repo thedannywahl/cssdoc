@@ -10,10 +10,12 @@ import {
   matchSelectorSubject,
   modifiersMatchingSelector,
   partPseudoSurfaces,
+  partStateSurfaces,
 } from "@cssdoc/core/selectors";
 import {
   memberKey,
   partPseudoMemberKey,
+  partStateMemberKey,
   normalizeSelectorMemberSubject,
   resolveContainerMemberReference,
   resolveMediaMemberReference,
@@ -423,6 +425,26 @@ function wrapperEffectOccurrences(info: RecordInfo): SelectorMemberOccurrence[] 
   );
 }
 
+/** Collects source-backed occurrences of part-owned states and pseudo-elements. */
+function partSurfaceEffectOccurrences(info: RecordInfo): SelectorMemberOccurrence[] {
+  const surfaces = [
+    ...partPseudoSurfaces(info.entry.parts).map(({ part, pseudo, selector }) => ({
+      kind: "pseudo-element" as const,
+      selector,
+      key: partPseudoMemberKey(part, pseudo),
+    })),
+    ...partStateSurfaces(info.entry.parts).map(({ part, state, selector }) => ({
+      kind: "state" as const,
+      selector,
+      key: partStateMemberKey(part, state),
+    })),
+  ];
+  return surfaces.flatMap(({ kind, selector, key }) => {
+    const span = key === undefined ? undefined : info.memberSpans.get(key);
+    return span ? [{ kind, selector, span }] : [];
+  });
+}
+
 /** Builds source-backed selector occurrences for effect target resolution. */
 function effectSource(source: ReferenceSource): ReferenceSource {
   const { index } = source;
@@ -449,11 +471,7 @@ function effectSource(source: ReferenceSource): ReferenceSource {
           kind: "pseudo-element" as const,
           selector: `::${item.name}`,
         })),
-      ...partPseudoSurfaces(info.entry.parts).flatMap(({ part, pseudo, selector }) => {
-        const key = partPseudoMemberKey(part, pseudo);
-        const span = key === undefined ? undefined : info.memberSpans.get(key);
-        return span ? [{ kind: "pseudo-element" as const, selector, span }] : [];
-      }),
+      ...partSurfaceEffectOccurrences(info),
     ]);
     named.set(info, [
       ...info.entry.shadowParts.map((member) => ({ kind: "csspart" as const, member })),
