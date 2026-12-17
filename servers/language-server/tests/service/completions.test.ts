@@ -214,3 +214,42 @@ test("release-stage completion suggests configured values and replaces a partial
     newText: "preview",
   });
 });
+
+test("qualified pseudo completions use CSS-backed part surfaces and replace the subject", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::
+ */
+.card {}
+.card__body::before {}
+.card__body::after {}`;
+  const result = service.completions(text, { line: 2, character: 17 }, "card.css", "css");
+
+  expect(result.map((item) => item.label)).toEqual(["body::after", "body::before"]);
+  expect(result.find((item) => item.label === "body::before")?.textEdit).toEqual({
+    range: { start: { line: 2, character: 11 }, end: { line: 2, character: 17 } },
+    newText: "body::before",
+  });
+  expect(service.completions(text, { line: 4, character: 4 }, "card.css", "css")).toEqual([]);
+});
+
+test("pseudo completions avoid ambiguous aliases and work in embedded CSS", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const text = `<style>/** @component card
+ * @part .card__head {@as content}
+ * @part .card__body {@as content}
+ * @pseudo 
+ */
+.card {}
+.card__head::before {}
+.card__body::after {}</style>`;
+  const result = service.completions(text, { line: 3, character: 11 }, "card.html", "html");
+
+  expect(result.map((item) => item.label)).toEqual([
+    "card__body::after",
+    ".card__body::after",
+    "card__head::before",
+    ".card__head::before",
+  ]);
+});

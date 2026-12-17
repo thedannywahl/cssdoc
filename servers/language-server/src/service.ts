@@ -46,7 +46,12 @@ import {
 import type { NamedRegExp } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { directiveTagCompletions, docTagCompletions } from "./service/completions.ts";
+import {
+  directiveTagCompletions,
+  docTagCompletions,
+  partPseudoCompletions,
+  toCompletion,
+} from "./service/completions.ts";
 import {
   authoringDefinition,
   classDefinition,
@@ -278,6 +283,15 @@ export class CssDocLanguageService {
       () => this.scopeForPath(path).configuration ?? new CssDocConfiguration(),
     );
     if (tags !== undefined) return tags;
+    const pseudos = partPseudoCompletions(
+      text,
+      offset,
+      path,
+      languageId,
+      this.scopeForPath(path),
+      this.embeddedOptions,
+    );
+    if (pseudos !== undefined) return pseudos;
 
     const isCustomProperty = COMPLETION_VAR.exec(before) !== null;
     // Class completion — in a `class`/`className` attribute, or a usage helper (`clsx(…)`, Vue
@@ -780,21 +794,4 @@ export class CssDocLanguageService {
       dialect !== "css",
     );
   }
-}
-
-/** Copies provider completion data into the LSP completion shape. */
-function toCompletion(c: {
-  label: string;
-  detail?: string;
-  documentation?: string;
-  deprecated?: boolean;
-  sortText?: string;
-}): LspCompletion {
-  return {
-    label: c.label,
-    detail: c.detail,
-    documentation: c.documentation,
-    deprecated: c.deprecated,
-    sortText: c.sortText,
-  };
 }

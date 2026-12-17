@@ -1,6 +1,10 @@
 import { parsePartPseudoArg, type CssDocConfiguration } from "@cssdoc/core/lite";
 import { sanitizeMarkdownLinks } from "@cssdoc/core/prose";
-import { resolvePartPseudoSubject } from "@cssdoc/core/selectors";
+import {
+  partPseudoSelector,
+  partPseudoSurfaces,
+  resolvePartPseudoSubject,
+} from "@cssdoc/core/selectors";
 import {
   formatPartPseudoLabel,
   partPseudoMemberKey,
@@ -35,6 +39,68 @@ export function partPseudoSubjectAt(
   if (!span) return undefined;
   const subject = comment.slice(span.start, span.end);
   return parsePartPseudoArg(subject) ? subject : undefined;
+}
+
+/**
+ * Finds the editable subject of a pseudo header, including an incomplete argument.
+ *
+ * @param comment - Complete documentation comment.
+ * @param offset - UTF-16 offset inside the comment.
+ * @param configuration - Active tag configuration.
+ * @returns The subject range and typed prefix, or undefined outside a pseudo header.
+ */
+export function partPseudoCompletionAt(
+  comment: string,
+  offset: number,
+  configuration?: CssDocConfiguration,
+): { start: number; end: number; prefix: string } | undefined {
+  const spans = highlightDocComment(comment, configuration);
+  const tag = spans.findLast(
+    (item) => item.tag === "pseudo" && item.role === "blockTag" && item.end < offset,
+  );
+  if (!tag || comment.slice(tag.end, offset).includes("\n")) return undefined;
+  const argument = spans.find(
+    (item) =>
+      item.tag === "pseudo" &&
+      item.role === "argument" &&
+      item.start >= tag.end &&
+      item.start <= offset,
+  );
+  if (argument) {
+    if (offset > argument.end || comment.slice(tag.end, argument.start).trim()) return undefined;
+    return {
+      start: argument.start,
+      end: argument.end,
+      prefix: comment.slice(argument.start, offset),
+    };
+  }
+  if (comment.slice(tag.end, offset).trim()) return undefined;
+  return { start: offset, end: offset, prefix: "" };
+}
+
+/**
+ * Suggests uniquely resolved CSS-backed pseudo subjects in a record.
+ *
+ * @param info - Record containing the authored subject.
+ * @param prefix - Typed part of the subject.
+ * @returns Matching qualified subjects.
+ */
+export function completePartPseudoSubjects(info: RecordInfo, prefix: string): string[] {
+  const results = new Set<string>();
+  for (const { part, pseudo } of partPseudoSurfaces(info.entry.parts)) {
+    const subjects = [
+      `${part.name}${pseudo.selector ?? `::${pseudo.name}`}`,
+      partPseudoSelector(part, pseudo),
+    ];
+    for (const subject of subjects) {
+      if (!subject.startsWith(prefix)) continue;
+      const parsed = parsePartPseudoArg(subject);
+      if (!parsed) continue;
+      const resolved = resolvePartPseudoSubject(info.entry.parts, parsed.owner, parsed.pseudo);
+      if (resolved.status === "resolved") results.add(subject);
+    }
+  }
+  return [...results];
 }
 
 /**
