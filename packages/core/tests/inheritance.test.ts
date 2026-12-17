@@ -121,6 +121,36 @@ test("inherits part modifier prose only through a uniquely matching part", () =>
   ).toBeUndefined();
 });
 
+test("inherits part modifier prose by owner and CSS identity without conflating privacy", () => {
+  const [base, child] = parseCssDocs(`/** @component base
+ * @modifier one.-compact - Shared.
+ * @modifier two.-compact {@private} - Shared.
+ */ .base {}
+/** @component child */ .child {}`);
+  base.parts = [
+    {
+      name: "one",
+      modifiers: [
+        { name: "small", prop: "compact", selector: ".-compact", description: "Shared." },
+      ],
+    },
+    { name: "two", modifiers: [{ name: "-compact", prop: "compact", description: "Shared." }] },
+  ];
+  child.parts = [
+    { name: "one", modifiers: [{ name: "-compact", prop: "compact" }] },
+    { name: "two", modifiers: [{ name: "compact", prop: "compact", selector: ".-compact" }] },
+  ];
+
+  const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration());
+  const projected = projectPublicEntry(inherited);
+
+  expect(inherited.parts[0].modifiers?.[0].description).toBe("Shared.");
+  expect(inherited.parts[0].modifiers?.[0].inheritedDescription?.private).toBeUndefined();
+  expect(inherited.parts[1].modifiers?.[0].inheritedDescription?.private).toBe(true);
+  expect(projected.parts[0].modifiers?.[0].description).toBe("Shared.");
+  expect(projected.parts[1].modifiers?.[0].description).toBeUndefined();
+});
+
 test("inherits part pseudo prose by owner and CSS identity and keeps it private", () => {
   const [base, child] = parseCssDocs(`/** @component base
  * @part .body {@as content}

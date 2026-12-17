@@ -1,4 +1,5 @@
 import type { CssDocEntry, CssInheritedDescription, CssPart } from "./model.ts";
+import { partModifierBodyKey, partModifierKey } from "./part-modifier-identity.ts";
 import { headerSubject, partPseudoBodyKey, partPseudoKey } from "./part-pseudo-identity.ts";
 import { partStateBodyKey, partStateKey } from "./part-state-identity.ts";
 import {
@@ -263,8 +264,10 @@ function inheritPartMembers(parts: CssPart[], base: CssDocEntry, inherit: Inheri
             modifiers: inherit(
               part.modifiers,
               inheritedPart.modifiers,
-              (item) => selectorKey(item.selector ?? `.${item.name}`, "modifier"),
+              (item) => partModifierKey(part, item),
               "modifier",
+              undefined,
+              (body) => partModifierBodyKey(base, body),
             ),
           }
         : {}),
