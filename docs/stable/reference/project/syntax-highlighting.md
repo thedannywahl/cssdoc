@@ -51,11 +51,37 @@ The language server's semantic decorator tokens cover the full tag name, includi
 `@` (`@component`, `@link`), but not inline-tag braces. This differs from 1.0, where semantic tag
 tokens omitted `@`; integrations that inspect or transform semantic-token ranges should account for
 the wider range. CodeMirror's exported category names and `cm-cssdoc-*` classes are unchanged,
-though header-metadata payloads now use the generic argument category instead of `link`.
+though header-metadata payloads now use the `keyword` category instead of `link`.
 Provider-backed highlighters give syntactically valid header subjects an argument span whether or
 not the tag uses a prose divider. When present, `-` or `—` is a separate one-character divider
 span. Header-metadata payloads remain distinct from `{@link}` content; CodeMirror reserves its
 `link` token category for link content.
+
+### Upgrading from 1.0
+
+| Integration                 | 1.0                                                 | 1.1                                                 | Action                                                                                                                |
+| --------------------------- | --------------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| LSP semantic tag range      | `component` in `@component`                         | `@component`                                        | Include the leading `@` when inspecting tag text. The token type remains `decorator`; the legend is unchanged.        |
+| CodeMirror metadata payload | `cm-cssdoc-link`                                    | `cm-cssdoc-keyword`                                 | Update themes that styled metadata as a link. The keyword class also applies to other arguments.                      |
+| TextMate metadata payload   | Not consistently separate from other inline content | `variable.parameter.cssdoc`                         | Add that scope to a theme if metadata needs distinct styling. `{@link}` content keeps `markup.underline.link.cssdoc`. |
+| Provider argument spans     | Some undivided subjects had no argument span        | Valid undivided subjects receive an `argument` span | Handle the additional spans; existing role names are unchanged.                                                       |
+
+For example, a CodeMirror theme that used to color a metadata value through the link class:
+
+```css
+.cm-cssdoc-link {
+  color: teal;
+}
+```
+
+can also style its 1.1 category. This affects other keyword arguments as well:
+
+```css
+.cm-cssdoc-link,
+.cm-cssdoc-keyword {
+  color: teal;
+}
+```
 
 The TextMate grammar recognizes built-in tags at the start of a doc comment or a doc-comment line.
 It leaves mentions such as `@component` in prose unscoped. TextMate is static: it can't read a
