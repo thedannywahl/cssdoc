@@ -78,9 +78,11 @@ await build({
   },
   alias: {
     "css-tree": cssTreeBundle,
+    "css-tree/generator": require.resolve("css-tree/generator"),
     "css-tree/selector-parser": require.resolve("css-tree/selector-parser"),
     "css-tree/tokenizer": cssTreeBundle,
     "css-tree/utils": cssTreeBundle,
+    "css-tree/walker": require.resolve("css-tree/walker"),
   },
   outfile: "dist/server.mjs",
 });

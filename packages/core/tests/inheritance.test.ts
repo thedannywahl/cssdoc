@@ -121,6 +121,113 @@ test("inherits part modifier prose only through a uniquely matching part", () =>
   ).toBeUndefined();
 });
 
+test("inherits part pseudo prose by owner and CSS identity and keeps it private", () => {
+  const [base, child] = parseCssDocs(`/** @component base
+ * @part .body {@as content}
+ * @pseudo content::before {@private} - Secret decoration.
+ */ .base {}
+/** @component child */ .child {}`);
+  base.parts = [
+    {
+      name: "content",
+      selector: ".body",
+      pseudoElements: [{ name: "banner", selector: "::before", description: "Secret decoration." }],
+    },
+    { name: "other", pseudoElements: [{ name: "before", description: "Other." }] },
+  ];
+  child.parts = [
+    { name: "body", pseudoElements: [{ name: "swatch", selector: "::before" }] },
+    { name: "other", pseudoElements: [{ name: "after" }] },
+  ];
+
+  const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration());
+
+  expect(projectPublicEntry(base).parts[0].pseudoElements?.[0].description).toBeUndefined();
+  expect(inherited.parts[0].pseudoElements?.[0]).toMatchObject({
+    name: "swatch",
+    selector: "::before",
+    description: "Secret decoration.",
+    inheritedDescription: { private: true },
+  });
+  expect(inherited.parts[1].pseudoElements?.[0].description).toBeUndefined();
+  expect(projectPublicEntry(inherited).parts[0].pseudoElements?.[0]).toEqual({
+    name: "swatch",
+    selector: "::before",
+  });
+});
+
+test("keeps same-named part pseudos and their private prose separate", () => {
+  const [base, child] = parseCssDocs(`/** @component base
+ * @pseudo one::before - Shared.
+ * @pseudo two::before {@private} - Shared.
+ */ .base {}
+/** @component child */ .child {}`);
+  base.parts = [
+    { name: "one", pseudoElements: [{ name: "before", description: "Shared." }] },
+    { name: "two", pseudoElements: [{ name: "before", description: "Shared." }] },
+  ];
+  child.parts = [
+    { name: "one", pseudoElements: [{ name: "before" }] },
+    { name: "two", pseudoElements: [{ name: "before" }] },
+  ];
+
+  const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration());
+  const direct = projectPublicEntry(base);
+  const projected = projectPublicEntry(inherited);
+
+  expect(direct.parts[0].pseudoElements?.[0].description).toBe("Shared.");
+  expect(direct.parts[1].pseudoElements?.[0].description).toBeUndefined();
+  expect(projected.parts[0].pseudoElements?.[0].description).toBe("Shared.");
+  expect(projected.parts[1].pseudoElements?.[0].description).toBeUndefined();
+});
+
+test("does not inherit pseudo prose across ambiguous owners or pseudo identities", () => {
+  const [base, child] = parseCssDocs(`/** @component base */ .base {}
+/** @component child */ .child {}`);
+  base.parts = [
+    {
+      name: "body",
+      pseudoElements: [
+        { name: "first", selector: "::before", description: "First." },
+        { name: "second", selector: "::before", description: "Second." },
+      ],
+    },
+  ];
+  child.parts = [{ name: "body", pseudoElements: [{ name: "before" }, { name: "after" }] }];
+
+  const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration());
+
+  expect(inherited.parts[0].pseudoElements?.map(({ description }) => description)).toEqual([
+    undefined,
+    undefined,
+  ]);
+});
+
+test("redacts private part pseudo prose when the authored owner is ambiguous", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @pseudo body::before {@private} - Secret.
+ */ .card {}`);
+  entry.parts = [
+    {
+      name: "body",
+      selector: ".first",
+      pseudoElements: [{ name: "before", description: "Secret." }],
+    },
+    {
+      name: "body",
+      selector: ".second",
+      pseudoElements: [{ name: "before", description: "Secret." }],
+    },
+  ];
+
+  const projected = projectPublicEntry(entry);
+
+  expect(projected.parts.map((part) => part.pseudoElements?.[0].description)).toEqual([
+    undefined,
+    undefined,
+  ]);
+});
+
 test("inherits authored prose without creating child CSS surfaces", () => {
   const entries = parseCssDocs(`/** @component base
  * @part .label - Label description.

@@ -1,4 +1,5 @@
-import type { CssDocEntry, CssSelectorContext } from "./model.ts";
+import type { CssDocEntry, CssPart, CssPseudoElement, CssSelectorContext } from "./model.ts";
+import { partPseudoBodyKey, partPseudoKey } from "./part-pseudo-identity.ts";
 
 /** Removes private occurrences and declarations that no public occurrence uses. */
 function publicCustomBlocks(entry: CssDocEntry): CssDocEntry {
@@ -142,7 +143,9 @@ export function projectPublicEntry(
     withoutSelectorContexts(entry),
     options.isCompositionPublic,
   );
-  const projected = publicCustomBlocks(publicSurfaceDescriptions(projectPublicExamples(safe)));
+  const projected = publicCustomBlocks(
+    publicSurfaceDescriptions(projectPublicExamples(safe), safe),
+  );
   const privateFields = new Set([
     ...(entry.privateFields ?? []),
     ...(entry.prose?.flatMap((body) => (body.private && body.field ? [body.field] : [])) ?? []),
@@ -186,14 +189,43 @@ function described<
   return copy;
 }
 
-/** Removes private inherited descriptions from public surface projections. */
-function publicSurfaceDescriptions(entry: CssDocEntry): CssDocEntry {
+/** Removes a part pseudo description when its authored prose is private or ambiguous. */
+function publicPartPseudo(
+  pseudo: CssPseudoElement,
+  part: CssPart,
+  original: CssDocEntry,
+): CssPseudoElement {
+  const projected = described(pseudo);
+  if (!projected.description) return projected;
+  const target = partPseudoKey(part, pseudo);
+  const privateBody = original.prose?.some((body) => {
+    if (
+      body.tag !== "pseudo" ||
+      !body.private ||
+      body.text.trim() !== projected.description?.trim()
+    ) {
+      return false;
+    }
+    const source = partPseudoBodyKey(original, body);
+    return target.status !== "valid" || source.status !== "valid" || source.key === target.key;
+  });
+  if (!privateBody) return projected;
+  const copy = { ...projected };
+  delete copy.description;
+  delete copy.inheritedDescription;
+  return copy;
+}
+
+/** Removes private inherited and part pseudo descriptions from public surface projections. */
+function publicSurfaceDescriptions(entry: CssDocEntry, original: CssDocEntry): CssDocEntry {
   const surfaces = [
     ...entry.modifiers,
     ...entry.parts,
     ...entry.parts.flatMap((item) => item.modifiers ?? []),
+    ...entry.parts.flatMap((item) => item.pseudoElements ?? []),
     ...entry.shadowParts,
     ...entry.shadowParts.flatMap((item) => item.modifiers ?? []),
+    ...entry.shadowParts.flatMap((item) => item.pseudoElements ?? []),
     ...entry.pseudoElements,
     ...entry.states,
     ...entry.slots,
@@ -205,18 +237,18 @@ function publicSurfaceDescriptions(entry: CssDocEntry): CssDocEntry {
     ...entry.conditions,
     ...entry.scopes,
   ];
-  if (!surfaces.some((item) => item.inheritedDescription?.private)) return entry;
-  const part = <
-    T extends {
-      description?: string;
-      inheritedDescription?: { private?: boolean };
-      modifiers?: CssDocEntry["modifiers"];
-    },
-  >(
-    item: T,
-  ): T => ({
+  const privatePseudo = original.prose?.some((body) => body.tag === "pseudo" && body.private);
+  if (!privatePseudo && !surfaces.some((item) => item.inheritedDescription?.private)) return entry;
+  const part = <T extends CssPart>(item: T): T => ({
     ...described(item),
     ...(item.modifiers ? { modifiers: item.modifiers.map(described) } : {}),
+    ...(item.pseudoElements
+      ? {
+          pseudoElements: item.pseudoElements.map((pseudo) =>
+            publicPartPseudo(pseudo, item, original),
+          ),
+        }
+      : {}),
   });
   return {
     ...entry,

@@ -169,6 +169,8 @@ export interface CssPart extends CssDescribedSurface {
   description?: string;
   /** The part's own modifiers, e.g. `.block__element--active` on a BEM element. Present when non-empty. */
   modifiers?: CssModifier[];
+  /** Native pseudo-elements styled on this part. Present when non-empty. */
+  pseudoElements?: CssPseudoElement[];
 }
 
 /**
@@ -202,6 +204,8 @@ export interface CssState extends CssDescribedSurface {
 export interface CssPseudoElement extends CssDescribedSurface {
   /** The pseudo-element name without the leading `::`, e.g. `before`. */
   name: string;
+  /** The CSS pseudo-element selector when its documentation name differs, e.g. `::before`. */
+  selector?: string;
   /** Prose from a `@pseudo` doc tag, when authored. */
   description?: string;
 }

@@ -39,6 +39,11 @@ const model = scope(
       kind: "'custom' | 'pseudo-class' | 'class' | 'attribute'",
       "selector?": "string",
     },
+    PseudoElement: {
+      "...": "Named",
+      "+": "reject",
+      "selector?": "string",
+    },
     ModifierLink: {
       "+": "reject",
       "canonical?": "string",
@@ -79,6 +84,7 @@ const model = scope(
       "pattern?": "boolean",
       "selector?": "string",
       "modifiers?": "Modifier[]",
+      "pseudoElements?": "PseudoElement[]",
     },
     Property: {
       "...": "Named",
@@ -367,7 +373,7 @@ const model = scope(
       modifiers: "Modifier[]",
       parts: "Part[]",
       shadowParts: "Part[]",
-      pseudoElements: "Named[]",
+      pseudoElements: "PseudoElement[]",
       states: "State[]",
       slots: "Named[]",
       todos: "string[]",

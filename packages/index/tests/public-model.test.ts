@@ -1024,6 +1024,26 @@ test("projects private links throughout members and structure without mutating t
   }
 });
 
+test("projects private links in part-owned pseudo descriptions", () => {
+  const index = createIndex(`/** @component panel */ .panel {}
+/** @component secret {@private} */ .secret {}`);
+  const entry = {
+    ...index.entries[0],
+    parts: [
+      {
+        name: "title",
+        pseudoElements: [{ name: "before", description: "See {@link secret | hidden}." }],
+      },
+    ],
+  };
+  const [projected] = projectPublicModel([entry], {
+    lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }),
+    literalText: (text) => `[${text}]`,
+  });
+
+  expect(projected.parts[0].pseudoElements?.[0].description).toBe("See [hidden].");
+});
+
 test("removes private effect targets and private inheritance identities from public models", () => {
   const index = createIndex(`/** @component public
  * @modifier .public--active - Active.
