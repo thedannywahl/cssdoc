@@ -6,10 +6,10 @@ import {
   type StructureNode,
 } from "@cssdoc/core";
 import { sanitizeMarkdownLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
-import { partPseudoSurfaces } from "@cssdoc/core/selectors";
+import { partPseudoSurfaces, partStateSurfaces } from "@cssdoc/core/selectors";
 import {
   formatModifierRelationship,
-  formatPartPseudoLabel,
+  formatPartSurfaceRows,
   linkedProseBody,
   mapProseReferences,
   markdownReference,
@@ -271,7 +271,7 @@ function recordHoverFacets(entry: RecordHoverEntry): string[] {
       "pseudo-elements",
       entry.pseudoElements.length + partPseudoSurfaces(entry.parts).length,
     ),
-    hoverFacet("states", entry.states.length),
+    hoverFacet("states", entry.states.length + partStateSurfaces(entry.parts).length),
     hoverFacet("custom properties", entry.cssPropertiesDeclared.length),
     hoverFacet("functions", entry.functions.length),
     hoverFacet("conditions", entry.conditions.length),
@@ -527,18 +527,12 @@ function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverC
       (item) =>
         `- ${context.styled(`${COLON_CHAR}${COLON_CHAR}${item.name}`, "field")}${hoverDescriptionDash(entry, item.description, context)}`,
     ),
-    ...partPseudoSurfaces(entry.parts).map(
-      ({ part, pseudo }) =>
-        `- ${formatPartPseudoLabel(part, pseudo, (text) => context.styled(text, "field"))}${hoverDescriptionDash(entry, pseudo.description, context)}`,
-    ),
+    ...hoverPartSurfaces(entry, context, "pseudo"),
   ]);
-  setHoverList(
-    context,
-    "states",
-    "symbol-event",
-    "States",
-    entry.states.map((item) => stateHoverRow(item, entry, context)),
-  );
+  setHoverList(context, "states", "symbol-event", "States", [
+    ...entry.states.map((item) => stateHoverRow(item, entry, context)),
+    ...hoverPartSurfaces(entry, context, "state"),
+  ]);
   setHoverList(
     context,
     "customProperties",
@@ -546,6 +540,20 @@ function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverC
     "Custom properties",
     entry.cssPropertiesDeclared.map((property) => customPropertyHoverRow(property, entry, context)),
   );
+}
+
+/** Formats owner-aware surfaces for the record hover. */
+function hoverPartSurfaces(
+  entry: RecordHoverEntry,
+  context: RecordHoverContext,
+  kind: "pseudo" | "state",
+): string[] {
+  return formatPartSurfaceRows(
+    entry.parts,
+    (text) => context.styled(text, "field"),
+    (text) => hoverDescriptionDash(entry, text, context),
+    kind,
+  ).map(([label, description]) => `- ${label}${description}`);
 }
 
 /** Adds function, slot, animation, layer, condition, and reference lists. */

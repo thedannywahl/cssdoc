@@ -26,6 +26,29 @@ test("record hover includes part pseudos with their owner, alias, and CSS select
   expect(full).toContain("Public decoration.");
 });
 
+test("record hover counts and displays part states with their owner", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled - Body disabled.
+ */ .card:disabled {}
+.card__body:disabled {}`);
+  const compact = hoverForClass("card", "card", index, "compact")?.contents;
+  const full = hoverForClass(
+    "card",
+    "card",
+    index,
+    "full",
+    undefined,
+    undefined,
+    undefined,
+    "markdown",
+  )?.contents;
+
+  expect(compact).toContain("2 states");
+  expect(full).toContain("`.card__body:disabled` (part: `body`)");
+  expect(full).toContain("Body disabled.");
+});
+
 test("record hovers render missing prose references as labels", () => {
   const index = createIndex("/** @component button - See {@link elsewhere}. */ .button {}");
 
