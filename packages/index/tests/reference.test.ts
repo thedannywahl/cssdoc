@@ -147,6 +147,60 @@ test("resolves part-qualified states without conflating root and other parts", (
   });
 });
 
+test("resolves part-qualified modifiers without conflating root and sibling owners", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ */ .card {}
+.card.-compact {}
+.card .body.-compact {}
+.card .label.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+  const record = index.records[0];
+  const occurrences: SelectorMemberOccurrence[] = [
+    { kind: "modifier", selector: ".-compact" },
+    { kind: "modifier", selector: ".body.-compact" },
+    { kind: "modifier", selector: ".label.-compact" },
+  ];
+  const lookup = {
+    workspace: {
+      complete: true,
+      sources: [
+        {
+          index,
+          selectorMembersComplete: true,
+          selectorMemberOccurrences: new Map([[record, occurrences]]),
+        },
+      ],
+    },
+  };
+  const resolve = (text: string) => {
+    const parsed = parseReference(text);
+    if (!parsed.ok) throw new Error("Invalid test reference");
+    return resolveSelectorMemberReference(parsed.reference, lookup);
+  };
+
+  expect(resolve("card#modifier(body.-compact)")).toMatchObject({
+    status: "resolved",
+    candidate: { occurrence: { selector: ".body.-compact" } },
+  });
+  expect(resolve("card#modifier(.label.-compact)")).toMatchObject({
+    status: "resolved",
+    candidate: { occurrence: { selector: ".label.-compact" } },
+  });
+  expect(resolve("card#modifier(.-compact)")).toMatchObject({
+    status: "resolved",
+    candidate: { occurrence: { selector: ".-compact" } },
+  });
+  expect(resolve("card#modifier(body.-missing)")).toEqual({ status: "missing" });
+
+  record.entry.parts.find((part) => part.name === "label")!.name = "body";
+
+  expect(resolve("card#modifier(body.-compact)")).toMatchObject({ status: "ambiguous" });
+});
+
 test("renders structured references using safe consumer-side destinations", () => {
   const index = createIndex("/** @component card */ .card {}");
   const scope = { sources: [{ index }], complete: true, baseHref: "https://docs.example/ui" };

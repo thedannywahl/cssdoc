@@ -746,6 +746,29 @@ test("@affects resolves part-owned state targets by owner and CSS selector", () 
   expect(diagnostics[0].span?.start.line).toBe(3);
 });
 
+test("@affects resolves part-owned modifier targets without choosing ambiguous owners", () => {
+  const index = createIndex(
+    `/** @component table
+ * @affects modifier(.-wide) -> cell#modifier(body.-compact) - Effect.
+ * @affects modifier(.-wide) -> cell#modifier(label.-compact) - Effect.
+ * @affects modifier(.-wide) -> cell#modifier(.-compact) - Ambiguous.
+ * @affects modifier(.-wide) -> cell#modifier(body.-missing) - Missing.
+ */ .table {}
+.table.-wide {}
+/** @component cell
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ */ .cell {}
+.cell .body.-compact {}
+.cell .label.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+  const diagnostics = lintModel(index).filter((diagnostic) => diagnostic.tag === "affects");
+
+  expect(diagnostics.map(({ rule }) => rule)).toEqual(["ambiguous-surface", "reference-not-found"]);
+  expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([4, 5]);
+});
+
 test("@affects validates CSS-backed part modifier sources", () => {
   const index = createIndex(`/** @component card
  * @modifier .card__body--compact {@as condensed} - Compact body.

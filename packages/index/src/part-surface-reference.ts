@@ -1,8 +1,15 @@
-import { parsePartPseudoArg, parsePartStateArg, type CssPart } from "@cssdoc/core/lite";
 import {
+  parsePartModifierArg,
+  parsePartPseudoArg,
+  parsePartStateArg,
+  type CssPart,
+} from "@cssdoc/core/lite";
+import {
+  partModifierKey,
   partPseudoKey,
   partStateKey,
   partSurfaceKey,
+  resolvePartModifierSubject,
   resolvePartPseudoSubject,
   resolvePartStateSubject,
   selectorKey,
@@ -18,7 +25,7 @@ import type {
 } from "./reference-types.ts";
 
 /** Selector kinds that can belong to a part. */
-type SurfaceKind = "pseudo-element" | "state";
+type SurfaceKind = "pseudo-element" | "state" | "modifier";
 
 /** Parses a complete qualified surface subject without consuming prose or metadata. */
 export function qualifiedSurfaceSubject(
@@ -26,11 +33,15 @@ export function qualifiedSurfaceSubject(
   kind: SurfaceKind,
 ): { owner: string; surface: string } | undefined {
   const parsed =
-    kind === "pseudo-element" ? parsePartPseudoArg(subject) : parsePartStateArg(subject);
+    kind === "pseudo-element"
+      ? parsePartPseudoArg(subject)
+      : kind === "state"
+        ? parsePartStateArg(subject)
+        : parsePartModifierArg(subject);
   if (parsed?.selector !== subject.trim()) return undefined;
-  return "pseudo" in parsed
-    ? { owner: parsed.owner, surface: parsed.pseudo }
-    : { owner: parsed.owner, surface: parsed.state };
+  const surface =
+    "pseudo" in parsed ? parsed.pseudo : "state" in parsed ? parsed.state : parsed.modifier;
+  return { owner: parsed.owner, surface };
 }
 
 /** Normalizes an authored owner selector and surface as an owner-aware selector key. */
@@ -42,7 +53,7 @@ export function qualifiedSurfaceKey(subject: string, kind: SurfaceKind): Selecto
   const part = { name: "", selector: parsed.owner };
   return kind === "pseudo-element"
     ? partPseudoKey(part, { name: parsed.surface })
-    : partSurfaceKey(part, parsed.surface, "state");
+    : partSurfaceKey(part, parsed.surface, kind);
 }
 
 /** Resolves a qualified surface against source occurrences and documented part owners. */
@@ -76,9 +87,9 @@ function resolveSurface(
   surface: string,
   kind: SurfaceKind,
 ) {
-  return kind === "pseudo-element"
-    ? resolvePartPseudoSubject(parts, owner, surface)
-    : resolvePartStateSubject(parts, owner, surface);
+  if (kind === "pseudo-element") return resolvePartPseudoSubject(parts, owner, surface);
+  if (kind === "state") return resolvePartStateSubject(parts, owner, surface);
+  return resolvePartModifierSubject(parts, owner, surface);
 }
 
 /** Finds each owner's CSS identity, retaining duplicate owners for ambiguity detection. */
@@ -95,7 +106,9 @@ function matchingSurfaceKeys(
     const key =
       "pseudo" in resolved
         ? partPseudoKey(resolved.part, resolved.pseudo)
-        : partStateKey(resolved.part, resolved.state);
+        : "state" in resolved
+          ? partStateKey(resolved.part, resolved.state)
+          : partModifierKey(resolved.part, resolved.modifier);
     if (key.status === "valid") keys.push(key.key);
   }
   return keys;

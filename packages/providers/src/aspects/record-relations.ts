@@ -8,6 +8,7 @@ import {
 } from "@cssdoc/core";
 import { parsePartModifierArg } from "@cssdoc/core/lite";
 import {
+  classSelector,
   matchSelectorSubject,
   modifiersMatchingSelector,
   partPseudoSurfaces,
@@ -16,6 +17,7 @@ import {
 } from "@cssdoc/core/selectors";
 import {
   memberKey,
+  partModifierMemberKey,
   partPseudoMemberKey,
   partStateMemberKey,
   normalizeSelectorMemberSubject,
@@ -428,8 +430,25 @@ function wrapperEffectOccurrences(info: RecordInfo): SelectorMemberOccurrence[] 
 }
 
 /** Collects source-backed occurrences of part-owned states and pseudo-elements. */
-function partSurfaceEffectOccurrences(info: RecordInfo): SelectorMemberOccurrence[] {
+function partSurfaceEffectOccurrences(
+  info: RecordInfo,
+  index: ReferenceSource["index"],
+): SelectorMemberOccurrence[] {
   const surfaces = [
+    ...info.entry.parts.flatMap((part) =>
+      (part.modifiers ?? []).flatMap((modifier) => {
+        const selector = modifier.selector ?? index.matcher.selectorFor(modifier.name);
+        const key = partModifierMemberKey(part, modifier);
+        return [
+          { kind: "modifier" as const, selector, key },
+          {
+            kind: "modifier" as const,
+            selector: `${part.selector ?? classSelector(part.name)}${selector}`,
+            key,
+          },
+        ];
+      }),
+    ),
     ...partPseudoSurfaces(info.entry.parts).map(({ part, pseudo, selector }) => ({
       kind: "pseudo-element" as const,
       selector,
@@ -473,7 +492,7 @@ function effectSource(source: ReferenceSource): ReferenceSource {
           kind: "pseudo-element" as const,
           selector: `::${item.name}`,
         })),
-      ...partSurfaceEffectOccurrences(info),
+      ...partSurfaceEffectOccurrences(info, index),
     ]);
     named.set(info, [
       ...info.entry.shadowParts.map((member) => ({ kind: "csspart" as const, member })),

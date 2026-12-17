@@ -372,7 +372,7 @@ export function normalizeSelectorMemberSubject(
   kind: SelectorMemberOccurrence["kind"],
 ): SelectorMemberSubjectKey {
   return (
-    (kind === "pseudo-element" || kind === "state"
+    (kind === "pseudo-element" || kind === "state" || kind === "modifier"
       ? qualifiedSurfaceKey(subject, kind)
       : undefined) ?? selectorKey(subject, kind)
   );
@@ -458,7 +458,7 @@ export function resolveSelectorMemberReference(
   );
   if (prepared.status !== "resolved") return prepared;
   if (
-    (member.kind === "pseudo-element" || member.kind === "state") &&
+    (member.kind === "pseudo-element" || member.kind === "state" || member.kind === "modifier") &&
     qualifiedSurfaceSubject(member.subject, member.kind)
   ) {
     return resolveQualifiedSurface(prepared.candidate, member.subject, member.kind);
