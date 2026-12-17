@@ -67,6 +67,30 @@ Recognition is a curated allow-list, so vendor/experimental pseudo-elements (`::
 become API; extend it with `pseudoElements` in the modifier convention. Shadow `::part()` stays its own
 thing (`@csspart`).
 
+To describe a pseudo-element on a part, qualify the subject with the part's selector or documentation
+name. An optional `{@as ...}` changes the pseudo-element's documentation name, not its CSS selector:
+
+```css
+/**
+ * @component card
+ * @part .card__body {@as body} — The card body.
+ * @pseudo body::before {@as decoration} — The decoration.
+ * @pseudo .card__body::after — The trailing mark.
+ */
+.card {
+}
+.card__body::before {
+}
+.card__body::after {
+}
+```
+
+The part and pseudo-element must both be backed by CSS. A part can have its own `::before` even when
+the root or another part has one. cssdoc discovers supported pseudo-elements on the part's own
+compound, including nested selectors and scoped rules; a descendant or a relational-selector
+argument doesn't count as the part's pseudo-element. Missing or ambiguous targets produce
+diagnostics instead of attaching prose to an arbitrary surface.
+
 ## Deprecating a modifier
 
 Mark a modifier deprecated in its header and point at its replacement with `{@replacement ...}`:
