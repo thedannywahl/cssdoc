@@ -252,6 +252,24 @@ test("qualified state completions use CSS-backed surfaces and replace the subjec
   });
 });
 
+test("qualified modifier completions replace only the authored subject", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier body.
+ */
+.card {}
+.card__body {}
+.card__body--compact {}`;
+  const result = service.completions(text, { line: 2, character: 18 }, "card.css", "css");
+
+  expect(result.map((item) => item.label)).toContain("body.card__body--compact");
+  expect(result.find((item) => item.label === "body.card__body--compact")?.textEdit).toEqual({
+    range: { start: { line: 2, character: 13 }, end: { line: 2, character: 18 } },
+    newText: "body.card__body--compact",
+  });
+});
+
 test("qualified state completions work in embedded CSS and do not suggest ambiguous aliases", () => {
   const service = new CssDocLanguageService(createIndex(""));
   const text = `<style>/** @component card

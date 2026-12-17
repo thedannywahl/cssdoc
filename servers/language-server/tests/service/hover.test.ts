@@ -104,3 +104,19 @@ test("qualified state hover shows its CSS surface and description", () => {
   expect(hover?.contents).toContain("Body disabled");
   expect(service.hover(text, { line: 3, character: 16 }, "card.css", "css")).toBeUndefined();
 });
+
+test("qualified modifier hover shows the owning part and its description", () => {
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier body.card__body--compact - Compact body.
+ */
+.card {}
+.card__body {}
+.card__body--compact {}`;
+  const service = new CssDocLanguageService(createIndex(""));
+  const hover = service.hover(text, { line: 2, character: 16 }, "card.css", "css");
+
+  expect(hover?.contents).toContain("body");
+  expect(hover?.contents).toContain("card__body--compact");
+  expect(hover?.contents).toContain("Compact body");
+});

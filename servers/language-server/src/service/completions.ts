@@ -3,6 +3,8 @@ import { resolveParser } from "@cssdoc/dialects";
 import { detectEmbeddedHost, extractCssBlocks, projectCss } from "@cssdoc/embedded";
 import type { CssDocIndex } from "@cssdoc/index";
 import {
+  PART_SURFACE_TAGS,
+  completePartModifierSubjects,
   completePartPseudoSubjects,
   completePartStateSubjects,
   completeCustomBlockMetadata,
@@ -33,6 +35,18 @@ const COMPLETION_INLINE_TAG = /\{@[\w-]*$/u;
 const COMPLETION_TAG_SUFFIX = /^[\w-]*/u;
 /** Recognizes a release-stage value at the cursor. */
 const RELEASE_STAGE_VALUE = /@stage[ \t]+[\w-]*$/u;
+/** Selects subject completions by part surface tag. */
+const PART_COMPLETIONS = {
+  pseudo: completePartPseudoSubjects,
+  cssstate: completePartStateSubjects,
+  modifier: completePartModifierSubjects,
+};
+/** Labels completion items by part surface tag. */
+const PART_COMPLETION_DETAILS = {
+  pseudo: "part pseudo-element",
+  cssstate: "part CSS state",
+  modifier: "part modifier",
+};
 
 /** Copies provider completion data into the LSP completion shape. */
 export function toCompletion(c: {
@@ -182,7 +196,7 @@ function partPseudoCompletionsInIndex(
   const record = authoringRecordAt(css, offset, index);
   if (!record) return undefined;
   const { info, start, end } = record;
-  for (const tag of ["pseudo", "cssstate"] as const) {
+  for (const tag of PART_SURFACE_TAGS) {
     const context = partSurfaceCompletionAt(
       css.slice(start, end),
       offset - start,
@@ -191,14 +205,12 @@ function partPseudoCompletionsInIndex(
     );
     if (!context) continue;
     const range = rangeOf(text, start + context.start, start + context.end);
-    const subjects =
-      tag === "pseudo"
-        ? completePartPseudoSubjects(info, context.prefix)
-        : completePartStateSubjects(info, context.prefix);
+    const subjects = PART_COMPLETIONS[tag](info, context.prefix);
+    if (tag === "modifier" && subjects.length === 0) return undefined;
     return subjects.map((label) => ({
       label,
       kind: 14,
-      detail: tag === "pseudo" ? "part pseudo-element" : "part CSS state",
+      detail: PART_COMPLETION_DETAILS[tag],
       textEdit: { range, newText: label },
     }));
   }

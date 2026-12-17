@@ -87,6 +87,8 @@ export {
 } from "./hover.ts";
 export { selectorContextTarget, type SelectorContextTarget } from "./selector-context.ts";
 export {
+  PART_SURFACE_TAGS,
+  completePartModifierSubjects,
   completePartPseudoSubjects,
   completePartStateSubjects,
   definitionForPartPseudo,

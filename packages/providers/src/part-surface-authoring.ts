@@ -1,17 +1,26 @@
 import { stateSelector } from "@cssdoc/core";
-import { parsePartPseudoArg, parsePartStateArg, type CssDocConfiguration } from "@cssdoc/core/lite";
+import {
+  parsePartModifierArg,
+  parsePartPseudoArg,
+  parsePartStateArg,
+  type CssDocConfiguration,
+} from "@cssdoc/core/lite";
 import { sanitizeMarkdownLinks } from "@cssdoc/core/prose";
 import {
+  classSelector,
   partPseudoSelector,
   partPseudoSurfaces,
   partStateSelector,
   partStateSurfaces,
+  resolvePartModifierSubject,
   resolvePartPseudoSubject,
   resolvePartStateSubject,
 } from "@cssdoc/core/selectors";
 import {
+  formatPartModifierLabel,
   formatPartPseudoLabel,
   formatPartStateLabel,
+  partModifierMemberKey,
   partPseudoMemberKey,
   partStateMemberKey,
   type CssDocIndex,
@@ -23,8 +32,14 @@ import { LINE_ENDING } from "@cssdoc/regex";
 import { codeSpan, escapeHoverProse } from "./aspects/hover-format.ts";
 import { highlightDocComment } from "./highlighting.ts";
 
+/** Tags that accept owner-qualified part surface subjects. */
+export const PART_SURFACE_TAGS = ["pseudo", "cssstate", "modifier"] as const;
+/** A tag that accepts a qualified part surface subject. */
+type PartSurfaceTag = (typeof PART_SURFACE_TAGS)[number];
+
 /** Resolves a subject without choosing among missing or ambiguous surfaces. */
-function resolveSurface(info: RecordInfo, subject: string, tag: "pseudo" | "cssstate") {
+function resolveSurface(info: RecordInfo, subject: string, tag: PartSurfaceTag) {
+  if (tag === "modifier") return resolveModifierSurface(info, subject);
   if (tag === "pseudo") {
     const parsed = parsePartPseudoArg(subject);
     if (!parsed) return undefined;
@@ -35,6 +50,14 @@ function resolveSurface(info: RecordInfo, subject: string, tag: "pseudo" | "csss
   if (!parsed) return undefined;
   const found = resolvePartStateSubject(info.entry.parts, parsed.owner, parsed.state);
   return found.status === "resolved" ? { ...found, tag } : undefined;
+}
+
+/** Resolves an owner-qualified modifier subject. */
+function resolveModifierSurface(info: RecordInfo, subject: string) {
+  const parsed = parsePartModifierArg(subject);
+  if (!parsed) return undefined;
+  const found = resolvePartModifierSubject(info.entry.parts, parsed.owner, parsed.modifier);
+  return found.status === "resolved" ? { ...found, tag: "modifier" as const } : undefined;
 }
 
 /**
@@ -66,7 +89,7 @@ export function partSurfaceSubjectAt(
   comment: string,
   offset: number,
   configuration: CssDocConfiguration | undefined,
-  tag: "pseudo" | "cssstate",
+  tag: PartSurfaceTag,
 ): string | undefined {
   const span = highlightDocComment(comment, configuration).find(
     (item) =>
@@ -74,7 +97,12 @@ export function partSurfaceSubjectAt(
   );
   if (!span) return undefined;
   const subject = comment.slice(span.start, span.end);
-  const parsed = tag === "pseudo" ? parsePartPseudoArg(subject) : parsePartStateArg(subject);
+  const parsed =
+    tag === "pseudo"
+      ? parsePartPseudoArg(subject)
+      : tag === "cssstate"
+        ? parsePartStateArg(subject)
+        : parsePartModifierArg(subject);
   return parsed ? subject : undefined;
 }
 
@@ -107,7 +135,7 @@ export function partSurfaceCompletionAt(
   comment: string,
   offset: number,
   configuration: CssDocConfiguration | undefined,
-  tagName: "pseudo" | "cssstate",
+  tagName: PartSurfaceTag,
 ): { start: number; end: number; prefix: string } | undefined {
   const spans = highlightDocComment(comment, configuration);
   const tag = spans.findLast(
@@ -177,6 +205,30 @@ export function completePartStateSubjects(info: RecordInfo, prefix: string): str
 }
 
 /**
+ * Suggests uniquely resolved CSS-backed modifier subjects on parts.
+ *
+ * @param info - Record containing the authored subject.
+ * @param prefix - Typed part of the subject.
+ * @returns Matching qualified subjects.
+ */
+export function completePartModifierSubjects(info: RecordInfo, prefix: string): string[] {
+  const subjects = info.entry.parts.flatMap((part) =>
+    (part.modifiers ?? []).flatMap((modifier) => {
+      const selector = modifier.selector ?? classSelector(modifier.name);
+      return [`${part.name}${selector}`, `${part.selector ?? classSelector(part.name)}${selector}`];
+    }),
+  );
+  return [
+    ...new Set(
+      subjects.filter(
+        (subject) =>
+          subject.startsWith(prefix) && resolveModifierSurface(info, subject) !== undefined,
+      ),
+    ),
+  ];
+}
+
+/**
  * Finds the CSS rule for a uniquely resolved part pseudo in a source-backed record.
  *
  * @param info - Record containing the authored subject.
@@ -205,14 +257,16 @@ export function definitionForPartSurface(
   info: RecordInfo,
   subject: string,
   index: CssDocIndex,
-  tag: "pseudo" | "cssstate",
+  tag: PartSurfaceTag,
 ): Location | undefined {
   const found = resolveSurface(info, subject, tag);
   if (!found) return undefined;
   const key =
     found.tag === "pseudo"
       ? partPseudoMemberKey(found.part, found.pseudo)
-      : partStateMemberKey(found.part, found.state);
+      : found.tag === "cssstate"
+        ? partStateMemberKey(found.part, found.state)
+        : partModifierMemberKey(found.part, found.modifier);
   const span = key === undefined ? undefined : info.memberSpans.get(key);
   return span ? { file: index.file, span } : undefined;
 }
@@ -242,15 +296,22 @@ export function hoverForPartPseudo(
 export function hoverForPartSurface(
   info: RecordInfo,
   subject: string,
-  tag: "pseudo" | "cssstate",
+  tag: PartSurfaceTag,
 ): { contents: string } | undefined {
   const found = resolveSurface(info, subject, tag);
   if (!found) return undefined;
   const label =
     found.tag === "pseudo"
       ? formatPartPseudoLabel(found.part, found.pseudo, codeSpan)
-      : formatPartStateLabel(found.part, found.state, codeSpan);
-  const description = found.tag === "pseudo" ? found.pseudo.description : found.state.description;
+      : found.tag === "cssstate"
+        ? formatPartStateLabel(found.part, found.state, codeSpan)
+        : formatPartModifierLabel(found.part, found.modifier, codeSpan);
+  const description =
+    found.tag === "pseudo"
+      ? found.pseudo.description
+      : found.tag === "cssstate"
+        ? found.state.description
+        : found.modifier.description;
   return {
     contents: sanitizeMarkdownLinks(
       description ? `${label}\n\n${escapeHoverProse(description)}` : label,

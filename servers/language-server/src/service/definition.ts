@@ -2,6 +2,7 @@ import type { CssDocEntry, CssInterpolationRange } from "@cssdoc/core";
 import { dialectForFilename, resolveParser, type CssParse } from "@cssdoc/dialects";
 import type { CssDocIndex, RecordInfo } from "@cssdoc/index";
 import {
+  PART_SURFACE_TAGS,
   definitionForClass,
   definitionForCustomProperty,
   definitionForPartSurface,
@@ -84,11 +85,11 @@ export function partSurfaceTarget(
   offset: number,
   index: CssDocIndex,
   configuration: ConfigScope["configuration"],
-): { info: RecordInfo; subject: string; tag: "pseudo" | "cssstate" } | undefined {
+): { info: RecordInfo; subject: string; tag: "pseudo" | "cssstate" | "modifier" } | undefined {
   const record = authoringRecordAt(text, offset, index);
   if (!record) return undefined;
   const { info, start, end } = record;
-  for (const tag of ["pseudo", "cssstate"] as const) {
+  for (const tag of PART_SURFACE_TAGS) {
     const subject = partSurfaceSubjectAt(
       text.slice(start, end),
       offset - start,
