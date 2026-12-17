@@ -7,6 +7,7 @@ import {
 import {
   formatModifierRelationship,
   formatPartPseudoRows,
+  formatPartSurfaceRows,
   linkedProseBody,
   type ReferenceRenderContext,
   type TargetedModifierRemark,
@@ -198,10 +199,18 @@ export function htmlStateSections(
     "States",
     table(
       ["State", "Description"],
-      entry.states.map((s) => [
-        code(stateSelector(s)),
-        description(s.description, s.inheritedDescription) || "—",
-      ]),
+      [
+        ...entry.states.map((s) => [
+          code(stateSelector(s)),
+          description(s.description, s.inheritedDescription) || "—",
+        ]),
+        ...formatPartSurfaceRows(
+          entry.parts,
+          code,
+          (text, origin) => description(text, origin) || "—",
+          "state",
+        ),
+      ],
     ),
   );
   section(

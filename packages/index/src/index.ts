@@ -80,7 +80,12 @@
  */
 export { sourcePositionAt } from "./authored.ts";
 export { memberKey, partPseudoMemberKey, partStateMemberKey } from "./member-key.ts";
-export { formatPartPseudoLabel, formatPartPseudoRows } from "./surface-display.ts";
+export {
+  formatPartPseudoLabel,
+  formatPartPseudoRows,
+  formatPartStateLabel,
+  formatPartSurfaceRows,
+} from "./surface-display.ts";
 export { cssValueSites, normalizeCssPropertyValue } from "./values.ts";
 export type {
   Position,

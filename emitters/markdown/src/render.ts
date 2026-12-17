@@ -20,6 +20,7 @@ import {
   canonicalSectionKey,
   defaultSectionOrder,
   formatPartPseudoRows,
+  formatPartSurfaceRows,
   projectRenderSnapshot,
   resolveTargetedModifierRemarks,
   type PublicProseContext,
@@ -428,10 +429,13 @@ function memberSections(
     fragments.states,
     "States",
     ["State", "Description"],
-    entry.states.map((state) => [
-      code(stateSelector(state)),
-      description(state.description, state.inheritedDescription),
-    ]),
+    [
+      ...entry.states.map((state) => [
+        code(stateSelector(state)),
+        description(state.description, state.inheritedDescription),
+      ]),
+      ...formatPartSurfaceRows(entry.parts, code, description, "state"),
+    ],
   );
   appendTableSection(
     fragments.slots,

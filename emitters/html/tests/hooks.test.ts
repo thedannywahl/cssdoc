@@ -59,6 +59,35 @@ test("pseudo-element hooks receive only projected part pseudo descriptions", () 
   expect(html).not.toContain("Secret prose.");
 });
 
+test("state hooks receive only projected part state descriptions", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @cssstate .card__body:disabled {@private} - Secret prose.
+ */ .card {}
+.card__body:disabled {}`);
+  entry.parts[0].states![0].description = "Secret prose.";
+  let called = false;
+  const html = renderPage(entry, {
+    hooks: {
+      sections: [
+        {
+          key: "states",
+          render: ({ entry: projected, defaultContent }) => {
+            called = true;
+
+            expect(projected.parts[0].states?.[0].description).toBeUndefined();
+            expect(defaultContent).not.toContain("Secret prose.");
+
+            return defaultContent;
+          },
+        },
+      ],
+    },
+  });
+
+  expect(called).toBe(true);
+  expect(html).not.toContain("Secret prose.");
+});
+
 test("replaces built-in sections and inserts custom sections before Related", () => {
   const [entry] = parseCssDocs(css);
   const rendered = renderPage(entry, {

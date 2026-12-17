@@ -21,13 +21,12 @@ import {
   markdownCodeRanges,
   sanitizeMarkdownLinks,
 } from "@cssdoc/core/prose";
-import { partPseudoSurfaces } from "@cssdoc/core/selectors";
 import { type ModelInput, resolveProjectModelInput } from "@cssdoc/embedded";
 import {
   customBlockDisplay,
   entriesForProject,
   formatModifierRelationship,
-  formatPartPseudoLabel,
+  formatPartSurfaceRows,
   linkedProseBody,
   mapProseReferences,
   markdownReference,
@@ -357,29 +356,36 @@ function appendDigestCommonFacets(
         ? `\`::${p.name}\` (${description(p.description)})`
         : `\`::${p.name}\``,
     ),
-    ...partPseudoSurfaces(e.parts).map(({ part: owner, pseudo }) =>
-      [
-        formatPartPseudoLabel(owner, pseudo, (text) => `\`${text}\``),
-        description(pseudo.description) ? `(${description(pseudo.description)})` : "",
-      ]
-        .filter(Boolean)
-        .join(" "),
-    ),
+    ...digestPartSurfaces(e, "pseudo", description),
   ]);
-  appendDigestStatesAndSlots(e, lines);
+  appendDigestStatesAndSlots(e, lines, description);
 }
 
 /** Appends state and slot facets. */
-function appendDigestStatesAndSlots(e: CssDocEntry, lines: string[]): void {
-  appendDigestFacet(
-    lines,
-    "States",
-    e.states.map((s) => `\`${stateSelector(s)}\``),
-  );
+function appendDigestStatesAndSlots(
+  e: CssDocEntry,
+  lines: string[],
+  description: (text: string | undefined) => string,
+): void {
+  appendDigestFacet(lines, "States", [
+    ...e.states.map((s) => `\`${stateSelector(s)}\``),
+    ...digestPartSurfaces(e, "state", description),
+  ]);
   appendDigestFacet(
     lines,
     "Slots",
     e.slots.map((s) => `\`${s.name || "(default)"}\``),
+  );
+}
+
+/** Formats part-owned surface labels and their public prose for the digest. */
+function digestPartSurfaces(
+  entry: CssDocEntry,
+  kind: "pseudo" | "state",
+  description: (text: string | undefined) => string,
+): string[] {
+  return formatPartSurfaceRows(entry.parts, (text) => `\`${text}\``, description, kind).map(
+    ([label, prose]) => (prose ? `${label} (${prose})` : label),
   );
 }
 

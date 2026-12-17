@@ -1,5 +1,10 @@
 import type { CssDocEntry, CssPart } from "@cssdoc/core";
-import { partPseudoSelector, partPseudoSurfaces } from "@cssdoc/core/selectors";
+import {
+  partPseudoSelector,
+  partPseudoSurfaces,
+  partStateSelector,
+  partStateSurfaces,
+} from "@cssdoc/core/selectors";
 
 /**
  * Formats a part pseudo's CSS selector, owner, and optional documentation alias.
@@ -31,8 +36,52 @@ export function formatPartPseudoRows(
   code: (text: string) => string,
   description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
 ): string[][] {
-  return partPseudoSurfaces(parts).map(({ part, pseudo }) => [
-    formatPartPseudoLabel(part, pseudo, code),
-    description(pseudo.description, pseudo.inheritedDescription),
+  return formatPartSurfaceRows(parts, code, description, "pseudo");
+}
+
+/**
+ * Formats a part state's CSS selector and owner.
+ *
+ * @param part - Owning part.
+ * @param state - Part-owned state.
+ * @param code - Formatter for selector and name text.
+ * @returns The formatted label.
+ */
+export function formatPartStateLabel(
+  part: CssPart,
+  state: NonNullable<CssPart["states"]>[number],
+  code: (text: string) => string,
+): string {
+  return `${code(partStateSelector(part, state))} (part: ${code(part.name)})`;
+}
+
+/**
+ * Formats part surface labels and descriptions as rows for a consumer's table.
+ *
+ * @param parts - Parts of a record.
+ * @param code - Formatter for selector and name text.
+ * @param description - Formatter for prose and inherited origin.
+ * @param kind - The kind of part-owned surface.
+ * @returns Formatted two-column rows.
+ */
+export function formatPartSurfaceRows(
+  parts: readonly CssPart[],
+  code: (text: string) => string,
+  description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
+  kind: "pseudo" | "state",
+): string[][] {
+  const surfaces =
+    kind === "pseudo"
+      ? partPseudoSurfaces(parts).map(({ part, pseudo }) => ({
+          label: formatPartPseudoLabel(part, pseudo, code),
+          item: pseudo,
+        }))
+      : partStateSurfaces(parts).map(({ part, state }) => ({
+          label: formatPartStateLabel(part, state, code),
+          item: state,
+        }));
+  return surfaces.map(({ label, item }) => [
+    label,
+    description(item.description, item.inheritedDescription),
   ]);
 }

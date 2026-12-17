@@ -26,6 +26,22 @@ test("renders part pseudo selectors and aliases without exposing private prose",
   expect(html).not.toContain("Secret decoration.");
 });
 
+test("renders part states with their owners and keeps private state prose out", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled - Body disabled.
+ * @cssstate .card__footer:disabled {@private} - Secret state.
+ */ .card:disabled {}
+.card__body:disabled, .card__footer:disabled {}`);
+  const html = renderPage(entry);
+
+  expect(html).toContain("<code>:disabled</code>");
+  expect(html).toContain("<code>.card__body:disabled</code> (part: <code>body</code>)");
+  expect(html).toContain("Body disabled.");
+  expect(html).toContain("<code>.card__footer:disabled</code> (part: <code>card__footer</code>)");
+  expect(html).not.toContain("Secret state.");
+});
+
 test("uses configured inline aliases to project custom block links", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(

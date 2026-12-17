@@ -23,6 +23,21 @@ test("includes part pseudo selectors and aliases without exposing private prose"
   expect(output).not.toContain("Secret decoration.");
 });
 
+test("includes part states with their owners and keeps private state prose out", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled - Body disabled.
+ * @cssstate .card__footer:disabled {@private} - Secret state.
+ */ .card:disabled {}
+.card__body:disabled, .card__footer:disabled {}`);
+  const output = renderLlms(entries);
+
+  expect(output).toContain("`:disabled`");
+  expect(output).toContain("`.card__body:disabled` (part: `body`) (Body disabled.)");
+  expect(output).toContain("`.card__footer:disabled` (part: `card__footer`)");
+  expect(output).not.toContain("Secret state.");
+});
+
 test("includes public typed and declared-untyped custom blocks in the digest", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(

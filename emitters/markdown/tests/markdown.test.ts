@@ -55,6 +55,22 @@ test("renders part pseudo selectors and aliases without exposing private prose",
   expect(output).not.toContain("Secret decoration.");
 });
 
+test("renders part states with their owners and keeps private state prose out", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled - Body disabled.
+ * @cssstate .card__footer:disabled {@private} - Secret state.
+ */ .card:disabled {}
+.card__body:disabled, .card__footer:disabled {}`);
+  const output = renderEntry(entry);
+
+  expect(output).toContain("`:disabled`");
+  expect(output).toContain("`.card__body:disabled` (part: `body`)");
+  expect(output).toContain("Body disabled.");
+  expect(output).toContain("`.card__footer:disabled` (part: `card__footer`)");
+  expect(output).not.toContain("Secret state.");
+});
+
 test("renders public structured links in record deprecation guidance", () => {
   const index = createIndex(`/** @component card
  * @deprecated - Use {@link component:other | Other}; ask {@link component:secret | Hidden}.
