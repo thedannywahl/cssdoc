@@ -338,7 +338,7 @@ function simulatedNode(
   if (args[0] === "inspect.mjs") {
     return state.broken
       ? subprocessResult("", "ERR_MODULE_NOT_FOUND dist/index.mjs", 1)
-      : subprocessResult(JSON.stringify({ runtime: "passed", lite: "passed" }));
+      : subprocessResult(JSON.stringify({ runtime: "passed", lite: "passed", parsers: "passed" }));
   }
   if (args[0].endsWith("/bin/tsc")) {
     return simulatedDeclarations(failDeclarations);
