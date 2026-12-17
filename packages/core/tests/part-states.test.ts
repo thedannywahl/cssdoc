@@ -4,6 +4,7 @@ import { CssDocConfiguration } from "../src/configuration.ts";
 import { projectPublicEntry } from "../src/examples.ts";
 import { parseCssDocs, parseDocComment } from "../src/index.ts";
 import { mergeInheritedEntry } from "../src/inheritance.ts";
+import { resolvePartStateSubject } from "../src/part-state-identity.ts";
 
 test("parses qualified state subjects without changing root subjects", () => {
   const parsed = parseDocComment(`/** @component card
@@ -21,6 +22,13 @@ test("parses qualified state subjects without changing root subjects", () => {
     { owner: "body", state: '[aria-expanded="true"]', description: "Expanded." },
     { owner: "body", state: ":state(active)", description: "Active." },
   ]);
+});
+
+test("state resolution rejects invalid selectors and absent state collections", () => {
+  const parts = [{ name: "body" }];
+
+  expect(resolvePartStateSubject(parts, "body", ":disabled").status).toBe("missing");
+  expect(resolvePartStateSubject(parts, "body", "[").status).toBe("invalid-subject");
 });
 
 test("discovers states only on the owning compound and attaches qualified prose", () => {
@@ -134,7 +142,27 @@ test("inherits part-state prose by CSS identity and redacts private descriptions
     description: "Internal state.",
     inheritedDescription: { private: true },
   });
+
   expect(inherited.parts[0].states?.[1].description).toBeUndefined();
   expect(projectPublicEntry(base).parts[0].states?.[0].description).toBeUndefined();
+  expect(projectPublicEntry(inherited).parts[0].states?.[0].description).toBeUndefined();
+});
+
+test("does not expose inherited part-state prose when a private root state has the same text", () => {
+  const [base, child] = parseCssDocs(`/** @component base
+ * @cssstate :disabled {@private} - Internal.
+ * @cssstate body:disabled - Internal.
+ */ .base {}
+ /** @component child */ .child {}`);
+  base.parts = [
+    {
+      name: "body",
+      states: [{ name: "disabled", kind: "pseudo-class", description: "Internal." }],
+    },
+  ];
+  child.parts = [{ name: "body", states: [{ name: "disabled", kind: "pseudo-class" }] }];
+
+  const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration());
+
   expect(projectPublicEntry(inherited).parts[0].states?.[0].description).toBeUndefined();
 });

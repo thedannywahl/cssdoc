@@ -3,9 +3,14 @@ import { expect, test } from "vite-plus/test";
 
 import {
   completePartModifierSubjects,
+  completePartPseudoSubjects,
+  completePartStateSubjects,
+  definitionForPartPseudo,
   definitionForPartSurface,
+  hoverForPartPseudo,
   hoverForPartSurface,
   partPseudoCompletionAt,
+  partPseudoSubjectAt,
   partSurfaceCompletionAt,
   partSurfaceSubjectAt,
 } from "../src/part-surface-authoring.ts";
@@ -15,6 +20,27 @@ test("pseudo subject completion does not cross a carriage-return line ending", (
   const offset = comment.indexOf("  */") + 1;
 
   expect(partPseudoCompletionAt(comment, offset)).toBeUndefined();
+});
+
+test("pseudo authoring helpers resolve only the owning CSS-backed surface", () => {
+  const css = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before - Decoration.
+ * @cssstate body:disabled - Disabled.
+ */ .card {}
+.card__body::before {}
+.card__body:disabled {}`;
+  const index = createIndex(css);
+  const info = index.records[0];
+  const subject = "body::before";
+
+  expect(partPseudoSubjectAt(css, css.indexOf(subject) + 2)).toBe(subject);
+  expect(partPseudoCompletionAt(css, css.indexOf(subject) + 4)?.prefix).toBe("body");
+  expect(completePartPseudoSubjects(info, "body")).toEqual([subject]);
+  expect(completePartStateSubjects(info, "body")).toEqual(["body:disabled"]);
+  expect(hoverForPartPseudo(info, subject)?.contents).toContain("Decoration.");
+  expect(definitionForPartPseudo(info, subject, index)?.span.start.line).toBe(6);
+  expect(hoverForPartPseudo(info, "body::after")).toBeUndefined();
 });
 
 test("qualified modifiers complete, hover, and navigate to their own CSS rule", () => {

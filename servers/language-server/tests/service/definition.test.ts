@@ -2,11 +2,21 @@ import { createIndex } from "@cssdoc/index";
 import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
+import { authoringRecordAt } from "../../src/service/authoring-record.ts";
 import {
   authoringDefinition,
   classDefinition,
   propertyDefinition,
 } from "../../src/service/definition.ts";
+
+test("authoring record lookup skips records without a source comment span", () => {
+  const text = "/** @component first */ .first {}\n/** @component second */ .second {}";
+  const index = createIndex(text);
+  delete index.records[0].docCommentSpan;
+
+  expect(authoringRecordAt(text, text.indexOf("first"), index)).toBeUndefined();
+  expect(authoringRecordAt(text, text.indexOf("second"), index)?.info.entry.name).toBe("second");
+});
 
 test("definition lookup skips source indexes without the requested symbol", () => {
   const first = createIndex("/** @component other */ .other {}", { file: "other.css" });

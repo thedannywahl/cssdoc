@@ -53,6 +53,27 @@ test("validates owner-qualified modifier annotations against their CSS-backed pa
   ).toEqual(["surface-not-found"]);
 });
 
+test("requires source evidence for qualified modifiers and rejects ambiguous bare selectors", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ */ .card {}
+.card .body.-compact {}
+.card .label.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+  const info = index.records[0];
+
+  expect(resolveAstBackedModifier(index, info, "body.-compact").status).toBe("resolved");
+  expect(resolveAstBackedModifier(index, info, ".-compact").status).toBe("ambiguous");
+
+  info.memberSpans.clear();
+
+  expect(resolveAstBackedModifier(index, info, "body.-compact").status).toBe("missing");
+  expect(resolveAstBackedModifier(index, info, ".-compact").status).toBe("missing");
+});
+
 test("scaffolds undocumented part modifiers at their own CSS rules without exposing private prose", () => {
   const index = createIndex(
     `/** @component card

@@ -2,6 +2,7 @@ import { CssDocConfiguration } from "@cssdoc/core";
 import { createIndex, projectPublicModel } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { authoredPartPseudoDiagnostic } from "../src/aspects/part-pseudo.ts";
 import {
   checkClassUsage,
   completeClasses,
@@ -368,6 +369,29 @@ test("validates part-qualified pseudo subjects against their owning part", () =>
   );
 });
 
+test("qualified pseudo diagnostics leave root subjects to the root diagnostic", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo ::before - Decoration.
+ */ .card::before {}`);
+  const info = indexed.records[0];
+  const tag = info.authoredDocTags!.find((item) => item.canonicalName === "pseudo")!;
+  const lookup = { workspace: { complete: true, sources: [{ index: indexed }] } };
+
+  expect(authoredPartPseudoDiagnostic(info, tag, lookup)).toBeUndefined();
+});
+
+test("reports ambiguous record references for qualified part surfaces", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo body::before - Decoration.
+ * @cssstate body:disabled - Disabled.
+ */ .card {}
+.card__body::before, .card__body:disabled {}
+/** @component card */ .other {}`);
+  const diagnostics = lintModel(indexed).filter(({ rule }) => rule === "ambiguous-reference");
+
+  expect(diagnostics.map(({ tag }) => tag)).toEqual(expect.arrayContaining(["pseudo", "cssstate"]));
+});
+
 test("reports undocumented part pseudos at their own CSS rules with qualified scaffolds", () => {
   const indexed = createIndex(`/** @component card
  * @part .card__body {@as body} - Body.
@@ -411,6 +435,27 @@ test("reports collisions between pseudo documentation aliases on one part", () =
   );
 
   expect(diagnostics).toHaveLength(2);
+});
+
+test("checks pseudo alias conflicts against the final valid name for each surface", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo .card__body::before {@as decoration} - Earlier.
+ * @pseudo .card__body::before {@as icon} - Later.
+ * @pseudo .card__body::after {@as decoration} - Other.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+
+  expect(lintModel(indexed).filter(({ rule }) => rule === "ambiguous-surface")).toEqual([]);
+});
+
+test("ignores invalid pseudo aliases when checking part alias collisions", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo .card__body::before {@as !} - Before.
+ * @pseudo .card__body::after {@as marker} - After.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+
+  expect(lintModel(indexed).filter(({ rule }) => rule === "ambiguous-surface")).toEqual([]);
 });
 
 test("treats equivalent escaped aliases as conflicts only within the same part", () => {

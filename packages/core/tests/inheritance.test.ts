@@ -5,6 +5,31 @@ import { projectPublicEntry } from "../src/examples.ts";
 import { mergeInheritedEntry } from "../src/inheritance.ts";
 import { toJson } from "../src/lite.ts";
 import { parseCssDocs } from "../src/parse.ts";
+import { partModifierBodyKey, resolvePartModifierSubject } from "../src/part-modifier-identity.ts";
+
+test("modifier resolution rejects absent modifiers on a known part", () => {
+  expect(resolvePartModifierSubject([{ name: "body" }], "body", ".-compact").status).toBe(
+    "missing",
+  );
+});
+
+test("unqualified modifier prose has no owner identity when no unique surface exists", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier .-compact {@private} - Private.
+ */ .card {}`);
+  const body = entry.prose!.find((item) => item.tag === "modifier")!;
+  const modifier = { name: "-compact", prop: "compact" };
+
+  expect(partModifierBodyKey(entry, body).status).toBe("invalid");
+
+  entry.parts = [{ name: "body", modifiers: [modifier] }];
+
+  expect(partModifierBodyKey(entry, body).status).toBe("valid");
+
+  entry.parts.push({ name: "label", modifiers: [modifier] });
+
+  expect(partModifierBodyKey(entry, body).status).toBe("invalid");
+});
 
 test("inherits descriptions only for uniquely matching canonical surfaces", () => {
   const [base, child] = parseCssDocs(`/** @component base */ .base {}
@@ -149,6 +174,33 @@ test("inherits part modifier prose by owner and CSS identity without conflating 
   expect(inherited.parts[1].modifiers?.[0].inheritedDescription?.private).toBe(true);
   expect(projected.parts[0].modifiers?.[0].description).toBe("Shared.");
   expect(projected.parts[1].modifiers?.[0].description).toBeUndefined();
+});
+
+test("keeps private unqualified BEM part modifier prose private through inheritance", () => {
+  const [base] = parseCssDocs(`/** @component card
+ * @modifier .card__body--compact {@private} - Internal variant.
+ */ .card {}
+.card__body--compact {}`);
+  const [child] = parseCssDocs("/** @component child */ .child {}");
+  base.parts = [
+    {
+      name: "card__body",
+      modifiers: [
+        { name: "card__body--compact", prop: "compact", description: "Internal variant." },
+      ],
+    },
+  ];
+  child.parts = [
+    { name: "card__body", modifiers: [{ name: "card__body--compact", prop: "compact" }] },
+  ];
+
+  const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration());
+
+  expect(inherited.parts[0].modifiers?.[0]).toMatchObject({
+    description: "Internal variant.",
+    inheritedDescription: { private: true },
+  });
+  expect(projectPublicEntry(inherited).parts[0].modifiers?.[0].description).toBeUndefined();
 });
 
 test("inherits part pseudo prose by owner and CSS identity and keeps it private", () => {
