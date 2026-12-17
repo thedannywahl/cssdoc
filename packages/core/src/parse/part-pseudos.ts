@@ -1,5 +1,5 @@
 import { generate, ident, parse, type CssNode } from "css-tree";
-import type { ChildNode } from "postcss";
+import type { ChildNode, Rule } from "postcss";
 
 import type { InlineCommentMode } from "../configuration.ts";
 import type { ParsedDoc } from "../grammar.ts";
@@ -41,26 +41,52 @@ function ownsPseudo(part: CssPart, nodes: readonly CssNode[], matcher: ModifierM
   );
 }
 
-/** Derives native pseudos from top-level selector nodes without inspecting relational arguments. */
-function collectBranchPseudos(
+/** Identifies a native pseudo on its uniquely owning part's compound. */
+function branchPseudo(
   branch: Extract<CssNode, { type: "Selector" }>,
   parts: readonly CssPart[],
   matcher: ModifierMatcher,
-  description?: string,
-): void {
+): { part: CssPart; name: string } | undefined {
   const nodes = branch.children.toArray();
   const index = nodes.findIndex((node) => node.type === "PseudoElementSelector");
   const pseudo = nodes[index];
-  if (pseudo?.type !== "PseudoElementSelector" || pseudo.children) return;
+  if (pseudo?.type !== "PseudoElementSelector" || pseudo.children) return undefined;
   const name = ident.decode(pseudo.name).toLowerCase();
-  if (matcher.pseudoElementsIn(`::${name}`).length === 0) return;
+  if (matcher.pseudoElementsIn(`::${name}`).length === 0) return undefined;
   const owners = parts.filter((part) => ownsPseudo(part, nodes.slice(0, index), matcher));
-  if (owners.length !== 1) return;
-  const part = owners[0];
-  part.pseudoElements ??= [];
-  if (!part.pseudoElements.some((item) => item.name === name)) {
-    part.pseudoElements.push({ name, ...(description ? { description } : {}) });
+  if (owners.length !== 1) return undefined;
+  return { part: owners[0], name };
+}
+
+/**
+ * Finds CSS rule evidence for native pseudo-elements on uniquely owned parts.
+ *
+ * @param nodes - Nodes belonging to one record.
+ * @param parts - CSS-backed parts of that record.
+ * @param matcher - Active selector convention.
+ * @param interpolations - Dynamic source ranges to exclude.
+ * @param generatedRoot - Whether the record has a generated nesting root.
+ * @returns One item per matching selector branch.
+ */
+export function partPseudoOccurrences(
+  nodes: readonly ChildNode[],
+  parts: readonly CssPart[],
+  matcher: ModifierMatcher,
+  interpolations?: ParseOptions["interpolations"],
+  generatedRoot = false,
+): Array<{ part: CssPart; name: string; rule: Rule }> {
+  const occurrences: Array<{ part: CssPart; name: string; rule: Rule }> = [];
+  for (const { selector, rule } of partPseudoSelectors(
+    nodes,
+    interpolations,
+    generatedRoot ? ["&"] : undefined,
+  )) {
+    for (const branch of selectorBranches(selector)) {
+      const found = branchPseudo(branch, parts, matcher);
+      if (found) occurrences.push({ ...found, rule });
+    }
   }
+  return occurrences;
 }
 
 /** An authored annotation paired with its uniquely identified CSS-backed surface. */
@@ -117,13 +143,17 @@ export function collectPartPseudos(
   generatedRoot = false,
 ): void {
   const parts = [...acc.parts.values()];
-  for (const { selector, rule } of partPseudoSelectors(
+  for (const { part, name, rule } of partPseudoOccurrences(
     nodes,
+    parts,
+    matcher,
     interpolations,
-    generatedRoot ? ["&"] : undefined,
+    generatedRoot,
   )) {
-    for (const branch of selectorBranches(selector)) {
-      collectBranchPseudos(branch, parts, matcher, acc.partPseudoRuleDescriptions.get(rule));
+    part.pseudoElements ??= [];
+    if (!part.pseudoElements.some((item) => item.name === name)) {
+      const description = acc.partPseudoRuleDescriptions.get(rule);
+      part.pseudoElements.push({ name, ...(description ? { description } : {}) });
     }
   }
   applyAnnotations(annotations(doc, parts), inlineMode);

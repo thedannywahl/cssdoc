@@ -10,6 +10,7 @@ import {
   docCommentPreludeRange,
   isCssDocComment,
   parseDocComment,
+  partPseudoOccurrences,
   recordNameOf,
   readCssPropertyDescriptors,
   rootCompound,
@@ -42,7 +43,7 @@ import {
 } from "postcss";
 
 import { authoredDocTags, scanAuthoredTagLines, sourcePositionAt } from "./authored.ts";
-import { memberKey, stripDot } from "./member-key.ts";
+import { memberKey, partPseudoMemberKey, stripDot } from "./member-key.ts";
 import type {
   RecordInfo,
   SourceSpan,
@@ -593,7 +594,22 @@ export function collectBuilds(
         base === "&" ? base : undefined,
         base === "&",
       );
+      scanPartPseudoSpans(segment.nodes, build, matcher);
     }
   }
   return builds;
+}
+
+/** Records each part pseudo's first CSS rule using core's selector ownership. */
+function scanPartPseudoSpans(nodes: ChildNode[], build: Build, matcher: ModifierMatcher): void {
+  for (const { part, name, rule } of partPseudoOccurrences(
+    nodes,
+    build.entry.parts,
+    matcher,
+    build.interpolations,
+    build.entry.className === undefined,
+  )) {
+    const key = partPseudoMemberKey(part, { name });
+    if (key) setMemberSpan(build, key, rule);
+  }
 }

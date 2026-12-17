@@ -79,7 +79,7 @@
  * @module \@cssdoc/index
  */
 export { sourcePositionAt } from "./authored.ts";
-export { memberKey } from "./member-key.ts";
+export { memberKey, partPseudoMemberKey } from "./member-key.ts";
 export { cssValueSites, normalizeCssPropertyValue } from "./values.ts";
 export type {
   Position,

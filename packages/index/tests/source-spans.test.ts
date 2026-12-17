@@ -1,7 +1,51 @@
 import { CssDocConfiguration } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
-import { createIndex, memberKey } from "../src/index.ts";
+import { createIndex, memberKey, partPseudoMemberKey } from "../src/index.ts";
+
+test("indexes part pseudo locations by owner and CSS identity rather than alias", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Decoration.
+ */
+.card {}
+.card::before {}
+.card__body { &:hover::before {} }
+.card__footer::before {}
+@scope (.card__body) { &::after {} }
+.card__body span::after {}`);
+  const entry = index.entries[0];
+  const body = entry.parts.find((part) => part.name === "body")!;
+  const footer = entry.parts.find((part) => part.name === "card__footer")!;
+  const before = body.pseudoElements!.find((pseudo) => pseudo.name === "decoration")!;
+  const after = body.pseudoElements!.find((pseudo) => pseudo.name === "after")!;
+  const footerBefore = footer.pseudoElements!.find((pseudo) => pseudo.name === "before")!;
+
+  expect(
+    index.location("card", partPseudoMemberKey(body, before) ?? "invalid")?.span.start.line,
+  ).toBe(7);
+  expect(
+    index.location("card", partPseudoMemberKey(body, after) ?? "invalid")?.span.start.line,
+  ).toBe(9);
+  expect(
+    index.location("card", partPseudoMemberKey(footer, footerBefore) ?? "invalid")?.span.start.line,
+  ).toBe(8);
+  expect(index.location("card", memberKey("pseudo-element", "before"))?.span.start.line).toBe(6);
+});
+
+test("indexes generated-root part pseudo evidence without accepting descendant pseudos", () => {
+  const index = createIndex(
+    `/** @component card */
+& > .body { span::before {} &::before {} }`,
+    { generatedRootOffsets: [0] },
+  );
+  const body = index.entries[0].parts.find((part) => part.name === "body")!;
+  const pseudo = body.pseudoElements!.find((item) => item.name === "before")!;
+
+  expect(
+    index.location("card", partPseudoMemberKey(body, pseudo) ?? "invalid")?.span.start.column,
+  ).toBe(29);
+});
 
 test("indexes scoped escaped part and modifier selectors at their source rules", () => {
   const index = createIndex(
