@@ -261,6 +261,38 @@ function mergeAuthoredModifier(
   }
 }
 
+/** Merges a modifier annotation only when it identifies one CSS-derived part modifier. */
+function mergePartModifier(
+  [name, documentation]: [string, DocModifier],
+  doc: ParsedDoc,
+  acc: Collected,
+  matcher: ModifierMatcher,
+  inlineMode: InlineCommentMode,
+): boolean {
+  const selector = doc.modifierSelectors.get(name) ?? matcher.selectorFor(name);
+  const key = selectorKey(selector, "modifier");
+  if (key.status !== "valid") return false;
+  const matching = [...acc.parts.values()].flatMap((part) =>
+    modifiersMatchingSelector(part.modifiers ?? [], key.key, (member) =>
+      matcher.selectorFor(member),
+    ).map((modifier) => ({ part, modifier })),
+  );
+  if (matching.length === 0) return false;
+  const rootMatches = modifiersMatchingSelector(acc.modifiers.values(), key.key, (member) =>
+    matcher.selectorFor(member),
+  );
+  if (matching.length !== 1 || rootMatches.length > 0) return true;
+  const { part, modifier } = matching[0];
+  const normalized = matcher.normalizeMember(name);
+  if (part.modifiers?.some((item) => item !== modifier && item.name === normalized)) return true;
+  mergeExistingModifier(modifier, documentation, modifierDocumentation(documentation), inlineMode);
+  if (modifier.name !== normalized) {
+    modifier.selector ??= selector;
+    modifier.name = normalized;
+  }
+  return true;
+}
+
 /** Merges authored modifier documentation only into CSS-backed surfaces. */
 export function mergeAuthoredModifiers(
   doc: ParsedDoc,
@@ -270,7 +302,9 @@ export function mergeAuthoredModifiers(
   matchSurface: SelectorSubjectMatcher,
 ): void {
   for (const authored of doc.modifiers) {
-    mergeAuthoredModifier(authored, doc, acc, matcher, inlineMode, matchSurface);
+    if (!mergePartModifier(authored, doc, acc, matcher, inlineMode)) {
+      mergeAuthoredModifier(authored, doc, acc, matcher, inlineMode, matchSurface);
+    }
   }
 }
 

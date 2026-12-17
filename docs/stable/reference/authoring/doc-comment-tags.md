@@ -132,6 +132,11 @@ Functional selectors can still appear within a complex part selector.
 The `@modifier` example below uses the default **BEM** convention (`.base--x`). cssdoc supports other
 modifier conventions — see [modifier and state conventions](/reference/project/config#modifierconvention).
 
+For a CSS-backed BEM part modifier, use its full selector, such as
+`@modifier .card__body--compact — Compact body.` cssdoc attaches the description to the part's
+modifier. You can also use `{@as name}`, `{@interaction}`, and `{@deprecated}`; the tag doesn't
+create a modifier without a matching selector in CSS.
+
 | Tag                                                    | Documents                                                                 | Derived from           |
 | ------------------------------------------------------ | ------------------------------------------------------------------------- | ---------------------- |
 | `@modifier <x> — <desc>`                               | A modifier on the base class (class / bare name)                          | modifier selectors     |
