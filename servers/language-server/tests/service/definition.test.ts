@@ -68,3 +68,57 @@ test("authoring definition resolves a custom property used in CSS", () => {
     range: { start: { line: 2 } },
   });
 });
+
+test("qualified pseudo subjects navigate to the matching part's rule", () => {
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before - Decoration.
+ * @pseudo body::after - Missing.
+ * @pseudo .card__body::after - Also missing.
+ */
+.card {}
+.card__body::before { content: ""; }`;
+  const scope = {
+    dir: "",
+    index: createIndex(""),
+    severities: DEFAULT_RULE_SEVERITIES,
+    naming: {},
+  };
+  const lookup = (needle: string) =>
+    authoringDefinition(text, text.indexOf(needle) + 2, "card.css", undefined, () => scope);
+
+  expect(lookup("body::before")).toMatchObject({
+    uri: "card.css",
+    range: { start: { line: 7 } },
+  });
+  expect(lookup("body::after")).toBeUndefined();
+  expect(lookup(".card__body::after")).toBeUndefined();
+  expect(lookup("Decoration")).toBeUndefined();
+});
+
+test("qualified pseudo navigation does not choose an ambiguous owner", () => {
+  const text = `/** @component card
+ * @part .card__head {@as content}
+ * @part .card__body {@as content}
+ * @pseudo content::before - Decoration.
+ */
+.card {}
+.card__head::before {}
+.card__body::before {}`;
+  const scope = {
+    dir: "",
+    index: createIndex(""),
+    severities: DEFAULT_RULE_SEVERITIES,
+    naming: {},
+  };
+
+  expect(
+    authoringDefinition(
+      text,
+      text.indexOf("content::before") + 3,
+      "card.css",
+      undefined,
+      () => scope,
+    ),
+  ).toBeUndefined();
+});

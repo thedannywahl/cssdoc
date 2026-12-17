@@ -1,8 +1,15 @@
 import type { CssDocEntry, CssInterpolationRange } from "@cssdoc/core";
 import { dialectForFilename, resolveParser, type CssParse } from "@cssdoc/dialects";
-import { definitionForClass, definitionForCustomProperty } from "@cssdoc/providers";
+import type { CssDocIndex, RecordInfo } from "@cssdoc/index";
+import {
+  definitionForClass,
+  definitionForCustomProperty,
+  definitionForPartPseudo,
+  partPseudoSubjectAt,
+} from "@cssdoc/providers";
 
 import { tryCreateAuthoringIndex } from "./embedded-index.ts";
+import { offsetAt } from "./position.ts";
 import { cssClassTokenAt, propertyAt, resolveCssClass } from "./selectors.ts";
 import type { ConfigScope, LspLocation } from "./types.ts";
 
@@ -55,6 +62,8 @@ export function authoringDefinition(
     generatedRoots,
   );
   if (!index) return undefined;
+  const pseudo = partPseudoTarget(text, offset, index, scopeForPath(path).configuration);
+  if (pseudo) return toLocation(definitionForPartPseudo(pseudo.info, pseudo.subject, index));
   const prop = propertyAt(text, offset);
   if (prop) {
     const loc = definitionForCustomProperty(prop.name, index);
@@ -63,6 +72,25 @@ export function authoringDefinition(
   const cls = cssClassTokenAt(text, offset);
   const resolved = cls ? resolveCssClass(cls, index) : undefined;
   if (resolved) return toLocation(definitionForClass(resolved.base, resolved.token, index));
+  return undefined;
+}
+
+/** Finds a qualified pseudo argument in the current record's documentation comment. */
+function partPseudoTarget(
+  text: string,
+  offset: number,
+  index: CssDocIndex,
+  configuration: ConfigScope["configuration"],
+): { info: RecordInfo; subject: string } | undefined {
+  for (const info of index.records) {
+    const span = info.docCommentSpan;
+    if (!span) continue;
+    const start = offsetAt(text, { line: span.start.line - 1, character: span.start.column - 1 });
+    const end = offsetAt(text, { line: span.end.line - 1, character: span.end.column - 1 }) + 1;
+    if (offset < start || offset >= end) continue;
+    const subject = partPseudoSubjectAt(text.slice(start, end), offset - start, configuration);
+    return subject ? { info, subject } : undefined;
+  }
   return undefined;
 }
 

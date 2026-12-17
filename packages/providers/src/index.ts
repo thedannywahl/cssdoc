@@ -86,6 +86,7 @@ export {
   hoverForSelectorContext,
 } from "./hover.ts";
 export { selectorContextTarget, type SelectorContextTarget } from "./selector-context.ts";
+export { definitionForPartPseudo, partPseudoSubjectAt } from "./part-pseudo-authoring.ts";
 export {
   definitionForClass,
   definitionForCustomProperty,
