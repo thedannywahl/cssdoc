@@ -144,6 +144,22 @@ const HEADER_ARGUMENT_CASES: ReadonlyArray<{
   { header: "@member side-nav, toolbar {@restricted}", args: ["side-nav, toolbar"] },
 ];
 
+const NO_ARGUMENT_TAGS = [
+  "readonly",
+  "global",
+  "preventExtensions",
+  "sealed",
+  "frozen",
+  "structure",
+];
+
+test("covers every standard non-inline tag in the provider header role matrix", () => {
+  const tags = HEADER_ARGUMENT_CASES.map(({ header }) => header.split(" ")[0].slice(1));
+  const expected = CSSDOC_TAGS.filter(({ kind }) => kind !== "inline").map(({ name }) => name);
+
+  expect([...new Set([...tags, ...NO_ARGUMENT_TAGS])].toSorted()).toEqual(expected.toSorted());
+});
+
 test.each(HEADER_ARGUMENT_CASES)(
   "highlights the complete header argument for $header",
   ({ header, args, divider }) => {
@@ -172,15 +188,12 @@ test.each(HEADER_ARGUMENT_CASES)(
   },
 );
 
-test.each(["readonly", "global", "preventExtensions", "sealed", "frozen", "structure"])(
-  "does not invent a header argument for @%s",
-  (tag) => {
-    const source = `/** @${tag} */`;
-    const spans = highlightDocComment(source);
+test.each(NO_ARGUMENT_TAGS)("does not invent a header argument for @%s", (tag) => {
+  const source = `/** @${tag} */`;
+  const spans = highlightDocComment(source);
 
-    expect(spans.filter((span) => span.role === "argument")).toEqual([]);
-  },
-);
+  expect(spans.filter((span) => span.role === "argument")).toEqual([]);
+});
 
 test("does not invent a header argument for an incomplete @ref", () => {
   const spans = highlightDocComment("/** @ref */");
