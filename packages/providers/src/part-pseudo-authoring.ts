@@ -12,9 +12,18 @@ import {
   type Location,
   type RecordInfo,
 } from "@cssdoc/index";
+import { LINE_ENDING } from "@cssdoc/regex";
 
 import { codeSpan, escapeHoverProse } from "./aspects/hover-format.ts";
 import { highlightDocComment } from "./highlighting.ts";
+
+/** Resolves a subject without choosing among missing or ambiguous surfaces. */
+function resolveSubject(info: RecordInfo, subject: string) {
+  const parsed = parsePartPseudoArg(subject);
+  if (!parsed) return undefined;
+  const found = resolvePartPseudoSubject(info.entry.parts, parsed.owner, parsed.pseudo);
+  return found.status === "resolved" ? found : undefined;
+}
 
 /**
  * Finds a qualified pseudo subject at a position in one documentation comment.
@@ -58,7 +67,8 @@ export function partPseudoCompletionAt(
   const tag = spans.findLast(
     (item) => item.tag === "pseudo" && item.role === "blockTag" && item.end < offset,
   );
-  if (!tag || comment.slice(tag.end, offset).includes("\n")) return undefined;
+  if (!tag) return undefined;
+  if (LINE_ENDING.test(comment.slice(tag.end, offset))) return undefined;
   const argument = spans.find(
     (item) =>
       item.tag === "pseudo" &&
@@ -94,10 +104,7 @@ export function completePartPseudoSubjects(info: RecordInfo, prefix: string): st
     ];
     for (const subject of subjects) {
       if (!subject.startsWith(prefix)) continue;
-      const parsed = parsePartPseudoArg(subject);
-      if (!parsed) continue;
-      const resolved = resolvePartPseudoSubject(info.entry.parts, parsed.owner, parsed.pseudo);
-      if (resolved.status === "resolved") results.add(subject);
+      if (resolveSubject(info, subject)) results.add(subject);
     }
   }
   return [...results];
@@ -116,10 +123,8 @@ export function definitionForPartPseudo(
   subject: string,
   index: CssDocIndex,
 ): Location | undefined {
-  const parsed = parsePartPseudoArg(subject);
-  if (!parsed) return undefined;
-  const found = resolvePartPseudoSubject(info.entry.parts, parsed.owner, parsed.pseudo);
-  if (found.status !== "resolved") return undefined;
+  const found = resolveSubject(info, subject);
+  if (!found) return undefined;
   const key = partPseudoMemberKey(found.part, found.pseudo);
   const span = key === undefined ? undefined : info.memberSpans.get(key);
   return span ? { file: index.file, span } : undefined;
@@ -136,10 +141,8 @@ export function hoverForPartPseudo(
   info: RecordInfo,
   subject: string,
 ): { contents: string } | undefined {
-  const parsed = parsePartPseudoArg(subject);
-  if (!parsed) return undefined;
-  const found = resolvePartPseudoSubject(info.entry.parts, parsed.owner, parsed.pseudo);
-  if (found.status !== "resolved") return undefined;
+  const found = resolveSubject(info, subject);
+  if (!found) return undefined;
   const label = formatPartPseudoLabel(found.part, found.pseudo, codeSpan);
   return {
     contents: sanitizeMarkdownLinks(
