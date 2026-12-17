@@ -293,6 +293,25 @@ function textInScope(
     .join("");
 }
 
+function rangesInScope(
+  parts: ReadonlyArray<{ content: string; scopes: readonly string[] }>,
+  scope: string,
+): Array<{ from: number; to: number }> {
+  let offset = 0;
+  const ranges: Array<{ from: number; to: number }> = [];
+  for (const part of parts) {
+    const from = offset;
+    offset += part.content.length;
+    if (!part.scopes.includes(scope) || part.scopes.includes("meta.header-metadata.cssdoc")) {
+      continue;
+    }
+    const previous = ranges.at(-1);
+    if (previous?.to === from) previous.to = offset;
+    else ranges.push({ from, to: offset });
+  }
+  return ranges;
+}
+
 test("covers every standard non-inline tag in the TextMate header role matrix", () => {
   const sources = [
     ...SELECTOR_HEADER_CASES,
@@ -310,6 +329,56 @@ test("covers every standard non-inline tag in the TextMate header role matrix", 
   expect([...new Set([...tags, ...NO_ARGUMENT_HEADER_CASES])].toSorted()).toEqual(
     expected.toSorted(),
   );
+});
+
+test("keeps all header matrix subjects and dividers at their exact source ranges", async () => {
+  const highlighter = await createTestHighlighter();
+  const cases = [
+    ...SELECTOR_HEADER_CASES.map((item) => ({
+      ...item,
+      scope: "entity.other.attribute-name.part.cssdoc",
+    })),
+    ...ATTRIBUTE_STATE_CASES.map(({ state, ...item }) => ({
+      ...item,
+      argument: state,
+      scope: "support.type.custom-property.cssdoc",
+    })),
+    ...QUERY_HEADER_CASES.map((item) => ({ ...item, scope: "variable.parameter.cssdoc" })),
+    ...RECORD_HEADER_CASES.map((item) => ({ ...item, scope: "entity.name.type.cssdoc" })),
+    ...GENERIC_HEADER_CASES.map((item) => ({ ...item, scope: "variable.parameter.cssdoc" })),
+    ...MULTI_VALUE_HEADER_CASES,
+    ...REFERENCE_HEADER_CASES.map(({ number, identifier, ...item }) => ({
+      ...item,
+      argument: number || identifier,
+      scope: number ? "constant.numeric.cssdoc" : "variable.parameter.cssdoc",
+    })),
+    {
+      source: PROPERTY_HEADER,
+      argument: "--color",
+      divider: "—",
+      scope: "support.type.custom-property.cssdoc",
+    },
+  ];
+  try {
+    for (const { source, argument, divider, scope } of cases) {
+      const parts = partsFor(highlighter, source);
+      const start = argument ? source.indexOf(argument) : -1;
+      const dividerStart = divider
+        ? source.indexOf(` ${divider} `, start + argument.length) + 1
+        : -1;
+
+      expect({ source, ranges: rangesInScope(parts, scope) }).toEqual({
+        source,
+        ranges: argument ? [{ from: start, to: start + argument.length }] : [],
+      });
+      expect({ source, ranges: rangesInScope(parts, "punctuation.separator.cssdoc") }).toEqual({
+        source,
+        ranges: divider ? [{ from: dividerStart, to: dividerStart + divider.length }] : [],
+      });
+    }
+  } finally {
+    highlighter.dispose();
+  }
 });
 
 test("does not invent subjects for empty built-in headers", async () => {

@@ -148,17 +148,23 @@ test.each(HEADER_ARGUMENT_CASES)(
   ({ header, args, divider }) => {
     const source = `/** ${header} */`;
     const spans = highlightDocComment(source);
+    const expectedArguments = args.map((argument) => {
+      const start = source.indexOf(argument, source.indexOf(" ") + 1);
+      return { start, end: start + argument.length };
+    });
+    const dividerStart =
+      divider === undefined
+        ? -1
+        : source.indexOf(` ${divider} `, expectedArguments.at(-1)?.end ?? 0) + 1;
 
     expect(
-      spans
-        .filter((span) => span.role === "argument")
-        .map((span) => source.slice(span.start, span.end)),
-    ).toEqual(args);
+      spans.filter((span) => span.role === "argument").map(({ start, end }) => ({ start, end })),
+    ).toEqual(expectedArguments);
     expect(
-      spans
-        .filter((span) => span.role === "divider")
-        .map((span) => source.slice(span.start, span.end)),
-    ).toEqual(divider === undefined ? [] : [divider]);
+      spans.filter((span) => span.role === "divider").map(({ start, end }) => ({ start, end })),
+    ).toEqual(
+      divider === undefined ? [] : [{ start: dividerStart, end: dividerStart + divider.length }],
+    );
     expect(spans.every((span, index) => index === 0 || spans[index - 1].end <= span.start)).toBe(
       true,
     );

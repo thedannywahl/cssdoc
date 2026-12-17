@@ -226,6 +226,15 @@ const HEADER_METADATA_CASES: readonly HeaderMetadataCase[] = [
   },
 ];
 
+function expectedTokenRanges(text: string, tokens: ReadonlyArray<{ text: string; type: number }>) {
+  let end = 0;
+  return tokens.map(({ text: value, type }) => {
+    const startCharacter = text.indexOf(value, end);
+    end = startCharacter + value.length;
+    return { line: 0, startCharacter, length: value.length, type };
+  });
+}
+
 test("covers every standard non-inline tag in the semantic role matrix", () => {
   const expected = CSSDOC_TAGS.filter(({ kind }) => kind !== "inline").map(({ name }) => name);
 
@@ -251,13 +260,14 @@ test.each(HEADER_CASES)(
   "maps the complete @$tag header to exact semantic-token spans",
   ({ tag, header, argument, metadata, divider }) => {
     const text = `/** ${header} */`;
-    const line = text.split("\n");
     const service = new CssDocLanguageService(createIndex(""));
     const actual = service
       .semanticTokens(text)
       .toSorted((left, right) => left.startCharacter - right.startCharacter)
       .map((token) => ({
-        text: line[token.line].slice(token.startCharacter, token.startCharacter + token.length),
+        line: token.line,
+        startCharacter: token.startCharacter,
+        length: token.length,
         type: token.tokenType,
       }));
     const expected = [
@@ -274,7 +284,7 @@ test.each(HEADER_CASES)(
       ...(divider === undefined ? [] : [{ text: divider, type: 0 }]),
     ];
 
-    expect(actual).toEqual(expected);
+    expect(actual).toEqual(expectedTokenRanges(text, expected));
   },
 );
 
@@ -282,13 +292,14 @@ test.each(HEADER_METADATA_CASES)(
   "maps @$tag header metadata to exact semantic-token spans",
   ({ tag, header, argument, metadata, divider }) => {
     const text = `/** ${header} */`;
-    const line = text.split("\n");
     const service = new CssDocLanguageService(createIndex(""));
     const actual = service
       .semanticTokens(text)
       .toSorted((left, right) => left.startCharacter - right.startCharacter)
       .map((token) => ({
-        text: line[token.line].slice(token.startCharacter, token.startCharacter + token.length),
+        line: token.line,
+        startCharacter: token.startCharacter,
+        length: token.length,
         type: token.tokenType,
       }));
     const expected = [
@@ -301,6 +312,6 @@ test.each(HEADER_METADATA_CASES)(
       ...(divider === undefined ? [] : [{ text: divider, type: 0 }]),
     ];
 
-    expect(actual).toEqual(expected);
+    expect(actual).toEqual(expectedTokenRanges(text, expected));
   },
 );
