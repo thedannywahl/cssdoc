@@ -3,6 +3,29 @@ import { expect, test } from "vite-plus/test";
 
 import { hoverForClass } from "../../src/index.ts";
 
+test("record hover includes part pseudos with their owner, alias, and CSS selector", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Public decoration.
+ */ .card {}
+.card__body::before {}`);
+  const compact = hoverForClass("card", "card", index, "compact")?.contents;
+  const full = hoverForClass(
+    "card",
+    "card",
+    index,
+    "full",
+    undefined,
+    undefined,
+    undefined,
+    "markdown",
+  )?.contents;
+
+  expect(compact).toContain("1 pseudo-elements");
+  expect(full).toContain("`.card__body::before` (part: `body`; as `decoration`)");
+  expect(full).toContain("Public decoration.");
+});
+
 test("record hovers render missing prose references as labels", () => {
   const index = createIndex("/** @component button - See {@link elsewhere}. */ .button {}");
 

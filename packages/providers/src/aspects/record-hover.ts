@@ -6,8 +6,10 @@ import {
   type StructureNode,
 } from "@cssdoc/core";
 import { sanitizeMarkdownLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
+import { partPseudoSurfaces } from "@cssdoc/core/selectors";
 import {
   formatModifierRelationship,
+  formatPartPseudoLabel,
   linkedProseBody,
   mapProseReferences,
   markdownReference,
@@ -265,7 +267,10 @@ function recordHoverFacets(entry: RecordHoverEntry): string[] {
     hoverFacet("modifiers", entry.modifiers.length),
     hoverFacet("parts", entry.parts.length),
     hoverFacet("shadow parts", entry.shadowParts.length),
-    hoverFacet("pseudo-elements", entry.pseudoElements.length),
+    hoverFacet(
+      "pseudo-elements",
+      entry.pseudoElements.length + partPseudoSurfaces(entry.parts).length,
+    ),
     hoverFacet("states", entry.states.length),
     hoverFacet("custom properties", entry.cssPropertiesDeclared.length),
     hoverFacet("functions", entry.functions.length),
@@ -517,16 +522,16 @@ function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverC
         `- ${context.styled(`${COLON_CHAR}${COLON_CHAR}part${PAREN_OPEN_CHAR}${item.name}${PAREN_CLOSE_CHAR}`, "field")}${hoverDescriptionDash(entry, item.description, context)}`,
     ),
   );
-  setHoverList(
-    context,
-    "pseudoElements",
-    "symbol-misc",
-    "Pseudo-elements",
-    entry.pseudoElements.map(
+  setHoverList(context, "pseudoElements", "symbol-misc", "Pseudo-elements", [
+    ...entry.pseudoElements.map(
       (item) =>
         `- ${context.styled(`${COLON_CHAR}${COLON_CHAR}${item.name}`, "field")}${hoverDescriptionDash(entry, item.description, context)}`,
     ),
-  );
+    ...partPseudoSurfaces(entry.parts).map(
+      ({ part, pseudo }) =>
+        `- ${formatPartPseudoLabel(part, pseudo, (text) => context.styled(text, "field"))}${hoverDescriptionDash(entry, pseudo.description, context)}`,
+    ),
+  ]);
   setHoverList(
     context,
     "states",
