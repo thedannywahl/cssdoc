@@ -144,7 +144,8 @@ compatibility. Other generated classes, markup details, and whitespace are not s
 Generated pages use a skip link, semantic `header` and `main` landmarks, labeled `section` elements,
 column-scoped table headers, and captions. Wide tables scroll inside a keyboard-focusable region
 rather than forcing the whole page to overflow. Links remain underlined, keyboard focus is visible,
-and forced-colors mode uses system colors for key boundaries. Layout uses logical CSS properties
+forced-colors mode uses system colors for key boundaries, and reduced-transparency mode uses the
+page background for code and warning surfaces. Layout uses logical CSS properties
 and a narrow-viewport fallback; cascade layers and balanced headings are progressive enhancements.
 The base layout remains usable when those enhancements are ignored.
 

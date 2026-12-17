@@ -112,7 +112,7 @@ test("renders custom-block states and escapes values without exposing private oc
     `/** @component card
  * @priority good - Public note.
  * @priority "<script>" - Invalid note.
- * @priority hidden {@private} - Secret note.
+ * @priority private-priority {@private} - Secret note.
  */ .card {}`,
     { configuration },
   );
@@ -124,7 +124,7 @@ test("renders custom-block states and escapes values without exposing private oc
   expect(html).toContain("&lt;script&gt;");
   expect(html).not.toContain("<script>");
   expect(html).not.toContain("Secret note");
-  expect(html).not.toContain("hidden");
+  expect(html).not.toContain("private-priority");
 });
 
 test("renders selector contexts only from the selected projection", () => {
@@ -378,14 +378,14 @@ test("HTML resolves inherited related records in their provider scope", () => {
 
 test("single-record rendering hides unverified inline targets", () => {
   const [entry] =
-    parseCssDocs(`/** @component visible - Read {@link component:secret} or {@link component:hidden | Guide}.
+    parseCssDocs(`/** @component visible - Read {@link component:secret} or {@link component:unverified-target | Guide}.
  */ .visible {}`);
   const output = renderPage(entry);
 
   expect(output).toContain("reference");
   expect(output).toContain("Guide");
   expect(output).not.toContain("secret");
-  expect(output).not.toContain("hidden");
+  expect(output).not.toContain("unverified-target");
 });
 
 test("renders public structured links in record deprecation guidance", () => {
