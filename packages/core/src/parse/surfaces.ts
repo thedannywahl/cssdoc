@@ -79,7 +79,11 @@ function resolveAuthoredModifier(
     : matcher.selectorFor(subject);
   const key = selectorKey(selector, "modifier");
   if (key.status !== "valid") return undefined;
-  const matches = modifiersMatchingSelector(acc.modifiers.values(), key.key, (name) =>
+  const modifiers = [
+    ...acc.modifiers.values(),
+    ...[...acc.parts.values()].flatMap((part) => part.modifiers ?? []),
+  ];
+  const matches = modifiersMatchingSelector(modifiers, key.key, (name) =>
     matcher.selectorFor(name),
   );
   return matches.length === 1 ? matches[0] : undefined;
