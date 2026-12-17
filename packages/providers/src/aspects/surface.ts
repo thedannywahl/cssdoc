@@ -25,7 +25,7 @@ import {
 import { headerArgumentWithoutMetadata } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
-import { authoredPartPseudoDiagnostic } from "./part-pseudo.ts";
+import { authoredPartPseudoDiagnostic, undocumentedPartPseudoDiagnostics } from "./part-pseudo.ts";
 
 // ── shadow parts (`::part()`) ─────────────────────────────────────────────────────────────────────
 
@@ -652,6 +652,7 @@ export function createRecordSurfaceDiagnostics(
   return (info) => [
     ...authoredSurfaceDiagnostics(info, pseudoElementReferenceLookup, authoredAnyPseudoDiagnostic),
     ...undocumentedPseudoElementDiagnostics(info),
+    ...undocumentedPartPseudoDiagnostics(info),
     ...authoredSurfaceDiagnostics(info, stateLookup, authoredStateDiagnostic),
     ...undocumentedStateDiagnostics(info),
     ...authoredAtRuleSurfaceDiagnostics(info, atRuleLookup),

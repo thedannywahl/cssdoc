@@ -1,10 +1,16 @@
 import { isCssIdentifier, parsePartPseudoArg, type CssPart } from "@cssdoc/core/lite";
 import { identifierKey, resolvePartPseudoSubject } from "@cssdoc/core/selectors";
-import { resolveRecordReference, type RecordInfo, type ReferenceLookup } from "@cssdoc/index";
+import {
+  partPseudoMemberKey,
+  resolveRecordReference,
+  type RecordInfo,
+  type ReferenceLookup,
+} from "@cssdoc/index";
+import { ident } from "css-tree";
 
 import { headerArgumentWithoutMetadata } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
-import { warn } from "./diagnostics.ts";
+import { scaffoldDocLine, warn } from "./diagnostics.ts";
 import type { AuthoredRecordTag } from "./surface.ts";
 
 /** A CSS-backed pseudo-element on a part. */
@@ -83,6 +89,7 @@ export function authoredPartPseudoDiagnostic(
       span,
     });
   }
+
   if (record.status !== "resolved") return undefined;
   const resolution = resolvePartPseudoSubject(
     record.candidate.record.entry.parts,
@@ -102,4 +109,44 @@ export function authoredPartPseudoDiagnostic(
     record: info.entry.name,
     span,
   });
+}
+
+/** Whether the effective authored description for this part pseudo is private. */
+function hasPrivateDescription(info: RecordInfo, part: CssPart, pseudo: CssPseudoElement): boolean {
+  const tag = info.authoredDocTags?.findLast((item) => {
+    const resolved = authoredPseudoName(info, item);
+    return resolved?.part === part && resolved.pseudo === pseudo;
+  });
+  if (!tag?.hasDivider || !tag.prose?.text.trim()) return false;
+  return tag.headerMetadata.some(
+    (metadata) =>
+      metadata.tag === "private" && metadata.closed && metadata.nameEnd === metadata.end - 1,
+  );
+}
+
+/** Reports CSS-backed part pseudo-elements without descriptions and offers a scaffold. */
+export function undocumentedPartPseudoDiagnostics(info: RecordInfo): Diagnostic[] {
+  return info.entry.parts.flatMap((part) =>
+    (part.pseudoElements ?? []).flatMap((pseudo) => {
+      const key = partPseudoMemberKey(part, pseudo);
+      const span = key === undefined ? undefined : info.memberSpans.get(key);
+      if (!span || pseudo.description?.trim() || hasPrivateDescription(info, part, pseudo)) {
+        return [];
+      }
+      const owner = part.selector ?? `.${ident.encode(part.name)}`;
+      const selector = pseudo.selector ?? `::${ident.encode(pseudo.name)}`;
+      const subject = `${owner}${selector}`;
+      return [
+        warn({
+          aspect: "record",
+          rule: "undocumented-surface",
+          tag: "pseudo",
+          message: `Pseudo-element "${subject}" of "${info.entry.name}" has no @pseudo description.`,
+          record: info.entry.name,
+          span,
+          fix: scaffoldDocLine(info.docCommentSpan, `@pseudo ${subject} — TODO.`),
+        }),
+      ];
+    }),
+  );
 }

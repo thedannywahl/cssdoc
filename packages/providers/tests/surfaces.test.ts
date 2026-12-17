@@ -368,6 +368,27 @@ test("validates part-qualified pseudo subjects against their owning part", () =>
   );
 });
 
+test("reports undocumented part pseudos at their own CSS rules with qualified scaffolds", () => {
+  const indexed = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::after {@private} - Private.
+ */
+.card {}
+.card__body::before {}
+.card__body::after {}
+.card__footer::before {}`);
+  const diagnostics = lintModel(indexed).filter(
+    (diagnostic) => diagnostic.rule === "undocumented-surface" && diagnostic.tag === "pseudo",
+  );
+
+  expect(diagnostics).toHaveLength(2);
+  expect(diagnostics.map((diagnostic) => diagnostic.span?.start.line)).toEqual([6, 8]);
+  expect(diagnostics.map((diagnostic) => diagnostic.fix?.edits[0].text)).toEqual([
+    expect.stringContaining("@pseudo .card__body::before — TODO."),
+    expect.stringContaining("@pseudo .card__footer::before — TODO."),
+  ]);
+});
+
 test("keeps part pseudo aliases separate from root pseudo annotations", () => {
   const indexed = createIndex(`/** @component card
  * @pseudo ::before {@as decoration} - Root.
