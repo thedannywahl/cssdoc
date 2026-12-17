@@ -1,3 +1,4 @@
+import { CSSDOC_TAGS } from "@cssdoc/spec";
 import { createHighlighter } from "shiki";
 import { expect, test } from "vite-plus/test";
 
@@ -257,6 +258,8 @@ const NO_ARGUMENT_HEADER_CASES = [
   "structure",
 ];
 
+const PROPERTY_HEADER = '/** @property --color {@syntax "<color>"} — Color. */';
+
 async function createTestHighlighter() {
   const highlighter = await createHighlighter({
     langs: [cssdocGrammar, "css"],
@@ -289,6 +292,25 @@ function textInScope(
     .map((part) => part.content)
     .join("");
 }
+
+test("covers every standard non-inline tag in the TextMate header role matrix", () => {
+  const sources = [
+    ...SELECTOR_HEADER_CASES,
+    ...ATTRIBUTE_STATE_CASES,
+    ...QUERY_HEADER_CASES,
+    ...MULTI_VALUE_HEADER_CASES,
+    ...REFERENCE_HEADER_CASES,
+    ...RECORD_HEADER_CASES,
+    ...GENERIC_HEADER_CASES,
+  ].map(({ source }) => source);
+  sources.push(PROPERTY_HEADER);
+  const tags = sources.map((source) => source.split(" ")[1].slice(1));
+  const expected = CSSDOC_TAGS.filter(({ kind }) => kind !== "inline").map(({ name }) => name);
+
+  expect([...new Set([...tags, ...NO_ARGUMENT_HEADER_CASES])].toSorted()).toEqual(
+    expected.toSorted(),
+  );
+});
 
 test("tokenizes selector-shaped header values without swallowing metadata or prose", async () => {
   const highlighter = await createTestHighlighter();
@@ -481,8 +503,7 @@ test("tokenizes generic, list-valued, and metadata-bearing header arguments", as
 test("tokenizes property values and prose dividers around header metadata", async () => {
   const highlighter = await createTestHighlighter();
   try {
-    const source = '/** @property --color {@syntax "<color>"} — Color. */';
-    const parts = partsFor(highlighter, source);
+    const parts = partsFor(highlighter, PROPERTY_HEADER);
 
     expect(textInScope(parts, "support.type.custom-property.cssdoc")).toBe("--color");
     expect(textInScope(parts, "variable.parameter.cssdoc")).toContain("<color>");
