@@ -31,6 +31,16 @@ const SELECTOR_HEADER_CASES = [
     divider: "—",
   },
   { source: "/** @pseudo ::before - Pseudo. */", argument: "::before", divider: "-" },
+  {
+    source: "/** @pseudo body::before {@as decoration} - Icon. */",
+    argument: "body::before",
+    divider: "-",
+  },
+  {
+    source: '/** @pseudo [data-slot="body"]::after */',
+    argument: '[data-slot="body"]::after',
+    divider: "",
+  },
   { source: "/** @csspart header */", argument: "header", divider: "" },
   { source: "/** @slot actions */", argument: "actions", divider: "" },
   { source: "/** @wrapper :host-context(.page) */", argument: ":host-context(.page)", divider: "" },

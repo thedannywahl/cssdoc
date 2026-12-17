@@ -111,6 +111,8 @@ const HEADER_ARGUMENT_CASES: ReadonlyArray<{
   },
   { header: '@cssstate [aria-sort="ascending"]', args: ['[aria-sort="ascending"]'] },
   { header: "@pseudo ::before", args: ["::before"] },
+  { header: "@pseudo body::before {@as decoration} - Icon.", args: ["body::before"], divider: "-" },
+  { header: '@pseudo [data-slot="body"]::after', args: ['[data-slot="body"]::after'] },
   { header: "@wrapper .button-wrapper", args: [".button-wrapper"] },
   { header: "@slot actions", args: ["actions"] },
   { header: "@token --color, --space", args: ["--color, --space"] },
