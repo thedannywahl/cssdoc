@@ -112,6 +112,9 @@ reader continues to accept 1.0 snapshots with their original required selectors.
 If JSDoc tooling reads a cssdoc comment above the JavaScript declaration,
 move the comment inside the template or allow the cssdoc tags in your JSDoc or TSDoc configuration.
 Inside a template, escape backticks in fenced `@example` blocks so they survive extraction.
+JavaScript `\n`, `\r`, `\t`, and `\f` escapes outside CSS strings and comments become spaces in
+the CSS projection, preserving the host source's offsets and line numbers. Escapes inside strings
+and comments remain unchanged.
 
 ### Emit docs from SCSS in a Vue file
 
