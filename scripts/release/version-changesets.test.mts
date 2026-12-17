@@ -161,6 +161,57 @@ test("adopts beta.2 as rc.1, advances rc.2, and promotes 1.0 without rewriting b
   }
 });
 
+test("starts a new beta channel at beta.1 and advances it with the native counter", async () => {
+  const root = fixtureRoot("cssdoc-beta-start");
+  const manifests = [
+    { name: "@cssdoc/core", version: "1.0.0" },
+    { name: "@cssdoc/html", version: "1.0.0" },
+    { name: "@cssdoc/docs", version: "1.0.0", private: true },
+    { name: "cssdoc-vscode", version: "0.20.1001", private: true },
+  ];
+  const writeNote = (name: string, type: "minor" | "patch", summary: string) =>
+    writeFileSync(
+      join(root, `.changeset/${name}.md`),
+      `---\n"@cssdoc/core": ${type}\n---\n\n${summary}\n`,
+    );
+  try {
+    mkdirSync(join(root, ".changeset"));
+    writeFileSync(join(root, ".changeset/config.json"), config);
+    writeFileSync(
+      join(root, "package.json"),
+      '{"name":"fixture","version":"1.0.0","private":true}',
+    );
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n");
+    for (const [index, pkg] of manifests.entries()) {
+      mkdirSync(join(root, "packages", String(index)), { recursive: true });
+      writeFileSync(join(root, "packages", String(index), "package.json"), JSON.stringify(pkg));
+    }
+    symlinkSync(
+      fileURLToPath(new URL("../../node_modules", import.meta.url)),
+      join(root, "node_modules"),
+      "dir",
+    );
+    writeNote("first", "minor", "First beta improvement.");
+
+    await expect(versionWithChangesets(root, "beta")).resolves.toBe("1.1.0-beta.1");
+    expect(JSON.parse(readFileSync(join(root, ".changeset/pre.json"), "utf8"))).toEqual({
+      mode: "pre",
+      tag: "beta",
+    });
+
+    writeNote("second", "patch", "Second beta improvement.");
+
+    await expect(versionWithChangesets(root, "beta")).resolves.toBe("1.1.0-beta.2");
+    expect(
+      manifests.map((_, index) =>
+        packageVersion(join(root, "packages", String(index), "package.json")),
+      ),
+    ).toEqual(["1.1.0-beta.2", "1.1.0-beta.2", "1.0.0", "0.20.1001"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("rejects unsynchronized, invalid, or incomplete public release plans before applying versions", async () => {
   const root = fixtureRoot("cssdoc-invalid-release-plan");
   const writePackage = (name: string, value: unknown) => {

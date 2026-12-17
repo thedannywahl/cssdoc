@@ -153,6 +153,20 @@ test("synchronizes versioned schemas before snapshots without redundant build, t
   expect(versionWithChangesets).toHaveBeenCalledOnce();
 });
 
+test("prepares a beta version on its matching release line", async () => {
+  const root = fixture("release/1.1", "1.1.0-beta.1");
+
+  await expect(prepareRelease(root, "beta")).resolves.toBe("1.1.0-beta.1");
+
+  expect(syncDocsVersion).toHaveBeenCalledWith(root, "1.1.0-beta.1");
+  expect(readPreparationState(root)).toMatchObject({
+    status: "complete",
+    baseSha,
+    mode: "beta",
+    version: "1.1.0-beta.1",
+  });
+});
+
 test("retains failed output and refuses a destructive or double-version retry", async () => {
   const root = fixture();
   vi.mocked(syncDocsVersion).mockImplementation(() => {
