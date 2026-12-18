@@ -1,6 +1,6 @@
 # Migrate to cssdoc 1.x
 
-For a 1.0 project, see [upgrade from cssdoc 1.0](#upgrade-from-cssdoc-10). To migrate a
+For a 1.0 project, see [upgrade from cssdoc 1.0](#upgrade-from-cssdoc-1-0). To migrate a
 version-controlled project using 0.18.x, 0.19.x, or 0.20.x syntax, follow the steps below. The
 migrator rewrites safe cases and reports decisions that need your review. Use Node.js 26 or later.
 
@@ -106,7 +106,7 @@ helpers, or `_SOURCE` constants. Import native patterns and use their `.source` 
 compose new expressions. Use `RegExp.escape` for literal runtime input; it requires Node 24 or a
 current browser.
 
-## Upgrade from cssdoc 1.0
+## Upgrade from cssdoc 1.0 {#upgrade-from-cssdoc-1-0}
 
 Upgrade model consumers before producers. A 1.1 provider reader accepts supported 1.0 snapshots as
 untyped data, but a 1.0 consumer doesn't accept a 1.1 model. Generated-root records can omit

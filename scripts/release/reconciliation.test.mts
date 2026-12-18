@@ -212,7 +212,9 @@ test.each(["fresh", "authored"] as const)(
       expect(f.git("show", ":docs/next/guide.md")).toBe(
         state === "fresh" ? "released preview" : "unpublished preview",
       );
+
       const registry = parseDocsVersions(f.git("show", ":docs/.vitepress/versions/versions.jsonc"));
+
       expect(registry.versions.next.release).toBe("1.1.0-beta.1");
     } finally {
       rmSync(f.root, { recursive: true, force: true });

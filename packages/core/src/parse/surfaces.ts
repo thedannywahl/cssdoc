@@ -91,14 +91,16 @@ function resolveAuthoredModifier(
     : matcher.selectorFor(subject);
   const key = selectorKey(selector, "modifier");
   if (key.status !== "valid") return undefined;
-  const modifiers = [
-    ...acc.modifiers.values(),
-    ...[...acc.parts.values()].flatMap((part) => part.modifiers ?? []),
-  ];
-  const matches = modifiersMatchingSelector(modifiers, key.key, (name) =>
-    matcher.selectorFor(name),
+  const selectorFor = (name: string) => matcher.selectorFor(name);
+  const rootMatches = modifiersMatchingSelector([...acc.modifiers.values()], key.key, selectorFor);
+  if (rootMatches.length === 1) return rootMatches[0];
+  if (rootMatches.length > 1) return undefined;
+  const partMatches = modifiersMatchingSelector(
+    [...acc.parts.values()].flatMap((part) => part.modifiers ?? []),
+    key.key,
+    selectorFor,
   );
-  return matches.length === 1 ? matches[0] : undefined;
+  return partMatches.length === 1 ? partMatches[0] : undefined;
 }
 
 /** Resolves authored aliases and replacements only after all CSS-backed surfaces are collected. */
@@ -314,7 +316,8 @@ function mergePartModifier(
   const rootMatches = modifiersMatchingSelector(acc.modifiers.values(), key.key, (member) =>
     matcher.selectorFor(member),
   );
-  if (matching.length !== 1 || rootMatches.length > 0) return true;
+  if (rootMatches.length > 0) return false;
+  if (matching.length !== 1) return true;
   const { part, modifier } = matching[0];
   const normalized = matcher.normalizeMember(name);
   if (part.modifiers?.some((item) => item !== modifier && item.name === normalized)) return true;
