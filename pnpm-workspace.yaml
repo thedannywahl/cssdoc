@@ -134,7 +134,7 @@ catalogs:
     typedoc-plugin-markdown: ^4.14.1
     typedoc-vitepress-theme: ^1.1.4
     vitepress: 2.0.0-alpha.21
-    vitepress-plugin-banner: ^1.0.1
+    vitepress-plugin-banner: ^1.1.1
     vitepress-plugin-llms: ^1.15.0
     playwright: ^1.65.2
 
@@ -161,7 +161,7 @@ minimumReleaseAgeExclude:
   - fallow-similar-code
   - fallow-type-aware
   - vitepress
-  - vitepress-plugin-banner@1.0.1
+  - vitepress-plugin-banner@1.0.1 || 1.1.1
   - "@webref/css"
   - "@webref/elements"
 permissions:

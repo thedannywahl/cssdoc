@@ -13,7 +13,7 @@ function isNestedProject(directory: string, root: string): boolean {
 
 /** Whether default discovery should enter a directory. */
 function isDiscoverableDirectory(name: string): boolean {
-  return !name.startsWith(".") && !["node_modules", "dist", "build"].includes(name);
+  return !name.startsWith(".") && !["node_modules", "dist", "build", "generated"].includes(name);
 }
 
 /** Finds CSS beneath one config without entering nested projects or generated directories. */

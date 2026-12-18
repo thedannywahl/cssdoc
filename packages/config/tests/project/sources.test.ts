@@ -20,6 +20,7 @@ test("discovers project CSS without generated, hidden, or nested project files",
     write("src/b.css");
     write("src/a.css");
     write("src/other.scss");
+    write("formats/components/generated/utilities.css");
     write("dist/generated.css");
     write("build/generated.css");
     write("node_modules/example/a.css");
@@ -38,6 +39,16 @@ test("discovers project CSS without generated, hidden, or nested project files",
     expect(
       discoverProjectSources(explicit).map((path) => toPosixPath(relative(root, path))),
     ).toEqual(["dist/generated.css", "src/a.css", "src/b.css", "src/other.scss"]);
+
+    write(
+      "cssdoc.jsonc",
+      '{"configVersion": 1, "sources": ["dist/*.css", "formats/components/generated/*.css"]}',
+    );
+    const explicitGenerated = CssDocConfigFile.loadFile(join(root, "cssdoc.jsonc"));
+
+    expect(
+      discoverProjectSources(explicitGenerated).map((path) => toPosixPath(relative(root, path))),
+    ).toEqual(["dist/generated.css", "formats/components/generated/utilities.css"]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
