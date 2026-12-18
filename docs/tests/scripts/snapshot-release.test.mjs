@@ -195,7 +195,11 @@ test("builds a self-contained release playground and freezes API, reference data
       .map((name) => read(`playground/dist/${name}`))
       .join("\n");
 
-    expect(scripts).toContain("schemas/1.0/cssdoc.schema.json");
+    const configSchema = JSON.parse(readFileSync(join(root, "packages/config/cssdoc.schema.json")));
+
+    expect(scripts).toContain(
+      configSchema.$id.replace("https://cssdoc.dev/", "").replace("schemas/next/", "schemas/1.1/"),
+    );
     expect(scripts).not.toContain("schemas/next/cssdoc.schema.json");
     expect(scripts).toContain("A tabbed interface");
   } finally {
