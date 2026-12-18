@@ -23,4 +23,4 @@ when every origin is uniquely visible.
 
 <!-- cssdoc-docs-link -->
 
-[API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/index/)
+[API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/index/)

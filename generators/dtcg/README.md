@@ -7,4 +7,4 @@ Class-based parts and their wildcard families aren't design tokens and are omitt
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/1.0/guide/publish/generators) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/dtcg/)
+[Documentation](https://cssdoc.dev/next/guide/publish/generators) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/dtcg/)
