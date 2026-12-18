@@ -213,6 +213,22 @@ function consumedPreviewSources(
   );
 }
 
+/** Seed the first preview only when main has no independently authored sources. */
+function seedPreviewSources(
+  root: string,
+  main: string,
+  base: string,
+  mainRegistry: Registry,
+  releaseRegistry: Registry,
+): boolean {
+  return (
+    !mainRegistry.next &&
+    releaseRegistry.next !== undefined &&
+    !git(root, "ls-tree", "-r", "--name-only", main, "--", "docs/next/") &&
+    !git(root, "ls-tree", "-r", "--name-only", base, "--", "docs/next/")
+  );
+}
+
 /** Preserve notes changed on main while applying consumed release notes. */
 function reconcileNotes(root: string, base: string, release: string, main: string): void {
   const baseEntries = entries(root, base);
@@ -280,6 +296,29 @@ function integratePublishedSource(
   return { sourceBase, notesCurrent: git(root, "write-tree") };
 }
 
+/** Apply generated release files while preserving independent main previews. */
+function applyReleaseOutput(root: string, main: string, base: string, version: string): Registry {
+  const registry = (ref: string): Registry =>
+    parseDocsVersions(
+      execFileSync("git", ["show", `${ref}:${registryPath}`], { cwd: root, encoding: "utf8" }),
+    );
+  const mainRegistry = registry(main);
+  const releaseRegistry = registry(version);
+  const merged = mergeReleaseRegistry(mainRegistry, releaseRegistry, registry(base));
+  const retirePreview =
+    merged.next === undefined && consumedPreviewSources(root, main, base, version);
+  const seedPreview = seedPreviewSources(root, main, base, mainRegistry, releaseRegistry);
+  const excluded = [
+    ".",
+    ":(exclude).changeset/*.md",
+    ":(exclude).changeset/pre/*.md",
+    `:(exclude)${registryPath}`,
+    ...(retirePreview || seedPreview ? [] : [":(exclude)docs/next/**"]),
+  ];
+  applyPatch(root, diff(root, base, version, excluded));
+  return merged;
+}
+
 /** Reconcile the proven version commit and optionally its published source ancestry. */
 export function prepareReconciliation(
   root: string,
@@ -307,28 +346,7 @@ export function prepareReconciliation(
     .filter(Boolean);
   const unexpected = releasePaths.filter((path) => !managedReleasePath(path));
   if (unexpected.length > 0) throw new Error(`Unexpected version output: ${unexpected.join(", ")}`);
-  const registry = (ref: string): Registry =>
-    parseDocsVersions(
-      execFileSync("git", ["show", `${ref}:${registryPath}`], { cwd: root, encoding: "utf8" }),
-    );
-  const mainRegistry = registry(main);
-  const releaseRegistry = registry(version);
-  const merged = mergeReleaseRegistry(mainRegistry, releaseRegistry, registry(base));
-  const retirePreview =
-    merged.next === undefined && consumedPreviewSources(root, main, base, version);
-  const seedPreview =
-    !mainRegistry.next &&
-    releaseRegistry.next !== undefined &&
-    !git(root, "ls-tree", "-r", "--name-only", main, "--", "docs/next/") &&
-    !git(root, "ls-tree", "-r", "--name-only", base, "--", "docs/next/");
-  const excluded = [
-    ".",
-    ":(exclude).changeset/*.md",
-    ":(exclude).changeset/pre/*.md",
-    `:(exclude)${registryPath}`,
-    ...(retirePreview || seedPreview ? [] : [":(exclude)docs/next/**"]),
-  ];
-  applyPatch(root, diff(root, base, version, excluded));
+  const merged = applyReleaseOutput(root, main, base, version);
   reconcileNotes(root, base, version, source.notesCurrent);
   const contents = formatRegistry(merged);
   const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], {
