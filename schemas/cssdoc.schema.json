@@ -639,7 +639,7 @@
             null
           ],
           "description": "A record lacks a summary in its header.",
-          "markdownDescription": "A record lacks a summary in its header.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#missing-summary)"
+          "markdownDescription": "A record lacks a summary in its header.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#missing-summary)"
         },
         "unknown-release-stage": {
           "enum": [
@@ -649,7 +649,7 @@
             null
           ],
           "description": "An @stage value isn't among the configured release stages.",
-          "markdownDescription": "An `@stage` value isn't among the configured release stages.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-release-stage)"
+          "markdownDescription": "An `@stage` value isn't among the configured release stages.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-release-stage)"
         },
         "component-name-case": {
           "enum": [
@@ -659,7 +659,7 @@
             null
           ],
           "description": "Component class names must match the configured naming convention.",
-          "markdownDescription": "Component class names must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#component-name-case)"
+          "markdownDescription": "Component class names must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#component-name-case)"
         },
         "undocumented-template-selector": {
           "enum": [
@@ -669,7 +669,7 @@
             null
           ],
           "description": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.",
-          "markdownDescription": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#undocumented-template-selector)"
+          "markdownDescription": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#undocumented-template-selector)"
         },
         "part-name-case": {
           "enum": [
@@ -679,7 +679,7 @@
             null
           ],
           "description": "Part name must match the configured naming convention.",
-          "markdownDescription": "Part name must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#part-name-case)"
+          "markdownDescription": "Part name must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#part-name-case)"
         },
         "unknown-element": {
           "enum": [
@@ -689,7 +689,7 @@
             null
           ],
           "description": "An @element name isn't a known element or a valid custom element name.",
-          "markdownDescription": "An `@element` name isn't a known element or a valid custom element name.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-element)"
+          "markdownDescription": "An `@element` name isn't a known element or a valid custom element name.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-element)"
         },
         "obsolete-element": {
           "enum": [
@@ -699,7 +699,7 @@
             null
           ],
           "description": "An @element name is obsolete in the web platform.",
-          "markdownDescription": "An `@element` name is obsolete in the web platform.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#obsolete-element)"
+          "markdownDescription": "An `@element` name is obsolete in the web platform.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#obsolete-element)"
         },
         "invalid-property-syntax": {
           "enum": [
@@ -709,7 +709,7 @@
             null
           ],
           "description": "A custom property's syntax descriptor isn't a valid registration syntax.",
-          "markdownDescription": "A custom property's syntax descriptor isn't a valid registration syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-property-syntax)"
+          "markdownDescription": "A custom property's syntax descriptor isn't a valid registration syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-property-syntax)"
         },
         "deprecated-requires-canonical": {
           "enum": [
@@ -719,7 +719,7 @@
             null
           ],
           "description": "A deprecated modifier has neither a {@replacement} target nor a note.",
-          "markdownDescription": "A deprecated modifier has neither a `{@replacement}` target nor a note.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#deprecated-requires-canonical)"
+          "markdownDescription": "A deprecated modifier has neither a `{@replacement}` target nor a note.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#deprecated-requires-canonical)"
         },
         "duplicate-record-id": {
           "enum": [
@@ -729,7 +729,7 @@
             null
           ],
           "description": "Record identifier is duplicated within the same kind in this scope.",
-          "markdownDescription": "Record identifier is duplicated within the same kind in this scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-record-id)"
+          "markdownDescription": "Record identifier is duplicated within the same kind in this scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-record-id)"
         },
         "duplicate-record-id-cross-kind": {
           "enum": [
@@ -739,7 +739,7 @@
             null
           ],
           "description": "Records of different kinds share an ID.",
-          "markdownDescription": "Records of different kinds share an ID.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-record-id-cross-kind)"
+          "markdownDescription": "Records of different kinds share an ID.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-record-id-cross-kind)"
         },
         "structure-unknown-selector": {
           "enum": [
@@ -749,7 +749,7 @@
             null
           ],
           "description": "@structure references a selector that isn't the component class or a documented member.",
-          "markdownDescription": "`@structure` references a selector that isn't the component class or a documented member.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#structure-unknown-selector)"
+          "markdownDescription": "`@structure` references a selector that isn't the component class or a documented member.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#structure-unknown-selector)"
         },
         "unknown-annotation-ref": {
           "enum": [
@@ -759,7 +759,7 @@
             null
           ],
           "description": "@ref doesn't match an @annotation entry in the record.",
-          "markdownDescription": "`@ref` doesn't match an `@annotation` entry in the record.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-annotation-ref)"
+          "markdownDescription": "`@ref` doesn't match an `@annotation` entry in the record.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-annotation-ref)"
         },
         "readonly-redefinition": {
           "enum": [
@@ -769,7 +769,7 @@
             null
           ],
           "description": "A @readonly or @frozen record redefines a property with incompatible values.",
-          "markdownDescription": "A `@readonly` or `@frozen` record redefines a property with incompatible values.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#readonly-redefinition)"
+          "markdownDescription": "A `@readonly` or `@frozen` record redefines a property with incompatible values.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#readonly-redefinition)"
         },
         "sealed-reset-value": {
           "enum": [
@@ -779,7 +779,7 @@
             null
           ],
           "description": "A @sealed or @frozen record uses a disallowed reset keyword.",
-          "markdownDescription": "A `@sealed` or `@frozen` record uses a disallowed reset keyword.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#sealed-reset-value)"
+          "markdownDescription": "A `@sealed` or `@frozen` record uses a disallowed reset keyword.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#sealed-reset-value)"
         },
         "conflicting-global-modifier": {
           "enum": [
@@ -789,7 +789,7 @@
             null
           ],
           "description": "Component modifiers conflicting with global modifier definitions must be resolved.",
-          "markdownDescription": "Component modifiers conflicting with global modifier definitions must be resolved.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#conflicting-global-modifier)"
+          "markdownDescription": "Component modifiers conflicting with global modifier definitions must be resolved.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#conflicting-global-modifier)"
         },
         "invalid-default-value": {
           "enum": [
@@ -799,7 +799,7 @@
             null
           ],
           "description": "Custom property default value doesn't match declared syntax.",
-          "markdownDescription": "Custom property default value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-default-value)"
+          "markdownDescription": "Custom property default value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-default-value)"
         },
         "invalid-property-value": {
           "enum": [
@@ -809,7 +809,7 @@
             null
           ],
           "description": "Custom property value doesn't match declared syntax.",
-          "markdownDescription": "Custom property value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-property-value)"
+          "markdownDescription": "Custom property value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-property-value)"
         },
         "invalid-fallback-value": {
           "enum": [
@@ -819,7 +819,7 @@
             null
           ],
           "description": "A var() fallback doesn't match the custom property's declared syntax.",
-          "markdownDescription": "A `var()` fallback doesn't match the custom property's declared syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-fallback-value)"
+          "markdownDescription": "A `var()` fallback doesn't match the custom property's declared syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-fallback-value)"
         },
         "cssdoc-directive": {
           "enum": [
@@ -829,7 +829,7 @@
             null
           ],
           "description": "A cssdoc-expect-error directive matched no diagnostic on the next line.",
-          "markdownDescription": "A `cssdoc-expect-error` directive matched no diagnostic on the next line.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#cssdoc-directive)"
+          "markdownDescription": "A `cssdoc-expect-error` directive matched no diagnostic on the next line.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#cssdoc-directive)"
         },
         "malformed-tag-header": {
           "enum": [
@@ -839,7 +839,7 @@
             null
           ],
           "description": "A block-tag header is malformed or lacks a required argument.",
-          "markdownDescription": "A block-tag header is malformed or lacks a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#malformed-tag-header)"
+          "markdownDescription": "A block-tag header is malformed or lacks a required argument.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#malformed-tag-header)"
         },
         "missing-prose-divider": {
           "enum": [
@@ -849,7 +849,7 @@
             null
           ],
           "description": "Prose is missing the required divider after a tag subject.",
-          "markdownDescription": "Prose is missing the required divider after a tag subject.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#missing-prose-divider)"
+          "markdownDescription": "Prose is missing the required divider after a tag subject.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#missing-prose-divider)"
         },
         "duplicate-singleton-tag": {
           "enum": [
@@ -859,7 +859,7 @@
             null
           ],
           "description": "A tag that allows one occurrence appears more than once, including through an alias.",
-          "markdownDescription": "A tag that allows one occurrence appears more than once, including through an alias.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-singleton-tag)"
+          "markdownDescription": "A tag that allows one occurrence appears more than once, including through an alias.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-singleton-tag)"
         },
         "duplicate-singleton-metadata": {
           "enum": [
@@ -869,7 +869,7 @@
             null
           ],
           "description": "Singleton metadata occurs more than once in its applicable scope.",
-          "markdownDescription": "Singleton metadata occurs more than once in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-singleton-metadata)"
+          "markdownDescription": "Singleton metadata occurs more than once in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-singleton-metadata)"
         },
         "invalid-surface-subject": {
           "enum": [
@@ -879,7 +879,7 @@
             null
           ],
           "description": "An AST-backed surface tag has a subject that doesn't match its required syntax.",
-          "markdownDescription": "An AST-backed surface tag has a subject that doesn't match its required syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-surface-subject)"
+          "markdownDescription": "An AST-backed surface tag has a subject that doesn't match its required syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-surface-subject)"
         },
         "inheritance-cycle": {
           "enum": [
@@ -889,7 +889,7 @@
             null
           ],
           "description": "An annotation inheritance chain resolves back to an earlier annotation.",
-          "markdownDescription": "An annotation inheritance chain resolves back to an earlier annotation.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#inheritance-cycle)"
+          "markdownDescription": "An annotation inheritance chain resolves back to an earlier annotation.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#inheritance-cycle)"
         },
         "conflicting-annotation-definition": {
           "enum": [
@@ -899,7 +899,7 @@
             null
           ],
           "description": "An annotation name has conflicting definitions in its applicable scope.",
-          "markdownDescription": "An annotation name has conflicting definitions in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#conflicting-annotation-definition)"
+          "markdownDescription": "An annotation name has conflicting definitions in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#conflicting-annotation-definition)"
         },
         "unknown-block-tag": {
           "enum": [
@@ -909,7 +909,7 @@
             null
           ],
           "description": "A block tag isn't recognized by the built-in or configured tag vocabulary.",
-          "markdownDescription": "A block tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-block-tag)"
+          "markdownDescription": "A block tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-block-tag)"
         },
         "disabled-block-tag": {
           "enum": [
@@ -919,7 +919,7 @@
             null
           ],
           "description": "A recognized block tag is disabled by the effective configuration.",
-          "markdownDescription": "A recognized block tag is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#disabled-block-tag)"
+          "markdownDescription": "A recognized block tag is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#disabled-block-tag)"
         },
         "unknown-remark-kind": {
           "enum": [
@@ -929,7 +929,7 @@
             null
           ],
           "description": "A @remarks kind isn't recognized by the built-in or configured vocabulary.",
-          "markdownDescription": "A `@remarks` kind isn't recognized by the built-in or configured vocabulary.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-remark-kind)"
+          "markdownDescription": "A `@remarks` kind isn't recognized by the built-in or configured vocabulary.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-remark-kind)"
         },
         "disabled-remark-kind": {
           "enum": [
@@ -939,7 +939,7 @@
             null
           ],
           "description": "A recognized @remarks kind is disabled by the effective configuration.",
-          "markdownDescription": "A recognized `@remarks` kind is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#disabled-remark-kind)"
+          "markdownDescription": "A recognized `@remarks` kind is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#disabled-remark-kind)"
         },
         "invalid-inline-tag": {
           "enum": [
@@ -949,7 +949,7 @@
             null
           ],
           "description": "An inline tag has invalid syntax or is missing a required argument.",
-          "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-inline-tag)"
+          "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-inline-tag)"
         },
         "invalid-custom-block-value": {
           "enum": [
@@ -959,7 +959,7 @@
             null
           ],
           "description": "A declared custom block value doesn't satisfy its contract.",
-          "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-custom-block-value)"
+          "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-custom-block-value)"
         },
         "unknown-inline-tag": {
           "enum": [
@@ -969,7 +969,7 @@
             null
           ],
           "description": "An inline tag isn't recognized by the built-in or configured tag vocabulary.",
-          "markdownDescription": "An inline tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-inline-tag)"
+          "markdownDescription": "An inline tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-inline-tag)"
         },
         "empty-prose": {
           "enum": [
@@ -979,7 +979,7 @@
             null
           ],
           "description": "A prose tag has no description.",
-          "markdownDescription": "A prose tag has no description.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#empty-prose)"
+          "markdownDescription": "A prose tag has no description.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#empty-prose)"
         },
         "unattached-prose": {
           "enum": [
@@ -989,7 +989,7 @@
             null
           ],
           "description": "Text appears before the first block tag.",
-          "markdownDescription": "Text appears before the first block tag.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unattached-prose)"
+          "markdownDescription": "Text appears before the first block tag.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unattached-prose)"
         },
         "surface-not-found": {
           "enum": [
@@ -999,7 +999,7 @@
             null
           ],
           "description": "A valid authored surface subject has no matching AST-derived surface.",
-          "markdownDescription": "A valid authored surface subject has no matching AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#surface-not-found)"
+          "markdownDescription": "A valid authored surface subject has no matching AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#surface-not-found)"
         },
         "ambiguous-surface": {
           "enum": [
@@ -1009,7 +1009,7 @@
             null
           ],
           "description": "A valid authored surface subject matches more than one AST-derived surface.",
-          "markdownDescription": "A valid authored surface subject matches more than one AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#ambiguous-surface)"
+          "markdownDescription": "A valid authored surface subject matches more than one AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#ambiguous-surface)"
         },
         "undocumented-surface": {
           "enum": [
@@ -1019,7 +1019,7 @@
             null
           ],
           "description": "An AST-derived surface lacks a corresponding documentation tag.",
-          "markdownDescription": "An AST-derived surface lacks a corresponding documentation tag.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#undocumented-surface)"
+          "markdownDescription": "An AST-derived surface lacks a corresponding documentation tag.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#undocumented-surface)"
         },
         "conflicting-token-description": {
           "enum": [
@@ -1029,7 +1029,7 @@
             null
           ],
           "description": "Repeated @token tags provide different descriptions for the same consumed token; the first nonempty description remains effective.",
-          "markdownDescription": "Repeated `@token` tags provide different descriptions for the same consumed token; the first nonempty description remains effective.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#conflicting-token-description)"
+          "markdownDescription": "Repeated `@token` tags provide different descriptions for the same consumed token; the first nonempty description remains effective.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#conflicting-token-description)"
         },
         "property-descriptor-conflict": {
           "enum": [
@@ -1039,7 +1039,7 @@
             null
           ],
           "description": "An authored @property descriptor conflicts with its CSS @property registration.",
-          "markdownDescription": "An authored `@property` descriptor conflicts with its CSS `@property` registration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#property-descriptor-conflict)"
+          "markdownDescription": "An authored `@property` descriptor conflicts with its CSS `@property` registration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#property-descriptor-conflict)"
         },
         "reference-not-found": {
           "enum": [
@@ -1049,7 +1049,7 @@
             null
           ],
           "description": "A prose reference or relationship names a target that can't be resolved.",
-          "markdownDescription": "A prose reference or relationship names a target that can't be resolved.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#reference-not-found)"
+          "markdownDescription": "A prose reference or relationship names a target that can't be resolved.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#reference-not-found)"
         },
         "ambiguous-reference": {
           "enum": [
@@ -1059,7 +1059,7 @@
             null
           ],
           "description": "An unqualified prose reference or relationship matches multiple record targets.",
-          "markdownDescription": "An unqualified prose reference or relationship matches multiple record targets.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#ambiguous-reference)"
+          "markdownDescription": "An unqualified prose reference or relationship matches multiple record targets.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#ambiguous-reference)"
         },
         "relationship-conflict": {
           "enum": [
@@ -1069,7 +1069,7 @@
             null
           ],
           "description": "Authored relationship tags specify conflicting targets.",
-          "markdownDescription": "Authored relationship tags specify conflicting targets.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#relationship-conflict)"
+          "markdownDescription": "Authored relationship tags specify conflicting targets.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#relationship-conflict)"
         },
         "restriction-mismatch": {
           "enum": [
@@ -1079,7 +1079,7 @@
             null
           ],
           "description": "Parent-side and child-side membership declarations disagree about restriction.",
-          "markdownDescription": "Parent-side and child-side membership declarations disagree about restriction.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#restriction-mismatch)"
+          "markdownDescription": "Parent-side and child-side membership declarations disagree about restriction.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#restriction-mismatch)"
         },
         "modifier-guidance-mismatch": {
           "enum": [
@@ -1089,7 +1089,7 @@
             null
           ],
           "description": "Modifier guidance conflicts with the modifier's documented interaction or scope.",
-          "markdownDescription": "Modifier guidance conflicts with the modifier's documented interaction or scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#modifier-guidance-mismatch)"
+          "markdownDescription": "Modifier guidance conflicts with the modifier's documented interaction or scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#modifier-guidance-mismatch)"
         },
         "public-ref-to-private-annotation": {
           "enum": [
@@ -1099,7 +1099,7 @@
             null
           ],
           "description": "A public reference targets an annotation marked private.",
-          "markdownDescription": "A public reference targets an annotation marked private.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#public-ref-to-private-annotation)"
+          "markdownDescription": "A public reference targets an annotation marked private.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#public-ref-to-private-annotation)"
         },
         "unsafe-prose-link": {
           "enum": [
@@ -1109,7 +1109,7 @@
             null
           ],
           "description": "A prose link uses a URL scheme or form that isn't allowed.",
-          "markdownDescription": "A prose link uses a URL scheme or form that isn't allowed.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unsafe-prose-link)"
+          "markdownDescription": "A prose link uses a URL scheme or form that isn't allowed.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unsafe-prose-link)"
         },
         "since-format": {
           "enum": [
@@ -1119,7 +1119,7 @@
             null
           ],
           "description": "A @since value doesn't match the configured version format.",
-          "markdownDescription": "A `@since` value doesn't match the configured version format.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#since-format)"
+          "markdownDescription": "A `@since` value doesn't match the configured version format.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#since-format)"
         },
         "tag-order": {
           "enum": [
@@ -1129,7 +1129,7 @@
             null
           ],
           "description": "A tag, remark kind, or example label appears outside the configured order.",
-          "markdownDescription": "A tag, remark kind, or example label appears outside the configured order.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#tag-order)"
+          "markdownDescription": "A tag, remark kind, or example label appears outside the configured order.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#tag-order)"
         },
         "missing-membership-reciprocity": {
           "enum": [
@@ -1139,7 +1139,7 @@
             null
           ],
           "description": "A parent-side @member or child-side @memberOf claim lacks a reciprocal declaration.",
-          "markdownDescription": "A parent-side `@member` or child-side `@memberOf` claim lacks a reciprocal declaration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#missing-membership-reciprocity)"
+          "markdownDescription": "A parent-side `@member` or child-side `@memberOf` claim lacks a reciprocal declaration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#missing-membership-reciprocity)"
         },
         "record-deprecation-requires-replacement": {
           "enum": [
@@ -1149,7 +1149,7 @@
             null
           ],
           "description": "A deprecated record doesn't identify a replacement.",
-          "markdownDescription": "A deprecated record doesn't identify a replacement.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#record-deprecation-requires-replacement)"
+          "markdownDescription": "A deprecated record doesn't identify a replacement.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#record-deprecation-requires-replacement)"
         },
         "markdown-unclosed-fence": {
           "enum": [
@@ -1159,7 +1159,7 @@
             null
           ],
           "description": "A fenced Markdown code block in prose isn't closed.",
-          "markdownDescription": "A fenced Markdown code block in prose isn't closed.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#markdown-unclosed-fence)"
+          "markdownDescription": "A fenced Markdown code block in prose isn't closed.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#markdown-unclosed-fence)"
         },
         "markdown-in-plain-prose": {
           "enum": [
@@ -1169,7 +1169,7 @@
             null
           ],
           "description": "Markdown syntax appears in prose configured to use plain-text rendering.",
-          "markdownDescription": "Markdown syntax appears in prose configured to use plain-text rendering.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#markdown-in-plain-prose)"
+          "markdownDescription": "Markdown syntax appears in prose configured to use plain-text rendering.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#markdown-in-plain-prose)"
         },
         "restricted-member-outside-structure": {
           "enum": [
@@ -1179,7 +1179,7 @@
             null
           ],
           "description": "A restricted member isn't included in its parent's @structure.",
-          "markdownDescription": "A restricted member isn't included in its parent's `@structure`.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#restricted-member-outside-structure)"
+          "markdownDescription": "A restricted member isn't included in its parent's `@structure`.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#restricted-member-outside-structure)"
         },
         "unknown-modifier": {
           "enum": [
@@ -1189,7 +1189,7 @@
             null
           ],
           "description": "Applied or referenced modifier isn't documented for the component.",
-          "markdownDescription": "Applied or referenced modifier isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-modifier)"
+          "markdownDescription": "Applied or referenced modifier isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-modifier)"
         },
         "deprecated-modifier": {
           "enum": [
@@ -1199,7 +1199,7 @@
             null
           ],
           "description": "A consumer uses a deprecated modifier.",
-          "markdownDescription": "A consumer uses a deprecated modifier.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#deprecated-modifier)"
+          "markdownDescription": "A consumer uses a deprecated modifier.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#deprecated-modifier)"
         },
         "disallowed-element": {
           "enum": [
@@ -1209,7 +1209,7 @@
             null
           ],
           "description": "A component is applied to an HTML element outside its @element allow-list.",
-          "markdownDescription": "A component is applied to an HTML element outside its `@element` allow-list.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#disallowed-element)"
+          "markdownDescription": "A component is applied to an HTML element outside its `@element` allow-list.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#disallowed-element)"
         },
         "unknown-state": {
           "enum": [
@@ -1219,7 +1219,7 @@
             null
           ],
           "description": "Applied or referenced pseudo-class state isn't documented for the component.",
-          "markdownDescription": "Applied or referenced pseudo-class state isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-state)"
+          "markdownDescription": "Applied or referenced pseudo-class state isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-state)"
         },
         "unknown-part": {
           "enum": [
@@ -1229,7 +1229,7 @@
             null
           ],
           "description": "Applied or referenced part isn't documented for the component.",
-          "markdownDescription": "Applied or referenced part isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-part)"
+          "markdownDescription": "Applied or referenced part isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-part)"
         },
         "unknown-custom-property": {
           "enum": [
@@ -1239,7 +1239,7 @@
             null
           ],
           "description": "A var() references a property in one of the project's propertyNamespaces that isn't documented.",
-          "markdownDescription": "A `var()` references a property in one of the project's `propertyNamespaces` that isn't documented.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-custom-property)"
+          "markdownDescription": "A `var()` references a property in one of the project's `propertyNamespaces` that isn't documented.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-custom-property)"
         }
       }
     },
@@ -1268,7 +1268,7 @@
                   null
                 ],
                 "description": "A record lacks a summary in its header.",
-                "markdownDescription": "A record lacks a summary in its header.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#missing-summary)"
+                "markdownDescription": "A record lacks a summary in its header.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#missing-summary)"
               },
               "unknown-release-stage": {
                 "enum": [
@@ -1278,7 +1278,7 @@
                   null
                 ],
                 "description": "An @stage value isn't among the configured release stages.",
-                "markdownDescription": "An `@stage` value isn't among the configured release stages.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-release-stage)"
+                "markdownDescription": "An `@stage` value isn't among the configured release stages.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-release-stage)"
               },
               "component-name-case": {
                 "enum": [
@@ -1288,7 +1288,7 @@
                   null
                 ],
                 "description": "Component class names must match the configured naming convention.",
-                "markdownDescription": "Component class names must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#component-name-case)"
+                "markdownDescription": "Component class names must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#component-name-case)"
               },
               "undocumented-template-selector": {
                 "enum": [
@@ -1298,7 +1298,7 @@
                   null
                 ],
                 "description": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.",
-                "markdownDescription": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#undocumented-template-selector)"
+                "markdownDescription": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#undocumented-template-selector)"
               },
               "part-name-case": {
                 "enum": [
@@ -1308,7 +1308,7 @@
                   null
                 ],
                 "description": "Part name must match the configured naming convention.",
-                "markdownDescription": "Part name must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#part-name-case)"
+                "markdownDescription": "Part name must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#part-name-case)"
               },
               "unknown-element": {
                 "enum": [
@@ -1318,7 +1318,7 @@
                   null
                 ],
                 "description": "An @element name isn't a known element or a valid custom element name.",
-                "markdownDescription": "An `@element` name isn't a known element or a valid custom element name.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-element)"
+                "markdownDescription": "An `@element` name isn't a known element or a valid custom element name.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-element)"
               },
               "obsolete-element": {
                 "enum": [
@@ -1328,7 +1328,7 @@
                   null
                 ],
                 "description": "An @element name is obsolete in the web platform.",
-                "markdownDescription": "An `@element` name is obsolete in the web platform.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#obsolete-element)"
+                "markdownDescription": "An `@element` name is obsolete in the web platform.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#obsolete-element)"
               },
               "invalid-property-syntax": {
                 "enum": [
@@ -1338,7 +1338,7 @@
                   null
                 ],
                 "description": "A custom property's syntax descriptor isn't a valid registration syntax.",
-                "markdownDescription": "A custom property's syntax descriptor isn't a valid registration syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-property-syntax)"
+                "markdownDescription": "A custom property's syntax descriptor isn't a valid registration syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-property-syntax)"
               },
               "deprecated-requires-canonical": {
                 "enum": [
@@ -1348,7 +1348,7 @@
                   null
                 ],
                 "description": "A deprecated modifier has neither a {@replacement} target nor a note.",
-                "markdownDescription": "A deprecated modifier has neither a `{@replacement}` target nor a note.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#deprecated-requires-canonical)"
+                "markdownDescription": "A deprecated modifier has neither a `{@replacement}` target nor a note.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#deprecated-requires-canonical)"
               },
               "duplicate-record-id": {
                 "enum": [
@@ -1358,7 +1358,7 @@
                   null
                 ],
                 "description": "Record identifier is duplicated within the same kind in this scope.",
-                "markdownDescription": "Record identifier is duplicated within the same kind in this scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-record-id)"
+                "markdownDescription": "Record identifier is duplicated within the same kind in this scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-record-id)"
               },
               "duplicate-record-id-cross-kind": {
                 "enum": [
@@ -1368,7 +1368,7 @@
                   null
                 ],
                 "description": "Records of different kinds share an ID.",
-                "markdownDescription": "Records of different kinds share an ID.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-record-id-cross-kind)"
+                "markdownDescription": "Records of different kinds share an ID.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-record-id-cross-kind)"
               },
               "structure-unknown-selector": {
                 "enum": [
@@ -1378,7 +1378,7 @@
                   null
                 ],
                 "description": "@structure references a selector that isn't the component class or a documented member.",
-                "markdownDescription": "`@structure` references a selector that isn't the component class or a documented member.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#structure-unknown-selector)"
+                "markdownDescription": "`@structure` references a selector that isn't the component class or a documented member.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#structure-unknown-selector)"
               },
               "unknown-annotation-ref": {
                 "enum": [
@@ -1388,7 +1388,7 @@
                   null
                 ],
                 "description": "@ref doesn't match an @annotation entry in the record.",
-                "markdownDescription": "`@ref` doesn't match an `@annotation` entry in the record.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-annotation-ref)"
+                "markdownDescription": "`@ref` doesn't match an `@annotation` entry in the record.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-annotation-ref)"
               },
               "readonly-redefinition": {
                 "enum": [
@@ -1398,7 +1398,7 @@
                   null
                 ],
                 "description": "A @readonly or @frozen record redefines a property with incompatible values.",
-                "markdownDescription": "A `@readonly` or `@frozen` record redefines a property with incompatible values.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#readonly-redefinition)"
+                "markdownDescription": "A `@readonly` or `@frozen` record redefines a property with incompatible values.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#readonly-redefinition)"
               },
               "sealed-reset-value": {
                 "enum": [
@@ -1408,7 +1408,7 @@
                   null
                 ],
                 "description": "A @sealed or @frozen record uses a disallowed reset keyword.",
-                "markdownDescription": "A `@sealed` or `@frozen` record uses a disallowed reset keyword.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#sealed-reset-value)"
+                "markdownDescription": "A `@sealed` or `@frozen` record uses a disallowed reset keyword.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#sealed-reset-value)"
               },
               "conflicting-global-modifier": {
                 "enum": [
@@ -1418,7 +1418,7 @@
                   null
                 ],
                 "description": "Component modifiers conflicting with global modifier definitions must be resolved.",
-                "markdownDescription": "Component modifiers conflicting with global modifier definitions must be resolved.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#conflicting-global-modifier)"
+                "markdownDescription": "Component modifiers conflicting with global modifier definitions must be resolved.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#conflicting-global-modifier)"
               },
               "invalid-default-value": {
                 "enum": [
@@ -1428,7 +1428,7 @@
                   null
                 ],
                 "description": "Custom property default value doesn't match declared syntax.",
-                "markdownDescription": "Custom property default value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-default-value)"
+                "markdownDescription": "Custom property default value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-default-value)"
               },
               "invalid-property-value": {
                 "enum": [
@@ -1438,7 +1438,7 @@
                   null
                 ],
                 "description": "Custom property value doesn't match declared syntax.",
-                "markdownDescription": "Custom property value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-property-value)"
+                "markdownDescription": "Custom property value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-property-value)"
               },
               "invalid-fallback-value": {
                 "enum": [
@@ -1448,7 +1448,7 @@
                   null
                 ],
                 "description": "A var() fallback doesn't match the custom property's declared syntax.",
-                "markdownDescription": "A `var()` fallback doesn't match the custom property's declared syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-fallback-value)"
+                "markdownDescription": "A `var()` fallback doesn't match the custom property's declared syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-fallback-value)"
               },
               "cssdoc-directive": {
                 "enum": [
@@ -1458,7 +1458,7 @@
                   null
                 ],
                 "description": "A cssdoc-expect-error directive matched no diagnostic on the next line.",
-                "markdownDescription": "A `cssdoc-expect-error` directive matched no diagnostic on the next line.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#cssdoc-directive)"
+                "markdownDescription": "A `cssdoc-expect-error` directive matched no diagnostic on the next line.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#cssdoc-directive)"
               },
               "malformed-tag-header": {
                 "enum": [
@@ -1468,7 +1468,7 @@
                   null
                 ],
                 "description": "A block-tag header is malformed or lacks a required argument.",
-                "markdownDescription": "A block-tag header is malformed or lacks a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#malformed-tag-header)"
+                "markdownDescription": "A block-tag header is malformed or lacks a required argument.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#malformed-tag-header)"
               },
               "missing-prose-divider": {
                 "enum": [
@@ -1478,7 +1478,7 @@
                   null
                 ],
                 "description": "Prose is missing the required divider after a tag subject.",
-                "markdownDescription": "Prose is missing the required divider after a tag subject.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#missing-prose-divider)"
+                "markdownDescription": "Prose is missing the required divider after a tag subject.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#missing-prose-divider)"
               },
               "duplicate-singleton-tag": {
                 "enum": [
@@ -1488,7 +1488,7 @@
                   null
                 ],
                 "description": "A tag that allows one occurrence appears more than once, including through an alias.",
-                "markdownDescription": "A tag that allows one occurrence appears more than once, including through an alias.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-singleton-tag)"
+                "markdownDescription": "A tag that allows one occurrence appears more than once, including through an alias.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-singleton-tag)"
               },
               "duplicate-singleton-metadata": {
                 "enum": [
@@ -1498,7 +1498,7 @@
                   null
                 ],
                 "description": "Singleton metadata occurs more than once in its applicable scope.",
-                "markdownDescription": "Singleton metadata occurs more than once in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-singleton-metadata)"
+                "markdownDescription": "Singleton metadata occurs more than once in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-singleton-metadata)"
               },
               "invalid-surface-subject": {
                 "enum": [
@@ -1508,7 +1508,7 @@
                   null
                 ],
                 "description": "An AST-backed surface tag has a subject that doesn't match its required syntax.",
-                "markdownDescription": "An AST-backed surface tag has a subject that doesn't match its required syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-surface-subject)"
+                "markdownDescription": "An AST-backed surface tag has a subject that doesn't match its required syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-surface-subject)"
               },
               "inheritance-cycle": {
                 "enum": [
@@ -1518,7 +1518,7 @@
                   null
                 ],
                 "description": "An annotation inheritance chain resolves back to an earlier annotation.",
-                "markdownDescription": "An annotation inheritance chain resolves back to an earlier annotation.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#inheritance-cycle)"
+                "markdownDescription": "An annotation inheritance chain resolves back to an earlier annotation.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#inheritance-cycle)"
               },
               "conflicting-annotation-definition": {
                 "enum": [
@@ -1528,7 +1528,7 @@
                   null
                 ],
                 "description": "An annotation name has conflicting definitions in its applicable scope.",
-                "markdownDescription": "An annotation name has conflicting definitions in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#conflicting-annotation-definition)"
+                "markdownDescription": "An annotation name has conflicting definitions in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#conflicting-annotation-definition)"
               },
               "unknown-block-tag": {
                 "enum": [
@@ -1538,7 +1538,7 @@
                   null
                 ],
                 "description": "A block tag isn't recognized by the built-in or configured tag vocabulary.",
-                "markdownDescription": "A block tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-block-tag)"
+                "markdownDescription": "A block tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-block-tag)"
               },
               "disabled-block-tag": {
                 "enum": [
@@ -1548,7 +1548,7 @@
                   null
                 ],
                 "description": "A recognized block tag is disabled by the effective configuration.",
-                "markdownDescription": "A recognized block tag is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#disabled-block-tag)"
+                "markdownDescription": "A recognized block tag is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#disabled-block-tag)"
               },
               "unknown-remark-kind": {
                 "enum": [
@@ -1558,7 +1558,7 @@
                   null
                 ],
                 "description": "A @remarks kind isn't recognized by the built-in or configured vocabulary.",
-                "markdownDescription": "A `@remarks` kind isn't recognized by the built-in or configured vocabulary.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-remark-kind)"
+                "markdownDescription": "A `@remarks` kind isn't recognized by the built-in or configured vocabulary.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-remark-kind)"
               },
               "disabled-remark-kind": {
                 "enum": [
@@ -1568,7 +1568,7 @@
                   null
                 ],
                 "description": "A recognized @remarks kind is disabled by the effective configuration.",
-                "markdownDescription": "A recognized `@remarks` kind is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#disabled-remark-kind)"
+                "markdownDescription": "A recognized `@remarks` kind is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#disabled-remark-kind)"
               },
               "invalid-inline-tag": {
                 "enum": [
@@ -1578,7 +1578,7 @@
                   null
                 ],
                 "description": "An inline tag has invalid syntax or is missing a required argument.",
-                "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-inline-tag)"
+                "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-inline-tag)"
               },
               "invalid-custom-block-value": {
                 "enum": [
@@ -1588,7 +1588,7 @@
                   null
                 ],
                 "description": "A declared custom block value doesn't satisfy its contract.",
-                "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-custom-block-value)"
+                "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-custom-block-value)"
               },
               "unknown-inline-tag": {
                 "enum": [
@@ -1598,7 +1598,7 @@
                   null
                 ],
                 "description": "An inline tag isn't recognized by the built-in or configured tag vocabulary.",
-                "markdownDescription": "An inline tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-inline-tag)"
+                "markdownDescription": "An inline tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-inline-tag)"
               },
               "empty-prose": {
                 "enum": [
@@ -1608,7 +1608,7 @@
                   null
                 ],
                 "description": "A prose tag has no description.",
-                "markdownDescription": "A prose tag has no description.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#empty-prose)"
+                "markdownDescription": "A prose tag has no description.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#empty-prose)"
               },
               "unattached-prose": {
                 "enum": [
@@ -1618,7 +1618,7 @@
                   null
                 ],
                 "description": "Text appears before the first block tag.",
-                "markdownDescription": "Text appears before the first block tag.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unattached-prose)"
+                "markdownDescription": "Text appears before the first block tag.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unattached-prose)"
               },
               "surface-not-found": {
                 "enum": [
@@ -1628,7 +1628,7 @@
                   null
                 ],
                 "description": "A valid authored surface subject has no matching AST-derived surface.",
-                "markdownDescription": "A valid authored surface subject has no matching AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#surface-not-found)"
+                "markdownDescription": "A valid authored surface subject has no matching AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#surface-not-found)"
               },
               "ambiguous-surface": {
                 "enum": [
@@ -1638,7 +1638,7 @@
                   null
                 ],
                 "description": "A valid authored surface subject matches more than one AST-derived surface.",
-                "markdownDescription": "A valid authored surface subject matches more than one AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#ambiguous-surface)"
+                "markdownDescription": "A valid authored surface subject matches more than one AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#ambiguous-surface)"
               },
               "undocumented-surface": {
                 "enum": [
@@ -1648,7 +1648,7 @@
                   null
                 ],
                 "description": "An AST-derived surface lacks a corresponding documentation tag.",
-                "markdownDescription": "An AST-derived surface lacks a corresponding documentation tag.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#undocumented-surface)"
+                "markdownDescription": "An AST-derived surface lacks a corresponding documentation tag.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#undocumented-surface)"
               },
               "conflicting-token-description": {
                 "enum": [
@@ -1658,7 +1658,7 @@
                   null
                 ],
                 "description": "Repeated @token tags provide different descriptions for the same consumed token; the first nonempty description remains effective.",
-                "markdownDescription": "Repeated `@token` tags provide different descriptions for the same consumed token; the first nonempty description remains effective.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#conflicting-token-description)"
+                "markdownDescription": "Repeated `@token` tags provide different descriptions for the same consumed token; the first nonempty description remains effective.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#conflicting-token-description)"
               },
               "property-descriptor-conflict": {
                 "enum": [
@@ -1668,7 +1668,7 @@
                   null
                 ],
                 "description": "An authored @property descriptor conflicts with its CSS @property registration.",
-                "markdownDescription": "An authored `@property` descriptor conflicts with its CSS `@property` registration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#property-descriptor-conflict)"
+                "markdownDescription": "An authored `@property` descriptor conflicts with its CSS `@property` registration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#property-descriptor-conflict)"
               },
               "reference-not-found": {
                 "enum": [
@@ -1678,7 +1678,7 @@
                   null
                 ],
                 "description": "A prose reference or relationship names a target that can't be resolved.",
-                "markdownDescription": "A prose reference or relationship names a target that can't be resolved.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#reference-not-found)"
+                "markdownDescription": "A prose reference or relationship names a target that can't be resolved.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#reference-not-found)"
               },
               "ambiguous-reference": {
                 "enum": [
@@ -1688,7 +1688,7 @@
                   null
                 ],
                 "description": "An unqualified prose reference or relationship matches multiple record targets.",
-                "markdownDescription": "An unqualified prose reference or relationship matches multiple record targets.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#ambiguous-reference)"
+                "markdownDescription": "An unqualified prose reference or relationship matches multiple record targets.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#ambiguous-reference)"
               },
               "relationship-conflict": {
                 "enum": [
@@ -1698,7 +1698,7 @@
                   null
                 ],
                 "description": "Authored relationship tags specify conflicting targets.",
-                "markdownDescription": "Authored relationship tags specify conflicting targets.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#relationship-conflict)"
+                "markdownDescription": "Authored relationship tags specify conflicting targets.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#relationship-conflict)"
               },
               "restriction-mismatch": {
                 "enum": [
@@ -1708,7 +1708,7 @@
                   null
                 ],
                 "description": "Parent-side and child-side membership declarations disagree about restriction.",
-                "markdownDescription": "Parent-side and child-side membership declarations disagree about restriction.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#restriction-mismatch)"
+                "markdownDescription": "Parent-side and child-side membership declarations disagree about restriction.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#restriction-mismatch)"
               },
               "modifier-guidance-mismatch": {
                 "enum": [
@@ -1718,7 +1718,7 @@
                   null
                 ],
                 "description": "Modifier guidance conflicts with the modifier's documented interaction or scope.",
-                "markdownDescription": "Modifier guidance conflicts with the modifier's documented interaction or scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#modifier-guidance-mismatch)"
+                "markdownDescription": "Modifier guidance conflicts with the modifier's documented interaction or scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#modifier-guidance-mismatch)"
               },
               "public-ref-to-private-annotation": {
                 "enum": [
@@ -1728,7 +1728,7 @@
                   null
                 ],
                 "description": "A public reference targets an annotation marked private.",
-                "markdownDescription": "A public reference targets an annotation marked private.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#public-ref-to-private-annotation)"
+                "markdownDescription": "A public reference targets an annotation marked private.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#public-ref-to-private-annotation)"
               },
               "unsafe-prose-link": {
                 "enum": [
@@ -1738,7 +1738,7 @@
                   null
                 ],
                 "description": "A prose link uses a URL scheme or form that isn't allowed.",
-                "markdownDescription": "A prose link uses a URL scheme or form that isn't allowed.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unsafe-prose-link)"
+                "markdownDescription": "A prose link uses a URL scheme or form that isn't allowed.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unsafe-prose-link)"
               },
               "since-format": {
                 "enum": [
@@ -1748,7 +1748,7 @@
                   null
                 ],
                 "description": "A @since value doesn't match the configured version format.",
-                "markdownDescription": "A `@since` value doesn't match the configured version format.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#since-format)"
+                "markdownDescription": "A `@since` value doesn't match the configured version format.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#since-format)"
               },
               "tag-order": {
                 "enum": [
@@ -1758,7 +1758,7 @@
                   null
                 ],
                 "description": "A tag, remark kind, or example label appears outside the configured order.",
-                "markdownDescription": "A tag, remark kind, or example label appears outside the configured order.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#tag-order)"
+                "markdownDescription": "A tag, remark kind, or example label appears outside the configured order.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#tag-order)"
               },
               "missing-membership-reciprocity": {
                 "enum": [
@@ -1768,7 +1768,7 @@
                   null
                 ],
                 "description": "A parent-side @member or child-side @memberOf claim lacks a reciprocal declaration.",
-                "markdownDescription": "A parent-side `@member` or child-side `@memberOf` claim lacks a reciprocal declaration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#missing-membership-reciprocity)"
+                "markdownDescription": "A parent-side `@member` or child-side `@memberOf` claim lacks a reciprocal declaration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#missing-membership-reciprocity)"
               },
               "record-deprecation-requires-replacement": {
                 "enum": [
@@ -1778,7 +1778,7 @@
                   null
                 ],
                 "description": "A deprecated record doesn't identify a replacement.",
-                "markdownDescription": "A deprecated record doesn't identify a replacement.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#record-deprecation-requires-replacement)"
+                "markdownDescription": "A deprecated record doesn't identify a replacement.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#record-deprecation-requires-replacement)"
               },
               "markdown-unclosed-fence": {
                 "enum": [
@@ -1788,7 +1788,7 @@
                   null
                 ],
                 "description": "A fenced Markdown code block in prose isn't closed.",
-                "markdownDescription": "A fenced Markdown code block in prose isn't closed.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#markdown-unclosed-fence)"
+                "markdownDescription": "A fenced Markdown code block in prose isn't closed.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#markdown-unclosed-fence)"
               },
               "markdown-in-plain-prose": {
                 "enum": [
@@ -1798,7 +1798,7 @@
                   null
                 ],
                 "description": "Markdown syntax appears in prose configured to use plain-text rendering.",
-                "markdownDescription": "Markdown syntax appears in prose configured to use plain-text rendering.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#markdown-in-plain-prose)"
+                "markdownDescription": "Markdown syntax appears in prose configured to use plain-text rendering.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#markdown-in-plain-prose)"
               },
               "restricted-member-outside-structure": {
                 "enum": [
@@ -1808,7 +1808,7 @@
                   null
                 ],
                 "description": "A restricted member isn't included in its parent's @structure.",
-                "markdownDescription": "A restricted member isn't included in its parent's `@structure`.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#restricted-member-outside-structure)"
+                "markdownDescription": "A restricted member isn't included in its parent's `@structure`.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#restricted-member-outside-structure)"
               },
               "unknown-modifier": {
                 "enum": [
@@ -1818,7 +1818,7 @@
                   null
                 ],
                 "description": "Applied or referenced modifier isn't documented for the component.",
-                "markdownDescription": "Applied or referenced modifier isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-modifier)"
+                "markdownDescription": "Applied or referenced modifier isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-modifier)"
               },
               "deprecated-modifier": {
                 "enum": [
@@ -1828,7 +1828,7 @@
                   null
                 ],
                 "description": "A consumer uses a deprecated modifier.",
-                "markdownDescription": "A consumer uses a deprecated modifier.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#deprecated-modifier)"
+                "markdownDescription": "A consumer uses a deprecated modifier.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#deprecated-modifier)"
               },
               "disallowed-element": {
                 "enum": [
@@ -1838,7 +1838,7 @@
                   null
                 ],
                 "description": "A component is applied to an HTML element outside its @element allow-list.",
-                "markdownDescription": "A component is applied to an HTML element outside its `@element` allow-list.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#disallowed-element)"
+                "markdownDescription": "A component is applied to an HTML element outside its `@element` allow-list.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#disallowed-element)"
               },
               "unknown-state": {
                 "enum": [
@@ -1848,7 +1848,7 @@
                   null
                 ],
                 "description": "Applied or referenced pseudo-class state isn't documented for the component.",
-                "markdownDescription": "Applied or referenced pseudo-class state isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-state)"
+                "markdownDescription": "Applied or referenced pseudo-class state isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-state)"
               },
               "unknown-part": {
                 "enum": [
@@ -1858,7 +1858,7 @@
                   null
                 ],
                 "description": "Applied or referenced part isn't documented for the component.",
-                "markdownDescription": "Applied or referenced part isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-part)"
+                "markdownDescription": "Applied or referenced part isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-part)"
               },
               "unknown-custom-property": {
                 "enum": [
@@ -1868,7 +1868,7 @@
                   null
                 ],
                 "description": "A var() references a property in one of the project's propertyNamespaces that isn't documented.",
-                "markdownDescription": "A `var()` references a property in one of the project's `propertyNamespaces` that isn't documented.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-custom-property)"
+                "markdownDescription": "A `var()` references a property in one of the project's `propertyNamespaces` that isn't documented.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-custom-property)"
               }
             }
           }
@@ -1919,7 +1919,7 @@
                   null
                 ],
                 "description": "A record lacks a summary in its header.",
-                "markdownDescription": "A record lacks a summary in its header.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#missing-summary)"
+                "markdownDescription": "A record lacks a summary in its header.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#missing-summary)"
               },
               "unknown-release-stage": {
                 "enum": [
@@ -1929,7 +1929,7 @@
                   null
                 ],
                 "description": "An @stage value isn't among the configured release stages.",
-                "markdownDescription": "An `@stage` value isn't among the configured release stages.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-release-stage)"
+                "markdownDescription": "An `@stage` value isn't among the configured release stages.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-release-stage)"
               },
               "component-name-case": {
                 "enum": [
@@ -1939,7 +1939,7 @@
                   null
                 ],
                 "description": "Component class names must match the configured naming convention.",
-                "markdownDescription": "Component class names must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#component-name-case)"
+                "markdownDescription": "Component class names must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#component-name-case)"
               },
               "undocumented-template-selector": {
                 "enum": [
@@ -1949,7 +1949,7 @@
                   null
                 ],
                 "description": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.",
-                "markdownDescription": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#undocumented-template-selector)"
+                "markdownDescription": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#undocumented-template-selector)"
               },
               "part-name-case": {
                 "enum": [
@@ -1959,7 +1959,7 @@
                   null
                 ],
                 "description": "Part name must match the configured naming convention.",
-                "markdownDescription": "Part name must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#part-name-case)"
+                "markdownDescription": "Part name must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#part-name-case)"
               },
               "unknown-element": {
                 "enum": [
@@ -1969,7 +1969,7 @@
                   null
                 ],
                 "description": "An @element name isn't a known element or a valid custom element name.",
-                "markdownDescription": "An `@element` name isn't a known element or a valid custom element name.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-element)"
+                "markdownDescription": "An `@element` name isn't a known element or a valid custom element name.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-element)"
               },
               "obsolete-element": {
                 "enum": [
@@ -1979,7 +1979,7 @@
                   null
                 ],
                 "description": "An @element name is obsolete in the web platform.",
-                "markdownDescription": "An `@element` name is obsolete in the web platform.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#obsolete-element)"
+                "markdownDescription": "An `@element` name is obsolete in the web platform.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#obsolete-element)"
               },
               "invalid-property-syntax": {
                 "enum": [
@@ -1989,7 +1989,7 @@
                   null
                 ],
                 "description": "A custom property's syntax descriptor isn't a valid registration syntax.",
-                "markdownDescription": "A custom property's syntax descriptor isn't a valid registration syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-property-syntax)"
+                "markdownDescription": "A custom property's syntax descriptor isn't a valid registration syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-property-syntax)"
               },
               "deprecated-requires-canonical": {
                 "enum": [
@@ -1999,7 +1999,7 @@
                   null
                 ],
                 "description": "A deprecated modifier has neither a {@replacement} target nor a note.",
-                "markdownDescription": "A deprecated modifier has neither a `{@replacement}` target nor a note.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#deprecated-requires-canonical)"
+                "markdownDescription": "A deprecated modifier has neither a `{@replacement}` target nor a note.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#deprecated-requires-canonical)"
               },
               "duplicate-record-id": {
                 "enum": [
@@ -2009,7 +2009,7 @@
                   null
                 ],
                 "description": "Record identifier is duplicated within the same kind in this scope.",
-                "markdownDescription": "Record identifier is duplicated within the same kind in this scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-record-id)"
+                "markdownDescription": "Record identifier is duplicated within the same kind in this scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-record-id)"
               },
               "duplicate-record-id-cross-kind": {
                 "enum": [
@@ -2019,7 +2019,7 @@
                   null
                 ],
                 "description": "Records of different kinds share an ID.",
-                "markdownDescription": "Records of different kinds share an ID.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-record-id-cross-kind)"
+                "markdownDescription": "Records of different kinds share an ID.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-record-id-cross-kind)"
               },
               "structure-unknown-selector": {
                 "enum": [
@@ -2029,7 +2029,7 @@
                   null
                 ],
                 "description": "@structure references a selector that isn't the component class or a documented member.",
-                "markdownDescription": "`@structure` references a selector that isn't the component class or a documented member.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#structure-unknown-selector)"
+                "markdownDescription": "`@structure` references a selector that isn't the component class or a documented member.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#structure-unknown-selector)"
               },
               "unknown-annotation-ref": {
                 "enum": [
@@ -2039,7 +2039,7 @@
                   null
                 ],
                 "description": "@ref doesn't match an @annotation entry in the record.",
-                "markdownDescription": "`@ref` doesn't match an `@annotation` entry in the record.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-annotation-ref)"
+                "markdownDescription": "`@ref` doesn't match an `@annotation` entry in the record.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-annotation-ref)"
               },
               "readonly-redefinition": {
                 "enum": [
@@ -2049,7 +2049,7 @@
                   null
                 ],
                 "description": "A @readonly or @frozen record redefines a property with incompatible values.",
-                "markdownDescription": "A `@readonly` or `@frozen` record redefines a property with incompatible values.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#readonly-redefinition)"
+                "markdownDescription": "A `@readonly` or `@frozen` record redefines a property with incompatible values.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#readonly-redefinition)"
               },
               "sealed-reset-value": {
                 "enum": [
@@ -2059,7 +2059,7 @@
                   null
                 ],
                 "description": "A @sealed or @frozen record uses a disallowed reset keyword.",
-                "markdownDescription": "A `@sealed` or `@frozen` record uses a disallowed reset keyword.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#sealed-reset-value)"
+                "markdownDescription": "A `@sealed` or `@frozen` record uses a disallowed reset keyword.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#sealed-reset-value)"
               },
               "conflicting-global-modifier": {
                 "enum": [
@@ -2069,7 +2069,7 @@
                   null
                 ],
                 "description": "Component modifiers conflicting with global modifier definitions must be resolved.",
-                "markdownDescription": "Component modifiers conflicting with global modifier definitions must be resolved.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#conflicting-global-modifier)"
+                "markdownDescription": "Component modifiers conflicting with global modifier definitions must be resolved.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#conflicting-global-modifier)"
               },
               "invalid-default-value": {
                 "enum": [
@@ -2079,7 +2079,7 @@
                   null
                 ],
                 "description": "Custom property default value doesn't match declared syntax.",
-                "markdownDescription": "Custom property default value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-default-value)"
+                "markdownDescription": "Custom property default value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-default-value)"
               },
               "invalid-property-value": {
                 "enum": [
@@ -2089,7 +2089,7 @@
                   null
                 ],
                 "description": "Custom property value doesn't match declared syntax.",
-                "markdownDescription": "Custom property value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-property-value)"
+                "markdownDescription": "Custom property value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-property-value)"
               },
               "invalid-fallback-value": {
                 "enum": [
@@ -2099,7 +2099,7 @@
                   null
                 ],
                 "description": "A var() fallback doesn't match the custom property's declared syntax.",
-                "markdownDescription": "A `var()` fallback doesn't match the custom property's declared syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-fallback-value)"
+                "markdownDescription": "A `var()` fallback doesn't match the custom property's declared syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-fallback-value)"
               },
               "cssdoc-directive": {
                 "enum": [
@@ -2109,7 +2109,7 @@
                   null
                 ],
                 "description": "A cssdoc-expect-error directive matched no diagnostic on the next line.",
-                "markdownDescription": "A `cssdoc-expect-error` directive matched no diagnostic on the next line.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#cssdoc-directive)"
+                "markdownDescription": "A `cssdoc-expect-error` directive matched no diagnostic on the next line.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#cssdoc-directive)"
               },
               "malformed-tag-header": {
                 "enum": [
@@ -2119,7 +2119,7 @@
                   null
                 ],
                 "description": "A block-tag header is malformed or lacks a required argument.",
-                "markdownDescription": "A block-tag header is malformed or lacks a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#malformed-tag-header)"
+                "markdownDescription": "A block-tag header is malformed or lacks a required argument.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#malformed-tag-header)"
               },
               "missing-prose-divider": {
                 "enum": [
@@ -2129,7 +2129,7 @@
                   null
                 ],
                 "description": "Prose is missing the required divider after a tag subject.",
-                "markdownDescription": "Prose is missing the required divider after a tag subject.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#missing-prose-divider)"
+                "markdownDescription": "Prose is missing the required divider after a tag subject.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#missing-prose-divider)"
               },
               "duplicate-singleton-tag": {
                 "enum": [
@@ -2139,7 +2139,7 @@
                   null
                 ],
                 "description": "A tag that allows one occurrence appears more than once, including through an alias.",
-                "markdownDescription": "A tag that allows one occurrence appears more than once, including through an alias.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-singleton-tag)"
+                "markdownDescription": "A tag that allows one occurrence appears more than once, including through an alias.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-singleton-tag)"
               },
               "duplicate-singleton-metadata": {
                 "enum": [
@@ -2149,7 +2149,7 @@
                   null
                 ],
                 "description": "Singleton metadata occurs more than once in its applicable scope.",
-                "markdownDescription": "Singleton metadata occurs more than once in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-singleton-metadata)"
+                "markdownDescription": "Singleton metadata occurs more than once in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-singleton-metadata)"
               },
               "invalid-surface-subject": {
                 "enum": [
@@ -2159,7 +2159,7 @@
                   null
                 ],
                 "description": "An AST-backed surface tag has a subject that doesn't match its required syntax.",
-                "markdownDescription": "An AST-backed surface tag has a subject that doesn't match its required syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-surface-subject)"
+                "markdownDescription": "An AST-backed surface tag has a subject that doesn't match its required syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-surface-subject)"
               },
               "inheritance-cycle": {
                 "enum": [
@@ -2169,7 +2169,7 @@
                   null
                 ],
                 "description": "An annotation inheritance chain resolves back to an earlier annotation.",
-                "markdownDescription": "An annotation inheritance chain resolves back to an earlier annotation.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#inheritance-cycle)"
+                "markdownDescription": "An annotation inheritance chain resolves back to an earlier annotation.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#inheritance-cycle)"
               },
               "conflicting-annotation-definition": {
                 "enum": [
@@ -2179,7 +2179,7 @@
                   null
                 ],
                 "description": "An annotation name has conflicting definitions in its applicable scope.",
-                "markdownDescription": "An annotation name has conflicting definitions in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#conflicting-annotation-definition)"
+                "markdownDescription": "An annotation name has conflicting definitions in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#conflicting-annotation-definition)"
               },
               "unknown-block-tag": {
                 "enum": [
@@ -2189,7 +2189,7 @@
                   null
                 ],
                 "description": "A block tag isn't recognized by the built-in or configured tag vocabulary.",
-                "markdownDescription": "A block tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-block-tag)"
+                "markdownDescription": "A block tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-block-tag)"
               },
               "disabled-block-tag": {
                 "enum": [
@@ -2199,7 +2199,7 @@
                   null
                 ],
                 "description": "A recognized block tag is disabled by the effective configuration.",
-                "markdownDescription": "A recognized block tag is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#disabled-block-tag)"
+                "markdownDescription": "A recognized block tag is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#disabled-block-tag)"
               },
               "unknown-remark-kind": {
                 "enum": [
@@ -2209,7 +2209,7 @@
                   null
                 ],
                 "description": "A @remarks kind isn't recognized by the built-in or configured vocabulary.",
-                "markdownDescription": "A `@remarks` kind isn't recognized by the built-in or configured vocabulary.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-remark-kind)"
+                "markdownDescription": "A `@remarks` kind isn't recognized by the built-in or configured vocabulary.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-remark-kind)"
               },
               "disabled-remark-kind": {
                 "enum": [
@@ -2219,7 +2219,7 @@
                   null
                 ],
                 "description": "A recognized @remarks kind is disabled by the effective configuration.",
-                "markdownDescription": "A recognized `@remarks` kind is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#disabled-remark-kind)"
+                "markdownDescription": "A recognized `@remarks` kind is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#disabled-remark-kind)"
               },
               "invalid-inline-tag": {
                 "enum": [
@@ -2229,7 +2229,7 @@
                   null
                 ],
                 "description": "An inline tag has invalid syntax or is missing a required argument.",
-                "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-inline-tag)"
+                "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-inline-tag)"
               },
               "invalid-custom-block-value": {
                 "enum": [
@@ -2239,7 +2239,7 @@
                   null
                 ],
                 "description": "A declared custom block value doesn't satisfy its contract.",
-                "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-custom-block-value)"
+                "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-custom-block-value)"
               },
               "unknown-inline-tag": {
                 "enum": [
@@ -2249,7 +2249,7 @@
                   null
                 ],
                 "description": "An inline tag isn't recognized by the built-in or configured tag vocabulary.",
-                "markdownDescription": "An inline tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-inline-tag)"
+                "markdownDescription": "An inline tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-inline-tag)"
               },
               "empty-prose": {
                 "enum": [
@@ -2259,7 +2259,7 @@
                   null
                 ],
                 "description": "A prose tag has no description.",
-                "markdownDescription": "A prose tag has no description.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#empty-prose)"
+                "markdownDescription": "A prose tag has no description.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#empty-prose)"
               },
               "unattached-prose": {
                 "enum": [
@@ -2269,7 +2269,7 @@
                   null
                 ],
                 "description": "Text appears before the first block tag.",
-                "markdownDescription": "Text appears before the first block tag.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unattached-prose)"
+                "markdownDescription": "Text appears before the first block tag.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unattached-prose)"
               },
               "surface-not-found": {
                 "enum": [
@@ -2279,7 +2279,7 @@
                   null
                 ],
                 "description": "A valid authored surface subject has no matching AST-derived surface.",
-                "markdownDescription": "A valid authored surface subject has no matching AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#surface-not-found)"
+                "markdownDescription": "A valid authored surface subject has no matching AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#surface-not-found)"
               },
               "ambiguous-surface": {
                 "enum": [
@@ -2289,7 +2289,7 @@
                   null
                 ],
                 "description": "A valid authored surface subject matches more than one AST-derived surface.",
-                "markdownDescription": "A valid authored surface subject matches more than one AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#ambiguous-surface)"
+                "markdownDescription": "A valid authored surface subject matches more than one AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#ambiguous-surface)"
               },
               "undocumented-surface": {
                 "enum": [
@@ -2299,7 +2299,7 @@
                   null
                 ],
                 "description": "An AST-derived surface lacks a corresponding documentation tag.",
-                "markdownDescription": "An AST-derived surface lacks a corresponding documentation tag.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#undocumented-surface)"
+                "markdownDescription": "An AST-derived surface lacks a corresponding documentation tag.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#undocumented-surface)"
               },
               "conflicting-token-description": {
                 "enum": [
@@ -2309,7 +2309,7 @@
                   null
                 ],
                 "description": "Repeated @token tags provide different descriptions for the same consumed token; the first nonempty description remains effective.",
-                "markdownDescription": "Repeated `@token` tags provide different descriptions for the same consumed token; the first nonempty description remains effective.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#conflicting-token-description)"
+                "markdownDescription": "Repeated `@token` tags provide different descriptions for the same consumed token; the first nonempty description remains effective.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#conflicting-token-description)"
               },
               "property-descriptor-conflict": {
                 "enum": [
@@ -2319,7 +2319,7 @@
                   null
                 ],
                 "description": "An authored @property descriptor conflicts with its CSS @property registration.",
-                "markdownDescription": "An authored `@property` descriptor conflicts with its CSS `@property` registration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#property-descriptor-conflict)"
+                "markdownDescription": "An authored `@property` descriptor conflicts with its CSS `@property` registration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#property-descriptor-conflict)"
               },
               "reference-not-found": {
                 "enum": [
@@ -2329,7 +2329,7 @@
                   null
                 ],
                 "description": "A prose reference or relationship names a target that can't be resolved.",
-                "markdownDescription": "A prose reference or relationship names a target that can't be resolved.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#reference-not-found)"
+                "markdownDescription": "A prose reference or relationship names a target that can't be resolved.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#reference-not-found)"
               },
               "ambiguous-reference": {
                 "enum": [
@@ -2339,7 +2339,7 @@
                   null
                 ],
                 "description": "An unqualified prose reference or relationship matches multiple record targets.",
-                "markdownDescription": "An unqualified prose reference or relationship matches multiple record targets.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#ambiguous-reference)"
+                "markdownDescription": "An unqualified prose reference or relationship matches multiple record targets.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#ambiguous-reference)"
               },
               "relationship-conflict": {
                 "enum": [
@@ -2349,7 +2349,7 @@
                   null
                 ],
                 "description": "Authored relationship tags specify conflicting targets.",
-                "markdownDescription": "Authored relationship tags specify conflicting targets.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#relationship-conflict)"
+                "markdownDescription": "Authored relationship tags specify conflicting targets.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#relationship-conflict)"
               },
               "restriction-mismatch": {
                 "enum": [
@@ -2359,7 +2359,7 @@
                   null
                 ],
                 "description": "Parent-side and child-side membership declarations disagree about restriction.",
-                "markdownDescription": "Parent-side and child-side membership declarations disagree about restriction.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#restriction-mismatch)"
+                "markdownDescription": "Parent-side and child-side membership declarations disagree about restriction.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#restriction-mismatch)"
               },
               "modifier-guidance-mismatch": {
                 "enum": [
@@ -2369,7 +2369,7 @@
                   null
                 ],
                 "description": "Modifier guidance conflicts with the modifier's documented interaction or scope.",
-                "markdownDescription": "Modifier guidance conflicts with the modifier's documented interaction or scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#modifier-guidance-mismatch)"
+                "markdownDescription": "Modifier guidance conflicts with the modifier's documented interaction or scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#modifier-guidance-mismatch)"
               },
               "public-ref-to-private-annotation": {
                 "enum": [
@@ -2379,7 +2379,7 @@
                   null
                 ],
                 "description": "A public reference targets an annotation marked private.",
-                "markdownDescription": "A public reference targets an annotation marked private.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#public-ref-to-private-annotation)"
+                "markdownDescription": "A public reference targets an annotation marked private.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#public-ref-to-private-annotation)"
               },
               "unsafe-prose-link": {
                 "enum": [
@@ -2389,7 +2389,7 @@
                   null
                 ],
                 "description": "A prose link uses a URL scheme or form that isn't allowed.",
-                "markdownDescription": "A prose link uses a URL scheme or form that isn't allowed.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unsafe-prose-link)"
+                "markdownDescription": "A prose link uses a URL scheme or form that isn't allowed.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unsafe-prose-link)"
               },
               "since-format": {
                 "enum": [
@@ -2399,7 +2399,7 @@
                   null
                 ],
                 "description": "A @since value doesn't match the configured version format.",
-                "markdownDescription": "A `@since` value doesn't match the configured version format.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#since-format)"
+                "markdownDescription": "A `@since` value doesn't match the configured version format.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#since-format)"
               },
               "tag-order": {
                 "enum": [
@@ -2409,7 +2409,7 @@
                   null
                 ],
                 "description": "A tag, remark kind, or example label appears outside the configured order.",
-                "markdownDescription": "A tag, remark kind, or example label appears outside the configured order.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#tag-order)"
+                "markdownDescription": "A tag, remark kind, or example label appears outside the configured order.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#tag-order)"
               },
               "missing-membership-reciprocity": {
                 "enum": [
@@ -2419,7 +2419,7 @@
                   null
                 ],
                 "description": "A parent-side @member or child-side @memberOf claim lacks a reciprocal declaration.",
-                "markdownDescription": "A parent-side `@member` or child-side `@memberOf` claim lacks a reciprocal declaration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#missing-membership-reciprocity)"
+                "markdownDescription": "A parent-side `@member` or child-side `@memberOf` claim lacks a reciprocal declaration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#missing-membership-reciprocity)"
               },
               "record-deprecation-requires-replacement": {
                 "enum": [
@@ -2429,7 +2429,7 @@
                   null
                 ],
                 "description": "A deprecated record doesn't identify a replacement.",
-                "markdownDescription": "A deprecated record doesn't identify a replacement.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#record-deprecation-requires-replacement)"
+                "markdownDescription": "A deprecated record doesn't identify a replacement.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#record-deprecation-requires-replacement)"
               },
               "markdown-unclosed-fence": {
                 "enum": [
@@ -2439,7 +2439,7 @@
                   null
                 ],
                 "description": "A fenced Markdown code block in prose isn't closed.",
-                "markdownDescription": "A fenced Markdown code block in prose isn't closed.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#markdown-unclosed-fence)"
+                "markdownDescription": "A fenced Markdown code block in prose isn't closed.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#markdown-unclosed-fence)"
               },
               "markdown-in-plain-prose": {
                 "enum": [
@@ -2449,7 +2449,7 @@
                   null
                 ],
                 "description": "Markdown syntax appears in prose configured to use plain-text rendering.",
-                "markdownDescription": "Markdown syntax appears in prose configured to use plain-text rendering.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#markdown-in-plain-prose)"
+                "markdownDescription": "Markdown syntax appears in prose configured to use plain-text rendering.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#markdown-in-plain-prose)"
               },
               "restricted-member-outside-structure": {
                 "enum": [
@@ -2459,7 +2459,7 @@
                   null
                 ],
                 "description": "A restricted member isn't included in its parent's @structure.",
-                "markdownDescription": "A restricted member isn't included in its parent's `@structure`.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#restricted-member-outside-structure)"
+                "markdownDescription": "A restricted member isn't included in its parent's `@structure`.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#restricted-member-outside-structure)"
               },
               "unknown-modifier": {
                 "enum": [
@@ -2469,7 +2469,7 @@
                   null
                 ],
                 "description": "Applied or referenced modifier isn't documented for the component.",
-                "markdownDescription": "Applied or referenced modifier isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-modifier)"
+                "markdownDescription": "Applied or referenced modifier isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-modifier)"
               },
               "deprecated-modifier": {
                 "enum": [
@@ -2479,7 +2479,7 @@
                   null
                 ],
                 "description": "A consumer uses a deprecated modifier.",
-                "markdownDescription": "A consumer uses a deprecated modifier.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#deprecated-modifier)"
+                "markdownDescription": "A consumer uses a deprecated modifier.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#deprecated-modifier)"
               },
               "disallowed-element": {
                 "enum": [
@@ -2489,7 +2489,7 @@
                   null
                 ],
                 "description": "A component is applied to an HTML element outside its @element allow-list.",
-                "markdownDescription": "A component is applied to an HTML element outside its `@element` allow-list.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#disallowed-element)"
+                "markdownDescription": "A component is applied to an HTML element outside its `@element` allow-list.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#disallowed-element)"
               },
               "unknown-state": {
                 "enum": [
@@ -2499,7 +2499,7 @@
                   null
                 ],
                 "description": "Applied or referenced pseudo-class state isn't documented for the component.",
-                "markdownDescription": "Applied or referenced pseudo-class state isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-state)"
+                "markdownDescription": "Applied or referenced pseudo-class state isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-state)"
               },
               "unknown-part": {
                 "enum": [
@@ -2509,7 +2509,7 @@
                   null
                 ],
                 "description": "Applied or referenced part isn't documented for the component.",
-                "markdownDescription": "Applied or referenced part isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-part)"
+                "markdownDescription": "Applied or referenced part isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-part)"
               },
               "unknown-custom-property": {
                 "enum": [
@@ -2519,7 +2519,7 @@
                   null
                 ],
                 "description": "A var() references a property in one of the project's propertyNamespaces that isn't documented.",
-                "markdownDescription": "A `var()` references a property in one of the project's `propertyNamespaces` that isn't documented.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-custom-property)"
+                "markdownDescription": "A `var()` references a property in one of the project's `propertyNamespaces` that isn't documented.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-custom-property)"
               }
             }
           },
@@ -2548,7 +2548,7 @@
                         null
                       ],
                       "description": "A record lacks a summary in its header.",
-                      "markdownDescription": "A record lacks a summary in its header.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#missing-summary)"
+                      "markdownDescription": "A record lacks a summary in its header.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#missing-summary)"
                     },
                     "unknown-release-stage": {
                       "enum": [
@@ -2558,7 +2558,7 @@
                         null
                       ],
                       "description": "An @stage value isn't among the configured release stages.",
-                      "markdownDescription": "An `@stage` value isn't among the configured release stages.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-release-stage)"
+                      "markdownDescription": "An `@stage` value isn't among the configured release stages.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-release-stage)"
                     },
                     "component-name-case": {
                       "enum": [
@@ -2568,7 +2568,7 @@
                         null
                       ],
                       "description": "Component class names must match the configured naming convention.",
-                      "markdownDescription": "Component class names must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#component-name-case)"
+                      "markdownDescription": "Component class names must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#component-name-case)"
                     },
                     "undocumented-template-selector": {
                       "enum": [
@@ -2578,7 +2578,7 @@
                         null
                       ],
                       "description": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.",
-                      "markdownDescription": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#undocumented-template-selector)"
+                      "markdownDescription": "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#undocumented-template-selector)"
                     },
                     "part-name-case": {
                       "enum": [
@@ -2588,7 +2588,7 @@
                         null
                       ],
                       "description": "Part name must match the configured naming convention.",
-                      "markdownDescription": "Part name must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#part-name-case)"
+                      "markdownDescription": "Part name must match the configured naming convention.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#part-name-case)"
                     },
                     "unknown-element": {
                       "enum": [
@@ -2598,7 +2598,7 @@
                         null
                       ],
                       "description": "An @element name isn't a known element or a valid custom element name.",
-                      "markdownDescription": "An `@element` name isn't a known element or a valid custom element name.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-element)"
+                      "markdownDescription": "An `@element` name isn't a known element or a valid custom element name.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-element)"
                     },
                     "obsolete-element": {
                       "enum": [
@@ -2608,7 +2608,7 @@
                         null
                       ],
                       "description": "An @element name is obsolete in the web platform.",
-                      "markdownDescription": "An `@element` name is obsolete in the web platform.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#obsolete-element)"
+                      "markdownDescription": "An `@element` name is obsolete in the web platform.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#obsolete-element)"
                     },
                     "invalid-property-syntax": {
                       "enum": [
@@ -2618,7 +2618,7 @@
                         null
                       ],
                       "description": "A custom property's syntax descriptor isn't a valid registration syntax.",
-                      "markdownDescription": "A custom property's syntax descriptor isn't a valid registration syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-property-syntax)"
+                      "markdownDescription": "A custom property's syntax descriptor isn't a valid registration syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-property-syntax)"
                     },
                     "deprecated-requires-canonical": {
                       "enum": [
@@ -2628,7 +2628,7 @@
                         null
                       ],
                       "description": "A deprecated modifier has neither a {@replacement} target nor a note.",
-                      "markdownDescription": "A deprecated modifier has neither a `{@replacement}` target nor a note.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#deprecated-requires-canonical)"
+                      "markdownDescription": "A deprecated modifier has neither a `{@replacement}` target nor a note.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#deprecated-requires-canonical)"
                     },
                     "duplicate-record-id": {
                       "enum": [
@@ -2638,7 +2638,7 @@
                         null
                       ],
                       "description": "Record identifier is duplicated within the same kind in this scope.",
-                      "markdownDescription": "Record identifier is duplicated within the same kind in this scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-record-id)"
+                      "markdownDescription": "Record identifier is duplicated within the same kind in this scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-record-id)"
                     },
                     "duplicate-record-id-cross-kind": {
                       "enum": [
@@ -2648,7 +2648,7 @@
                         null
                       ],
                       "description": "Records of different kinds share an ID.",
-                      "markdownDescription": "Records of different kinds share an ID.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-record-id-cross-kind)"
+                      "markdownDescription": "Records of different kinds share an ID.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-record-id-cross-kind)"
                     },
                     "structure-unknown-selector": {
                       "enum": [
@@ -2658,7 +2658,7 @@
                         null
                       ],
                       "description": "@structure references a selector that isn't the component class or a documented member.",
-                      "markdownDescription": "`@structure` references a selector that isn't the component class or a documented member.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#structure-unknown-selector)"
+                      "markdownDescription": "`@structure` references a selector that isn't the component class or a documented member.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#structure-unknown-selector)"
                     },
                     "unknown-annotation-ref": {
                       "enum": [
@@ -2668,7 +2668,7 @@
                         null
                       ],
                       "description": "@ref doesn't match an @annotation entry in the record.",
-                      "markdownDescription": "`@ref` doesn't match an `@annotation` entry in the record.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-annotation-ref)"
+                      "markdownDescription": "`@ref` doesn't match an `@annotation` entry in the record.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-annotation-ref)"
                     },
                     "readonly-redefinition": {
                       "enum": [
@@ -2678,7 +2678,7 @@
                         null
                       ],
                       "description": "A @readonly or @frozen record redefines a property with incompatible values.",
-                      "markdownDescription": "A `@readonly` or `@frozen` record redefines a property with incompatible values.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#readonly-redefinition)"
+                      "markdownDescription": "A `@readonly` or `@frozen` record redefines a property with incompatible values.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#readonly-redefinition)"
                     },
                     "sealed-reset-value": {
                       "enum": [
@@ -2688,7 +2688,7 @@
                         null
                       ],
                       "description": "A @sealed or @frozen record uses a disallowed reset keyword.",
-                      "markdownDescription": "A `@sealed` or `@frozen` record uses a disallowed reset keyword.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#sealed-reset-value)"
+                      "markdownDescription": "A `@sealed` or `@frozen` record uses a disallowed reset keyword.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#sealed-reset-value)"
                     },
                     "conflicting-global-modifier": {
                       "enum": [
@@ -2698,7 +2698,7 @@
                         null
                       ],
                       "description": "Component modifiers conflicting with global modifier definitions must be resolved.",
-                      "markdownDescription": "Component modifiers conflicting with global modifier definitions must be resolved.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#conflicting-global-modifier)"
+                      "markdownDescription": "Component modifiers conflicting with global modifier definitions must be resolved.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#conflicting-global-modifier)"
                     },
                     "invalid-default-value": {
                       "enum": [
@@ -2708,7 +2708,7 @@
                         null
                       ],
                       "description": "Custom property default value doesn't match declared syntax.",
-                      "markdownDescription": "Custom property default value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-default-value)"
+                      "markdownDescription": "Custom property default value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-default-value)"
                     },
                     "invalid-property-value": {
                       "enum": [
@@ -2718,7 +2718,7 @@
                         null
                       ],
                       "description": "Custom property value doesn't match declared syntax.",
-                      "markdownDescription": "Custom property value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-property-value)"
+                      "markdownDescription": "Custom property value doesn't match declared syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-property-value)"
                     },
                     "invalid-fallback-value": {
                       "enum": [
@@ -2728,7 +2728,7 @@
                         null
                       ],
                       "description": "A var() fallback doesn't match the custom property's declared syntax.",
-                      "markdownDescription": "A `var()` fallback doesn't match the custom property's declared syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-fallback-value)"
+                      "markdownDescription": "A `var()` fallback doesn't match the custom property's declared syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-fallback-value)"
                     },
                     "cssdoc-directive": {
                       "enum": [
@@ -2738,7 +2738,7 @@
                         null
                       ],
                       "description": "A cssdoc-expect-error directive matched no diagnostic on the next line.",
-                      "markdownDescription": "A `cssdoc-expect-error` directive matched no diagnostic on the next line.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#cssdoc-directive)"
+                      "markdownDescription": "A `cssdoc-expect-error` directive matched no diagnostic on the next line.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#cssdoc-directive)"
                     },
                     "malformed-tag-header": {
                       "enum": [
@@ -2748,7 +2748,7 @@
                         null
                       ],
                       "description": "A block-tag header is malformed or lacks a required argument.",
-                      "markdownDescription": "A block-tag header is malformed or lacks a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#malformed-tag-header)"
+                      "markdownDescription": "A block-tag header is malformed or lacks a required argument.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#malformed-tag-header)"
                     },
                     "missing-prose-divider": {
                       "enum": [
@@ -2758,7 +2758,7 @@
                         null
                       ],
                       "description": "Prose is missing the required divider after a tag subject.",
-                      "markdownDescription": "Prose is missing the required divider after a tag subject.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#missing-prose-divider)"
+                      "markdownDescription": "Prose is missing the required divider after a tag subject.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#missing-prose-divider)"
                     },
                     "duplicate-singleton-tag": {
                       "enum": [
@@ -2768,7 +2768,7 @@
                         null
                       ],
                       "description": "A tag that allows one occurrence appears more than once, including through an alias.",
-                      "markdownDescription": "A tag that allows one occurrence appears more than once, including through an alias.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-singleton-tag)"
+                      "markdownDescription": "A tag that allows one occurrence appears more than once, including through an alias.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-singleton-tag)"
                     },
                     "duplicate-singleton-metadata": {
                       "enum": [
@@ -2778,7 +2778,7 @@
                         null
                       ],
                       "description": "Singleton metadata occurs more than once in its applicable scope.",
-                      "markdownDescription": "Singleton metadata occurs more than once in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#duplicate-singleton-metadata)"
+                      "markdownDescription": "Singleton metadata occurs more than once in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#duplicate-singleton-metadata)"
                     },
                     "invalid-surface-subject": {
                       "enum": [
@@ -2788,7 +2788,7 @@
                         null
                       ],
                       "description": "An AST-backed surface tag has a subject that doesn't match its required syntax.",
-                      "markdownDescription": "An AST-backed surface tag has a subject that doesn't match its required syntax.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-surface-subject)"
+                      "markdownDescription": "An AST-backed surface tag has a subject that doesn't match its required syntax.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-surface-subject)"
                     },
                     "inheritance-cycle": {
                       "enum": [
@@ -2798,7 +2798,7 @@
                         null
                       ],
                       "description": "An annotation inheritance chain resolves back to an earlier annotation.",
-                      "markdownDescription": "An annotation inheritance chain resolves back to an earlier annotation.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#inheritance-cycle)"
+                      "markdownDescription": "An annotation inheritance chain resolves back to an earlier annotation.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#inheritance-cycle)"
                     },
                     "conflicting-annotation-definition": {
                       "enum": [
@@ -2808,7 +2808,7 @@
                         null
                       ],
                       "description": "An annotation name has conflicting definitions in its applicable scope.",
-                      "markdownDescription": "An annotation name has conflicting definitions in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#conflicting-annotation-definition)"
+                      "markdownDescription": "An annotation name has conflicting definitions in its applicable scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#conflicting-annotation-definition)"
                     },
                     "unknown-block-tag": {
                       "enum": [
@@ -2818,7 +2818,7 @@
                         null
                       ],
                       "description": "A block tag isn't recognized by the built-in or configured tag vocabulary.",
-                      "markdownDescription": "A block tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-block-tag)"
+                      "markdownDescription": "A block tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-block-tag)"
                     },
                     "disabled-block-tag": {
                       "enum": [
@@ -2828,7 +2828,7 @@
                         null
                       ],
                       "description": "A recognized block tag is disabled by the effective configuration.",
-                      "markdownDescription": "A recognized block tag is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#disabled-block-tag)"
+                      "markdownDescription": "A recognized block tag is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#disabled-block-tag)"
                     },
                     "unknown-remark-kind": {
                       "enum": [
@@ -2838,7 +2838,7 @@
                         null
                       ],
                       "description": "A @remarks kind isn't recognized by the built-in or configured vocabulary.",
-                      "markdownDescription": "A `@remarks` kind isn't recognized by the built-in or configured vocabulary.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-remark-kind)"
+                      "markdownDescription": "A `@remarks` kind isn't recognized by the built-in or configured vocabulary.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-remark-kind)"
                     },
                     "disabled-remark-kind": {
                       "enum": [
@@ -2848,7 +2848,7 @@
                         null
                       ],
                       "description": "A recognized @remarks kind is disabled by the effective configuration.",
-                      "markdownDescription": "A recognized `@remarks` kind is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#disabled-remark-kind)"
+                      "markdownDescription": "A recognized `@remarks` kind is disabled by the effective configuration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#disabled-remark-kind)"
                     },
                     "invalid-inline-tag": {
                       "enum": [
@@ -2858,7 +2858,7 @@
                         null
                       ],
                       "description": "An inline tag has invalid syntax or is missing a required argument.",
-                      "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-inline-tag)"
+                      "markdownDescription": "An inline tag has invalid syntax or is missing a required argument.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-inline-tag)"
                     },
                     "invalid-custom-block-value": {
                       "enum": [
@@ -2868,7 +2868,7 @@
                         null
                       ],
                       "description": "A declared custom block value doesn't satisfy its contract.",
-                      "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#invalid-custom-block-value)"
+                      "markdownDescription": "A declared custom block value doesn't satisfy its contract.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#invalid-custom-block-value)"
                     },
                     "unknown-inline-tag": {
                       "enum": [
@@ -2878,7 +2878,7 @@
                         null
                       ],
                       "description": "An inline tag isn't recognized by the built-in or configured tag vocabulary.",
-                      "markdownDescription": "An inline tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-inline-tag)"
+                      "markdownDescription": "An inline tag isn't recognized by the built-in or configured tag vocabulary.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-inline-tag)"
                     },
                     "empty-prose": {
                       "enum": [
@@ -2888,7 +2888,7 @@
                         null
                       ],
                       "description": "A prose tag has no description.",
-                      "markdownDescription": "A prose tag has no description.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#empty-prose)"
+                      "markdownDescription": "A prose tag has no description.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#empty-prose)"
                     },
                     "unattached-prose": {
                       "enum": [
@@ -2898,7 +2898,7 @@
                         null
                       ],
                       "description": "Text appears before the first block tag.",
-                      "markdownDescription": "Text appears before the first block tag.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unattached-prose)"
+                      "markdownDescription": "Text appears before the first block tag.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unattached-prose)"
                     },
                     "surface-not-found": {
                       "enum": [
@@ -2908,7 +2908,7 @@
                         null
                       ],
                       "description": "A valid authored surface subject has no matching AST-derived surface.",
-                      "markdownDescription": "A valid authored surface subject has no matching AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#surface-not-found)"
+                      "markdownDescription": "A valid authored surface subject has no matching AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#surface-not-found)"
                     },
                     "ambiguous-surface": {
                       "enum": [
@@ -2918,7 +2918,7 @@
                         null
                       ],
                       "description": "A valid authored surface subject matches more than one AST-derived surface.",
-                      "markdownDescription": "A valid authored surface subject matches more than one AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#ambiguous-surface)"
+                      "markdownDescription": "A valid authored surface subject matches more than one AST-derived surface.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#ambiguous-surface)"
                     },
                     "undocumented-surface": {
                       "enum": [
@@ -2928,7 +2928,7 @@
                         null
                       ],
                       "description": "An AST-derived surface lacks a corresponding documentation tag.",
-                      "markdownDescription": "An AST-derived surface lacks a corresponding documentation tag.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#undocumented-surface)"
+                      "markdownDescription": "An AST-derived surface lacks a corresponding documentation tag.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#undocumented-surface)"
                     },
                     "conflicting-token-description": {
                       "enum": [
@@ -2938,7 +2938,7 @@
                         null
                       ],
                       "description": "Repeated @token tags provide different descriptions for the same consumed token; the first nonempty description remains effective.",
-                      "markdownDescription": "Repeated `@token` tags provide different descriptions for the same consumed token; the first nonempty description remains effective.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#conflicting-token-description)"
+                      "markdownDescription": "Repeated `@token` tags provide different descriptions for the same consumed token; the first nonempty description remains effective.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#conflicting-token-description)"
                     },
                     "property-descriptor-conflict": {
                       "enum": [
@@ -2948,7 +2948,7 @@
                         null
                       ],
                       "description": "An authored @property descriptor conflicts with its CSS @property registration.",
-                      "markdownDescription": "An authored `@property` descriptor conflicts with its CSS `@property` registration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#property-descriptor-conflict)"
+                      "markdownDescription": "An authored `@property` descriptor conflicts with its CSS `@property` registration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#property-descriptor-conflict)"
                     },
                     "reference-not-found": {
                       "enum": [
@@ -2958,7 +2958,7 @@
                         null
                       ],
                       "description": "A prose reference or relationship names a target that can't be resolved.",
-                      "markdownDescription": "A prose reference or relationship names a target that can't be resolved.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#reference-not-found)"
+                      "markdownDescription": "A prose reference or relationship names a target that can't be resolved.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#reference-not-found)"
                     },
                     "ambiguous-reference": {
                       "enum": [
@@ -2968,7 +2968,7 @@
                         null
                       ],
                       "description": "An unqualified prose reference or relationship matches multiple record targets.",
-                      "markdownDescription": "An unqualified prose reference or relationship matches multiple record targets.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#ambiguous-reference)"
+                      "markdownDescription": "An unqualified prose reference or relationship matches multiple record targets.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#ambiguous-reference)"
                     },
                     "relationship-conflict": {
                       "enum": [
@@ -2978,7 +2978,7 @@
                         null
                       ],
                       "description": "Authored relationship tags specify conflicting targets.",
-                      "markdownDescription": "Authored relationship tags specify conflicting targets.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#relationship-conflict)"
+                      "markdownDescription": "Authored relationship tags specify conflicting targets.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#relationship-conflict)"
                     },
                     "restriction-mismatch": {
                       "enum": [
@@ -2988,7 +2988,7 @@
                         null
                       ],
                       "description": "Parent-side and child-side membership declarations disagree about restriction.",
-                      "markdownDescription": "Parent-side and child-side membership declarations disagree about restriction.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#restriction-mismatch)"
+                      "markdownDescription": "Parent-side and child-side membership declarations disagree about restriction.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#restriction-mismatch)"
                     },
                     "modifier-guidance-mismatch": {
                       "enum": [
@@ -2998,7 +2998,7 @@
                         null
                       ],
                       "description": "Modifier guidance conflicts with the modifier's documented interaction or scope.",
-                      "markdownDescription": "Modifier guidance conflicts with the modifier's documented interaction or scope.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#modifier-guidance-mismatch)"
+                      "markdownDescription": "Modifier guidance conflicts with the modifier's documented interaction or scope.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#modifier-guidance-mismatch)"
                     },
                     "public-ref-to-private-annotation": {
                       "enum": [
@@ -3008,7 +3008,7 @@
                         null
                       ],
                       "description": "A public reference targets an annotation marked private.",
-                      "markdownDescription": "A public reference targets an annotation marked private.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#public-ref-to-private-annotation)"
+                      "markdownDescription": "A public reference targets an annotation marked private.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#public-ref-to-private-annotation)"
                     },
                     "unsafe-prose-link": {
                       "enum": [
@@ -3018,7 +3018,7 @@
                         null
                       ],
                       "description": "A prose link uses a URL scheme or form that isn't allowed.",
-                      "markdownDescription": "A prose link uses a URL scheme or form that isn't allowed.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unsafe-prose-link)"
+                      "markdownDescription": "A prose link uses a URL scheme or form that isn't allowed.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unsafe-prose-link)"
                     },
                     "since-format": {
                       "enum": [
@@ -3028,7 +3028,7 @@
                         null
                       ],
                       "description": "A @since value doesn't match the configured version format.",
-                      "markdownDescription": "A `@since` value doesn't match the configured version format.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#since-format)"
+                      "markdownDescription": "A `@since` value doesn't match the configured version format.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#since-format)"
                     },
                     "tag-order": {
                       "enum": [
@@ -3038,7 +3038,7 @@
                         null
                       ],
                       "description": "A tag, remark kind, or example label appears outside the configured order.",
-                      "markdownDescription": "A tag, remark kind, or example label appears outside the configured order.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#tag-order)"
+                      "markdownDescription": "A tag, remark kind, or example label appears outside the configured order.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#tag-order)"
                     },
                     "missing-membership-reciprocity": {
                       "enum": [
@@ -3048,7 +3048,7 @@
                         null
                       ],
                       "description": "A parent-side @member or child-side @memberOf claim lacks a reciprocal declaration.",
-                      "markdownDescription": "A parent-side `@member` or child-side `@memberOf` claim lacks a reciprocal declaration.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#missing-membership-reciprocity)"
+                      "markdownDescription": "A parent-side `@member` or child-side `@memberOf` claim lacks a reciprocal declaration.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#missing-membership-reciprocity)"
                     },
                     "record-deprecation-requires-replacement": {
                       "enum": [
@@ -3058,7 +3058,7 @@
                         null
                       ],
                       "description": "A deprecated record doesn't identify a replacement.",
-                      "markdownDescription": "A deprecated record doesn't identify a replacement.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#record-deprecation-requires-replacement)"
+                      "markdownDescription": "A deprecated record doesn't identify a replacement.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#record-deprecation-requires-replacement)"
                     },
                     "markdown-unclosed-fence": {
                       "enum": [
@@ -3068,7 +3068,7 @@
                         null
                       ],
                       "description": "A fenced Markdown code block in prose isn't closed.",
-                      "markdownDescription": "A fenced Markdown code block in prose isn't closed.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#markdown-unclosed-fence)"
+                      "markdownDescription": "A fenced Markdown code block in prose isn't closed.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#markdown-unclosed-fence)"
                     },
                     "markdown-in-plain-prose": {
                       "enum": [
@@ -3078,7 +3078,7 @@
                         null
                       ],
                       "description": "Markdown syntax appears in prose configured to use plain-text rendering.",
-                      "markdownDescription": "Markdown syntax appears in prose configured to use plain-text rendering.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#markdown-in-plain-prose)"
+                      "markdownDescription": "Markdown syntax appears in prose configured to use plain-text rendering.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#markdown-in-plain-prose)"
                     },
                     "restricted-member-outside-structure": {
                       "enum": [
@@ -3088,7 +3088,7 @@
                         null
                       ],
                       "description": "A restricted member isn't included in its parent's @structure.",
-                      "markdownDescription": "A restricted member isn't included in its parent's `@structure`.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#restricted-member-outside-structure)"
+                      "markdownDescription": "A restricted member isn't included in its parent's `@structure`.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#restricted-member-outside-structure)"
                     },
                     "unknown-modifier": {
                       "enum": [
@@ -3098,7 +3098,7 @@
                         null
                       ],
                       "description": "Applied or referenced modifier isn't documented for the component.",
-                      "markdownDescription": "Applied or referenced modifier isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-modifier)"
+                      "markdownDescription": "Applied or referenced modifier isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-modifier)"
                     },
                     "deprecated-modifier": {
                       "enum": [
@@ -3108,7 +3108,7 @@
                         null
                       ],
                       "description": "A consumer uses a deprecated modifier.",
-                      "markdownDescription": "A consumer uses a deprecated modifier.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#deprecated-modifier)"
+                      "markdownDescription": "A consumer uses a deprecated modifier.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#deprecated-modifier)"
                     },
                     "disallowed-element": {
                       "enum": [
@@ -3118,7 +3118,7 @@
                         null
                       ],
                       "description": "A component is applied to an HTML element outside its @element allow-list.",
-                      "markdownDescription": "A component is applied to an HTML element outside its `@element` allow-list.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#disallowed-element)"
+                      "markdownDescription": "A component is applied to an HTML element outside its `@element` allow-list.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#disallowed-element)"
                     },
                     "unknown-state": {
                       "enum": [
@@ -3128,7 +3128,7 @@
                         null
                       ],
                       "description": "Applied or referenced pseudo-class state isn't documented for the component.",
-                      "markdownDescription": "Applied or referenced pseudo-class state isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-state)"
+                      "markdownDescription": "Applied or referenced pseudo-class state isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-state)"
                     },
                     "unknown-part": {
                       "enum": [
@@ -3138,7 +3138,7 @@
                         null
                       ],
                       "description": "Applied or referenced part isn't documented for the component.",
-                      "markdownDescription": "Applied or referenced part isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-part)"
+                      "markdownDescription": "Applied or referenced part isn't documented for the component.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-part)"
                     },
                     "unknown-custom-property": {
                       "enum": [
@@ -3148,7 +3148,7 @@
                         null
                       ],
                       "description": "A var() references a property in one of the project's propertyNamespaces that isn't documented.",
-                      "markdownDescription": "A `var()` references a property in one of the project's `propertyNamespaces` that isn't documented.\n\n[Rule reference](https://cssdoc.dev/1.0/reference/project/lint#unknown-custom-property)"
+                      "markdownDescription": "A `var()` references a property in one of the project's `propertyNamespaces` that isn't documented.\n\n[Rule reference](https://cssdoc.dev/next/reference/project/lint#unknown-custom-property)"
                     }
                   }
                 }
