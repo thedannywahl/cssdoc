@@ -1,5 +1,11 @@
 # @cssdoc/regex
 
+## 1.1.0-beta.1
+
+### Patch Changes
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Tokenize named annotation references and scope their subjects and prose dividers consistently.
+
 ## 1.0.0
 
 ### Patch Changes

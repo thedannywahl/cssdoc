@@ -19,4 +19,4 @@ partial overlaps are rejected.
 
 <!-- cssdoc-docs-link -->
 
-[Documentation](https://cssdoc.dev/1.0/guide/write/embedded-css) | [API Reference](https://cssdoc.dev/1.0/api/packages/@cssdoc/embedded/)
+[Documentation](https://cssdoc.dev/next/guide/write/embedded-css) | [API Reference](https://cssdoc.dev/next/api/packages/@cssdoc/embedded/)
