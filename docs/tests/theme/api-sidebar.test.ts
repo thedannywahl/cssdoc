@@ -4,6 +4,13 @@ import { shallowRef } from "vue";
 
 import { frozenSidebars } from "../../.vitepress/config/versions.ts";
 import { createApiSidebarLoader } from "../../.vitepress/theme/api-sidebar.ts";
+import { siteDocsVersions } from "../../.vitepress/versions/versions.ts";
+
+vi.mock(import("../../.vitepress/versions/versions.ts"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const { next: _next, ...withoutPreview } = actual.siteDocsVersions;
+  return { ...actual, siteDocsVersions: withoutPreview };
+});
 
 type Item = DefaultTheme.SidebarItem;
 
@@ -131,6 +138,26 @@ test("development loads the current version's API from stable authoring sources"
   expect(
     find(itemsAt(site.value, "1.0", "/1.0/api/packages/@cssdoc/core/"), "parseCssDocs"),
   ).toBeDefined();
+});
+
+test("development loads the current version's frozen API when a preview is active", async () => {
+  vi.stubEnv("DEV", true);
+  siteDocsVersions.next = "next";
+  try {
+    const site = fixture();
+    const loader = vi.fn<() => Promise<Item[]>>(() => Promise.resolve(generated));
+    const load = createApiSidebarLoader(site, {
+      "../../current/api/packages/typedoc-sidebar.json": loader,
+    });
+    await load("1.0/api/packages/@cssdoc/core/index.md", "1.0");
+
+    expect(loader).toHaveBeenCalledOnce();
+    expect(
+      find(itemsAt(site.value, "1.0", "/1.0/api/packages/@cssdoc/core/"), "parseCssDocs"),
+    ).toBeDefined();
+  } finally {
+    delete siteDocsVersions.next;
+  }
 });
 
 test("does not apply an older request after navigating to a guide", async () => {
