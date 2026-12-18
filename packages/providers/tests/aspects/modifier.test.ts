@@ -65,6 +65,48 @@ test("documented root modifiers cover matching modifiers on child parts", () => 
   expect(warnings).toEqual([]);
 });
 
+test("root modifier prose does not hide unrelated or undocumented part modifiers", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body - Body.
+ * @modifier -large - Large root.
+ */
+.card {}
+.card.-large {}
+.card.-small {}
+.card .body.-large {}
+.card .body.-small {}
+.card .body.-other {}`,
+    { modifierConvention: "rscss" },
+  );
+  const warnings = modifier.model(index).filter(({ rule }) => rule === "undocumented-surface");
+
+  expect(warnings.map(({ message }) => message)).toEqual([
+    expect.stringContaining(".-small"),
+    expect.stringContaining(".body.-other"),
+    expect.stringContaining(".body.-small"),
+  ]);
+});
+
+test("root attribute modifier prose covers the same value but not other part values", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body - Body.
+ * @modifier [data-variant=ghost] - Ghost.
+ */
+.card {}
+.card[data-variant=ghost] {}
+.card .body[data-variant=ghost] {}
+.card .body[data-variant=solid] {}`,
+    { modifierConvention: { structure: "attribute", separator: "data-" } },
+  );
+  const warnings = modifier.model(index).filter(({ rule }) => rule === "undocumented-surface");
+
+  expect(warnings.map(({ message }) => message)).toEqual([
+    expect.stringContaining(".body[data-variant=solid]"),
+  ]);
+});
+
 test("resolves modifier guidance only to valid CSS-backed subjects", () => {
   const index = createIndex("/** @component card */ .card {} .card--large {}");
   const info = index.records[0];
