@@ -15,7 +15,7 @@ import { ReleaseBranch } from "./release-branch.mts";
 import { requiredEnvironment } from "./release-inputs.mts";
 
 /** Release modes accepted by generated version candidates. */
-type ReleaseMode = "rc" | "stable";
+type ReleaseMode = "beta" | "rc" | "stable";
 /** Candidate integrity fields stored beside the generated patch. */
 type VersionCandidateMetadata = {
   source: string;
@@ -38,9 +38,9 @@ const commitId = /^[a-f0-9]{40}$/;
 /** Full lowercase SHA-256 digests. */
 const digest = /^[a-f0-9]{64}$/;
 
-/** Narrow a mode string to the two release modes supported by this workflow. */
+/** Narrow a mode string to the release modes supported by this workflow. */
 function isReleaseMode(mode: string): mode is ReleaseMode {
-  return mode === "rc" || mode === "stable";
+  return mode === "beta" || mode === "rc" || mode === "stable";
 }
 
 /** Validate candidate fields shared by reconciliation and version preparation. */
