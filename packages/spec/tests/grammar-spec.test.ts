@@ -194,6 +194,8 @@ test("the grammar describes scoped surface metadata and block effects", async ()
   }
 
   expect(body("PartTag")).toContain("PartSelector WhiteSpace AsMetadata");
+  expect(body("ModifierName")).toContain("BareModifierName");
+  expect(body("PartSelector")).toContain("trailing wildcard");
   expect(body("WrapperTag")).toContain("PartSelector WhiteSpace AsMetadata");
   expect(body("ElementTag")).toContain("ElementBody WhiteSpace ProfileMetadata");
   expect(body("AffectsTag")).toContain("EffectSource WhiteSpace? `->` WhiteSpace? EffectTargets");
@@ -222,6 +224,8 @@ test("prose-only blocks require dividers and structured headers retain subjects"
   expect(body("FramingSpace")).toContain("exactly one ASCII space");
   expect(body("TextRun")).toContain("no unescaped inline tag outside a code span or code fence");
   expect(body("PseudoTag")).toContain("PseudoElementSubject");
+  expect(body("PseudoTag")).toContain("PartPseudoElementSubject WhiteSpace AsMetadata");
+  expect(body("PartPseudoElementSubject")).toContain("PartSelector `::` Identifier");
 
   for (const name of ["ContainerTag", "SupportsTag", "MediaTag"]) {
     expect(body(name)).toContain("ConditionPrelude WhiteSpace Separator");

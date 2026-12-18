@@ -92,3 +92,23 @@ test("@affects keeps ordered references on renamed modifiers without inventing s
     ],
   });
 });
+
+test("@affects attaches to a CSS-backed part modifier by selector after renaming", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier .card__body--compact {@as condensed} - Compact body.
+ * @affects modifier(.card__body--compact) -> card#part(.card__body) - Shrinks the body.
+ * @affects modifier(.card__body--missing) -> card - Missing modifier.
+ */
+.card {}
+.card__body {}
+.card__body--compact {}`);
+
+  expect(entry.modifiers).toEqual([]);
+  expect(entry.parts[0].modifiers).toMatchObject([
+    {
+      name: "condensed",
+      selector: ".card__body--compact",
+      affects: [{ target: "card#part(.card__body)", description: "Shrinks the body." }],
+    },
+  ]);
+});

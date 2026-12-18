@@ -95,7 +95,7 @@ export interface JsonIndexRow {
   /** Record kind. */
   kind: string;
   /** Base class selector. */
-  className: string;
+  className?: string;
   /** POSIX path to the record file relative to `index.json`. */
   path: string;
   /** Authored summary, when present. */

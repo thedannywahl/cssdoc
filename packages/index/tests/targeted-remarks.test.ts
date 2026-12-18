@@ -1,6 +1,53 @@
 import { expect, test } from "vite-plus/test";
 
-import { createIndex, resolveTargetedModifierRemarks } from "../src/index.ts";
+import {
+  createIndex,
+  formatModifierRelationship,
+  partModifierMemberKey,
+  resolveTargetedModifierRemarks,
+} from "../src/index.ts";
+
+test("formats qualified relationship targets without inventing CSS selectors from aliases", () => {
+  const relationship = { canonical: "content.-new", target: "content.-new" };
+
+  expect(
+    formatModifierRelationship(
+      relationship,
+      (name) => `.${name}`,
+      (target) => target,
+      (note) => note ?? "",
+    ),
+  ).toBe("content.-new");
+});
+
+test("targeted modifier guidance keeps identical selectors on different owners separate", () => {
+  const index = createIndex(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ * @modifier body.-old {@deprecated} - Old body.
+ * @modifier label.-old {@deprecated} - Old label.
+ * @remarks deprecation {@for body.-old} - Body guidance.
+ * @remarks deprecation {@for label.-old} - Label guidance.
+ * @remarks deprecation {@for .-old} - Ambiguous guidance.
+ */ .card {}
+.card .body.-old {}
+.card .label.-old {}`,
+    { modifierConvention: "rscss" },
+  );
+  const entry = index.entries[0];
+  const body = entry.parts.find((part) => part.name === "body")!;
+  const label = entry.parts.find((part) => part.name === "label")!;
+  const remarks = resolveTargetedModifierRemarks(entry).byModifier;
+
+  expect(
+    remarks.get(partModifierMemberKey(body, body.modifiers![0])!)?.map(({ text }) => text),
+  ).toEqual(["Body guidance."]);
+  expect(
+    remarks.get(partModifierMemberKey(label, label.modifiers![0])!)?.map(({ text }) => text),
+  ).toEqual(["Label guidance."]);
+  expect([...remarks.values()].flat().map(({ text }) => text)).not.toContain("Ambiguous guidance.");
+});
 
 test("targeted remarks require a unique modifier with the requested relationship", () => {
   const index = createIndex(`/** @component card

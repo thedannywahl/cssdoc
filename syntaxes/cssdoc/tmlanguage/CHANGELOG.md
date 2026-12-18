@@ -1,5 +1,42 @@
 # @cssdoc/tmlanguage
 
+## 1.1.0-beta.1
+
+### Patch Changes
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Describe block tags that also serve as header metadata in the canonical tag vocabulary. Scope
+  TextMate tag matches to doc-comment header positions so prose mentions remain prose, and include
+  the leading `@` in language-server semantic tag spans.
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Scope complete TextMate subjects and prose dividers for modifier, property, state, and affects headers.
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Scope bracketed attribute-reflected values in TextMate CSS-state headers.
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Scope record opener and memberOf values with their prose dividers in the TextMate fallback.
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Recover following block-tag scopes after incomplete header metadata.
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Tokenize named annotation references and scope their subjects and prose dividers consistently.
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Derive header-metadata block tags from the canonical vocabulary. Align valid undivided header
+  arguments, dividers, and metadata highlighting across provider-backed tokenizers. Keep metadata
+  payloads distinct from inline-link content.
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Scope nested query preludes in selected built-in TextMate headers.
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Scope single-token selector and name subjects in selected built-in TextMate headers.
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Scope complete comma-separated `@token` and `@member` headers in TextMate.
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Scope simple built-in header arguments and prose dividers separately in the TextMate fallback.
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Scope dividers on valid description-only TextMate headers without inventing arguments.
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Avoid scoping an empty `@extends` divider as a reference in the TextMate fallback.
+- Updated dependencies [[`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f), [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f), [`2949da7`](https://github.com/thedannywahl/cssdoc/commit/2949da7da774760af75fc5eac2c0b18fcf89562b), [`3c4bcbd`](https://github.com/thedannywahl/cssdoc/commit/3c4bcbd4d2ab4f5d3df7c68cc045bb86add07728)]:
+  - @cssdoc/spec@1.1.0-beta.1
+  - @cssdoc/regex@1.1.0-beta.1
+
 ## 1.0.0
 
 ### Patch Changes

@@ -45,6 +45,13 @@ import {
 
 import { collectDocCommentBlocks, type DocCommentBlock } from "./blocks.ts";
 import { CssDocConfiguration } from "./configuration.ts";
+import {
+  legacyCustomBlocks,
+  collectTypedCustomBlock,
+  parseUntypedCustomBlock,
+  type UntypedCustomBlockInput,
+} from "./custom-block-occurrence.ts";
+import { assertCustomBlockConfiguration } from "./custom-block-permissions.ts";
 import { frameCommentLines } from "./framing.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { requiredCapture } from "./grammar/captures.ts";
@@ -53,6 +60,8 @@ import {
   SELECTOR,
   modifierHeader,
   parsePartArg,
+  parsePartPseudoArg,
+  applyStateDescription,
   removeHeaderMetadata,
   splitModifierArg,
   splitQuery,
@@ -134,6 +143,7 @@ export function stripCommentFraming(raw: string): string {
  * @param configuration - The active tag configuration (defaults to the full standard vocabulary).
  * @param parse - An optional CSS parser used to build structure trees.
  * @returns The structured tags.
+ * @throws If custom block configuration is invalid.
  */
 export function parsePlainDocComment(
   raw: string,
@@ -155,6 +165,7 @@ export function parsePlainDocCommentBlocks(
   configuration: CssDocConfiguration,
   parse?: CssParse,
 ): ParsedDoc {
+  assertCustomBlockConfiguration(configuration);
   const doc = createParsedDoc(raw, blocks, configuration);
   const ownership: ProseOwnership = {};
   const context: DocBlockContext = { raw, doc, ownership, configuration, parse };
@@ -167,6 +178,7 @@ export function parsePlainDocCommentBlocks(
     const body = proseForBlock(doc.prose, block.start, next, proseCursor);
     privateRecord = applySupportedDocBlock(context, block, tag, body) || privateRecord;
   }
+  doc.customBlocks = legacyCustomBlocks(doc.customBlockOccurrences);
   if (ownership.summary) ownership.summary.field = "summary";
   if (ownership.remarks) ownership.remarks.field = "remarks";
   if (privateRecord) doc.visibility = "internal";
@@ -232,6 +244,7 @@ function applySupportedDocBlock(
     return isPrivateRecordBlock(block, configuration);
   }
   if (definition.syntaxKind === "inline") return false;
+  if (collectTypedCustomBlock(doc, configuration, block, tag, body)) return false;
   if (definition.canonicalName === "example") {
     applyExampleBlock(doc, block, tag.tagName, raw, configuration);
     return false;
@@ -291,6 +304,7 @@ function createParsedDoc(
     memberOfInvalid: false,
     memberEntries: [],
     customBlocks: new Map(),
+    customBlockOccurrences: [],
   };
 }
 
@@ -325,7 +339,12 @@ function applyPrivateProseBlock(
     const lineEnd = block.text.search(FIRST_LINE_END);
     if (lineEnd >= 0) safeRest += block.text.slice(lineEnd);
   }
-  applyBlockTag(doc, canonicalName, tagNameWithoutAt, safeRest, parse, configuration);
+  applyBlockTag(doc, canonicalName, tagNameWithoutAt, safeRest, parse, configuration, {
+    block,
+    rawText: tag.rest,
+    syntaxKind: tag.definition.syntaxKind,
+    private: true,
+  });
 }
 
 /** Routes prose blocks to ownership handling or tag parsing. */
@@ -357,7 +376,12 @@ function applyProseBlock(
     }
     return;
   }
-  applyBlockTag(doc, canonicalName, tagNameWithoutAt, tag.rest, parse, configuration);
+  applyBlockTag(doc, canonicalName, tagNameWithoutAt, tag.rest, parse, configuration, {
+    block,
+    rawText: tag.rest,
+    syntaxKind: tag.definition.syntaxKind,
+    private: false,
+  });
 }
 
 /** Defines the handler signature for recognized block tags. */
@@ -624,8 +648,13 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
     // A shadow-DOM `::part()` name — a bare identifier (tolerate a stray leading dot).
     applyNamedDescription(doc.cssParts, rest, LEADING_DOT);
   },
-  pseudo: (doc, rest) => {
+  pseudo: (doc, rest, _parse, _canonical, configuration) => {
     // A native pseudo-element, named as `::before` or `before` (tolerate the leading `::`).
+    const partPseudo = parsePartPseudoArg(rest, configuration);
+    if (partPseudo) {
+      (doc.partPseudoElements ??= []).push(partPseudo);
+      return;
+    }
     applyNamedDescription(doc.pseudoElements, rest, LEADING_PSEUDO);
   },
   wrapper: (doc, rest, _parse, _canonical, configuration) => {
@@ -634,10 +663,7 @@ const BLOCK_TAG_HANDLERS: Readonly<Record<string, BlockTagHandler>> = {
   property: (doc, rest, _parse, _canonical, configuration) => {
     applyCssProperty(doc, rest, configuration);
   },
-  cssstate: (doc, rest) => {
-    const { query, description } = splitQuery(rest);
-    doc.cssStates.set(query, description ?? "");
-  },
+  cssstate: applyStateDescription,
   slot: (doc, rest) => {
     const { query, description } = splitQuery(` ${rest}`);
     doc.slots.set(query.replace(LEADING_DOT, ""), description ?? "");
@@ -729,6 +755,7 @@ function applyBlockTag(
   rest: string,
   parse: CssParse | undefined,
   configuration: CssDocConfiguration,
+  occurrence: UntypedCustomBlockInput,
 ): void {
   if (canonical === "scope") {
     const { query, description } = splitQuery(` ${rest}`);
@@ -745,9 +772,9 @@ function applyBlockTag(
     return;
   }
   // A supported custom block tag: capture its content, keyed by tag name.
-  const list = doc.customBlocks.get(tagName) ?? [];
-  list.push(rest);
-  doc.customBlocks.set(tagName, list);
+  doc.customBlockOccurrences.push(
+    parseUntypedCustomBlock(occurrence, tagName, canonical, configuration),
+  );
 }
 
 export { recordNameOf } from "./grammar/record.ts";

@@ -28,6 +28,8 @@ export interface AuthoredDocTag {
   headerText: string;
   /** Recognized scoped metadata in the header, with canonical names and relative ranges. */
   headerMetadata: readonly InlineTag[];
+  /** Canonical metadata names permitted by an explicitly typed custom block. */
+  customBlockMetadata?: readonly string[];
   /** Header argument before the prose divider, or the complete first-line argument if absent. */
   argument: string;
   /** Prose after the divider, or continuation lines when no divider is present. */
@@ -148,10 +150,30 @@ export interface PropertyAssignment {
   loc?: SourceSpan;
 }
 
+/** A custom-property assignment whose value contains unresolved host interpolation. */
+export interface DynamicPropertyAssignment {
+  /** Assigned custom-property name, including `--`. */
+  name: string;
+  /** Source range of the declaration, when known. */
+  loc?: SourceSpan;
+}
+
+/** A declaration with a known property name and an unresolved interpolated value. */
+export interface DynamicDeclaration {
+  /** Authored property name. */
+  name: string;
+  /** Source range of the declaration, when known. */
+  loc?: SourceSpan;
+}
+
 /** The value sites a stylesheet contains: custom-property assignments and `var(--…)` references. */
 export interface CssValueSites {
   /** Custom-property declarations found in the source. */
   assignments: PropertyAssignment[];
+  /** Unresolved assignments, omitted when none are found; their masked values aren't exposed. */
+  dynamicAssignments?: DynamicPropertyAssignment[];
+  /** Declarations with unresolved values, omitted when none are found. */
+  dynamicDeclarations?: DynamicDeclaration[];
   /** Custom-property references found in declaration values. */
   usages: PropertyUsage[];
 }

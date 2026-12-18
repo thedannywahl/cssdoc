@@ -2,7 +2,14 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CSSDOC_MODEL_SCHEMA_VERSION, type CssDocEntry, parseCssDocs, toJson } from "@cssdoc/core";
+import {
+  CSSDOC_MODEL_SCHEMA_VERSION,
+  CssDocConfiguration,
+  CssDocTagDefinition,
+  type CssDocEntry,
+  parseCssDocs,
+  toJson,
+} from "@cssdoc/core";
 import { ArkErrors, createModelJsonSchemas, validateCssDocModel } from "@cssdoc/core/schema";
 import type { CssDocModelSnapshot } from "@cssdoc/core/schema";
 import { createIndex } from "@cssdoc/index";
@@ -32,6 +39,73 @@ const CSS = `
 `;
 
 const validateModel = new Ajv({ allErrors: true }).compile<CssDocModelSnapshot>(cssDocSchema);
+
+test("serializes typed custom blocks with their portable contracts and private content removed", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      allowMultiple: true,
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["low", "high"] },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "boilerplate", syntaxKind: "block" }),
+  );
+  const entries = parseCssDocs(
+    `/** @component card
+ * @priority high - See {@link secret | details}.
+ * @priority urgent - Invalid.
+ * @priority low {@private} - Private.
+ * @boilerplate - Additional context.
+ */ .card {}
+/** @component secret {@private} */ .secret {}`,
+    { configuration },
+  );
+  const json = renderJson(entries, { configuration });
+  const model: unknown = JSON.parse(json);
+
+  expect(validateModel(model)).toBe(true);
+
+  if (!validateModel(model)) throw new Error("Generated model failed validation.");
+
+  const data = model.entries[0].customBlockData!;
+
+  expect(data.declarations).toMatchObject([{ identity: "example/priority", revision: 1 }]);
+  expect(data.occurrences.map(({ state }) => state)).toEqual(["valid", "invalid", "untyped"]);
+  expect(data.occurrences[0]).toMatchObject({ value: "high", prose: "See details." });
+  expect(json).not.toContain("secret");
+  expect(json).not.toContain("Private.");
+});
+
+test("serializes only publicly resolvable selector contexts", () => {
+  const [owner, visible, hidden] = parseCssDocs(
+    `/** @component card */ .card {}
+/** @component button */ .button {}
+/** @component secret {@private} */ .secret {}`,
+    { fileName: "components.css" },
+  );
+  owner.selectorContexts = ["button", "secret"].map((name) => ({
+    target: { name, kind: "component", sourceKey: "components.css" },
+    start: 5,
+    end: 14,
+  }));
+  const model: unknown = JSON.parse(renderJson([owner, visible, hidden]));
+
+  expect(validateModel(model)).toBe(true);
+
+  if (!validateModel(model)) throw new Error("Generated model failed validation.");
+
+  expect(model.entries[0].selectorContexts?.map(({ target }) => target.name)).toEqual(["button"]);
+  expect(JSON.stringify(model)).not.toContain("secret");
+});
 
 test("removes stale generated record files and optional indexes without touching authored files", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-stale-"));
@@ -84,6 +158,39 @@ function parseModel(json: string): CssDocEntry[] {
 function snapshot(entries: readonly unknown[]): unknown {
   return { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
 }
+
+test("serializes and validates dynamic part-family metadata", () => {
+  const css =
+    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
+  const start = css.indexOf("aaaa");
+  const entries = parseCssDocs(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(parseModel(renderJson(entries))[0].parts).toContainEqual(
+    expect.objectContaining({ name: "card__item-*", pattern: true, description: "Dynamic items." }),
+  );
+});
+
+test("resolves embedded interpolations before writing the model", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-interpolation-"));
+  try {
+    const result = writeJson({
+      css: "/** @component card */ const style = css`.card {} .card--${size} {}`;",
+      sourceKey: "card.js",
+      lang: "js",
+      outDir,
+      resolveInterpolations: (_source, projection) =>
+        projection.interpolations.map((range) => ({ ...range, kind: "literal", value: "big" })),
+    });
+
+    expect(parseModel(readFileSync(result.modelPath, "utf8"))[0].modifiers).toMatchObject([
+      { name: "card--big" },
+    ]);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
 
 test("public JSON doesn't expose private relationship targets or their prose headers", () => {
   const entries = parseCssDocs(`/** @component parent

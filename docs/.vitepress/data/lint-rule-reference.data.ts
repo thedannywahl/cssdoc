@@ -37,7 +37,7 @@ function codeFence(language: string, source: string): string {
 function fixtureMarkdown(heading: string, fixture: RuleFixture): string {
   return [
     `**${heading}**`,
-    codeFence("css", fixture.css),
+    codeFence(fixture.language ?? "css", fixture.css),
     ...(fixture.consumer ? [codeFence(fixture.consumer.language, fixture.consumer.source)] : []),
     ...(fixture.config ? [codeFence("json", JSON.stringify(fixture.config, null, 2))] : []),
     ...(fixture.note ? [fixture.note] : []),

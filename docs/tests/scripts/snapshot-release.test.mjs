@@ -12,9 +12,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { CSSDOC_MODEL_SCHEMA_VERSION } from "@cssdoc/core/lite";
 import { MarkdownExit } from "markdown-exit";
 import { expect, test } from "vite-plus/test";
 
+import { cssDocSchema } from "../../../packages/core/src/generated/model-schema.ts";
 import buttonExample from "../../.vitepress/data/button-example.data.ts";
 import { snapshotRelease } from "../../scripts/snapshot-release.mts";
 
@@ -57,6 +59,29 @@ function assertFrozenExampleLinks(target) {
       }
     }
   }
+}
+
+function assertFrozenSchemas(read, root) {
+  expect(read("docs/reference/specification/model-format.md")).toContain(
+    "../../snapshot/model-schema",
+  );
+  expect(read("docs/reference/specification/model-format.md")).toContain(
+    "https://cssdoc.dev/schemas/1.1/model.schema.json",
+  );
+  expect(read("docs/snapshot/model-schema.ts")).toContain(
+    JSON.stringify(JSON.stringify(cssDocSchema, null, 2)),
+  );
+  expect(read("docs/reference/specification/model-format.md")).toContain(
+    `\`${CSSDOC_MODEL_SCHEMA_VERSION}\``,
+  );
+  expect(read("docs/reference/specification/config-format.md")).toContain(
+    readFileSync(join(root, "packages/config/cssdoc.schema.json"), "utf8")
+      .trimEnd()
+      .replaceAll("https://cssdoc.dev/schemas/next/", "https://cssdoc.dev/schemas/1.1/"),
+  );
+  expect(read("docs/reference/specification/config-format.md")).toContain(
+    "https://cssdoc.dev/schemas/1.1/cssdoc.schema.json",
+  );
 }
 
 function assertFrozenNavigation(read) {
@@ -102,21 +127,17 @@ test("builds a self-contained release playground and freezes API, reference data
     await snapshotRelease(
       root,
       target,
-      { key: "1.0", version: "1.0.3" },
+      { key: "1.1", version: "1.1.0" },
       join(target, "docs"),
       "stable",
     );
     assertFrozenExampleLinks(target);
     const read = (file) => readFileSync(join(target, file), "utf8");
 
-    expect(read("docs/playground.md")).toContain('<CssdocPlayground version="1.0" />');
+    expect(read("docs/playground.md")).toContain('<CssdocPlayground version="1.1" />');
     expect(read("docs/reference/specification/grammar.md")).not.toContain("<<<");
-    expect(read("docs/reference/specification/model-format.md")).toContain(
-      readFileSync(join(root, "docs/releases/1.0.0/snapshot/model.schema.json"), "utf8").trimEnd(),
-    );
-    expect(read("docs/reference/specification/config-format.md")).toContain(
-      readFileSync(join(root, "docs/releases/1.0.0/snapshot/cssdoc.schema.json"), "utf8").trimEnd(),
-    );
+
+    assertFrozenSchemas(read, root);
 
     const example = readFileSync(join(root, "examples/button/button.css"), "utf8")
       .split("/* #region component */\n")[1]
@@ -147,7 +168,7 @@ test("builds a self-contained release playground and freezes API, reference data
     );
     expect(read("docs/reference/project/config.md")).not.toContain("<<<");
     expect(read("docs/reference/project/config.md")).not.toContain("schemas/next/");
-    expect(read("docs/guide/setup/config.md")).toContain("schemas/1.0/cssdoc.schema.json");
+    expect(read("docs/guide/setup/config.md")).toContain("schemas/1.1/cssdoc.schema.json");
     expect(read("docs/guide/setup/config.md")).not.toContain("schemas/next/");
 
     for (const scenario of ["config-bem", "config-rscss", "config-bare", "config-cube"]) {
@@ -174,7 +195,11 @@ test("builds a self-contained release playground and freezes API, reference data
       .map((name) => read(`playground/dist/${name}`))
       .join("\n");
 
-    expect(scripts).toContain("schemas/1.0/cssdoc.schema.json");
+    const configSchema = JSON.parse(readFileSync(join(root, "packages/config/cssdoc.schema.json")));
+
+    expect(scripts).toContain(
+      configSchema.$id.replace("https://cssdoc.dev/", "").replace("schemas/next/", "schemas/1.1/"),
+    );
     expect(scripts).not.toContain("schemas/next/cssdoc.schema.json");
     expect(scripts).toContain("A tabbed interface");
   } finally {

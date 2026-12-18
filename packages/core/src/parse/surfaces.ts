@@ -14,8 +14,10 @@ import {
   deriveSelectorName,
   splitModifierArg,
   type DocModifier,
+  type DocSurfaceDeclaration,
   type ParsedDoc,
 } from "../grammar.ts";
+import { parsePartModifierArg } from "../grammar/headers.ts";
 import type {
   CssCondition,
   CssModifier,
@@ -27,6 +29,7 @@ import type {
 } from "../model.ts";
 import type { ModifierMatcher } from "../modifier.ts";
 import { selectorPartCandidates, selectorPartName } from "../part-identity.ts";
+import { resolvePartModifierSubject } from "../part-modifier-identity.ts";
 import { parseCssDocPropertyName } from "../property-name.ts";
 import { indeterminatePreludeKeys, queryKey, supportsKey } from "../query-normalization.ts";
 import { parseReference } from "../reference.ts";
@@ -44,7 +47,7 @@ import { requiredCapture, unquote, type Collected } from "./collectors.ts";
  * {@link InlineCommentMode}. Either side may be absent; when both are present, `append`/`prepend` join
  * them (tag-first / comment-first), `replace` takes the comment, and `ignore` keeps only the tag.
  */
-function combineDescription(
+export function combineDescription(
   mode: InlineCommentMode,
   tag: string | undefined,
   inline: string | undefined,
@@ -74,12 +77,25 @@ function resolveAuthoredModifier(
   acc: Collected,
   matcher: ModifierMatcher,
 ): CssModifier | undefined {
+  const qualified = parsePartModifierArg(subject);
+  if (qualified) {
+    const found = resolvePartModifierSubject(
+      [...acc.parts.values()],
+      qualified.owner,
+      qualified.modifier,
+    );
+    return found.status === "resolved" ? found.modifier : undefined;
+  }
   const selector = [".", "[", "#", ":"].some((prefix) => subject.startsWith(prefix))
     ? subject
     : matcher.selectorFor(subject);
   const key = selectorKey(selector, "modifier");
   if (key.status !== "valid") return undefined;
-  const matches = modifiersMatchingSelector(acc.modifiers.values(), key.key, (name) =>
+  const modifiers = [
+    ...acc.modifiers.values(),
+    ...[...acc.parts.values()].flatMap((part) => part.modifiers ?? []),
+  ];
+  const matches = modifiersMatchingSelector(modifiers, key.key, (name) =>
     matcher.selectorFor(name),
   );
   return matches.length === 1 ? matches[0] : undefined;
@@ -92,11 +108,28 @@ export function mergeAuthoredRelationships(
   matcher: ModifierMatcher,
 ): void {
   for (const [name, authored] of doc.modifiers) {
+    if (isQualifiedModifierDocumentation(doc, name, authored)) continue;
     const source = resolveAuthoredModifier(doc.modifierSelectors.get(name) ?? name, acc, matcher);
     if (!source) continue;
     mergeAuthoredReplacement(source, authored, acc, matcher);
     mergeAuthoredAlias(source, authored, acc, matcher);
   }
+  for (const declaration of doc.surfaceDeclarations) {
+    mergeQualifiedModifierRelationship(declaration, acc, matcher);
+  }
+}
+
+/** Applies relationship metadata to a qualified CSS-backed modifier. */
+function mergeQualifiedModifierRelationship(
+  declaration: DocSurfaceDeclaration,
+  acc: Collected,
+  matcher: ModifierMatcher,
+): void {
+  if (declaration.kind !== "modifier" || !parsePartModifierArg(declaration.selector)) return;
+  const source = resolveAuthoredModifier(declaration.selector, acc, matcher);
+  if (!source) return;
+  mergeAuthoredReplacement(source, declaration.documentation, acc, matcher);
+  mergeAuthoredAlias(source, declaration.documentation, acc, matcher);
 }
 
 /** Retains authored replacement provenance without overriding CSS. */
@@ -195,6 +228,21 @@ function matchesAuthoredSurface(
   return !existingSelector || matchSelectorSubject(existingSelector, [subject], kind) === "found";
 }
 
+/** Recognizes a CSS-derived family whose synthetic selector names the authored subject. */
+function matchesAuthoredFamily(
+  existing: CssModifier | undefined,
+  existingSelector: string | undefined,
+  subject: string,
+  matcher: ModifierMatcher,
+): boolean {
+  return Boolean(
+    matcher.convention.structure === "attribute" &&
+    existing?.pattern &&
+    existingSelector &&
+    matchSelectorSubject(subject, [existingSelector], "modifier") === "found",
+  );
+}
+
 /** Replaces a derived model name while preserving its underlying selector. */
 function renameSurface<T extends { name: string }>(
   surfaces: Map<string, T>,
@@ -227,7 +275,11 @@ function mergeAuthoredModifier(
   const existingSelector = existing
     ? (existing.selector ?? matcher.selectorFor(existing.name))
     : undefined;
-  if (!matchesAuthoredSurface(subject, selector, existingSelector, matchSurface, "modifier")) {
+  const sameFamily = matchesAuthoredFamily(existing, existingSelector, subject, matcher);
+  if (
+    !sameFamily &&
+    !matchesAuthoredSurface(subject, selector, existingSelector, matchSurface, "modifier")
+  ) {
     return;
   }
   const documentation = modifierDocumentation(mdoc);
@@ -242,6 +294,38 @@ function mergeAuthoredModifier(
   }
 }
 
+/** Merges a modifier annotation only when it identifies one CSS-derived part modifier. */
+function mergePartModifier(
+  [name, documentation]: [string, DocModifier],
+  doc: ParsedDoc,
+  acc: Collected,
+  matcher: ModifierMatcher,
+  inlineMode: InlineCommentMode,
+): boolean {
+  const selector = doc.modifierSelectors.get(name) ?? matcher.selectorFor(name);
+  const key = selectorKey(selector, "modifier");
+  if (key.status !== "valid") return false;
+  const matching = [...acc.parts.values()].flatMap((part) =>
+    modifiersMatchingSelector(part.modifiers ?? [], key.key, (member) =>
+      matcher.selectorFor(member),
+    ).map((modifier) => ({ part, modifier })),
+  );
+  if (matching.length === 0) return false;
+  const rootMatches = modifiersMatchingSelector(acc.modifiers.values(), key.key, (member) =>
+    matcher.selectorFor(member),
+  );
+  if (matching.length !== 1 || rootMatches.length > 0) return true;
+  const { part, modifier } = matching[0];
+  const normalized = matcher.normalizeMember(name);
+  if (part.modifiers?.some((item) => item !== modifier && item.name === normalized)) return true;
+  mergeExistingModifier(modifier, documentation, modifierDocumentation(documentation), inlineMode);
+  if (modifier.name !== normalized) {
+    modifier.selector ??= selector;
+    modifier.name = normalized;
+  }
+  return true;
+}
+
 /** Merges authored modifier documentation only into CSS-backed surfaces. */
 export function mergeAuthoredModifiers(
   doc: ParsedDoc,
@@ -251,7 +335,65 @@ export function mergeAuthoredModifiers(
   matchSurface: SelectorSubjectMatcher,
 ): void {
   for (const authored of doc.modifiers) {
-    mergeAuthoredModifier(authored, doc, acc, matcher, inlineMode, matchSurface);
+    if (isQualifiedModifierDocumentation(doc, authored[0], authored[1])) continue;
+    if (!mergePartModifier(authored, doc, acc, matcher, inlineMode)) {
+      mergeAuthoredModifier(authored, doc, acc, matcher, inlineMode, matchSurface);
+    }
+  }
+  mergeQualifiedPartModifiers(doc, acc, matcher, inlineMode);
+}
+
+/** Identifies modifier-map entries backed by an owner-qualified declaration. */
+function isQualifiedModifierDocumentation(
+  doc: ParsedDoc,
+  name: string,
+  documentation: DocModifier,
+): boolean {
+  return doc.surfaceDeclarations.some(
+    (item) =>
+      item.kind === "modifier" &&
+      item.name === name &&
+      item.documentation === documentation &&
+      parsePartModifierArg(item.selector) !== undefined,
+  );
+}
+
+/** Attaches owner-qualified prose only to an existing unique part modifier. */
+function mergeQualifiedPartModifiers(
+  doc: ParsedDoc,
+  acc: Collected,
+  matcher: ModifierMatcher,
+  inlineMode: InlineCommentMode,
+): void {
+  for (const declaration of doc.surfaceDeclarations) {
+    mergeQualifiedPartModifier(declaration, acc, matcher, inlineMode);
+  }
+}
+
+/** Applies one owner-qualified annotation to its uniquely resolved part modifier. */
+function mergeQualifiedPartModifier(
+  declaration: DocSurfaceDeclaration,
+  acc: Collected,
+  matcher: ModifierMatcher,
+  inlineMode: InlineCommentMode,
+): void {
+  if (declaration.kind !== "modifier") return;
+  const parsed = parsePartModifierArg(declaration.selector);
+  if (!parsed) return;
+  const found = resolvePartModifierSubject([...acc.parts.values()], parsed.owner, parsed.modifier);
+  if (found.status !== "resolved") return;
+  const explicitName = declaration.name !== splitModifierArg(declaration.selector).name;
+  const name = explicitName ? matcher.normalizeMember(declaration.name) : found.modifier.name;
+  if (found.part.modifiers?.some((item) => item !== found.modifier && item.name === name)) return;
+  mergeExistingModifier(
+    found.modifier,
+    declaration.documentation,
+    modifierDocumentation(declaration.documentation),
+    inlineMode,
+  );
+  if (name !== found.modifier.name) {
+    found.modifier.selector ??= parsed.modifier;
+    found.modifier.name = name;
   }
 }
 
@@ -262,19 +404,26 @@ export function mergeAuthoredEffects(
   matcher: ModifierMatcher,
 ): void {
   for (const effect of doc.affects) {
-    const source = selectorKey(effect.source, "modifier");
-    if (source.status !== "valid") continue;
-    const matches = modifiersMatchingSelector(acc.modifiers.values(), source.key, (name) =>
-      matcher.selectorFor(name),
-    );
-    if (matches.length !== 1) continue;
-    const modifier = matches[0];
+    const modifier = effectSourceModifier(effect.source, acc, matcher);
+    if (!modifier) continue;
     for (const target of effect.targets) {
       if (!parseReference(target).ok) continue;
       modifier.affects ??= [];
       modifier.affects.push({ target, description: effect.description });
     }
   }
+}
+
+/** Resolves an effect source only when it has a supported selector shape. */
+function effectSourceModifier(
+  source: string,
+  acc: Collected,
+  matcher: ModifierMatcher,
+): CssModifier | undefined {
+  if (!parsePartModifierArg(source) && selectorKey(source, "modifier").status !== "valid") {
+    return undefined;
+  }
+  return resolveAuthoredModifier(source, acc, matcher);
 }
 
 /** Merges prose and an explicit selector into an existing part. */

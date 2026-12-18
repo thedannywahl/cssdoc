@@ -11,7 +11,13 @@ import {
   type SupportsKey,
 } from "@cssdoc/core/selectors";
 
+import { resolveMemberCandidates } from "./member-resolution.ts";
 import type { RecordInfo, SourceSpan } from "./model-types.ts";
+import {
+  qualifiedSurfaceKey,
+  qualifiedSurfaceSubject,
+  resolveQualifiedSurface,
+} from "./part-surface-reference.ts";
 import type {
   SelectorMemberOccurrence,
   ReferenceSource,
@@ -36,6 +42,7 @@ import type {
 
 export {
   formatModifierRelationship,
+  partModifierRemarks,
   resolveTargetedModifierRemarks,
   targetedModifierRemarkSpans,
 } from "./targeted-remarks.ts";
@@ -227,15 +234,6 @@ function occurrenceKey<Key>(
   return key;
 }
 
-/** Classifies a member candidate list by its cardinality. */
-function resolveMemberCandidates<Candidate>(
-  candidates: Candidate[],
-): MemberCandidatesResolution<Candidate> {
-  if (candidates.length === 0) return { status: "missing" };
-  if (candidates.length > 1) return { status: "ambiguous", stage: "member", candidates };
-  return { status: "resolved", candidate: candidates[0] };
-}
-
 /** Validates a member subject before resolving its owning record. */
 function prepareMemberReference<Key extends { status: "valid" }>(
   reference: CssDocReference,
@@ -374,7 +372,11 @@ export function normalizeSelectorMemberSubject(
   subject: string,
   kind: SelectorMemberOccurrence["kind"],
 ): SelectorMemberSubjectKey {
-  return selectorKey(subject, kind);
+  return (
+    (kind === "pseudo-element" || kind === "state" || kind === "modifier"
+      ? qualifiedSurfaceKey(subject, kind)
+      : undefined) ?? selectorKey(subject, kind)
+  );
 }
 
 /** Classifies a selector-backed member subject without resolving it against a source index. */
@@ -424,7 +426,7 @@ function resolveSelectorOccurrences(
       selectorOccurrenceKeys[occurrence.kind],
       occurrence,
       occurrence.selector,
-      (selector) => selectorKey(selector, occurrence.kind),
+      (selector) => normalizeSelectorMemberSubject(selector, occurrence.kind),
     );
     if (candidateKey.status !== "valid") return { status: "unavailable", candidates: [record] };
     if (candidateKey.key === key) candidates.push({ record, occurrence });
@@ -453,9 +455,15 @@ export function resolveSelectorMemberReference(
   const prepared = prepareMemberReference(
     reference,
     lookup,
-    selectorKey(member.subject, member.kind),
+    normalizeSelectorMemberSubject(member.subject, member.kind),
   );
   if (prepared.status !== "resolved") return prepared;
+  if (
+    (member.kind === "pseudo-element" || member.kind === "state" || member.kind === "modifier") &&
+    qualifiedSurfaceSubject(member.subject, member.kind)
+  ) {
+    return resolveQualifiedSurface(prepared.candidate, member.subject, member.kind);
+  }
   return resolveSelectorOccurrences(prepared.candidate, member.kind, prepared.key.key);
 }
 

@@ -7,7 +7,7 @@ on:
         description: Release channel to prepare
         type: choice
         required: true
-        options: [rc, stable]
+        options: [beta, rc, stable]
 
 permissions:
   contents: read

@@ -1,6 +1,8 @@
 /** Reference descriptions for selectors-and-class-usage rules. */
 export const SELECTORS_AND_CLASS_USAGE = {
   "component-name-case": "Component class names must match the configured naming convention.",
+  "undocumented-template-selector":
+    "A local component template used as a selector must have a documentation record. This check requires a parser-backed JavaScript host.",
   "conflicting-global-modifier":
     "Component modifiers conflicting with global modifier definitions must be resolved.",
   "deprecated-modifier": "A consumer uses a deprecated modifier.",

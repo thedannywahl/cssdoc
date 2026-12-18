@@ -253,11 +253,3 @@ function compoundChildren(node: CssNode): CssNode[] | undefined {
     ? children
     : undefined;
 }
-/** Remove `&`/`:scope` tokens from a selector fragment so they can't be mistaken for the record's base
- * by {@link ModifierMatcher}'s matchers — used when the enclosing `@scope` doesn't resolve to this
- * record's own base (see {@link scopeMatchesBase}). */
-export function neutralizeAmp(selector: string): string {
-  const AMP: RegExp = /&/gu;
-  const SCOPE: RegExp = /:scope\b/gu;
-  return selector.replaceAll(AMP, "").replaceAll(SCOPE, "");
-}

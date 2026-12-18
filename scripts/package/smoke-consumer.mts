@@ -46,6 +46,8 @@ const StylelintOutput = type({
     endColumn: "number.integer >= 1",
   }).array(),
 }).array();
+/** Expected results from the installed runtime fixture. */
+const runtimeOutput = { runtime: "passed", lite: "passed", parsers: "passed" };
 /** A workspace's validated package metadata. */
 type Candidate = { path: string; manifest: typeof Manifest.infer };
 /** One package tarball and its release provenance. */
@@ -513,7 +515,7 @@ export function smokeConsumer(prepacked = false): void {
     });
     run("runtime-and-lite", () => {
       const result = context.execute("runtime", consumer, process.execPath, ["inspect.mjs"]);
-      assert.deepEqual(JSON.parse(result), { runtime: "passed", lite: "passed" });
+      assert.deepEqual(JSON.parse(result), runtimeOutput);
     });
     run("declarations", () => {
       context.execute("declarations", consumer, process.execPath, [

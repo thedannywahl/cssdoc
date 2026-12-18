@@ -15,6 +15,7 @@ import type { CSSDOC_CARDINALITY_KEYWORDS } from "@cssdoc/regex";
 import type { Root } from "postcss";
 
 import type { CssDocConfiguration } from "./configuration.ts";
+import type { CssDocCustomBlocks } from "./custom-block-model.ts";
 import type { ModifierConventionInput } from "./modifier.ts";
 import type { DocCommentProse } from "./prose/shared.ts";
 
@@ -157,15 +158,21 @@ export interface CssModifier extends CssDescribedSurface {
 export interface CssPart extends CssDescribedSurface {
   /** The part's derived name without leading punctuation, e.g. `item` or `data-layout`. */
   name: string;
+  /** Set when the name represents a wildcard family derived from a dynamic class. */
+  pattern?: boolean;
   /**
-   * The original CSS selector when the part isn't a plain class, e.g. `[data-layout="x"]`, `#foo`,
-   * `:host`. Absent for class parts (the selector is `.${name}`).
+   * The CSS selector when the part isn't a plain class or its class name needs escaping, e.g.
+   * `[data-layout="x"]`, `#foo`, `:host`, or `.item\\.label`. Otherwise the selector is `.${name}`.
    */
   selector?: string;
   /** Prose from a `@part` doc tag, when authored. */
   description?: string;
   /** The part's own modifiers, e.g. `.block__element--active` on a BEM element. Present when non-empty. */
   modifiers?: CssModifier[];
+  /** Native pseudo-elements styled on this part. Present when non-empty. */
+  pseudoElements?: CssPseudoElement[];
+  /** States selected on this part. Present when non-empty. */
+  states?: CssState[];
 }
 
 /**
@@ -187,7 +194,7 @@ export interface CssState extends CssDescribedSurface {
   kind: CssStateKind;
   /** Prose from a `@cssstate` doc tag, when authored. */
   description?: string;
-  /** The full bracketed selector for an `attribute` state, e.g. `[aria-sort="ascending"]`. */
+  /** The CSS selector when needed to preserve attribute values or escaped identifiers. */
   selector?: string;
 }
 
@@ -199,6 +206,8 @@ export interface CssState extends CssDescribedSurface {
 export interface CssPseudoElement extends CssDescribedSurface {
   /** The pseudo-element name without the leading `::`, e.g. `before`. */
   name: string;
+  /** The CSS pseudo-element selector when its documentation name differs, e.g. `::before`. */
+  selector?: string;
   /** Prose from a `@pseudo` doc tag, when authored. */
   description?: string;
 }
@@ -215,6 +224,8 @@ export interface CssSlot extends CssDescribedSurface {
 export interface CssPropertyDeclared extends CssDescribedSurface {
   /** The custom-property name, e.g. `--value`. */
   name: string;
+  /** Source-qualified composition chain through which this property was acquired. */
+  composedFrom?: Array<CssSelectorContext["target"]>;
   /** The `@property` `syntax` descriptor, e.g. `<number>`, when known. */
   syntax?: string;
   /** Whether `syntax` came from the CSS registration or authored documentation. */
@@ -465,6 +476,15 @@ export interface CssSource {
   line?: number;
   /** The 1-based column of the record's opening doc comment. */
   column?: number;
+  /** Named host binding containing or directly documented by this record. */
+  binding?: {
+    /** Local binding name. */
+    name: string;
+    /** Whether the binding denotes a component or reusable composition. */
+    kind: "component" | "composition";
+    /** Names under which the host module exports this binding. */
+    exportedNames: readonly string[];
+  };
 }
 
 /** A 1-based source range for a CSS-authored modifier relationship. */
@@ -497,6 +517,25 @@ export interface CssDocText {
   private?: boolean;
   /** Original source record when this text was inherited. */
   inheritedFrom?: NonNullable<CssDocEntry["inheritedFrom"]>;
+}
+
+/** A CSS selector context derived from a resolved host interpolation. */
+export interface CssSelectorContext {
+  /** Source-qualified identity of the referenced record. */
+  target: {
+    /** Canonical record name. */
+    name: string;
+    /** Record kind. */
+    kind: CssRecordKind;
+    /** Portable key of the source containing the target. */
+    sourceKey: string;
+    /** Provider containing the target, when applicable. */
+    providerId?: string;
+  };
+  /** Inclusive UTF-16 interpolation offset in this record's source. */
+  start: number;
+  /** Exclusive UTF-16 interpolation offset in this record's source. */
+  end: number;
 }
 
 /** One documented CSS record: its base class plus everything derived from the CSS + doc comments. */
@@ -532,10 +571,8 @@ export interface CssDocEntry {
   prose?: ReadonlyArray<Omit<DocCommentProse, "exampleIndex">>;
   /** Which kind of CSS surface this documents (defaults to `component`). */
   kind: CssRecordKind;
-  /** The base CSS selector — a class (`.button`), attribute (`[data-layout="x"]`), ID (`#foo`),
-   *  or shadow-DOM pseudo (`:host`) — inferred from the first bare-class rule or set explicitly via
-   *  `@selector`. Always non-empty (falls back to `.${name}` when inference fails). */
-  className: string;
+  /** The base CSS selector, inferred or authored with `@selector`. Absent for generated roots. */
+  className?: string;
   /** Summary from record-header prose. */
   summary?: string;
   /** Extended prose from `@remarks`. */
@@ -620,6 +657,8 @@ export interface CssDocEntry {
   decorators: CssDecorator[];
   /** Related components from `@related`. */
   related: CssRelated[];
+  /** CSS-derived selector contexts, independent of authored `@related` declarations. */
+  selectorContexts?: CssSelectorContext[];
   /**
    * Declared family membership from `@memberOf` — this record is a member of another named record,
    * optionally `private` (must only ever appear inside that parent). Absent when not authored.
@@ -642,10 +681,37 @@ export interface CssDocEntry {
    * tags added via configuration; unregistered unknown tags are ignored. Absent when none were found.
    */
   customBlocks?: Record<string, string[]>;
+  /** Source-ordered custom occurrences and their portable declarations. */
+  customBlockData?: CssDocCustomBlocks;
 }
 
 /** A PostCSS parse function — turns a source string into a Root. Inject one to read a non-CSS dialect. */
 export type CssParse = (css: string) => Root;
+
+/** A host interpolation in the input, using UTF-16 offsets. */
+export type CssInterpolationRange = {
+  /** Inclusive source offset. */
+  start: number;
+  /** Exclusive source offset. */
+  end: number;
+} & (
+  | {
+      /** An unresolved expression or a standalone interpolation. */
+      kind: "dynamic" | "statement";
+    }
+  | {
+      /** A host expression resolved to a string literal. */
+      kind: "literal";
+      /** The actual runtime string, not the masked projection. */
+      value: string;
+    }
+  | {
+      /** A host expression resolved to a nonempty finite set of string literals. */
+      kind: "literals";
+      /** Possible runtime strings, not the masked projection. */
+      values: readonly string[];
+    }
+);
 
 /** Options for {@link parseCssDocs}. */
 export interface ParseOptions {
@@ -677,6 +743,12 @@ export interface ParseOptions {
    * always records line/column; supply this to also record the file.
    */
   fileName?: string;
+  /** Nonempty, non-overlapping interpolation ranges in source order within the input projection. */
+  interpolations?: readonly CssInterpolationRange[];
+  /** Source-ordered exclusive offsets that stop records at embedded stylesheet boundaries. */
+  recordEndOffsets?: readonly number[];
+  /** Doc-comment offsets whose uniquely owned template generates its root selector. */
+  generatedRootOffsets?: readonly number[];
   /** Leave inherited documentation unresolved for a later project-wide resolution pass. */
   deferInheritance?: boolean;
 }

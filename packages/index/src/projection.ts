@@ -1,4 +1,4 @@
-import { isPortableSourceKey, type CssDocEntry } from "@cssdoc/core";
+import { assertCustomBlockContracts, isPortableSourceKey, type CssDocEntry } from "@cssdoc/core";
 
 import { indexFromEntries, type CssDocIndex } from "./index-model.ts";
 import { resolveMembershipEntries } from "./membership.ts";
@@ -17,14 +17,17 @@ import {
  * @param options - Rendering and privacy options; absent lookups use the complete snapshot,
  * grouped by portable source keys when available.
  * @returns Projected records, retaining private content when requested.
- * @throws If a field has conflicting possible prose interpretations.
+ * @throws If custom block contracts are inconsistent or prose interpretations conflict.
  */
 export function projectPublicSnapshot(
   entries: readonly CssDocEntry[],
   options: Partial<PublicModelOptions> & { includePrivate?: boolean } = {},
 ): readonly CssDocEntry[] {
   const resolved = resolveSnapshotMembership(entries, options.lookupFor);
-  if (options.includePrivate) return resolved;
+  if (options.includePrivate) {
+    assertCustomBlockContracts(resolved);
+    return resolved;
+  }
   const lookupFor = options.lookupFor ?? snapshotLookup(resolved);
   return projectPublicModel(resolved, { ...options, lookupFor });
 }
@@ -111,6 +114,7 @@ export function resolveSnapshotProseLinks(
  * @param entries - Original records, including private reference targets.
  * @param options - Rendering and privacy options.
  * @returns Projected public records or author records with prose links resolved.
+ * @throws If custom block contracts are inconsistent or prose interpretations conflict.
  */
 export function projectRenderSnapshot(
   entries: readonly CssDocEntry[],
@@ -118,6 +122,7 @@ export function projectRenderSnapshot(
 ): readonly CssDocEntry[] {
   if (!options.includePrivate) return projectPublicSnapshot(entries, options);
   const resolved = resolveSnapshotMembership(entries, options.lookupFor);
+  assertCustomBlockContracts(resolved);
   return resolveSnapshotProseLinks(resolved, options);
 }
 

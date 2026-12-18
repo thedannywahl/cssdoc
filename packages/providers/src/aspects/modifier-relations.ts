@@ -12,6 +12,11 @@ import { modifierTargetSelector } from "./modifier.ts";
 import { structureGroups } from "./structure.ts";
 import type { AuthoredRecordTag } from "./surface.ts";
 
+/** Lists root and part modifiers without discarding owner collisions. */
+function recordModifiers(info: RecordInfo): RecordInfo["entry"]["modifiers"] {
+  return [...info.entry.modifiers, ...info.entry.parts.flatMap((part) => part.modifiers ?? [])];
+}
+
 /** Validates CSS-backed endpoints of authored modifier relationships. */
 export function modifierRelationshipDiagnostics(
   info: RecordInfo,
@@ -111,7 +116,7 @@ export function surfaceNameCollisionDiagnostics(
 
 /** Validates replacement targets supplied by inline CSS deprecation comments. */
 function cssModifierRelationshipDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
-  return info.entry.modifiers.flatMap((modifier) => {
+  return recordModifiers(info).flatMap((modifier) => {
     const { deprecated } = modifier;
     if (deprecated?.canonicalSource !== "css" || !deprecated.target || !deprecated.targetSpan) {
       return [];
@@ -253,7 +258,7 @@ function cssReplacementFor(
   const source = splitModifierArg(tag.argument).selector;
   const key = normalizeSelectorMemberSubject(modifierTargetSelector(index, source), "modifier");
   if (key.status !== "valid") return undefined;
-  const matches = modifiersMatchingSelector(info.entry.modifiers, key.key, (name) =>
+  const matches = modifiersMatchingSelector(recordModifiers(info), key.key, (name) =>
     index.matcher.selectorFor(name),
   );
   const deprecated = matches.length === 1 ? matches[0].deprecated : undefined;
@@ -284,7 +289,7 @@ function modifierTargetRule(
   const key = normalizeSelectorMemberSubject(selector, "modifier");
   if (key.status === "unsupported") return undefined;
   if (key.status === "invalid") return "invalid-surface-subject";
-  const matches = modifiersMatchingSelector(info.entry.modifiers, key.key, (name) =>
+  const matches = modifiersMatchingSelector(recordModifiers(info), key.key, (name) =>
     index.matcher.selectorFor(name),
   );
   if (matches.length === 0) return "surface-not-found";

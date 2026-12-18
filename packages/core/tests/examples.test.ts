@@ -6,8 +6,36 @@ import {
   selectExampleIndices,
   selectExamples,
 } from "../src/examples.ts";
+import { toJson } from "../src/lite.ts";
 import type { CssDocEntry } from "../src/model.ts";
 import { parseCssDocs } from "../src/parse.ts";
+
+test("lite JSON publishes selector contexts only for uniquely visible local targets", () => {
+  const [target, owner] = parseCssDocs(
+    `/** @component button */ .button {}
+/** @component card */ .card {}`,
+    { fileName: "components.css" },
+  );
+  owner.selectorContexts = [
+    {
+      target: { name: "button", kind: "component", sourceKey: "components.css" },
+      start: 5,
+      end: 14,
+    },
+  ];
+
+  expect(toJson([target, owner])).toContain('"selectorContexts"');
+  expect(toJson([owner])).not.toContain('"selectorContexts"');
+  expect(toJson([{ ...target, visibility: "internal" }, owner])).not.toContain(
+    '"selectorContexts"',
+  );
+  expect(toJson([target, { ...target }, owner])).not.toContain('"selectorContexts"');
+  expect(toJson([owner], { includePrivate: true })).toContain('"selectorContexts"');
+
+  owner.selectorContexts[0].target.providerId = "";
+
+  expect(toJson([target, owner])).not.toContain('"selectorContexts"');
+});
 
 test("selects labeled and unlabeled examples while always excluding private examples", () => {
   const entry = {

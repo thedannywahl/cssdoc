@@ -8,6 +8,13 @@ test("skips nested templates and quoted braces within interpolations", () => {
   expect(skipInterpolation(source, 0)).toBe(source.indexOf("tail"));
 });
 
+test("ignores braces inside line and block comments in interpolations", () => {
+  const source = "${call({ value: 1 /* } */ }, // }\r\n  nested)}tail";
+
+  expect(skipInterpolation(source, 0)).toBe(source.indexOf("tail"));
+  expect(skipInterpolation("${value /* }", 0)).toBe("${value /* }".length);
+});
+
 test("unterminated JavaScript strings and templates stop at the input boundary", () => {
   expect(skipString('"unfinished', 0, '"')).toBe('"unfinished'.length);
   expect(skipTemplate("`unfinished", 0)).toBe("`unfinished".length);

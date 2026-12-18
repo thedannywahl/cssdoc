@@ -1,6 +1,22 @@
 import type { DOC_COMMENTS } from "../definitions/doc-comments.ts";
 import type { RuleFixtures } from "../types.ts";
 
+/** A typed custom tag used by the value-diagnostic examples. */
+const PRIORITY_CONFIG = {
+  tagDefinitions: [
+    {
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["high", "low"] },
+      },
+    },
+  ],
+};
+
 /** Pass and fail examples for doc-comment tag grammar and vocabulary rules. */
 export const DOC_COMMENT_GRAMMAR_FIXTURES: Partial<
   Record<keyof typeof DOC_COMMENTS, RuleFixtures>
@@ -123,6 +139,21 @@ export const DOC_COMMENT_GRAMMAR_FIXTURES: Partial<
 .card {}
 .card--compact {}`,
         reason: "`{@alias}` requires the canonical modifier it stands in for.",
+      },
+    ],
+  },
+  "invalid-custom-block-value": {
+    passes: [
+      {
+        css: "/** @component button - Button.\n * @priority high\n */\n.button {}",
+        config: PRIORITY_CONFIG,
+      },
+    ],
+    fails: [
+      {
+        css: "/** @component button - Button.\n * @priority urgent\n */\n.button {}",
+        config: PRIORITY_CONFIG,
+        reason: "`urgent` isn't one of the declared values.",
       },
     ],
   },

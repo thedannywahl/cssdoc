@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseReference } from "@cssdoc/core";
+import type { JavaScriptCssScanner } from "@cssdoc/embedded";
 import * as indexApi from "@cssdoc/index";
-import { projectPublicModel, resolveRecordReference } from "@cssdoc/index";
+import { projectPublicModel, projectPublicSnapshot, resolveRecordReference } from "@cssdoc/index";
 import { expect, test, vi } from "vite-plus/test";
 
 import { buildHtml } from "../../../../emitters/html/src/index.ts";
@@ -20,11 +21,283 @@ import {
   writeVscodeCustomData,
 } from "../../../../generators/vscode-custom-data/src/index.ts";
 import { emitCssApi } from "../../../../plugins/typedoc/src/emit.ts";
+import { createOxcEmbeddedOptions } from "../../../embedded-estree/src/oxc.ts";
 import { hoverForClass } from "../../../providers/src/index.ts";
 import { CssDocConfigFile } from "../../src/CssDocConfigFile.ts";
 import { loadProjectInputs } from "../../src/project/inputs.ts";
 import { createProjectLoader, loadProject } from "../../src/project/load.ts";
 import * as utf8 from "../../src/read-utf8.ts";
+
+test("project inputs retain dynamic selector boundaries", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-interpolation-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["fixture.ts"]}');
+    writeFileSync(
+      join(root, "fixture.ts"),
+      "const style = css`/** @component button */ .button {} .button--${size} { color: ${color}; }`;",
+    );
+    const project = loadProjectInputs(CssDocConfigFile.loadFile(join(root, "cssdoc.json")));
+
+    expect(project.messages).toEqual([]);
+
+    const entry = project.workspace.sources[0].index.entries[0];
+
+    expect(entry.name).toBe("button");
+    expect(entry.modifiers).toEqual([
+      expect.objectContaining({ name: "button--*", pattern: true }),
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("project input records do not absorb subsequent embedded templates", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-template-boundary-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["fixture.ts"]}');
+    writeFileSync(
+      join(root, "fixture.ts"),
+      "const first = css`/** @component card */ .card {}`;\nconst second = css`.card--foreign {}`;",
+    );
+    const project = loadProjectInputs(CssDocConfigFile.loadFile(join(root, "cssdoc.json")));
+
+    expect(project.messages).toEqual([]);
+    expect(project.workspace.sources[0].index.entries[0].modifiers).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("project loaders apply injected interpolation resolution to disk and live sources", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-resolver-"));
+  const file = join(root, "fixture.js");
+  const source = (size: string) =>
+    `const size = "${size}"; const style = css\`/** @component card */ .card {} .card--\${size} {}\`;`;
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["fixture.js"]}');
+    writeFileSync(file, source("big"));
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const scanJavaScript = vi.fn<JavaScriptCssScanner>((text) => {
+      const start = text.indexOf("`") + 1;
+      const end = text.lastIndexOf("`");
+      const mask = text.indexOf("${size}");
+      return {
+        regions: [{ start, end, host: "js" as const, dialect: "css" as const }],
+        masks: [{ start: mask, end: mask + "${size}".length }],
+        comments: [],
+      };
+    });
+    const embedded = () => ({
+      scanJavaScript,
+      resolveInterpolations: (
+        text: string,
+        projection: { interpolations: Array<{ start: number; end: number }> },
+      ) =>
+        projection.interpolations.map(({ start, end }) => ({
+          start,
+          end,
+          kind: "literal" as const,
+          value: text.includes('"small"') ? "small" : "big",
+        })),
+    });
+    const load = createProjectLoader({ embedded });
+    const disk = load(config);
+    const live = load(config, new Map([[file, source("small")]]));
+    const direct = loadProject(config, { embedded });
+
+    expect(disk.messages).toEqual([]);
+    expect(scanJavaScript).toHaveBeenCalledWith(source("big"), expect.arrayContaining(["css"]));
+    expect(disk.workspace.sources[0].index.entries[0].modifiers[0].name).toBe("card--big");
+    expect(live.workspace.sources[0].index.entries[0].modifiers[0].name).toBe("card--small");
+    expect(direct.workspace.sources[0].index.entries[0].modifiers[0].name).toBe("card--big");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("project loaders report invalid injected interpolation ranges", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-resolver-error-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["fixture.js"]}');
+    writeFileSync(join(root, "fixture.js"), "const style = css`/** @component card */ .card {}`;");
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const project = loadProject(config, {
+      embedded: () => ({
+        resolveInterpolations: () => [{ start: 0, end: 1, kind: "dynamic" }],
+      }),
+    });
+
+    expect(project.workspace.complete).toBe(false);
+    expect(project.messages).toEqual([
+      expect.stringContaining("Resolved interpolation ranges must match scanner ranges exactly"),
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("project loaders link imported selector contexts and re-link live changes", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-template-links-"));
+  const cardFile = join(root, "card.ts");
+  const buttonFile = join(root, "button.ts");
+  const card = (name: string) =>
+    `import { ${name} } from "./button";\n/** @component card */\nconst Card = styled.div\`\${${name}}:hover .card {}\`;`;
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+    writeFileSync(cardFile, card("Button"));
+    writeFileSync(
+      buttonFile,
+      "/** @component button */\nexport const Button = styled.button`.button {}`;",
+    );
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const load = createProjectLoader({ embedded: createOxcEmbeddedOptions });
+    const findCard = (project: ReturnType<typeof load>) =>
+      project.workspace.sources.find(({ sourceKey }) => sourceKey === "card.ts")?.index.entries[0];
+    const disk = load(config);
+
+    expect(disk.messages).toEqual([]);
+    expect(findCard(disk)?.source?.binding).toEqual({
+      name: "Card",
+      kind: "component",
+      exportedNames: [],
+    });
+
+    const button = disk.workspace.sources.find(({ sourceKey }) => sourceKey === "button.ts");
+
+    expect(button?.index.entries[0].source?.binding).toEqual({
+      name: "Button",
+      kind: "component",
+      exportedNames: ["Button"],
+    });
+    expect(findCard(disk)?.selectorContexts).toMatchObject([
+      { target: { name: "button", sourceKey: "button.ts" } },
+    ]);
+
+    const changed = load(config, new Map([[cardFile, card("Missing")]]));
+
+    expect(findCard(changed)?.selectorContexts).toBeUndefined();
+    expect(findCard(load(config))?.selectorContexts).toMatchObject([
+      { target: { name: "button" } },
+    ]);
+
+    const hidden = load(
+      config,
+      new Map([
+        [
+          buttonFile,
+          "/** @component button {@private} */\nexport const Button = styled.button`.button {}`;",
+        ],
+      ]),
+    );
+
+    expect(findCard(hidden)?.selectorContexts).toHaveLength(1);
+
+    const publicEntries = projectPublicSnapshot(
+      hidden.workspace.sources.flatMap((source) => source.index.entries),
+    );
+
+    expect(publicEntries.find(({ name }) => name === "card")?.selectorContexts).toBeUndefined();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("project loaders retain same-file and imported selector contexts together", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-local-selectors-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+    writeFileSync(
+      join(root, "button.ts"),
+      "/** @component button */\nexport const Button = styled.button`.button {}`;",
+    );
+    writeFileSync(
+      join(root, "card.ts"),
+      [
+        'import { Button } from "./button";',
+        "/** @component icon */ const Icon = styled.div`.icon {}`;",
+        "/** @component card */ const Card = styled.div`${Icon}:hover ${Button} .card {}`;",
+      ].join("\n"),
+    );
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const load = createProjectLoader({ embedded: createOxcEmbeddedOptions });
+    const project = load(config);
+    const card = project.workspace.sources
+      .find(({ sourceKey }) => sourceKey === "card.ts")
+      ?.index.entries.find(({ name }) => name === "card");
+
+    expect(project.messages).toEqual([]);
+    expect(card?.selectorContexts?.map(({ target }) => [target.name, target.sourceKey])).toEqual([
+      ["icon", "card.ts"],
+      ["button", "button.ts"],
+    ]);
+    expect(
+      load(config)
+        .workspace.sources.find(({ sourceKey }) => sourceKey === "card.ts")
+        ?.index.entries.find(({ name }) => name === "card")?.selectorContexts,
+    ).toHaveLength(2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("project loaders report host selector analysis that changes record identities", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-local-selector-error-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["card.js"]}');
+    writeFileSync(join(root, "card.js"), "const Card = css`/** @component card */ .card {}`;");
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const project = loadProject(config, {
+      embedded: () => ({
+        applyLocalSelectorContexts: (_source, _projection, entries) =>
+          entries.map((entry) => ({ ...entry, name: "other" })),
+      }),
+    });
+
+    expect(project.workspace.complete).toBe(false);
+    expect(project.messages).toEqual([
+      expect.stringContaining("Host analysis must preserve record identities and order"),
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("project loaders accept a host resolver for template module aliases", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-module-alias-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
+    writeFileSync(
+      join(root, "button.ts"),
+      "/** @component button */ export const Button = styled.button`.button {}`;",
+    );
+    writeFileSync(
+      join(root, "card.ts"),
+      'import { Button } from "@ui/button"; /** @component card */ const Card = styled.div`${Button} .card {}`;',
+    );
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const options = {
+      embedded: createOxcEmbeddedOptions,
+      resolveTemplateModule: (_source: string, specifier: string) =>
+        specifier === "@ui/button" ? "button.ts" : undefined,
+    };
+    const projects = [
+      loadProject(config, options),
+      createProjectLoader(options)(config),
+      loadProject(config, { embedded: createOxcEmbeddedOptions }),
+    ];
+    const contexts = projects.map(
+      (project) =>
+        project.workspace.sources.find(({ sourceKey }) => sourceKey === "card.ts")?.index.entries[0]
+          .selectorContexts,
+    );
+
+    expect(contexts[0]).toMatchObject([{ target: { name: "button", sourceKey: "button.ts" } }]);
+    expect(contexts[1]).toEqual(contexts[0]);
+    expect(contexts[2]).toBeUndefined();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("project membership policy selects the same parent in model and generated pages", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-membership-"));

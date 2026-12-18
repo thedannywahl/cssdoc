@@ -19,6 +19,95 @@ const CSS = `
 `;
 const tsconfig = fileURLToPath(new URL("../../../docs/tsconfig.typedoc.json", import.meta.url));
 
+test("emitCssApi renders dynamic part families from embedded CSS", () => {
+  const css =
+    "/** @component card\n * @part .card__item-* - Dynamic items.\n */\nconst style = css`.card {} .card__item-${name} {}`;";
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-parts-"));
+  try {
+    emitCssApi({ outputDirectory: out, css, sourceKey: "card.js", lang: "js" });
+
+    expect(readFileSync(join(out, "css", "card.md"), "utf8")).toContain(
+      "| `.card__item-*` | Dynamic items. |",
+    );
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("emitCssApi forwards the embedded interpolation resolver", () => {
+  const css = "/** @component card */ const style = css`.card {} .card--${size} {}`;";
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-interpolation-"));
+  try {
+    const result = emitCssApi({
+      outputDirectory: out,
+      css,
+      sourceKey: "card.js",
+      lang: "js",
+      resolveInterpolations: (_source, projection) =>
+        projection.interpolations.map((range) => ({ ...range, kind: "literal", value: "big" })),
+    });
+
+    expect(result.entries[0].modifiers.map(({ name }) => name)).toEqual(["card--big"]);
+    expect(readFileSync(join(out, "css", "card.md"), "utf8")).toContain("card--big");
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("emitCssApi forwards the JavaScript template scanner", () => {
+  const css = "/** @component card */ const style = css`.card {}`;";
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-scanner-"));
+  const start = css.indexOf("`") + 1;
+  const end = css.lastIndexOf("`");
+  let calls = 0;
+  try {
+    const result = emitCssApi({
+      outputDirectory: out,
+      css,
+      sourceKey: "card.js",
+      lang: "js",
+      scanJavaScript: () => {
+        calls++;
+        return {
+          regions: [{ start, end, host: "js", dialect: "css" }],
+          masks: [],
+          comments: [{ start: 0, end: css.indexOf("*/") + 2 }],
+        };
+      },
+    });
+
+    expect(calls).toBeGreaterThan(0);
+    expect(result.entries.map(({ name }) => name)).toEqual(["card"]);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("emitCssApi forwards host template metadata", () => {
+  const css = "/** @component card */ const Card = css`.card {}`;";
+  const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-metadata-"));
+  try {
+    const result = emitCssApi({
+      outputDirectory: out,
+      css,
+      sourceKey: "card.js",
+      lang: "js",
+      applyTemplateMetadata: (_source, _projection, entries) =>
+        entries.map((entry) => ({
+          ...entry,
+          source: {
+            ...entry.source,
+            binding: { name: "Card", kind: "component", exportedNames: [] },
+          },
+        })),
+    });
+
+    expect(result.entries[0].source?.binding?.name).toBe("Card");
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test("TypeDoc validates the registered modifier precedence option", async () => {
   const app = await Application.bootstrap({ plugin: [], tsconfig });
   load(app);

@@ -227,6 +227,7 @@ function fixtureManifest(npm: NpmManifest, files: SealedFile[], version: string)
       vscodeVersion: "1.125.0",
       installed: true,
       hover: true,
+      semanticTokens: true,
       sha256: vsix.sha256,
     },
     artifacts: files.map(({ kind, filename, size, sha256 }) => ({ kind, filename, size, sha256 })),

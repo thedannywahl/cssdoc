@@ -10,6 +10,7 @@ import type {
   AuthorRuleId,
   CssDocConfiguration,
   CssDocEntry,
+  CssInterpolationRange,
   CssParse,
   ModifierConventionInput,
 } from "@cssdoc/core";
@@ -28,6 +29,7 @@ import {
   applyDirectives,
   checkPropertyAssignments,
   checkPropertyUsage,
+  checkUndocumentedSelectorReferences,
   lintModel,
   resolveNaming,
   resolveRuleSeverities,
@@ -40,6 +42,7 @@ import {
   type RuleSeverity,
   type RuleSeveritiesByTag,
   type Severity,
+  type UndocumentedSelectorReference,
 } from "@cssdoc/providers";
 
 export type {
@@ -115,6 +118,16 @@ export interface LintOptions {
   referenceScopeComplete?: boolean;
   /** The PostCSS parser (inject a dialect parser for `.scss`/`.less`; default `postcss.parse`). */
   parse?: CssParse;
+  /** Dynamic ranges in the source projection. */
+  interpolations?: readonly CssInterpolationRange[];
+  /** Exclusive source offsets ending embedded record scopes. */
+  recordEndOffsets?: readonly number[];
+  /** Doc-comment offsets identifying generated template roots. */
+  generatedRootOffsets?: readonly number[];
+  /** Deferred host evidence, evaluated only when the corresponding rule is enabled. */
+  undocumentedSelectorReferences?: (
+    entries: readonly CssDocEntry[],
+  ) => readonly UndocumentedSelectorReference[];
 }
 
 /** Inputs for linting an already indexed source with resolved host policy. */
@@ -141,8 +154,14 @@ export interface IndexedLintOptions {
   providerScopeComplete?: boolean;
   /** Parser used for the indexed CSS. */
   parse?: CssParse;
+  /** Dynamic ranges in the indexed source projection. */
+  interpolations?: readonly CssInterpolationRange[];
   /** Precomputed value sites for the same source and parser as the index. */
   valueSites?: CssValueSites;
+  /** Deferred host evidence, evaluated only when the corresponding rule is enabled. */
+  undocumentedSelectorReferences?: (
+    entries: readonly CssDocEntry[],
+  ) => readonly UndocumentedSelectorReference[];
 }
 
 /** Rules that cannot conclude a missing reference when a provider failed to load. */
@@ -151,6 +170,28 @@ const INCOMPLETE_PROVIDER_SCOPE_RULES: ReadonlySet<string> = new Set([
   "missing-membership-reciprocity",
   "reference-not-found",
 ]);
+
+/** An unknown structure selector cannot be decided when its name contains an interpolation. */
+function hasDynamicStructureName(
+  diagnostic: Diagnostic,
+  css: string,
+  interpolations: readonly CssInterpolationRange[] | undefined,
+): boolean {
+  if (diagnostic.rule !== "structure-unknown-selector") return false;
+  const name = diagnostic.data?.maskedName;
+  if (!name || !interpolations?.length) return false;
+  let start = css.indexOf(name);
+  while (start !== -1) {
+    const position = start;
+    if (
+      interpolations.some((range) => range.start < position + name.length && range.end > position)
+    ) {
+      return true;
+    }
+    start = css.indexOf(name, start + 1);
+  }
+  return false;
+}
 
 /**
  * Run the shared authoring diagnostics and directives against an existing source index.
@@ -161,7 +202,8 @@ const INCOMPLETE_PROVIDER_SCOPE_RULES: ReadonlySet<string> = new Set([
  */
 export function lintIndexedCssDocs(css: string, options: IndexedLintOptions): Diagnostic[] {
   const { index, siblingIndex, severities, naming, parse } = options;
-  const { assignments, usages } = options.valueSites ?? cssValueSites(css, { parse });
+  const { assignments, usages } =
+    options.valueSites ?? cssValueSites(css, { parse, interpolations: options.interpolations });
   const model = lintModel(
     index,
     severities,
@@ -172,10 +214,12 @@ export function lintIndexedCssDocs(css: string, options: IndexedLintOptions): Di
     options.ruleSeveritiesByTag,
     options.referenceLookup,
   );
-  const scopedModel =
-    options.providerScopeComplete === false
-      ? model.filter(({ rule }) => !INCOMPLETE_PROVIDER_SCOPE_RULES.has(rule))
-      : model;
+  const scopedModel = model.filter(
+    (diagnostic) =>
+      (options.providerScopeComplete !== false ||
+        !INCOMPLETE_PROVIDER_SCOPE_RULES.has(diagnostic.rule)) &&
+      !hasDynamicStructureName(diagnostic, css, options.interpolations),
+  );
   return applyDirectives(
     [
       ...scopedModel,
@@ -186,6 +230,14 @@ export function lintIndexedCssDocs(css: string, options: IndexedLintOptions): Di
         { propertyNamespaces: options.ruleOptions?.propertyNamespaces },
         severities,
       ),
+      ...(severities["undocumented-template-selector"] !== "off" &&
+      options.undocumentedSelectorReferences
+        ? checkUndocumentedSelectorReferences(
+            css,
+            options.undocumentedSelectorReferences(index.entries),
+            severities,
+          )
+        : []),
     ],
     css,
     severities["cssdoc-directive"],
@@ -349,6 +401,9 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
     configuration: options.configuration,
     modifierConvention: options.modifierConvention,
     parse: options.parse,
+    interpolations: options.interpolations,
+    recordEndOffsets: options.recordEndOffsets,
+    generatedRootOffsets: options.generatedRootOffsets,
   });
   const severities = resolveRuleSeverities(options.rules);
   const naming = resolveNaming(options.naming);
@@ -371,6 +426,8 @@ export function lintCssDocs(css: string, options: LintOptions = {}): Violation[]
     ruleSeveritiesByTag: options.ruleSeveritiesByTag,
     referenceLookup: currentReferenceLookup(index, options),
     parse: options.parse,
+    interpolations: options.interpolations,
+    undocumentedSelectorReferences: options.undocumentedSelectorReferences,
   });
   return diagnostics.map((d) => {
     const rule = RULE_NAMES.find((name) => name === d.rule);

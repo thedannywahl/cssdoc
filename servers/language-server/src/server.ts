@@ -5,8 +5,7 @@
  *
  * @module
  */
-import { readFileSync } from "node:fs";
-import { dirname, isAbsolute, relative, sep } from "node:path";
+import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -16,7 +15,6 @@ import {
   findConfigFile,
 } from "@cssdoc/config";
 import type { ExampleFilter } from "@cssdoc/core";
-import { detectEmbeddedHost, projectCss } from "@cssdoc/embedded";
 import { createIndex } from "@cssdoc/index";
 import { resolveRuleSeverities } from "@cssdoc/providers";
 import { TextDocument } from "vscode-languageserver-textdocument";
@@ -24,7 +22,6 @@ import {
   DiagnosticSeverity,
   DidChangeConfigurationNotification,
   DidChangeWatchedFilesNotification,
-  FileChangeType,
   MessageType,
   ShowMessageNotification,
   ProposedFeatures,
@@ -34,12 +31,25 @@ import {
 } from "vscode-languageserver/node";
 
 import { SERVER_CAPABILITIES } from "./server/capabilities.ts";
+import { loadTypeScriptChecker } from "./server/checker-loader.ts";
+import { invalidateCheckerOptions, withCheckerOptions } from "./server/checker-options.ts";
+import { CheckerProjects } from "./server/checker-projects.ts";
+import { isCheckerConfiguration, isCheckerInput } from "./server/checker-watch.ts";
 import { featureRefreshSupport, refreshClientFeatures } from "./server/feature-refresh.ts";
 import { registerFeatures } from "./server/features.ts";
-import { documentOverrides, fsPathOf, workspacePaths } from "./server/paths.ts";
+import { configureHover } from "./server/hover-configuration.ts";
+import {
+  documentOverrides,
+  fsPathOf,
+  removeWorkspacePaths,
+  workspacePaths,
+  workspaceRootFor,
+} from "./server/paths.ts";
 import { ScopeBuilder, type ScopeGroup } from "./server/scopes.ts";
+import { createIndexableReader } from "./server/source-reader.ts";
 import {
   canRefreshConfigScope,
+  classifyWatchedChanges,
   mayBeConfig,
   mayBeProjectSource,
   mayBeProvider,
@@ -47,6 +57,7 @@ import {
 } from "./server/watch-changes.ts";
 import { watcherPatterns } from "./server/watch-patterns.ts";
 import { type ConfigScope, CssDocLanguageService } from "./service.ts";
+import type { EmbeddedOptionsProvider } from "./service/embedded-options.ts";
 import {
   type ClientSettings,
   discoverConfigDirectories,
@@ -61,7 +72,7 @@ class LanguageServer {
 
   private readonly documents = new TextDocuments(TextDocument);
 
-  private readonly service = new CssDocLanguageService(createIndex(""));
+  private readonly service: CssDocLanguageService;
 
   private readonly hoverFilters = new Map<string, ExampleFilter | null>();
 
@@ -74,18 +85,13 @@ class LanguageServer {
     { sourcePaths: readonly string[]; complete: boolean }
   >();
 
-  private readonly loadProject = createProjectLoader();
+  private readonly loadProject: ReturnType<typeof createProjectLoader>;
 
-  private readonly scopeBuilder = new ScopeBuilder({
-    loadProject: this.loadProject,
-    documentOverrides: () => this.documentOverrides(),
-    reportProjectErrors: (path, messages) => this.reportProjectErrors(path, messages),
-    readIndexable: (path) => this.readIndexable(path),
-    optionsFor: (root) => this.optionsFor(root),
-    providerInputs: this.providerInputs,
-    reportConfigErrors: (config) => this.reportConfigErrors(config),
-    console: this.connection.console,
-  });
+  private readonly checker: CheckerProjects;
+
+  private readonly checkerEnabled: boolean;
+
+  private readonly scopeBuilder: ScopeBuilder;
 
   private readonly reportedConfigErrors = new Map<string, string>();
 
@@ -137,13 +143,38 @@ class LanguageServer {
 
   private configurationGeneration = 0;
 
+  constructor(embedded?: EmbeddedOptionsProvider) {
+    this.checkerEnabled = embedded !== undefined;
+    this.checker = new CheckerProjects(
+      loadTypeScriptChecker,
+      (path) => this.rootFor(path),
+      (message) => this.connection.console.warn(message),
+      () => {
+        void this.registerWatchers();
+      },
+    );
+    const checkerEmbedded = embedded
+      ? withCheckerOptions(embedded, this.checker, () => this.documentOverrides())
+      : undefined;
+    this.service = new CssDocLanguageService(createIndex(""), undefined, checkerEmbedded);
+    this.loadProject = createProjectLoader({ embedded: checkerEmbedded });
+    this.scopeBuilder = new ScopeBuilder({
+      loadProject: this.loadProject,
+      documentOverrides: () => this.documentOverrides(),
+      reportProjectErrors: (path, messages) => this.reportProjectErrors(path, messages),
+      readIndexable: createIndexableReader(
+        (uri) => this.documents.get(uri)?.getText(),
+        (message) => this.connection.console.warn(message),
+      ),
+      optionsFor: (root) => this.optionsFor(root),
+      providerInputs: this.providerInputs,
+      reportConfigErrors: (config) => this.reportConfigErrors(config),
+      console: this.connection.console,
+    });
+  }
+
   private readonly rootFor = (path: string): string | undefined =>
-    this.workspaceRoots
-      .filter((root) => {
-        const rel = relative(root, path);
-        return !rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel);
-      })
-      .toSorted((a, b) => b.length - a.length)[0];
+    workspaceRootFor(this.workspaceRoots, path);
 
   private readonly optionsFor = (root?: string): ClientSettings => ({
     ...this.initialOptions,
@@ -190,23 +221,6 @@ class LanguageServer {
       message: `CSSDoc configuration has errors. Editor results may use partial settings:\n${summary}`,
     });
   }
-
-  private readonly readSafe = (p: string): string => {
-    try {
-      return readFileSync(p, "utf8");
-    } catch (error) {
-      this.connection.console.warn(`Cannot read ${p}: ${String(error)}`);
-      return "";
-    }
-  };
-
-  // Read a file for indexing: plain stylesheets pass through; host files (`.vue`/`.ts`/`.md` …) are
-  // projected to CSS first so their embedded, documented components enter the index.
-  private readonly readIndexable = (p: string): string => {
-    const host = detectEmbeddedHost(p);
-    const raw = this.documents.get(pathToFileURL(p).href)?.getText() ?? this.readSafe(p);
-    return host ? projectCss(raw, { host }) : raw;
-  };
 
   private addScopeGroup(
     groups: Map<string, ScopeGroup>,
@@ -354,40 +368,23 @@ class LanguageServer {
   }
 
   private readonly watchedFilesChanged = (event: DidChangeWatchedFilesParams): void => {
-    const context = this.watchChangeContext();
-    const changes = event.changes.filter(({ uri }) => {
-      const path = fsPathOf(uri);
-      return path
-        ? this.cssPaths.includes(path) ||
-            mayBeConfig(context, path) ||
-            mayBeProjectSource(context, path) ||
-            mayBeProvider(context, path)
-        : uri.endsWith(".json") || uri.endsWith(".jsonc");
-    });
-    if (changes.length === 0) return;
-    const paths = changes.flatMap(({ uri }) => {
-      const path = fsPathOf(uri);
-      return path ? [path] : [];
-    });
-    const configChanged =
-      paths.some((path) => mayBeConfig(context, path)) ||
-      changes.some(
-        ({ uri }) => !fsPathOf(uri) && (uri.endsWith(".json") || uri.endsWith(".jsonc")),
-      );
-    const scopedConfigChange =
-      configChanged &&
-      changes.every(({ uri, type }) => {
-        const path = fsPathOf(uri);
-        return (
-          path !== undefined &&
-          type === FileChangeType.Changed &&
-          canRefreshConfigScope(context, path)
-        );
-      });
+    const result = classifyWatchedChanges(
+      event,
+      this.watchChangeContext(),
+      this.cssPaths,
+      this.checker.active,
+      this.checkerEnabled && this.documents.all().length > 0,
+    );
+    if (!result) return;
+    const { paths, configChanged, scopedConfigChange, checkerChanged, checkerConfigChanged } =
+      result;
+    if (checkerChanged) this.invalidateChecker(checkerConfigChanged);
     if (configChanged) this.configFiles.clear();
     this.scheduleRefresh(
       true,
-      (!configChanged || scopedConfigChange) && paths.length > 0 ? paths : undefined,
+      !checkerChanged && (!configChanged || scopedConfigChange) && paths.length > 0
+        ? paths
+        : undefined,
       configChanged,
     );
   };
@@ -403,8 +400,17 @@ class LanguageServer {
     }
   }
 
-  private documentOverrides(): Map<string, string> {
-    return documentOverrides(this.documents.all());
+  private readonly documentOverrides = (): Map<string, string> =>
+    documentOverrides(this.documents.all());
+
+  private invalidateChecker(configChanged: boolean): void {
+    invalidateCheckerOptions(
+      this.checker,
+      configChanged,
+      this.documents.all(),
+      this.service,
+      (path) => this.loadProject.forgetOverride(path),
+    );
   }
 
   private discoverProjectFiles(): string[] {
@@ -519,6 +525,7 @@ class LanguageServer {
             workspaceRoots: this.workspaceRoots,
             configFiles: this.configFiles,
             providerInputs: this.providerInputs,
+            checkerInputs: this.checker.externalInputs,
             rootFor: this.rootFor,
           }).map((globPattern) => ({ globPattern })),
         },
@@ -572,7 +579,8 @@ class LanguageServer {
       );
       this.initialOptions = options;
       this.refreshSupport = featureRefreshSupport(params.capabilities);
-      this.configureHover(
+      this.hoverFormat = configureHover(
+        this.service,
         params.capabilities.textDocument?.hover?.contentFormat,
         options.hoverPresentation,
       );
@@ -591,20 +599,6 @@ class LanguageServer {
         capabilities: SERVER_CAPABILITIES,
       };
     });
-  }
-
-  private configureHover(
-    formats: readonly string[] | null | undefined,
-    hoverPresentation: ClientSettings["hoverPresentation"],
-  ): void {
-    this.hoverFormat =
-      formats?.find(
-        (format): format is "markdown" | "plaintext" =>
-          format === "markdown" || format === "plaintext",
-      ) ?? "plaintext";
-    this.service.setHoverPresentation(
-      this.hoverFormat === "markdown" ? (hoverPresentation ?? "markdown") : "markdown",
-    );
   }
 
   private configureWorkspaceCapabilities(
@@ -634,7 +628,8 @@ class LanguageServer {
     this.connection.onInitialized(() => {
       if (this.watchWorkspaceFolders) {
         this.connection.workspace.onDidChangeWorkspaceFolders((event) => {
-          this.removeWorkspaceFolders(event.removed);
+          this.workspaceRoots = removeWorkspacePaths(this.workspaceRoots, event.removed);
+          this.checker.retain([...this.documentOverrides().keys()]);
           for (const folder of event.added) this.addWorkspaceFolder(folder.uri);
           void this.requestConfiguration();
           this.scheduleRefresh(true, undefined, true);
@@ -655,11 +650,6 @@ class LanguageServer {
       }
     }
     if (generation === this.configurationGeneration) await this.requestConfiguration();
-  }
-
-  private removeWorkspaceFolders(folders: ReadonlyArray<{ uri: string }>): void {
-    const removed = new Set(folders.map((folder) => fsPathOf(folder.uri)));
-    this.workspaceRoots = this.workspaceRoots.filter((root) => !removed.has(root));
   }
 
   private addWorkspaceFolder(uri: string): void {
@@ -696,8 +686,12 @@ class LanguageServer {
     void this.connection.sendDiagnostics({ uri, diagnostics: [] });
     const path = fsPathOf(uri);
     if (!path) return;
+    const checkerChanged = this.checker.active && isCheckerInput(path);
+    if (checkerChanged) this.invalidateChecker(isCheckerConfiguration(path));
     this.service.closeDocument(path);
     this.loadProject.forgetOverride(path);
+    this.checker.retain([...this.documentOverrides().keys()]);
+    if (checkerChanged) this.scheduleRefresh(false);
     const lastExternalDocument =
       !this.rootFor(path) &&
       !this.configForFolder(dirname(path)).fileNotFound &&
@@ -731,6 +725,11 @@ class LanguageServer {
     });
     this.documents.onDidChangeContent((e) => {
       const path = fsPathOf(e.document.uri);
+      if (path && isCheckerInput(path) && this.checker.active) {
+        this.invalidateChecker(isCheckerConfiguration(path));
+        this.scheduleRefresh(false, undefined, false, true);
+        return;
+      }
       if (path && this.cssPaths.includes(path)) {
         this.cancelValidation(e.document.uri);
         this.scheduleRefresh(false, [path], false, true);
@@ -758,6 +757,8 @@ class LanguageServer {
       if (this.refreshTimer) clearTimeout(this.refreshTimer);
       for (const uri of this.validationTimers.keys()) this.cancelValidation(uri);
       for (const path of this.documentOverrides().keys()) this.loadProject.forgetOverride(path);
+      this.watchFiles = false;
+      this.checker.dispose();
       this.configFiles.clear();
       this.scopeCache.clear();
       this.providerInputs.clear();
@@ -786,6 +787,6 @@ class LanguageServer {
 }
 
 /** Start the language server on the Node stdio connection. */
-export function startLanguageServer(): void {
-  new LanguageServer().listen();
+export function startLanguageServer(embedded?: EmbeddedOptionsProvider): void {
+  new LanguageServer(embedded).listen();
 }

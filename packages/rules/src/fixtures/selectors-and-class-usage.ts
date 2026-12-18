@@ -34,6 +34,24 @@ const BUTTON = `/** @component button - The primary action control.
 export const SELECTOR_AND_CLASS_USAGE_FIXTURES: Partial<
   Record<keyof typeof SELECTORS_AND_CLASS_USAGE, RuleFixtures>
 > = {
+  "undocumented-template-selector": {
+    passes: [
+      {
+        language: "javascript",
+        css: `/** @component button - Button. */
+const Button = styled.button\`color: red;\`;
+const Card = styled.div\`\${Button}:hover .card {}\`;`,
+      },
+    ],
+    fails: [
+      {
+        language: "javascript",
+        css: `const Button = styled.button\`color: red;\`;
+const Card = styled.div\`\${Button}:hover .card {}\`;`,
+        reason: "The local component used as a selector has no documentation record.",
+      },
+    ],
+  },
   "component-name-case": {
     passes: [
       {

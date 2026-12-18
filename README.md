@@ -22,19 +22,20 @@ and the CSS/HTML language services share one core.
 
 ### Model & config
 
-| Package                                   | Path                 | What it is                                                                                  |
-| ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------- |
-| [`@cssdoc/spec`](packages/spec)           | `packages/spec`      | The canonical tag vocabulary and formal grammar shared by parsers and editor grammars.      |
-| [`@cssdoc/core`](packages/core)           | `packages/core`      | Parses doc comments and the CSS AST into the serializable model.                            |
-| [`@cssdoc/cssdoc`](packages/cssdoc)       | `packages/cssdoc`    | Umbrella API re-exporting core, index, and providers.                                       |
-| [`@cssdoc/dialects`](packages/dialects)   | `packages/dialects`  | PostCSS parser selection for SCSS and Less.                                                 |
-| [`@cssdoc/embedded`](packages/embedded)   | `packages/embedded`  | Extracts source-mapped CSS from supported host languages.                                   |
-| [`@cssdoc/regex`](packages/regex)         | `packages/regex`     | Shared CSS and cssdoc regex patterns and character primitives.                              |
-| [`@cssdoc/rules`](packages/rules)         | `packages/rules`     | The shared diagnostic rule catalog and reference documentation.                             |
-| [`@cssdoc/config`](packages/config)       | `packages/config`    | Loads a `cssdoc.json` config file (custom tags, `extends`). Like `@microsoft/tsdoc-config`. |
-| [`@cssdoc/index`](packages/index)         | `packages/index`     | A queryable semantic index over the model, plus the `Usage` abstraction and source spans.   |
-| [`@cssdoc/providers`](packages/providers) | `packages/providers` | Host-agnostic aspect providers: diagnostics, completions, hover, and definitions.           |
-| [`@cssdoc/lint-core`](packages/lint-core) | `packages/lint-core` | Author-side doc-hygiene rules, as a façade over the providers.                              |
+| Package                                               | Path                       | What it is                                                                                  |
+| ----------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------- |
+| [`@cssdoc/spec`](packages/spec)                       | `packages/spec`            | The canonical tag vocabulary and formal grammar shared by parsers and editor grammars.      |
+| [`@cssdoc/core`](packages/core)                       | `packages/core`            | Parses doc comments and the CSS AST into the serializable model.                            |
+| [`@cssdoc/cssdoc`](packages/cssdoc)                   | `packages/cssdoc`          | Umbrella API re-exporting core, index, and providers.                                       |
+| [`@cssdoc/dialects`](packages/dialects)               | `packages/dialects`        | PostCSS parser selection for SCSS and Less.                                                 |
+| [`@cssdoc/embedded`](packages/embedded)               | `packages/embedded`        | Extracts source-mapped CSS from supported host languages.                                   |
+| [`@cssdoc/embedded-estree`](packages/embedded-estree) | `packages/embedded-estree` | Resolves supported interpolations from a caller-supplied ESTree program.                    |
+| [`@cssdoc/regex`](packages/regex)                     | `packages/regex`           | Shared CSS and cssdoc regex patterns and character primitives.                              |
+| [`@cssdoc/rules`](packages/rules)                     | `packages/rules`           | The shared diagnostic rule catalog and reference documentation.                             |
+| [`@cssdoc/config`](packages/config)                   | `packages/config`          | Loads a `cssdoc.json` config file (custom tags, `extends`). Like `@microsoft/tsdoc-config`. |
+| [`@cssdoc/index`](packages/index)                     | `packages/index`           | A queryable semantic index over the model, plus the `Usage` abstraction and source spans.   |
+| [`@cssdoc/providers`](packages/providers)             | `packages/providers`       | Host-agnostic aspect providers: diagnostics, completions, hover, and definitions.           |
+| [`@cssdoc/lint-core`](packages/lint-core)             | `packages/lint-core`       | Author-side doc-hygiene rules, as a façade over the providers.                              |
 
 ### Emitters
 

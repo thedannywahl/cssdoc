@@ -17,6 +17,7 @@ import {
   lintCssDocsFromSource,
   parseCssDocsFromSource,
   projectCss,
+  projectCssWithInterpolations,
   projectionDialect,
   recoverCssDocsFromSource,
   resolveModelInput,
@@ -346,6 +347,405 @@ test("the projection preserves length and newlines exactly", () => {
 
   expect(p).toHaveLength(JS.length);
   expect(p.split("\n")).toHaveLength(JS.split("\n").length);
+});
+
+test("standalone interpolations do not join the following CSS rule", () => {
+  const source =
+    "/** @component card */\r\nconst style = css`\r\n" +
+    "${shared}\r\n.card {}\r\n${other};\r\n.card--wide {}\r\n" +
+    '.card { ${mixin}\r\n color: ${color}; content: "${text}"; }\r\n`;';
+  const projection = projectCss(source, { host: "js" });
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(projection).toHaveLength(source.length);
+  expect(projection.split("\r\n")).toHaveLength(source.split("\r\n").length);
+  expect(projection.slice(source.indexOf("${shared}"), source.indexOf("${shared}") + 9)).toBe(
+    " ".repeat(9),
+  );
+  expect(projection.slice(source.indexOf("${color}"), source.indexOf("${color}") + 8)).toBe(
+    "a".repeat(8),
+  );
+  expect(projection.slice(source.indexOf("${text}"), source.indexOf("${text}") + 7)).toBe(
+    "a".repeat(7),
+  );
+  expect(card.modifiers.map((modifier) => modifier.name)).toEqual(["card--wide"]);
+});
+
+test("projection retains UTF-16 interpolation ranges and statement classifications", () => {
+  const source =
+    "😀\r\nconst one = css`${shared}\r\n.card--${size} { color: ${value}; }`;\r\n" +
+    "const two = css`.other { content: '${text}'; }`;";
+  const result = projectCssWithInterpolations(source, { host: "js" });
+  const expressions = ["${shared}", "${size}", "${value}", "${text}"];
+
+  expect(result.css).toBe(projectCss(source, { host: "js" }));
+  expect(result.interpolations).toEqual(
+    expressions.map((expression, index) => ({
+      start: source.indexOf(expression),
+      end: source.indexOf(expression) + expression.length,
+      kind: index === 0 ? "statement" : "dynamic",
+    })),
+  );
+  expect(result.interpolations.map(({ start, end }) => source.slice(start, end))).toEqual(
+    expressions,
+  );
+});
+
+test("projection reports no interpolations in non-JavaScript regions", () => {
+  const source = "<style>.card { content: '${notJavaScript}'; }</style>";
+
+  expect(projectCssWithInterpolations(source, { host: "html" }).interpolations).toEqual([]);
+});
+
+test("unfinished interpolation ranges end at the host source boundary", () => {
+  const source = 'const style = css`.card { color: ${"unfinished\\';
+  const { interpolations } = projectCssWithInterpolations(source, { host: "js" });
+
+  expect(interpolations).toEqual([
+    { start: source.indexOf("${"), end: source.length, kind: "dynamic" },
+  ]);
+});
+
+test("dynamic declaration values do not produce fabricated consumed tokens", () => {
+  const source =
+    "😀\n/** @component card */\nconst style = css`" +
+    ".card { color: var(--${token}); background: var(--real); }`;";
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.cssPropertiesConsumed.map(({ name }) => name)).toEqual(["--real"]);
+
+  const recovered = recoverCssDocsFromSource(source, { host: "js" });
+
+  expect(recovered.entries[0].cssPropertiesConsumed.map(({ name }) => name)).toEqual(["--real"]);
+});
+
+test("caller ranges cannot discard scanner-detected interpolations", () => {
+  const source =
+    "/** @component card */\nconst style = css`" +
+    ".card { color: var(--${token}); background: var(--real); }`;";
+  const options = { host: "js" as const, interpolations: [] };
+
+  expect(
+    parseCssDocsFromSource(source, options)[0].cssPropertiesConsumed.map(({ name }) => name),
+  ).toEqual(["--real"]);
+  expect(recoverCssDocsFromSource(source, options).entries[0].cssPropertiesConsumed).toEqual(
+    parseCssDocsFromSource(source, options)[0].cssPropertiesConsumed,
+  );
+
+  const violations = lintCssDocsFromSource(source, {
+    ...options,
+    rules: { "unknown-custom-property": "warn" },
+    ruleOptions: { propertyNamespaces: ["real"] },
+  });
+
+  expect(violations.some(({ message }) => message.includes("--aaaa"))).toBe(false);
+});
+
+test("caller ranges can extend scanned ranges but cannot partially overlap them", () => {
+  const source =
+    "/** @component card */\nconst style = css`" +
+    ".card { color: var(--${token}); background: var(--real); }`;";
+  const start = source.indexOf("real");
+  const added = [{ start, end: start + 4, kind: "dynamic" as const }];
+  const options = { host: "js" as const, interpolations: added };
+
+  expect(parseCssDocsFromSource(source, options)[0].cssPropertiesConsumed).toEqual([]);
+  expect(recoverCssDocsFromSource(source, options).entries[0].cssPropertiesConsumed).toEqual([]);
+
+  const mask = projectCssWithInterpolations(source, options).interpolations[0];
+  const sameMask = [{ ...mask, kind: "statement" as const }];
+
+  expect(
+    parseCssDocsFromSource(source, {
+      host: "js",
+      interpolations: sameMask,
+    })[0].cssPropertiesConsumed.map(({ name }) => name),
+  ).toEqual(["--real"]);
+
+  const overlap = [{ start: mask.start + 1, end: mask.end, kind: "dynamic" as const }];
+  for (const parse of [parseCssDocsFromSource, recoverCssDocsFromSource, lintCssDocsFromSource]) {
+    expect(() => parse(source, { host: "js", interpolations: overlap })).toThrow(
+      /partially overlap/u,
+    );
+  }
+});
+
+test("lint ignores dynamic values while continuing to check static property references", () => {
+  const source =
+    "/** @component card */\nconst style = css`" +
+    ".card { color: var(--acme-${token}); background: var(--acme-real); }`;";
+  const violations = lintCssDocsFromSource(source, {
+    host: "js",
+    rules: { "unknown-custom-property": "warn" },
+    ruleOptions: { propertyNamespaces: ["acme"] },
+  }).filter((violation) => violation.rule === "unknown-custom-property");
+
+  expect(violations.map(({ message }) => message)).toEqual([
+    "`--acme-real` is not a documented custom property.",
+  ]);
+});
+
+test("dynamic custom-property values do not become defaults or value diagnostics", () => {
+  const source =
+    '/** @component card */\nconst style = css`@property --size { syntax: "<length>"; ' +
+    "inherits: false; initial-value: ${initial}px; } " +
+    ".card { --size: ${size}px; --size: red; }`;";
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+  const values = lintCssDocsFromSource(source, { host: "js" }).filter((violation) =>
+    ["invalid-default-value", "invalid-property-value"].includes(violation.rule),
+  );
+
+  expect(card.cssPropertiesDeclared.find(({ name }) => name === "--size")).toMatchObject({
+    syntax: "<length>",
+    inherits: false,
+    initialValue: undefined,
+  });
+  expect(values.map(({ rule }) => rule)).toEqual(["invalid-property-value"]);
+  expect(values[0].message).toContain("red");
+});
+
+test("dynamic property registration names do not become fabricated properties", () => {
+  const source =
+    '/** @component card */\nconst style = css`@property --${name} { syntax: "<length>"; ' +
+    'initial-value: 1px; } @property --good { syntax: "<length>"; initial-value: 2px; } .card {}`;';
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.cssPropertiesDeclared.map(({ name }) => name)).toEqual(["--good"]);
+  expect(recoverCssDocsFromSource(source, { host: "js" }).entries[0].cssPropertiesDeclared).toEqual(
+    card.cssPropertiesDeclared,
+  );
+});
+
+test("dynamic at-rule preludes and function results do not become invented facts", () => {
+  const source = [
+    "/** @component card */",
+    "const style = css`",
+    ".card {}",
+    "@media ${query} { .card {} }",
+    "@container ${container} (width > 1px) { .card {} }",
+    "@layer ${layer} { .card {} }",
+    "@keyframes ${animation} { from { opacity: 0 } }",
+    "@function --${name}() { result: 1px; }",
+    "@function --size() { result: ${value}; }",
+    "@media (width > 2px) { .card {} }",
+    "`;",
+  ].join("\n");
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.conditions).toEqual([{ type: "media", query: "(width > 2px)" }]);
+  expect(card.layers).toEqual([]);
+  expect(card.animations).toEqual([]);
+  expect(card.functions).toEqual([{ name: "--size", parameters: [], result: undefined }]);
+});
+
+test("dynamic selector names are not used to infer a record's base class", () => {
+  const source =
+    "/** @component card */\nconst style = css`" +
+    ".card--${size} { color: red; } .other { color: ${color}; }`;";
+
+  expect(parseCssDocsFromSource(source, { host: "js" })[0].className).toBe(".other");
+
+  const noStaticBase = "/** @component card */\nconst style = css`.card--${size} {}`;";
+
+  expect(parseCssDocsFromSource(noStaticBase, { host: "js" })[0].className).toBe(".card");
+
+  const staticBase = "/** @component card */\nconst style = css`.card { color: ${color}; }`;";
+
+  expect(parseCssDocsFromSource(staticBase, { host: "js" })[0].className).toBe(".card");
+});
+
+test("dynamic selector nodes do not invent concrete facts beside static selectors", () => {
+  const source = [
+    "/** @component card */",
+    "const style = css`",
+    ".card {}",
+    ".card--${size}, .card--large {}",
+    ".card__${part}, .card__panel {}",
+    ".card[data-state=${state}]:disabled {}",
+    "${Parent} .card--small {}",
+    "`;",
+  ].join("\n");
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.modifiers.map(({ name }) => name).sort()).toEqual([
+    "card--*",
+    "card--large",
+    "card--small",
+  ]);
+  expect(card.modifiers.find(({ name }) => name === "card--*")?.pattern).toBe(true);
+  expect(card.parts).toMatchObject([{ name: "card__*", pattern: true }, { name: "card__panel" }]);
+  expect(card.states.map(({ name }) => name)).toEqual(["disabled"]);
+});
+
+test("dynamic chained modifiers keep only proven class prefixes", () => {
+  const source = [
+    "/** @component card */",
+    "const style = css`",
+    ".card {}",
+    ".card.-size-${size} {}",
+    ".other.-foreign-${value} {}",
+    ".card.${unknown} {}",
+    "`;",
+  ].join("\n");
+  const [card] = parseCssDocsFromSource(source, { host: "js", modifierConvention: "rscss" });
+
+  expect(card.modifiers).toMatchObject([{ name: "-size-*", prop: "size", pattern: true }]);
+});
+
+test("dynamic part families use stable prefixes and exclude element modifiers", () => {
+  const source = [
+    "/** @component card */",
+    "const style = css`",
+    ".card {}",
+    ".card__${part} {}",
+    ".card__panel--${variant} {}",
+    ".card__panel--${variant}:hover {}",
+    ".card__\\31${unstable} {}",
+    "@scope (.card) { .item-${item}, .static {} }",
+    "`;",
+  ].join("\n");
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.parts.map(({ name, pattern }) => ({ name, pattern }))).toEqual([
+    { name: "card__*", pattern: true },
+    { name: "card__panel", pattern: undefined },
+    { name: "item-*", pattern: true },
+    { name: "static", pattern: undefined },
+  ]);
+  expect(card.parts.find(({ name }) => name === "card__panel")?.modifiers).toEqual([
+    { name: "card__panel--*", prop: "*", pattern: true },
+  ]);
+});
+
+test("authored part family prose describes a dynamic part class", () => {
+  const source = [
+    "/**",
+    " * @component card",
+    " * @part .card__item-* - Dynamic items.",
+    " */",
+    "const style = css`.card {} .card__item-${name} {} .card__item-small {}`;",
+  ].join("\n");
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.parts).toContainEqual(
+    expect.objectContaining({ name: "card__item-*", pattern: true, description: "Dynamic items." }),
+  );
+  expect(
+    lintCssDocsFromSource(source, { host: "js" }).filter(
+      ({ tag, rule }) =>
+        tag === "part" &&
+        ["invalid-surface-subject", "surface-not-found", "undocumented-surface"].includes(rule),
+    ),
+  ).toEqual([]);
+});
+
+test("dynamic standalone utility modifiers retain comma-separated branches", () => {
+  const source = [
+    "/** @utility layout",
+    " * @global",
+    " */",
+    "const style = css`.-gap-${size}, .-static {}`;",
+  ].join("\n");
+  const [layout] = parseCssDocsFromSource(source, { host: "js", modifierConvention: "rscss" });
+
+  expect(layout.modifiers.map(({ name }) => name).sort()).toEqual(["-gap-*", "-static"]);
+});
+
+test("dynamic modifier families only use stable escaped prefixes", () => {
+  const source = [
+    "/** @component card */",
+    "const style = css`",
+    ".card {}",
+    ".card--\\31${unstable} {}",
+    ".card--\\000032${stable} {}",
+    ".card--wide-${size}-trailing {}",
+    "`;",
+  ].join("\n");
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.modifiers.map(({ name }) => name).sort()).toEqual(["card--2*", "card--wide-*"]);
+});
+
+test("authored modifier families describe interpolated members", () => {
+  const source = [
+    "/**",
+    " * @component card",
+    " * @modifier card--* - Size variants.",
+    " */",
+    "const style = css`.card {} .card--${size} {}`;",
+  ].join("\n");
+  const [card] = parseCssDocsFromSource(source, { host: "js" });
+
+  expect(card.modifiers).toMatchObject([
+    { name: "card--*", pattern: true, description: "Size variants." },
+  ]);
+  expect(
+    lintCssDocsFromSource(source, { host: "js" }).filter(
+      ({ rule }) => rule === "surface-not-found" || rule === "undocumented-surface",
+    ),
+  ).toEqual([]);
+});
+
+test.each([
+  { convention: "bem", family: "card--size-*", selector: ".card--size-${value}" },
+  { convention: "rscss", family: "-size-*", selector: ".card.-size-${value}" },
+  { convention: "bare", family: "size-*", selector: ".card.size-${value}" },
+] as const)(
+  "authored wildcard modifiers work with the $convention convention",
+  ({ convention, family, selector }) => {
+    const source = [
+      "/**",
+      " * @component card",
+      ` * @modifier ${family} {@interaction} - Size variants.`,
+      " */",
+      `const style = css\`.card {} ${selector} {}\`;`,
+    ].join("\n");
+    const options = { host: "js" as const, modifierConvention: convention };
+    const [card] = parseCssDocsFromSource(source, options);
+
+    expect(card.modifiers).toMatchObject([
+      { name: family, pattern: true, description: "Size variants.", interaction: true },
+    ]);
+    expect(
+      lintCssDocsFromSource(source, options).filter(
+        ({ tag, rule }) =>
+          tag === "modifier" && ["invalid-surface-subject", "surface-not-found"].includes(rule),
+      ),
+    ).toEqual([]);
+  },
+);
+
+test("interpolations inside CSS functions and strings stay masked as values", () => {
+  const source = 'const style = css`.card { color: fn(; ${value}); content: ";${text}"; }`;';
+  const projection = projectCss(source, { host: "js" });
+
+  for (const expression of ["${value}", "${text}"]) {
+    const start = source.indexOf(expression);
+
+    expect(projection.slice(start, start + expression.length)).toBe("a".repeat(expression.length));
+  }
+});
+
+test("standalone interpolation detection handles comments and consecutive statements", () => {
+  const source =
+    "const style = css`/* lead */ ${first}\n${second} /* note */ ;\n" +
+    ".card { color: red; /* note */ ${third} /* continued\n comment */\n" +
+    "background: blue; }`;";
+  const projection = projectCss(source, { host: "js" });
+
+  for (const expression of ["${first}", "${second}", "${third}"]) {
+    const start = source.indexOf(expression);
+
+    expect(projection.slice(start, start + expression.length)).toBe(" ".repeat(expression.length));
+  }
+});
+
+test("an escaped selector token before an interpolation isn't a statement boundary", () => {
+  const source = "const style = css`\\;${value}\n { color: red; }`;";
+  const start = source.indexOf("${value}");
+  const projection = projectCss(source, { host: "js" });
+
+  expect(projection.slice(start, start + "${value}".length)).toBe("a".repeat("${value}".length));
 });
 
 test("framed block text ranges map back through an embedded CSS projection", () => {

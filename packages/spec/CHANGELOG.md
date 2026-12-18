@@ -1,5 +1,21 @@
 # @cssdoc/spec
 
+## 1.1.0-beta.1
+
+### Minor Changes
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Describe block tags that also serve as header metadata in the canonical tag vocabulary. Scope
+  TextMate tag matches to doc-comment header positions so prose mentions remain prose, and include
+  the leading `@` in language-server semantic tag spans.
+
+- [#121](https://github.com/thedannywahl/cssdoc/pull/121) [`3c4bcbd`](https://github.com/thedannywahl/cssdoc/commit/3c4bcbd4d2ab4f5d3df7c68cc045bb86add07728) - Describe wildcard part and modifier families, including bare chained classes, in the formal grammar.
+
+### Patch Changes
+
+- [#123](https://github.com/thedannywahl/cssdoc/pull/123) [`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f) - Tokenize named annotation references and scope their subjects and prose dividers consistently.
+
+- [#132](https://github.com/thedannywahl/cssdoc/pull/132) [`2949da7`](https://github.com/thedannywahl/cssdoc/commit/2949da7da774760af75fc5eac2c0b18fcf89562b) - Preserve part-qualified pseudo-element subjects and documentation names during comment parsing.
+
 ## 1.0.0
 
 ### Patch Changes

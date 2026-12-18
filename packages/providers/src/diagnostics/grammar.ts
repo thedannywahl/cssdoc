@@ -2,6 +2,7 @@ import {
   isCssIdentifier,
   isExampleHeader,
   parseCssDocPropertyName,
+  parsePartPseudoArg,
   parseElementToken,
 } from "@cssdoc/core/lite";
 import { sourcePositionAt, validateSelectorMemberSubject, type CssDocIndex } from "@cssdoc/index";
@@ -73,6 +74,7 @@ const HEADER_METADATA_BY_TAG: Readonly<Record<string, ReadonlySet<string>>> = {
   declaration: new Set(["private"]),
   modifier: new Set(["as", "interaction", "global", "deprecated", "replacement", "alias"]),
   part: new Set(["as"]),
+  pseudo: new Set(["as"]),
   wrapper: new Set(["as"]),
   property: new Set(["syntax", "initial", "inherits"]),
   element: new Set(["profile"]),
@@ -487,18 +489,36 @@ function isHeaderMetadataAllowed(
   tag: AuthoredTag,
   metadata: AuthoredTag["headerMetadata"][number],
 ): boolean {
-  if (
-    metadata.tag === "for" &&
-    (tag.canonicalName !== "remarks" ||
-      (tag.remarkKind !== "deprecation" && tag.remarkKind !== "alias"))
-  ) {
+  if (tag.customBlockMetadata) return tag.customBlockMetadata.includes(metadata.tag);
+  if (metadata.tag === "for" && !isForMetadataAllowed(tag)) {
     return false;
   }
+  if (!pseudoAliasAllowed(tag, metadata)) return false;
   const builtIn = tag.canonicalName
     ? HEADER_METADATA_BY_TAG[tag.canonicalName]?.has(metadata.tag)
     : false;
   const configured = metadata.metadata?.parents.includes(tag.canonicalName ?? "") ?? false;
   return builtIn || configured;
+}
+
+/** Limits pseudo documentation aliases to part-qualified subjects. */
+function pseudoAliasAllowed(
+  tag: AuthoredTag,
+  metadata: AuthoredTag["headerMetadata"][number],
+): boolean {
+  return (
+    tag.canonicalName !== "pseudo" ||
+    metadata.tag !== "as" ||
+    Boolean(parsePartPseudoArg(headerArgumentWithoutMetadata(tag)))
+  );
+}
+
+/** Limits `{@for}` to the two relationship remark kinds. */
+function isForMetadataAllowed(tag: AuthoredTag): boolean {
+  return (
+    tag.canonicalName === "remarks" &&
+    (tag.remarkKind === "deprecation" || tag.remarkKind === "alias")
+  );
 }
 
 /** Constructs the out-of-scope diagnostic for a header metadata tag. */

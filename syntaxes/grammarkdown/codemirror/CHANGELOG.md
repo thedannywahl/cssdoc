@@ -1,5 +1,13 @@
 # @cssdoc/grammarkdown-codemirror
 
+## 1.1.0-beta.1
+
+### Patch Changes
+
+- Updated dependencies [[`55ecdd0`](https://github.com/thedannywahl/cssdoc/commit/55ecdd09d04291fb8960580ca31756c2c81bbd3f)]:
+  - @cssdoc/regex@1.1.0-beta.1
+  - @cssdoc/grammarkdown-tmlanguage@1.1.0-beta.1
+
 ## 1.0.0
 
 ### Patch Changes

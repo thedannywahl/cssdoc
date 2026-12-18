@@ -11,10 +11,24 @@ import {
   type RecordInfo,
   type ReferenceLookup,
   type ReferenceSource,
+  type TemplateModuleResolver,
 } from "@cssdoc/index";
 
 import type { CssDocConfigFile } from "../CssDocConfigFile.ts";
-import { createProjectInputLoader, loadProjectInputs, type ProjectInputs } from "./inputs.ts";
+import {
+  createProjectInputLoader,
+  loadProjectInputs,
+  type ProjectEmbeddedOptions,
+  type ProjectInputs,
+} from "./inputs.ts";
+
+/** Host-specific embedded parsing options for project sources. */
+export interface ProjectParsingOptions {
+  /** Select options for a source path; results must depend only on that path and source text. */
+  embedded?: ProjectEmbeddedOptions;
+  /** Resolve a host module specifier to a portable source key; defaults to relative lookup. */
+  resolveTemplateModule?: TemplateModuleResolver;
+}
 
 /** Project records, resolution outcomes, and the original source contexts for their prose. */
 export interface CssDocProject extends ProjectInputs {
@@ -112,7 +126,7 @@ function copySource(source: ReferenceSource, records: RecordInfo[]): ReferenceSo
  * of extracting arrays and losing lookupFor. Check messages/completeness before using partial results.
  *
  * @param config - Governing configuration loaded through CssDocConfigFile.
- * @param options - Optional global/local modifier precedence override for this load.
+ * @param options - Optional parser, template-module resolver, and modifier precedence overrides.
  * @returns Source/provider indexes, effective configuration, loading/link diagnostics, and lookupFor.
  * @throws If discovery or safe provenance mapping fails. Other loading errors may be returned in
  * messages; output adapters reject such incomplete projects.
@@ -126,27 +140,34 @@ function copySource(source: ReferenceSource, records: RecordInfo[]): ReferenceSo
  */
 export function loadProject(
   config: CssDocConfigFile,
-  options: { globalPrecedence?: "base" | "global" } = {},
+  options: ProjectParsingOptions & { globalPrecedence?: "base" | "global" } = {},
 ): CssDocProject {
   const configuration = config.toConfiguration();
   if (options.globalPrecedence !== undefined) {
     configuration.setGlobalPrecedence(options.globalPrecedence);
   }
-  return resolveProject(config, loadProjectInputs(config, configuration), configuration);
+  return resolveProject(
+    config,
+    loadProjectInputs(config, configuration, options.embedded, options.resolveTemplateModule),
+    configuration,
+  );
 }
 
 /**
  * Create a project loader that reuses unchanged source parses.
  *
- * Discovery, provider resolution, and cross-source resolution are rerun for each call. Optional
- * source overrides use absolute paths and apply only to discovered sources. Call `forgetOverride`
- * when a live source closes to release its cached text and index.
+ * Discovery, provider resolution, inheritance, and prose resolution are rerun for each call.
+ * Default template links are cached for the current project; custom module resolvers run again
+ * on every call. Switching configurations releases the previous project's cached sources. Optional
+ * source overrides use absolute paths and apply only to
+ * discovered sources. Call `forgetOverride` when a live source closes to release its cached text
+ * and index.
  * Callers should reload the config after its file or any inherited layer changes.
  *
- * @returns A loader whose bounded cache is private to the caller.
+ * @returns A loader whose current-project cache is private to the caller.
  */
-export function createProjectLoader(): ProjectLoader {
-  const loadInputs = createProjectInputLoader();
+export function createProjectLoader(options: ProjectParsingOptions = {}): ProjectLoader {
+  const loadInputs = createProjectInputLoader(options.embedded, options.resolveTemplateModule);
   const load: ProjectLoader = (config, overrides) =>
     resolveProject(config, loadInputs(config, overrides));
   load.forgetOverride = loadInputs.forgetOverride;

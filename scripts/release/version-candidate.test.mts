@@ -105,11 +105,12 @@ test("candidate CLI writes its artifact and output bindings", () => {
     const output = join(root, "output");
     execFileSync(process.execPath, [resolve("scripts/release/version-candidate.mts")], {
       cwd: root,
-      env: { ...process.env, GITHUB_SHA: source, RELEASE_MODE: "rc", GITHUB_OUTPUT: output },
+      env: { ...process.env, GITHUB_SHA: source, RELEASE_MODE: "beta", GITHUB_OUTPUT: output },
     });
     const candidate = readCandidate(join(root, ".release-artifacts/version-candidate"));
 
     expect(candidate.metadata.source).toBe(source);
+    expect(candidate.metadata.mode).toBe("beta");
     expect(readFileSync(output, "utf8")).toContain(`tree=${candidate.metadata.tree}\n`);
     expect(readFileSync(output, "utf8")).toContain(`hash=${candidate.metadata.patchSha256}\n`);
   } finally {
@@ -603,8 +604,17 @@ test("keeps preparation read-only and writer isolated from preparation or candid
   const gate = readWorkflow(
     readFileSync(new URL("../../.github/workflows/changeset-check.yml", import.meta.url), "utf8"),
   );
+  const workflowOn = workflow.on;
+  if (!isRecord(workflowOn)) throw new Error("Missing workflow trigger configuration.");
+  const dispatch = workflowOn.workflow_dispatch;
+  if (!isRecord(dispatch)) throw new Error("Missing workflow dispatch configuration.");
+  const { inputs } = dispatch;
+  if (!isRecord(inputs)) throw new Error("Missing workflow dispatch inputs.");
+  const { mode } = inputs;
+  if (!isRecord(mode)) throw new Error("Missing release mode input.");
 
   expect(workflow.permissions).toEqual({ contents: "read" });
+  expect(mode.options).toEqual(["beta", "rc", "stable"]);
   expect(workflow.jobs.writer.needs).toBe("prepare");
 
   const prepare = JSON.stringify(workflow.jobs.prepare);

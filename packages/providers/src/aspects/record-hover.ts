@@ -6,8 +6,11 @@ import {
   type StructureNode,
 } from "@cssdoc/core";
 import { sanitizeMarkdownLinks, unescapeInlineOpeners } from "@cssdoc/core/prose";
+import { partPseudoSurfaces, partStateSurfaces } from "@cssdoc/core/selectors";
 import {
   formatModifierRelationship,
+  formatPartModifierLabel,
+  formatPartSurfaceRows,
   linkedProseBody,
   mapProseReferences,
   markdownReference,
@@ -239,9 +242,13 @@ function recordHoverDeprecated(
 }
 
 /** Builds the record heading and its release metadata. */
-function recordHoverHeading(entry: RecordHoverEntry, context: RecordHoverContext): string[] {
+function recordHoverHeading(
+  entry: RecordHoverEntry,
+  context: RecordHoverContext,
+  heading?: string,
+): string[] {
   const head = [
-    `${context.icon("symbol-class")}${context.styled(entry.className, "class")}`,
+    `${context.icon("symbol-class")}${context.styled(heading ?? entry.className ?? entry.name, "class")}`,
     entry.kind,
   ];
   if (entry.releaseStage) head.push(escapeHoverProse(entry.releaseStage));
@@ -258,11 +265,18 @@ function hoverFacet(label: string, count: number): string | undefined {
 /** Collects counts for the record's non-empty hover facets. */
 function recordHoverFacets(entry: RecordHoverEntry): string[] {
   return [
-    hoverFacet("modifiers", entry.modifiers.length),
+    hoverFacet(
+      "modifiers",
+      entry.modifiers.length +
+        entry.parts.reduce((count, part) => count + (part.modifiers?.length ?? 0), 0),
+    ),
     hoverFacet("parts", entry.parts.length),
     hoverFacet("shadow parts", entry.shadowParts.length),
-    hoverFacet("pseudo-elements", entry.pseudoElements.length),
-    hoverFacet("states", entry.states.length),
+    hoverFacet(
+      "pseudo-elements",
+      entry.pseudoElements.length + partPseudoSurfaces(entry.parts).length,
+    ),
+    hoverFacet("states", entry.states.length + partStateSurfaces(entry.parts).length),
     hoverFacet("custom properties", entry.cssPropertiesDeclared.length),
     hoverFacet("functions", entry.functions.length),
     hoverFacet("conditions", entry.conditions.length),
@@ -436,8 +450,9 @@ function modifierHoverRow(
   modifier: RecordHoverEntry["modifiers"][number],
   entry: RecordHoverEntry,
   context: RecordHoverContext,
+  label?: string,
 ): string {
-  const selector = context.styled(context.selectorFor(modifier.name), "field");
+  const selector = label ?? context.styled(context.selectorFor(modifier.name), "field");
   if (!modifier.deprecated) {
     return `- ${selector}${hoverDescriptionDash(entry, modifier.description, context)}`;
   }
@@ -486,13 +501,19 @@ function hoverDescriptionDash(
 
 /** Adds modifier, part, state, and property lists to the hover. */
 function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverContext): void {
-  setHoverList(
-    context,
-    "modifiers",
-    "symbol-property",
-    "Modifiers",
-    entry.modifiers.map((item) => modifierHoverRow(item, entry, context)),
-  );
+  setHoverList(context, "modifiers", "symbol-property", "Modifiers", [
+    ...entry.modifiers.map((item) => modifierHoverRow(item, entry, context)),
+    ...entry.parts.flatMap((part) =>
+      (part.modifiers ?? []).map((modifier) =>
+        modifierHoverRow(
+          modifier,
+          entry,
+          context,
+          formatPartModifierLabel(part, modifier, (text) => context.styled(text, "field")),
+        ),
+      ),
+    ),
+  ]);
   setHoverList(
     context,
     "parts",
@@ -513,23 +534,17 @@ function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverC
         `- ${context.styled(`${COLON_CHAR}${COLON_CHAR}part${PAREN_OPEN_CHAR}${item.name}${PAREN_CLOSE_CHAR}`, "field")}${hoverDescriptionDash(entry, item.description, context)}`,
     ),
   );
-  setHoverList(
-    context,
-    "pseudoElements",
-    "symbol-misc",
-    "Pseudo-elements",
-    entry.pseudoElements.map(
+  setHoverList(context, "pseudoElements", "symbol-misc", "Pseudo-elements", [
+    ...entry.pseudoElements.map(
       (item) =>
         `- ${context.styled(`${COLON_CHAR}${COLON_CHAR}${item.name}`, "field")}${hoverDescriptionDash(entry, item.description, context)}`,
     ),
-  );
-  setHoverList(
-    context,
-    "states",
-    "symbol-event",
-    "States",
-    entry.states.map((item) => stateHoverRow(item, entry, context)),
-  );
+    ...hoverPartSurfaces(entry, context, "pseudo"),
+  ]);
+  setHoverList(context, "states", "symbol-event", "States", [
+    ...entry.states.map((item) => stateHoverRow(item, entry, context)),
+    ...hoverPartSurfaces(entry, context, "state"),
+  ]);
   setHoverList(
     context,
     "customProperties",
@@ -537,6 +552,20 @@ function addRecordHoverListsFirst(entry: RecordHoverEntry, context: RecordHoverC
     "Custom properties",
     entry.cssPropertiesDeclared.map((property) => customPropertyHoverRow(property, entry, context)),
   );
+}
+
+/** Formats owner-aware surfaces for the record hover. */
+function hoverPartSurfaces(
+  entry: RecordHoverEntry,
+  context: RecordHoverContext,
+  kind: "pseudo" | "state",
+): string[] {
+  return formatPartSurfaceRows(
+    entry.parts,
+    (text) => context.styled(text, "field"),
+    (text) => hoverDescriptionDash(entry, text, context),
+    kind,
+  ).map(([label, description]) => `- ${label}${description}`);
 }
 
 /** Adds function, slot, animation, layer, condition, and reference lists. */
@@ -699,11 +728,35 @@ export function renderRecordHover(
 ): Hover | undefined {
   const original = index.componentForClass(base);
   if (!original) return undefined;
+  return renderSelectedRecordHover(
+    original,
+    index,
+    detail,
+    sections,
+    sectionOrder,
+    exampleFilter,
+    presentation,
+    references,
+  );
+}
+
+/** Renders an already resolved record without resolving it again by class. */
+export function renderSelectedRecordHover(
+  original: RecordHoverEntry,
+  index: CssDocIndex,
+  detail: HoverDetail,
+  sections: HoverSections | undefined,
+  sectionOrder: HoverSectionOrder | undefined,
+  exampleFilter: ExampleFilter | null | undefined,
+  presentation: HoverPresentation,
+  references: HoverReferenceContext,
+  heading?: string,
+): Hover | undefined {
   const entry = editorViewEntry(original, index, references);
   if (!entry) return undefined;
   const ownerReferences = referencesForEntry(references, original);
   const context = recordHoverContext(index, detail, sections, presentation, ownerReferences);
-  const lines = recordHoverHeading(entry, context);
+  const lines = recordHoverHeading(entry, context, heading);
   const deprecatedLine = recordHoverDeprecated(entry, context);
   if (detail === "compact") {
     return compactRecordHover(entry, lines, deprecatedLine, ownerReferences);

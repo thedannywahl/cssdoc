@@ -79,7 +79,19 @@
  * @module \@cssdoc/index
  */
 export { sourcePositionAt } from "./authored.ts";
-export { memberKey } from "./member-key.ts";
+export {
+  memberKey,
+  partModifierMemberKey,
+  partPseudoMemberKey,
+  partStateMemberKey,
+} from "./member-key.ts";
+export {
+  formatPartModifierLabel,
+  formatPartPseudoLabel,
+  formatPartPseudoRows,
+  formatPartStateLabel,
+  formatPartSurfaceRows,
+} from "./surface-display.ts";
 export { cssValueSites, normalizeCssPropertyValue } from "./values.ts";
 export type {
   Position,
@@ -93,6 +105,8 @@ export type {
   ClassUsage,
   PropertyUsage,
   PropertyAssignment,
+  DynamicPropertyAssignment,
+  DynamicDeclaration,
   CssValueSites,
   MemberKind,
   RecordInfo,
@@ -110,6 +124,7 @@ export {
   resolveSupportsMemberReference,
   normalizeSelectorMemberSubject,
   resolveTargetedModifierRemarks,
+  partModifierRemarks,
   targetedModifierRemarkSpans,
   validateSelectorMemberSubject,
 } from "./reference.ts";
@@ -176,7 +191,24 @@ export {
   remarkSectionTitle,
 } from "./sections.ts";
 export type { SectionKey } from "./sections.ts";
+export { customBlockDisplay, type CustomBlockDisplay } from "./custom-block-display.ts";
 export { relatedReferenceResolver } from "./related-reference.ts";
 export { resolveMembershipEntries, resolveMembershipGraph } from "./membership.ts";
 export type { MembershipClaim, MembershipPolicy, MembershipResolution } from "./membership.ts";
 export { resolvedMembers, structureComponents, unresolvedMemberNames } from "./subcomponents.ts";
+export { resolveTemplateImports } from "./template-imports.ts";
+export {
+  withImportedSelectorContexts,
+  withImportedSelectorContextsBySource,
+} from "./template-contexts.ts";
+export type { TemplateContextSource } from "./template-contexts.ts";
+export { withTemplateCompositions } from "./template-compositions.ts";
+export type { TemplateCompositionSource } from "./template-compositions.ts";
+export type {
+  TemplateImportResolution,
+  TemplateLocalComposition,
+  TemplateModuleExport,
+  TemplateModuleImport,
+  TemplateModuleResolver,
+  TemplateModuleSource,
+} from "./template-imports.ts";

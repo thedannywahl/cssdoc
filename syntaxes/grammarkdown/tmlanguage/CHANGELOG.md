@@ -1,5 +1,9 @@
 # @cssdoc/grammarkdown-tmlanguage
 
+## 1.1.0-beta.1
+
+No changes in this release.
+
 ## 1.0.0
 
 ### Patch Changes

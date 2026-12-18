@@ -4,6 +4,334 @@ All notable changes to the cssdoc packages are recorded here. New entries are ge
 [Changesets](https://github.com/changesets/changesets) at release time (`vp run release`).
 Public npm packages share one version; historical entries retain their original format.
 
+## v1.1.0-beta.1
+
+### Features
+
+- Allow documentation and validation of interpolated part families using a trailing wildcard.
+
+- Use interpolation boundaries for embedded CSS hover and definition. Unresolved selectors without a
+  stable class prefix no longer produce invented hover or definition targets.
+
+- Describe block tags that also serve as header metadata in the canonical tag vocabulary. Scope
+  TextMate tag matches to doc-comment header positions so prose mentions remain prose, and include
+  the leading `@` in language-server semantic tag spans.
+
+- Resolve finite string-literal props-function interpolations in configured TypeScript projects,
+  including unsaved imported-type edits.
+
+- Expose the actual exported names of discovered CSS template bindings, including aliases and default exports.
+
+- Parse JavaScript hosts and resolve supported local interpolations while linting. Use
+  `--no-resolve-interpolations` to retain scanner-only behavior.
+
+- Respect dynamic interpolation boundaries when linting embedded CSS.
+
+- Propagate declared custom properties from uniquely resolved CSS composition templates in complete
+  projects. Record their source-qualified composition chains and omit properties with unavailable or
+  private origins from public projections.
+
+- Treat concrete part classes as documented when a described dynamic part family covers them.
+
+- Expose source locations for declarations with unresolved interpolated values, without reporting
+  masked property names or values.
+
+- Carry interpolation ranges through embedded parsing and linting, and avoid inferring custom-property
+  values or references from dynamic declarations.
+
+- Expose unresolved custom-property assignment sites without treating masked values as CSS facts.
+
+- Resolve supported JavaScript interpolations in the standalone server and VS Code bundle using
+  host-appropriate parsers.
+
+- Respect embedded interpolation boundaries in editor indexing and diagnostics. Avoid reporting
+  unresolved interpolated structure selectors as definitively unknown.
+
+- Allow language-service hosts to inject parser-backed interpolation analysis for open documents.
+  Incomplete JavaScript falls back to scanner-only analysis with a diagnostic.
+
+- Follow same-file component selector interpolations in standalone embedded JavaScript documents.
+
+- Show documentation and definitions for resolved CSS-in-JavaScript selector interpolations in project editor sessions.
+
+- Allow source-based emitters to resolve embedded CSS interpolations through a caller-supplied resolver.
+
+- Add a parser-independent ESTree resolver for conservatively recognized module-scope string bindings.
+
+- Keep embedded CSS records within their own stylesheet regions across parsing, indexing, linting,
+  and editor features. This prevents unrelated later templates or style blocks from supplying facts
+  to an earlier record.
+
+- Expose embedded CSS region ranges alongside interpolation projections for host integrations.
+
+- Add an ESLint preset that lints CSS-in-JavaScript doc comments using the existing JavaScript AST.
+
+- Resolve safe string bindings even when they have non-CSS reads, while retaining conservative
+  fallback for possible writes and shadowing.
+
+- Expose unresolved import references from scanner-recognized CSS interpolations.
+
+- Resolve safe lexical string bindings in functions and blocks without using them outside their scope.
+
+- Expose conservative same-file template references for embedded CSS analysis.
+
+- Add opt-in Babel and Oxc parser adapters for embedded interpolation resolution.
+
+- Associate parsed embedded records with their named host templates.
+
+- Identify unambiguous local record references from host template interpolation evidence.
+
+- Recognize supported chained styled-template tags when discovering host symbols.
+
+- Expose scanner-backed discovery of named styled and CSS template bindings.
+
+- Link parser-backed imported component selectors across project sources and live document updates.
+
+- Expose a lookup for scanner-owned interpolation ranges by source span.
+
+- Apply parser-backed same-file component selector contexts when loading project sources.
+
+- Accept finite string alternatives in interpolation ranges and derive concrete class-based parts and
+  modifiers. Keep a conservative family for invalid alternatives, potentially correlated sets, or
+  expansion exceeding the bounded selector limit.
+
+- Expose conservative links from exported template names to their documented records.
+
+- Collect parser-confirmed generated component roots without inventing a selector. `CssDocEntry.className`
+  is now optional for these records; consumers should identify them by record or host binding instead.
+  Explicit `@selector` values remain authoritative, and provider readers continue to accept 1.0 models.
+
+- Accept an injected interpolation resolver for embedded parsing, recovery, and linting without adding
+  a host parser dependency.
+
+- Represent interpolated exact attribute modifier values as documented wildcard families, while
+  keeping literal stars and attribute operators distinct from those families.
+
+- Represent interpolated class modifiers as wildcard families and resolve concrete usages to their
+  exact modifier before falling back to a family.
+
+- Represent interpolated part classes as wildcard families and match concrete part usages against them.
+
+- Preserve static BEM parts and match dynamic families of their modifiers.
+
+- Identify imported template references in standalone CSS selector positions.
+
+- Accept caller-resolved literal interpolations for class selector analysis while retaining source
+  spans and conservatively masking unresolved or invalid syntax.
+
+- Expose source-ranged same-file composition evidence for documented templates used as standalone
+  statements, without treating value interpolations or component references as compositions.
+
+- Accept parser-backed JavaScript template discovery when parsing embedded CSS sources.
+
+- Include dynamic part families in HTML custom data with guidance that the wildcard isn't literal.
+
+- Discover states on CSS-backed parts and preserve their owner-aware descriptions and privacy.
+
+- Allow project loaders to apply injected scanners and interpolation resolvers to embedded sources.
+
+- Preserve embedded interpolation boundaries when indexing configured project sources.
+
+- Reuse unchanged source parses and template links in large projects, while releasing cached sources when projects or discovery results change.
+
+- Add projected document, index, and record-section rendering hooks to standalone HTML output.
+
+- Expose source ranges and statement classifications alongside embedded CSS projections.
+
+- Accept validated 1.0 model snapshots as providers in 1.1 without weakening model validation.
+
+- Apply imported selector contexts to all project sources in one pass.
+
+- Add semantic landmarks, accessible table labeling, responsive table scrolling, and modern CSS enhancements to standalone HTML output.
+
+- Allow project hosts to resolve imported template module aliases to portable source keys.
+
+- Represent source-qualified selector contexts derived from same-file host interpolation references.
+  Public projections omit contexts whose target cannot be established as public.
+
+- Identify direct local record interpolations in standalone CSS selector positions.
+
+- Provide scanner and interpolation resolver callbacks that share a parsed host source.
+
+- Add a Node host adapter loader that selects Oxc with a Babel native-binding fallback.
+
+- Resolve host-supplied template imports against documented exports using portable source keys.
+
+- Expose the cached ESTree program from parser-backed embedded options for host integration.
+
+- Associate imported template interpolations with their unambiguous documentation records.
+
+- Expose parser-backed template import and export evidence for project linking.
+
+- Expose unambiguous host template bindings in project record source metadata.
+
+- Retain parser-backed evidence for imported standalone template statements alongside selector
+  references, so project linking can resolve documented CSS compositions.
+
+- Add versioned inline HTML themes and validated BCP 47 document language options to the record,
+  index, and build APIs. Expose stable `cssdoc-` styling hooks and section anchors while preserving
+  the default language and standalone output model.
+
+- Apply optional host template binding metadata when parsing direct JavaScript sources and emitting documentation.
+
+- Add configuration contracts for explicitly typed custom block tags. Private custom block
+  occurrences are omitted from the legacy `customBlocks` projection.
+  Typed custom-block value problems report through the `invalid-custom-block-value` rule.
+  The language server completes enum and boolean values and permitted inline metadata, and shows
+  the declared type and description on hover.
+  Markdown, HTML, and LLM output include projected custom blocks and their validation states.
+  Pass the active configuration to direct Markdown and HTML renderers when custom inline aliases
+  appear in custom-block prose, so public projection can interpret links safely.
+  Serialize typed custom blocks with `@cssdoc/json`; core's lite `toJson` rejects those snapshots
+  because it doesn't include contract validation or source-aware link projection.
+
+- Expose conservative same-file evidence for selector references to undocumented component templates.
+
+- Add the opt-in `undocumented-template-selector` rule for unambiguously undocumented local component templates used as CSS selectors in parser-backed JavaScript hosts.
+
+- Attach resolved imported component selector contexts to authoring records.
+
+- Describe wildcard part and modifier families, including bare chained classes, in the formal grammar.
+
+### Fixes
+
+- Derive attribute modifiers from actual selector attributes and use the owning scope for their source
+  locations.
+
+- Derive BEM parts from selector classes, including escaped identifiers, and avoid treating attribute
+  values as parts or source locations.
+
+- Reuse unchanged template links in project loaders and relink affected importers after source changes.
+
+- Derive chained modifiers from CSS class selectors, including escaped names, rather than matching
+  selector-like text inside attribute values.
+
+- Scope complete TextMate subjects and prose dividers for modifier, property, state, and affects headers.
+
+- Discover uniquely owned chained and attribute modifiers on CSS-backed parts.
+
+- Avoid deriving at-rule facts from dynamic preludes and custom-function results.
+
+- Avoid inferring a record's base class from an interpolated selector.
+
+- Avoid creating custom-property registrations from interpolated `@property` names.
+
+- Avoid inventing concrete selector facts from unresolved interpolations.
+
+- Keep embedded CSS property registrations within their stylesheet region.
+
+- Discover part-owned custom states with escaped CSS identifiers.
+
+- Recognize escaped suffix modifiers and retain source locations for escaped scoped part selectors.
+
+- Parse JavaScript CSS templates with escaped whitespace outside strings and comments without shifting source positions.
+
+- Scope bracketed attribute-reflected values in TextMate CSS-state headers.
+
+- Scope record opener and memberOf values with their prose dividers in the TextMate fallback.
+
+- Contain visually hidden captions at narrow widths and reduce background transparency when requested.
+
+- Recover following block-tag scopes after incomplete header metadata.
+
+- Index CSS-backed part modifier source spans by owner and selector identity.
+
+- Keep braces inside JavaScript comments from ending embedded CSS interpolation masks.
+
+- Tokenize named annotation references and scope their subjects and prose dividers consistently.
+
+- Expose the Node adapter's host metadata callback in its TypeScript return type.
+
+- Resolve `@affects` sources against CSS-backed part modifiers.
+
+- Report missing deprecation guidance for CSS-backed part modifiers at the owning selector, and use
+  the actual selector for suffix-convention modifier diagnostics and scaffolds.
+
+- Attach authored descriptions and status metadata to CSS-backed BEM part modifiers.
+
+- Offer completion, hover, and definition for owner-qualified part modifier subjects.
+
+- Resolve part-qualified modifier references and effect targets by owner and CSS selector.
+
+- Preserve qualified part-modifier relationship targets and show their guidance in authoring hovers.
+
+- Include part-owned modifiers in record hover summaries and details.
+
+- Match inherited part modifier prose and privacy by owner and CSS selector identity.
+
+- Resolve and validate authored alias and replacement targets on CSS-backed part modifiers.
+
+- Report undocumented CSS-backed part modifiers at their source rules with owner-qualified scaffolds.
+
+- Resolve and render targeted deprecation and alias guidance for CSS-backed part modifiers.
+
+- Navigate from a qualified `@pseudo` subject to its owning CSS rule.
+
+- Validate part-qualified pseudo-element annotations and report missing or ambiguous surfaces.
+
+- Discover native pseudo-elements on CSS-backed parts and attach uniquely resolved `@pseudo` prose.
+
+- Include part-owned pseudo-elements in record hover summaries and details.
+
+- Add model and public-projection support for part-owned pseudo-element descriptions and inheritance.
+
+- Resolve part-qualified pseudo-element effect targets using their owners and CSS identities.
+
+- Index source locations for part-owned pseudo-elements by their CSS identities.
+
+- Complete qualified `@pseudo` subjects from CSS-backed part pseudo-elements.
+
+- Show the CSS selector, owner, alias, and description when hovering a qualified `@pseudo` subject.
+
+- Preserve part-qualified pseudo-element subjects and documentation names during comment parsing.
+
+- Report undocumented part-owned pseudo-elements at their CSS rules and offer documentation scaffolds.
+
+- Complete, inspect, and navigate CSS-backed part-state subjects in editor comments.
+
+- Validate part-qualified CSS state annotations and locate undocumented states at their CSS rules.
+
+- Include part-owned CSS states in record hover counts and details.
+
+- Resolve part-qualified CSS state references against their owning CSS-backed surfaces.
+
+- Support owner-qualified annotations and effect sources for CSS-backed part modifiers.
+
+- Derive header-metadata block tags from the canonical vocabulary. Align valid undivided header
+  arguments, dividers, and metadata highlighting across provider-backed tokenizers. Keep metadata
+  payloads distinct from inline-link content.
+
+- Scope nested query preludes in selected built-in TextMate headers.
+
+- Avoid attributing a template interpolation to a record that starts later.
+
+- Reject separated selectors as part-qualified state subjects.
+
+- Render part-owned modifiers with their owners, selectors, and public documentation.
+
+- Render part-owned pseudo-elements with their CSS selectors, owners, documentation names, and prose.
+
+- Render part-owned CSS states with their CSS selectors, owners, and public descriptions.
+
+- Keep scanner-detected interpolations when callers supply additional ranges.
+
+- Extract scoped parts from selector nodes, including escaped class names, without treating attribute values or nested pseudo-class arguments as parts.
+
+- Scope single-token selector and name subjects in selected built-in TextMate headers.
+
+- Scope complete comma-separated `@token` and `@member` headers in TextMate.
+
+- Keep standalone CSS-in-JS interpolations from joining the following CSS rule in projected source.
+
+- Derive suffix modifiers from CSS selector nodes, including escaped class names, and avoid treating
+  attribute text as a modifier or its source location.
+
+- Scope simple built-in header arguments and prose dividers separately in the TextMate fallback.
+
+- Scope dividers on valid description-only TextMate headers without inventing arguments.
+
+- Avoid scoping an empty `@extends` divider as a reference in the TextMate fallback.
+
 ## v1.0.0
 
 ### Breaking changes

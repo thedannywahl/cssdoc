@@ -17,6 +17,31 @@ const missingSummaryFixture = (): string => {
   return dir;
 };
 
+test("lintFiles reports opt-in undocumented template selectors", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-template-selector-"));
+  try {
+    writeFileSync(
+      join(dir, "cssdoc.json"),
+      configJson({ rules: { "undocumented-template-selector": "error" } }),
+    );
+    writeFileSync(
+      join(dir, "card.ts"),
+      "const Button = styled.button`color:red;`;\nconst Card = styled.div`${Button}:hover .card {}`;",
+    );
+    const [result] = lintFiles(["card.ts"], dir);
+
+    expect(result.violations).toContainEqual(
+      expect.objectContaining({
+        rule: "undocumented-template-selector",
+        line: 2,
+        severity: "error",
+      }),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("resolveFiles expands a glob relative to cwd", () => {
   const files = resolveFiles(["dirty/*.css"], FIXTURES);
 
@@ -102,6 +127,104 @@ test.each([
         line: prefix ? 3 : 1,
         severity: "error",
       }),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("lintFiles matches documented dynamic part families in embedded CSS", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-interpolation-"));
+  try {
+    writeFileSync(
+      join(dir, "card.ts"),
+      "const style = css`/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-${size} {}`;",
+    );
+    const [result] = lintFiles(["card.ts"], dir);
+
+    expect(result.violations.filter(({ rule }) => rule === "surface-not-found")).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("lintFiles recognizes generated-root states only on component templates", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-generated-root-"));
+  try {
+    const source =
+      "/** @component card\n * @cssstate :disabled - Disabled.\n */\nconst Card = styled`&:disabled { color: red; }`;";
+    writeFileSync(join(dir, "card.ts"), source);
+    const [component] = lintFiles(["card.ts"], dir);
+    writeFileSync(join(dir, "card.ts"), source.replace("styled`", "css   `"));
+    const [composition] = lintFiles(["card.ts"], dir);
+
+    expect(component.violations.some(({ rule }) => rule === "surface-not-found")).toBe(false);
+    expect(composition.violations.some(({ rule }) => rule === "surface-not-found")).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("lintFiles resolves local interpolation literals and supports opting out", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-literals-"));
+  try {
+    writeFileSync(
+      join(dir, "card.ts"),
+      "const size = 'wide'; const style = css`/** @component card\n * @modifier .card--wide - Wide.\n */ .card {} .card--${size} {}`;",
+    );
+    const [resolved] = lintFiles(["card.ts"], dir);
+    const [unresolved] = lintFiles(["card.ts"], dir, { resolveInterpolations: false });
+
+    expect(resolved.violations.some(({ rule }) => rule === "surface-not-found")).toBe(false);
+    expect(unresolved.violations.some(({ rule }) => rule === "surface-not-found")).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("lintFiles surfaces JavaScript parse errors unless resolution is disabled", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-invalid-host-"));
+  try {
+    writeFileSync(
+      join(dir, "card.ts"),
+      "const = ; const style = css`/** @component card */ .card {}`;",
+    );
+
+    expect(() => lintFiles(["card.ts"], dir)).toThrow(SyntaxError);
+    expect(() => lintFiles(["card.ts"], dir, { resolveInterpolations: false })).not.toThrow();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("project loading uses the same parser opt-out for sibling sources", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-project-host-"));
+  try {
+    writeFileSync(join(dir, "cssdoc.json"), configJson({ sources: ["card.css", "sibling.ts"] }));
+    writeFileSync(join(dir, "card.css"), "/** @component card */ .card {}");
+    writeFileSync(
+      join(dir, "sibling.ts"),
+      "const = ; const style = css`/** @component sibling */ .sibling {}`;",
+    );
+
+    expect(() => lintFiles(["card.css"], dir)).toThrow(/sibling\.ts/);
+    expect(() => lintFiles(["card.css"], dir, { resolveInterpolations: false })).not.toThrow();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("lintFiles keeps records within their embedded template", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-template-boundary-"));
+  try {
+    writeFileSync(
+      join(dir, "card.ts"),
+      "const first = css`/** @component card\n * @modifier .card--foreign - Other.\n */ .card {}`;\nconst second = css`.card--foreign {}`;",
+    );
+    const [result] = lintFiles(["card.ts"], dir);
+
+    expect(result.violations).toContainEqual(
+      expect.objectContaining({ rule: "surface-not-found" }),
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });

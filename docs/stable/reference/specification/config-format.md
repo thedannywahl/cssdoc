@@ -24,9 +24,9 @@ inheritance, and reset behavior, or [Configure cssdoc](/guide/setup/config) for 
 
 ## JSON Schema
 
-[Download schema](https://cssdoc.dev/schemas/1.0.0/cssdoc.schema.json)
+[Download schema](https://cssdoc.dev/schemas/next/cssdoc.schema.json)
 
-The draft-07 JSON Schema below describes configuration accepted by cssdoc 1.0.0.
-Use its download URL as the `$schema` value for editor validation pinned to that release.
+The draft-07 JSON Schema below describes accepted configuration.
+Use its download URL as the `$schema` value for editor validation.
 
-<<< @/releases/1.0.0/snapshot/cssdoc.schema.json{json}
+<<< @/../packages/config/cssdoc.schema.json{text}

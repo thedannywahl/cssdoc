@@ -162,10 +162,18 @@ test("lint maps validated Commander arguments to the lint runner", async () => {
       quiet: true,
       maxWarnings: 0,
       fix: true,
+      resolveInterpolations: true,
     },
   ]);
   expect(harness.out).toEqual(["machine output\n"]);
   expect(harness.exits.at(-1)).toBe(0);
+});
+
+test("lint forwards the interpolation resolution opt-out", async () => {
+  const harness = createHarness();
+  await runCli(["lint", "src/*.ts", "--no-resolve-interpolations"], harness.runtime);
+
+  expect(harness.lintCalls[0].resolveInterpolations).toBe(false);
 });
 
 test("resolve-migration forwards the reviewed file and state paths", async () => {

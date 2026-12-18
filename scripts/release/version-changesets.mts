@@ -12,7 +12,7 @@ import { type } from "arktype";
 import { compareReleases, releaseChannel } from "./release-version.mts";
 
 /** Supported release-line preparation modes, shared with the CLI. */
-const releaseModeDefinition = "'rc' | 'stable'";
+const releaseModeDefinition = "'beta' | 'rc' | 'stable'";
 /** Parse preparation modes without silently choosing a release channel. */
 export const ReleasePreparationMode: type.instantiate<typeof releaseModeDefinition> =
   type(releaseModeDefinition);
@@ -44,13 +44,16 @@ function configureMode(root: string, mode: ReleaseMode): void {
   if (mode !== "stable") run("enter", mode);
 }
 
-/** Reset only the first rc channel counter; Changesets still chooses base versions and notes. */
-function normalizeFirstRc(plan: Awaited<ReturnType<typeof getReleasePlan>>): void {
+/** Start a new prerelease channel at .1; Changesets chooses base versions and notes. */
+function normalizeFirstPrerelease(
+  plan: Awaited<ReturnType<typeof getReleasePlan>>,
+  mode: "beta" | "rc",
+): void {
   for (const release of plan.releases) {
     if (release.type === "none") continue;
     const previous = releaseChannel(release.oldVersion);
-    if (previous.prerelease.split(".")[0] !== "rc") {
-      release.newVersion = `${release.newVersion.split("-")[0]}-rc.1`;
+    if (previous.prerelease.split(".")[0] !== mode) {
+      release.newVersion = `${release.newVersion.split("-")[0]}-${mode}.1`;
     }
   }
 }
@@ -110,7 +113,7 @@ export async function versionWithChangesets(
   configureMode(root, mode);
   const plan = await getReleasePlan(root, undefined, config);
   if (plan.changesets.length === 0) throw new Error("No pending Changesets to prepare.");
-  if (mode === "rc") normalizeFirstRc(plan);
+  if (mode !== "stable") normalizeFirstPrerelease(plan, mode);
   const version = fixedPlanVersion(plan, publicPackages, initial);
   await beforeApply?.(structuredClone(plan), version);
   await applyReleasePlan(plan, packages, config, undefined, root);

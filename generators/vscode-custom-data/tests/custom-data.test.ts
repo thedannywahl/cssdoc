@@ -47,6 +47,24 @@ test("htmlCustomData preserves AST-derived BEM modifier class names", () => {
   expect(values).not.toContain("-card--large");
 });
 
+test("htmlCustomData identifies dynamic part families as patterns", () => {
+  const css = `/** @component card
+ * @part .card__item-* - Dynamic items.
+ */
+.card {}
+.card__item-aaaa {}`;
+  const start = css.indexOf("aaaa");
+  const indexed = createIndex(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+  const { values } = htmlCustomData(indexed).globalAttributes[0];
+
+  expect(values).toContainEqual({
+    name: "card__item-*",
+    description: "Dynamic items. Wildcard family; replace `*` with a concrete class suffix.",
+  });
+});
+
 test("custom data omits internal records and private link identities", () => {
   const entry = index.entries[0];
   const privateIndex = indexFromEntries([

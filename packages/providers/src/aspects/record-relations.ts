@@ -6,9 +6,20 @@ import {
   type CssDocReference,
   type StructureNode,
 } from "@cssdoc/core";
-import { matchSelectorSubject, modifiersMatchingSelector } from "@cssdoc/core/selectors";
+import { parsePartModifierArg } from "@cssdoc/core/lite";
+import {
+  classSelector,
+  matchSelectorSubject,
+  modifiersMatchingSelector,
+  partPseudoSurfaces,
+  partStateSurfaces,
+  resolvePartModifierSubject,
+} from "@cssdoc/core/selectors";
 import {
   memberKey,
+  partModifierMemberKey,
+  partPseudoMemberKey,
+  partStateMemberKey,
   normalizeSelectorMemberSubject,
   resolveContainerMemberReference,
   resolveMediaMemberReference,
@@ -418,6 +429,43 @@ function wrapperEffectOccurrences(info: RecordInfo): SelectorMemberOccurrence[] 
   );
 }
 
+/** Collects source-backed occurrences of part-owned states and pseudo-elements. */
+function partSurfaceEffectOccurrences(
+  info: RecordInfo,
+  index: ReferenceSource["index"],
+): SelectorMemberOccurrence[] {
+  const surfaces = [
+    ...info.entry.parts.flatMap((part) =>
+      (part.modifiers ?? []).flatMap((modifier) => {
+        const selector = modifier.selector ?? index.matcher.selectorFor(modifier.name);
+        const key = partModifierMemberKey(part, modifier);
+        return [
+          { kind: "modifier" as const, selector, key },
+          {
+            kind: "modifier" as const,
+            selector: `${part.selector ?? classSelector(part.name)}${selector}`,
+            key,
+          },
+        ];
+      }),
+    ),
+    ...partPseudoSurfaces(info.entry.parts).map(({ part, pseudo, selector }) => ({
+      kind: "pseudo-element" as const,
+      selector,
+      key: partPseudoMemberKey(part, pseudo),
+    })),
+    ...partStateSurfaces(info.entry.parts).map(({ part, state, selector }) => ({
+      kind: "state" as const,
+      selector,
+      key: partStateMemberKey(part, state),
+    })),
+  ];
+  return surfaces.flatMap(({ kind, selector, key }) => {
+    const span = key === undefined ? undefined : info.memberSpans.get(key);
+    return span ? [{ kind, selector, span }] : [];
+  });
+}
+
 /** Builds source-backed selector occurrences for effect target resolution. */
 function effectSource(source: ReferenceSource): ReferenceSource {
   const { index } = source;
@@ -444,6 +492,7 @@ function effectSource(source: ReferenceSource): ReferenceSource {
           kind: "pseudo-element" as const,
           selector: `::${item.name}`,
         })),
+      ...partSurfaceEffectOccurrences(info, index),
     ]);
     named.set(info, [
       ...info.entry.shadowParts.map((member) => ({ kind: "csspart" as const, member })),
@@ -599,6 +648,61 @@ function effectResolutionRule(
     : "ambiguous-reference";
 }
 
+/** Validates an owner-qualified effect source. */
+function qualifiedEffectSourceDiagnostic(
+  info: RecordInfo,
+  tag: AuthoredRecordTag,
+  subject: string,
+  qualified: NonNullable<ReturnType<typeof parsePartModifierArg>>,
+): Diagnostic | undefined {
+  const found = resolvePartModifierSubject(info.entry.parts, qualified.owner, qualified.modifier);
+  if (found.status === "resolved" || !info.selectorText.trim()) return undefined;
+  const rule =
+    found.status === "ambiguous"
+      ? "ambiguous-surface"
+      : found.status === "invalid-subject"
+        ? "invalid-surface-subject"
+        : "surface-not-found";
+  return effectWarning(info, tag, rule, `Modifier "${subject}" is not unique in this record.`);
+}
+
+/** Validates the modifier that owns an authored effect. */
+function effectSourceDiagnostic(
+  info: RecordInfo,
+  tag: AuthoredRecordTag,
+  subject: string,
+  context: RecordModelContext,
+): Diagnostic | undefined {
+  const qualified = parsePartModifierArg(subject);
+  if (qualified) return qualifiedEffectSourceDiagnostic(info, tag, subject, qualified);
+  const source = normalizeSelectorMemberSubject(subject, "modifier");
+  const matches =
+    source.status === "valid"
+      ? modifiersMatchingSelector(
+          [...info.entry.modifiers, ...info.entry.parts.flatMap((part) => part.modifiers ?? [])],
+          source.key,
+          (name) => context.siblingIndex.matcher.selectorFor(name),
+        )
+      : [];
+  return source.status === "invalid"
+    ? effectWarning(info, tag, "invalid-surface-subject", `Invalid modifier "${subject}".`)
+    : source.status === "valid" && matches.length === 0 && info.selectorText.trim()
+      ? effectWarning(
+          info,
+          tag,
+          "surface-not-found",
+          `Modifier "${subject}" is not defined in this record.`,
+        )
+      : matches.length > 1
+        ? effectWarning(
+            info,
+            tag,
+            "ambiguous-surface",
+            `Modifier "${subject}" is ambiguous in this record.`,
+          )
+        : undefined;
+}
+
 /** Reports malformed or unresolvable authored effect references. */
 export function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
   const tags = (info.authoredDocTags ?? []).filter(
@@ -611,36 +715,7 @@ export function affectsDiagnostics(info: RecordInfo, context: RecordModelContext
     if (!header) {
       return [effectWarning(info, tag, "malformed-tag-header", "Invalid @affects header.")];
     }
-    const source = normalizeSelectorMemberSubject(header.source, "modifier");
-    const matches =
-      source.status === "valid"
-        ? modifiersMatchingSelector(info.entry.modifiers, source.key, (name) =>
-            context.siblingIndex.matcher.selectorFor(name),
-          )
-        : [];
-    const sourceDiagnostic =
-      source.status === "invalid"
-        ? effectWarning(
-            info,
-            tag,
-            "invalid-surface-subject",
-            `Invalid modifier "${header.source}".`,
-          )
-        : source.status === "valid" && matches.length === 0 && info.selectorText.trim()
-          ? effectWarning(
-              info,
-              tag,
-              "surface-not-found",
-              `Modifier "${header.source}" is not defined in this record.`,
-            )
-          : matches.length > 1
-            ? effectWarning(
-                info,
-                tag,
-                "ambiguous-surface",
-                `Modifier "${header.source}" is ambiguous in this record.`,
-              )
-            : undefined;
+    const sourceDiagnostic = effectSourceDiagnostic(info, tag, header.source, context);
     return [
       ...(sourceDiagnostic ? [sourceDiagnostic] : []),
       ...header.targets.flatMap((target) => effectTargetDiagnostics(info, tag, target, lookup)),
