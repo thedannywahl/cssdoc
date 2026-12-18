@@ -75,7 +75,9 @@ function assertFrozenSchemas(read, root) {
     `\`${CSSDOC_MODEL_SCHEMA_VERSION}\``,
   );
   expect(read("docs/reference/specification/config-format.md")).toContain(
-    readFileSync(join(root, "packages/config/cssdoc.schema.json"), "utf8").trimEnd(),
+    readFileSync(join(root, "packages/config/cssdoc.schema.json"), "utf8")
+      .trimEnd()
+      .replaceAll("https://cssdoc.dev/schemas/next/", "https://cssdoc.dev/schemas/1.1/"),
   );
   expect(read("docs/reference/specification/config-format.md")).toContain(
     "https://cssdoc.dev/schemas/1.1/cssdoc.schema.json",
@@ -193,7 +195,11 @@ test("builds a self-contained release playground and freezes API, reference data
       .map((name) => read(`playground/dist/${name}`))
       .join("\n");
 
-    expect(scripts).toContain("schemas/1.0/cssdoc.schema.json");
+    const configSchema = JSON.parse(readFileSync(join(root, "packages/config/cssdoc.schema.json")));
+
+    expect(scripts).toContain(
+      configSchema.$id.replace("https://cssdoc.dev/", "").replace("schemas/next/", "schemas/1.1/"),
+    );
     expect(scripts).not.toContain("schemas/next/cssdoc.schema.json");
     expect(scripts).toContain("A tabbed interface");
   } finally {
