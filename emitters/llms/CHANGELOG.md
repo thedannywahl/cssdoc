@@ -1,5 +1,15 @@
 # @cssdoc/llms
 
+## 1.1.0-beta.2
+
+### Patch Changes
+
+- Updated dependencies [[`fc6e66f`](https://github.com/thedannywahl/cssdoc/commit/fc6e66f99d1d7a1dd7f835a57bf2c28516b275af)]:
+  - @cssdoc/core@1.1.0-beta.2
+  - @cssdoc/embedded@1.1.0-beta.2
+  - @cssdoc/index@1.1.0-beta.2
+  - @cssdoc/regex@1.1.0-beta.2
+
 ## 1.1.0-beta.1
 
 ### Minor Changes
