@@ -1,5 +1,12 @@
 # @cssdoc/cem
 
+## 1.1.0-beta.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cssdoc/index@1.1.0-beta.2
+
 ## 1.1.0-beta.1
 
 ### Minor Changes
