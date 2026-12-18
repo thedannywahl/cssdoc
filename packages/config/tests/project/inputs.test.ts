@@ -51,6 +51,34 @@ test("project inputs retain dynamic selector boundaries", () => {
   }
 });
 
+test("generated provider CSS stays out of default workspace discovery", () => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-generated-provider-"));
+  try {
+    const generated = join(root, "formats", "components", "generated");
+    mkdirSync(generated, { recursive: true });
+    writeFileSync(
+      join(root, "cssdoc.json"),
+      JSON.stringify({
+        configVersion: 1,
+        providers: [{ id: "utilities", path: "./formats/components/generated/utilities.css" }],
+      }),
+    );
+    writeFileSync(join(root, "component.css"), "/** @component card */ .card {}");
+    writeFileSync(join(generated, "utilities.css"), "/** @component utility */ .utility {}");
+
+    const project = loadProjectInputs(CssDocConfigFile.loadFile(join(root, "cssdoc.json")));
+
+    expect(project.workspace.sources.map(({ sourceKey }) => sourceKey)).toEqual(["component.css"]);
+    expect(
+      project.providers
+        .get("utilities")
+        ?.sources.flatMap(({ index }) => index.entries.map(({ name }) => name)),
+    ).toEqual(["utility"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("project input records do not absorb subsequent embedded templates", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-template-boundary-"));
   try {

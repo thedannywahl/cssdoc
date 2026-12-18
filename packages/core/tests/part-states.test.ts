@@ -144,6 +144,34 @@ test("collects part states through nested selectors and scope without inventing 
   ]);
 });
 
+test("recognizes explicitly documented optional states only on the matching part", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @part .card__footer {@as footer} - Footer.
+ * @cssstate .card__body:optional - Optional body.
+ * @cssstate footer:disabled - Disabled footer.
+ */
+.card {}
+.card__body:optional {}
+.card__footer:optional {}`);
+
+  expect(entry.parts.find((part) => part.name === "body")?.states).toEqual([
+    { name: "optional", kind: "pseudo-class", description: "Optional body." },
+  ]);
+  expect(entry.parts.find((part) => part.name === "footer")?.states ?? []).toEqual([]);
+});
+
+test("a different state annotation does not make an optional state explicit", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled - Disabled body.
+ */
+.card {}
+.card__body:optional {}`);
+
+  expect(entry.parts.find((part) => part.name === "body")?.states ?? []).toEqual([]);
+});
+
 test("discovers escaped custom states by CSS identifier identity", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @part .card__body {@as body} - Body.

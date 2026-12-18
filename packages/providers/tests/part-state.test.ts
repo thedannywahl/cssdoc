@@ -38,6 +38,37 @@ test("validates part-state subjects and scaffolds undocumented CSS states at the
   expect(diagnostics.map((item) => item.rule)).not.toContain("invalid-surface-subject");
 });
 
+test("treats :optional as a part state only when its selector names a form control", () => {
+  const index = createIndex(`/** @component hero
+ * @part .background - Optional background layer.
+ * @part .control - Optional form control.
+ */
+.hero {}
+.hero .background:optional {}
+.hero input.control:optional {}`);
+  const diagnostics = lintModel(index).filter(
+    (item) => item.tag === "cssstate" && item.rule === "undocumented-surface",
+  );
+
+  expect(diagnostics).toHaveLength(1);
+  expect(diagnostics[0].message).toContain(".control:optional");
+});
+
+test("an authored part-state tag makes a class-only :optional selector explicit", () => {
+  const index = createIndex(`/** @component hero
+ * @part .background - Optional background layer.
+ * @cssstate background:optional - Applies when the background is optional.
+ */
+.hero {}
+.hero .background:optional {}`);
+  const diagnostics = lintModel(index).filter((item) => item.tag === "cssstate");
+
+  expect(diagnostics).toEqual([]);
+  expect(index.entries[0].parts[0].states).toEqual([
+    expect.objectContaining({ name: "optional", kind: "pseudo-class" }),
+  ]);
+});
+
 test("reports ambiguous part-state owners without choosing a match", () => {
   const index = createIndex(`/** @component card
  * @cssstate content:disabled - Ambiguous.
