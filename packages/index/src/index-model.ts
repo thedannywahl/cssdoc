@@ -4,6 +4,7 @@ import {
   type CssCondition,
   type CssDocReference,
   type CssDocEntry,
+  type CssInterpolationRange,
   type CssFunction,
   type CssModifier,
   type CssPart,
@@ -16,6 +17,8 @@ import {
   DEFAULT_MODIFIER_CONVENTION,
   ModifierMatcher,
   maskLeadingBom,
+  hasDynamicAtRulePrelude,
+  hasDynamicInterpolation,
   parseCssDocsWithPartNames,
   parseCssDocPropertyName,
   readCssPropertyDescriptors,
@@ -46,6 +49,44 @@ import {
   type ReferenceLookup,
 } from "./reference.ts";
 import { resolveValue } from "./values.ts";
+
+/** Returns the CSS identity of a modifier, including authored selector aliases. */
+function modifierIdentity(modifier: CssModifier, matcher: ModifierMatcher): string {
+  const name = modifier.selector ? splitModifierArg(modifier.selector).name : modifier.name;
+  return matcher.normalizeMember(name);
+}
+
+/** Prefers a concrete modifier over a matching wildcard within one record. */
+function findModifier(
+  modifiers: readonly CssModifier[],
+  wanted: string,
+  matcher: ModifierMatcher,
+): CssModifier | undefined {
+  return (
+    modifiers.find((modifier) => modifierIdentity(modifier, matcher) === wanted) ??
+    modifiers.find(
+      (modifier) =>
+        (matcher.convention.structure !== "attribute" || modifier.pattern === true) &&
+        matcher.matchesModifier(modifierIdentity(modifier, matcher), wanted),
+    )
+  );
+}
+
+/** Finds the best modifier among global records in source order. */
+function findGlobalModifier(
+  records: readonly RecordInfo[],
+  wanted: string,
+  matcher: ModifierMatcher,
+): CssModifier | undefined {
+  let family: CssModifier | undefined;
+  for (const record of records) {
+    if (!record.entry.global) continue;
+    const match = findModifier(record.entry.modifiers, wanted, matcher);
+    if (match && modifierIdentity(match, matcher) === wanted) return match;
+    family ??= match;
+  }
+  return family;
+}
 
 /**
  * A queryable view over parsed records and, when available, their source spans.
@@ -100,7 +141,7 @@ export class CssDocIndex {
       const matches = this.allByName.get(record.entry.name);
       if (matches) matches.push(record);
       else this.allByName.set(record.entry.name, [record]);
-      this.byClass.set(stripDot(record.entry.className), record);
+      if (record.entry.className) this.byClass.set(stripDot(record.entry.className), record);
     }
   }
 
@@ -208,17 +249,12 @@ export class CssDocIndex {
    */
   modifierFor(base: string, wanted: string): CssModifier | undefined {
     const normalized = this.matcher.normalizeMember(wanted);
-    const matches = (modifier: CssModifier): boolean => {
-      const name = modifier.selector ? splitModifierArg(modifier.selector).name : modifier.name;
-      return this.matcher.matchesModifier(this.matcher.normalizeMember(name), normalized);
-    };
-    const baseModifier = this.byClass.get(stripDot(base))?.entry.modifiers.find(matches);
-    let globalModifier: CssModifier | undefined;
-    for (const record of this.records) {
-      if (!record.entry.global) continue;
-      globalModifier = record.entry.modifiers.find(matches);
-      if (globalModifier) break;
-    }
+    const baseModifier = findModifier(
+      this.byClass.get(stripDot(base))?.entry.modifiers ?? [],
+      normalized,
+      this.matcher,
+    );
+    const globalModifier = findGlobalModifier(this.records, normalized, this.matcher);
     return this.globalPrecedence === "global"
       ? (globalModifier ?? baseModifier)
       : (baseModifier ?? globalModifier);
@@ -367,6 +403,12 @@ export function createIndex(
     parse?: (css: string) => ReturnType<typeof parsePostcss>;
     /** Leave documentation inheritance unresolved for a project-wide pass. */
     deferInheritance?: boolean;
+    /** Dynamic ranges in the source projection. */
+    interpolations?: readonly CssInterpolationRange[];
+    /** Exclusive source offsets ending embedded record scopes. */
+    recordEndOffsets?: readonly number[];
+    /** Doc-comment offsets identifying generated template roots. */
+    generatedRootOffsets?: readonly number[];
   } = {},
 ): CssDocIndex {
   const modifierConvention =
@@ -378,10 +420,24 @@ export function createIndex(
     parse: options.parse,
     fileName: options.file,
     deferInheritance: options.deferInheritance,
+    interpolations: options.interpolations,
+    recordEndOffsets: options.recordEndOffsets,
+    generatedRootOffsets: options.generatedRootOffsets,
   });
   const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
-  const builds = collectBuilds(root, css, entries, matcher, options.configuration);
-  const stylesheetPropertyRegistrations = collectStylesheetRegistrations(root);
+  const builds = collectBuilds(
+    root,
+    css,
+    entries,
+    matcher,
+    options.configuration,
+    options.interpolations,
+    options.recordEndOffsets,
+  );
+  const stylesheetPropertyRegistrations = collectStylesheetRegistrations(
+    root,
+    options.interpolations,
+  );
 
   const records = entries.map((entry, index) => ({
     ...recordFromBuild(entry, builds.get(entry), Boolean(options.parse)),
@@ -389,19 +445,7 @@ export function createIndex(
     cssPartNames: partNames[index],
   }));
 
-  // The custom-property value graph, for dev-tools-style `var()` resolution: seed each `@property`'s
-  // `initial-value`, then let plain `--x: value` declarations (the actual assignments) win.
-  const customPropertyValues = new Map<string, string>();
-  root.walkAtRules("property", (at) => {
-    const name = at.params.trim();
-    at.walkDecls("initial-value", (d) => {
-      customPropertyValues.set(name, d.value);
-    });
-  });
-  root.walkDecls((d) => {
-    if (d.prop.startsWith("--")) customPropertyValues.set(d.prop, d.value);
-  });
-
+  const customPropertyValues = collectCustomPropertyValues(root, options.interpolations);
   const globalPrecedence = options.configuration?.globalPrecedence ?? ("base" as const);
 
   const index = new CssDocIndex(
@@ -416,19 +460,42 @@ export function createIndex(
   return index;
 }
 
+/** Collects static defaults and assignments for custom-property value resolution. */
+function collectCustomPropertyValues(
+  root: ReturnType<typeof parsePostcss>,
+  interpolations?: readonly CssInterpolationRange[],
+): Map<string, string> {
+  const values = new Map<string, string>();
+  root.walkAtRules("property", (at) => {
+    if (hasDynamicAtRulePrelude(at, interpolations)) return;
+    const name = at.params.trim();
+    at.walkDecls("initial-value", (d) => {
+      if (hasDynamicInterpolation(d, interpolations)) return;
+      values.set(name, d.value);
+    });
+  });
+  root.walkDecls((d) => {
+    if (hasDynamicInterpolation(d, interpolations)) return;
+    if (d.prop.startsWith("--")) values.set(d.prop, d.value);
+  });
+  return values;
+}
+
 /** Collects property descriptors independently of record ownership. */
 function collectStylesheetRegistrations(
   root: ReturnType<typeof parsePostcss>,
+  interpolations?: readonly CssInterpolationRange[],
 ): NonNullable<RecordInfo["stylesheetPropertyRegistrations"]> {
   const registrations: NonNullable<RecordInfo["stylesheetPropertyRegistrations"]> = new Map();
   root.walkAtRules("property", (node) => {
+    if (hasDynamicAtRulePrelude(node, interpolations)) return;
     const rawName = node.params.trim();
     const parsedName = parseCssDocPropertyName(rawName);
     const name =
       parsedName?.prefixed && parsedName.authoredName === rawName
         ? parsedName.canonicalName
         : rawName;
-    registrations.set(name, readCssPropertyDescriptors(node));
+    registrations.set(name, readCssPropertyDescriptors(node, interpolations));
   });
   return registrations;
 }

@@ -33,7 +33,7 @@ export function checkElementUsage(usage: ClassUsage, index: CssDocIndex): Diagno
     warn({
       aspect: "element",
       rule: "disallowed-element",
-      message: `"${entry.className}" is not documented for ${LESS_THAN_CHAR}${element}${GREATER_THAN_CHAR} by ${AT_CHAR}element constraints.`,
+      message: `"${entry.className ?? entry.name}" is not documented for ${LESS_THAN_CHAR}${element}${GREATER_THAN_CHAR} by ${AT_CHAR}element constraints.`,
       record: entry.name,
       span: usage.loc,
     }),
@@ -67,7 +67,10 @@ export function checkPartUsage(usage: ClassUsage, index: CssDocIndex): Diagnosti
   const known = entry.parts.some(
     (p) =>
       (p.selector ? splitPartArg(p.selector).name : p.name) === name ||
-      p.modifiers?.some((m) => m.name === name),
+      (p.pattern && index.matcher.matchesModifier(p.name, name)) ||
+      p.modifiers?.some(
+        (m) => m.name === name || (m.pattern && index.matcher.matchesModifier(m.name, name)),
+      ),
   );
   if (known) return [];
   return [

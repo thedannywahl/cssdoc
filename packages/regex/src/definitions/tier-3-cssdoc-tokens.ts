@@ -104,9 +104,9 @@ export const TOKENIZER_PROPERTY_TAG =
   /(?<property>(?<proptag>@\w+)\b[ \t]*(?<propname>--[A-Za-z][\w\-]*)?)/ as NamedRegExp<
     CaptureNames["TOKENIZER_PROPERTY_TAG"]
   >;
-/** Ref tag tokenizer: \@ref 1 or \@ref 1.2 */
+/** Ref tag tokenizer: \@ref 1 or \@ref badge.icon-1 */
 export const TOKENIZER_REF_TAG =
-  /(?<ref>(?<reftag>@ref)\b[ \t]*(?<refnum>\d+(?:\.\d*)?)?)/ as NamedRegExp<
+  /(?<ref>(?<reftag>@ref)\b[ \t]*(?:(?<refnum>\d+(?:\.\d*)?)|(?<refid>[A-Za-z][\w.-]*))?)/ as NamedRegExp<
     CaptureNames["TOKENIZER_REF_TAG"]
   >;
 /** Typed structure custom-media reference (\@kind name (--profile)) */
@@ -593,12 +593,25 @@ export const TIER_3_CSSDOC_TOKENS_PATTERNS: Record<string, PatternDefinition> = 
     name: "TOKENIZER_REF_TAG",
     tier: 3,
     regex: TOKENIZER_REF_TAG,
-    description: "Ref tag tokenizer: @ref 1 or @ref 1.2",
-    composedFrom: ["WORD_BOUNDARY", "SPACE_TAB", "TOKEN_REF_NUMBER"],
+    description: "Ref tag tokenizer: numeric or named annotation reference",
+    composedFrom: [
+      "WORD_BOUNDARY",
+      "SPACE_TAB",
+      "TOKEN_REF_NUMBER",
+      "ALPHA",
+      "ALPHANUMERIC_EXTENDED",
+      "DOT",
+    ],
     fixtures: {
-      passes: [{ input: "@ref 1" }, { input: "@ref 1.2" }, { input: "@ref" }],
+      passes: [
+        { input: "@ref 1" },
+        { input: "@ref 1.2" },
+        { input: "@ref badge.icon-1" },
+        { input: "@ref" },
+      ],
       fails: [
-        { input: "@ref abc", reason: "not a number" },
+        { input: "@ref $id", reason: "invalid reference identifier" },
+        { input: "@ref _named", reason: "named identifiers start with a letter" },
         { input: "ref 1", reason: "missing at sign" },
       ],
     },

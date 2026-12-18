@@ -17,6 +17,7 @@ interface WatchContext {
   workspaceRoots: readonly string[];
   configFiles: ReadonlyMap<string, CssDocConfigFile>;
   providerInputs: ReadonlyMap<string, { sourcePaths: readonly string[]; complete: boolean }>;
+  checkerInputs?: readonly string[];
   rootFor: (path: string) => string | undefined;
 }
 
@@ -87,6 +88,7 @@ function addWorkspaceWatcherPatterns(
   for (const filename of CSSDOC_CONFIG_FILENAMES) {
     addWatcherPattern(patterns, root, `**/${filename}`);
   }
+  addWatcherPattern(patterns, root, "**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts,json,jsonc}");
   if (!findConfigFile(root)) addWatcherPattern(patterns, root, "**/*.css");
   for (const config of context.configFiles.values()) {
     if (context.rootFor(config.filePath) === root) {
@@ -98,9 +100,14 @@ function addWorkspaceWatcherPatterns(
 /** Builds client-compatible watcher patterns from the current workspace state. */
 export function watcherPatterns(context: WatchContext): WatchPattern[] {
   if (!context.supportsRelativePatterns || context.workspaceRoots.length === 0) {
-    return ["**/*.{css,scss,less,vue,svelte,astro,html,js,jsx,ts,tsx,md,mdx,json,jsonc}"];
+    return [
+      "**/*.{css,scss,less,vue,svelte,astro,html,js,jsx,ts,tsx,mjs,cjs,mts,cts,md,mdx,json,jsonc}",
+    ];
   }
   const patterns = new Map<string, { baseUri: string; pattern: string }>();
   for (const root of context.workspaceRoots) addWorkspaceWatcherPatterns(context, patterns, root);
+  for (const path of context.checkerInputs ?? []) {
+    addWatcherPattern(patterns, dirname(path), basename(path));
+  }
   return [...patterns.values()];
 }

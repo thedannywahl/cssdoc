@@ -55,6 +55,9 @@ if (dockerCommit !== undefined || dockerDirty !== undefined) {
 const fingerprint = createHash("sha256")
   .update(readFileSync(new URL("../../benchmarks/workloads.mts", import.meta.url)))
   .update(readFileSync(new URL("../../benchmarks/tests/cssdoc.bench.mjs", import.meta.url)))
+  .update(
+    readFileSync(new URL("../../servers/language-server/tests/checker.bench.mjs", import.meta.url)),
+  )
   .update(readFileSync(new URL("../../benchmarks/fixtures/controls.css", import.meta.url)))
   .update(readFileSync(new URL("../../benchmarks/fixtures/panels.css", import.meta.url)))
   .update(readFileSync(new URL("../../vite.bench.config.ts", import.meta.url)))

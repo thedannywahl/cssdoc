@@ -31,6 +31,17 @@ test("toDtcg maps custom properties to DTCG tokens grouped by record", () => {
   });
 });
 
+test("doesn't present dynamic class-part families as design tokens", () => {
+  const css = "/** @component card */ .card {} .card__item-aaaa {}";
+  const start = css.indexOf("aaaa");
+  const index = createIndex(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(index.entries[0].parts[0]).toMatchObject({ name: "card__item-*", pattern: true });
+  expect(toDtcg(index)).toEqual({});
+});
+
 test("omits empty records and handles missing, unknown, and whitespace-padded syntax", () => {
   const entry = createIndex(CSS).entries[0];
   const index = indexFromEntries([

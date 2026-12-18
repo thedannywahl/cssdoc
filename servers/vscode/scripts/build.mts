@@ -1,6 +1,7 @@
 // VS Code loads the client as CommonJS. The separately forked language server runs as an ES module.
-import { copyFileSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 
 import { build, type BuildOptions } from "esbuild";
 
@@ -36,6 +37,20 @@ copyFileSync(
   "schemas/cssdoc.schema.json",
 );
 
+// The checker loads lazily and needs TypeScript's standard library files beside its runtime.
+/** Resolver scoped to the checker-owning language server package. */
+const serverRequire = createRequire(new URL("../../language-server/package.json", import.meta.url));
+/** TypeScript runtime and standard library location. */
+const checkerDirectory = dirname(serverRequire.resolve("typescript-checker"));
+mkdirSync("dist/typescript", { recursive: true });
+for (const file of readdirSync(checkerDirectory)) {
+  if (file === "typescript.js" || (file.startsWith("lib.") && file.endsWith(".d.ts"))) {
+    copyFileSync(join(checkerDirectory, file), join("dist/typescript", file));
+  }
+}
+copyFileSync(join(checkerDirectory, "../LICENSE.txt"), "dist/typescript/LICENSE.txt");
+copyFileSync(join(checkerDirectory, "../package.json"), "dist/typescript/package.json");
+
 /** Shared esbuild options for the two extension bundles. */
 const common: BuildOptions = {
   bundle: true,
@@ -63,9 +78,11 @@ await build({
   },
   alias: {
     "css-tree": cssTreeBundle,
+    "css-tree/generator": require.resolve("css-tree/generator"),
     "css-tree/selector-parser": require.resolve("css-tree/selector-parser"),
     "css-tree/tokenizer": cssTreeBundle,
     "css-tree/utils": cssTreeBundle,
+    "css-tree/walker": require.resolve("css-tree/walker"),
   },
   outfile: "dist/server.mjs",
 });

@@ -4,17 +4,16 @@ Changesets now records release impact during development; see
 [contributor instructions](CONTRIBUTING.md#recording-release-impact). Its fixed group contains public
 npm packages only. Private packages don't receive Changesets versions or tags, and the VS Code
 extension retains its Marketplace allocation. Changesets setup doesn't bump beta.2 or publish.
-Don't cut a release during this migration:
-publication now requires verified release-branch CI artifacts and protected deployment environments.
-Generated version automation and live rollout remain migration work. None of this work authorizes
-publishing rc.1.
+Use the protected release-preparation workflow to create version candidates. Candidate preparation
+doesn't publish; publication requires verified release-branch CI artifacts, protected deployment
+environments, and separate authorization.
 
 The Changesets fixed pattern explicitly excludes `@cssdoc/docs`: merely ignoring a private package
 doesn't exclude its version from prerelease counter calculations. The preparation adapter keeps
-Changesets' base version and release notes, but starts a newly entered rc channel at `.1`. Subsequent
-rc versions use the native counter. Isolated tests cover beta.2 -> rc.1 -> rc.2 -> 1.0.0, preserving
-published beta notes and private package versions. This doesn't enter prerelease mode in the checkout
-or authorize a release.
+Changesets' base version and release notes, but starts a newly entered beta or rc channel at `.1`.
+Subsequent prereleases on that channel use the native counter. Isolated tests cover beta.1 startup,
+beta.2 -> rc.1 -> rc.2 -> 1.0.0, preserving published beta notes and private package versions.
+Preparation doesn't publish or authorize a release.
 
 cssdoc uses **Conventional Commits** for commits and **Changesets** for versions and changelogs.
 Public npm packages share a fixed version; private tooling and Marketplace versions remain separate.
@@ -215,6 +214,7 @@ version PR can auto-merge and trigger publication once this flow is active.
 ## Preparing a release
 
 ```sh
+vp run release beta
 vp run release rc
 # Or, when promoting the stable contract:
 vp run release stable
@@ -222,6 +222,9 @@ vp run release stable
 
 Preparation requires a clean, complete checkout of `release/<major>.<minor>` or its generated
 `changeset-release/release-<major>.<minor>` branch (including run/attempt-suffixed PR branches).
+The source must descend from the most recently published release tag. The previous-release guard
+checks this before preparing; if a release line was cut earlier, reconcile the published ancestry
+through a reviewed merge before preparing. Don't bypass the guard.
 It uses Changesets' native prerelease/version commands,
 formats authored release notes with the official GitHub changelog plugin, and synchronizes schemas,
 Zed, VS Code, the docs registry and snapshots, README links, rule URLs, and the lockfile.

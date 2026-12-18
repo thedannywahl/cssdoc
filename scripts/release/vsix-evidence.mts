@@ -7,6 +7,7 @@ const evidenceDefinition = {
   serverVersion: "string.semver",
   installed: "true",
   hover: "true",
+  semanticTokens: "true?",
   sha256: "string.hex == 64",
 } as const;
 

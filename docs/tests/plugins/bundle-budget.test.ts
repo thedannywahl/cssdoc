@@ -176,6 +176,33 @@ test("the client keeps frozen runtime chunks separate instead of recombining the
   ).resolves.toBeDefined();
 });
 
+test("the client keeps workspace package chunks under the ordinary budget", async () => {
+  const prefix = "/workspace/packages/";
+  const packages: Plugin = {
+    name: "test-workspace-packages",
+    resolveId: (id) => (id.startsWith(prefix) ? id : undefined),
+    load: (id) =>
+      id.startsWith(prefix)
+        ? `export default function value() { return "${"x".repeat(310_000)}"; }`
+        : undefined,
+  };
+
+  await expect(
+    build({
+      configFile: false,
+      logLevel: "silent",
+      plugins: [
+        virtualEntry(
+          `import a from "${prefix}a/dist/index.js"; import b from "${prefix}b/dist/index.js"; console.log(a(), b());`,
+        ),
+        packages,
+        docsBundleBudget(),
+      ],
+      build: { write: false, minify: false, rolldownOptions: { input: "virtual:entry" } },
+    }),
+  ).resolves.toBeDefined();
+});
+
 test("the client budget ignores assets when checking chunks", async () => {
   const asset: Plugin = {
     name: "test-asset",

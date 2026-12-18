@@ -98,7 +98,7 @@ function structureHasClass(nodes: StructureNode[], className: string): boolean {
 function structureKnownClasses(info: RecordInfo, context: RecordModelContext): Set<string> {
   const { entry } = info;
   const known = new Set<string>([
-    stripDot(entry.className),
+    ...(entry.className ? [stripDot(entry.className)] : []),
     ...context.siblingClasses,
     ...entry.parts.flatMap((part) => [
       stripDot(part.name),
@@ -111,14 +111,18 @@ function structureKnownClasses(info: RecordInfo, context: RecordModelContext): S
     ...entry.modifiers.map((modifier) => modifier.name),
     ...entry.slots.map((slot) => slot.name),
   ]);
-  const selfClass = stripDot(entry.className);
-  for (const roots of structureGroups(info)) {
-    for (const root of roots) {
-      if (!structureHasClass(root.children, selfClass)) continue;
-      for (const className of structureClasses(root.selector)) known.add(className);
-    }
-  }
+  addStructureRootClasses(info, known);
   return known;
+}
+
+/** Adds authored root qualifiers when a structure contains this record's class. */
+function addStructureRootClasses(info: RecordInfo, known: Set<string>): void {
+  const selfClass = info.entry.className && stripDot(info.entry.className);
+  if (!selfClass) return;
+  for (const root of structureGroups(info).flat()) {
+    if (!structureHasClass(root.children, selfClass)) continue;
+    for (const className of structureClasses(root.selector)) known.add(className);
+  }
 }
 
 /** Initializes state for validating one record's structure tree. */
@@ -127,7 +131,7 @@ function structureValidationContext(
   context: RecordModelContext,
   out: Diagnostic[],
 ): StructureValidationContext {
-  const own = stripDot(info.entry.className);
+  const own = info.entry.className ? stripDot(info.entry.className) : "";
   const prefix =
     info.entry.name && own.endsWith(info.entry.name)
       ? own.slice(0, own.length - info.entry.name.length)
@@ -359,7 +363,7 @@ function parseStructureRecordRef(selector: string): StructureRecordRef | undefin
  */
 function structureReferences(
   nodes: readonly StructureNode[],
-  className: string,
+  className: string | undefined,
   recordName: string,
 ): boolean {
   return nodes.some((node) => {
@@ -379,5 +383,9 @@ export function parentStructureReferences(parent: RecordInfo, member: RecordInfo
   const roots = parent.entry.structureVariants?.length
     ? parent.entry.structureVariants.flatMap((variant) => variant.nodes)
     : (parent.entry.structure ?? []);
-  return structureReferences(roots, stripDot(member.entry.className), member.entry.name);
+  return structureReferences(
+    roots,
+    member.entry.className ? stripDot(member.entry.className) : undefined,
+    member.entry.name,
+  );
 }

@@ -10,6 +10,7 @@ import {
   scanSelectorHeaderCandidates,
   scanSelectorHeaderMetadata,
   scanInlineTagCandidatesOutsideCode,
+  resolveCustomBlockMetadata,
   splitModifierArg,
   splitAstPartArg,
 } from "@cssdoc/core";
@@ -224,9 +225,19 @@ function authoredHeaderMetadata(
   canonicalName: string | undefined,
   configuration: CssDocConfiguration,
 ): InlineTag[] {
-  return ["modifier", "part", "wrapper"].includes(canonicalName ?? "")
+  const metadata = ["modifier", "part", "wrapper"].includes(canonicalName ?? "")
     ? scanSelectorHeaderMetadata(header, configuration)
     : scanInlineMetadata(header, configuration);
+  return metadata.map((tag) => {
+    const resolved = configuration.tryResolveTagDefinition(tag.tag);
+    if (!resolved) return tag;
+    const { metadata: _metadata, ...rest } = tag;
+    return {
+      ...rest,
+      tag: resolved.canonicalName,
+      ...(resolved.metadata ? { metadata: resolved.metadata } : {}),
+    };
+  });
 }
 
 /** Collects inline candidates while respecting CSS selector-header boundaries. */
@@ -259,6 +270,22 @@ function authoredInlineCandidates(
   }));
 }
 
+/** Resolves canonical identity and typed-block metadata permissions. */
+function authoredTagContract(
+  name: string,
+  configuration: CssDocConfiguration,
+): Pick<AuthoredDocTag, "canonicalName" | "customBlockMetadata"> {
+  const definition = configuration.tryGetTagDefinition(name);
+  const resolved = configuration.tryResolveTagDefinition(name);
+  const canonicalName = resolved?.canonicalName ?? definition?.canonicalName;
+  return {
+    ...(canonicalName === undefined ? {} : { canonicalName }),
+    ...(resolved?.customBlock
+      ? { customBlockMetadata: resolveCustomBlockMetadata(resolved, configuration).tags }
+      : {}),
+  };
+}
+
 /** Collects source-preserving syntax and support state for one authored tag. */
 function authoredDocTag(
   block: DocCommentBlock,
@@ -270,7 +297,8 @@ function authoredDocTag(
 ): AuthoredDocTag {
   const { name, tagEnd } = authoredDocTagName(block.text);
   const definition = configuration.tryGetTagDefinition(name);
-  const canonicalName = definition?.canonicalName;
+  const contract = authoredTagContract(name, configuration);
+  const { canonicalName } = contract;
   const remarkKind = canonicalName === "remarks" ? authoredRemarkKind(block, tagEnd) : undefined;
   const support = authoredTagSupport(definition, configuration, remarkKind);
   const exampleLabels = authoredExampleLabels(
@@ -286,7 +314,7 @@ function authoredDocTag(
   const prose = authoredTagProse(block, canonicalName, raw, base, doc);
   return {
     name,
-    ...(canonicalName === undefined ? {} : { canonicalName }),
+    ...contract,
     text: block.text,
     headerText,
     headerMetadata: authoredHeaderMetadata(headerText, canonicalName, configuration),

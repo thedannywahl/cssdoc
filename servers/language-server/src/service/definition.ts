@@ -1,7 +1,16 @@
+import type { CssDocEntry, CssInterpolationRange } from "@cssdoc/core";
 import { dialectForFilename, resolveParser, type CssParse } from "@cssdoc/dialects";
-import { createIndex, type CssDocIndex } from "@cssdoc/index";
-import { definitionForClass, definitionForCustomProperty } from "@cssdoc/providers";
+import type { CssDocIndex, RecordInfo } from "@cssdoc/index";
+import {
+  PART_SURFACE_TAGS,
+  definitionForClass,
+  definitionForCustomProperty,
+  definitionForPartSurface,
+  partSurfaceSubjectAt,
+} from "@cssdoc/providers";
 
+import { authoringRecordAt } from "./authoring-record.ts";
+import { tryCreateAuthoringIndex } from "./embedded-index.ts";
 import { cssClassTokenAt, propertyAt, resolveCssClass } from "./selectors.ts";
 import type { ConfigScope, LspLocation } from "./types.ts";
 
@@ -38,16 +47,26 @@ export function authoringDefinition(
   path: string | undefined,
   parse: CssParse | undefined,
   scopeForPath: (path?: string) => ConfigScope,
+  interpolations?: readonly CssInterpolationRange[],
+  recordEndOffsets?: readonly number[],
+  generatedRoots?: (entries: CssDocEntry[]) => readonly number[],
 ): LspLocation | undefined {
-  let index: CssDocIndex;
-  try {
-    index = createIndex(text, {
+  const index = tryCreateAuthoringIndex(
+    text,
+    {
       file: path,
       configuration: scopeForPath(path).configuration,
       parse: parse ?? resolveParser(dialectForFilename(path)),
-    });
-  } catch {
-    return undefined;
+      interpolations,
+      recordEndOffsets,
+    },
+    generatedRoots,
+  );
+  if (!index) return undefined;
+  const surface = partSurfaceTarget(text, offset, index, scopeForPath(path).configuration);
+  if (surface) {
+    const location = definitionForPartSurface(surface.info, surface.subject, index, surface.tag);
+    return toLocation(location);
   }
   const prop = propertyAt(text, offset);
   if (prop) {
@@ -60,8 +79,30 @@ export function authoringDefinition(
   return undefined;
 }
 
+/** Finds a qualified part surface argument in the current record's documentation comment. */
+export function partSurfaceTarget(
+  text: string,
+  offset: number,
+  index: CssDocIndex,
+  configuration: ConfigScope["configuration"],
+): { info: RecordInfo; subject: string; tag: "pseudo" | "cssstate" | "modifier" } | undefined {
+  const record = authoringRecordAt(text, offset, index);
+  if (!record) return undefined;
+  const { info, start, end } = record;
+  for (const tag of PART_SURFACE_TAGS) {
+    const subject = partSurfaceSubjectAt(
+      text.slice(start, end),
+      offset - start,
+      configuration,
+      tag,
+    );
+    if (subject) return { info, subject, tag };
+  }
+  return undefined;
+}
+
 /** Converts a one-based model span to an LSP location. */
-function toLocation(
+export function toLocation(
   location:
     | {
         file?: string;

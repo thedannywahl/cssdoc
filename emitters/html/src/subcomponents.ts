@@ -95,8 +95,8 @@ function componentResolver(
   const add = (entry: CssDocEntry, href: string): void => {
     if (!safeProseUrl(href)) return;
     const link = { name: entry.name, href };
-    const className = entry.className.startsWith(".") ? entry.className.slice(1) : entry.className;
-    if (!components.has(className)) components.set(className, link);
+    const className = entry.className?.startsWith(".") ? entry.className.slice(1) : entry.className;
+    if (className && !components.has(className)) components.set(className, link);
     if (!components.has(entry.name)) components.set(entry.name, link);
   };
   for (const entry of entries) {

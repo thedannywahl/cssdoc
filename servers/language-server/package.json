@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/language-server",
-  "version": "1.0.0",
+  "version": "1.1.0-beta.1",
   "description": "An editor-agnostic language server (LSP) for cssdoc: completion, hover, definition, and deprecation quick-fixes over the documented CSS surface.",
   "keywords": [
     "css",
@@ -40,16 +40,20 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
+    "@babel/parser": "catalog:root",
     "@cssdoc/config": "workspace:*",
     "@cssdoc/core": "workspace:*",
     "@cssdoc/dialects": "workspace:*",
     "@cssdoc/embedded": "workspace:*",
+    "@cssdoc/embedded-estree": "workspace:*",
     "@cssdoc/index": "workspace:*",
     "@cssdoc/lint-core": "workspace:*",
     "@cssdoc/providers": "workspace:*",
     "@cssdoc/regex": "workspace:*",
     "@cssdoc/rules": "workspace:*",
     "markdown-exit": "catalog:",
+    "oxc-parser": "catalog:root",
+    "typescript-checker": "npm:typescript@^6.0.3",
     "vscode-languageserver": "catalog:",
     "vscode-languageserver-textdocument": "catalog:"
   },

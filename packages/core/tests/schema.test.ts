@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vite-plus/test";
 
+import { modelSchemaSource } from "../../../scripts/generation/sync-model-schema.mts";
 import { rootPackageVersion, schemaId } from "../../../scripts/release/schema-release.mts";
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "../src/model-version.ts";
 import { parseCssDocs } from "../src/parse.ts";
@@ -26,6 +27,7 @@ test("keeps the published model schema immutable for each format version", () =>
     "1.0.0-preview.16": "8ca43a397beb61a4f473abe6ba1d94cf295ad5895e5eccdb40b048883e9cd58a",
     "1.0.0-preview.17": "773f18e1871e9ae66d7c167944eff49fa4def9c52de12c411082f353228918ff",
     "1.0.0": "95f75db8d01c533e414c249499f85a7677ef345e4041a5171938b854eedb7f9f",
+    "1.1.0": "c3441c9a75c99b2c2ec508dea8dfb5f2848784281a684a296e4b007649ee2c39",
   };
   const root = fileURLToPath(new URL("../../..", import.meta.url));
   const id = schemaId(rootPackageVersion(root)).replace(
@@ -37,6 +39,7 @@ test("keeps the published model schema immutable for each format version", () =>
     "utf8",
   ).replaceAll("\r\n", "\n");
 
+  expect(modelSchemaSource(rootPackageVersion(root))).toBe(schema);
   expect(schema.split(`"$id": "${id}"`)).toHaveLength(2);
 
   // The format is immutable, but the release line controls the published schema ID.
@@ -55,6 +58,107 @@ test("validates parsed models without changing them", () => {
 
   expect(entries).toHaveLength(1);
   expect(validateCssDocModel(entries)).toBe(entries);
+});
+
+test("validates generated roots without accepting invalid selector types", () => {
+  const [entry] = parseCssDocs("/** @component card */ &:disabled {}", {
+    generatedRootOffsets: [0],
+  });
+
+  expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
+  expect(validateCssDocModel([{ ...entry, className: 42 }])).toBeInstanceOf(ArkErrors);
+});
+
+test("validates nonempty source-qualified composition provenance", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.cssPropertiesDeclared = [
+    {
+      name: "--tone",
+      composedFrom: [{ name: "shared", kind: "component", sourceKey: "shared.ts" }],
+    },
+  ];
+
+  expect(validateCssDocModel([entry])).not.toBeInstanceOf(ArkErrors);
+
+  entry.cssPropertiesDeclared[0].composedFrom = [];
+
+  expect(validateCssDocModel([entry])).toBeInstanceOf(ArkErrors);
+});
+
+test("validates part-family metadata", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+
+  expect(
+    validateCssDocModel([{ ...entry, parts: [{ name: "card__*", pattern: true }] }]),
+  ).not.toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModel([{ ...entry, parts: [{ name: "card__*", pattern: "yes" }] }]),
+  ).toBeInstanceOf(ArkErrors);
+});
+
+test("validates part-owned pseudo-elements and their CSS identity", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  const part = {
+    name: "body",
+    selector: ".card__body",
+    pseudoElements: [{ name: "swatch", selector: "::before", description: "Decoration." }],
+  };
+  const snapshot = {
+    modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION,
+    entries: [{ ...entry, parts: [part] }],
+  };
+
+  const json = JSON.stringify(snapshot);
+
+  expect(validateCssDocModelSnapshot(JSON.parse(json))).not.toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModel([
+      { ...entry, parts: [{ ...part, pseudoElements: [{ name: "bad", selector: 2 }] }] },
+    ]),
+  ).toBeInstanceOf(ArkErrors);
+});
+
+test("validates source-qualified selector context shapes", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  const context = {
+    target: { name: "button", kind: "component", sourceKey: "card.ts" },
+    start: 5,
+    end: 14,
+  };
+
+  expect(validateCssDocModel([{ ...entry, selectorContexts: [context] }])).not.toBeInstanceOf(
+    ArkErrors,
+  );
+  expect(
+    validateCssDocModel([{ ...entry, selectorContexts: [{ ...context, start: -1 }] }]),
+  ).toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModel([{ ...entry, selectorContexts: [{ ...context, end: context.start }] }]),
+  ).toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModel([
+      { ...entry, selectorContexts: [{ ...context, target: { ...context.target, extra: true } }] },
+    ]),
+  ).toBeInstanceOf(ArkErrors);
+});
+
+test("validates host binding metadata", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  const binding = { name: "Card", kind: "component", exportedNames: ["Card", "default"] };
+
+  expect(
+    validateCssDocModel([{ ...entry, source: { ...entry.source, binding } }]),
+  ).not.toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModel([
+      { ...entry, source: { ...entry.source, binding: { ...binding, kind: "other" } } },
+    ]),
+  ).toBeInstanceOf(ArkErrors);
+  expect(
+    validateCssDocModel([
+      { ...entry, source: { ...entry.source, binding: { ...binding, exportedNames: [1] } } },
+    ]),
+  ).toBeInstanceOf(ArkErrors);
 });
 
 test("rejects non-finite model numbers even when ArkType allows infinity globally", () => {

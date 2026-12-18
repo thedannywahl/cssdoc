@@ -107,6 +107,11 @@ function markdownTokenType(kind: DocHighlight["markdownKind"]): CssdocTokenType 
   }
 }
 
+/** Keeps inline metadata payloads out of the link category. */
+function inlineContentTokenType(highlight: DocHighlight): CssdocTokenType {
+  return highlight.tag === "link" ? "link" : "keyword";
+}
+
 /** Maps a shared doc-comment highlight to an editor token category. */
 function highlightTokenType(highlight: DocHighlight): CssdocTokenType | undefined {
   if (highlight.role.startsWith("structure")) {
@@ -121,7 +126,7 @@ function highlightTokenType(highlight: DocHighlight): CssdocTokenType | undefine
     case "divider":
       return "punct";
     case "inlineContent":
-      return "link";
+      return inlineContentTokenType(highlight);
     case "property":
       return "property";
     default:

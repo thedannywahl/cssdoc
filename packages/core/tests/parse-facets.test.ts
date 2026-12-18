@@ -2,8 +2,32 @@ import { comment } from "postcss";
 import { expect, test } from "vite-plus/test";
 
 import { CssDocConfiguration } from "../src/configuration.ts";
+import { projectPublicEntry } from "../src/examples.ts";
 import { isCssDocComment, parseCssDocs } from "../src/parse.ts";
 import { scopeKey, supportsKey } from "../src/selectors.ts";
+
+test("collects generated-root states and declarations without inventing a selector", () => {
+  const css = `/** @component card */
+color: var(--card-color);
+&:disabled { color: var(--disabled-color); }
+& > .label { &:checked { color: red; } }`;
+  const [entry] = parseCssDocs(css, { generatedRootOffsets: [0] });
+
+  expect(entry.className).toBeUndefined();
+  expect(entry.states.map((state) => state.name)).toContain("disabled");
+  expect(entry.states.map((state) => state.name)).not.toContain("checked");
+  expect(entry.cssPropertiesConsumed.map((property) => property.name)).toEqual([
+    "--card-color",
+    "--disabled-color",
+  ]);
+  expect(entry.parts.map((part) => part.name)).toContain("label");
+});
+
+test("keeps explicitly authored selectors on generated-root evidence", () => {
+  const css = "/** @component card\n * @selector .card\n */ .card {}";
+
+  expect(parseCssDocs(css, { generatedRootOffsets: [0] })[0].className).toBe(".card");
+});
 
 test("functional selectors remain valid in scope and supports queries", () => {
   expect(scopeKey("(:is(.card, .panel))").status).toBe("valid");
@@ -29,6 +53,156 @@ test("root states and pseudo-elements exclude descendant subjects and relational
     "valid",
   ]);
   expect(entry.pseudoElements.map(({ name }) => name)).toEqual(["after"]);
+});
+
+test("a missing part pseudo annotation does not document a root pseudo or invent a part", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @pseudo missing::before - Missing part.
+ */
+.card::before {}`);
+
+  expect(entry.parts).toEqual([]);
+  expect(entry.pseudoElements).toEqual([{ name: "before", description: undefined }]);
+});
+
+test("discovers distinct root and part pseudo-elements and resolves aliases in either tag order", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @pseudo body::before {@as swatch} - Body decoration.
+ * @part .card__body {@as body} - Body.
+ * @pseudo .card__footer::before - Footer decoration.
+ * @pseudo ::before - Root decoration.
+ */
+.card::before {}
+.card__body::before, .card__footer::before {}
+.card__footer::after {}
+.card__body::not-a-native-pseudo {}
+.card__body:has(.card__footer::marker) {}
+.card__body .unrelated::selection {}`);
+
+  expect(entry.pseudoElements).toEqual([{ name: "before", description: "Root decoration." }]);
+  expect(entry.parts.find((part) => part.name === "body")?.pseudoElements).toEqual([
+    { name: "swatch", selector: "::before", description: "Body decoration." },
+  ]);
+  expect(entry.parts.find((part) => part.name === "card__footer")?.pseudoElements).toEqual([
+    { name: "after" },
+    { name: "before", description: "Footer decoration." },
+  ]);
+});
+
+test("matches escaped and attribute part identities without treating annotations as CSS evidence", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body\\.wide {@as body} - Wide body.
+ * @part [data-slot="label"] {@as label} - Label.
+ * @pseudo body::before - Body decoration.
+ * @pseudo [data-slot="label"]::after - Label decoration.
+ * @pseudo label::marker - Missing marker.
+ */
+.card__body\\.wide::before {}
+.card [data-slot="label"]::after {}`);
+
+  expect(entry.parts.find((part) => part.name === "body")?.pseudoElements).toEqual([
+    { name: "before", description: "Body decoration." },
+  ]);
+  expect(entry.parts.find((part) => part.name === "label")?.pseudoElements).toEqual([
+    { name: "after", description: "Label decoration." },
+  ]);
+});
+
+test("does not apply pseudo aliases that collide within one part", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @pseudo .card__body::before {@as decoration} - Before.
+ * @pseudo .card__body::after {@as decoration} - After.
+ */
+.card__body::before, .card__body::after {}`);
+
+  expect(entry.parts[0].pseudoElements).toEqual([{ name: "after" }, { name: "before" }]);
+});
+
+test("discovers part pseudos in nested rules, selector lists, and scopes", () => {
+  const [entry] = parseCssDocs(`/** @component card */
+.card {}
+.card__body, .card__footer {
+  &::before {}
+  &:disabled { &::after {} }
+  & > .other { &::selection {} }
+}
+@scope (.card) { .card__body::marker {} }`);
+
+  for (const name of ["card__body", "card__footer"]) {
+    const pseudoElements = entry.parts.find((part) => part.name === name)?.pseudoElements ?? [];
+
+    expect(pseudoElements.map((pseudo) => pseudo.name)).toEqual(
+      name === "card__body" ? ["after", "before", "marker"] : ["after", "before"],
+    );
+  }
+});
+
+test("derives part-owned pseudos from a part's scope root", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body}
+ * @pseudo body::before - Body.
+ * @part [data-slot="label"] {@as label}
+ * @pseudo label::after - Label.
+ */
+.card {}
+@scope (.card__body) {
+  :scope::before {}
+  &::after {}
+}
+@scope ([data-slot="label"]) {
+  :scope::after {}
+}`);
+
+  expect(entry.parts.find((part) => part.name === "body")?.pseudoElements).toEqual([
+    { name: "after" },
+    { name: "before", description: "Body." },
+  ]);
+  expect(entry.parts.find((part) => part.name === "label")?.pseudoElements).toEqual([
+    { name: "after", description: "Label." },
+  ]);
+});
+
+test("collects part pseudos under generated root evidence", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card */
+& > .body { &::before {} }`,
+    { generatedRootOffsets: [0] },
+  );
+
+  expect(entry.parts.find((part) => part.name === "body")?.pseudoElements).toEqual([
+    { name: "before" },
+  ]);
+});
+
+test("does not attribute a pseudo on a compound with multiple part owners", () => {
+  const [entry] = parseCssDocs(`/** @component card */
+.card__body.card__footer::before {}`);
+
+  expect(entry.parts.every((part) => !part.pseudoElements?.length)).toBe(true);
+});
+
+test("discovers a pseudo from a BEM part modifier without creating a root pseudo", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @pseudo .card__body::before - Body decoration.
+ */ .card {}
+.card__body--compact::before {}`);
+
+  expect(entry.pseudoElements).toEqual([]);
+  expect(entry.parts.find((part) => part.name === "card__body")?.pseudoElements).toEqual([
+    { name: "before", description: "Body decoration." },
+  ]);
+});
+
+test("keeps private CSS-backed pseudo prose out of public projections", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body}
+ * @pseudo body::before {@private} - Private decoration.
+ */ .card {} .card__body::before {}`);
+
+  expect(entry.prose?.some((body) => body.private && body.text === "Private decoration.")).toBe(
+    true,
+  );
+  expect(JSON.stringify(projectPublicEntry(entry))).not.toContain("Private decoration.");
 });
 
 test("global prefixed utilities own standalone modifier classes, not descendant or unrelated classes", () => {
@@ -164,6 +338,26 @@ test("collects nested record boundaries without mixing their CSS", () => {
   expect(card.layers.map(({ name }) => name)).toContain("components");
   expect(menu.conditions).toContainEqual(expect.objectContaining({ type: "media" }));
   expect(panel.conditions).toContainEqual(expect.objectContaining({ type: "supports" }));
+});
+
+test("record end offsets prevent following embedded regions from contributing facts", () => {
+  const first = "/** @component card */ .card {} .card--large {}";
+  const css = `${first}\n.card--foreign { color: var(--foreign); }`;
+  const [unbounded] = parseCssDocs(css);
+  const [bounded] = parseCssDocs(css, { recordEndOffsets: [first.length] });
+
+  expect(unbounded.modifiers.map(({ name }) => name)).toContain("card--foreign");
+  expect(bounded.modifiers.map(({ name }) => name)).toEqual(["card--large"]);
+  expect(bounded.cssPropertiesConsumed).toEqual([]);
+  expect(() => parseCssDocs(css, { recordEndOffsets: [css.length + 1] })).toThrow(
+    "Record end offsets",
+  );
+  expect(() => parseCssDocs(css, { recordEndOffsets: [first.length, first.length] })).toThrow(
+    "Record end offsets",
+  );
+  expect(() => parseCssDocs(css, { recordEndOffsets: [first.indexOf("large")] })).toThrow(
+    "crosses a record end offset",
+  );
 });
 
 test("annotation privacy comes from header metadata, not prose", () => {
@@ -407,6 +601,258 @@ test("keeps unmatched modifier and part annotations out of CSS surfaces", () => 
   );
   expect(entry.parts.some(({ name }) => name === "missing")).toBe(false);
   expect(entry.prose?.filter(({ tag }) => tag === "modifier")).toHaveLength(2);
+});
+
+test("attaches CSS-backed BEM part modifier prose to its owning part", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier .card__body--compact {@interaction} - Compact body.
+ * @modifier .card--dense - Dense card.
+ * @modifier .card__missing--small - Missing part.
+ */
+.card {}
+.card--dense {}
+.card__body {}
+.card__body--compact {}`);
+
+  expect(entry.modifiers).toMatchObject([{ name: "card--dense", description: "Dense card." }]);
+  expect(entry.modifiers).toHaveLength(1);
+  expect(entry.parts).toMatchObject([
+    {
+      name: "body",
+      modifiers: [{ name: "card__body--compact", description: "Compact body.", interaction: true }],
+    },
+  ]);
+});
+
+test.each([
+  ["bare", ".compact", "compact"],
+  ["rscss", ".-compact", "-compact"],
+  [
+    { structure: "attribute", separator: "data-" } as const,
+    '[data-size="compact"]',
+    'data-size="compact"',
+  ],
+] as const)(
+  "discovers a CSS-backed part modifier with the %s convention",
+  (modifierConvention, suffix, name) => {
+    const [entry] = parseCssDocs(
+      `/** @component card
+ * @part .body {@as content} - Body.
+ */ .card {}
+.card .body {}
+.card .body${suffix} {}
+.card .body${suffix}:hover {}
+.card .body .child${suffix} {}`,
+      { modifierConvention },
+    );
+    const body = entry.parts.find((part) => part.name === "content");
+
+    expect(body?.modifiers).toMatchObject([{ name }]);
+    expect(body?.modifiers).toHaveLength(1);
+    expect(entry.modifiers).toEqual([]);
+  },
+);
+
+test("does not guess between independently evidenced parts in one compound", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .body - Body.
+ * @part .label - Label.
+ */ .card {}
+.card .body {}
+.card .label {}
+.card .body.label {}`,
+    { modifierConvention: "bare" },
+  );
+
+  expect(entry.parts.flatMap((part) => part.modifiers ?? [])).toEqual([]);
+});
+
+test("discovers a modifier on an explicitly documented part without a standalone rule", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .body {@as content} - Body.
+ * @modifier .-compact - Compact.
+ */ .card {}
+.card .body.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+
+  expect(entry.parts).toMatchObject([
+    { name: "content", modifiers: [{ name: "-compact", description: "Compact." }] },
+  ]);
+  expect(entry.modifiers).toEqual([]);
+});
+
+test("attaches qualified modifier prose to the named owner without affecting siblings", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @modifier body.-compact {@as condensed} {@interaction} - Compact body.
+ * @modifier .label.-compact - Compact label.
+ * @affects modifier(body.-compact) -> card - Changes the card.
+ * @part .body {@as body} - Body.
+ * @part .label - Label.
+ */ .card {}
+.card .body.-compact {}
+.card .label.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+
+  expect(entry.parts.find((part) => part.name === "body")?.modifiers).toMatchObject([
+    {
+      name: "condensed",
+      selector: ".-compact",
+      description: "Compact body.",
+      interaction: true,
+      affects: [{ target: "card", description: "Changes the card." }],
+    },
+  ]);
+  expect(entry.parts.find((part) => part.name === "label")?.modifiers).toMatchObject([
+    { name: "-compact", description: "Compact label." },
+  ]);
+  expect(entry.parts.find((part) => part.name === "label")?.modifiers?.[0].affects).toBeUndefined();
+  expect(entry.modifiers).toEqual([]);
+});
+
+test("attaches qualified attribute modifier prose without creating missing modifiers", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .body {@as content} - Body.
+ * @modifier content[data-size="compact"] - Compact.
+ * @modifier content[data-size="missing"] - Missing.
+ */ .card {}
+.card .body[data-size="compact"] {}`,
+    { modifierConvention: { structure: "attribute", separator: "data-" } },
+  );
+
+  expect(entry.parts[0].modifiers).toMatchObject([
+    { selector: '[data-size="compact"]', description: "Compact." },
+  ]);
+  expect(entry.parts[0].modifiers).toHaveLength(1);
+});
+
+test("resolves qualified modifier relationships without choosing a same-named sibling", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ * @modifier body.-old {@deprecated} {@replacement body.-new} - Old.
+ * @modifier label.-old {@alias body.-new} - Alias.
+ */ .card {}
+.card .body.-old {}
+.card .body.-new {}
+.card .label.-old {}
+.card .label.-new {}`,
+    { modifierConvention: "rscss" },
+  );
+  const body = entry.parts.find((part) => part.name === "body");
+  const label = entry.parts.find((part) => part.name === "label");
+
+  expect(body?.modifiers?.find((modifier) => modifier.name === "-old")?.deprecated).toMatchObject({
+    target: "body.-new",
+    canonicalSource: "authored",
+  });
+  expect(label?.modifiers?.find((modifier) => modifier.name === "-old")?.alias).toMatchObject({
+    target: "body.-new",
+    canonicalSource: "authored",
+  });
+});
+
+test("projects private qualified modifier prose by owner, not just modifier spelling", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .body {@as body} - Body.
+ * @part .label {@as label} - Label.
+ * @modifier body.-compact {@private} - Shared prose.
+ * @modifier label.-compact - Shared prose.
+ */ .card {}
+.card .body.-compact {}
+.card .label.-compact {}`,
+    { modifierConvention: "rscss" },
+  );
+  const body = entry.parts.find((part) => part.name === "body")!;
+  const label = entry.parts.find((part) => part.name === "label")!;
+  body.modifiers![0].description = "Shared prose.";
+
+  const projected = projectPublicEntry(entry);
+
+  expect(
+    projected.parts.find((part) => part.name === "body")?.modifiers?.[0].description,
+  ).toBeUndefined();
+  expect(projected.parts.find((part) => part.name === "label")?.modifiers?.[0].description).toBe(
+    "Shared prose.",
+  );
+  expect(label.modifiers?.[0].description).toBe("Shared prose.");
+});
+
+test("collects scoped and nested part modifiers without entering pseudo-element selectors", () => {
+  const [entry] = parseCssDocs(
+    `/** @component card
+ * @part .body - Body.
+ */ .card {}
+@scope (.card) {
+  :scope .body {
+    &.-compact {}
+    &::before.-invalid {}
+    &:is(.-nested) {}
+  }
+}`,
+    { modifierConvention: "rscss" },
+  );
+
+  expect(entry.parts.find((part) => part.name === "body")?.modifiers).toMatchObject([
+    { name: "-compact" },
+  ]);
+  expect(entry.parts.find((part) => part.name === "body")?.modifiers).toHaveLength(1);
+});
+
+test("preserves the CSS selector when naming a part modifier", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier .card__body--compact {@as condensed} {@deprecated} - Use the default body.
+ */
+.card {}
+.card__body {}
+.card__body--compact {}`);
+
+  expect(entry.modifiers).toEqual([]);
+  expect(entry.parts[0].modifiers).toMatchObject([
+    {
+      name: "condensed",
+      selector: ".card__body--compact",
+      description: "Use the default body.",
+      deprecated: {},
+    },
+  ]);
+});
+
+test("resolves authored relationships between CSS-backed part modifiers", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier .card__body--old {@as old-body} {@deprecated} {@replacement .card__body--new} - Old.
+ * @modifier .card__body--alias {@alias .card__body--new} - Alias.
+ * @modifier .card__body--broken {@alias .card__body--absent} - Broken.
+ */
+.card {}
+.card__body {}
+.card__body--old {}
+.card__body--new {}
+.card__body--alias {}
+.card__body--broken {}`);
+
+  const modifiers = entry.parts[0].modifiers ?? [];
+
+  expect(modifiers.find(({ name }) => name === "old-body")?.deprecated).toMatchObject({
+    canonical: "card__body--new",
+    target: ".card__body--new",
+    canonicalSource: "authored",
+  });
+  expect(modifiers.find(({ name }) => name === "card__body--alias")?.alias).toMatchObject({
+    canonical: "card__body--new",
+    target: ".card__body--new",
+    canonicalSource: "authored",
+  });
+  expect(modifiers.find(({ name }) => name === "card__body--broken")?.alias).toBeUndefined();
+  expect(entry.modifiers).toEqual([]);
 });
 
 test("does not apply attribute documentation to a different same-named class", () => {

@@ -9,6 +9,7 @@ import { createApp, nextTick, ref } from "vue";
 import { apiSidebarKey } from "../../.vitepress/theme/api-sidebar.ts";
 import theme from "../../.vitepress/theme/index.ts";
 import VersionBanner from "../../.vitepress/theme/layouts/VersionBanner.vue";
+import { siteDocsVersions } from "../../.vitepress/versions/versions.ts";
 
 import customCss from "../../.vitepress/theme/styles/custom.css?raw";
 
@@ -17,6 +18,11 @@ const { mockUseData, mockUseRoute } = vi.hoisted(() => ({
   mockUseRoute: vi.fn(),
 }));
 
+vi.mock(import("../../.vitepress/versions/versions.ts"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const { next: _next, ...withoutPreview } = actual.siteDocsVersions;
+  return { ...actual, siteDocsVersions: withoutPreview };
+});
 vi.mock(import("@viteplus/versions/fallback"), async (importOriginal) => ({
   ...(await importOriginal()),
   installVersionFallback: vi.fn(),
@@ -126,6 +132,22 @@ test("the released homepage stays banner-free without a registered preview", asy
     expect(wrapper.getComponent(VersionBanner).props("kind")).toBe("current");
   } finally {
     wrapper.unmount();
+  }
+});
+
+test("the released homepage shows the preview banner when a preview is registered", () => {
+  siteDocsVersions.next = "next";
+  try {
+    const data = layoutData();
+    data.theme.value.banner = { rules: [{ id: "current-preview", enabled: true }] };
+    const wrapper = mount(theme.Layout, { global: { provide: { [apiSidebarKey]: undefined } } });
+    try {
+      expect(wrapper.getComponent(VersionBanner).props("kind")).toBe("current-preview");
+    } finally {
+      wrapper.unmount();
+    }
+  } finally {
+    delete siteDocsVersions.next;
   }
 });
 

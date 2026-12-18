@@ -18,9 +18,9 @@ syntax compares parsed grammar, inheritance compares booleans, and initial value
 Values such as `0` and `0px` retain their distinction.
 
 `{@initial}` describes registration semantics, not every runtime fallback or an arbitrary default.
-Migration preserves ambiguous legacy defaults for review. Registered-value checks cover initial
-values, assignments, and `var()` fallbacks. Universal syntax and runtime substitutions such as
-`var()`/`env()` cannot be validated as known static values and are skipped where appropriate.
+Registered-value checks cover initial values, assignments, and `var()` fallbacks. Universal syntax
+and runtime substitutions such as `var()`/`env()` cannot be validated as known static values and
+are skipped where appropriate.
 
 ## Consumed tokens
 

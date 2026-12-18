@@ -60,7 +60,7 @@ export function structureComponents<T extends { name: string }>(
   resolve: (name: string) => T | undefined,
 ): T[] {
   const components = new Map<string, T>();
-  const self = entry.className.startsWith(".") ? entry.className.slice(1) : entry.className;
+  const self = entry.className?.startsWith(".") ? entry.className.slice(1) : entry.className;
   const add = (name: string): void => {
     const component = resolve(name);
     if (component) components.set(component.name, component);

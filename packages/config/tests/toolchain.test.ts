@@ -25,6 +25,7 @@ import coverageConfig from "../../../vite.coverage.config.ts";
 import { baseConfig } from "../../../vite.shared.ts";
 import cliConfig from "../../cli/vite.config.ts";
 import coreConfig from "../../core/vite.config.ts";
+import embeddedEstreeConfig from "../../embedded-estree/vite.config.ts";
 import indexConfig from "../../index/vite.config.ts";
 import providersConfig from "../../providers/vite.config.ts";
 import regexConfig from "../../regex/vite.config.ts";
@@ -780,6 +781,9 @@ test("merged configs retain required artifact and publishing boundaries", () => 
   });
   expect(coreConfig.run?.tasks?.build).toContain("sync-model-schema.mts");
   expect(configConfig.pack).toMatchObject({ entry: ["src/index.ts", "src/migrate.ts"] });
+  expect(embeddedEstreeConfig.pack).toMatchObject({
+    entry: ["src/index.ts", "src/babel.ts", "src/node.ts", "src/oxc.ts"],
+  });
   expect(indexConfig.pack).toMatchObject({ entry: ["src/index.ts", "src/output.ts"] });
   expect(rulesConfig.pack).toMatchObject({
     entry: ["src/index.ts", "src/docs.ts"],

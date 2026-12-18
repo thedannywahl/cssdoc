@@ -1,12 +1,23 @@
-import type { CssDocConfiguration } from "@cssdoc/core";
+import type { CssDocEntry, CssInterpolationRange } from "@cssdoc/core";
 import { resolveParser, type CssDialect, type CssParse } from "@cssdoc/dialects";
-import type { CssDocIndex, CssValueSites, SourceSpan } from "@cssdoc/index";
+import type { SourceSpan } from "@cssdoc/index";
 import { lintIndexedCssDocs } from "@cssdoc/lint-core";
-import type { Diagnostic, RuleSeverities, RuleSeveritiesByTag } from "@cssdoc/providers";
+import type {
+  Diagnostic,
+  RuleSeverities,
+  RuleSeveritiesByTag,
+  UndocumentedSelectorReference,
+} from "@cssdoc/providers";
 import { isRuleId } from "@cssdoc/rules";
 import { ruleDocsUrl } from "@cssdoc/rules/docs";
 
+import type { DocumentIndexCache } from "./document-index.ts";
 import type { ConfigScope, LspDiagnostic, LspRange } from "./types.ts";
+
+/** Deferred parser-backed evidence for the current host source. */
+type UndocumentedReferences = (
+  entries: readonly CssDocEntry[],
+) => readonly UndocumentedSelectorReference[];
 
 /**
  * Restore a masked interpolation in a diagnostic message. `projected` is the CSS the linter saw
@@ -102,16 +113,13 @@ export function cssDiagnostics(
   dialect: CssDialect,
   source: string,
   scopeForPath: (path?: string) => ConfigScope,
-  documentIndex: (
-    text: string,
-    path: string | undefined,
-    dialect: CssDialect,
-    configuration: CssDocConfiguration | undefined,
-    parse: CssParse,
-    cacheKey: string,
-  ) => { index: CssDocIndex; valueSites: CssValueSites },
+  documentIndex: DocumentIndexCache["index"],
   parseOverride?: () => CssParse,
   cacheKey = "",
+  interpolations?: readonly CssInterpolationRange[],
+  recordEndOffsets?: readonly number[],
+  undocumentedSelectorReferences?: UndocumentedReferences,
+  generatedRoots?: (entries: CssDocEntry[]) => readonly number[],
 ): LspDiagnostic[] {
   try {
     const scope = scopeForPath(path);
@@ -127,6 +135,9 @@ export function cssDiagnostics(
       scope.configuration,
       parse,
       cacheKey,
+      interpolations,
+      recordEndOffsets,
+      generatedRoots,
     );
     const context = scope.lintContext?.(path, source, index);
     const diags = lintIndexedCssDocs(text, {
@@ -140,7 +151,9 @@ export function cssDiagnostics(
       ruleOptions: policy.ruleOptions,
       ruleSeveritiesByTag: tagSeveritiesForPath(scope, path),
       providerScopeComplete: context?.complete ?? scope.providerScopeComplete,
+      interpolations,
       valueSites,
+      undocumentedSelectorReferences,
     });
     return diags.map((diagnostic) => authoringDiagnostic(diagnostic, text, source));
   } catch (error) {

@@ -66,6 +66,10 @@ function dependencyChunkName(id: string): string | null {
   if (searchPart !== undefined) return searchPart;
   const release = id.split("/releases/")[1]?.split("/playground/dist/");
   if (release?.length === 2) return `cssdoc-${release[0]}-${release[1]}`;
+  if (!id.includes("/node_modules/")) {
+    const workspace = id.split("/packages/")[1]?.split("/dist/");
+    if (workspace?.length === 2) return `cssdoc-workspace-${workspace[0]}`;
+  }
   const dependency = id.split("/node_modules/").at(-1);
   if (dependency === undefined || dependency === id) return null;
   const segments = dependency.split("/");

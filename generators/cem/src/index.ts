@@ -36,7 +36,7 @@ interface CemDeclaration {
   kind: "class";
   customElement: true;
   name: string;
-  tagName: string;
+  tagName?: string;
   description?: string;
   deprecated?: string;
   cssProperties: CemCssProperty[];
@@ -91,7 +91,7 @@ export function toCem(
     kind: "class",
     customElement: true,
     name: entry.name,
-    tagName: stripDot(entry.className),
+    ...(entry.className ? { tagName: stripDot(entry.className) } : {}),
     description: linkedMarkdownDescription(entry, entry.summary, references),
     deprecated: linkedMarkdownDescription(entry, entry.deprecated, references),
     cssProperties: entry.cssPropertiesDeclared.map((p) => ({

@@ -1,3 +1,4 @@
+import { isAbsolute, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { TextDocument } from "vscode-languageserver-textdocument";
@@ -10,6 +11,28 @@ export const fsPathOf = (uri: string): string | undefined => {
     return undefined;
   }
 };
+
+/** Finds the most specific workspace containing a path. */
+export function workspaceRootFor(roots: readonly string[], path: string): string | undefined {
+  return roots
+    .filter((root) => isWithinWorkspace(root, path))
+    .toSorted((a, b) => b.length - a.length)[0];
+}
+
+/** Checks a path without permitting it to escape its workspace root. */
+export function isWithinWorkspace(root: string, path: string): boolean {
+  const rel = relative(root, path);
+  return !rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel);
+}
+
+/** Removes workspace paths for folders removed by the client. */
+export function removeWorkspacePaths(
+  roots: readonly string[],
+  folders: ReadonlyArray<{ uri: string }>,
+): string[] {
+  const removed = new Set(folders.map((folder) => fsPathOf(folder.uri)));
+  return roots.filter((root) => !removed.has(root));
+}
 
 /** Resolve file workspace folders and report unsupported URI schemes. */
 export function workspacePaths(

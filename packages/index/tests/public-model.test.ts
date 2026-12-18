@@ -1,8 +1,325 @@
-import { CssDocConfiguration, mergeInheritedEntry, parseCssDocs } from "@cssdoc/core";
+import {
+  CssDocConfiguration,
+  CssDocTagDefinition,
+  mergeInheritedEntry,
+  parseCssDocs,
+  toJson,
+} from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
-import { createIndex, projectPublicSnapshot, resolveEntryProseLinks } from "../src/index.ts";
+import {
+  createIndex,
+  projectPublicSnapshot,
+  projectRenderSnapshot,
+  resolveEntryProseLinks,
+} from "../src/index.ts";
 import { projectPublicModel } from "../src/public-model.ts";
+
+test("rejects forged typed values before public model projection", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["high"] },
+      },
+    }),
+  );
+  const entries = parseCssDocs("/** @component button\n * @priority high\n */ .button {}", {
+    configuration,
+  });
+  const occurrence = entries[0].customBlockData!.occurrences[0];
+  if (occurrence.state === "untyped") throw new Error("Expected a typed occurrence.");
+  occurrence.value = "forged";
+
+  expect(() => projectPublicSnapshot(entries)).toThrow("does not match its declaration");
+  expect(() => projectPublicSnapshot(entries, { includePrivate: true })).toThrow(
+    "does not match its declaration",
+  );
+  expect(() => projectRenderSnapshot(entries, { includePrivate: true })).toThrow(
+    "does not match its declaration",
+  );
+});
+
+test("does not publish a forged public flag on private or ambiguous custom-block metadata", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "internal", syntaxKind: "inline", aliasFor: "private" }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      allowMultiple: true,
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "string" },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  const entries = parseCssDocs(
+    `/** @component button
+ * @priority hidden {@private} - Secret one.
+ * @priority hidden {@internal} - Secret two.
+ * @priority hidden {@unknown} - Secret three.
+ * @priority "{@private}" - Quoted value.
+ */ .button {}`,
+    { configuration },
+  );
+  for (const occurrence of entries[0].customBlockData!.occurrences) occurrence.private = false;
+
+  for (const options of [{ configuration }, {}]) {
+    const [projected] = projectPublicSnapshot(entries, options);
+
+    expect(projected.customBlockData?.occurrences).toHaveLength(1);
+    expect(projected.customBlockData?.occurrences[0]).toMatchObject({ value: "{@private}" });
+    expect(JSON.stringify(projected)).not.toContain("Secret");
+  }
+});
+
+test("does not publish private metadata from legacy custom blocks", () => {
+  const [entry] = parseCssDocs("/** @component button */ .button {}");
+  entry.customBlocks = {
+    note: [
+      "{@private} - Secret.",
+      "{@unknown} - Ambiguous.",
+      '"{@private}" - Quoted.',
+      "- Prose with {@private}.",
+    ],
+    secret: ["{@private} - Hidden."],
+  };
+
+  const [projected] = projectPublicSnapshot([entry]);
+
+  expect(projected.customBlocks?.note).toEqual([
+    '"{@private}" - Quoted.',
+    "- Prose with {@private}.",
+  ]);
+  expect(projected.customBlocks).not.toHaveProperty("secret");
+
+  entry.customBlocks = { secret: ["{@private} - Hidden."] };
+
+  expect(projectPublicSnapshot([entry])[0].customBlocks).toBeUndefined();
+});
+
+test("projects custom block prose and drops typed values containing private links", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      allowMultiple: true,
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "string" },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  const entries = parseCssDocs(
+    `/** @component button
+ * @priority high - See {@link secret | details}.
+ * @priority low {@private} - Private text.
+ * @priority "{@link secret | details}" - Value contains a private link.
+ */ .button {}
+/** @component secret {@private} */ .secret {}`,
+    { configuration },
+  );
+  const original = structuredClone(entries);
+  const [projected] = projectPublicSnapshot(entries, { configuration });
+  const occurrences = projected.customBlockData?.occurrences;
+
+  expect(entries).toEqual(original);
+  expect(occurrences).toHaveLength(1);
+  expect(occurrences?.[0]).toMatchObject({
+    state: "valid",
+    value: "high",
+    prose: "See details.",
+  });
+  expect(projected.customBlocks?.priority).toEqual([occurrences?.[0].rawText]);
+  expect(JSON.stringify(projected.customBlockData)).not.toContain("secret");
+  expect(() => projectPublicSnapshot([projected], { configuration })).not.toThrow();
+
+  entries[0].customBlockData!.occurrences = [entries[0].customBlockData!.occurrences[2]];
+  const [empty] = projectPublicSnapshot(entries, { configuration });
+
+  expect(empty.customBlockData).toBeUndefined();
+  expect(empty.customBlocks).toBeUndefined();
+});
+
+test("fails closed without custom inline aliases and redacts chained private links when configured", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "reference", syntaxKind: "inline", aliasFor: "link" }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "refalias", syntaxKind: "inline", aliasFor: "reference" }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "boolean" },
+      },
+    }),
+  );
+  const entries = parseCssDocs(
+    `/** @component button
+ * @priority true - See {@refalias secret | detail}.
+ */ .button {}
+/** @component secret {@private} */ .secret {}`,
+    { configuration },
+  );
+
+  expect(() => projectPublicSnapshot(entries)).toThrow("supply its active configuration");
+
+  const [projected] = projectPublicSnapshot(entries, { configuration });
+
+  expect(JSON.stringify(projected)).not.toContain("secret");
+  expect(projected.customBlockData?.occurrences[0]).toMatchObject({
+    prose: "See detail.",
+  });
+
+  const malformed = parseCssDocs(
+    "/** @component button\n * @priority true - See {@link secret\n */ .button {}",
+    { configuration },
+  );
+
+  expect(() => projectPublicSnapshot(malformed, { configuration })).toThrow("correct its syntax");
+});
+
+test("preserves unknown inline prose with a supplied vocabulary and ignores code examples", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(new CssDocTagDefinition({ tagName: "note", syntaxKind: "block" }));
+  const entries = parseCssDocs(
+    "/** @component button\n * @note - Text {@unknown value} and `{@link secret}`.\n */ .button {}",
+    { configuration },
+  );
+  const [projected] = projectPublicSnapshot(entries, { configuration });
+
+  expect(projected.customBlocks?.note).toEqual(["- Text {@unknown value} and `{@link secret}`."]);
+});
+
+test("checks typed value and prose independently of the stored raw text", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "refalias", syntaxKind: "inline", aliasFor: "link" }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "string" },
+      },
+    }),
+  );
+  const [entry] = parseCssDocs(
+    '/** @component button\n * @priority "{@refalias secret | label}" - Text.\n */ .button {}',
+    { configuration },
+  );
+  const occurrence = entry.customBlockData!.occurrences[0];
+  if (occurrence.state === "untyped") throw new Error("Expected a typed occurrence.");
+  occurrence.rawText = "safe";
+
+  expect(() => projectPublicSnapshot([entry])).toThrow("supply its active configuration");
+  expect(projectPublicSnapshot([entry], { configuration })[0].customBlockData).toBeUndefined();
+
+  occurrence.rawValue = "safe";
+  occurrence.value = "safe";
+  occurrence.prose = "{@refalias secret | label}";
+
+  expect(() => projectPublicSnapshot([entry])).toThrow("supply its active configuration");
+
+  const [projected] = projectPublicSnapshot([entry], { configuration });
+
+  expect(projected.customBlockData?.occurrences[0]).toMatchObject({ prose: "label" });
+  expect(JSON.stringify(projected)).not.toContain("secret");
+});
+
+test("projects composed properties only when every origin is uniquely public", () => {
+  const [owner, visible, hidden] = parseCssDocs(
+    `/** @component card */ .card {}
+/** @component shared */ .shared {}
+/** @component secret {@private} */ .secret {}`,
+    { fileName: "components.css" },
+  );
+  const target = (name: string) => ({
+    name,
+    kind: "component" as const,
+    sourceKey: "components.css",
+  });
+  owner.cssPropertiesDeclared = [
+    { name: "--own" },
+    { name: "--visible", composedFrom: [target("shared")] },
+    { name: "--hidden", composedFrom: [target("shared"), target("secret")] },
+    { name: "--unknown", composedFrom: [target("missing")] },
+  ];
+  const entries = [owner, visible, hidden];
+
+  expect(projectPublicSnapshot(entries)[0].cssPropertiesDeclared.map(({ name }) => name)).toEqual([
+    "--own",
+    "--visible",
+  ]);
+  expect(JSON.stringify(projectPublicSnapshot(entries))).not.toContain("secret");
+  expect(
+    projectPublicSnapshot(entries, { includePrivate: true })[0].cssPropertiesDeclared,
+  ).toHaveLength(4);
+  expect(toJson(entries)).toContain('"name": "--visible"');
+  expect(toJson(entries)).not.toContain('"name": "--hidden"');
+  expect(projectPublicSnapshot([owner, visible, hidden, visible])[0].cssPropertiesDeclared).toEqual(
+    [{ name: "--own" }],
+  );
+});
+
+test("projects selector contexts only for uniquely resolved public targets", () => {
+  const [owner, visible, hidden] = parseCssDocs(
+    `/** @component card */ .card {}
+/** @component visible */ .visible {}
+/** @component secret {@private} */ .secret {}`,
+    { fileName: "components.css" },
+  );
+  owner.selectorContexts = ["visible", "secret", "missing"].map((name) => ({
+    target: { name, kind: "component", sourceKey: "components.css" },
+    start: 5,
+    end: 15,
+  }));
+  const [publicOwner] = projectPublicSnapshot([owner, visible, hidden]);
+
+  expect(publicOwner.selectorContexts?.map(({ target }) => target.name)).toEqual(["visible"]);
+  expect(JSON.stringify(publicOwner)).not.toContain("secret");
+  expect(
+    projectPublicSnapshot([owner, visible, hidden, visible])[0].selectorContexts,
+  ).toBeUndefined();
+  expect(
+    projectPublicSnapshot([owner, visible, hidden], { includePrivate: true })[0].selectorContexts,
+  ).toHaveLength(3);
+
+  owner.selectorContexts[0].target.sourceKey = "";
+
+  expect(projectPublicSnapshot([owner, visible, hidden])[0].selectorContexts).toBeUndefined();
+
+  owner.selectorContexts[0].target.sourceKey = "components.css";
+  owner.selectorContexts[0].target.providerId = "";
+
+  expect(projectPublicSnapshot([owner, visible, hidden])[0].selectorContexts).toBeUndefined();
+});
 
 test("reconciles membership for closed public snapshots", () => {
   const entries = parseCssDocs(`/** @component parent
@@ -705,6 +1022,26 @@ test("projects private links throughout members and structure without mutating t
   ]) {
     expect(paths).toContain(path);
   }
+});
+
+test("projects private links in part-owned pseudo descriptions", () => {
+  const index = createIndex(`/** @component panel */ .panel {}
+/** @component secret {@private} */ .secret {}`);
+  const entry = {
+    ...index.entries[0],
+    parts: [
+      {
+        name: "title",
+        pseudoElements: [{ name: "before", description: "See {@link secret | hidden}." }],
+      },
+    ],
+  };
+  const [projected] = projectPublicModel([entry], {
+    lookupFor: () => ({ workspace: { complete: true, sources: [{ index }] } }),
+    literalText: (text) => `[${text}]`,
+  });
+
+  expect(projected.parts[0].pseudoElements?.[0].description).toBe("See [hidden].");
 });
 
 test("removes private effect targets and private inheritance identities from public models", () => {

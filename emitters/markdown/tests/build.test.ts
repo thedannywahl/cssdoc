@@ -76,6 +76,9 @@ test("single-source builds require a portable source key and reject source array
     expect(() => buildCssApi({ index, css, sourceKey: "card.css", outDir })).toThrow(
       /either an index/u,
     );
+    expect(() => buildCssApi({ index, outDir, resolveInterpolations: () => [] })).toThrow(
+      /either an index/u,
+    );
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }

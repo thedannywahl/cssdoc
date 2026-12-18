@@ -5,6 +5,53 @@ import { expect, test, vi } from "vite-plus/test";
 import { CssDocLanguageService } from "../../src/service.ts";
 import { EmbeddedIndexCache } from "../../src/service/embedded-index.ts";
 
+test("embedded authoring hover recognizes dynamic part families without inventing selector names", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const source =
+    "const style = css`/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-${size} {}`;";
+  const offset = source.indexOf(".card__item-${size}") + 3;
+  const before = source.slice(0, offset).split("\n");
+  const position = { line: before.length - 1, character: before.at(-1)!.length };
+
+  expect(service.hover(source, position, "/app/card.ts", "typescript")?.contents).toContain(
+    "Dynamic items.",
+  );
+
+  const unknown = "const style = css`/** @component card */ .${prefix}card {}`;";
+  const unknownPosition = { line: 0, character: unknown.indexOf(".${prefix}card") + 4 };
+
+  expect(service.hover(unknown, unknownPosition, "/app/card.ts", "typescript")).toBeUndefined();
+  expect(
+    service.definition(unknown, unknownPosition, "/app/card.ts", "typescript"),
+  ).toBeUndefined();
+});
+
+test("embedded diagnostics recognize dynamic part families", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const source =
+    "const style = css`/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-${size} {}`;";
+
+  expect(
+    service
+      .diagnostics(source, "typescript", "/app/card.ts")
+      .filter(({ code }) => code === "surface-not-found"),
+  ).toEqual([]);
+});
+
+test("embedded diagnostics don't borrow selectors from later templates", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const source = [
+    "const first = css`/** @component card",
+    " * @modifier .card--foreign - Not in this template.",
+    " */ .card {}`;",
+    "const second = css`.card--foreign {}`;",
+  ].join("\n");
+
+  expect(service.diagnostics(source, "typescript", "/app/card.ts")).toContainEqual(
+    expect.objectContaining({ code: "surface-not-found" }),
+  );
+});
+
 test("reuses the embedded parser analysis for unchanged diagnostics", () => {
   const source = `<template>A</template>
 <style lang="scss">/** @component scss */ .scss { $color: red; }</style>

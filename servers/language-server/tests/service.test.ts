@@ -51,6 +51,20 @@ test("embedded indexes are reused for unchanged projections and released on clos
   expect(cache.index(text, path, "html", configuration)).not.toBe(afterClose);
 });
 
+test("embedded indexes invalidate when interpolation ranges move in an identical projection", () => {
+  const cache = new EmbeddedIndexCache(createIndex);
+  const path = "/app/card.ts";
+  const source = "const style = css`/** @component card */ .card {} .card__${a}aaaa {}`;";
+  const changed = source.replace("${a}aaaa", "aaaa${a}");
+  cache.open(path);
+  const first = cache.index(source, path, "js", undefined);
+  const second = cache.index(changed, path, "js", undefined);
+
+  expect(second).not.toBe(first);
+  expect(first.entries[0].parts.map(({ name }) => name)).toEqual(["card__*"]);
+  expect(second.entries[0].parts.map(({ name }) => name)).toEqual(["card__aaaa*"]);
+});
+
 test("embedded indexes and diagnostics invalidate when a region's dialect changes", () => {
   const source = `<style lang="scss">/** @component scss */ .scss { $color: red; }</style>
 <style lang="less">/** @component less */ .less { .mixin(); }</style>`;
@@ -912,7 +926,7 @@ const Button = styled.button\`
   expect(diags.some((d) => d.code === "missing-summary")).toBe(true);
 });
 
-test("structure diagnostics resolve a cross-file sibling and restore masked ${…} for display", () => {
+test("structure diagnostics do not claim unresolved interpolated selectors are unknown", () => {
   // The workspace scope knows the `close-button` sibling (any prefix — here `vendor-`).
   const svc = new CssDocLanguageService(
     createIndex(
@@ -930,6 +944,7 @@ test("structure diagnostics resolve a cross-file sibling and restore masked ${�
     " * .${p}alert {",
     " *   .${p}close-button {}",
     " *   .${p}bogus {}",
+    " *   .static-bogus {}",
     " * }",
     " */",
     ".${p}alert {}",
@@ -939,27 +954,25 @@ test("structure diagnostics resolve a cross-file sibling and restore masked ${�
     .diagnostics(ts, "typescript", "alert.ts")
     .filter((d) => d.code === "structure-unknown-selector");
 
-  // `.${p}close-button` resolves to the sibling; only `.${p}bogus` is unknown.
+  // Dynamic names are inconclusive; the independent static name is still checked.
   expect(structure).toHaveLength(1);
-  // Its message shows the source interpolation, not the masked projection (`.aaaabogus`).
-  expect(structure[0].message).toContain(".${p}bogus");
-  expect(structure[0].message).not.toContain("aaaa");
+  expect(structure[0].message).toContain(".static-bogus");
 });
 
-test("embedded hover restores ${…} and renders the full card even with an empty sectionOrder", () => {
+test("embedded hover restores interpolated prose and renders the full card with an empty sectionOrder", () => {
   const svc = new CssDocLanguageService(createIndex(""));
   svc.setHoverDetail("full", {}, []); // the client's default empty order must not blank the card
   const ts = [
     "export const alert = css`",
     "/**",
-    " * @component alert - An alert.",
+    " * @component alert - An alert for ${p} users.",
     " * @modifier -color-info — Informational (default).",
     " */",
-    ".${p}alert {}",
-    ".${p}alert.-color-info {}",
+    ".alert {}",
+    ".alert.-color-info {}",
     "`;",
   ].join("\n");
-  const off = ts.indexOf("\n.${p}alert {") + 4; // inside the class of the rule declaration
+  const off = ts.indexOf("\n.alert {") + 4;
   const before = ts.slice(0, off);
   const position = {
     line: before.split("\n").length - 1,
@@ -967,7 +980,7 @@ test("embedded hover restores ${…} and renders the full card even with an empt
   };
   const contents = svc.hover(ts, position, "alert.ts", "typescript")?.contents ?? "";
 
-  expect(contents).toContain(".${p}alert"); // interpolation restored, not the masked `.aaaaalert`
+  expect(contents).toContain("${p} users");
   expect(contents).not.toContain("aaaa");
   expect(contents).toContain("Modifiers"); // the full card, not just the one-line header
 });
@@ -985,10 +998,10 @@ test("embedded hover renders an escaped fenced @example: real fence, prose, unma
     ' * <div class="${p}alert"></div>',
     " * " + f,
     " */",
-    ".${p}alert {}",
+    ".alert {}",
     bt + ";",
   ].join("\n");
-  const off = ts.indexOf("\n.${p}alert {") + 4;
+  const off = ts.indexOf("\n.alert {") + 4;
   const before = ts.slice(0, off);
   const position = {
     line: before.split("\n").length - 1,
@@ -1027,10 +1040,10 @@ test("embedded hover: var() chain resolves, [class*] shows the family, a sibling
   const ts = [
     "export const alert = css" + bt,
     "/**\n * @component alert - An alert.\n * @modifier -icon-* — Swap the glyph.\n */",
-    ".${p}alert {}",
-    ".${p}alert.-color-info { border-color: var(--info-border); }",
-    '.${p}alert[class*="-icon-"] { color: red; }',
-    ".${p}alert > .${p}close-button {}",
+    ".alert {}",
+    ".alert.-color-info { border-color: var(--info-border); }",
+    '.alert[class*="-icon-"] { color: red; }',
+    ".alert > .vendor-close-button {}",
     bt + ";",
   ].join("\n");
   const hoverAt = (needle: string, delta: number) => {
@@ -1058,7 +1071,7 @@ test("embedded hover: var() chain resolves, [class*] shows the family, a sibling
   expect(attrHover).toContain("Swap the glyph");
 
   // ③ a sibling component reference shows that component's own card.
-  const sibHover = hoverAt("> .${p}close-button", 5) ?? "";
+  const sibHover = hoverAt("> .vendor-close-button", 5) ?? "";
 
   expect(sibHover).toContain("A dismiss control.");
   expect(sibHover).toContain("close-button");

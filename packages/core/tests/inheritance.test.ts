@@ -5,6 +5,31 @@ import { projectPublicEntry } from "../src/examples.ts";
 import { mergeInheritedEntry } from "../src/inheritance.ts";
 import { toJson } from "../src/lite.ts";
 import { parseCssDocs } from "../src/parse.ts";
+import { partModifierBodyKey, resolvePartModifierSubject } from "../src/part-modifier-identity.ts";
+
+test("modifier resolution rejects absent modifiers on a known part", () => {
+  expect(resolvePartModifierSubject([{ name: "body" }], "body", ".-compact").status).toBe(
+    "missing",
+  );
+});
+
+test("unqualified modifier prose has no owner identity when no unique surface exists", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @modifier .-compact {@private} - Private.
+ */ .card {}`);
+  const body = entry.prose!.find((item) => item.tag === "modifier")!;
+  const modifier = { name: "-compact", prop: "compact" };
+
+  expect(partModifierBodyKey(entry, body).status).toBe("invalid");
+
+  entry.parts = [{ name: "body", modifiers: [modifier] }];
+
+  expect(partModifierBodyKey(entry, body).status).toBe("valid");
+
+  entry.parts.push({ name: "label", modifiers: [modifier] });
+
+  expect(partModifierBodyKey(entry, body).status).toBe("invalid");
+});
 
 test("inherits descriptions only for uniquely matching canonical surfaces", () => {
   const [base, child] = parseCssDocs(`/** @component base */ .base {}
@@ -119,6 +144,170 @@ test("inherits part modifier prose only through a uniquely matching part", () =>
   expect(
     mergeInheritedEntry(child, base, config).parts[0].modifiers?.[0].description,
   ).toBeUndefined();
+});
+
+test("inherits part modifier prose by owner and CSS identity without conflating privacy", () => {
+  const [base, child] = parseCssDocs(`/** @component base
+ * @modifier one.-compact - Shared.
+ * @modifier two.-compact {@private} - Shared.
+ */ .base {}
+/** @component child */ .child {}`);
+  base.parts = [
+    {
+      name: "one",
+      modifiers: [
+        { name: "small", prop: "compact", selector: ".-compact", description: "Shared." },
+      ],
+    },
+    { name: "two", modifiers: [{ name: "-compact", prop: "compact", description: "Shared." }] },
+  ];
+  child.parts = [
+    { name: "one", modifiers: [{ name: "-compact", prop: "compact" }] },
+    { name: "two", modifiers: [{ name: "compact", prop: "compact", selector: ".-compact" }] },
+  ];
+
+  const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration());
+  const projected = projectPublicEntry(inherited);
+
+  expect(inherited.parts[0].modifiers?.[0].description).toBe("Shared.");
+  expect(inherited.parts[0].modifiers?.[0].inheritedDescription?.private).toBeUndefined();
+  expect(inherited.parts[1].modifiers?.[0].inheritedDescription?.private).toBe(true);
+  expect(projected.parts[0].modifiers?.[0].description).toBe("Shared.");
+  expect(projected.parts[1].modifiers?.[0].description).toBeUndefined();
+});
+
+test("keeps private unqualified BEM part modifier prose private through inheritance", () => {
+  const [base] = parseCssDocs(`/** @component card
+ * @modifier .card__body--compact {@private} - Internal variant.
+ */ .card {}
+.card__body--compact {}`);
+  const [child] = parseCssDocs("/** @component child */ .child {}");
+  base.parts = [
+    {
+      name: "card__body",
+      modifiers: [
+        { name: "card__body--compact", prop: "compact", description: "Internal variant." },
+      ],
+    },
+  ];
+  child.parts = [
+    { name: "card__body", modifiers: [{ name: "card__body--compact", prop: "compact" }] },
+  ];
+
+  const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration());
+
+  expect(inherited.parts[0].modifiers?.[0]).toMatchObject({
+    description: "Internal variant.",
+    inheritedDescription: { private: true },
+  });
+  expect(projectPublicEntry(inherited).parts[0].modifiers?.[0].description).toBeUndefined();
+});
+
+test("inherits part pseudo prose by owner and CSS identity and keeps it private", () => {
+  const [base, child] = parseCssDocs(`/** @component base
+ * @part .body {@as content}
+ * @pseudo content::before {@private} - Secret decoration.
+ */ .base {}
+/** @component child */ .child {}`);
+  base.parts = [
+    {
+      name: "content",
+      selector: ".body",
+      pseudoElements: [{ name: "banner", selector: "::before", description: "Secret decoration." }],
+    },
+    { name: "other", pseudoElements: [{ name: "before", description: "Other." }] },
+  ];
+  child.parts = [
+    { name: "body", pseudoElements: [{ name: "swatch", selector: "::before" }] },
+    { name: "other", pseudoElements: [{ name: "after" }] },
+  ];
+
+  const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration());
+
+  expect(projectPublicEntry(base).parts[0].pseudoElements?.[0].description).toBeUndefined();
+  expect(inherited.parts[0].pseudoElements?.[0]).toMatchObject({
+    name: "swatch",
+    selector: "::before",
+    description: "Secret decoration.",
+    inheritedDescription: { private: true },
+  });
+  expect(inherited.parts[1].pseudoElements?.[0].description).toBeUndefined();
+  expect(projectPublicEntry(inherited).parts[0].pseudoElements?.[0]).toEqual({
+    name: "swatch",
+    selector: "::before",
+  });
+});
+
+test("keeps same-named part pseudos and their private prose separate", () => {
+  const [base, child] = parseCssDocs(`/** @component base
+ * @pseudo one::before - Shared.
+ * @pseudo two::before {@private} - Shared.
+ */ .base {}
+/** @component child */ .child {}`);
+  base.parts = [
+    { name: "one", pseudoElements: [{ name: "before", description: "Shared." }] },
+    { name: "two", pseudoElements: [{ name: "before", description: "Shared." }] },
+  ];
+  child.parts = [
+    { name: "one", pseudoElements: [{ name: "before" }] },
+    { name: "two", pseudoElements: [{ name: "before" }] },
+  ];
+
+  const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration());
+  const direct = projectPublicEntry(base);
+  const projected = projectPublicEntry(inherited);
+
+  expect(direct.parts[0].pseudoElements?.[0].description).toBe("Shared.");
+  expect(direct.parts[1].pseudoElements?.[0].description).toBeUndefined();
+  expect(projected.parts[0].pseudoElements?.[0].description).toBe("Shared.");
+  expect(projected.parts[1].pseudoElements?.[0].description).toBeUndefined();
+});
+
+test("does not inherit pseudo prose across ambiguous owners or pseudo identities", () => {
+  const [base, child] = parseCssDocs(`/** @component base */ .base {}
+/** @component child */ .child {}`);
+  base.parts = [
+    {
+      name: "body",
+      pseudoElements: [
+        { name: "first", selector: "::before", description: "First." },
+        { name: "second", selector: "::before", description: "Second." },
+      ],
+    },
+  ];
+  child.parts = [{ name: "body", pseudoElements: [{ name: "before" }, { name: "after" }] }];
+
+  const inherited = mergeInheritedEntry(child, base, new CssDocConfiguration());
+
+  expect(inherited.parts[0].pseudoElements?.map(({ description }) => description)).toEqual([
+    undefined,
+    undefined,
+  ]);
+});
+
+test("redacts private part pseudo prose when the authored owner is ambiguous", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @pseudo body::before {@private} - Secret.
+ */ .card {}`);
+  entry.parts = [
+    {
+      name: "body",
+      selector: ".first",
+      pseudoElements: [{ name: "before", description: "Secret." }],
+    },
+    {
+      name: "body",
+      selector: ".second",
+      pseudoElements: [{ name: "before", description: "Secret." }],
+    },
+  ];
+
+  const projected = projectPublicEntry(entry);
+
+  expect(projected.parts.map((part) => part.pseudoElements?.[0].description)).toEqual([
+    undefined,
+    undefined,
+  ]);
 });
 
 test("inherits authored prose without creating child CSS surfaces", () => {

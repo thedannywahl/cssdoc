@@ -32,21 +32,36 @@ const TAG: typeof CSSDOC_LEADING_TAG = CSSDOC_LEADING_TAG;
 const LINE_ENDING: RegExp = REGEX_LINE_ENDING;
 /** Finds custom properties in prose without changing the shared pattern's cursor. */
 const CUSTOM_PROPERTIES = new RegExp(TOKEN_CUSTOM_PROPERTY, "gu");
-/** Tags whose first line contains a subject even without a prose divider. */
-const SUBJECT_TAGS = new Set([
-  "selector",
-  "modifier",
-  "part",
-  "wrapper",
+/** Built-in tags whose first line contains a valid subject without a prose divider. */
+const UNDIVIDED_SUBJECT_TAGS = new Set([
+  "affects",
+  "container",
   "csspart",
   "cssstate",
-  "property",
-  "pseudo",
-  "slot",
-  "token",
+  "deprecated",
+  "element",
+  "extends",
+  "function",
+  "group",
+  "keyframes",
+  "layer",
+  "media",
   "member",
   "memberOf",
+  "modifier",
+  "part",
+  "property",
+  "pseudo",
   "ref",
+  "related",
+  "scope",
+  "selector",
+  "since",
+  "slot",
+  "stage",
+  "supports",
+  "token",
+  "wrapper",
 ]);
 
 export { highlightDirectives } from "./directives.ts";
@@ -434,7 +449,11 @@ function addBlockHeader(
   const tag = definition.canonicalName;
   if (body) {
     addHeaderHighlights(result, block, tagEnd, body, configuration, tag);
-  } else if (definition.syntaxKind === "record" || SUBJECT_TAGS.has(tag)) {
+  } else if (
+    definition.syntaxKind === "record" ||
+    UNDIVIDED_SUBJECT_TAGS.has(tag) ||
+    (definition.customBlock && definition.customBlock.placement !== "body")
+  ) {
     const headerEnd = LINE_ENDING.exec(block.text)?.index ?? block.text.length;
     addHeaderSegments(result, block, tagEnd, headerEnd, configuration, tag);
   }

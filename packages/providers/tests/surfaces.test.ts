@@ -2,6 +2,7 @@ import { CssDocConfiguration } from "@cssdoc/core";
 import { createIndex, projectPublicModel } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { authoredPartPseudoDiagnostic } from "../src/aspects/part-pseudo.ts";
 import {
   checkClassUsage,
   completeClasses,
@@ -339,6 +340,142 @@ test("surface-not-found flags documented pseudo-elements absent from CSS", () =>
 .switch {}`),
     ).map(({ rule }) => rule),
   ).not.toContain("surface-not-found");
+});
+
+test("validates part-qualified pseudo subjects against their owning part", () => {
+  const indexed = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Decoration.
+ * @pseudo body::after - Missing.
+ * @pseudo missing::before - Missing owner.
+ */ .card {}
+.card__body::before {}`);
+  const diagnostics = lintModel(indexed).filter(
+    (diagnostic) =>
+      diagnostic.tag === "pseudo" &&
+      ["invalid-surface-subject", "surface-not-found", "ambiguous-surface"].includes(
+        diagnostic.rule,
+      ),
+  );
+
+  expect(diagnostics).toHaveLength(2);
+  expect(diagnostics.every((diagnostic) => diagnostic.rule === "surface-not-found")).toBe(true);
+  expect(diagnostics.map((diagnostic) => diagnostic.message).join("\n")).toContain("body::after");
+  expect(diagnostics.map((diagnostic) => diagnostic.message).join("\n")).toContain(
+    "missing::before",
+  );
+  expect(lintModel(indexed).map((diagnostic) => diagnostic.rule)).not.toContain(
+    "invalid-inline-tag",
+  );
+});
+
+test("qualified pseudo diagnostics leave root subjects to the root diagnostic", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo ::before - Decoration.
+ */ .card::before {}`);
+  const info = indexed.records[0];
+  const tag = info.authoredDocTags!.find((item) => item.canonicalName === "pseudo")!;
+  const lookup = { workspace: { complete: true, sources: [{ index: indexed }] } };
+
+  expect(authoredPartPseudoDiagnostic(info, tag, lookup)).toBeUndefined();
+});
+
+test("reports ambiguous record references for qualified part surfaces", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo body::before - Decoration.
+ * @cssstate body:disabled - Disabled.
+ */ .card {}
+.card__body::before, .card__body:disabled {}
+/** @component card */ .other {}`);
+  const diagnostics = lintModel(indexed).filter(({ rule }) => rule === "ambiguous-reference");
+
+  expect(diagnostics.map(({ tag }) => tag)).toEqual(expect.arrayContaining(["pseudo", "cssstate"]));
+});
+
+test("reports undocumented part pseudos at their own CSS rules with qualified scaffolds", () => {
+  const indexed = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::after {@private} - Private.
+ */
+.card {}
+.card__body::before {}
+.card__body::after {}
+.card__footer::before {}`);
+  const diagnostics = lintModel(indexed).filter(
+    (diagnostic) => diagnostic.rule === "undocumented-surface" && diagnostic.tag === "pseudo",
+  );
+
+  expect(diagnostics).toHaveLength(2);
+  expect(diagnostics.map((diagnostic) => diagnostic.span?.start.line)).toEqual([6, 8]);
+  expect(diagnostics.map((diagnostic) => diagnostic.fix?.edits[0].text)).toEqual([
+    expect.stringContaining("@pseudo .card__body::before — TODO."),
+    expect.stringContaining("@pseudo .card__footer::before — TODO."),
+  ]);
+});
+
+test("keeps part pseudo aliases separate from root pseudo annotations", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo ::before {@as decoration} - Root.
+ */ .card::before {}`);
+
+  expect(lintModel(indexed)).toContainEqual(
+    expect.objectContaining({ tag: "pseudo", rule: "invalid-inline-tag" }),
+  );
+});
+
+test("reports collisions between pseudo documentation aliases on one part", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo .card__body::before {@as decoration} - Before.
+ * @pseudo .card__body::after {@as decoration} - After.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+
+  const diagnostics = lintModel(indexed).filter(
+    (diagnostic) => diagnostic.tag === "pseudo" && diagnostic.rule === "ambiguous-surface",
+  );
+
+  expect(diagnostics).toHaveLength(2);
+});
+
+test("checks pseudo alias conflicts against the final valid name for each surface", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo .card__body::before {@as decoration} - Earlier.
+ * @pseudo .card__body::before {@as icon} - Later.
+ * @pseudo .card__body::after {@as decoration} - Other.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+
+  expect(lintModel(indexed).filter(({ rule }) => rule === "ambiguous-surface")).toEqual([]);
+});
+
+test("ignores invalid pseudo aliases when checking part alias collisions", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo .card__body::before {@as !} - Before.
+ * @pseudo .card__body::after {@as marker} - After.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+
+  expect(lintModel(indexed).filter(({ rule }) => rule === "ambiguous-surface")).toEqual([]);
+});
+
+test("treats equivalent escaped aliases as conflicts only within the same part", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo .card__body::before {@as decoration} - Before.
+ * @pseudo .card__body::after {@as decor\\61 tion} - After.
+ * @pseudo .card__footer::before {@as decoration} - Footer.
+ */ .card {}
+.card__body::before, .card__body::after, .card__footer::before {}`);
+  const diagnostics = lintModel(indexed).filter(
+    (diagnostic) => diagnostic.tag === "pseudo" && diagnostic.rule === "ambiguous-surface",
+  );
+
+  expect(diagnostics).toHaveLength(2);
+  expect(
+    indexed.records[0].entry.parts.find((part) => part.name === "card__footer")?.pseudoElements,
+  ).toMatchObject([{ name: "decoration" }]);
+  expect(
+    indexed.records[0].entry.parts.find((part) => part.name === "card__body")?.pseudoElements,
+  ).toMatchObject([{ name: "after" }, { name: "before" }]);
 });
 
 test("pseudo-element subjects are validated and AST-derived pseudo-elements need documentation", () => {
@@ -845,6 +982,52 @@ test("hover and definition resolve a modifier to its docs and its rule location"
 
   expect(def?.file).toBe("components.css");
   expect(def?.span.start.line).toBe(8); // the .button.-color-secondary rule
+});
+
+test("modifier hovers and definitions prefer exact names and fall back to dynamic families", () => {
+  const css = [
+    "/**",
+    " * @component card",
+    " * @modifier card--* - Size family.",
+    " * @modifier card--small - Small size.",
+    " */",
+    ".card {}",
+    ".card--aaaa {}",
+    ".card--small {}",
+  ].join("\n");
+  const start = css.indexOf("aaaa");
+  const idx = createIndex(css, {
+    file: "card.css",
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(hoverForClass("card", "card--small", idx)?.contents).toContain("Small size.");
+  expect(hoverForClass("card", "card--large", idx)?.contents).toContain("Size family.");
+  expect(definitionForClass("card", "card--small", idx)?.span.start.line).toBe(8);
+  expect(definitionForClass("card", "card--large", idx)?.span.start.line).toBe(7);
+});
+
+test("attribute-family usages resolve to their documentation and source rule", () => {
+  const css = [
+    "/** @component card",
+    ' * @modifier [data-variant="*"] - Visual variant.',
+    " */",
+    ".card {}",
+    ".card[data-variant=aaaa] {}",
+  ].join("\n");
+  const start = css.indexOf("aaaa");
+  const idx = createIndex(css, {
+    file: "card.css",
+    modifierConvention: { structure: "attribute", separator: "data-" },
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+  const token = '[data-variant="large"]';
+
+  expect(hoverForClass("card", token, idx)?.contents).toContain("Visual variant.");
+  expect(definitionForClass("card", token, idx)?.span.start.line).toBe(5);
+  expect(checkClassUsage([{ base: "card", tokens: ["card"], token }], idx)).toEqual([]);
+  expect(lintModel(idx).filter((diagnostic) => diagnostic.rule === "unknown-modifier")).toEqual([]);
+  expect(lintModel(idx).filter((diagnostic) => diagnostic.tag === "modifier")).toEqual([]);
 });
 
 test("var(--…) completions include declared custom properties", () => {

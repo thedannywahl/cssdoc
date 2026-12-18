@@ -43,6 +43,38 @@ test("toCem maps each record to a declaration with cssProperties, cssParts, and 
   expect(decl.cssStates.map((s) => s.name)).toEqual(["loading"]);
 });
 
+test("doesn't present dynamic class-part families as shadow parts", () => {
+  const css = "/** @component card */ .card {} .card__item-aaaa {}";
+  const start = css.indexOf("aaaa");
+  const index = createIndex(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(index.entries[0].parts[0]).toMatchObject({ name: "card__item-*", pattern: true });
+  expect(toCem(index).modules[0].declarations[0].cssParts).toEqual([]);
+});
+
+test("keeps part-owned pseudo-elements and custom states out of component CEM surfaces", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before - Decoration.
+ * @cssstate body:state(active) - Active body.
+ * @cssstate loading - Root loading.
+ * @csspart label - Shadow label.
+ */ .card {}
+.card:state(loading) {}
+.card::part(label) {}
+.card__body::before {}
+.card__body:state(active) {}`);
+  const entry = index.entries[0];
+  const declaration = toCem(index).modules[0].declarations[0];
+
+  expect(entry.parts[0].pseudoElements?.map(({ name }) => name)).toEqual(["before"]);
+  expect(entry.parts[0].states?.map(({ name }) => name)).toEqual(["active"]);
+  expect(declaration.cssParts.map(({ name }) => name)).toEqual(["label"]);
+  expect(declaration.cssStates.map(({ name }) => name)).toEqual(["loading"]);
+});
+
 test("uses the source path or fallback, while preserving non-class selectors", () => {
   const index = createIndex(CSS);
 

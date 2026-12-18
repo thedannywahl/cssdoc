@@ -40,6 +40,8 @@ import parse from "css-tree/selector-parser";
 import { ident } from "css-tree/utils";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
+import { matchesModifierPattern } from "./modifier-pattern.ts";
+import { selectorClassNames } from "./selector-classes.ts";
 
 /** A neutral universal alternative doesn't constrain standalone utility ownership. */
 function isUniversalWhere(node: CssNode): boolean {
@@ -326,13 +328,34 @@ export class ModifierMatcher {
     return this.statePrefixes.some((p) => name.startsWith(p));
   }
 
-  private suffixModifiers(selector: string, baseEsc: string, push: (name: string) => void): void {
+  private suffixModifiers(selector: string, baseNoDot: string, push: (name: string) => void): void {
+    const baseEsc = RegExp.escape(baseNoDot);
     const MODIFIER: RegExp = new RegExp(
       `${DOT.source}(${baseEsc}${this.sepAlt}${ALPHANUMERIC_EXTENDED.source}+)`,
       "gu",
     );
     for (const match of selector.matchAll(MODIFIER)) push(match[1]);
+    this.escapedSuffixModifiers(selector, baseNoDot, push);
     for (const name of this.classAttrFamilies(selector, baseEsc)) push(name);
+  }
+
+  private escapedSuffixModifiers(
+    selector: string,
+    baseNoDot: string,
+    push: (name: string) => void,
+  ): void {
+    if (!selector.includes("\\")) return;
+    for (const name of selectorClassNames(selector)) {
+      if (ident.encode(name) !== name) continue;
+      if (
+        this.separators.some((separator) => {
+          const prefix = `${baseNoDot}${separator}`;
+          return name.startsWith(prefix) && name.length > prefix.length;
+        })
+      ) {
+        push(name);
+      }
+    }
   }
 
   private chainedModifiers(selector: string, baseEsc: string, push: (name: string) => void): void {
@@ -379,17 +402,47 @@ export class ModifierMatcher {
     const push = (name: string): void => {
       if (seen.has(name)) return;
       seen.add(name);
-      hits.push({ name, ...this.analyze(name), ...(name.includes("*") ? { pattern: true } : {}) });
+      const pattern = this.convention.structure !== "attribute" && name.includes("*");
+      hits.push({ name, ...this.analyze(name), ...(pattern ? { pattern: true } : {}) });
     };
 
     if (this.convention.structure === "suffix") {
-      this.suffixModifiers(selector, baseEsc, push);
+      this.suffixModifiers(selector, baseNoDot, push);
     } else if (this.convention.structure === "attribute") {
       this.attributeModifiers(selector, baseEsc, push);
     } else {
       this.chainedModifiers(selector, baseEsc, push);
     }
     return hits;
+  }
+
+  /** Classifies a decoded class name under a suffix convention. */
+  suffixModifierForClass(name: string, baseNoDot: string): ModifierHit | undefined {
+    if (this.convention.structure !== "suffix") return undefined;
+    const matches = this.separators.some((separator) => {
+      const prefix = baseNoDot + separator;
+      return name.startsWith(prefix) && name.length > prefix.length;
+    });
+    return matches ? { name, ...this.analyze(name) } : undefined;
+  }
+
+  /** Classifies a decoded class chained to the component's base. */
+  chainedModifierForClass(name: string, includeStates = false): ModifierHit | undefined {
+    if (this.convention.structure !== "chained" || (!includeStates && this.isStateClass(name))) {
+      return undefined;
+    }
+    const matches = this.separators.some(
+      (separator) => name.startsWith(separator) && name.length > separator.length,
+    );
+    return matches ? { name, ...this.analyze(name) } : undefined;
+  }
+
+  /** Classifies a class-attribute selector's operator and decoded value. */
+  modifierForClassAttribute(operator: string, value: string): ModifierHit | undefined {
+    const name = this.classAttrFamily(operator, value.trim());
+    return name
+      ? { name, ...this.analyze(name), ...(name.includes("*") ? { pattern: true } : {}) }
+      : undefined;
   }
 
   /** Standalone class compounds owned by an explicitly global utility with a prefixed convention. */
@@ -498,6 +551,24 @@ export class ModifierMatcher {
       byName.set(element, mods);
     }
     return [...byName].map(([name, modifiers]) => ({ name, modifiers }));
+  }
+
+  /** Classifies one decoded selector class as a BEM element and optional element modifier. */
+  elementForClass(
+    name: string,
+    baseNoDot: string,
+  ): { name: string; modifiers: ModifierHit[] } | undefined {
+    if (
+      this.convention.structure !== "suffix" ||
+      !this.elementSeparators.some((separator) => {
+        const prefix = baseNoDot + separator;
+        return name.startsWith(prefix) && name.length > prefix.length;
+      })
+    ) {
+      return undefined;
+    }
+    const { element, modifier } = this.splitElementModifier(name, baseNoDot);
+    return { name: element, modifiers: modifier ? [modifier] : [] };
   }
 
   /**
@@ -630,8 +701,8 @@ export class ModifierMatcher {
     /** Value segment, when the convention splits the name into property and value. */
     value?: string;
   } {
-    if (name.includes(ASTERISK_CHAR)) return this.analyzeWildcard(name);
     if (this.convention.structure === "attribute") return this.analyzeAttribute(name);
+    if (name.includes(ASTERISK_CHAR)) return this.analyzeWildcard(name);
     return this.analyzePropValue(name);
   }
 
@@ -649,15 +720,13 @@ export class ModifierMatcher {
    */
   matchesModifier(name: string, used: string): boolean {
     if (name === used) return true;
-    if (!name.includes(ASTERISK_CHAR)) return false;
-    const MODIFIER: RegExp = new RegExp(
-      `^${name
-        .split(ASTERISK_CHAR)
-        .map((part) => RegExp.escape(part))
-        .join(`${ALPHANUMERIC_EXTENDED.source}*`)}$`,
-      "u",
-    );
-    return MODIFIER.test(used);
+    if (
+      this.convention.structure === "attribute" &&
+      !this.analyzeAttribute(name).value?.includes(ASTERISK_CHAR)
+    ) {
+      return false;
+    }
+    return matchesModifierPattern(name, used);
   }
 
   /** Normalize a member token/expression to its canonical `name` key (the inverse of authoring noise). */

@@ -1,11 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import {
-  ampStaysAtScope,
-  neutralizeAmp,
-  scopeMatchesBase,
-  scopePreludeBase,
-} from "../../src/parse/scope.ts";
+import { ampStaysAtScope, scopeMatchesBase, scopePreludeBase } from "../../src/parse/scope.ts";
 
 test.each([
   ['&[data-mode="a > b"]', true],
@@ -25,5 +20,4 @@ test("resolves only simple scope roots and their compound record bases", () => {
   expect(scopeMatchesBase("card", "card.selected")).toBe(true);
   expect(scopeMatchesBase("card", "card-other")).toBe(false);
   expect(scopeMatchesBase(undefined, "card")).toBe(false);
-  expect(neutralizeAmp("&:scope > .part")).toBe(" > .part");
 });
