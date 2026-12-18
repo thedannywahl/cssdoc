@@ -40,7 +40,11 @@ export {
 export { createConfigLoader, CssDocConfigError } from "./config/loader.ts";
 export { cssDocSchema } from "./schema.ts";
 export { discoverProjectSources } from "./project/sources.ts";
-export { loadProjectInputs, type ProjectInputs } from "./project/inputs.ts";
+export {
+  loadProjectInputs,
+  type ProjectEmbeddedOptions,
+  type ProjectInputs,
+} from "./project/inputs.ts";
 export {
   createProjectLoader,
   loadProject,
@@ -48,4 +52,5 @@ export {
   type CssDocProject,
   type ProjectLintContext,
   type ProjectLoader,
+  type ProjectParsingOptions,
 } from "./project/load.ts";

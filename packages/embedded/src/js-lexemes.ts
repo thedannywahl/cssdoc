@@ -1,9 +1,13 @@
 import {
+  ASTERISK_CHAR,
   BACKSLASH_CHAR,
   BACKTICK_CHAR,
   BRACE_CLOSE_CHAR,
   BRACE_OPEN_CHAR,
+  CARRIAGE_RETURN_CHAR,
   DOLLAR_CHAR,
+  FORWARD_SLASH_CHAR,
+  LINE_FEED_CHAR,
   QUOTE_DOUBLE_CHAR,
   QUOTE_SINGLE_CHAR,
 } from "@cssdoc/regex";
@@ -18,13 +22,42 @@ export function skipInterpolation(src: string, start: number): number {
     else if (c === BRACE_CLOSE_CHAR) {
       depth--;
       if (depth === 0) return i + 1;
-    } else if (c === QUOTE_SINGLE_CHAR || c === QUOTE_DOUBLE_CHAR) {
-      i = skipString(src, i, c);
-    } else if (c === BACKTICK_CHAR) {
-      i = skipTemplate(src, i);
-    }
+    } else i = skipInterpolationLexeme(src, i);
   }
-  return i;
+  return Math.min(i, src.length);
+}
+
+/** Skips strings, templates, and comments that can contain non-structural braces. */
+function skipInterpolationLexeme(src: string, start: number): number {
+  const c = src[start];
+  if (c === QUOTE_SINGLE_CHAR || c === QUOTE_DOUBLE_CHAR) return skipString(src, start, c);
+  if (c === BACKTICK_CHAR) return skipTemplate(src, start);
+  return c === FORWARD_SLASH_CHAR ? skipComment(src, start) : start;
+}
+
+/** Skips a JavaScript comment, or leaves an ordinary slash in place. */
+function skipComment(src: string, start: number): number {
+  if (src[start + 1] === FORWARD_SLASH_CHAR) return skipLineComment(src, start);
+  if (src[start + 1] === ASTERISK_CHAR) return skipBlockComment(src, start);
+  return start;
+}
+
+/** Returns the newline or end of source after a JavaScript line comment. */
+export function skipLineComment(src: string, start: number): number {
+  let end = start;
+  while (end < src.length && src[end] !== LINE_FEED_CHAR && src[end] !== CARRIAGE_RETURN_CHAR) {
+    end++;
+  }
+  return end;
+}
+
+/** Returns the closing slash or end of source after a JavaScript block comment. */
+export function skipBlockComment(src: string, start: number): number {
+  let end = start + 2;
+  while (end < src.length && !(src[end] === ASTERISK_CHAR && src[end + 1] === FORWARD_SLASH_CHAR)) {
+    end++;
+  }
+  return Math.min(end + 1, src.length);
 }
 
 /** Skip a quoted string starting at `start` (the quote). Returns the index of the closing quote. */

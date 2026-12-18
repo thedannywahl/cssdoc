@@ -69,13 +69,48 @@ export {
   checkPropertyUsage,
 } from "./lint.ts";
 export { completeClasses, completeCustomProperties, completeFunctions } from "./completion.ts";
-export { hoverForClass, hoverForCustomProperty, hoverForFunction } from "./hover.ts";
+export {
+  completeCustomBlockMetadata,
+  type CustomBlockMetadataCompletion,
+} from "./custom-block-completion.ts";
+export {
+  completeCustomBlockValue,
+  type CustomBlockValueCompletion,
+  type CustomBlockValueSuggestion,
+} from "./custom-block-value-completion.ts";
+export { hoverForCustomBlock } from "./custom-block-hover.ts";
+export {
+  hoverForClass,
+  hoverForCustomProperty,
+  hoverForFunction,
+  hoverForSelectorContext,
+} from "./hover.ts";
+export { selectorContextTarget, type SelectorContextTarget } from "./selector-context.ts";
+export {
+  PART_SURFACE_TAGS,
+  completePartModifierSubjects,
+  completePartPseudoSubjects,
+  completePartStateSubjects,
+  definitionForPartPseudo,
+  definitionForPartSurface,
+  hoverForPartPseudo,
+  hoverForPartSurface,
+  partPseudoCompletionAt,
+  partPseudoSubjectAt,
+  partSurfaceCompletionAt,
+  partSurfaceSubjectAt,
+} from "./part-surface-authoring.ts";
 export {
   definitionForClass,
   definitionForCustomProperty,
   definitionForFunction,
+  definitionForSelectorContext,
 } from "./definition.ts";
 export {
   customPropertyReferenceSites,
   type CustomPropertyReferenceSite,
 } from "./custom-property-sites.ts";
+export {
+  checkUndocumentedSelectorReferences,
+  type UndocumentedSelectorReference,
+} from "./undocumented-selector.ts";

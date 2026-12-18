@@ -1,4 +1,9 @@
-import { isStandalonePartUnion, selectorPartClassNames, splitAstPartArg } from "@cssdoc/core";
+import {
+  isStandalonePartUnion,
+  selectorPartClassNames,
+  selectorPartFamilyName,
+  splitAstPartArg,
+} from "@cssdoc/core";
 import { matchSelectorSubject } from "@cssdoc/core/selectors";
 import {
   memberKey,
@@ -15,12 +20,23 @@ import { matchesSelectorDefinition } from "./selector-matching.ts";
 // ── part ────────────────────────────────────────────────────────────────────────────────────────
 
 /** Reports a part with no description or authored selector coverage. */
-function undocumentedPartDiagnostic(info: RecordInfo, name: string): Diagnostic | undefined {
+function undocumentedPartDiagnostic(
+  info: RecordInfo,
+  name: string,
+  index: CssDocIndex,
+): Diagnostic | undefined {
   const selector = `${DOT_CHAR}${name}`;
   const covered = [...info.authoredParts.values()].some(
     (authored) => matchSelectorSubject(selector, [authored], "part") === "found",
   );
-  if (covered) return undefined;
+  const coveredByFamily = info.entry.parts.some(
+    (part) =>
+      part.pattern &&
+      part.name !== name &&
+      (part.description?.trim().length ?? 0) > 0 &&
+      index.matcher.matchesModifier(part.name, name),
+  );
+  if (covered || coveredByFamily) return undefined;
   return warn({
     aspect: "part",
     rule: "undocumented-surface",
@@ -98,10 +114,14 @@ function authoredPartDiagnostic(
   info: RecordInfo,
   { name, selector, span }: ReturnType<typeof authoredPartDeclarations>[number],
 ): Diagnostic | undefined {
+  const family = selectorPartFamilyName(selector);
+  if (family && info.entry.parts.some((part) => part.pattern && part.name === family)) {
+    return undefined;
+  }
   const subjectStatus = validateSelectorMemberSubject(selector, "part");
-  if (subjectStatus === "unsupported") return undefined;
+  if (subjectStatus === "unsupported" && !family) return undefined;
   const location = span ?? info.authoredPartLines.get(name) ?? info.span;
-  if (subjectStatus === "invalid" || isStandalonePartUnion(selector)) {
+  if ((subjectStatus === "invalid" && !family) || isStandalonePartUnion(selector)) {
     return warn({
       aspect: "part",
       rule: "invalid-surface-subject",
@@ -111,7 +131,9 @@ function authoredPartDiagnostic(
       span: location,
     });
   }
-  if (partSelectorDefined(info, selector)) return ambiguousPartDiagnostic(info, selector, location);
+  if (!family && partSelectorDefined(info, selector)) {
+    return ambiguousPartDiagnostic(info, selector, location);
+  }
   return warn({
     aspect: "part",
     rule: "surface-not-found",
@@ -134,14 +156,17 @@ function authoredPartDiagnostics(info: RecordInfo): Diagnostic[] {
 function documentedPartDiagnostics(
   info: RecordInfo,
   naming: ResolvedNaming | undefined,
+  index: CssDocIndex,
 ): Diagnostic[] {
   const result: Diagnostic[] = [];
   for (const documentedPart of info.entry.parts) {
     if (!documentedPart.description?.trim()) {
-      const diagnostic = undocumentedPartDiagnostic(info, documentedPart.name);
+      const diagnostic = undocumentedPartDiagnostic(info, documentedPart.name, index);
       if (diagnostic) result.push(diagnostic);
     }
-    const diagnostic = partNameDiagnostic(info, documentedPart.name, naming);
+    const diagnostic = documentedPart.pattern
+      ? undefined
+      : partNameDiagnostic(info, documentedPart.name, naming);
     if (diagnostic) result.push(diagnostic);
   }
   return result;
@@ -151,7 +176,7 @@ function documentedPartDiagnostics(
 export function partModel(index: CssDocIndex, naming?: ResolvedNaming): Diagnostic[] {
   const out: Diagnostic[] = [];
   for (const info of index.records) {
-    out.push(...documentedPartDiagnostics(info, naming), ...authoredPartDiagnostics(info));
+    out.push(...documentedPartDiagnostics(info, naming, index), ...authoredPartDiagnostics(info));
   }
   return out;
 }

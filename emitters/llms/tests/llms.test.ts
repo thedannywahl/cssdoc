@@ -2,11 +2,138 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { parseCssDocs } from "@cssdoc/core";
+import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/core";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { renderLlms, writeLlms } from "../src/index.ts";
+
+test("includes part pseudo selectors and aliases without exposing private prose", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Public decoration.
+ * @pseudo body::after {@private} - Secret decoration.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+  const output = renderLlms(entries);
+
+  expect(output).toContain("`.card__body::before` (part: `body`; as `decoration`)");
+  expect(output).toContain("Public decoration.");
+  expect(output).toContain("`.card__body::after` (part: `body`)");
+  expect(output).not.toContain("Secret decoration.");
+});
+
+test("includes part states with their owners and keeps private state prose out", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled - Body disabled.
+ * @cssstate .card__footer:disabled {@private} - Secret state.
+ */ .card:disabled {}
+.card__body:disabled, .card__footer:disabled {}`);
+  const output = renderLlms(entries);
+
+  expect(output).toContain("`:disabled`");
+  expect(output).toContain("`.card__body:disabled` (part: `body`) (Body disabled.)");
+  expect(output).toContain("`.card__footer:disabled` (part: `card__footer`)");
+  expect(output).not.toContain("Secret state.");
+});
+
+test("includes part modifiers with ownership and public prose", () => {
+  const entries = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier .card__body--compact {@as condensed} {@interaction} - Compact body.
+ * @modifier .card__body--secret {@private} - Secret modifier.
+ */ .card {}
+.card__body {}
+.card__body--compact {}
+.card__body--secret {}`);
+  const output = renderLlms(entries);
+
+  expect(output).toContain("`condensed` (`.card__body--compact`) (part: `body`)");
+  expect(output).toContain("Compact body.");
+  expect(output).toContain("interaction");
+  expect(output).toContain("`.card__body--secret` (part: `body`)");
+  expect(output).not.toContain("Secret modifier.");
+});
+
+test("includes public typed and declared-untyped custom blocks in the digest", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "boolean" },
+      },
+    }),
+  );
+  configuration.addTagDefinition(new CssDocTagDefinition({ tagName: "note", syntaxKind: "block" }));
+  const entries = parseCssDocs(
+    `/** @component card
+ * @priority true - Public explanation.
+ * @note - More context.
+ */ .card {}`,
+    { configuration },
+  );
+  const output = renderLlms(entries, { configuration });
+
+  expect(output).toContain("Custom blocks:");
+  expect(output).toContain("(valid) true");
+  expect(output).toContain("Public explanation.");
+  expect(output).toContain("(untyped)");
+  expect(output).toContain("More context&#46;");
+});
+
+test("includes public selector contexts and omits private or unresolved targets", () => {
+  const [owner, visible, hidden] = parseCssDocs(
+    `/** @component card */ .card {}
+/** @component button */ .button {}
+/** @component secret {@private} */ .secret {}`,
+    { fileName: "components.css" },
+  );
+  owner.selectorContexts = ["button", "secret", "missing"].map((name) => ({
+    target: { name, kind: "component", sourceKey: "components.css" },
+    start: 5,
+    end: 14,
+  }));
+  const output = renderLlms([owner, visible, hidden]);
+
+  expect(output).toContain("Selector contexts: button");
+  expect(output).not.toContain("secret");
+  expect(output).not.toContain("missing");
+});
+
+test("resolves embedded interpolations before writing the digest", () => {
+  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-llms-interpolation-"));
+  try {
+    const result = writeLlms({
+      css: "/** @component card */ const style = css`.card {} .card--${size} {}`;",
+      sourceKey: "card.js",
+      lang: "js",
+      outFile: join(outDir, "llms.txt"),
+      resolveInterpolations: (_source, projection) =>
+        projection.interpolations.map((range) => ({ ...range, kind: "literal", value: "big" })),
+    });
+
+    expect(readFileSync(result.outFile, "utf8")).toContain("card--big");
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test("renders dynamic part families and their descriptions", () => {
+  const css =
+    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
+  const start = css.indexOf("aaaa");
+  const entries = parseCssDocs(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+
+  expect(renderLlms(entries)).toContain("`.card__item-*` (Dynamic items.)");
+});
 
 test("renders a bare deprecation notice", () => {
   const entries = parseCssDocs("/** @component card\n * @deprecated\n */ .card {}");
@@ -335,6 +462,33 @@ test("targeted remarks render beside their modifier without private leakage", ()
   const privateDigest = renderLlms([entry], { includePrivate: true });
 
   expect(privateDigest).toContain("Private migration detail.");
+});
+
+test("targeted part modifier remarks render beside their owner", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier body.card__body--old {@deprecated}
+ * @remarks deprecation {@for body.card__body--old} - Body guidance.
+ */ .card {}
+.card__body {}
+.card__body--old {}`);
+  const digest = renderLlms([entry]);
+
+  expect(digest).toContain("deprecated Body guidance.");
+  expect(digest.match(/Body guidance\./gu)).toHaveLength(1);
+});
+
+test("preserves qualified part modifier relationship targets", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as content} - Body.
+ * @modifier content.card__body--old {@deprecated} {@replacement content.card__body--new}
+ */ .card {}
+.card__body {}
+.card__body--old {}
+.card__body--new {}`);
+
+  expect(renderLlms([entry])).toContain("content.card__body--new");
+  expect(renderLlms([entry])).not.toContain(".content.card__body--new");
 });
 
 test("targeted remarks retain links when the same prose occurs elsewhere", () => {

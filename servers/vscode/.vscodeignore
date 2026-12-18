@@ -8,6 +8,7 @@ tests/**
 tsconfig*.json
 vite.config.ts
 **/*.ts
+!dist/typescript/*.d.ts
 **/*.map
 node_modules/**
 .gitignore

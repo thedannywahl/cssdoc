@@ -6,6 +6,7 @@
  * @part .list — Holds the tab buttons.
  * @part .tab — A single tab. `[data-state="selected"]` marks the active tab.
  * @part .panel — Displays the active tab's content.
+ * @cssstate .tab[data-state="selected"] — Marks the active tab.
  * @structure
  * .tabs {
  *   .list {

@@ -27,6 +27,8 @@ export interface RuleCategory {
 export interface RuleFixture {
   /** Stylesheet under test. */
   css: string;
+  /** Source language, when the CSS is embedded in a host document. */
+  language?: "javascript";
   /** Optional consumer source for usage rules. */
   consumer?: { language: "html" | "jsx" | "vue"; source: string };
   /** Configuration overrides for this example. */

@@ -1,4 +1,37 @@
-import type { CssDocEntry } from "./model.ts";
+import type { CssDocEntry, CssPart, CssSelectorContext } from "./model.ts";
+import { partModifierBodyKey, partModifierKey } from "./part-modifier-identity.ts";
+import { partPseudoBodyKey, partPseudoKey } from "./part-pseudo-identity.ts";
+import { partStateBodyKey, partStateKey } from "./part-state-identity.ts";
+import type { SelectorKey } from "./selector-identity.ts";
+
+/** Removes private occurrences and declarations that no public occurrence uses. */
+function publicCustomBlocks(entry: CssDocEntry): CssDocEntry {
+  const data = entry.customBlockData;
+  if (!data) return entry;
+  const occurrences = data.occurrences.filter((occurrence) => !occurrence.private);
+  const used = new Set(
+    occurrences.flatMap((occurrence) =>
+      occurrence.state === "untyped"
+        ? []
+        : [`${occurrence.declaration.identity}@${occurrence.declaration.revision}`],
+    ),
+  );
+  const declarations = data.declarations.filter((declaration) =>
+    used.has(`${declaration.identity}@${declaration.revision}`),
+  );
+  const legacy = new Map<string, string[]>();
+  for (const occurrence of occurrences) {
+    const items = legacy.get(occurrence.tagName) ?? [];
+    items.push(occurrence.rawText);
+    legacy.set(occurrence.tagName, items);
+  }
+  const { customBlockData: _customBlockData, customBlocks: _customBlocks, ...rest } = entry;
+  return {
+    ...rest,
+    ...(legacy.size > 0 ? { customBlocks: Object.fromEntries(legacy) } : {}),
+    ...(occurrences.length > 0 ? { customBlockData: { occurrences, declarations } } : {}),
+  };
+}
 
 /** Label selection for examples, including whether to keep unlabeled examples. */
 export interface ExampleFilter {
@@ -75,14 +108,47 @@ export function projectPublicExamples(entry: CssDocEntry): CssDocEntry {
   };
 }
 
+/** Removes composed properties unless all origins are known to be public. */
+function publicCompositionProperties(
+  entry: CssDocEntry,
+  isPublic?: (origin: CssSelectorContext["target"]) => boolean,
+): CssDocEntry {
+  const properties = entry.cssPropertiesDeclared.filter(
+    (property) =>
+      !property.composedFrom ||
+      (property.composedFrom.length > 0 &&
+        property.composedFrom.every((origin) => isPublic?.(origin) === true)),
+  );
+  return properties.length === entry.cssPropertiesDeclared.length
+    ? entry
+    : { ...entry, cssPropertiesDeclared: properties };
+}
+
+/** Removes contexts until their targets can be checked by the project projector. */
+function withoutSelectorContexts(entry: CssDocEntry): CssDocEntry {
+  if (!entry.selectorContexts) return entry;
+  const { selectorContexts: _selectorContexts, ...copy } = entry;
+  return copy;
+}
+
 /**
  * Remove currently modeled private content from an entry for public serialization.
  *
  * @param entry - A parsed record, including internal authoring content.
+ * @param options - Resolves each composition origin's visibility; absent evidence is private.
  * @returns A non-mutating projection without private examples, prose, remarks, or to-dos.
  */
-export function projectPublicEntry(entry: CssDocEntry): CssDocEntry {
-  const projected = publicSurfaceDescriptions(projectPublicExamples(entry));
+export function projectPublicEntry(
+  entry: CssDocEntry,
+  options: { isCompositionPublic?: (origin: CssSelectorContext["target"]) => boolean } = {},
+): CssDocEntry {
+  const safe = publicCompositionProperties(
+    withoutSelectorContexts(entry),
+    options.isCompositionPublic,
+  );
+  const projected = publicCustomBlocks(
+    publicSurfaceDescriptions(projectPublicExamples(safe), safe),
+  );
   const privateFields = new Set([
     ...(entry.privateFields ?? []),
     ...(entry.prose?.flatMap((body) => (body.private && body.field ? [body.field] : [])) ?? []),
@@ -126,14 +192,84 @@ function described<
   return copy;
 }
 
-/** Removes private inherited descriptions from public surface projections. */
-function publicSurfaceDescriptions(entry: CssDocEntry): CssDocEntry {
+/** Removes a part surface description when its authored prose is private or ambiguous. */
+function publicPartSurface<
+  T extends {
+    description?: string;
+    inheritedDescription?: { private?: boolean };
+  },
+>(
+  item: T,
+  part: CssPart,
+  original: CssDocEntry,
+  tag: "pseudo" | "cssstate" | "modifier",
+  key: (part: CssPart, item: T) => SelectorKey,
+  bodyKey: (entry: CssDocEntry, body: NonNullable<CssDocEntry["prose"]>[number]) => SelectorKey,
+): T {
+  const projected = described(item);
+  if (!projected.description) return projected;
+  const target = key(part, item);
+  const privateBody = original.prose?.some((body) => {
+    if (body.tag !== tag || !body.private || body.text.trim() !== projected.description?.trim()) {
+      return false;
+    }
+    const source = bodyKey(original, body);
+    return target.status !== "valid" || source.status !== "valid" || source.key === target.key;
+  });
+  if (!privateBody) return projected;
+  const copy = { ...projected };
+  delete copy.description;
+  delete copy.inheritedDescription;
+  return copy;
+}
+
+/** Projects the descriptions of one part and its nested surfaces. */
+function publicPart(item: CssPart, original: CssDocEntry): CssPart {
+  return {
+    ...described(item),
+    ...(item.modifiers
+      ? {
+          modifiers: item.modifiers.map((modifier) =>
+            publicPartSurface(
+              modifier,
+              item,
+              original,
+              "modifier",
+              partModifierKey,
+              partModifierBodyKey,
+            ),
+          ),
+        }
+      : {}),
+    ...(item.pseudoElements
+      ? {
+          pseudoElements: item.pseudoElements.map((pseudo) =>
+            publicPartSurface(pseudo, item, original, "pseudo", partPseudoKey, partPseudoBodyKey),
+          ),
+        }
+      : {}),
+    ...(item.states
+      ? {
+          states: item.states.map((state) =>
+            publicPartSurface(state, item, original, "cssstate", partStateKey, partStateBodyKey),
+          ),
+        }
+      : {}),
+  };
+}
+
+/** Removes private inherited and part pseudo descriptions from public surface projections. */
+function publicSurfaceDescriptions(entry: CssDocEntry, original: CssDocEntry): CssDocEntry {
   const surfaces = [
     ...entry.modifiers,
     ...entry.parts,
     ...entry.parts.flatMap((item) => item.modifiers ?? []),
+    ...entry.parts.flatMap((item) => item.pseudoElements ?? []),
+    ...entry.parts.flatMap((item) => item.states ?? []),
     ...entry.shadowParts,
     ...entry.shadowParts.flatMap((item) => item.modifiers ?? []),
+    ...entry.shadowParts.flatMap((item) => item.pseudoElements ?? []),
+    ...entry.shadowParts.flatMap((item) => item.states ?? []),
     ...entry.pseudoElements,
     ...entry.states,
     ...entry.slots,
@@ -145,24 +281,16 @@ function publicSurfaceDescriptions(entry: CssDocEntry): CssDocEntry {
     ...entry.conditions,
     ...entry.scopes,
   ];
-  if (!surfaces.some((item) => item.inheritedDescription?.private)) return entry;
-  const part = <
-    T extends {
-      description?: string;
-      inheritedDescription?: { private?: boolean };
-      modifiers?: CssDocEntry["modifiers"];
-    },
-  >(
-    item: T,
-  ): T => ({
-    ...described(item),
-    ...(item.modifiers ? { modifiers: item.modifiers.map(described) } : {}),
-  });
+  const privateSurface = original.prose?.some(
+    (body) =>
+      (body.tag === "pseudo" || body.tag === "cssstate" || body.tag === "modifier") && body.private,
+  );
+  if (!privateSurface && !surfaces.some((item) => item.inheritedDescription?.private)) return entry;
   return {
     ...entry,
     modifiers: entry.modifiers.map(described),
-    parts: entry.parts.map(part),
-    shadowParts: entry.shadowParts.map(part),
+    parts: entry.parts.map((part) => publicPart(part, original)),
+    shadowParts: entry.shadowParts.map((part) => publicPart(part, original)),
     pseudoElements: entry.pseudoElements.map(described),
     states: entry.states.map(described),
     slots: entry.slots.map(described),
@@ -192,6 +320,8 @@ export function redactSurfaceOrigins(
   const part = (item: CssDocEntry["parts"][number]) => ({
     ...surface(item),
     ...(item.modifiers ? { modifiers: item.modifiers.map(surface) } : {}),
+    ...(item.pseudoElements ? { pseudoElements: item.pseudoElements.map(surface) } : {}),
+    ...(item.states ? { states: item.states.map(surface) } : {}),
   });
   const prose = entry.prose?.map((body) => {
     if (!body.inheritedFrom || isPublic(body.inheritedFrom)) return body;

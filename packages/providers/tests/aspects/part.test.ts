@@ -102,3 +102,33 @@ test("validates legacy part metadata when authored tags aren't available", () =>
 
   expect(partModel(index).filter(({ rule }) => rule === "surface-not-found")).toEqual([]);
 });
+
+test("reports an authored part family without a matching dynamic family", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__item-* - Dynamic items.
+ */
+.card {}
+.card__item-small {}`);
+
+  expect(partModel(index)).toContainEqual(
+    expect.objectContaining({ rule: "surface-not-found", tag: "part" }),
+  );
+});
+
+test("a documented dynamic family covers concrete parts but not unrelated parts", () => {
+  const css = `/** @component card
+ * @part .card__item-* - Dynamic items.
+ */
+.card {}
+.card__item-aaaa {}
+.card__item-small {}
+.card__other {}`;
+  const start = css.indexOf("aaaa");
+  const index = createIndex(css, {
+    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
+  });
+  const undocumented = partModel(index).filter(({ rule }) => rule === "undocumented-surface");
+
+  expect(undocumented).toHaveLength(1);
+  expect(undocumented[0].message).toContain(".card__other");
+});

@@ -2,7 +2,10 @@ import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, matchesGlob, relative, resolve, sep } from "node:path";
 
 import { CSSDOC_CONFIG_FILENAMES, type CssDocConfigFile } from "@cssdoc/config";
+import { FileChangeType, type DidChangeWatchedFilesParams } from "vscode-languageserver/node";
 
+import { isCheckerConfiguration, isCheckerInput } from "./checker-watch.ts";
+import { fsPathOf } from "./paths.ts";
 import type { ScopeGroup } from "./scopes.ts";
 
 /** Cached inputs and reporting needed to classify watched paths. */
@@ -10,6 +13,74 @@ interface WatchChangeContext {
   configFiles: ReadonlyMap<string, CssDocConfigFile>;
   providerInputs: ReadonlyMap<string, { sourcePaths: readonly string[]; complete: boolean }>;
   warn: (message: string) => void;
+}
+
+/** Effects of watched changes on CSSDoc scopes and checker projects. */
+interface WatchedChanges {
+  paths: string[];
+  configChanged: boolean;
+  scopedConfigChange: boolean;
+  checkerChanged: boolean;
+  checkerConfigChanged: boolean;
+}
+
+/** Classifies watched changes without expanding unrelated CSSDoc scopes. */
+export function classifyWatchedChanges(
+  event: DidChangeWatchedFilesParams,
+  context: WatchChangeContext,
+  cssPaths: readonly string[],
+  checkerActive: boolean,
+  checkerCanStart: boolean,
+): WatchedChanges | undefined {
+  const checkerChanges = event.changes.filter(({ uri }) => {
+    const path = fsPathOf(uri);
+    return (
+      path !== undefined &&
+      ((checkerActive && isCheckerInput(path)) ||
+        (checkerCanStart && basename(path) === "tsconfig.json"))
+    );
+  });
+  const checkerUris = new Set(checkerChanges.map(({ uri }) => uri));
+  const changes = event.changes.filter(({ uri }) => {
+    const path = fsPathOf(uri);
+    return path
+      ? cssPaths.includes(path) ||
+          checkerUris.has(uri) ||
+          mayBeConfig(context, path) ||
+          mayBeProjectSource(context, path) ||
+          mayBeProvider(context, path)
+      : uri.endsWith(".json") || uri.endsWith(".jsonc");
+  });
+  if (changes.length === 0) return undefined;
+  const paths = changes.flatMap(({ uri }) => {
+    const path = fsPathOf(uri);
+    return path ? [path] : [];
+  });
+  const configChanged =
+    paths.some((path) => mayBeConfig(context, path)) ||
+    changes.some(({ uri }) => !fsPathOf(uri) && (uri.endsWith(".json") || uri.endsWith(".jsonc")));
+  const scopedConfigChange =
+    configChanged &&
+    changes.every(({ uri, type }) => {
+      const path = fsPathOf(uri);
+      return (
+        path !== undefined &&
+        type === FileChangeType.Changed &&
+        canRefreshConfigScope(context, path)
+      );
+    });
+  return {
+    paths,
+    configChanged,
+    scopedConfigChange,
+    checkerChanged: checkerChanges.length > 0,
+    checkerConfigChanged: checkerChanges.some(({ uri, type }) => {
+      const path = fsPathOf(uri);
+      return (
+        type !== FileChangeType.Changed || (path !== undefined && isCheckerConfiguration(path))
+      );
+    }),
+  };
 }
 
 /** Selects changed scopes while allowing removed external scopes to leave the cache. */

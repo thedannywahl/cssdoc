@@ -128,6 +128,8 @@ export interface ConfigScope {
   index: CssDocIndex;
   /** Source indexes retaining each file’s URI and local spans, loaded only for definition requests. */
   definitionIndexes?: () => Iterable<CssDocIndex>;
+  /** Source-qualified indexes linked against the current unsaved host document. */
+  selectorIndexes?: (path: string, source: string) => Iterable<CssDocIndex>;
   /**
    * The index used for sibling/cross-component recognition — this scope's own records plus any declared
    * `providers`' components. Defaults to {@link ConfigScope.index}. (Kept separate from `index` so the

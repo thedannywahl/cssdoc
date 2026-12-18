@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { CssDocConfiguration } from "@cssdoc/core";
 import type {
   buildCssApi as MarkdownBuildCssApi,
   RenderEntryOptions,
@@ -27,6 +28,7 @@ vi.mock(import("@cssdoc/markdown"), async (importOriginal) => ({
 
 test("emitCssApi forwards every Markdown render option to the builder", () => {
   const options = {
+    configuration: new CssDocConfiguration(),
     includePrivate: true,
     lookupFor: () => ({ workspace: { complete: true, sources: [] } }),
     exampleFilter: { labels: ["docs"], includeUnlabeled: false },

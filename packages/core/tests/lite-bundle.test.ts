@@ -57,6 +57,20 @@ function isModelValidator(path: string): boolean {
   );
 }
 
+function isForbiddenParser(path: string): boolean {
+  const normalized = path.replaceAll("\\", "/");
+  const parts = normalized.split("/");
+  const forbidden = ["postcss", "oxc-parser", "typescript"];
+  return (
+    parts.some((part) => forbidden.some((name) => part === name || part.startsWith(`${name}@`))) ||
+    normalized.includes("/@babel/parser/") ||
+    parts.some((part) => part.startsWith("@babel+parser@")) ||
+    normalized.includes("/css-tree/lib/syntax/config/parser.js") ||
+    normalized.includes("/css-tree/cjs/syntax/config/parser.cjs") ||
+    normalized.includes("/css-tree/dist/csstree.")
+  );
+}
+
 function sourceMapPaths(mapPath: string): string[] {
   const value: unknown = JSON.parse(readFileSync(mapPath, "utf8"));
   if (
@@ -151,7 +165,7 @@ function externalImports(metafile: Metafile): string[] {
   );
 }
 
-test("packed lite and its transitive module graph contain no Markdown engine or model validator", async () => {
+test("packed lite and its transitive graph exclude full and host parsers, Markdown, and validators", async () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-lite-audit-"));
   try {
     const packed = packLite(outDir);
@@ -189,12 +203,13 @@ test("packed lite and its transitive module graph contain no Markdown engine or 
 
     expect(markdownPaths).toEqual([]);
     expect(paths.filter((path) => isModelValidator(path))).toEqual([]);
+    expect(paths.filter((path) => isForbiddenParser(path))).toEqual([]);
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
 }, 20_000);
 
-test("the published lite entry and its shared chunks exclude Markdown and model validators", async () => {
+test("the published lite entry and its shared chunks exclude full and host parsers", async () => {
   const graph = await build({
     absWorkingDir: workspaceRoot,
     entryPoints: ["packages/core/dist/lite.mjs"],
@@ -214,6 +229,7 @@ test("the published lite entry and its shared chunks exclude Markdown and model 
 
   expect(paths.filter((path) => isMarkdownEngine(path))).toEqual([]);
   expect(paths.filter((path) => isModelValidator(path))).toEqual([]);
+  expect(paths.filter((path) => isForbiddenParser(path))).toEqual([]);
 });
 
 test("the published bundle audit follows entry and transitive shared source maps", () => {
@@ -354,6 +370,30 @@ test("the lite dependency audit recognizes the runtime model validator", async (
   });
 
   expect(Object.keys(graph.metafile.inputs).some((path) => isModelValidator(path))).toBe(true);
+});
+
+test("the lite dependency audit recognizes the full CSS parser but permits its selector parser", async () => {
+  const graph = await build({
+    absWorkingDir: workspaceRoot,
+    stdin: {
+      contents: 'import { parse } from "css-tree"; export const ast = parse(".card {}");',
+      resolveDir: resolve(workspaceRoot, "packages/core"),
+    },
+    bundle: true,
+    platform: "browser",
+    format: "esm",
+    write: false,
+    metafile: true,
+  });
+
+  expect(Object.keys(graph.metafile.inputs).some((path) => isForbiddenParser(path))).toBe(true);
+  expect(isForbiddenParser("/node_modules/css-tree/lib/parser/parse-selector.js")).toBe(false);
+  expect(isForbiddenParser("/node_modules/postcss/lib/postcss.js")).toBe(true);
+  expect(
+    isForbiddenParser("/node_modules/.pnpm/@babel+parser@7/node_modules/@babel/parser/index.js"),
+  ).toBe(true);
+  expect(isForbiddenParser("/node_modules/oxc-parser/index.js")).toBe(true);
+  expect(isForbiddenParser("/node_modules/typescript/lib/typescript.js")).toBe(true);
 });
 
 test("regex registry is retained only when a browser bundle imports it", async () => {

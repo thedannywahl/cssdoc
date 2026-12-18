@@ -2,7 +2,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CSSDOC_MODEL_SCHEMA_VERSION, parseCssDocs, type CssDocEntry } from "@cssdoc/core";
+import {
+  CSSDOC_MODEL_SCHEMA_VERSION,
+  CssDocConfiguration,
+  CssDocTagDefinition,
+  mergeInheritedEntry,
+  parseCssDocs,
+  type CssDocEntry,
+} from "@cssdoc/core";
+import { projectPublicSnapshot } from "@cssdoc/index";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
@@ -48,6 +56,219 @@ test("reports ArkType 3 provider validation issues with JSON pointer paths", () 
   expect(result.messages).toEqual([
     expect.stringContaining('/entries/0/kind: must be "component", "declaration" or "utility"'),
   ]);
+});
+
+test("loads a 1.0 provider snapshot with the published model contract", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const entries = parseCssDocs("/** @component button - Starts an action. */ .button {}");
+  writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0", entries }));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(true);
+  expect(result.messages).toEqual([]);
+  expect(result.entries).toEqual(entries);
+});
+
+test("normalizes 1.0 custom blocks without inventing types or alias information", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const [entry] = parseCssDocs("/** @component button */ .button {}");
+  entry.customBlocks = { priority: ["- high", "- low"], boilerplate: ["- Text."] };
+  writeFileSync(
+    join(dir, "model.json"),
+    JSON.stringify({ modelSchemaVersion: "1.0.0", entries: [entry] }),
+  );
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(true);
+  expect(result.entries[0].customBlocks).toEqual(entry.customBlocks);
+  expect(result.entries[0].customBlockData).toEqual({
+    declarations: [],
+    occurrences: [
+      { state: "untyped", tagName: "priority", rawText: "- high", private: false },
+      { state: "untyped", tagName: "priority", rawText: "- low", private: false },
+      { state: "untyped", tagName: "boilerplate", rawText: "- Text.", private: false },
+    ],
+  });
+});
+
+test("rejects provider values that don't match their portable declaration", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["low", "high"] },
+      },
+    }),
+  );
+  const entries = parseCssDocs("/** @component button\n * @priority high\n */ .button {}", {
+    configuration,
+  });
+  const data = entries[0].customBlockData!;
+  const occurrence = data.occurrences[0];
+  if (occurrence.state === "untyped") throw new Error("Expected a typed occurrence.");
+  occurrence.value = "forged";
+  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot(entries)));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual([expect.stringContaining("does not match its declaration")]);
+});
+
+test("round-trips public typed and untyped blocks through a provider without inheriting them", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      allowMultiple: true,
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["low", "high"] },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "boilerplate", syntaxKind: "block" }),
+  );
+  const entries = parseCssDocs(
+    `/** @component base
+ * @priority high - Visible.
+ * @priority urgent - Invalid.
+ * @priority low {@private} - Secret.
+ * @boilerplate - Reusable wording.
+ * @part .base__body {@as body} - Body.
+ * @pseudo body::before - Decoration.
+ * @cssstate body:disabled {@private} - Secret state.
+ * @modifier .base__body--compact - Compact.
+ */ .base {}
+.base__body::before {}
+.base__body:disabled {}
+.base__body--compact {}`,
+    { configuration },
+  );
+  const projected = projectPublicSnapshot(entries, { configuration });
+  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([...projected])));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(true);
+  expect(result.messages).toEqual([]);
+  expect(result.entries).toEqual(projected);
+  expect(result.entries[0].customBlockData?.occurrences.map(({ state }) => state)).toEqual([
+    "valid",
+    "invalid",
+    "untyped",
+  ]);
+  expect(result.entries[0].parts[0]).toMatchObject({
+    name: "body",
+    pseudoElements: [{ name: "before", description: "Decoration." }],
+    states: [{ name: "disabled" }],
+    modifiers: [{ name: "base__body--compact", description: "Compact." }],
+  });
+  expect(result.entries[0].parts[0].states?.[0].description).toBeUndefined();
+  expect(JSON.stringify(result.entries)).not.toContain("Secret");
+
+  const [child] = parseCssDocs("/** @component child */ .child {}");
+  const merged = mergeInheritedEntry(child, result.entries[0], configuration);
+
+  expect(merged.customBlockData).toBeUndefined();
+  expect(merged.customBlocks).toBeUndefined();
+});
+
+test("reports a missing root property in a 1.0 provider snapshot", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0" }));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.messages).toEqual([
+    expect.stringContaining("/: must have required property 'entries'"),
+  ]);
+});
+
+test("round-trips generated roots in 1.1 providers but rejects them as 1.0", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json", baseHref: "/docs/" }]);
+  const entries = parseCssDocs("/** @component card */ &:disabled {}", {
+    generatedRootOffsets: [0],
+  });
+  const path = join(dir, "model.json");
+  writeFileSync(path, JSON.stringify(modelSnapshot(entries)));
+
+  const current = resolveProviders(config);
+
+  expect(current.complete).toBe(true);
+  expect(current.messages).toEqual([]);
+  expect(current.entries).toEqual(entries);
+  expect(current.entries[0]).not.toHaveProperty("className");
+  expect(current.href("card")).toBeUndefined();
+
+  writeFileSync(path, JSON.stringify({ modelSchemaVersion: "1.0.0", entries }));
+  const legacy = resolveProviders(config);
+
+  expect(legacy.complete).toBe(false);
+  expect(legacy.entries).toEqual([]);
+  expect(legacy.messages).toEqual([expect.stringContaining("Invalid provider model:")]);
+});
+
+test("does not accept 1.1-only data under the 1.0 provider model version", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.parts = [{ name: "card__*", pattern: true }];
+  writeFileSync(
+    join(dir, "model.json"),
+    JSON.stringify({ modelSchemaVersion: "1.0.0", entries: [entry] }),
+  );
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual([expect.stringContaining("Invalid provider model:")]);
+});
+
+test("still rejects unsafe source keys in a 1.0 provider model", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const entries = parseCssDocs("/** @component card */ .card {}", { fileName: "../private.css" });
+  writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0", entries }));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual([expect.stringContaining("source keys must be portable")]);
+});
+
+test("rejects unsafe composition provenance in provider models", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.cssPropertiesDeclared = [
+    {
+      name: "--tone",
+      composedFrom: [{ name: "shared", kind: "component", sourceKey: "../secret" }],
+    },
+  ];
+  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([entry])));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual([expect.stringContaining("source keys must be portable")]);
 });
 
 test("cached provider files refresh on source, config-chain, and glob changes", () => {
@@ -179,6 +400,20 @@ test.each(["provider.css", "model.json"])(
     expect(result.messages).toEqual([expect.stringContaining(`Cannot load provider "./${file}"`)]);
   },
 );
+
+test("rejects non-portable selector context provenance in provider snapshots", () => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  const [entry] = parseCssDocs("/** @component button */ .button {}");
+  entry.selectorContexts = [
+    { target: { name: "base", kind: "component", sourceKey: "../base.css" }, start: 0, end: 1 },
+  ];
+  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([entry])));
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.messages.join("\n")).toContain("source keys must be portable");
+});
 
 test("rejects provider snapshots with non-portable source provenance", () => {
   const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);

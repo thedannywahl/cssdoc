@@ -1,9 +1,10 @@
 import { splitModifierArg } from "@cssdoc/core";
+import { parsePartModifierArg } from "@cssdoc/core/lite";
 import { sanitizeMarkdownLinks } from "@cssdoc/core/prose";
-import { explicitModifierTarget } from "@cssdoc/core/selectors";
+import { explicitModifierTarget, resolvePartModifierSubject } from "@cssdoc/core/selectors";
 import {
-  formatModifierRelationship,
   memberKey,
+  partModifierMemberKey,
   normalizeSelectorMemberSubject,
   type ClassUsage,
   type CssDocIndex,
@@ -15,7 +16,9 @@ import { AT_CHAR, BRACE_CLOSE_CHAR, BRACE_OPEN_CHAR } from "@cssdoc/regex";
 
 import type { Completion, Diagnostic, Hover } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
-import { bold, codeSpan, dash, escapeHoverProse } from "./hover-format.ts";
+import { codeSpan } from "./hover-format.ts";
+import { modifierHoverDetails } from "./modifier-hover.ts";
+import { partModifierSubject, undocumentedPartModifierDiagnostics } from "./part-modifier.ts";
 import {
   DEFAULT_HOVER_REFERENCES,
   editorViewEntry,
@@ -67,22 +70,52 @@ function undocumentedModifierDiagnostic(
   ];
 }
 
+/** A modifier lookup that preserves unavailable and ambiguous outcomes. */
+type AstModifierResolution =
+  | { status: "resolved"; modifier: RecordInfo["entry"]["modifiers"][number] }
+  | { status: "invalid-subject" }
+  | { status: "unavailable" }
+  | { status: "missing" }
+  | { status: "ambiguous" };
+
+/** Resolves one qualified subject against owner-aware CSS evidence. */
+function resolveQualifiedAstModifier(
+  info: RecordInfo,
+  qualified: NonNullable<ReturnType<typeof parsePartModifierArg>>,
+): AstModifierResolution {
+  const found = resolvePartModifierSubject(info.entry.parts, qualified.owner, qualified.modifier);
+  if (found.status !== "resolved") return found;
+  const key = partModifierMemberKey(found.part, found.modifier);
+  return key && info.memberSpans.has(key)
+    ? { status: "resolved", modifier: found.modifier }
+    : { status: "missing" };
+}
+
 /** Resolves a selector to one AST-backed modifier on the current record. */
 export function resolveAstBackedModifier(
   index: CssDocIndex,
   info: RecordInfo,
   subject: string,
-):
-  | { status: "resolved"; modifier: RecordInfo["entry"]["modifiers"][number] }
-  | { status: "invalid-subject" }
-  | { status: "unavailable" }
-  | { status: "missing" }
-  | { status: "ambiguous" } {
+): AstModifierResolution {
+  const qualified = parsePartModifierArg(subject);
+  if (qualified) return resolveQualifiedAstModifier(info, qualified);
   const subjectKey = normalizeSelectorMemberSubject(subject, "modifier");
   if (subjectKey.status === "invalid") return { status: "invalid-subject" };
   if (subjectKey.status === "unsupported") return { status: "unavailable" };
-  const matches = info.entry.modifiers.filter((candidate) => {
-    if (!info.memberSpans.has(memberKey("modifier", candidate.name))) return false;
+  const candidates = [
+    ...info.entry.modifiers.map((modifier) => ({
+      modifier,
+      key: memberKey("modifier", modifier.name),
+    })),
+    ...info.entry.parts.flatMap((part) =>
+      (part.modifiers ?? []).map((modifier) => ({
+        modifier,
+        key: partModifierMemberKey(part, modifier),
+      })),
+    ),
+  ];
+  const matches = candidates.filter(({ modifier: candidate, key }) => {
+    if (!key || !info.memberSpans.has(key)) return false;
     const candidateKey = normalizeSelectorMemberSubject(
       candidate.selector ?? index.matcher.selectorFor(candidate.name),
       "modifier",
@@ -93,7 +126,7 @@ export function resolveAstBackedModifier(
   if (matches.length > 1) return { status: "ambiguous" };
   const modifier = matches[0];
   if (modifier === undefined) return { status: "missing" };
-  return { status: "resolved", modifier };
+  return { status: "resolved", modifier: modifier.modifier };
 }
 
 /** Reports deprecated modifiers missing a replacement or note. */
@@ -102,6 +135,7 @@ function modifierDeprecationDiagnostics(
   modifier: RecordInfo["entry"]["modifiers"][number],
   selector: string,
   index: CssDocIndex,
+  span: SourceSpan | undefined,
 ): Diagnostic[] {
   const targetedGuidance = info.authoredDocTags?.some((tag) => {
     if (
@@ -118,7 +152,7 @@ function modifierDeprecationDiagnostics(
       .slice(target.nameEnd, target.end - (target.closed ? 1 : 0))
       .trim();
     const resolution = resolveAstBackedModifier(index, info, subject);
-    return resolution.status === "resolved" && resolution.modifier.name === modifier.name;
+    return resolution.status === "resolved" && resolution.modifier === modifier;
   });
   if (
     !modifier.deprecated ||
@@ -134,7 +168,7 @@ function modifierDeprecationDiagnostics(
       rule: "deprecated-requires-canonical",
       message: `Deprecated modifier "${selector}" of "${info.entry.name}" needs a ${BRACE_OPEN_CHAR}${AT_CHAR}replacement …${BRACE_CLOSE_CHAR} target or a note.`,
       record: info.entry.name,
-      span: modifierSpan(info, modifier.name),
+      span,
     }),
   ];
 }
@@ -186,9 +220,28 @@ function modifierMemberDiagnostics(
   const selector = modifier.selector ?? index.matcher.selectorFor(modifier.name);
   return [
     ...undocumentedModifierDiagnostic(info, modifier, selector, index),
-    ...modifierDeprecationDiagnostics(info, modifier, selector, index),
+    ...modifierDeprecationDiagnostics(
+      info,
+      modifier,
+      selector,
+      index,
+      modifierSpan(info, modifier.name),
+    ),
     ...globalModifierConflicts(info, modifier, selector, index),
   ];
+}
+
+/** Reports deprecations for source-backed modifiers owned by parts. */
+function partModifierDeprecationDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
+  return info.entry.parts.flatMap((part) =>
+    (part.modifiers ?? []).flatMap((item) => {
+      const key = partModifierMemberKey(part, item);
+      const span = key ? info.memberSpans.get(key) : undefined;
+      if (!span) return [];
+      const selector = partModifierSubject(part, item, index);
+      return modifierDeprecationDiagnostics(info, item, selector, index, span);
+    }),
+  );
 }
 
 /** Reports authored modifier names not represented by owned selectors. */
@@ -219,12 +272,38 @@ function isModifierFamily(name: string, selector: string, index: CssDocIndex): b
   );
 }
 
+/** Validates an owner-qualified modifier against its part. */
+function qualifiedModifierDiagnostic(
+  info: RecordInfo,
+  authored: { selector: string; span?: SourceSpan },
+  qualified: NonNullable<ReturnType<typeof parsePartModifierArg>>,
+): Diagnostic | undefined {
+  const result = resolvePartModifierSubject(info.entry.parts, qualified.owner, qualified.modifier);
+  if (result.status === "resolved" || !info.selectorText.trim()) return undefined;
+  const rule =
+    result.status === "ambiguous"
+      ? "ambiguous-surface"
+      : result.status === "invalid-subject"
+        ? "invalid-surface-subject"
+        : "surface-not-found";
+  return warn({
+    aspect: "modifier",
+    rule,
+    tag: "modifier",
+    message: `Documented modifier "${authored.selector}" of "${info.entry.name}" does not identify a unique part modifier.`,
+    record: info.entry.name,
+    span: authored.span ?? info.span,
+  });
+}
+
 /** Validates one authored modifier subject against its record's CSS. */
 function authoredModifierDiagnostic(
   info: RecordInfo,
   index: CssDocIndex,
   authored: { name: string; selector: string; span?: SourceSpan },
 ): Diagnostic | undefined {
+  const qualified = parsePartModifierArg(authored.selector);
+  if (qualified) return qualifiedModifierDiagnostic(info, authored, qualified);
   const name = index.matcher.normalizeMember(authored.name);
   const selector = modifierTargetSelector(index, authored.selector);
   const key = normalizeSelectorMemberSubject(selector, "modifier");
@@ -274,53 +353,6 @@ function modifierSurfaceDefined(
 }
 
 // ── modifier ────────────────────────────────────────────────────────────────────────────────────
-
-/** Formats the modifiers affected by a modifier as a hover line. */
-function modifierAffectsHoverLine(
-  affects: RecordInfo["entry"]["modifiers"][number]["affects"],
-): string | undefined {
-  if (!affects?.length) return undefined;
-  const notes = affects.map((affect) => `${codeSpan(affect.target)}${dash(affect.description)}`);
-  return `${bold("Affects")} — ${notes.join("; ")}`;
-}
-
-/** Formats an alias or deprecation line for modifier hover. */
-function modifierStatusHoverLine(
-  label: string,
-  verb: string,
-  status: { canonical?: string; target?: string; note?: string },
-  index: CssDocIndex,
-): string {
-  const advice = formatModifierRelationship(
-    status,
-    (canonical) => index.matcher.selectorFor(canonical),
-    (target) => `${verb} ${codeSpan(target)}`,
-    (note) => escapeHoverProse(note ?? ""),
-  );
-  return `${bold(label)} — ${advice}`;
-}
-
-/** Builds the interaction, affects, description, alias, and deprecation hover lines. */
-function modifierHoverDetails(
-  modifier: RecordInfo["entry"]["modifiers"][number],
-  index: CssDocIndex,
-  description: (text: string) => string,
-): string[] {
-  const lines: string[] = [];
-  if (modifier.interaction) {
-    lines.push("", `${bold("Interaction")} — a JS-toggled hook, not styled directly.`);
-  }
-  const affectsLine = modifierAffectsHoverLine(modifier.affects);
-  if (affectsLine) lines.push("", affectsLine);
-  if (modifier.description) lines.push("", description(modifier.description));
-  if (modifier.alias) {
-    lines.push("", modifierStatusHoverLine("Alias", "maps to", modifier.alias, index));
-  }
-  if (modifier.deprecated) {
-    lines.push("", modifierStatusHoverLine("Deprecated", "use", modifier.deprecated, index));
-  }
-  return lines;
-}
 
 /** Returns the modifier's CSS member name rather than its documentation name. */
 function modifierUsageName(modifier: RecordInfo["entry"]["modifiers"][number]): string {
@@ -386,7 +418,11 @@ export const modifier = {
       for (const item of info.entry.modifiers) {
         out.push(...modifierMemberDiagnostics(info, item, index));
       }
-      out.push(...authoredModifierDiagnostics(info, index));
+      out.push(
+        ...partModifierDeprecationDiagnostics(info, index),
+        ...undocumentedPartModifierDiagnostics(info, index),
+        ...authoredModifierDiagnostics(info, index),
+      );
     }
     return out;
   },
@@ -493,13 +529,18 @@ export const modifier = {
       );
     if (!original?.modifiers.some(matchesToken)) return undefined;
     const entry = editorViewEntry(original, index, references);
-    const m = entry?.modifiers.find(matchesToken);
+    const m =
+      entry?.modifiers.find(
+        (item) =>
+          index.matcher.normalizeMember(modifierUsageName(item)) ===
+          index.matcher.normalizeMember(token),
+      ) ?? entry?.modifiers.find(matchesToken);
     if (!entry || !m) return undefined;
     const ownerReferences = referencesForEntry(references, original);
     const description = (text: string) => hoverDescription(entry, text, ownerReferences);
     const lines = [
-      `${codeSpan(m.selector ?? index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry.className)}`,
-      ...modifierHoverDetails(m, index, description),
+      `${codeSpan(m.selector ?? index.matcher.selectorFor(m.name))} — modifier of ${codeSpan(entry.className ?? entry.name)}`,
+      ...modifierHoverDetails(m, (canonical) => index.matcher.selectorFor(canonical), description),
     ];
     return { contents: sanitizeMarkdownLinks(lines.join("\n")) };
   },
@@ -507,8 +548,18 @@ export const modifier = {
   /** Find a modifier's source location, when indexed. */
   definition(base: string, token: string, index: CssDocIndex): Location | undefined {
     const entry = index.componentForClass(base);
-    return entry
-      ? index.location(entry.name, memberKey("modifier", index.matcher.normalizeMember(token)))
-      : undefined;
+    if (!entry) return undefined;
+    const normalized = index.matcher.normalizeMember(token);
+    const matched =
+      entry.modifiers.find(
+        (item) => index.matcher.normalizeMember(modifierUsageName(item)) === normalized,
+      ) ??
+      entry.modifiers.find((item) =>
+        index.matcher.matchesModifier(
+          index.matcher.normalizeMember(modifierUsageName(item)),
+          normalized,
+        ),
+      );
+    return index.location(entry.name, memberKey("modifier", matched?.name ?? normalized));
   },
 };

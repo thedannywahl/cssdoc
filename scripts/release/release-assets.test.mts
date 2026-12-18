@@ -53,6 +53,7 @@ function producerPayloads(
     vscodeVersion: "1.125.0",
     installed: true,
     hover: true,
+    semanticTokens: true,
     sha256: hash(vsix),
     ...change.evidence,
   };

@@ -81,17 +81,16 @@ test("plugin.configs.classUsage() enables class usage checks", () => {
   expect(rules["cssdoc/valid-class-usage"]).toBe("warn");
 });
 
-test("plugin.configs.full() combines recommended and classUsage", () => {
+test("plugin.configs.full() combines recommended, embedded, and classUsage", () => {
   const result = plugin.configs.full();
 
-  // Should have recommended config + classUsage configs (3 total: 1 from recommended + 2 from classUsage)
-  expect(result).toHaveLength(3);
+  expect(result).toHaveLength(4);
 });
 
-test("plugin.configs.full() without options returns recommended + classUsage", () => {
+test("plugin.configs.full() without options returns all presets", () => {
   const result = plugin.configs.full();
 
-  expect(result).toHaveLength(3);
+  expect(result).toHaveLength(4);
 });
 
 // ── require-component-docs ────────────────────────────────────────────────────────────

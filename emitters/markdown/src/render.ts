@@ -8,6 +8,7 @@
  */
 import {
   type CssDocEntry,
+  type CssDocConfiguration,
   type CssReleaseStage,
   type ExampleFilter,
   literalMarkdownText,
@@ -18,6 +19,8 @@ import {
 import {
   canonicalSectionKey,
   defaultSectionOrder,
+  formatPartPseudoRows,
+  formatPartSurfaceRows,
   projectRenderSnapshot,
   resolveTargetedModifierRemarks,
   type PublicProseContext,
@@ -27,6 +30,7 @@ import {
 } from "@cssdoc/index";
 import { LESS_THAN_CHAR, MARKDOWN_BACKTICK_FENCE_LINE_PREFIX, PIPE_CHAR } from "@cssdoc/regex";
 
+import { customBlockSection } from "./custom-blocks.ts";
 import { fencedBlock } from "./fence.ts";
 import { code, surfaceLabel, table, tag } from "./format.ts";
 import { groupEntries } from "./group.ts";
@@ -63,6 +67,8 @@ export type ResolveSource = (entry: CssDocEntry) =>
 
 /** Options controlling how one entry renders. */
 export interface RenderEntryOptions {
+  /** Active inline-tag vocabulary for source-aware link projection. */
+  configuration?: CssDocConfiguration;
   /** Include private authoring content without public projection. */
   includePrivate?: boolean;
   /** Resolve private-link and annotation visibility in the original prose source. */
@@ -157,6 +163,8 @@ export interface RenderEntryOptions {
 
 /** Options controlling how the index renders. */
 export interface RenderIndexOptions {
+  /** Active inline-tag vocabulary for source-aware link projection. */
+  configuration?: CssDocConfiguration;
   /** Include private authoring content without public projection. */
   includePrivate?: boolean;
   /** Resolve private-link visibility in the original prose source. */
@@ -204,6 +212,35 @@ function projectionLiteral(text: string, mode: "plain" | "markdown", path: strin
     : literalMarkdownText(text);
 }
 
+/** Builds the class and release line without inventing a selector. */
+function entryIdentity(entry: CssDocEntry, options: RenderEntryOptions): string {
+  const stage = entry.releaseStage
+    ? tag(
+        options.classNames?.stage?.[entry.releaseStage],
+        entry.releaseStage,
+        code(entry.releaseStage),
+      )
+    : "";
+  return [
+    entry.className ? code(entry.className) : "",
+    stage,
+    entry.visibility === "internal" ? "`internal`" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Formats the optional selector, metadata, and plain summary. */
+function entryIdentityLines(
+  entry: CssDocEntry,
+  identity: string,
+  hasSummaryBody: boolean,
+): string[] {
+  const summary = entry.summary && !hasSummaryBody ? escProse(entry.summary) : "";
+  const text = [identity, summary].filter(Boolean).join(" — ");
+  return text ? [text, ""] : [];
+}
+
 /** Builds the page title, class line, notices, and metadata. */
 function entryHeader(
   entry: CssDocEntry,
@@ -213,15 +250,9 @@ function entryHeader(
   const prefix = options.headingPrefix ? `${options.headingPrefix} ` : "";
   const lines: string[] = [`# ${prefix}${entry.name}`, ""];
 
-  const stage = entry.releaseStage
-    ? ` · ${tag(options.classNames?.stage?.[entry.releaseStage], entry.releaseStage, code(entry.releaseStage))}`
-    : "";
-  const visibility = entry.visibility === "internal" ? " · `internal`" : "";
   const summary = entry.prose?.find((body) => body.field === "summary");
-  lines.push(
-    `${code(entry.className)}${stage}${visibility}${entry.summary && !summary ? ` — ${escProse(entry.summary)}` : ""}`,
-    "",
-  );
+  const identity = entryIdentity(entry, options);
+  lines.push(...entryIdentityLines(entry, identity, Boolean(summary)));
   if (entry.summary && summary) {
     lines.push(renderedSummary(summary, references), "");
   }
@@ -386,19 +417,25 @@ function memberSections(
     fragments.pseudoElements,
     "Pseudo-elements",
     ["Pseudo-element", "Description"],
-    entry.pseudoElements.map((element) => [
-      code(`::${element.name}`),
-      description(element.description, element.inheritedDescription),
-    ]),
+    [
+      ...entry.pseudoElements.map((element) => [
+        code(`::${element.name}`),
+        description(element.description, element.inheritedDescription),
+      ]),
+      ...formatPartPseudoRows(entry.parts, code, description),
+    ],
   );
   appendTableSection(
     fragments.states,
     "States",
     ["State", "Description"],
-    entry.states.map((state) => [
-      code(stateSelector(state)),
-      description(state.description, state.inheritedDescription),
-    ]),
+    [
+      ...entry.states.map((state) => [
+        code(stateSelector(state)),
+        description(state.description, state.inheritedDescription),
+      ]),
+      ...formatPartSurfaceRows(entry.parts, code, description, "state"),
+    ],
   );
   appendTableSection(
     fragments.slots,
@@ -509,17 +546,27 @@ function relatedSection(
   fragments: Fragments,
   references: MarkdownReferenceContext,
 ): void {
-  if (entry.related.length === 0) return;
+  if (entry.related.length === 0 && !entry.selectorContexts?.length) return;
   const baseHref = options.baseHref ?? references.baseHref;
-  fragments.related.push("## Related", "");
-  for (const [index, rel] of entry.related.entries()) {
-    const link = relatedLink(entry, rel, index, baseHref, references);
-    const description = rel.description
-      ? ` — ${linkedDescription(entry, rel.description, references)}`
-      : "";
-    fragments.related.push(`- ${link}${description}`);
+  if (entry.related.length > 0) {
+    fragments.related.push("## Related", "");
+    for (const [index, rel] of entry.related.entries()) {
+      const link = relatedLink(entry, rel, index, baseHref, references);
+      const description = rel.description
+        ? ` — ${linkedDescription(entry, rel.description, references)}`
+        : "";
+      fragments.related.push(`- ${link}${description}`);
+    }
+    fragments.related.push("");
   }
-  fragments.related.push("");
+  if (entry.selectorContexts?.length) {
+    fragments.related.push(
+      "## Selector contexts",
+      "",
+      ...entry.selectorContexts.map(({ target }) => `- ${literalMarkdownText(target.name)}`),
+      "",
+    );
+  }
 }
 
 /** Renders a related name with an available destination, or without a link. */
@@ -540,6 +587,7 @@ function emptyFragments(): Fragments {
     examples: [],
     usage: [],
     annotations: [],
+    customBlocks: [],
     modifiers: [],
     parts: [],
     shadowParts: [],
@@ -584,6 +632,7 @@ export function renderEntry(
   const [entry] = projectRenderSnapshot([sourceEntry], {
     includePrivate: options.includePrivate,
     lookupFor: options.lookupFor,
+    configuration: options.configuration,
     proseLookupFor: options.lookupFor
       ? undefined
       : () => ({ workspace: { complete: false, sources: [] } }),
@@ -603,6 +652,7 @@ export function renderEntry(
     references,
   );
   introductorySections(entry, options, fragments, references);
+  fragments.customBlocks.push(...customBlockSection(entry, references));
   modifierSections(entry, options, fragments, targeted.byModifier, references);
   memberSections(entry, fragments, references);
   structureSections(entry, options, fragments);
@@ -634,6 +684,7 @@ export function renderIndex(
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
     lookupFor: options.lookupFor,
+    configuration: options.configuration,
     literalText: projectionLiteral,
   });
   const baseHref = options.baseHref ?? "/";

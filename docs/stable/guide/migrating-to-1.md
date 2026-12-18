@@ -1,7 +1,8 @@
-# Migrate to cssdoc 1.0
+# Migrate to cssdoc 1.x
 
-Upgrade a version-controlled project using 0.18.x, 0.19.x, or 0.20.x syntax. The migrator rewrites
-safe cases and reports decisions that need your review. Use Node.js 26 or later.
+For a 1.0 project, see [upgrade from cssdoc 1.0](#upgrade-from-cssdoc-10). To migrate a
+version-controlled project using 0.18.x, 0.19.x, or 0.20.x syntax, follow the steps below. The
+migrator rewrites safe cases and reports decisions that need your review. Use Node.js 26 or later.
 
 ## Install the CLI
 
@@ -33,7 +34,12 @@ npx cssdoc migrate-host-config .stylelintrc.json --host stylelint --source-versi
 ```
 
 Dynamic JavaScript host configs need manual changes. Replace boolean cssdoc severities with off,
-warn, or error, and move parser/project settings into cssdoc.json.
+warn, or error. Move linter host options `modifierConvention` and `structureIgnore` into
+`cssdoc.json` as `modifierConvention` and `ruleOptions.structureIgnore`, respectively, along with
+other parser/project settings.
+
+Review legacy `@global name prose` modifier declarations and use header `{@global}` metadata
+instead. The source migrator reports the unsupported `@element compact: button` form for review.
 
 ## Review and resume
 
@@ -52,7 +58,7 @@ npx cssdoc migrate --source-version 0.20.x --resume
 Resume with the same working directory and source version; the manifest retains the selected files.
 The individual `migrate-config` and `migrate-source` commands remain available. See
 [migration recovery](/reference/project/migration) for journal paths, hashes, moved files,
-programmatic migration, and the complete old-to-new mapping.
+and programmatic migration.
 
 ## Check the result
 
@@ -64,3 +70,72 @@ Run your documentation build and inspect the rendered pages. Regenerate saved mo
 the old model isn't an accepted provider input. Update custom integrations for removed model fields
 and demo hooks. See [model format](/reference/specification/model-format) and
 [the publishing guide](/guide/publish/emitters).
+
+## Source and integration changes
+
+| Legacy form                                        | 1.0 form / action                                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------ |
+| @summary                                           | Record header after a divider; ambiguous summaries need review     |
+| @usage, @a11y/@accessibility, @compat, @see, @todo | @remarks with usage, a11y, compat, see, todo kind                  |
+| @category, @animation, @tokens                     | @group, @keyframes, @token                                         |
+| @demo                                              | @example; update preview integrations manually                     |
+| @members                                           | Comma-separated @member                                            |
+| Positional private membership                      | restricted relationship metadata / structure keyword               |
+| @defaultValue                                      | Registration initial value only when established; otherwise review |
+| Per-surface null example filter                    | all, to retain the old no-filter meaning                           |
+| usage/compat/accessibility/see section keys        | remarks:usage/compat/a11y/see                                      |
+| Bare/unversioned model                             | Regenerate with the current producer                               |
+
+Two rules are gone in 1.0. `record-summary-conflict` went with `@summary`, and
+`alias-requires-canonical` went because an `{@alias}` without a target now reports
+`invalid-inline-tag`. The migrators keep settings for these rules and flag them for review; remove
+them after checking the new rule's severity.
+
+`unknown-custom-property` checks `var()` names in your
+[`ruleOptions.propertyNamespaces`](/reference/project/config#ruleoptions). Set the namespaces you
+own, for example `["acme"]`, to turn it on for `--acme-*` properties.
+
+The 1.0 model doesn't contain the legacy property `defaultValue` field. Use `initialValue` for
+registered or authored initial values, and regenerate saved JSON models with the current producer.
+The legacy record fields `usage`, `accessibility`, `privateRemarks`, `see`, `compat`, and `demo`
+are also removed. Read the corresponding `@remarks` bodies from `prose`, including their
+`remarkKind` and privacy metadata, and update demo integrations for `@example`.
+
+`@cssdoc/regex` no longer exports the runtime resolver, compilation helpers, custom escaping
+helpers, or `_SOURCE` constants. Import native patterns and use their `.source` and `.flags` to
+compose new expressions. Use `RegExp.escape` for literal runtime input; it requires Node 24 or a
+current browser.
+
+## Upgrade from cssdoc 1.0
+
+Upgrade model consumers before producers. A 1.1 provider reader accepts supported 1.0 snapshots as
+untyped data, but a 1.0 consumer doesn't accept a 1.1 model. Generated-root records can omit
+`className`; update integrations to use the record identity or host binding when no selector exists.
+After upgrading, review older untracked generated pages manually: the output manifest can't identify
+files it didn't track.
+
+### Syntax highlighting integrations
+
+| Integration                 | 1.0                                                 | 1.1                                                 | Action                                                                                                                |
+| --------------------------- | --------------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| LSP semantic tag range      | `component` in `@component`                         | `@component`                                        | Include the leading `@` when inspecting tag text. The token type remains `decorator`; the legend is unchanged.        |
+| CodeMirror metadata payload | `cm-cssdoc-link`                                    | `cm-cssdoc-keyword`                                 | Update themes that styled metadata as a link. The keyword class also applies to other arguments.                      |
+| TextMate metadata payload   | Not consistently separate from other inline content | `variable.parameter.cssdoc`                         | Add that scope to a theme if metadata needs distinct styling. `{@link}` content keeps `markup.underline.link.cssdoc`. |
+| Provider argument spans     | Some undivided subjects had no argument span        | Valid undivided subjects receive an `argument` span | Handle the additional spans; existing role names are unchanged.                                                       |
+
+For example, a CodeMirror theme that used to color a metadata value through the link class:
+
+```css
+.cm-cssdoc-link {
+  color: teal;
+}
+```
+
+can also style its 1.1 category. This affects other keyword arguments as well:
+
+```css
+.cm-cssdoc-link,
+.cm-cssdoc-keyword {
+  color: teal;
+}
+```

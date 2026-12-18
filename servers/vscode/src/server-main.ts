@@ -1,3 +1,5 @@
+import { detectEmbeddedHost } from "@cssdoc/embedded";
+import { createBabelEmbeddedOptions } from "@cssdoc/embedded-estree/babel";
 /**
  * The bundled server entry. esbuild bundles this (and all of `@cssdoc/language-server` + its deps) into
  * `dist/server.mjs`, which the extension spawns as a child process. Kept separate from the extension
@@ -7,4 +9,6 @@
  */
 import { startLanguageServer } from "@cssdoc/language-server";
 
-startLanguageServer();
+startLanguageServer((path) =>
+  detectEmbeddedHost(path) === "js" ? createBabelEmbeddedOptions(path) : {},
+);

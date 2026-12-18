@@ -1,4 +1,4 @@
-import { CssDocConfiguration } from "@cssdoc/core";
+import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core";
 import { createIndex } from "@cssdoc/index";
 import { DEFAULT_RULE_SEVERITIES } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
@@ -53,6 +53,85 @@ test("inline completion offers inline tags and replaces only the tag name", () =
       .completions(unfinished, { line: 0, character: unfinished.length }, "a.css", "css")
       .map(({ label }) => label),
   ).toContain("@link");
+});
+
+test("custom block headers offer only their permitted metadata", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "enum", values: ["high"] },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+  const service = new CssDocLanguageService(createIndex("", { configuration }));
+  service.setScopes([
+    {
+      dir: "",
+      index: createIndex("", { configuration }),
+      configuration,
+      severities: DEFAULT_RULE_SEVERITIES,
+      naming: {},
+      ruleOptions: undefined,
+    },
+  ]);
+  const text = "/** @priority high {@priva} - prose */";
+  const start = text.indexOf("@priva");
+  const completions = service.completions(text, { line: 0, character: start + 3 }, "a.css", "css");
+
+  expect(completions.map(({ label }) => label)).toEqual(["@private"]);
+  expect(completions[0].textEdit).toEqual({
+    range: {
+      start: { line: 0, character: start },
+      end: { line: 0, character: start + "@priva".length },
+    },
+    newText: "@private",
+  });
+});
+
+test("custom block values replace the complete authored value", () => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "either",
+        value: { kind: "enum", values: ["high", "normal"] },
+      },
+    }),
+  );
+  const service = new CssDocLanguageService(createIndex("", { configuration }));
+  service.setScopes([
+    {
+      dir: "",
+      index: createIndex("", { configuration }),
+      configuration,
+      severities: DEFAULT_RULE_SEVERITIES,
+      naming: {},
+      ruleOptions: undefined,
+    },
+  ]);
+  const text = "/** @priority - hig */";
+  const start = text.indexOf("hig");
+  const completions = service.completions(text, { line: 0, character: start + 2 }, "a.css", "css");
+
+  expect(completions.map(({ label }) => label)).toEqual(["high", "normal"]);
+  expect(completions[0].textEdit).toEqual({
+    range: {
+      start: { line: 0, character: start },
+      end: { line: 0, character: start + 3 },
+    },
+    newText: '"high"',
+  });
 });
 
 test("doc-tag completion replaces the complete tag without duplicating @", () => {
@@ -134,4 +213,99 @@ test("release-stage completion suggests configured values and replaces a partial
     },
     newText: "preview",
   });
+});
+
+test("qualified pseudo completions use CSS-backed part surfaces and replace the subject", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::
+ */
+.card {}
+.card__body::before {}
+.card__body::after {}`;
+  const result = service.completions(text, { line: 2, character: 17 }, "card.css", "css");
+
+  expect(result.map((item) => item.label)).toEqual(["body::after", "body::before"]);
+  expect(result.find((item) => item.label === "body::before")?.textEdit).toEqual({
+    range: { start: { line: 2, character: 11 }, end: { line: 2, character: 17 } },
+    newText: "body::before",
+  });
+  expect(service.completions(text, { line: 4, character: 4 }, "card.css", "css")).toEqual([]);
+});
+
+test("qualified state completions use CSS-backed surfaces and replace the subject", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:
+ */
+.card {}
+.card__body:disabled {}
+.card__body:checked {}`;
+  const result = service.completions(text, { line: 2, character: 18 }, "card.css", "css");
+
+  expect(result.map((item) => item.label)).toEqual(["body:checked", "body:disabled"]);
+  expect(result.find((item) => item.label === "body:disabled")?.textEdit).toEqual({
+    range: { start: { line: 2, character: 13 }, end: { line: 2, character: 18 } },
+    newText: "body:disabled",
+  });
+});
+
+test("qualified modifier completions replace only the authored subject", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const text = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier body.
+ */
+.card {}
+.card__body {}
+.card__body--compact {}`;
+  const result = service.completions(text, { line: 2, character: 18 }, "card.css", "css");
+
+  expect(result.map((item) => item.label)).toContain("body.card__body--compact");
+  expect(result.find((item) => item.label === "body.card__body--compact")?.textEdit).toEqual({
+    range: { start: { line: 2, character: 13 }, end: { line: 2, character: 18 } },
+    newText: "body.card__body--compact",
+  });
+});
+
+test("qualified state completions work in embedded CSS and do not suggest ambiguous aliases", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const text = `<style>/** @component card
+ * @part .card__head {@as content}
+ * @part .card__body {@as content}
+ * @cssstate 
+ */
+.card {}
+.card__head:disabled {}
+.card__body:checked {}</style>`;
+  const result = service.completions(text, { line: 3, character: 13 }, "card.html", "html");
+
+  expect(result.map((item) => item.label)).toEqual([
+    "card__body:checked",
+    ".card__body:checked",
+    "card__head:disabled",
+    ".card__head:disabled",
+  ]);
+});
+
+test("pseudo completions avoid ambiguous aliases and work in embedded CSS", () => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const text = `<style>/** @component card
+ * @part .card__head {@as content}
+ * @part .card__body {@as content}
+ * @pseudo 
+ */
+.card {}
+.card__head::before {}
+.card__body::after {}</style>`;
+  const result = service.completions(text, { line: 3, character: 11 }, "card.html", "html");
+
+  expect(result.map((item) => item.label)).toEqual([
+    "card__body::after",
+    ".card__body::after",
+    "card__head::before",
+    ".card__head::before",
+  ]);
 });

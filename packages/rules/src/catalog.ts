@@ -14,6 +14,11 @@ export const RULE_CATALOG = {
     severity: "warn",
     applicability: "authoring",
   },
+  "undocumented-template-selector": {
+    category: "selectors-and-class-usage",
+    severity: "off",
+    applicability: "authoring",
+  },
   "part-name-case": {
     category: "selectors-and-class-usage",
     severity: "warn",
@@ -176,6 +181,12 @@ export const RULE_CATALOG = {
   "invalid-inline-tag": {
     category: "doc-comments",
     severity: "warn",
+    applicability: "authoring",
+    tags: "*",
+  },
+  "invalid-custom-block-value": {
+    category: "doc-comments",
+    severity: "error",
     applicability: "authoring",
     tags: "*",
   },

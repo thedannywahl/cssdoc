@@ -7,26 +7,19 @@
 
 import { ArkErrors, type JsonSchema, scope, type } from "arktype";
 
+import {
+  isCardinality,
+  modelJsonSchemaFallback,
+  uniqueItems,
+  validSelectorContextRange,
+} from "./model-json-schema.ts";
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
-import type { CssDocEntry, StructureNode } from "./model.ts";
+import type { CssDocEntry } from "./model.ts";
 
 export { ArkErrors } from "arktype";
 
 /** Matches the lowercase, hyphen-separated example-label vocabulary. */
 const EXAMPLE_LABEL = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-/** Matches cardinality values supported by the serialized structure model. */
-const STORED_CARDINALITY = /^(?:optional|many|one-or-more|max-\d+|one-or-more-max-\d+)$/;
-
-/** Checks that a model array contains no duplicate values. */
-function uniqueItems(items: readonly unknown[]): boolean {
-  return new Set(items).size === items.length;
-}
-
-/** Narrows a string to a supported serialized structure cardinality. */
-function isCardinality(value: string): value is NonNullable<StructureNode["cardinality"]> {
-  return STORED_CARDINALITY.test(value);
-}
-
 /** Defines runtime validators and JSON Schema export behavior for the model. */
 const model = scope(
   {
@@ -44,6 +37,11 @@ const model = scope(
       "...": "Named",
       "+": "reject",
       kind: "'custom' | 'pseudo-class' | 'class' | 'attribute'",
+      "selector?": "string",
+    },
+    PseudoElement: {
+      "...": "Named",
+      "+": "reject",
       "selector?": "string",
     },
     ModifierLink: {
@@ -80,10 +78,19 @@ const model = scope(
       "deprecated?": "ModifierDeprecation",
       "alias?": "ModifierLink",
     },
-    Part: { "...": "Named", "+": "reject", "selector?": "string", "modifiers?": "Modifier[]" },
+    Part: {
+      "...": "Named",
+      "+": "reject",
+      "pattern?": "boolean",
+      "selector?": "string",
+      "modifiers?": "Modifier[]",
+      "pseudoElements?": "PseudoElement[]",
+      "states?": "State[]",
+    },
     Property: {
       "...": "Named",
       "+": "reject",
+      "composedFrom?": "CompositionOrigin[] >= 1",
       "syntax?": "string",
       "syntaxSource?": "'css' | 'authored'",
       "inherits?": "boolean",
@@ -140,6 +147,64 @@ const model = scope(
     },
     StructureVariant: { "+": "reject", "name?": "string", nodes: "StructureNode[]" },
     ProseSpan: { "+": "reject", start: "NonnegativeInteger", end: "NonnegativeInteger" },
+    CustomScalarDescriptor: [
+      { "+": "reject", kind: "'string' | 'boolean' | 'number' | 'integer'" },
+      "|",
+      { "+": "reject", kind: "'enum'", values: "string[]" },
+    ],
+    CustomValueDescriptor: [
+      "CustomScalarDescriptor",
+      "|",
+      { "+": "reject", kind: "'list'", items: "CustomScalarDescriptor" },
+    ],
+    CustomBlockContract: {
+      "+": "reject",
+      identity: "string",
+      revision: "number",
+      placement: "'header' | 'body' | 'either'",
+      value: "CustomValueDescriptor",
+      "optional?": "boolean",
+      "inlineTags?": "string[]",
+    },
+    CustomBlockIssue: {
+      "+": "reject",
+      reason: "'metadata' | 'placement' | 'missing' | 'syntax' | 'type' | 'enum' | 'integer'",
+      range: "ProseSpan",
+    },
+    CustomBlockOccurrence: [
+      {
+        "+": "reject",
+        tagName: "string",
+        "canonicalName?": "string",
+        rawText: "string",
+        "range?": "ProseSpan",
+        private: "boolean",
+        state: "'untyped'",
+        "syntaxKind?": "'record' | 'block' | 'modifier' | 'inline'",
+      },
+      "|",
+      {
+        "+": "reject",
+        tagName: "string",
+        canonicalName: "string",
+        rawText: "string",
+        "range?": "ProseSpan",
+        private: "boolean",
+        state: "'valid' | 'invalid'",
+        declaration: { "+": "reject", identity: "string", revision: "number" },
+        rawValue: "string",
+        valueRange: "ProseSpan",
+        placement: "'header' | 'body'",
+        "value?": "string | boolean | FiniteNumber | (string | boolean | FiniteNumber)[]",
+        "prose?": "string",
+        issues: "CustomBlockIssue[]",
+      },
+    ],
+    CustomBlocks: {
+      "+": "reject",
+      declarations: "CustomBlockContract[]",
+      occurrences: "CustomBlockOccurrence[]",
+    },
     WorkspaceReferenceScope: { "+": "reject", kind: "'workspace'" },
     SourceReferenceScope: { "+": "reject", kind: "'source'", sourceKey: "string" },
     ProviderReferenceScope: {
@@ -247,6 +312,23 @@ const model = scope(
       "private?": "boolean",
       "inheritedFrom?": "InheritedProseSource",
     },
+    CompositionOrigin: {
+      "+": "reject",
+      name: "string",
+      kind: "'component' | 'utility' | 'declaration'",
+      sourceKey: "string",
+      "providerId?": "string",
+    },
+    SelectorContext: [
+      {
+        "+": "reject",
+        target: "CompositionOrigin",
+        start: "NonnegativeInteger",
+        end: "NonnegativeInteger",
+      },
+      ":",
+      validSelectorContextRange,
+    ],
     Annotation: {
       "+": "reject",
       ref: "FiniteNumber | string",
@@ -267,6 +349,12 @@ const model = scope(
       "file?": "string",
       "line?": "FiniteNumber",
       "column?": "FiniteNumber",
+      "binding?": {
+        "+": "reject",
+        name: "string",
+        kind: "'component' | 'composition'",
+        exportedNames: "string[]",
+      },
     },
     SourcePosition: { "+": "reject", line: "number.integer >= 1", column: "number.integer >= 1" },
     CssSourceSpan: { "+": "reject", start: "SourcePosition", end: "SourcePosition" },
@@ -282,11 +370,11 @@ const model = scope(
       "inheritedFields?": "InheritedFields",
       "privateFields?": "('summary' | 'remarks' | 'deprecated' | 'structureDescription')[]",
       kind: "'component' | 'utility' | 'declaration'",
-      className: "string",
+      "className?": "string",
       modifiers: "Modifier[]",
       parts: "Part[]",
       shadowParts: "Part[]",
-      pseudoElements: "Named[]",
+      pseudoElements: "PseudoElement[]",
       states: "State[]",
       slots: "Named[]",
       todos: "string[]",
@@ -303,6 +391,7 @@ const model = scope(
       refs: "(FiniteNumber | string | AnnotationReference)[]",
       decorators: "('readonly' | 'preventExtensions' | 'sealed' | 'frozen')[]",
       related: "Related[]",
+      "selectorContexts?": "SelectorContext[]",
       "summary?": "string",
       "remarks?": "string",
       "releaseStage?": "string",
@@ -325,6 +414,7 @@ const model = scope(
       "elements?": "Elements",
       "source?": "Source",
       "customBlocks?": { "[string]": "string[]" },
+      "customBlockData?": "CustomBlocks",
     },
     CssDocModel: "CssDocEntry[]",
     CssDocModelSnapshot: {
@@ -338,27 +428,7 @@ const model = scope(
     toJsonSchema: {
       target: "draft-07",
       useRefs: true,
-      fallback: {
-        unit: (context) => {
-          // undefined union branches accept no JSON values; optional omission remains valid.
-          if (context.unit === undefined) return { not: {} };
-          throw new TypeError("Cannot export a non-JSON model value");
-        },
-        predicate: (context) => {
-          const { predicate, base } = context;
-          if (predicate === uniqueItems && "type" in base && base.type === "array") {
-            return { ...base, uniqueItems: true };
-          }
-          if (predicate === isCardinality && "type" in base && base.type === "string") {
-            return { ...base, pattern: STORED_CARDINALITY.source };
-          }
-          // JSON numbers are finite; this predicate doesn't add a JSON Schema constraint.
-          if (predicate === Number.isFinite && "type" in base && base.type === "number") {
-            return base;
-          }
-          throw new TypeError("Cannot export an unrecognized model predicate to JSON Schema");
-        },
-      },
+      fallback: modelJsonSchemaFallback,
     },
   },
 ).export();

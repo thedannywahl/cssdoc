@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/cli",
-  "version": "1.0.0",
+  "version": "1.1.0-beta.1",
   "description": "A host-agnostic `cssdoc lint` command line — the @cssdoc/lint-core rules with no ESLint or Stylelint required.",
   "keywords": [
     "cli",
@@ -40,14 +40,17 @@
     "prepublishOnly": "vp run build"
   },
   "dependencies": {
+    "@babel/parser": "catalog:root",
     "@bomb.sh/tab": "catalog:",
     "@clack/prompts": "catalog:",
     "@commander-js/extra-typings": "catalog:",
     "@cssdoc/config": "workspace:*",
     "@cssdoc/dialects": "workspace:*",
     "@cssdoc/embedded": "workspace:*",
+    "@cssdoc/embedded-estree": "workspace:*",
     "@cssdoc/lint-core": "workspace:*",
-    "commander": "catalog:"
+    "commander": "catalog:",
+    "oxc-parser": "catalog:root"
   },
   "devDependencies": {
     "@types/node": "catalog:",

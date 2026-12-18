@@ -27,11 +27,17 @@ expand them rather than your shell.
 | `--quiet`                       | false    | Filter warnings before counts/reporting                           |
 | `--max-warnings <n>`            | `-1`     | Fail above the warning limit; -1 means unlimited                  |
 | `--fix`                         | false    | Apply deterministic scaffold edits, then lint again               |
+| `--no-resolve-interpolations`   | enabled  | Use scanner-only behavior for JavaScript and TypeScript hosts     |
 
 Paths/globs resolve from the current directory; duplicate matches are removed and sorted. The
 nearest Git root's `.gitignore` applies, nested ignore files don't, and `node_modules` is excluded.
 Each file loads its nearest config. Cross-file checks use that config's sources/providers, with
 incomplete scope when no governing project exists. Invalid configs/provider failures stop the run.
+
+For JavaScript and TypeScript hosts, linting parses the source and resolves supported local literal
+interpolations. Oxc is used by default; Babel is used if Oxc's native binding can't load. Invalid
+host syntax stops the run instead of triggering a parser fallback. The interpolation opt-out also
+applies to project sources and uses the existing scanner without resolving literal values.
 
 Exit 0 means no errors and no warning-limit overage; exit 1 means a lint failure or command error.
 `--format json` lint results are per-file objects with `file` and `violations`, not a published model.

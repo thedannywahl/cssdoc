@@ -17,6 +17,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 
 import {
   CSSDOC_MODEL_SCHEMA_VERSION,
+  assertCustomBlockContracts,
   type CssDocEntry,
   isPortableSourceKey,
   parseCssDocs,
@@ -26,6 +27,11 @@ import { DOT_CHAR } from "@cssdoc/regex";
 
 import { configFileVersion, createConfigLoader } from "./config/loader.ts";
 import { CssDocConfigFile, type ProviderRef } from "./CssDocConfigFile.ts";
+import {
+  LEGACY_PROVIDER_MODEL_VERSION,
+  normalizeLegacyProviderEntries,
+  normalizeLegacyProviderModel,
+} from "./legacy-provider-model.ts";
 import { readUtf8File } from "./read-utf8.ts";
 
 /** Options for provider resolution. */
@@ -96,12 +102,14 @@ function loadModel(file: string): CssDocEntry[] {
     );
   }
   const version: unknown = data.modelSchemaVersion;
-  if (version !== CSSDOC_MODEL_SCHEMA_VERSION) {
+  if (version !== CSSDOC_MODEL_SCHEMA_VERSION && version !== LEGACY_PROVIDER_MODEL_VERSION) {
     throw new TypeError(
-      `unsupported modelSchemaVersion ${JSON.stringify(version)}; expected ${CSSDOC_MODEL_SCHEMA_VERSION}. Regenerate the provider model with a compatible cssdoc release`,
+      `unsupported modelSchemaVersion ${JSON.stringify(version)}; expected ${LEGACY_PROVIDER_MODEL_VERSION} or ${CSSDOC_MODEL_SCHEMA_VERSION}. Regenerate the provider model with a compatible cssdoc release`,
     );
   }
-  const result = validateCssDocModelSnapshot(data);
+  const normalized =
+    version === LEGACY_PROVIDER_MODEL_VERSION ? normalizeLegacyProviderModel(data) : data;
+  const result = validateCssDocModelSnapshot(normalized);
   if (result instanceof ArkErrors) {
     const errors = result.issues.map((error) => {
       const path = error.path
@@ -112,7 +120,8 @@ function loadModel(file: string): CssDocEntry[] {
     throw new TypeError(`Invalid provider model: ${errors.join("; ")}`);
   }
   validateSourceKeys(result.entries);
-  return result.entries;
+  assertCustomBlockContracts(result.entries);
+  return normalizeLegacyProviderEntries(result.entries, version);
 }
 
 /** Reject absolute or escaping paths in every model provenance source. */
@@ -128,6 +137,10 @@ function validateSourceKeys(entries: readonly CssDocEntry[]): void {
         example.prose?.inheritedFrom?.file,
       ]),
       ...[...entry.tokenProse, ...entry.related].map((item) => item.inheritedFrom?.file),
+      ...(entry.selectorContexts ?? []).map((context) => context.target.sourceKey),
+      ...entry.cssPropertiesDeclared.flatMap((property) =>
+        (property.composedFrom ?? []).map((origin) => origin.sourceKey),
+      ),
       ...[...(entry.prose ?? []), ...entry.examples.flatMap((example) => example.prose ?? [])]
         .flatMap((body) => body.links ?? [])
         .flatMap((link) =>

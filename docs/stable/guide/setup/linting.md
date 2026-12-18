@@ -80,6 +80,11 @@ The recommended preset maps cssdoc error and warning diagnostics to matching ESL
 Set individual cssdoc rule severities in `cssdoc.json`. If you configure
 `cssdoc/doc-errors` and `cssdoc/doc-warnings` manually, give both rules identical options.
 
+To lint doc comments in JavaScript CSS templates, add `...cssdoc.configs.embedded()` to the
+config. The preset reuses ESLint's JavaScript AST and resolves supported local string
+interpolations. Configure a TypeScript-capable ESLint parser for TypeScript files.
+`cssdoc.configs.full()` includes the embedded preset.
+
 ### Require component docs
 
 The optional ESLint-only `cssdoc/require-component-docs` rule reports component-like selectors that
@@ -104,6 +109,17 @@ The JS/JSX usage rule also runs through oxlint's `jsPlugins` bridge. The HTML vi
 doc-hygiene rules need ESLint or Stylelint instead.
 
 <<< ../../../../examples/documentation/guide-setup-linting/require-component-docs-3.jsonc{jsonc}
+
+## Use Fallow alongside cssdoc
+
+Run Fallow's dead-code analysis and cssdoc lint as separate CI checks. For example, after installing
+both tools, run `npx fallow dead-code` and `npx cssdoc lint 'src/**/*.css'` in separate steps.
+You can use the Stylelint or ESLint adapter above instead of the CLI check.
+
+With Fallow 3.53.0, a package referenced only by `providers[].path` can appear unused even when
+cssdoc resolves it. Review those findings against your cssdoc configuration before removing a
+dependency. An `ignoreDependencies` entry would also hide the package if you later remove its
+provider reference, so it isn't a reliable unused-dependency check.
 
 ## Set rule severity
 

@@ -7,6 +7,8 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import { VSIX_PROBE_CSS } from "./contract.mts";
 import { run } from "./extension-tests.mts";
 
+const SECOND_PROBE_CSS = "/** @component second-button */\n.second-button {}\n";
+
 const host = vi.hoisted(() => {
   class MarkdownString {
     constructor(value) {
@@ -15,6 +17,16 @@ const host = vi.hoisted(() => {
     appendMarkdown(value) {
       this.value += value;
       return this;
+    }
+  }
+  function Range(start, end) {
+    this.start = start;
+    this.end = end;
+  }
+  class WorkspaceEdit {
+    replacements = [];
+    replace(uri, range, text) {
+      this.replacements.push({ uri, range, text });
     }
   }
   const extension = {
@@ -30,20 +42,26 @@ const host = vi.hoisted(() => {
   };
   return {
     MarkdownString,
+    Range,
+    WorkspaceEdit,
+    documentText: "",
     extension,
     getExtension: vi.fn(),
     onDidChange: vi.fn(),
     executeCommand: vi.fn(),
     openTextDocument: vi.fn(),
+    applyEdit: vi.fn(),
   };
 });
 
 vi.mock(import("vscode"), () => ({
   commands: { executeCommand: host.executeCommand },
   extensions: { getExtension: host.getExtension, onDidChange: host.onDidChange },
-  workspace: { openTextDocument: host.openTextDocument },
+  workspace: { openTextDocument: host.openTextDocument, applyEdit: host.applyEdit },
   Uri: { file: (path) => path },
   MarkdownString: host.MarkdownString,
+  Range: host.Range,
+  WorkspaceEdit: host.WorkspaceEdit,
   version: "1.125.0",
 }));
 
@@ -57,7 +75,63 @@ afterEach(() => {
   }
 });
 
-function configureHost(hover) {
+function lineSemanticTokens(value, line) {
+  const entries = [];
+  const trimmed = value.trimStart();
+  for (const tokenText of ["@component", "@utility", "@stage", "@group", "@element", "@remarks"]) {
+    if (trimmed.startsWith(`* ${tokenText}`) || trimmed.startsWith(`/** ${tokenText}`)) {
+      entries.push({ line, start: value.indexOf(tokenText), length: tokenText.length, type: 4 });
+    }
+  }
+  for (const [tokenText, type] of [
+    ["{@link", 4],
+    ["{@profile", 4],
+    ["beta", 1],
+    ["Form Controls", 1],
+    ["phrasing", 1],
+    ["—", 0],
+  ]) {
+    const start = value.indexOf(tokenText);
+    if (start !== -1) {
+      const inlineTag = tokenText.startsWith("{");
+      entries.push({
+        line,
+        start: start + Number(inlineTag),
+        length: tokenText.length - Number(inlineTag),
+        type,
+      });
+    }
+  }
+  return entries;
+}
+
+function encodeSemanticTokens(text, omittedToken) {
+  const lines = text.split(/\r?\n/u);
+  const selected = lines
+    .flatMap((value, line) => lineSemanticTokens(value, line))
+    .filter(
+      (entry) => lines[entry.line].slice(entry.start, entry.start + entry.length) !== omittedToken,
+    );
+  selected.sort((a, b) => a.line - b.line || a.start - b.start);
+  const data = [];
+  let previousLine = 0;
+  let previousStart = 0;
+  for (const entry of selected) {
+    const deltaLine = entry.line - previousLine;
+    data.push(
+      deltaLine,
+      deltaLine === 0 ? entry.start - previousStart : entry.start,
+      entry.length,
+      entry.type,
+      0,
+    );
+    previousLine = entry.line;
+    previousStart = entry.start;
+  }
+  return new Uint32Array(data);
+}
+
+function configureHost(hover, { semanticTokens = true, omittedToken } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-vsix-host-"));
   directories.push(directory);
   const report = join(directory, "report.json");
@@ -67,23 +141,45 @@ function configureHost(hover) {
     CSSDOC_SERVER_VERSION: "1.0.0-rc.1",
     CSSDOC_VSIX_EXTENSIONS: "/isolated/extensions",
     CSSDOC_VSIX_REPORT: report,
-    CSSDOC_VSIX_DOCUMENT: "/fixture.css",
+    CSSDOC_VSIX_DOCUMENT: join(directory, "fixture.css"),
     CSSDOC_VSIX_PACKAGE: "/candidate.vsix",
   })) {
     vi.stubEnv(name, value);
   }
   host.getExtension.mockReturnValueOnce(undefined).mockReturnValue(host.extension);
   host.onDidChange.mockReturnValue({ dispose: vi.fn() });
-  host.openTextDocument.mockResolvedValue({
-    uri: "/fixture.css",
-    getText: () => VSIX_PROBE_CSS,
-    positionAt: (offset) => offset,
+  host.documentText = VSIX_PROBE_CSS;
+  host.openTextDocument.mockImplementation((uri) => {
+    const path = typeof uri === "string" ? uri : uri.fsPath;
+    const getText = () => (path.endsWith("/second.css") ? SECOND_PROBE_CSS : host.documentText);
+    return {
+      uri,
+      getText,
+      positionAt: (offset) => ({ offset }),
+    };
   });
-  host.executeCommand.mockImplementation((command) =>
-    command === "vscode.executeHoverProvider" && hover
-      ? [{ contents: [new host.MarkdownString("Verified packaged language server.")] }]
-      : [],
-  );
+  host.applyEdit.mockImplementation((edit) => {
+    for (const replacement of edit.replacements) {
+      const { start, end } = replacement.range;
+      host.documentText =
+        host.documentText.slice(0, start.offset) +
+        replacement.text +
+        host.documentText.slice(end.offset);
+    }
+    return true;
+  });
+  host.executeCommand.mockImplementation((command, uri) => {
+    if (command === "vscode.executeHoverProvider" && hover) {
+      return [{ contents: [new host.MarkdownString("Verified packaged language server.")] }];
+    }
+    if (command === "vscode.provideDocumentSemanticTokens") {
+      if (!semanticTokens) return undefined;
+      const path = typeof uri === "string" ? uri : uri.fsPath;
+      const text = path.endsWith("/second.css") ? SECOND_PROBE_CSS : host.documentText;
+      return { data: encodeSemanticTokens(text, omittedToken) };
+    }
+    return [];
+  });
   return report;
 }
 
@@ -99,6 +195,7 @@ test("writes evidence after the installed extension supplies hover", async () =>
     serverVersion: "1.0.0-rc.1",
     installed: true,
     hover: true,
+    semanticTokens: true,
   });
 });
 
@@ -106,5 +203,23 @@ test("doesn't write evidence when the installed extension supplies no hover", as
   const report = configureHost(false);
 
   await expect(run()).rejects.toThrow("didn't supply CSSDoc hover");
+  expect(existsSync(report)).toBe(false);
+});
+
+test("doesn't write evidence when the installed extension supplies no semantic tokens", async () => {
+  const report = configureHost(true, { semanticTokens: false });
+
+  await expect(run()).rejects.toThrow("didn't provide semantic tokens");
+  expect(existsSync(report)).toBe(false);
+});
+
+test.each([
+  ["@profile", "unexpected tag spans"],
+  ["Form Controls", "omitted a space-containing header argument"],
+  ["—", "omitted the one-character prose divider"],
+])("doesn't write evidence when semantic token %s is missing", async (token, error) => {
+  const report = configureHost(true, { omittedToken: token });
+
+  await expect(run()).rejects.toThrow(error);
   expect(existsSync(report)).toBe(false);
 });

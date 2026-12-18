@@ -20,7 +20,7 @@ import { ReleasePreparationMode, versionWithChangesets } from "./version-changes
 /** Local recovery state contains no credentials and isn't a publication manifest. */
 const PreparationState = type({
   baseSha: "string.hex == 40",
-  mode: "'rc' | 'stable'",
+  mode: "'beta' | 'rc' | 'stable'",
   status: "'running' | 'complete' | 'failed'",
   "version?": "string.semver",
   "fingerprint?": "string.hex == 64",

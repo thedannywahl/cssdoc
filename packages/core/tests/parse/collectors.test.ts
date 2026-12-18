@@ -45,6 +45,24 @@ test("inlineComments mode controls how an inline comment combines with @modifier
   expect(desc("ignore")).toBe("Tag prose.");
 });
 
+test("inline comment modes apply to part pseudo descriptions", () => {
+  const css = `/** @component card
+ * @pseudo .card__body::before - Tag prose.
+ */ .card {}
+/* Inline note. */
+.card__body::before {}`;
+  const description = (mode: "append" | "prepend" | "replace" | "ignore") => {
+    const configuration = new CssDocConfiguration();
+    configuration.setInlineComments(mode);
+    return parseCssDocs(css, { configuration })[0].parts[0].pseudoElements?.[0].description;
+  };
+
+  expect(description("append")).toBe("Tag prose.\n\nInline note.");
+  expect(description("prepend")).toBe("Inline note.\n\nTag prose.");
+  expect(description("replace")).toBe("Inline note.");
+  expect(description("ignore")).toBe("Tag prose.");
+});
+
 test("inlineComments: ignore still parses inline references, not removed legends", () => {
   const cfg = new CssDocConfiguration();
   cfg.setInlineComments("ignore");

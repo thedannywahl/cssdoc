@@ -84,7 +84,7 @@ export function recordModelContext(
   for (const info of siblingIndex.records) {
     siblingNameCounts.set(info.entry.name, (siblingNameCounts.get(info.entry.name) ?? 0) + 1);
     addKind(siblingNameKinds, info.entry.name, info.entry.kind);
-    addKind(siblingByClassName, info.entry.className, info.entry.kind);
+    if (info.entry.className) addKind(siblingByClassName, info.entry.className, info.entry.kind);
   }
   const ruleOptions = resolveRuleOptions(options);
   const lookup = referenceLookup ?? {
@@ -105,7 +105,9 @@ export function recordModelContext(
     siblingNameCounts,
     siblingNameKinds,
     siblingByClassName,
-    siblingClasses: new Set(siblingIndex.records.map((r) => stripDot(r.entry.className))),
+    siblingClasses: new Set(
+      siblingIndex.records.flatMap((r) => (r.entry.className ? [stripDot(r.entry.className)] : [])),
+    ),
     siblingNames: new Set(
       siblingIndex.records.flatMap((r) => (r.entry.kind === "component" ? [r.entry.name] : [])),
     ),

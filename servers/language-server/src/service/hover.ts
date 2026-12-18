@@ -1,9 +1,10 @@
 import { CssDocConfiguration, parseDocComment, splitModifierArg } from "@cssdoc/core";
 import type { CssDocIndex } from "@cssdoc/index";
-import { selectorDefines, type HoverPresentation } from "@cssdoc/providers";
-import type { NamedRegExp } from "@cssdoc/regex";
+import { hoverForCustomBlock, selectorDefines, type HoverPresentation } from "@cssdoc/providers";
+import { COMMENT_END_TEXT, DOC_COMMENT_START_TEXT, type NamedRegExp } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
+import { isAuthoringPosition } from "./completions.ts";
 import { baseComponentInSelector, cssClassAttrSelectorAt } from "./selectors.ts";
 import type { LspHover } from "./types.ts";
 
@@ -48,7 +49,7 @@ function refHoverInComment(
 }
 
 /** Hover for `@ref` inside a doc comment, resolved against local annotations. */
-export function refHoverAt(
+function refHoverAt(
   text: string,
   offset: number,
   configuration?: CssDocConfiguration,
@@ -63,6 +64,33 @@ export function refHoverAt(
     if (hover) return hover;
   }
   return undefined;
+}
+
+/** Hover over a typed custom block in the enclosing doc comment. */
+function customBlockHoverAt(
+  text: string,
+  offset: number,
+  configuration: CssDocConfiguration,
+): LspHover | undefined {
+  const start = text.lastIndexOf(DOC_COMMENT_START_TEXT, offset);
+  if (start === -1 || start <= text.lastIndexOf(COMMENT_END_TEXT, offset)) return undefined;
+  const end = text.indexOf(COMMENT_END_TEXT, offset);
+  const comment = text.slice(start, end === -1 ? text.length : end + COMMENT_END_TEXT.length);
+  return hoverForCustomBlock(comment, offset - start, configuration);
+}
+
+/** Resolve doc-comment hovers in their appropriate authoring context. */
+export function authorCommentHover(
+  text: string,
+  offset: number,
+  path: string | undefined,
+  languageId: string | undefined,
+  configuration: CssDocConfiguration | undefined,
+  presentation: HoverPresentation,
+): LspHover | undefined {
+  const ref = refHoverAt(text, offset, configuration, presentation);
+  if (ref || !isAuthoringPosition(text, offset, path, languageId)) return ref;
+  return customBlockHoverAt(text, offset, configuration ?? new CssDocConfiguration());
 }
 
 /**

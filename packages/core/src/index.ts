@@ -30,7 +30,8 @@
  * `toJson` emits a versioned snapshot. `cssDocSchema` and `cssDocEntrySchema` provide static
  * draft-07 schemas for a snapshot and a single entry from the main or lite entry. Runtime validators
  * are available separately from `@cssdoc/core/schema`. Use an emitter or the index's public
- * projection for cross-record link projection.
+ * projection for cross-record link projection. Typed custom-block snapshots require
+ * `@cssdoc/json`, which validates their portable contracts before export.
  *
  * After editing `packages/core/src/schema.ts`, run `vp run @cssdoc/core#sync:model-schema`.
  *
@@ -53,9 +54,35 @@
 // The full surface adds PostCSS-based parsing and AST helpers to `@cssdoc/core/lite`.
 // Consumers who never parse should use the lite entry to keep PostCSS out of their bundle.
 export * from "./lite.ts";
+export { assertCustomBlockContracts } from "./custom-block-validation.ts";
+export { createCustomBlockProfileSchema } from "./custom-block-profile.ts";
 export { parseDocComment } from "./full-grammar.ts";
-export { isStandalonePartUnion, selectorPartClassNames, splitAstPartArg } from "./part-identity.ts";
+export {
+  hasDynamicAtRulePrelude,
+  hasDynamicDeclarationName,
+  hasDynamicDeclarationValue,
+  hasDynamicInterpolation,
+  validateInterpolationRanges,
+} from "./interpolation.ts";
+export {
+  dynamicModifierFamilies,
+  dynamicPartFamilies,
+  dynamicPartModifierFamilies,
+  staticSelectorForRule,
+} from "./interpolated-selector.ts";
+export {
+  isStandalonePartUnion,
+  selectorElements,
+  selectorPartClassNames,
+  selectorPartFamilyName,
+  splitAstPartArg,
+} from "./part-identity.ts";
+export { selectorClassNames } from "./selector-classes.ts";
+export { selectorModifiers } from "./selector-modifiers.ts";
 export { rootCompound } from "./parse/scope.ts";
+export { partPseudoOccurrences } from "./parse/part-pseudos.ts";
+export { partStateOccurrences } from "./parse/part-states.ts";
+export { partModifierOccurrences } from "./parse/part-modifiers.ts";
 export {
   containsStyleRule,
   isCssDocComment,

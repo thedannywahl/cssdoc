@@ -40,6 +40,8 @@ export interface CssdocTag {
   allowMultiple?: boolean;
   /** Whether an inline tag is valid only in a block-tag header. */
   headerOnly?: boolean;
+  /** Whether a block tag also has a brace-delimited header-metadata form. */
+  headerMetadata?: boolean;
   /** For `record` tags, the {@link CssdocRecordKind} the tag selects. */
   recordKind?: CssdocRecordKind;
   /** For the argument-bearing tags, the shape of the token that follows the tag. */
@@ -102,6 +104,7 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
   {
     name: "deprecated",
     kind: "block",
+    headerMetadata: true,
     description: "Marks the record deprecated, with an optional replacement note.",
   },
   { name: "example", kind: "block", allowMultiple: true, description: "A usage example." },
@@ -129,6 +132,7 @@ export const CSSDOC_TAGS: readonly CssdocTag[] = [
   {
     name: "global",
     kind: "block",
+    headerMetadata: true,
     description: "Marks a modifier as applying to any record kind.",
   },
   {

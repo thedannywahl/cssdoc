@@ -14,7 +14,8 @@
  */
 import { projectPublicEntry, redactSurfaceOrigins } from "./examples.ts";
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
-import type { CssDocEntry } from "./model.ts";
+import type { CssDocEntry, CssSelectorContext } from "./model.ts";
+import { isPortableSourceKey } from "./reference.ts";
 
 export { CSSDOC_MODEL_SCHEMA_VERSION } from "./model-version.ts";
 export { maskLeadingBom } from "./source.ts";
@@ -31,6 +32,7 @@ export {
   stripCommentFraming,
 } from "./grammar.ts";
 export { splitAstPartArg as splitPartArg } from "./part-identity.ts";
+export { parsePartModifierArg, parsePartPseudoArg, parsePartStateArg } from "./grammar/headers.ts";
 export type { ParsedDoc, DocCssProperty, DocModifier, DocCondition, DocScope } from "./grammar.ts";
 export {
   blockSourceRange,
@@ -88,6 +90,21 @@ export {
   DEFAULT_RELEASE_STAGES,
 } from "./configuration.ts";
 export type {
+  CssDocCustomBlockContract,
+  CssDocCustomScalarDescriptor,
+  CssDocCustomValueDescriptor,
+} from "./custom-block-contract.ts";
+export type {
+  CssDocCustomBlockOccurrence,
+  CssDocCustomBlockRange,
+  CssDocCustomBlocks,
+} from "./custom-block-model.ts";
+export {
+  customBlockIdentityConflicts,
+  resolveCustomBlockMetadata,
+} from "./custom-block-permissions.ts";
+export type { ResolvedCustomBlockMetadata } from "./custom-block-permissions.ts";
+export type {
   CssDocInlineMetadataArgument,
   CssDocInlineMetadataOptions,
   CssDocSyntaxKind,
@@ -134,6 +151,7 @@ export type {
   CssElementProfile,
   CssFunction,
   CssInheritedDescription,
+  CssInterpolationRange,
   CssLayer,
   CssMembership,
   CssModifier,
@@ -146,6 +164,7 @@ export type {
   CssVisibility,
   CssSlot,
   CssSource,
+  CssSelectorContext,
   CssState,
   CssTokenConsumed,
   ParseOptions,
@@ -153,26 +172,62 @@ export type {
   StructureVariant,
 } from "./model.ts";
 
+/** Checks a source-qualified target in a complete model snapshot. */
+function publicSnapshotTarget(
+  model: readonly CssDocEntry[],
+  target: CssSelectorContext["target"],
+): boolean {
+  if (target.providerId !== undefined || !isPortableSourceKey(target.sourceKey)) return false;
+  const matches = model.filter(
+    (candidate) =>
+      candidate.name === target.name &&
+      candidate.kind === target.kind &&
+      candidate.source?.file === target.sourceKey,
+  );
+  return matches.length === 1 && matches[0].visibility !== "internal";
+}
+
 /**
  * Serialize a versioned documentation model to pretty JSON, omitting private examples by default.
+ * Use `@cssdoc/json` for typed custom blocks and source-aware private-link projection.
  *
  * @param model - The entries from `parseCssDocs`.
  * @param options - Set `includePrivate` to retain private content.
  * @returns A versioned model snapshot as JSON.
+ * @throws If the snapshot contains typed custom blocks or their declarations.
  */
 export function toJson(model: CssDocEntry[], options: { includePrivate?: boolean } = {}): string {
+  if (
+    model.some(
+      (entry) =>
+        entry.customBlockData &&
+        (entry.customBlockData.declarations.length > 0 ||
+          entry.customBlockData.occurrences.some((occurrence) => occurrence.state !== "untyped")),
+    )
+  ) {
+    throw new TypeError("Use @cssdoc/json to serialize typed custom blocks.");
+  }
   const entries = options.includePrivate
     ? model
     : model.map((entry) => {
-        const projected = redactSurfaceOrigins(projectPublicEntry(entry), (origin) => {
-          if (origin.providerId) return false;
-          const matches = model.filter(
-            (candidate) =>
-              candidate.name === origin.name &&
-              (!origin.file || candidate.source?.file === origin.file),
-          );
-          return matches.length === 1 && matches[0].visibility !== "internal";
-        });
+        const projected = redactSurfaceOrigins(
+          projectPublicEntry(entry, {
+            isCompositionPublic: (target) => publicSnapshotTarget(model, target),
+          }),
+          (origin) => {
+            if (origin.providerId) return false;
+            const matches = model.filter(
+              (candidate) =>
+                candidate.name === origin.name &&
+                (!origin.file || candidate.source?.file === origin.file),
+            );
+            return matches.length === 1 && matches[0].visibility !== "internal";
+          },
+        );
+        const contexts = entry.selectorContexts?.filter(({ target }) =>
+          publicSnapshotTarget(model, target),
+        );
+        if (contexts?.length) projected.selectorContexts = contexts;
         const { membership } = projected;
         if (membership?.status !== "resolved") return projected;
         const { parent } = membership;

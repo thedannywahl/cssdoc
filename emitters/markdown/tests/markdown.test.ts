@@ -40,6 +40,55 @@ const CSS = `
 .m-sm { margin: var(--spacing-sm); }
 `;
 
+test("renders part pseudo selectors and aliases without exposing private prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Public decoration.
+ * @pseudo body::after {@private} - Secret decoration.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+  const output = renderEntry(entry);
+
+  expect(output).toContain("`.card__body::before` (part: `body`; as `decoration`)");
+  expect(output).toContain("Public decoration.");
+  expect(output).toContain("`.card__body::after` (part: `body`)");
+  expect(output).not.toContain("Secret decoration.");
+});
+
+test("renders part states with their owners and keeps private state prose out", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled - Body disabled.
+ * @cssstate .card__footer:disabled {@private} - Secret state.
+ */ .card:disabled {}
+.card__body:disabled, .card__footer:disabled {}`);
+  const output = renderEntry(entry);
+
+  expect(output).toContain("`:disabled`");
+  expect(output).toContain("`.card__body:disabled` (part: `body`)");
+  expect(output).toContain("Body disabled.");
+  expect(output).toContain("`.card__footer:disabled` (part: `card__footer`)");
+  expect(output).not.toContain("Secret state.");
+});
+
+test("renders part modifiers with ownership, status, and public prose", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier .card__body--compact {@as condensed} {@interaction} - Compact body.
+ * @modifier .card__body--secret {@private} - Secret modifier.
+ */ .card {}
+.card__body {}
+.card__body--compact {}
+.card__body--secret {}`);
+  const output = renderEntry(entry);
+
+  expect(output).toContain("`condensed` (`.card__body--compact`) (part: `body`)");
+  expect(output).toContain("Interaction");
+  expect(output).toContain("Compact body.");
+  expect(output).toContain("`.card__body--secret` (part: `body`)");
+  expect(output).not.toContain("Secret modifier.");
+});
+
 test("renders public structured links in record deprecation guidance", () => {
   const index = createIndex(`/** @component card
  * @deprecated - Use {@link component:other | Other}; ask {@link component:secret | Hidden}.
@@ -1178,6 +1227,34 @@ test("targeted remarks render beside their modifier without duplication or priva
   const privateMd = renderEntry(entry, { includePrivate: true });
 
   expect(privateMd).toContain("Private migration detail.");
+});
+
+test("targeted part modifier remarks render beside their owner", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier body.card__body--old {@deprecated}
+ * @remarks deprecation {@for body.card__body--old} - Body guidance.
+ */ .card {}
+.card__body {}
+.card__body--old {}`);
+  const md = renderEntry(entry);
+  const row = md.split("\n").find((line) => line.includes("card__body--old"));
+
+  expect(row).toContain("Body guidance.");
+  expect(md.match(/Body guidance\./gu)).toHaveLength(1);
+});
+
+test("preserves qualified part modifier relationship targets", () => {
+  const [entry] = parseCssDocs(`/** @component card
+ * @part .card__body {@as content} - Body.
+ * @modifier content.card__body--old {@deprecated} {@replacement content.card__body--new}
+ */ .card {}
+.card__body {}
+.card__body--old {}
+.card__body--new {}`);
+
+  expect(renderEntry(entry)).toContain("`content.card__body--new`");
+  expect(renderEntry(entry)).not.toContain("`.content.card__body--new`");
 });
 
 test("targeted remarks respect plain prose mode in modifier rows", () => {

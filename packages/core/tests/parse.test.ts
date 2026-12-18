@@ -640,6 +640,37 @@ test("the default convention is BEM (suffix --), and parts never overlap modifie
   expect(card.parts.map((p) => p.name)).toEqual(["title"]);
 });
 
+test("scoped parts come from classes in the final selector compound, not attribute values", () => {
+  const [card] = parseCssDocs(
+    `/** @component card */\n.card {}\n` +
+      `@scope (.card) {\n` +
+      `  :scope .ancestor > [data-label=".not-a-part"].la\\62 el {}\n` +
+      `  :scope > .face:not(.excluded) {}\n` +
+      `  :scope > .item\\.label {}\n` +
+      `}`,
+  );
+
+  expect(card.parts.map((part) => part.name).sort()).toEqual(["face", "item.label", "label"]);
+  expect(card.parts.find((part) => part.name === "item.label")?.selector).toBe(
+    String.raw`.item\.label`,
+  );
+});
+
+test("escaped scoped modifier classes are not mistaken for parts", () => {
+  const [card] = parseCssDocs(
+    `/** @component card */\n.card {}\n@scope (.card) { .card\\2d \\2d active {} }`,
+  );
+
+  expect(card.parts.map((part) => part.name)).not.toContain("card--active");
+  expect(card.modifiers.map((modifier) => modifier.name)).toContain("card--active");
+  expect(
+    new ModifierMatcher({ structure: "suffix", separator: "--" }).modifiersIn(
+      String.raw`.other\2d \2d active`,
+      "card",
+    ),
+  ).toEqual([]);
+});
+
 test("bare/OOCSS convention: any chained class is a modifier, distinct from descendant parts", () => {
   const card = parseCssDocs(CONVENTION_FIXTURE, { modifierConvention: "bare" }).find(
     (e) => e.name === "card",
@@ -920,6 +951,23 @@ test("BEM elements (.block__element) are recorded as parts, distinct from modifi
 
   expect(tabs.modifiers.map((m) => m.name)).toEqual(["tabs--vertical"]);
   expect(tabs.parts.map((p) => p.name).sort()).toEqual(["tabs__list", "tabs__tab"]);
+});
+
+test("BEM elements come from class nodes, including escaped names, not attribute values", () => {
+  const [card] = parseCssDocs(
+    `/** @component card */\n.card {}\n` +
+      `.card[data-label=".card__fake"] {}\n` +
+      `.card\\5f \\5f title {}\n.card\\5f \\5f title--active {}\n` +
+      `.card__title--active:hover {}\n.card__long\\.title {}`,
+  );
+
+  expect(card.parts.map((part) => part.name)).toEqual(["card__long.title", "card__title"]);
+  expect(
+    card.parts.find((part) => part.name === "card__title")?.modifiers?.map((m) => m.name),
+  ).toEqual(["card__title--active"]);
+  expect(card.parts.find((part) => part.name === "card__long.title")?.selector).toBe(
+    String.raw`.card__long\.title`,
+  );
 });
 
 test("a class attribute selector on the base derives a `*` family modifier (rscss)", () => {

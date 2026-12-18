@@ -23,8 +23,12 @@ import {
 } from "@cssdoc/core/prose";
 import { type ModelInput, resolveProjectModelInput } from "@cssdoc/embedded";
 import {
+  customBlockDisplay,
   entriesForProject,
   formatModifierRelationship,
+  formatPartModifierLabel,
+  partModifierRemarks,
+  formatPartSurfaceRows,
   linkedProseBody,
   mapProseReferences,
   markdownReference,
@@ -135,9 +139,11 @@ function modifier(
   targeted: readonly TargetedModifierRemark[],
   description: (text: string | undefined) => string,
   references: ReferenceRenderContext,
+  partLabel?: string,
 ): string {
-  const label = m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`${m.name}\``;
+  const label = partLabel ?? (m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`${m.name}\``);
   const tags = modifierTags(m, targeted, description, references);
+  if (partLabel && m.interaction) tags.push("interaction");
   if (m.description) tags.push(description(m.description));
   if (m.affects?.length) {
     tags.push(
@@ -223,7 +229,9 @@ function renderDigestEntry(
   const kind = e.kind === "component" ? "" : ` (${e.kind})`;
   const stage = e.releaseStage ? ` [${e.releaseStage}]` : "";
   const visibility = e.visibility === "internal" ? " [internal]" : "";
-  lines.push(`## ${e.name}${kind}${stage}${visibility} — \`${e.className}\``);
+  lines.push(
+    `## ${e.name}${kind}${stage}${visibility}${e.className ? ` — \`${e.className}\`` : ""}`,
+  );
   if (e.summary) lines.push(digestSummary(e, references));
   if (e.deprecated !== undefined) {
     lines.push(
@@ -283,6 +291,25 @@ function appendDigestFacets(
 ): void {
   appendDigestCommonFacets(e, lines, targeted, references);
   appendDigestCssFacets(e, lines, references);
+  appendDigestFacet(
+    lines,
+    "Custom blocks",
+    customBlockDisplay(e).map((row) =>
+      [
+        literalMarkdownText(row.tag),
+        `(${row.state})`,
+        row.value === undefined ? "" : literalMarkdownText(row.value),
+        row.prose ? `— ${digestDescription(e, row.prose, references)}` : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    ),
+  );
+  appendDigestFacet(
+    lines,
+    "Selector contexts",
+    e.selectorContexts?.map(({ target }) => literalMarkdownText(target.name)) ?? [],
+  );
   lines.push("");
 }
 
@@ -296,13 +323,22 @@ function appendDigestCommonFacets(
   const description = (text: string | undefined) => digestDescription(e, text, references);
   const annotations = e.annotations ?? [];
   const refs = e.refs ?? [];
-  appendDigestFacet(
-    lines,
-    "Modifiers",
-    e.modifiers.map((item) =>
+  appendDigestFacet(lines, "Modifiers", [
+    ...e.modifiers.map((item) =>
       modifier(item, targeted.get(item.name) ?? [], description, references),
     ),
-  );
+    ...e.parts.flatMap((owner) =>
+      (owner.modifiers ?? []).map((item) =>
+        modifier(
+          item,
+          partModifierRemarks(targeted, owner, item),
+          description,
+          references,
+          formatPartModifierLabel(owner, item, (text) => `\`${text}\``),
+        ),
+      ),
+    ),
+  ]);
   appendDigestFacet(
     lines,
     "Annotations",
@@ -327,29 +363,42 @@ function appendDigestCommonFacets(
         : `\`::part(${p.name})\``,
     ),
   );
-  appendDigestFacet(
-    lines,
-    "Pseudo-elements",
-    e.pseudoElements.map((p) =>
+  appendDigestFacet(lines, "Pseudo-elements", [
+    ...e.pseudoElements.map((p) =>
       description(p.description)
         ? `\`::${p.name}\` (${description(p.description)})`
         : `\`::${p.name}\``,
     ),
-  );
-  appendDigestStatesAndSlots(e, lines);
+    ...digestPartSurfaces(e, "pseudo", description),
+  ]);
+  appendDigestStatesAndSlots(e, lines, description);
 }
 
 /** Appends state and slot facets. */
-function appendDigestStatesAndSlots(e: CssDocEntry, lines: string[]): void {
-  appendDigestFacet(
-    lines,
-    "States",
-    e.states.map((s) => `\`${stateSelector(s)}\``),
-  );
+function appendDigestStatesAndSlots(
+  e: CssDocEntry,
+  lines: string[],
+  description: (text: string | undefined) => string,
+): void {
+  appendDigestFacet(lines, "States", [
+    ...e.states.map((s) => `\`${stateSelector(s)}\``),
+    ...digestPartSurfaces(e, "state", description),
+  ]);
   appendDigestFacet(
     lines,
     "Slots",
     e.slots.map((s) => `\`${s.name || "(default)"}\``),
+  );
+}
+
+/** Formats part-owned surface labels and their public prose for the digest. */
+function digestPartSurfaces(
+  entry: CssDocEntry,
+  kind: "pseudo" | "state",
+  description: (text: string | undefined) => string,
+): string[] {
+  return formatPartSurfaceRows(entry.parts, (text) => `\`${text}\``, description, kind).map(
+    ([label, prose]) => (prose ? `${label} (${prose})` : label),
   );
 }
 

@@ -25,6 +25,45 @@ test("modifier relationship targets must resolve to CSS-backed modifiers", () =>
   expect(diagnostics.map(({ span }) => span?.start.line)).toEqual([3, 4]);
 });
 
+test("validates relationships to CSS-backed part modifiers", () => {
+  const index = createIndex(`/** @component card
+ * @modifier .card__body--old {@deprecated} {@replacement .card__body--new} - Old.
+ * @modifier .card__body--alias {@alias .card__body--new} - Alias.
+ * @modifier .card__body--missing {@alias .card__body--absent} - Missing.
+ */
+.card {}
+.card__body {}
+.card__body--old {}
+.card__body--new {}
+.card__body--alias {}
+.card__body--missing {}`);
+
+  const targets = lintModel(index).filter(
+    ({ tag, message }) => tag === "modifier" && message.includes("target"),
+  );
+
+  expect(targets.map(({ rule }) => rule)).toEqual(["surface-not-found"]);
+  expect(targets[0].message).toContain(".card__body--absent");
+});
+
+test("reports a modifier target shared by multiple owners as ambiguous", () => {
+  const index = createIndex(`/** @component card
+ * @modifier .card__body--old {@alias .card__body--new} - Old.
+ */
+.card {}
+.card__body {}
+.card__body--old {}
+.card__body--new {}`);
+  const part = index.records[0].entry.parts[0];
+  index.records[0].entry.parts.push({ ...part, name: "another" });
+
+  const diagnostic = lintModel(index).find(
+    ({ rule, message }) => rule === "ambiguous-surface" && message.includes("target"),
+  );
+
+  expect(diagnostic?.message).toContain(".card__body--new");
+});
+
 test("reports a conflicting authored replacement without overriding CSS", () => {
   const css = `/** @component card
  * @modifier .card--old {@deprecated} {@replacement .card--alternate} - Old.

@@ -13,6 +13,7 @@ const published = {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.doUnmock("../../.vitepress/versions/versions-node.ts");
+  vi.doUnmock("../../.vitepress/versions/authoring-source.ts");
   vi.resetModules();
 });
 
@@ -50,6 +51,9 @@ test("the local overlay refuses to replace an existing published key", () => {
 });
 
 test("dev serves stable authoring sources without inventing a preview; builds stay frozen", async () => {
+  vi.doMock(import("../../.vitepress/versions/authoring-source.ts"), () => ({
+    docsAuthoringSource: () => "stable",
+  }));
   vi.doMock(import("../../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
     const { docsVersions } = await importOriginal();
     const { next: _next, ...versions } = docsVersions.versions;

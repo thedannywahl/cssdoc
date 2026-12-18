@@ -47,6 +47,64 @@ test("parses slot and deprecation dividers without retaining them in the model",
   expect(doc.prose.find(({ tag }) => tag === "deprecated")?.text).toBe("Use the new card.");
 });
 
+test("preserves qualified pseudo-element subjects, aliases, and repeated owners", () => {
+  const doc = parsePlainDocComment(`/** @component card
+ * @pseudo ::before - Root.
+ * @pseudo body::before {@as swatch} - Banner.
+ * @pseudo .card__body::before - Body.
+ * @pseudo [data-slot="body::before"]::after - Label.
+ * @pseudo .card__body::before - Second description.
+ */`);
+
+  expect(doc.pseudoElements.get("before")).toBe("Root.");
+  expect(doc.partPseudoElements).toEqual([
+    {
+      owner: "body",
+      pseudo: "before",
+      selector: "body::before",
+      name: "swatch",
+      description: "Banner.",
+    },
+    {
+      owner: ".card__body",
+      pseudo: "before",
+      selector: ".card__body::before",
+      description: "Body.",
+    },
+    {
+      owner: '[data-slot="body::before"]',
+      pseudo: "after",
+      selector: '[data-slot="body::before"]::after',
+      description: "Label.",
+    },
+    {
+      owner: ".card__body",
+      pseudo: "before",
+      selector: ".card__body::before",
+      description: "Second description.",
+    },
+  ]);
+});
+
+test("keeps root pseudo annotations separate from functional and nested selectors", () => {
+  const doc = parsePlainDocComment(String.raw`/** @component card
+ * @pseudo before - Root.
+ * @pseudo .card__body::\62 efore - Escaped.
+ * @pseudo .card__body::part(label) - Shadow.
+ * @pseudo .card__body:has(.child::after) - Relational.
+ */`);
+
+  expect(doc.pseudoElements.get("before")).toBe("Root.");
+  expect(doc.partPseudoElements).toEqual([
+    {
+      owner: ".card__body",
+      pseudo: "before",
+      selector: String.raw`.card__body::\62 efore`,
+      description: "Escaped.",
+    },
+  ]);
+});
+
 test("record metadata does not become the record name", () => {
   const raw = `/** @component {@private} button - Internal. */`;
   const doc = parsePlainDocComment(raw);

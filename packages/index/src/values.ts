@@ -1,8 +1,21 @@
+import {
+  hasDynamicDeclarationName,
+  hasDynamicDeclarationValue,
+  hasDynamicInterpolation,
+  validateInterpolationRanges,
+  type CssInterpolationRange,
+} from "@cssdoc/core";
 import { maskLeadingBom } from "@cssdoc/core/lite";
 import { parse as parsePostcss } from "postcss";
 import valueParser from "postcss-value-parser";
 
-import type { CssValueSites, PropertyAssignment, PropertyUsage } from "./model-types.ts";
+import type {
+  CssValueSites,
+  DynamicDeclaration,
+  DynamicPropertyAssignment,
+  PropertyAssignment,
+  PropertyUsage,
+} from "./model-types.ts";
 import { spanOf } from "./source-spans.ts";
 
 /**
@@ -118,12 +131,25 @@ export function normalizeCssPropertyValue(value: string): string {
  */
 export function cssValueSites(
   css: string,
-  options: { parse?: (css: string) => ReturnType<typeof parsePostcss> } = {},
+  options: {
+    parse?: (css: string) => ReturnType<typeof parsePostcss>;
+    interpolations?: readonly CssInterpolationRange[];
+  } = {},
 ): CssValueSites {
   const assignments: PropertyAssignment[] = [];
+  const dynamicAssignments: DynamicPropertyAssignment[] = [];
+  const dynamicDeclarations: DynamicDeclaration[] = [];
   const usages: PropertyUsage[] = [];
+  validateInterpolationRanges(css, options.interpolations);
   const root = (options.parse ?? parsePostcss)(maskLeadingBom(css));
   root.walkDecls((decl) => {
+    if (hasDynamicInterpolation(decl, options.interpolations)) {
+      if (hasDynamicDeclarationName(decl, options.interpolations)) return;
+      const site = { name: decl.prop, loc: spanOf(decl) };
+      if (hasDynamicDeclarationValue(decl, options.interpolations)) dynamicDeclarations.push(site);
+      if (decl.prop.startsWith("--")) dynamicAssignments.push({ ...site });
+      return;
+    }
     const loc = spanOf(decl);
     if (decl.prop.startsWith("--")) {
       assignments.push({ name: decl.prop, value: decl.value, loc });
@@ -140,5 +166,10 @@ export function cssValueSites(
       });
     }
   });
-  return { assignments, usages };
+  return {
+    assignments,
+    usages,
+    ...(dynamicAssignments.length > 0 ? { dynamicAssignments } : {}),
+    ...(dynamicDeclarations.length > 0 ? { dynamicDeclarations } : {}),
+  };
 }
