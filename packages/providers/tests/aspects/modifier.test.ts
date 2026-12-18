@@ -35,6 +35,36 @@ test("documented dynamic modifier families cover matching concrete modifiers onl
   expect(warnings.map(({ message }) => message)).toEqual([expect.stringContaining(".card--other")]);
 });
 
+test("documented root modifiers cover matching modifiers on child parts", () => {
+  const index = createIndex(
+    `/** @component progress - A progress bar.
+ * @selector .pfx-progress
+ * @part .value — Value label.
+ * @modifier -color-inverse — For dark backgrounds.
+ * @modifier -color-primary-inverse — On-dark meter colour.
+ */
+@scope (.pfx-progress) {
+  & {
+    display: block;
+  }
+
+  &.-color-inverse > .value,
+  & > .value.-color-inverse {
+    color: white;
+  }
+
+  &.-color-primary-inverse,
+  & > .value.-color-primary-inverse {
+    color: white;
+  }
+}`,
+    { modifierConvention: "rscss" },
+  );
+  const warnings = modifier.model(index).filter(({ rule }) => rule === "undocumented-surface");
+
+  expect(warnings).toEqual([]);
+});
+
 test("resolves modifier guidance only to valid CSS-backed subjects", () => {
   const index = createIndex("/** @component card */ .card {} .card--large {}");
   const info = index.records[0];

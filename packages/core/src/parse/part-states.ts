@@ -19,6 +19,9 @@ import {
 } from "./part-surface-ownership.ts";
 import { combineDescription } from "./surfaces.ts";
 
+/** Form controls that give a part-level `:optional` selector clear state semantics. */
+const OPTIONAL_FORM_CONTROL_ELEMENTS = new Set(["input", "select", "textarea"]);
+
 /** Classifies one top-level selector node using the active state convention. */
 function stateFromNode(node: CssNode, matcher: ModifierMatcher): CssState | undefined {
   const selector = generate(node);
@@ -66,11 +69,36 @@ function customState(
   return { name, kind: "custom", ...(selector === `:state(${name})` ? {} : { selector }) };
 }
 
+/** Whether an authored part-state declaration explicitly identifies this owner and state. */
+function authoredStateMatchesPart(
+  authored: NonNullable<ParsedDoc["partStates"]>[number],
+  part: CssPart,
+  state: CssState,
+): boolean {
+  const isSelector = [".", "#", "[", ":"].some((prefix) => authored.owner.startsWith(prefix));
+  const ownerKey = isSelector ? selectorKey(authored.owner, "part") : undefined;
+  const partKey = isSelector
+    ? selectorKey(part.selector ?? `.${ident.encode(part.name)}`, "part")
+    : undefined;
+  const authoredStateKey = selectorKey(authored.state, "state");
+  const stateKey = selectorKey(stateSelector(state), "state");
+  const ownerMatches = isSelector
+    ? ownerKey?.status === "valid" && partKey?.status === "valid" && ownerKey.key === partKey.key
+    : authored.owner === part.name;
+  return (
+    ownerMatches &&
+    authoredStateKey.status === "valid" &&
+    stateKey.status === "valid" &&
+    authoredStateKey.key === stateKey.key
+  );
+}
+
 /** Finds states on compounds owned by exactly one part. */
 function statesInBranch(
   branch: Extract<CssNode, { type: "Selector" }>,
   parts: readonly CssPart[],
   matcher: ModifierMatcher,
+  authoredStates: ParsedDoc["partStates"],
 ): Array<{ part: CssPart; state: CssState }> {
   const found: Array<{ part: CssPart; state: CssState }> = [];
   for (const compound of selectorCompounds(branch)) {
@@ -78,7 +106,21 @@ function statesInBranch(
       const state = stateFromNode(node, matcher);
       if (!state) continue;
       const owners = parts.filter((part) => partOwnsCompound(part, other, matcher));
-      if (owners.length === 1) found.push({ part: owners[0], state });
+      if (owners.length !== 1) continue;
+      const part = owners[0];
+      if (
+        state.name === "optional" &&
+        state.kind === "pseudo-class" &&
+        !compound.some(
+          (item) =>
+            item.type === "TypeSelector" &&
+            OPTIONAL_FORM_CONTROL_ELEMENTS.has(ident.decode(item.name).toLowerCase()),
+        ) &&
+        !authoredStates?.some((authored) => authoredStateMatchesPart(authored, part, state))
+      ) {
+        continue;
+      }
+      found.push({ part, state });
     }
   }
   return found;
@@ -129,6 +171,7 @@ function applyStateAnnotations(
  * @param matcher - Active selector convention.
  * @param interpolations - Dynamic source ranges to exclude.
  * @param generatedRoot - Whether the record has a generated nesting root.
+ * @param authoredStates - Explicitly documented part states.
  * @returns One item per matching state and selector branch.
  */
 export function partStateOccurrences(
@@ -137,11 +180,14 @@ export function partStateOccurrences(
   matcher: ModifierMatcher,
   interpolations?: ParseOptions["interpolations"],
   generatedRoot = false,
+  authoredStates?: ParsedDoc["partStates"],
 ): Array<{ part: CssPart; state: CssState; rule: Rule }> {
   const occurrences: Array<{ part: CssPart; state: CssState; rule: Rule }> = [];
   if (parts.length === 0) return occurrences;
   for (const { branch, rule } of partSurfaceBranches(nodes, interpolations, generatedRoot)) {
-    occurrences.push(...statesInBranch(branch, parts, matcher).map((item) => ({ ...item, rule })));
+    occurrences.push(
+      ...statesInBranch(branch, parts, matcher, authoredStates).map((item) => ({ ...item, rule })),
+    );
   }
   return occurrences;
 }
@@ -164,6 +210,7 @@ export function collectPartStates(
     matcher,
     interpolations,
     generatedRoot,
+    doc.partStates,
   )) {
     addState(part, state, acc.partPseudoRuleDescriptions.get(rule));
   }

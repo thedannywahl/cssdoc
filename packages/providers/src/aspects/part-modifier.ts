@@ -1,3 +1,4 @@
+import { splitModifierArg } from "@cssdoc/core";
 import { parsePartModifierArg, type CssModifier, type CssPart } from "@cssdoc/core/lite";
 import {
   classSelector,
@@ -31,14 +32,16 @@ function authoredModifier(
     "modifier",
   );
   if (target.status !== "valid") return undefined;
-  const modifiers = [
-    ...info.entry.modifiers,
-    ...info.entry.parts.flatMap((part) => part.modifiers ?? []),
-  ];
-  const matches = modifiersMatchingSelector(modifiers, target.key, (name) =>
-    index.matcher.selectorFor(name),
+  const selectorFor = (name: string) => index.matcher.selectorFor(name);
+  const rootMatches = modifiersMatchingSelector(info.entry.modifiers, target.key, selectorFor);
+  if (rootMatches.length === 1) return rootMatches[0];
+  if (rootMatches.length > 1) return undefined;
+  const partMatches = modifiersMatchingSelector(
+    info.entry.parts.flatMap((part) => part.modifiers ?? []),
+    target.key,
+    selectorFor,
   );
-  return matches.length === 1 ? matches[0] : undefined;
+  return partMatches.length === 1 ? partMatches[0] : undefined;
 }
 
 /** Checks the effective annotation's privacy for one uniquely resolved modifier. */
@@ -69,18 +72,34 @@ export function partModifierSubject(
     : `${part.selector ?? classSelector(part.name)}${selector}`;
 }
 
+/** Whether a documented root modifier covers this same modifier on a child part. */
+function hasDocumentedRootModifier(
+  info: RecordInfo,
+  modifier: CssModifier,
+  index: CssDocIndex,
+): boolean {
+  const used = modifier.selector ? splitModifierArg(modifier.selector).name : modifier.name;
+  return info.entry.modifiers.some((candidate) => {
+    if (!candidate.description?.trim()) return false;
+    const name = candidate.selector ? splitModifierArg(candidate.selector).name : candidate.name;
+    return index.matcher.matchesModifier(name, used);
+  });
+}
+
 /** Reports undocumented part modifiers using owner-aware source spans. */
 export function undocumentedPartModifierDiagnostics(
   info: RecordInfo,
   index: CssDocIndex,
 ): Diagnostic[] {
-  const surfaces = info.entry.parts.flatMap((part: CssPart) =>
-    (part.modifiers ?? []).map((modifier) => ({
-      part,
-      modifier,
-      selector: partModifierSubject(part, modifier, index),
-    })),
-  );
+  const surfaces = info.entry.parts
+    .flatMap((part: CssPart) =>
+      (part.modifiers ?? []).map((modifier) => ({
+        part,
+        modifier,
+        selector: partModifierSubject(part, modifier, index),
+      })),
+    )
+    .filter(({ modifier }) => !hasDocumentedRootModifier(info, modifier, index));
   return undocumentedPartSurfaces(info, "modifier", surfaces, ({ modifier }) =>
     hasPrivateDescription(info, modifier, index),
   );
