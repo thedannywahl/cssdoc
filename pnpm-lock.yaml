@@ -416,8 +416,8 @@ catalogs:
       specifier: 2.0.0-alpha.21
       version: 2.0.0-alpha.21
     vitepress-plugin-banner:
-      specifier: ^1.0.1
-      version: 1.0.2
+      specifier: ^1.1.1
+      version: 1.1.1
     vitepress-plugin-llms:
       specifier: ^1.15.0
       version: 1.15.0
@@ -837,7 +837,7 @@ importers:
         version: 2.0.0-alpha.21(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(postcss@8.5.34)(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1)
       vitepress-plugin-banner:
         specifier: catalog:docs
-        version: 1.0.2(vitepress@2.0.0-alpha.21(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(postcss@8.5.34)(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(vue@3.5.47(typescript@6.0.3))
+        version: 1.1.1(vitepress@2.0.0-alpha.21(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(postcss@8.5.34)(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(vue@3.5.47(typescript@6.0.3))
       vitepress-plugin-llms:
         specifier: catalog:docs
         version: 1.15.0(supports-color@7.2.0)
@@ -7346,8 +7346,8 @@ packages:
       playwright:
         optional: true
 
-  vitepress-plugin-banner@1.0.2:
-    resolution: {integrity: sha512-fvN5trbADVLO1e8J1FDyrcYiKEJXxbbE9GRGvfj6/InTq+0m2q4gMzcyCDEde5AWBbalZKGahztDvSLj4e0Ymg==}
+  vitepress-plugin-banner@1.1.1:
+    resolution: {integrity: sha512-kSNJUA1U9wJ5TG+7BvG9B/mwa/VlrWi1NhOmGn8W0zoKx+vQvC9M9PjJ5V9/YitxKUM+c8ed94zHTKeWwWCNwg==}
     peerDependencies:
       vitepress: ^2.0.0-alpha.21
       vue: ^3.5.0
@@ -13351,7 +13351,7 @@ snapshots:
       - vue-tsc
       - yaml
 
-  vitepress-plugin-banner@1.0.2(vitepress@2.0.0-alpha.21(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(postcss@8.5.34)(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(vue@3.5.47(typescript@6.0.3)):
+  vitepress-plugin-banner@1.1.1(vitepress@2.0.0-alpha.21(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(postcss@8.5.34)(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(vue@3.5.47(typescript@6.0.3)):
     dependencies:
       vitepress: 2.0.0-alpha.21(@arethetypeswrong/core@0.18.5)(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(postcss@8.5.34)(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1)
       vue: 3.5.47(typescript@6.0.3)
