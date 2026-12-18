@@ -170,7 +170,8 @@ Publication opens a reconciliation PR into `main` and requests squash auto-merge
 the GitHub Release succeed. Required reviews and checks still apply; failure to request auto-merge
 fails the reconciliation writer.
 Reconciliation preserves unconsumed development Changesets, newer preview versions/registry entries,
-and newer authored preview docs. Stable promotion reconciles the reusable `docs/stable/` sources
+and newer authored preview docs. When neither main nor the release base has preview sources, it
+carries the first released `docs/next/` into main. Stable promotion reconciles the reusable `docs/stable/` sources
 and removes consumed `docs/next/` sources only when main has no newer or edited preview.
 By default it carries release bookkeeping, not arbitrary release-line
 source changes. It authenticates the original generated version merge even when publication runs
