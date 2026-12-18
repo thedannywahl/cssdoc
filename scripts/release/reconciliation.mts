@@ -311,15 +311,22 @@ export function prepareReconciliation(
     parseDocsVersions(
       execFileSync("git", ["show", `${ref}:${registryPath}`], { cwd: root, encoding: "utf8" }),
     );
-  const merged = mergeReleaseRegistry(registry(main), registry(version), registry(base));
+  const mainRegistry = registry(main);
+  const releaseRegistry = registry(version);
+  const merged = mergeReleaseRegistry(mainRegistry, releaseRegistry, registry(base));
   const retirePreview =
     merged.next === undefined && consumedPreviewSources(root, main, base, version);
+  const seedPreview =
+    !mainRegistry.next &&
+    releaseRegistry.next !== undefined &&
+    !git(root, "ls-tree", "-r", "--name-only", main, "--", "docs/next/") &&
+    !git(root, "ls-tree", "-r", "--name-only", base, "--", "docs/next/");
   const excluded = [
     ".",
     ":(exclude).changeset/*.md",
     ":(exclude).changeset/pre/*.md",
     `:(exclude)${registryPath}`,
-    ...(retirePreview ? [] : [":(exclude)docs/next/**"]),
+    ...(retirePreview || seedPreview ? [] : [":(exclude)docs/next/**"]),
   ];
   applyPatch(root, diff(root, base, version, excluded));
   reconcileNotes(root, base, version, source.notesCurrent);

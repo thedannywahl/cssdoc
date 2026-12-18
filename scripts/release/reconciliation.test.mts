@@ -182,6 +182,44 @@ test("reconciles release bookkeeping and selected hotfix while preserving new no
   }
 });
 
+test.each(["fresh", "authored"] as const)(
+  "reconciles the first preview without overwriting %s main sources",
+  (state) => {
+    const f = fixture();
+    try {
+      f.git("switch", "-qc", "preview-base", f.initial);
+      rmSync(join(f.root, "docs/next/guide.md"));
+      f.write(
+        "docs/.vitepress/versions/versions.jsonc",
+        JSON.stringify({
+          latest: "0.20",
+          versions: { "0.20": { release: "0.20.1", label: "0.20" } },
+        }),
+      );
+      const base = f.commit("without preview");
+      f.git("switch", "-qc", "preview-release");
+      f.write("docs/next/guide.md", "released preview\n");
+      f.write("docs/.vitepress/versions/versions.jsonc", versionRegistry("1.1.0-beta.1"));
+      const release = f.commit("first preview");
+      f.git("switch", "-q", "preview-base");
+      if (state === "authored") {
+        f.write("docs/next/guide.md", "unpublished preview\n");
+        f.commit("author preview");
+      }
+      const main = f.git("rev-parse", "HEAD");
+      prepareReconciliation(f.root, main, base, release, [], join(f.root, ".artifact"));
+
+      expect(f.git("show", ":docs/next/guide.md")).toBe(
+        state === "fresh" ? "released preview" : "unpublished preview",
+      );
+      const registry = parseDocsVersions(f.git("show", ":docs/.vitepress/versions/versions.jsonc"));
+      expect(registry.versions.next.release).toBe("1.1.0-beta.1");
+    } finally {
+      rmSync(f.root, { recursive: true, force: true });
+    }
+  },
+);
+
 test.each(["unchanged", "edited", "newer"] as const)(
   "stable source reconciliation retires only consumed previews: %s",
   (preview) => {
