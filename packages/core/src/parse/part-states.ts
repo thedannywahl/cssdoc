@@ -76,21 +76,65 @@ function authoredStateMatchesPart(
   state: CssState,
 ): boolean {
   const isSelector = [".", "#", "[", ":"].some((prefix) => authored.owner.startsWith(prefix));
-  const ownerKey = isSelector ? selectorKey(authored.owner, "part") : undefined;
-  const partKey = isSelector
-    ? selectorKey(part.selector ?? `.${ident.encode(part.name)}`, "part")
-    : undefined;
+  if (isSelector) {
+    const ownerKey = selectorKey(authored.owner, "part");
+    const partKey = selectorKey(part.selector ?? `.${ident.encode(part.name)}`, "part");
+    if (ownerKey.status !== "valid" || partKey.status !== "valid") return false;
+    if (ownerKey.key !== partKey.key) return false;
+  } else if (authored.owner !== part.name) {
+    return false;
+  }
   const authoredStateKey = selectorKey(authored.state, "state");
   const stateKey = selectorKey(stateSelector(state), "state");
-  const ownerMatches = isSelector
-    ? ownerKey?.status === "valid" && partKey?.status === "valid" && ownerKey.key === partKey.key
-    : authored.owner === part.name;
   return (
-    ownerMatches &&
     authoredStateKey.status === "valid" &&
     stateKey.status === "valid" &&
     authoredStateKey.key === stateKey.key
   );
+}
+
+/** Whether one compound contains an element selector for a form control. */
+function hasOptionalFormControl(compound: ReturnType<typeof selectorCompounds>[number]): boolean {
+  return compound.some(
+    (item) =>
+      item.type === "TypeSelector" &&
+      OPTIONAL_FORM_CONTROL_ELEMENTS.has(ident.decode(item.name).toLowerCase()),
+  );
+}
+
+/** Whether :optional is a documented state for this compound and part. */
+function optionalStateIsExplicit(
+  compound: ReturnType<typeof selectorCompounds>[number],
+  part: CssPart,
+  state: CssState,
+  authoredStates: ParsedDoc["partStates"],
+): boolean {
+  if (state.name !== "optional" || state.kind !== "pseudo-class") return true;
+  if (hasOptionalFormControl(compound)) return true;
+  return (
+    authoredStates?.some((authored) => authoredStateMatchesPart(authored, part, state)) ?? false
+  );
+}
+
+/** Finds states in one compound owned by exactly one part. */
+function statesInCompound(
+  compound: ReturnType<typeof selectorCompounds>[number],
+  parts: readonly CssPart[],
+  matcher: ModifierMatcher,
+  authoredStates: ParsedDoc["partStates"],
+): Array<{ part: CssPart; state: CssState }> {
+  const found: Array<{ part: CssPart; state: CssState }> = [];
+  for (const { node, other } of partSurfaceCandidates(compound)) {
+    const state = stateFromNode(node, matcher);
+    if (!state) continue;
+    const owners = parts.filter((part) => partOwnsCompound(part, other, matcher));
+    if (owners.length !== 1) continue;
+    const part = owners[0];
+    if (optionalStateIsExplicit(compound, part, state, authoredStates)) {
+      found.push({ part, state });
+    }
+  }
+  return found;
 }
 
 /** Finds states on compounds owned by exactly one part. */
@@ -102,26 +146,7 @@ function statesInBranch(
 ): Array<{ part: CssPart; state: CssState }> {
   const found: Array<{ part: CssPart; state: CssState }> = [];
   for (const compound of selectorCompounds(branch)) {
-    for (const { node, other } of partSurfaceCandidates(compound)) {
-      const state = stateFromNode(node, matcher);
-      if (!state) continue;
-      const owners = parts.filter((part) => partOwnsCompound(part, other, matcher));
-      if (owners.length !== 1) continue;
-      const part = owners[0];
-      if (
-        state.name === "optional" &&
-        state.kind === "pseudo-class" &&
-        !compound.some(
-          (item) =>
-            item.type === "TypeSelector" &&
-            OPTIONAL_FORM_CONTROL_ELEMENTS.has(ident.decode(item.name).toLowerCase()),
-        ) &&
-        !authoredStates?.some((authored) => authoredStateMatchesPart(authored, part, state))
-      ) {
-        continue;
-      }
-      found.push({ part, state });
-    }
+    found.push(...statesInCompound(compound, parts, matcher, authoredStates));
   }
   return found;
 }
