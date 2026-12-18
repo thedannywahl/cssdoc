@@ -200,6 +200,10 @@
   gap: 0.75rem;
 }
 
+.VPSidebar .group:has(.VPSidebarItem.level-0.collapsible) {
+  border-top: 0 none;
+}
+
 .VPSidebarItem .text::first-letter {
   text-transform: capitalize;
 }
@@ -312,4 +316,9 @@ details[open] > summary::before {
 summary:hover {
   border-color: var(--vp-c-brand-2);
   color: var(--vp-c-brand-2);
+}
+
+.VPVersionSwitcher .vpi-versioning,
+.VPScreenVersionSwitcher .vpi-versioning {
+  display: none;
 }
