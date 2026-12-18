@@ -29,4 +29,4 @@ inheritance, and reset behavior, or [Configure cssdoc](/guide/setup/config) for 
 The draft-07 JSON Schema below describes accepted configuration.
 Use its download URL as the `$schema` value for editor validation.
 
-<<< @/../packages/config/cssdoc.schema.json{json}
+<<< @/../packages/config/cssdoc.schema.json{text}
