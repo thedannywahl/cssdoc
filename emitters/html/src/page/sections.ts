@@ -1,4 +1,5 @@
 import {
+  documentedModifierFamily,
   selectExampleIndices,
   stateSelector,
   type CssDocEntry,
@@ -84,6 +85,7 @@ function htmlModifierStatus(
 /** Builds a table row for a modifier and its status or description. */
 function modifierRow(
   modifier: CssDocEntry["modifiers"][number],
+  siblings: ReadonlyArray<CssDocEntry["modifiers"][number]>,
   targeted: readonly TargetedModifierRemark[],
   description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
   references: ReferenceRenderContext,
@@ -92,6 +94,8 @@ function modifierRow(
   if (modifier.description) {
     details.push(description(modifier.description, modifier.inheritedDescription));
   }
+  const family = documentedModifierFamily(modifier, siblings);
+  if (family) details.push(`Family: ${code(family.selector ?? `.${family.name}`)}`);
   if (modifier.affects?.length) {
     const effects = modifier.affects.map(
       (effect) =>
@@ -113,10 +117,12 @@ function partModifierRows(
   description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
   references: ReferenceRenderContext,
 ): string[][] {
-  return entry.parts.flatMap((part) =>
-    (part.modifiers ?? []).map((modifier) => {
+  return entry.parts.flatMap((part) => {
+    const siblings = part.modifiers ?? [];
+    return siblings.map((modifier) => {
       const row = modifierRow(
         modifier,
+        siblings,
         partModifierRemarks(targeted, part, modifier),
         description,
         references,
@@ -126,8 +132,29 @@ function partModifierRows(
         row[1] = row[1] === "—" ? "<em>Interaction</em>" : `<em>Interaction</em> — ${row[1]}`;
       }
       return row;
-    }),
-  );
+    });
+  });
+}
+
+/** Builds root and part modifier rows within their respective owners. */
+function modifierRows(
+  entry: CssDocEntry,
+  targeted: ReadonlyMap<string, readonly TargetedModifierRemark[]>,
+  description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
+  references: ReferenceRenderContext,
+): string[][] {
+  return [
+    ...entry.modifiers.map((modifier) =>
+      modifierRow(
+        modifier,
+        entry.modifiers,
+        targeted.get(modifier.name) ?? [],
+        description,
+        references,
+      ),
+    ),
+    ...partModifierRows(entry, targeted, description, references),
+  ];
 }
 
 /** Renders annotation, modifier, part, and pseudo-element tables. */
@@ -143,15 +170,7 @@ export function htmlMemberSections(
 
   section(
     "Modifiers",
-    table(
-      ["Modifier", "Description"],
-      [
-        ...entry.modifiers.map((modifier) =>
-          modifierRow(modifier, targeted.get(modifier.name) ?? [], description, references),
-        ),
-        ...partModifierRows(entry, targeted, description, references),
-      ],
-    ),
+    table(["Modifier", "Description"], modifierRows(entry, targeted, description, references)),
   );
   section(
     "Parts",

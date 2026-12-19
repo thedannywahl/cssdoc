@@ -1,4 +1,4 @@
-import { splitModifierArg } from "@cssdoc/core";
+import { documentedModifierFamily, splitModifierArg } from "@cssdoc/core";
 import { parsePartModifierArg, type CssModifier, type CssPart } from "@cssdoc/core/lite";
 import {
   classSelector,
@@ -99,7 +99,13 @@ export function undocumentedPartModifierDiagnostics(
         selector: partModifierSubject(part, modifier, index),
       })),
     )
-    .filter(({ modifier }) => !hasDocumentedRootModifier(info, modifier, index));
+    .filter(
+      ({ part, modifier }) =>
+        !hasDocumentedRootModifier(info, modifier, index) &&
+        !documentedModifierFamily(modifier, part.modifiers ?? [], (family, member) =>
+          index.matcher.matchesModifier(family, member),
+        ),
+    );
   return undocumentedPartSurfaces(info, "modifier", surfaces, ({ modifier }) =>
     hasPrivateDescription(info, modifier, index),
   );

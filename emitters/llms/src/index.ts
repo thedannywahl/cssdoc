@@ -13,6 +13,7 @@ import {
   type CssDocEntry,
   type CssDocProseLink,
   type CssModifier,
+  documentedModifierFamily,
   literalMarkdownText,
   stateSelector,
 } from "@cssdoc/core";
@@ -136,6 +137,7 @@ function modifierTags(
 /** Renders one modifier and its optional relationship or description. */
 function modifier(
   m: CssModifier,
+  siblings: readonly CssModifier[],
   targeted: readonly TargetedModifierRemark[],
   description: (text: string | undefined) => string,
   references: ReferenceRenderContext,
@@ -145,6 +147,8 @@ function modifier(
   const tags = modifierTags(m, targeted, description, references);
   if (partLabel && m.interaction) tags.push("interaction");
   if (m.description) tags.push(description(m.description));
+  const family = documentedModifierFamily(m, siblings);
+  if (family) tags.push(`family: \`${family.selector ?? family.name}\``);
   if (m.affects?.length) {
     tags.push(
       ...m.affects.map(
@@ -325,12 +329,13 @@ function appendDigestCommonFacets(
   const refs = e.refs ?? [];
   appendDigestFacet(lines, "Modifiers", [
     ...e.modifiers.map((item) =>
-      modifier(item, targeted.get(item.name) ?? [], description, references),
+      modifier(item, e.modifiers, targeted.get(item.name) ?? [], description, references),
     ),
     ...e.parts.flatMap((owner) =>
       (owner.modifiers ?? []).map((item) =>
         modifier(
           item,
+          owner.modifiers ?? [],
           partModifierRemarks(targeted, owner, item),
           description,
           references,
