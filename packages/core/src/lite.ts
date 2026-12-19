@@ -126,6 +126,7 @@ export {
   ModifierMatcher,
   resolveModifierConvention,
 } from "./modifier.ts";
+export { documentedModifierFamily } from "./modifier-coverage.ts";
 export type { ModifierConvention, ModifierConventionInput, ModifierHit } from "./modifier.ts";
 export { parseStructureRecordRef, toMermaid, toMermaidVariants } from "./mermaid.ts";
 export type { MermaidOptions } from "./mermaid.ts";

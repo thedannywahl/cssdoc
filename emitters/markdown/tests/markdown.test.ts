@@ -40,6 +40,76 @@ const CSS = `
 .m-sm { margin: var(--spacing-sm); }
 `;
 
+test("identifies family-covered modifiers without replacing concrete descriptions", () => {
+  const [entry] = parseCssDocs(
+    `/** @utility layout - Layout.
+ * @selector .--display-flex
+ * @global
+ * @modifier --display-* - Display variants.
+ * @modifier --display-flex - Flex layout.
+ */ .--display-flex {} .--display-block {} .--position-fixed {}`,
+    { modifierConvention: "rscss" },
+  );
+  const output = renderEntry(entry);
+
+  expect(output).toContain("| `.--display-block` | Family: `.--display-*` |");
+  expect(output).toContain("| `.--display-flex` | Flex layout. |");
+  expect(output).toContain("| `.--position-fixed` | — |");
+});
+
+test("identifies attribute modifier families with the original selector", () => {
+  const css = `/** @component card
+ * @modifier [data-variant="*"] - Visual variants.
+ */ .card {}
+.card[data-variant=dynamic] {}
+.card[data-variant=large] {}`;
+  const start = css.indexOf("dynamic");
+  const [entry] = parseCssDocs(css, {
+    modifierConvention: { structure: "attribute", separator: "data-" },
+    interpolations: [{ start, end: start + "dynamic".length, kind: "dynamic" }],
+  });
+
+  expect(renderEntry(entry)).toContain('Family: `[data-variant="*"]`');
+});
+
+test("does not expose a private modifier family in public output", () => {
+  const [entry] = parseCssDocs(
+    `/** @utility layout
+ * @selector .--display-flex
+ * @global
+ * @modifier --display-* {@private} - Private family.
+ */ .--display-flex {} .--display-block {}`,
+    { modifierConvention: "rscss" },
+  );
+  const output = renderEntry(entry);
+
+  expect(output).not.toContain("Private family.");
+  expect(output).not.toContain("Family: `.--display-*`");
+});
+
+test("keeps modifier family coverage within the owning part", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.parts = [
+    {
+      name: "card__body",
+      modifiers: [
+        { name: "card__body--size-small", prop: "size" },
+        { name: "card__body--size-*", prop: "size", pattern: true, description: "Sizes." },
+      ],
+    },
+    {
+      name: "card__footer",
+      modifiers: [{ name: "card__body--size-large", prop: "size" }],
+    },
+  ];
+  const output = renderEntry(entry);
+
+  expect(output).toContain(
+    "| `.card__body--size-small` (part: `card__body`) | Family: `.card__body--size-*` |",
+  );
+  expect(output).toContain("| `.card__body--size-large` (part: `card__footer`) | — |");
+});
+
 test("renders part pseudo selectors and aliases without exposing private prose", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @part .card__body {@as body} - Body.

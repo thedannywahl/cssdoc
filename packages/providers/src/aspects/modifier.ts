@@ -1,4 +1,4 @@
-import { splitModifierArg } from "@cssdoc/core";
+import { documentedModifierFamily, splitModifierArg } from "@cssdoc/core";
 import { parsePartModifierArg } from "@cssdoc/core/lite";
 import { sanitizeMarkdownLinks } from "@cssdoc/core/prose";
 import { explicitModifierTarget, resolvePartModifierSubject } from "@cssdoc/core/selectors";
@@ -44,15 +44,11 @@ function undocumentedModifierDiagnostic(
   index: CssDocIndex,
 ): Diagnostic[] {
   if (modifier.description?.trim() || modifier.deprecated || modifier.alias) return [];
-  const coveredByFamily =
-    !modifier.pattern &&
-    info.entry.modifiers.some(
-      (family) =>
-        family.pattern &&
-        family.name !== modifier.name &&
-        (family.description?.trim().length ?? 0) > 0 &&
-        index.matcher.matchesModifier(family.name, modifier.name),
-    );
+  const coveredByFamily = documentedModifierFamily(
+    modifier,
+    info.entry.modifiers,
+    (family, member) => index.matcher.matchesModifier(family, member),
+  );
   if (coveredByFamily) return [];
   return [
     warn({

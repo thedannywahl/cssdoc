@@ -8,6 +8,24 @@ import { expect, test } from "vite-plus/test";
 
 import { renderLlms, writeLlms } from "../src/index.ts";
 
+test("identifies family-covered modifiers without replacing concrete descriptions", () => {
+  const entries = parseCssDocs(
+    `/** @utility layout - Layout.
+ * @selector .--display-flex
+ * @global
+ * @modifier --display-* - Display variants.
+ * @modifier --display-flex - Flex layout.
+ */ .--display-flex {} .--display-block {} .--position-fixed {}`,
+    { modifierConvention: "rscss" },
+  );
+  const output = renderLlms(entries);
+
+  expect(output).toContain("`--display-block` (family: `--display-*`)");
+  expect(output).toContain("`--display-flex` (Flex layout.)");
+  expect(output).toContain("`--position-fixed`");
+  expect(output).not.toContain("`--position-fixed` (family:");
+});
+
 test("includes part pseudo selectors and aliases without exposing private prose", () => {
   const entries = parseCssDocs(`/** @component card
  * @part .card__body {@as body} - Body.

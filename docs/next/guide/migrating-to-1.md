@@ -114,6 +114,19 @@ untyped data, but a 1.0 consumer doesn't accept a 1.1 model. Generated-root reco
 After upgrading, review older untracked generated pages manually: the output manifest can't identify
 files it didn't track.
 
+| Area           | Who is affected                                 | What to do                                                                                                                                                                                  |
+| -------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source         | Authors documenting pseudo-elements on parts    | Qualify the part in `@pseudo`, for example `@pseudo .icon::before`; unqualified pseudo-elements belong to the record root.                                                                  |
+| Config and CLI | Projects relying on ignored files being found   | Review default discovery against Git ignore rules and `.cssdocignore`. Use explicit `sources` globs for ignored project files; use `--no-ignore` for intentionally ignored CLI lint inputs. |
+| Model          | Consumers of serialized models or part surfaces | Upgrade readers before writers, regenerate snapshots, and handle optional `pseudoElements` and `states` on parts.                                                                           |
+| Editor tokens  | Themes or tools consuming highlighting tokens   | Update metadata styling and tag-range handling as shown below.                                                                                                                              |
+| HTML output    | Custom themes or generated-markup integrations  | Review selectors against the new semantic shell and use the documented `cssdoc-` hooks and `--cssdoc-*` properties rather than incidental markup.                                           |
+
+Explicit `sources` globs are relative to the effective config directory, including inherited
+lists. The CLI's `--no-ignore` changes its lint inputs, not project discovery. See
+[sources and providers](/reference/project/sources-and-providers#discovery-and-source-identity)
+and [HTML themes](/guide/publish/emitters#html-and-css-support).
+
 ### Syntax highlighting integrations
 
 | Integration                 | 1.0                                                 | 1.1                                                 | Action                                                                                                                |
