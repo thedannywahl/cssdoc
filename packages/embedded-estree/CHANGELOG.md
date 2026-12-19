@@ -1,5 +1,13 @@
 # @cssdoc/embedded-estree
 
+## 1.1.0-beta.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cssdoc/core@1.1.0-beta.3
+  - @cssdoc/embedded@1.1.0-beta.3
+
 ## 1.1.0-beta.2
 
 ### Patch Changes
