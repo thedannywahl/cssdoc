@@ -14,6 +14,20 @@ The same sources are used by the editor and TypeDoc integration. Omit sources fo
 file discovery; include embedded host extensions explicitly. Keep configVersion in every extended
 config, and use the schema shown above.
 
+## Ignore discovered files
+
+Put `.cssdocignore` beside the effective config to exclude files from default discovery without
+changing Git's ignore rules:
+
+```gitignore
+generated/
+*.min.css
+```
+
+It uses Git ignore patterns. Explicit source globs can still select ignored files; the CLI's
+`--no-ignore` also disables ignore filters. See [sources and providers](/reference/project/sources-and-providers#discovery-and-source-identity)
+for the scope and precedence.
+
 ## Match your project's selectors
 
 Choose one of the following configurations for `cssdoc.json`. Each example documents a button and

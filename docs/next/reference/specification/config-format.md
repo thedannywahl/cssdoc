@@ -22,6 +22,19 @@ snapshots. Use the [model schema](./model-format#json-schema) for those snapshot
 See the [configuration reference](/reference/project/config) for field descriptions, defaults,
 inheritance, and reset behavior, or [Configure cssdoc](/guide/setup/config) for setup instructions.
 
+## Ignore file format
+
+`.cssdocignore` is plain text, not JSON. Its lines use Git ignore syntax, including comments,
+negation, and directory patterns. Patterns are relative to the effective configuration directory.
+The [sources reference](/reference/project/sources-and-providers#discovery-and-source-identity)
+defines when the rules apply.
+
+The [ignore text schema](https://cssdoc.dev/schemas/next/cssdocignore.schema.json) is a draft-07
+JSON Schema for the file's decoded string value. It checks the value's type only; JSON Schema
+doesn't parse the raw file or validate its individual patterns. Load the text first when using a
+JSON Schema validator. The schema is also distributed as
+`@cssdoc/config/cssdocignore.schema.json`.
+
 ## JSON Schema
 
 [Download schema](https://cssdoc.dev/schemas/next/cssdoc.schema.json)
