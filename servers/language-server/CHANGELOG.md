@@ -1,5 +1,21 @@
 # @cssdoc/language-server
 
+## 1.1.0-rc.2
+
+### Patch Changes
+
+- Updated dependencies [[`b88e44f`](https://github.com/thedannywahl/cssdoc/commit/b88e44f0ba69bc6dc75c93349e41e29646b3caec)]:
+  - @cssdoc/core@1.1.0-rc.2
+  - @cssdoc/providers@1.1.0-rc.2
+  - @cssdoc/config@1.1.0-rc.2
+  - @cssdoc/dialects@1.1.0-rc.2
+  - @cssdoc/embedded@1.1.0-rc.2
+  - @cssdoc/embedded-estree@1.1.0-rc.2
+  - @cssdoc/index@1.1.0-rc.2
+  - @cssdoc/lint-core@1.1.0-rc.2
+  - @cssdoc/regex@1.1.0-rc.2
+  - @cssdoc/rules@1.1.0-rc.2
+
 ## 1.1.0-rc.1
 
 ### Patch Changes
