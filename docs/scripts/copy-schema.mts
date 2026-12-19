@@ -11,11 +11,36 @@ import { cssDocSchema as modelSchema } from "../../packages/core/src/generated/m
 import { docsVersionPath } from "../.vitepress/versions/version-registry.ts";
 import { docsVersions } from "../.vitepress/versions/versions-node.ts";
 
-/** Reads the immutable release snapshot or the appropriate working-tree schema. */
-function workingSchema(name: "cssdoc" | "model"): unknown {
+/** Schema names published by the documentation site. */
+type SchemaName = "cssdoc" | "cssdocignore" | "model";
+
+/** Immutable releases that predate ignore schema publication. */
+const releasesBeforeIgnoreSchema = new Set([
+  "0.18.1",
+  "0.19.0",
+  "0.20.1",
+  "1.0.0-beta.1",
+  "1.0.0-beta.2",
+  "1.0.0-rc.1",
+  "1.0.0-rc.2",
+  "1.0.0",
+  "1.1.0-beta.1",
+  "1.1.0-beta.2",
+  "1.1.0-beta.3",
+]);
+
+/** Older immutable releases predate the ignore text schema. */
+function hasSnapshotSchema(snapshot: string, name: SchemaName, release: string): boolean {
+  if (name !== "cssdocignore" || existsSync(join(snapshot, `${name}.schema.json`))) return true;
+  if (releasesBeforeIgnoreSchema.has(release)) return false;
+  throw new Error(`Missing ${name} schema for ${release}`);
+}
+
+/** Reads the appropriate working-tree schema. */
+function workingSchema(name: SchemaName): unknown {
   if (name === "model") return modelSchema;
   return JSON.parse(
-    readFileSync(new URL("../../packages/config/cssdoc.schema.json", import.meta.url), "utf8"),
+    readFileSync(new URL(`../../packages/config/${name}.schema.json`, import.meta.url), "utf8"),
   );
 }
 
@@ -51,7 +76,8 @@ export function publishSchemas(outDir: string): void {
   rmSync(join(outDir, "schemas"), { recursive: true, force: true });
   const snapshots = schemaSnapshots(docsRoot);
   for (const [release, snapshot] of snapshots) {
-    for (const name of ["cssdoc", "model"] as const) {
+    for (const name of ["cssdoc", "cssdocignore", "model"] as const) {
+      if (!hasSnapshotSchema(snapshot, name, release)) continue;
       const content = schemaContent(readSnapshot(snapshot, name), name, release);
       writeSchema(join(outDir, "schemas", release, `${name}.schema.json`), content);
     }
@@ -60,8 +86,9 @@ export function publishSchemas(outDir: string): void {
   const latest = docsVersions.versions[docsVersions.latest];
   const snapshot = snapshots.get(latest.release);
   if (!snapshot) throw new Error(`Missing latest schemas for ${docsVersions.latest}`);
-  for (const name of ["cssdoc", "model"] as const) {
+  for (const name of ["cssdoc", "cssdocignore", "model"] as const) {
     publishPreview(outDir, name);
+    if (!hasSnapshotSchema(snapshot, name, latest.release)) continue;
     const content = schemaContent(readSnapshot(snapshot, name), name, latest.release);
     writeSchema(join(outDir, "schemas", `${name}.schema.json`), content);
     writeSchema(join(outDir, `${name}.schema.json`), content);
@@ -74,7 +101,8 @@ function publishLineSchemas(outDir: string, snapshots: Map<string, string>): voi
     if (line === docsVersions.next) continue;
     const snapshot = snapshots.get(version.release);
     if (!snapshot) throw new Error(`Missing schemas for documentation line ${line}`);
-    for (const name of ["cssdoc", "model"] as const) {
+    for (const name of ["cssdoc", "cssdocignore", "model"] as const) {
+      if (!hasSnapshotSchema(snapshot, name, version.release)) continue;
       writeSchema(
         join(outDir, "schemas", line, `${name}.schema.json`),
         schemaContent(readSnapshot(snapshot, name), name, line),
@@ -105,7 +133,7 @@ function schemaSnapshots(docsRoot: string): Map<string, string> {
 }
 
 /** Publishes preview schemas only while the registry has an active preview. */
-function publishPreview(outDir: string, name: "cssdoc" | "model"): void {
+function publishPreview(outDir: string, name: SchemaName): void {
   if (!docsVersions.next) return;
   writeSchema(
     join(outDir, "schemas", "next", `${name}.schema.json`),

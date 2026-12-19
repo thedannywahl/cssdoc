@@ -166,9 +166,11 @@ exact CI-built and search-verified site; it doesn't publish packages or regenera
 Commits without documentation inputs don't trigger deployment. Version changes still follow the
 release-publication path rather than triggering a second docs deployment from `main`.
 
-Publication opens a reconciliation PR into `main` and requests squash auto-merge only after npm and
-the GitHub Release succeed. Required reviews and checks still apply; failure to request auto-merge
-fails the reconciliation writer.
+After npm and the GitHub Release succeed, Release dispatches **Reconcile release** on `main`.
+That separate run waits for the publication attempt to finish, verifies its successful `publish`
+job, opens a reconciliation PR, and requests squash auto-merge. The Release run reports whether it
+dispatched reconciliation; check the separate reconciliation run for preparation and writer errors.
+Required reviews and checks still apply; failure to request auto-merge fails the reconciliation writer.
 Reconciliation preserves unconsumed development Changesets, newer preview versions/registry entries,
 and newer authored preview docs. When neither main nor the release base has preview sources, it
 carries the first released `docs/next/` into main. Stable promotion reconciles the reusable `docs/stable/` sources

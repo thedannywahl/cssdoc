@@ -132,6 +132,101 @@ test("preview configuration schemas require configVersion", () => {
   }
 });
 
+test("publishes the preview ignore text schema without inventing historical snapshots", () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-ignore-schema-"));
+  const { next } = docsVersions;
+  try {
+    docsVersions.next = "next";
+    publishSchemas(directory);
+    const schema = JSON.parse(
+      readFileSync(join(directory, "schemas/next/cssdocignore.schema.json"), "utf8"),
+    );
+
+    expect(schema.$id).toBe("https://cssdoc.dev/schemas/next/cssdocignore.schema.json");
+
+    const validate = new Ajv({ strict: false }).compile(schema);
+
+    expect(validate("# generated\nbuild/\n!build/keep.css\n")).toBe(true);
+    expect(validate({ patterns: ["build/"] })).toBe(false);
+    expect(existsSync(join(directory, "schemas/1.0.0/cssdocignore.schema.json"))).toBe(false);
+  } finally {
+    if (next === undefined) delete docsVersions.next;
+    else docsVersions.next = next;
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("the config package exposes the ignore schema as a subpath", () => {
+  const file = fileURLToPath(import.meta.resolve("@cssdoc/config/cssdocignore.schema.json"));
+  const schema = JSON.parse(readFileSync(file, "utf8"));
+
+  expect(schema.type).toBe("string");
+});
+
+test("publishes an immutable ignore schema for a new release and rejects a missing snapshot", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "cssdoc-ignore-release-"));
+  const root = fileURLToPath(new URL("../../releases", import.meta.url));
+  const snapshot = join(root, "1.1.0-rc.1/snapshot");
+  const prior = join(root, "1.1.0-beta.3/snapshot");
+  const schema = readFileSync(
+    fileURLToPath(new URL("../../../packages/config/cssdocignore.schema.json", import.meta.url)),
+    "utf8",
+  );
+  let includeIgnore = true;
+  vi.resetModules();
+  vi.doMock(import("../../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
+    const { docsVersions: versions } = await importOriginal();
+    return {
+      docsVersions: {
+        ...versions,
+        versions: { ...versions.versions, rc: { release: "1.1.0-rc.1", label: "rc" } },
+      },
+    };
+  });
+  vi.doMock(import("node:fs"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      existsSync: (path) =>
+        String(path) === snapshot ||
+        (String(path) === join(snapshot, "cssdocignore.schema.json")
+          ? includeIgnore
+          : original.existsSync(path)),
+      readFileSync: (path, ...args) => {
+        if (String(path) === join(snapshot, "cssdocignore.schema.json")) return schema;
+        if (String(path).startsWith(`${snapshot}/`)) {
+          return original.readFileSync(
+            join(prior, String(path).slice(snapshot.length + 1)),
+            ...args,
+          );
+        }
+        return original.readFileSync(path, ...args);
+      },
+    };
+  });
+  try {
+    const { publishSchemas: publish } = await import("../../scripts/copy-schema.mts");
+    publish(directory);
+    const exact = JSON.parse(
+      readFileSync(join(directory, "schemas/1.1.0-rc.1/cssdocignore.schema.json")),
+    );
+    const line = JSON.parse(readFileSync(join(directory, "schemas/rc/cssdocignore.schema.json")));
+
+    expect(exact.$id).toBe("https://cssdoc.dev/schemas/1.1.0-rc.1/cssdocignore.schema.json");
+    expect(line.$id).toBe("https://cssdoc.dev/schemas/rc/cssdocignore.schema.json");
+    expect(exact.type).toBe("string");
+
+    includeIgnore = false;
+
+    expect(() => publish(directory)).toThrow("Missing cssdocignore schema for 1.1.0-rc.1");
+  } finally {
+    vi.doUnmock("node:fs");
+    vi.doUnmock("../../.vitepress/versions/versions-node.ts");
+    vi.resetModules();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("the schema publication entry point writes to the public directory", async () => {
   const writeFile = vi.fn();
   const previous = process.argv[1];

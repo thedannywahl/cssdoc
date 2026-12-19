@@ -145,15 +145,22 @@ jobs:
 
   reconcile:
     needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
-      actions: read
-    uses: ./.github/workflows/release-sync.yml
-    with:
-      source-sha: ${{ inputs.source-sha }}
-      hotfix-prs: ${{ inputs.hotfix-prs }}
-    secrets:
-      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_SOURCE: ${{ inputs.source-sha }}
+      HOTFIX_PRS: ${{ inputs.hotfix-prs }}
+    steps:
+      - name: Dispatch reconciliation on main
+        run: |
+          gh workflow run release-sync.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f source-sha="$RELEASE_SOURCE" -f branch="$GITHUB_REF_NAME" \
+            -f publication-run-id="$GITHUB_RUN_ID" -f publication-run-attempt="$GITHUB_RUN_ATTEMPT" \
+            -f hotfix-prs="$HOTFIX_PRS"
 
   publish-extension:
     needs: publish
