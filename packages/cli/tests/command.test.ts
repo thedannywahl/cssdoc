@@ -163,6 +163,7 @@ test("lint maps validated Commander arguments to the lint runner", async () => {
       maxWarnings: 0,
       fix: true,
       resolveInterpolations: true,
+      ignore: true,
     },
   ]);
   expect(harness.out).toEqual(["machine output\n"]);
@@ -174,6 +175,29 @@ test("lint forwards the interpolation resolution opt-out", async () => {
   await runCli(["lint", "src/*.ts", "--no-resolve-interpolations"], harness.runtime);
 
   expect(harness.lintCalls[0].resolveInterpolations).toBe(false);
+});
+
+test("lint reports unmatched inputs as JSON and forwards --no-ignore", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-no-match-"));
+  try {
+    const harness = createHarness();
+    harness.runtime.lint = runLint;
+    await runCli(["lint", join(dir, "missing.css"), "--format", "json"], harness.runtime);
+
+    const failure: unknown = JSON.parse(harness.err.join(""));
+    const message: unknown = expect.stringContaining("matched no paths");
+
+    expect(failure).toMatchObject({ code: "invalid-input", message });
+    expect(harness.out).toEqual([]);
+    expect(harness.exits.at(-1)).toBe(1);
+
+    const forwarding = createHarness();
+    await runCli(["lint", "ignored.css", "--no-ignore"], forwarding.runtime);
+
+    expect(forwarding.lintCalls[0].ignore).toBe(false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("resolve-migration forwards the reviewed file and state paths", async () => {
