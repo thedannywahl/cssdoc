@@ -76,6 +76,32 @@ test("resolveFiles always excludes node_modules", () => {
   expect(files).toEqual(["a.css"]);
 });
 
+test("lint rejects ignored or unmatched inputs and can opt into ignored files", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-explicit-ignore-"));
+  try {
+    mkdirSync(join(dir, ".git"));
+    mkdirSync(join(dir, "generated"));
+    mkdirSync(join(dir, "node_modules"));
+    writeFileSync(join(dir, ".gitignore"), "generated/\n");
+    writeFileSync(join(dir, "generated", "ignored.css"), "/** @component card - Card. */ .card {}");
+    writeFileSync(join(dir, "node_modules", "dependency.css"), "");
+    writeFileSync(join(dir, "visible.css"), "/** @component visible - Visible. */ .visible {}");
+
+    expect(() => runLint({ cwd: dir, globs: ["generated/*.css"] })).toThrow(/--no-ignore/);
+    expect(() => runLint({ cwd: dir, globs: ["visible.css", "missing/*.css"] })).toThrow(
+      /missing\/\*\.css.*matched no paths/,
+    );
+    expect(runLint({ cwd: dir, globs: ["generated/*.css"], ignore: false }).results).toEqual([
+      expect.objectContaining({ file: join("generated", "ignored.css") }),
+    ]);
+    expect(() => runLint({ cwd: dir, globs: ["node_modules/*.css"], ignore: false })).toThrow(
+      /node_modules remains excluded/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("missing-summary is off by default", () => {
   const [result] = lintFiles(["dirty/*.css"], FIXTURES);
 

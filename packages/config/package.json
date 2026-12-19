@@ -45,6 +45,7 @@
     "@cssdoc/rules": "workspace:*",
     "ajv": "catalog:",
     "arktype": "catalog:",
+    "ignore": "catalog:",
     "jsonc-parser": "catalog:",
     "postcss": "catalog:"
   },

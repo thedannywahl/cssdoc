@@ -41,6 +41,8 @@ export interface LintCliOptions {
   cwd?: string;
   /** Parse JavaScript hosts and resolve supported interpolations; defaults to true. */
   resolveInterpolations?: boolean;
+  /** Include Git-ignored inputs; dependency directories remain excluded. */
+  ignore?: boolean;
 }
 
 /** Output, per-file violations, counts, and exit code from a CLI lint run. */
@@ -111,10 +113,16 @@ function ignorePatternMatches(file: string, pattern: string): boolean {
 }
 
 /** Applies Git ignore rules and always excludes dependency directories. */
-function isIgnored(file: string, ignoreRoot: string, patterns: readonly IgnorePattern[]): boolean {
+function isIgnored(
+  file: string,
+  ignoreRoot: string,
+  patterns: readonly IgnorePattern[],
+  respectIgnore: boolean,
+): boolean {
   const relativeFile = posixRelative(ignoreRoot, file);
   if (relativeFile === "node_modules" || relativeFile.startsWith("node_modules/")) return true;
   if (relativeFile.includes("/node_modules/")) return true;
+  if (!respectIgnore) return false;
   let ignored = false;
   for (const { pattern, negated } of patterns) {
     if (ignorePatternMatches(relativeFile, pattern)) ignored = !negated;
@@ -131,20 +139,39 @@ function isIgnored(file: string, ignoreRoot: string, patterns: readonly IgnorePa
  *
  * @param globs - Paths or Node glob patterns, preferably passed without shell expansion.
  * @param cwd - Directory used to resolve input patterns and locate the enclosing Git root.
+ * @param options - Set ignore to false to include Git-ignored inputs.
  * @returns Deduplicated absolute paths in sorted order; an unmatched pattern contributes no paths.
  * @throws If directory traversal or reading the root ignore file fails.
  */
-export function resolveFiles(globs: string[], cwd: string): string[] {
+export function resolveFiles(
+  globs: string[],
+  cwd: string,
+  options: { ignore?: boolean } = {},
+): string[] {
+  return selectFiles(globs, cwd, options).files;
+}
+
+/** Select files and explain every pattern that selected none. */
+function selectFiles(globs: string[], cwd: string, options: { ignore?: boolean }) {
   const found = new Set<string>();
   const ignoreRoot = findIgnoreRoot(cwd);
-  const ignorePatterns = readIgnorePatterns(ignoreRoot);
+  const ignorePatterns = options.ignore === false ? [] : readIgnorePatterns(ignoreRoot);
+  const missing: string[] = [];
   for (const pattern of globs) {
-    for (const match of globSync(pattern, { cwd })) {
-      const file = resolve(cwd, match);
-      if (!isIgnored(file, ignoreRoot, ignorePatterns)) found.add(file);
+    const matches = globSync(pattern, { cwd });
+    const selected = matches
+      .map((match) => resolve(cwd, match))
+      .filter((file) => !isIgnored(file, ignoreRoot, ignorePatterns, options.ignore !== false));
+    for (const file of selected) found.add(file);
+    if (selected.length === 0) {
+      missing.push(
+        matches.length > 0
+          ? `${JSON.stringify(pattern)} matched only ignored paths (use --no-ignore for Git-ignored paths; node_modules remains excluded)`
+          : `${JSON.stringify(pattern)} matched no paths`,
+      );
     }
   }
-  return [...found].toSorted();
+  return { files: [...found].toSorted(), missing };
 }
 
 /** Converts a 1-based source position into a bounded UTF-16 offset. */
@@ -194,6 +221,15 @@ export class CssDocProjectLoadError extends Error {
   }
 }
 
+/** A requested lint input did not select any files. */
+export class CssDocInputError extends Error {
+  /** Creates an error describing inputs that selected no files. */
+  constructor(message: string) {
+    super(message);
+    this.name = "CssDocInputError";
+  }
+}
+
 /**
  * Lint selected files against their governing projects, optionally applying deterministic fixes.
  *
@@ -211,13 +247,19 @@ export class CssDocProjectLoadError extends Error {
 export function lintFiles(
   globs: string[],
   cwd: string,
-  options: Pick<LintCliOptions, "fix" | "resolveInterpolations"> = {},
+  options: Pick<LintCliOptions, "fix" | "resolveInterpolations" | "ignore"> = {},
 ): FileResult[] {
+  const selection = selectFiles(globs, cwd, options);
+  if (selection.missing.length > 0 || globs.length === 0) {
+    throw new CssDocInputError(
+      selection.missing.length > 0 ? selection.missing.join("\n") : "No lint inputs were provided.",
+    );
+  }
   const embedded =
     options.resolveInterpolations === false ? undefined : createNodeEmbeddedOptionsLoader();
   const loadProject = createProjectLoader({ embedded });
   const projects = new Map<string, ReturnType<typeof loadProject>>();
-  return resolveFiles(globs, cwd).map((file) => {
+  return selection.files.map((file) => {
     const configFile = loadConfig(dirname(file));
     const optionsForSource = () => {
       if (configFile.fileNotFound) {
@@ -343,6 +385,7 @@ export function runLint(options: LintCliOptions): LintCliResult {
   let results = lintFiles(options.globs, cwd, {
     fix: options.fix,
     resolveInterpolations: options.resolveInterpolations,
+    ignore: options.ignore,
   });
   if (options.quiet) {
     results = results.map((r) => ({

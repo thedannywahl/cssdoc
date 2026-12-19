@@ -1,7 +1,13 @@
-import { existsSync, globSync, readdirSync, statSync } from "node:fs";
+import { existsSync, globSync, readdirSync, statSync, type Dirent } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import { CSSDOC_CONFIG_FILENAMES, type CssDocConfigFile } from "../CssDocConfigFile.ts";
+import {
+  cssdocIgnoreLayer,
+  discoveryIgnored,
+  discoveryIgnoreLayers,
+  nestedIgnoreLayers,
+} from "./discovery-ignore.ts";
 
 /** Whether a directory is a boundary owned by a nested configuration. */
 function isNestedProject(directory: string, root: string): boolean {
@@ -16,20 +22,38 @@ function isDiscoverableDirectory(name: string): boolean {
   return !name.startsWith(".") && !["node_modules", "dist", "build", "generated"].includes(name);
 }
 
+/** Filters entries before traversing them or indexing their contents. */
+function isDiscoverableEntry(
+  entry: Dirent,
+  path: string,
+  layers: ReturnType<typeof discoveryIgnoreLayers>,
+  cssdocIgnore: ReturnType<typeof cssdocIgnoreLayer>,
+): boolean {
+  if (entry.name.startsWith(".")) return false;
+  if (entry.isDirectory() && !isDiscoverableDirectory(entry.name)) return false;
+  return (
+    !discoveryIgnored(path, entry.isDirectory(), layers) &&
+    !discoveryIgnored(path, entry.isDirectory(), cssdocIgnore)
+  );
+}
+
 /** Finds CSS beneath one config without entering nested projects or generated directories. */
 function discoverCss(root: string): string[] {
   const files: string[] = [];
-  const visit = (directory: string): void => {
+  const cssdocIgnore = cssdocIgnoreLayer(root);
+  const visit = (directory: string, layers: ReturnType<typeof discoveryIgnoreLayers>): void => {
     if (isNestedProject(directory, root)) return;
     const entries = readdirSync(directory, { withFileTypes: true });
     for (const entry of entries) {
-      if (entry.name.startsWith(".")) continue;
       const path = resolve(directory, entry.name);
-      if (entry.isDirectory() && isDiscoverableDirectory(entry.name)) visit(path);
+      if (!isDiscoverableEntry(entry, path, layers, cssdocIgnore)) continue;
+      if (entry.isDirectory()) {
+        visit(path, nestedIgnoreLayers(path, layers));
+      }
       if (entry.isFile() && entry.name.endsWith(".css")) files.push(path);
     }
   };
-  visit(root);
+  visit(root, discoveryIgnoreLayers(root));
   return files;
 }
 
