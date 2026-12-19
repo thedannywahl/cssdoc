@@ -27,10 +27,14 @@ expand them rather than your shell.
 | `--quiet`                       | false    | Filter warnings before counts/reporting                           |
 | `--max-warnings <n>`            | `-1`     | Fail above the warning limit; -1 means unlimited                  |
 | `--fix`                         | false    | Apply deterministic scaffold edits, then lint again               |
+| `--no-ignore`                   | false    | Include Git-ignored inputs, except `node_modules`                 |
 | `--no-resolve-interpolations`   | enabled  | Use scanner-only behavior for JavaScript and TypeScript hosts     |
 
 Paths/globs resolve from the current directory; duplicate matches are removed and sorted. The
 nearest Git root's `.gitignore` applies, nested ignore files don't, and `node_modules` is excluded.
+Every requested path or glob must select at least one input; unmatched or entirely ignored patterns
+fail the run, including when another pattern matches. Use `--no-ignore` for intentionally ignored
+inputs. This option doesn't change project source discovery.
 Each file loads its nearest config. Cross-file checks use that config's sources/providers, with
 incomplete scope when no governing project exists. Invalid configs/provider failures stop the run.
 
@@ -42,7 +46,7 @@ applies to project sources and uses the existing scanner without resolving liter
 Exit 0 means no errors and no warning-limit overage; exit 1 means a lint failure or command error.
 `--format json` lint results are per-file objects with `file` and `violations`, not a published model.
 Invalid configurations and project/provider load failures emit one JSON object on stderr with
-`code` (`invalid-config` or `project-load-failed`) and `message`, leave stdout empty, and exit 1.
+`code` (`invalid-config`, `invalid-input`, or `project-load-failed`) and `message`, leave stdout empty, and exit 1.
 These expected failures don't print a stack trace. Ordinary lint JSON on stdout stays unchanged.
 A fix writes source files. Review changes in version control before accepting them.
 

@@ -5,10 +5,16 @@ inheritance, linting, and links. Configure both in the nearest `cssdoc.json` or 
 
 ## Discovery and source identity
 
-`sources` is an ordered config-relative glob list. A later list replaces an inherited list;
+`sources` is an ordered glob list relative to the effective config directory, even when inherited.
+A later list replaces an inherited list;
 `[]` selects nothing, `null` restores default discovery, and omission inherits. Default discovery
 finds CSS below the config directory, skips hidden/dependency/build directories, and stops at nested
-configs. Explicit globs can select supported embedded files and otherwise excluded directories.
+configs. It applies the enclosing Git repository's `.gitignore` files, including nested files and
+negations. Without a Git repository, it applies `.gitignore` files starting at the config directory.
+The config directory's optional `.cssdocignore` uses Git ignore syntax as an additional filter,
+independently of Git. Ignored directories aren't traversed, so unignore a parent directory before
+re-including its contents. Explicit source globs and providers can select ignored files and otherwise
+excluded directories. Explicit globs can also select supported embedded files.
 
 Portable source keys use forward slashes relative to the effective config directory. Don't publish
 absolute machine paths or traversal segments. Assign an explicit `@virtual/` key to generated/stdin
