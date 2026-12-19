@@ -10,6 +10,15 @@ export interface PublicationIdentity {
   completed: boolean;
 }
 
+/** GitHub can report a nonterminal workflow status while its jobs are running. */
+function matchesPublicationStatus(run: typeof WorkflowRun.infer, completed: boolean): boolean {
+  if (completed) return run.status === "completed";
+  return (
+    ["requested", "waiting", "pending", "queued", "in_progress"].includes(run.status) &&
+    run.conclusion === null
+  );
+}
+
 /** A failed downstream job doesn't invalidate a completed successful publication job. */
 export function assertPublishedRun(
   input: unknown,
@@ -19,10 +28,6 @@ export function assertPublishedRun(
   const run = WorkflowRun.assert(input);
   const pages = JobPages.assert(jobsInput);
   ReleaseBranch.assert(expected.branch);
-  const validStatus = expected.completed
-    ? run.status === "completed"
-    : ["requested", "waiting", "pending", "queued", "in_progress"].includes(run.status) &&
-      run.conclusion === null;
   if (
     run.id !== expected.runId ||
     run.run_attempt !== expected.runAttempt ||
@@ -32,7 +37,7 @@ export function assertPublishedRun(
     run.event !== "workflow_dispatch" ||
     run.repository.full_name !== repository ||
     run.head_repository.full_name !== repository ||
-    !validStatus
+    !matchesPublicationStatus(run, expected.completed)
   ) {
     throw new Error(
       `Reconciliation requires the exact ${expected.completed ? "completed" : "active"} release publication workflow (observed status: ${run.status}).`,

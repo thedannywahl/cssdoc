@@ -73,10 +73,10 @@ test("a wildcard family without a matching concrete modifier is not treated as C
   );
   const diagnostics = modifier.model(index);
 
-  expect(diagnostics.filter(({ rule }) => rule === "surface-not-found")[0].message).toContain(
+  expect(diagnostics.find(({ rule }) => rule === "surface-not-found")?.message).toContain(
     "--color-*",
   );
-  expect(diagnostics.filter(({ rule }) => rule === "undocumented-surface")[0].message).toContain(
+  expect(diagnostics.find(({ rule }) => rule === "undocumented-surface")?.message).toContain(
     "--display-flex",
   );
 });
