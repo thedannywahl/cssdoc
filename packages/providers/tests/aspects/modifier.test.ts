@@ -81,6 +81,32 @@ test("a wildcard family without a matching concrete modifier is not treated as C
   );
 });
 
+test("documented part modifier families cover concrete modifiers on the same part", () => {
+  const css = `/** @component card
+ * @part .card__panel - Panel.
+ */ .card {}
+.card__panel--size-dynamic {}
+.card__panel--size-large {}
+.card__panel--other {}`;
+  const start = css.indexOf("dynamic");
+  const index = createIndex(css, {
+    interpolations: [{ start, end: start + "dynamic".length, kind: "dynamic" }],
+  });
+  const part = index.records[0].entry.parts[0];
+  const family = part.modifiers?.find((item) => item.pattern);
+
+  expect(family).toBeDefined();
+
+  if (!family) throw new Error("Expected a part modifier family");
+  family.description = "Sizes.";
+
+  const diagnostics = modifier.model(index).filter(({ rule }) => rule === "undocumented-surface");
+
+  expect(diagnostics.map(({ message }) => message)).toEqual([
+    expect.stringContaining(".card__panel--other"),
+  ]);
+});
+
 test("documented root modifiers cover matching modifiers on child parts", () => {
   const index = createIndex(
     `/** @component progress - A progress bar.

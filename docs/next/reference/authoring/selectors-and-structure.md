@@ -59,6 +59,8 @@ hover, and a concrete usage such as `-icon-arrow` can resolve to it. cssdoc deri
 using the
 operator's real semantics: `[class*="…"]` (contains) and `[class~="…"]`/`[class$="…"]` (exact word /
 suffix) count, while `[class^="…"]` does not (it anchors to the base class, not a chained modifier).
+Markdown, HTML, and LLM references identify an otherwise undocumented concrete modifier's documented
+family; a concrete description takes precedence. Families cover modifiers on the same record or part.
 
 cssdoc documents a **native pseudo-element** (`::before`, `::after`, `::marker`, `::selection`, and the
 other standard ones) as soon as a selector styles it — `@pseudo ::before — <desc>` only adds prose.

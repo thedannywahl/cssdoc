@@ -9,6 +9,23 @@ import { expect, test } from "vite-plus/test";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
 
+test("identifies family-covered modifiers without replacing concrete descriptions", () => {
+  const [entry] = parseCssDocs(
+    `/** @utility layout - Layout.
+ * @selector .--display-flex
+ * @global
+ * @modifier --display-* - Display variants.
+ * @modifier --display-flex - Flex layout.
+ */ .--display-flex {} .--display-block {} .--position-fixed {}`,
+    { modifierConvention: "rscss" },
+  );
+  const html = renderPage(entry);
+
+  expect(html).toContain("<code>.--display-block</code></td><td>Family: <code>.--display-*</code>");
+  expect(html).toContain("<code>.--display-flex</code></td><td>Flex layout.");
+  expect(html).toContain("<code>.--position-fixed</code></td><td>—");
+});
+
 test("renders part pseudo selectors and aliases without exposing private prose", () => {
   const [entry] = parseCssDocs(`/** @component card
  * @part .card__body {@as body} - Body.
