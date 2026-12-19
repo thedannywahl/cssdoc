@@ -39,9 +39,9 @@ checks semantic constraints, such as aliases, tag-scoped rules, and duplicate pr
 
 ## Sources
 
-Globs resolve from the config that declares them. A list replaces an inherited list; `[]` selects
+Globs resolve from the effective config directory, including inherited globs. A list replaces an inherited list; `[]` selects
 no sources, and `null` restores discovery. Omission inherits. Default discovery includes CSS and
-skips hidden, dependency, build, and nested-project directories. Select Vue/JS/Markdown files
+skips hidden, dependency, build, ignored, and nested-project directories. Select Vue/JS/Markdown files
 explicitly. See [sources and providers](/reference/project/sources-and-providers).
 
 The nearest config governs a file. `CssDocConfigFile.loadForFolder` returns a `fileNotFound` instance
