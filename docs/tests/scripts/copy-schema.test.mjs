@@ -156,6 +156,13 @@ test("publishes the preview ignore text schema without inventing historical snap
   }
 });
 
+test("the config package exposes the ignore schema as a subpath", () => {
+  const file = fileURLToPath(import.meta.resolve("@cssdoc/config/cssdocignore.schema.json"));
+  const schema = JSON.parse(readFileSync(file, "utf8"));
+
+  expect(schema.type).toBe("string");
+});
+
 test("publishes an immutable ignore schema for a new release and rejects a missing snapshot", async () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-ignore-release-"));
   const root = fileURLToPath(new URL("../../releases", import.meta.url));

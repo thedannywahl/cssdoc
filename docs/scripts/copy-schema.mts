@@ -8,20 +8,34 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { cssDocSchema as modelSchema } from "../../packages/core/src/generated/model-schema.ts";
-import { compareReleases } from "../../scripts/release/release-version.mts";
 import { docsVersionPath } from "../.vitepress/versions/version-registry.ts";
 import { docsVersions } from "../.vitepress/versions/versions-node.ts";
 
-/** Reads the immutable release snapshot or the appropriate working-tree schema. */
 type SchemaName = "cssdoc" | "cssdocignore" | "model";
+
+/** Immutable releases that predate ignore schema publication. */
+const releasesBeforeIgnoreSchema = new Set([
+  "0.18.1",
+  "0.19.0",
+  "0.20.1",
+  "1.0.0-beta.1",
+  "1.0.0-beta.2",
+  "1.0.0-rc.1",
+  "1.0.0-rc.2",
+  "1.0.0",
+  "1.1.0-beta.1",
+  "1.1.0-beta.2",
+  "1.1.0-beta.3",
+]);
 
 /** Older immutable releases predate the ignore text schema. */
 function hasSnapshotSchema(snapshot: string, name: SchemaName, release: string): boolean {
   if (name !== "cssdocignore" || existsSync(join(snapshot, `${name}.schema.json`))) return true;
-  if (compareReleases(release, "1.1.0-beta.3") <= 0) return false;
+  if (releasesBeforeIgnoreSchema.has(release)) return false;
   throw new Error(`Missing ${name} schema for ${release}`);
 }
 
+/** Reads the appropriate working-tree schema. */
 function workingSchema(name: SchemaName): unknown {
   if (name === "model") return modelSchema;
   return JSON.parse(
