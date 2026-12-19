@@ -1,5 +1,16 @@
 # @cssdoc/cli
 
+## 1.1.0-rc.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cssdoc/config@1.1.0-rc.2
+  - @cssdoc/dialects@1.1.0-rc.2
+  - @cssdoc/embedded@1.1.0-rc.2
+  - @cssdoc/embedded-estree@1.1.0-rc.2
+  - @cssdoc/lint-core@1.1.0-rc.2
+
 ## 1.1.0-rc.1
 
 ### Patch Changes
