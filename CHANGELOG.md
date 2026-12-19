@@ -4,6 +4,14 @@ All notable changes to the cssdoc packages are recorded here. New entries are ge
 [Changesets](https://github.com/changesets/changesets) at release time (`vp run release`).
 Public npm packages share one version; historical entries retain their original format.
 
+## v1.1.0-beta.3
+
+### Fixes
+
+- Respect Git and cssdoc ignore files during implicit project source discovery.
+
+- Report lint inputs that select no files and allow intentionally ignored inputs with `--no-ignore`.
+
 ## v1.1.0-beta.2
 
 ### Fixes
