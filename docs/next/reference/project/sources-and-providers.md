@@ -16,6 +16,12 @@ independently of Git. Ignored directories aren't traversed, so unignore a parent
 re-including its contents. Explicit source globs and providers can select ignored files and otherwise
 excluded directories. Explicit globs can also select supported embedded files.
 
+The [versioned ignore schema](https://cssdoc.dev/schemas/next/cssdocignore.schema.json) describes
+the file's decoded text as a JSON string. It doesn't validate a raw file directly or check
+individual Git ignore patterns. It's also available from
+`@cssdoc/config/cssdocignore.schema.json`. See the
+[ignore format specification](/reference/specification/config-format#ignore-file-format).
+
 Portable source keys use forward slashes relative to the effective config directory. Don't publish
 absolute machine paths or traversal segments. Assign an explicit `@virtual/` key to generated/stdin
 inputs. Parsing unkeyed text in memory is allowed, but publishing a source requires an identity.

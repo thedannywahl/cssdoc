@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { expect, test } from "vite-plus/test";
@@ -887,6 +887,138 @@ test("separates read-only reconciliation preparation from PAT writer", () => {
   expect(writerSteps[setup].env).toBeUndefined();
   expect(JSON.stringify(workflow.jobs.writer)).not.toContain("vp run release:sync-prepare");
 });
+
+test("dispatches reconciliation with the exact publication identity and hotfix selection", () => {
+  const workflow = record(
+    parse(readFileSync(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8")),
+  );
+  const job = record(record(workflow.jobs).reconcile);
+  const steps = workflowSteps(job.steps);
+  const script = steps[0].run;
+  if (typeof script !== "string") throw new TypeError("Missing reconciliation dispatch script.");
+  const originalPath = process.env.PATH;
+  if (!originalPath) throw new Error("PATH is required for the dispatch test.");
+  const root = resolve(".test-tmp", `sync-dispatch-${randomUUID()}`);
+  const bin = join(root, "bin");
+  const calls = join(root, "calls.json");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(
+    join(bin, "gh"),
+    `#!/usr/bin/env node\nimport { writeFileSync } from "node:fs";\nwriteFileSync(process.env.CALLS, JSON.stringify(process.argv.slice(2)));\n`,
+    { mode: 0o755 },
+  );
+  try {
+    expect(job.needs).toBe("publish");
+    expect(job.permissions).toEqual({ contents: "read", actions: "write" });
+    expect(JSON.stringify(job)).not.toContain("secrets.RELEASE_TOKEN");
+
+    const result = spawnSync("bash", ["-e", "-c", script], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${bin}:${originalPath}`,
+        CALLS: calls,
+        GITHUB_REPOSITORY: repo.full_name,
+        GITHUB_REF_NAME: "release/1.0",
+        GITHUB_RUN_ID: "123",
+        GITHUB_RUN_ATTEMPT: "2",
+        RELEASE_SOURCE: sha,
+        HOTFIX_PRS: "12,13;echo not-a-command",
+      },
+    });
+
+    expect(result.status).toBe(0);
+    expect(JSON.parse(readFileSync(calls, "utf8"))).toEqual([
+      "workflow",
+      "run",
+      "release-sync.yml",
+      "--repo",
+      repo.full_name,
+      "--ref",
+      "main",
+      "-f",
+      `source-sha=${sha}`,
+      "-f",
+      "branch=release/1.0",
+      "-f",
+      "publication-run-id=123",
+      "-f",
+      "publication-run-attempt=2",
+      "-f",
+      "hotfix-prs=12,13;echo not-a-command",
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  { statuses: "in_progress,waiting,completed", id: "123", attempt: "2", success: true, calls: 3 },
+  { statuses: "completed", id: "123", attempt: "2", success: true, calls: 1 },
+  { statuses: "unknown", id: "123", attempt: "2", success: false, calls: 1 },
+  { statuses: "error", id: "123", attempt: "2", success: false, calls: 1 },
+  { statuses: "in_progress", id: "123", attempt: "2", success: false, calls: 1, timeout: true },
+  { statuses: "completed", id: "../123", attempt: "2", success: false, calls: 0 },
+  { statuses: "completed", id: "123", attempt: "0", success: false, calls: 0 },
+])(
+  "waits safely for a completed publication: %j",
+  ({ statuses, id, attempt, success, calls: expectedCalls, timeout }) => {
+    const workflow = syncWorkflow(
+      parse(
+        readFileSync(new URL("../../.github/workflows/release-sync.yml", import.meta.url), "utf8"),
+      ),
+    );
+    const step = workflow.jobs.prepare.steps.find(
+      (item) => item.name === "Wait for the publication attempt to finish",
+    );
+    if (!step || typeof step.run !== "string") throw new Error("Missing publication wait script.");
+    const root = resolve(".test-tmp", `sync-wait-${randomUUID()}`);
+    const bin = join(root, "bin");
+    const calls = join(root, "calls");
+    const originalPath = process.env.PATH;
+    if (!originalPath) throw new Error("PATH is required for the wait test.");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(
+      join(bin, "gh"),
+      `#!/usr/bin/env node
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+const count = existsSync(process.env.CALLS) ? readFileSync(process.env.CALLS, "utf8").length : 0;
+appendFileSync(process.env.CALLS, ".");
+const statuses = process.env.STATUSES.split(",");
+if (statuses[0] === "error") process.exit(1);
+if (process.argv[2] !== "api" || process.argv[3] !== \`repos/\${process.env.GITHUB_REPOSITORY}/actions/runs/\${process.env.PUBLICATION_RUN_ID}/attempts/\${process.env.PUBLICATION_RUN_ATTEMPT}\`) process.exit(2);
+console.log(statuses[Math.min(count, statuses.length - 1)]);
+`,
+      { mode: 0o755 },
+    );
+    writeFileSync(join(bin, "sleep"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    if (timeout) writeFileSync(join(bin, "seq"), "#!/bin/sh\necho 720\n", { mode: 0o755 });
+    try {
+      expect(step.if).toContain("github.workflow_ref");
+
+      const result = spawnSync("bash", ["-e", "-c", step.run], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${bin}:${originalPath}`,
+          CALLS: calls,
+          STATUSES: statuses,
+          GITHUB_REPOSITORY: repo.full_name,
+          PUBLICATION_RUN_ID: id,
+          PUBLICATION_RUN_ATTEMPT: attempt,
+        },
+      });
+
+      expect(result.status === 0).toBe(success);
+      expect(existsSync(calls) ? readFileSync(calls, "utf8").length : 0).toBe(expectedCalls);
+      expect(result.stdout.includes("Publication did not finish within one hour.")).toBe(
+        Boolean(timeout),
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
 
 function fakeGitHub(f: ReconciliationFixture, protection: unknown): string {
   const bin = join(f.root, ".fake-bin");

@@ -245,6 +245,23 @@ function matchesAuthoredFamily(
   );
 }
 
+/** A class family is backed when an owned concrete modifier matches it. */
+function hasConcreteFamily(
+  name: string,
+  subject: string,
+  acc: Collected,
+  matcher: ModifierMatcher,
+): boolean {
+  return (
+    matcher.convention.structure !== "attribute" &&
+    name.includes(ASTERISK_CHAR) &&
+    subject === matcher.selectorFor(name) &&
+    [...acc.modifiers.values()].some(
+      (candidate) => !candidate.pattern && matcher.matchesModifier(name, candidate.name),
+    )
+  );
+}
+
 /** Replaces a derived model name while preserving its underlying selector. */
 function renameSurface<T extends { name: string }>(
   surfaces: Map<string, T>,
@@ -280,6 +297,7 @@ function mergeAuthoredModifier(
   const sameFamily = matchesAuthoredFamily(existing, existingSelector, subject, matcher);
   if (
     !sameFamily &&
+    !hasConcreteFamily(modName, subject, acc, matcher) &&
     !matchesAuthoredSurface(subject, selector, existingSelector, matchSurface, "modifier")
   ) {
     return;

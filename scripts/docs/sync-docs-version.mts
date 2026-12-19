@@ -49,6 +49,7 @@ export async function syncDocsVersion(
   const target = join(releases, version);
   const schemas = {
     cssdoc: readFileSync(join(root, "packages/config/cssdoc.schema.json"), "utf8"),
+    cssdocignore: readFileSync(join(root, "packages/config/cssdocignore.schema.json"), "utf8"),
     model: `${JSON.stringify(cssDocSchema, null, 2)}\n`,
   };
   if (resume) {

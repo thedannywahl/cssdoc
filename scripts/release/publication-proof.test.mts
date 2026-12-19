@@ -28,6 +28,60 @@ test("recovery accepts successful publication despite a failed downstream job", 
   expect(() => assertPublishedRun(run, [{ jobs: [publish] }], expected)).not.toThrow();
 });
 
+test.each(["requested", "waiting", "pending", "queued", "in_progress"])(
+  "active publication accepts GitHub's nonterminal %s status",
+  (status) => {
+    expect(() =>
+      assertPublishedRun({ ...run, status, conclusion: null }, [{ jobs: [publish] }], {
+        ...expected,
+        completed: false,
+      }),
+    ).not.toThrow();
+  },
+);
+
+test.each([
+  { status: "completed", conclusion: "success" },
+  { status: "waiting", conclusion: "failure" },
+  { status: "unknown", conclusion: null },
+])("active publication rejects terminal or inconsistent status: %j", (change) => {
+  expect(() =>
+    assertPublishedRun({ ...run, ...change }, [{ jobs: [publish] }], {
+      ...expected,
+      completed: false,
+    }),
+  ).toThrow("exact active");
+});
+
+test.each([
+  { id: 601 },
+  { run_attempt: 1 },
+  { head_sha: "b".repeat(40) },
+  { head_branch: "release/2.3" },
+  { event: "pull_request" },
+  { path: ".github/workflows/release-sync.yml" },
+  { repository: { full_name: "attacker/cssdoc" } },
+  { head_repository: { full_name: "attacker/cssdoc" } },
+])("active publication rejects mismatched identity: %j", (change) => {
+  expect(() =>
+    assertPublishedRun(
+      { ...run, status: "waiting", conclusion: null, ...change },
+      [{ jobs: [publish] }],
+      { ...expected, completed: false },
+    ),
+  ).toThrow("exact active");
+});
+
+test("reports mismatched identity field names", () => {
+  expect(() =>
+    assertPublishedRun(
+      { ...run, head_branch: "release/2.3", head_sha: "b".repeat(40) },
+      [{ jobs: [publish] }],
+      expected,
+    ),
+  ).toThrow("Mismatched fields: head_sha, head_branch");
+});
+
 test.each([
   { id: 601 },
   { run_attempt: 1 },
