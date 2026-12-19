@@ -20,13 +20,15 @@
   "files": [
     "src",
     "dist",
-    "cssdoc.schema.json"
+    "cssdoc.schema.json",
+    "cssdocignore.schema.json"
   ],
   "type": "module",
   "sideEffects": false,
   "exports": {
     ".": "./dist/index.mjs",
     "./migrate": "./dist/migrate.mjs",
+    "./cssdocignore.schema.json": "./cssdocignore.schema.json",
     "./package.json": "./package.json"
   },
   "publishConfig": {

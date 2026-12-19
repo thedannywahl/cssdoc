@@ -104,6 +104,10 @@ function fixture() {
   writeFileSync(join(root, "docs/stable/index.md"), "# Stable sources\n");
   writeFileSync(schema, '{"$schema":"http://json-schema.org/draft-07/schema#","type":"object"}\n');
   writeFileSync(
+    join(root, "packages/config/cssdocignore.schema.json"),
+    '{"$schema":"http://json-schema.org/draft-07/schema#","type":"string"}\n',
+  );
+  writeFileSync(
     registry,
     "// Release-managed file. Do not edit manually.\n" +
       JSON.stringify({
@@ -348,6 +352,14 @@ test("captures every exact prerelease schema and promotes a frozen stable snapsh
     join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json"),
     "utf8",
   );
+
+  expect(
+    readFileSync(
+      join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdocignore.schema.json"),
+      "utf8",
+    ),
+  ).toBe(readFileSync(join(root, "packages/config/cssdocignore.schema.json"), "utf8"));
+
   writeFileSync(schema, `${first.trimEnd().slice(0, -1)},"title":"Updated"}\n`);
   await syncDocsVersion(root, "1.0.0-beta.2");
   await syncDocsVersion(root, "1.0.0");
