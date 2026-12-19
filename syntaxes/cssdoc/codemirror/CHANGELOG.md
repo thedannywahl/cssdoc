@@ -1,5 +1,14 @@
 # @cssdoc/codemirror
 
+## 1.1.0-beta.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cssdoc/core@1.1.0-beta.3
+  - @cssdoc/providers@1.1.0-beta.3
+  - @cssdoc/spec@1.1.0-beta.3
+
 ## 1.1.0-beta.2
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @cssdoc/json
 
+## 1.1.0-beta.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cssdoc/core@1.1.0-beta.3
+  - @cssdoc/embedded@1.1.0-beta.3
+  - @cssdoc/index@1.1.0-beta.3
+
 ## 1.1.0-beta.2
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @cssdoc/embedded
 
+## 1.1.0-beta.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cssdoc/core@1.1.0-beta.3
+  - @cssdoc/dialects@1.1.0-beta.3
+  - @cssdoc/lint-core@1.1.0-beta.3
+  - @cssdoc/regex@1.1.0-beta.3
+
 ## 1.1.0-beta.2
 
 ### Patch Changes

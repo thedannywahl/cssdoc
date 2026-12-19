@@ -1,5 +1,14 @@
 # @cssdoc/stylelint-plugin
 
+## 1.1.0-beta.3
+
+### Patch Changes
+
+- Updated dependencies [[`5bf0aa0`](https://github.com/thedannywahl/cssdoc/commit/5bf0aa0e7198e84d0c6f7758df7d0b28334992a9)]:
+  - @cssdoc/config@1.1.0-beta.3
+  - @cssdoc/lint-core@1.1.0-beta.3
+  - @cssdoc/rules@1.1.0-beta.3
+
 ## 1.1.0-beta.2
 
 ### Patch Changes
