@@ -1,5 +1,12 @@
 # @cssdoc/dialects
 
+## 1.1.0-rc.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cssdoc/regex@1.1.0-rc.1
+
 ## 1.1.0-beta.3
 
 ### Patch Changes
