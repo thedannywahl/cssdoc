@@ -1,5 +1,17 @@
 # @cssdoc/llms
 
+## 1.1.0-rc.2
+
+### Patch Changes
+
+- [#168](https://github.com/thedannywahl/cssdoc/pull/168) [`b88e44f`](https://github.com/thedannywahl/cssdoc/commit/b88e44f0ba69bc6dc75c93349e41e29646b3caec) - Identify concrete modifiers covered by documented wildcard families in generated references, and
+  recognize part-owned families when checking their concrete modifiers.
+- Updated dependencies [[`b88e44f`](https://github.com/thedannywahl/cssdoc/commit/b88e44f0ba69bc6dc75c93349e41e29646b3caec)]:
+  - @cssdoc/core@1.1.0-rc.2
+  - @cssdoc/embedded@1.1.0-rc.2
+  - @cssdoc/index@1.1.0-rc.2
+  - @cssdoc/regex@1.1.0-rc.2
+
 ## 1.1.0-rc.1
 
 ### Patch Changes
