@@ -11,6 +11,7 @@ import { cssDocSchema as modelSchema } from "../../packages/core/src/generated/m
 import { docsVersionPath } from "../.vitepress/versions/version-registry.ts";
 import { docsVersions } from "../.vitepress/versions/versions-node.ts";
 
+/** Schema names published by the documentation site. */
 type SchemaName = "cssdoc" | "cssdocignore" | "model";
 
 /** Immutable releases that predate ignore schema publication. */
