@@ -4,6 +4,16 @@ All notable changes to the cssdoc packages are recorded here. New entries are ge
 [Changesets](https://github.com/changesets/changesets) at release time (`vp run release`).
 Public npm packages share one version; historical entries retain their original format.
 
+## v1.1.0-rc.1
+
+### Features
+
+- Publish a versioned schema describing decoded `.cssdocignore` text.
+
+### Fixes
+
+- Recognize documented wildcard modifier families backed by concrete CSS selectors.
+
 ## v1.1.0-beta.3
 
 ### Fixes

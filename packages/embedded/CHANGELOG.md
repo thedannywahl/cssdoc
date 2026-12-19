@@ -1,5 +1,15 @@
 # @cssdoc/embedded
 
+## 1.1.0-rc.1
+
+### Patch Changes
+
+- Updated dependencies [[`13acccb`](https://github.com/thedannywahl/cssdoc/commit/13acccb258377ddb6604971dcf2066e3acbf658e)]:
+  - @cssdoc/core@1.1.0-rc.1
+  - @cssdoc/dialects@1.1.0-rc.1
+  - @cssdoc/lint-core@1.1.0-rc.1
+  - @cssdoc/regex@1.1.0-rc.1
+
 ## 1.1.0-beta.3
 
 ### Patch Changes
