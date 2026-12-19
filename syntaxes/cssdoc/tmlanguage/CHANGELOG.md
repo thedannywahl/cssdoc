@@ -1,5 +1,13 @@
 # @cssdoc/tmlanguage
 
+## 1.1.0-beta.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cssdoc/regex@1.1.0-beta.3
+  - @cssdoc/spec@1.1.0-beta.3
+
 ## 1.1.0-beta.2
 
 ### Patch Changes
