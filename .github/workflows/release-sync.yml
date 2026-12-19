@@ -56,7 +56,7 @@ jobs:
   prepare:
     name: sync-prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     outputs:
       main: ${{ steps.candidate.outputs.main }}
       tree: ${{ steps.candidate.outputs.tree }}
@@ -69,6 +69,30 @@ jobs:
             echo "::error::Dispatch reconciliation-only recovery on main."
             exit 1
           fi
+      - name: Wait for the publication attempt to finish
+        if: github.event_name == 'workflow_dispatch' && github.workflow_ref == format('{0}/.github/workflows/release-sync.yml@{1}', github.repository, github.ref)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$PUBLICATION_RUN_ID" in
+            ''|0*|*[!0-9]*) echo "::error::Invalid publication run ID."; exit 1 ;;
+          esac
+          case "$PUBLICATION_RUN_ATTEMPT" in
+            ''|0*|*[!0-9]*) echo "::error::Invalid publication run attempt."; exit 1 ;;
+          esac
+          for attempt in $(seq 1 720); do
+            status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PUBLICATION_RUN_ID/attempts/$PUBLICATION_RUN_ATTEMPT" --jq .status)"
+            case "$status" in
+              completed) exit 0 ;;
+              requested|waiting|pending|queued|in_progress) ;;
+              *) echo "::error::Unexpected publication status: $status"; exit 1 ;;
+            esac
+            if [ "$attempt" -eq 720 ]; then
+              echo "::error::Publication did not finish within one hour."
+              exit 1
+            fi
+            sleep 5
+          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
