@@ -72,6 +72,16 @@ test.each([
   ).toThrow("exact active");
 });
 
+test("reports mismatched identity field names", () => {
+  expect(() =>
+    assertPublishedRun(
+      { ...run, head_branch: "release/2.3", head_sha: "b".repeat(40) },
+      [{ jobs: [publish] }],
+      expected,
+    ),
+  ).toThrow("Mismatched fields: head_sha, head_branch");
+});
+
 test.each([
   { id: 601 },
   { run_attempt: 1 },
