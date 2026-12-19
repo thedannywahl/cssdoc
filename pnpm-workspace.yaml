@@ -82,6 +82,7 @@ catalog:
   vscode-textmate: 9.4.1
   "@babel/core": ^8.1.7
   "@babel/eslint-parser": ^8.1.7
+  ignore: ^7.0.17
 
 catalogs:
   root:

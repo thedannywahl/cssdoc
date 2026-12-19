@@ -22,6 +22,7 @@ import { Command as CommanderCommand } from "commander";
 import packageMetadata from "../package.json" with { type: "json" };
 import {
   CssDocProjectLoadError,
+  CssDocInputError,
   runLint,
   type LintCliOptions,
   type LintCliResult,
@@ -177,11 +178,16 @@ function presentInteractive(result: LintCliResult, prompts: PromptAdapter): void
 
 /** Formats expected configuration and project failures without printing their stacks. */
 function lintFailureMessage(
-  error: CssDocConfigError | CssDocProjectLoadError,
+  error: CssDocConfigError | CssDocProjectLoadError | CssDocInputError,
   format: LintCliOptions["format"],
 ): string {
   if (format !== "json") return error.message;
-  const code = error instanceof CssDocConfigError ? "invalid-config" : "project-load-failed";
+  const code =
+    error instanceof CssDocConfigError
+      ? "invalid-config"
+      : error instanceof CssDocInputError
+        ? "invalid-input"
+        : "project-load-failed";
   return JSON.stringify({ code, message: error.message });
 }
 
@@ -195,7 +201,11 @@ function runLintAction(
   try {
     result = runtime.lint({ globs, ...options });
   } catch (error) {
-    if (!(error instanceof CssDocConfigError) && !(error instanceof CssDocProjectLoadError)) {
+    if (
+      !(error instanceof CssDocConfigError) &&
+      !(error instanceof CssDocProjectLoadError) &&
+      !(error instanceof CssDocInputError)
+    ) {
       throw error;
     }
     writeLine((line) => runtime.writeErr(line), lintFailureMessage(error, options.format));
@@ -350,6 +360,7 @@ function registerLintCommand(program: Command, runtime: CliRuntime): void {
       -1,
     )
     .option("--fix", "apply safe deterministic fixes", false)
+    .option("--no-ignore", "include Git-ignored inputs (except node_modules)")
     .option("--no-resolve-interpolations", "skip parser-backed JavaScript interpolation resolution")
     .action((globs, options) => {
       runLintAction(runtime, globs, {
@@ -357,6 +368,7 @@ function registerLintCommand(program: Command, runtime: CliRuntime): void {
         quiet: options.quiet,
         maxWarnings: options.maxWarnings,
         fix: options.fix,
+        ignore: options.ignore,
         resolveInterpolations: options.resolveInterpolations,
       });
     });

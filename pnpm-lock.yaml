@@ -270,6 +270,9 @@ catalogs:
     hast-util-to-html:
       specifier: 9.0.7
       version: 9.0.7
+    ignore:
+      specifier: ^7.0.17
+      version: 7.0.17
     jsonc-parser:
       specifier: ^3.3.1
       version: 3.3.1
@@ -1152,6 +1155,9 @@ importers:
       arktype:
         specifier: 'catalog:'
         version: 3.0.5
+      ignore:
+        specifier: 'catalog:'
+        version: 7.0.17
       jsonc-parser:
         specifier: 'catalog:'
         version: 3.3.1

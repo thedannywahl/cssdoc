@@ -46,7 +46,7 @@ Globs are relative to the config file. For example, to select CSS and Vue files 
 <<< ../../../../examples/documentation/reference-project-language-server/file-discovery.json{json}
 
 When `sources` is omitted, cssdoc discovers CSS files under the config directory, excluding
-dependency, build, and hidden directories and stopping at nested configs. Include other supported
+dependency, build, hidden, and ignored directories and stopping at nested configs. Include other supported
 file types explicitly; see [Embedded CSS support](/reference/project/embedded-css-support).
 
 ### Hover display
