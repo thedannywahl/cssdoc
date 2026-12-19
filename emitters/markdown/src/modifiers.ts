@@ -1,4 +1,4 @@
-import type { CssDocEntry } from "@cssdoc/core";
+import { documentedModifierFamily, type CssDocEntry } from "@cssdoc/core";
 import {
   formatModifierRelationship,
   formatPartModifierLabel,
@@ -28,13 +28,14 @@ export function modifierSections(
     const description = (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) =>
       proseCell(entry, text, references, origin ?? null);
     const rows = entry.modifiers.map((m) =>
-      modifierRow(m, options, targeted.get(m.name) ?? [], description, references),
+      modifierRow(m, entry.modifiers, options, targeted.get(m.name) ?? [], description, references),
     );
     rows.push(
       ...entry.parts.flatMap((part) =>
         (part.modifiers ?? []).map((modifier) => {
           const row = modifierRow(
             modifier,
+            part.modifiers ?? [],
             options,
             partModifierRemarks(targeted, part, modifier),
             description,
@@ -52,22 +53,38 @@ export function modifierSections(
 /** Renders a modifier row with its status, interaction, or affects marker. */
 function modifierRow(
   m: CssDocEntry["modifiers"][number],
+  siblings: ReadonlyArray<CssDocEntry["modifiers"][number]>,
   options: ModifierOptions,
   targeted: readonly TargetedModifierRemark[],
   description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
   references: ReferenceRenderContext,
 ): string[] {
-  const row =
-    m.deprecated || m.alias
-      ? modifierStatusRow(m, options, targeted, description, references)
-      : m.interaction
-        ? interactionModifierRow(m, options, description)
-        : [surfaceLabel(m), description(m.description, m.inheritedDescription)];
+  const row = modifierBaseRow(m, options, targeted, description, references);
+  const family = documentedModifierFamily(m, siblings);
+  if (family) {
+    const note = `Family: ${code(family.selector ?? `.${family.name}`)}`;
+    row[1] = [row[1] === "—" ? "" : row[1], note].filter(Boolean).join(" ");
+  }
   if (m.affects?.length) {
     const note = affectsModifierNote(m, options).replaceAll(PIPE_CHAR, String.raw`\|`);
     row[1] = row[1] ? `${row[1]} ${note}` : note;
   }
   return row;
+}
+
+/** Formats the modifier's own status and description before adding relationship notes. */
+function modifierBaseRow(
+  modifier: CssDocEntry["modifiers"][number],
+  options: ModifierOptions,
+  targeted: readonly TargetedModifierRemark[],
+  description: (text: string | undefined, origin?: CssDocEntry["inheritedFrom"]) => string,
+  references: ReferenceRenderContext,
+): string[] {
+  if (modifier.deprecated || modifier.alias) {
+    return modifierStatusRow(modifier, options, targeted, description, references);
+  }
+  if (modifier.interaction) return interactionModifierRow(modifier, options, description);
+  return [surfaceLabel(modifier), description(modifier.description, modifier.inheritedDescription)];
 }
 
 /** Formats the interaction marker for one modifier row. */
