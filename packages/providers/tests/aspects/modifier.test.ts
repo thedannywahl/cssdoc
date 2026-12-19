@@ -35,6 +35,52 @@ test("documented dynamic modifier families cover matching concrete modifiers onl
   expect(warnings.map(({ message }) => message)).toEqual([expect.stringContaining(".card--other")]);
 });
 
+test("documented wildcard families cover CSS-backed standalone utility modifiers", () => {
+  const index = createIndex(
+    `/** @utility layout - Layout utilities.
+ * @selector .--display-flex
+ * @global
+ * @modifier --display-flex - Sets display flex.
+ * @modifier --display-* - Display variants.
+ */ .--display-flex { display: flex; }
+.--display-block { display: block; }
+.--position-absolute { position: absolute; }`,
+    { modifierConvention: "rscss" },
+  );
+  const diagnostics = modifier.model(index);
+
+  expect(
+    diagnostics.filter(({ rule }) => rule === "undocumented-surface").map(({ message }) => message),
+  ).toEqual([expect.stringContaining(".--position-absolute")]);
+  expect(diagnostics.filter(({ rule }) => rule === "surface-not-found")).toEqual([]);
+  expect(index.records[0].entry.modifiers).toContainEqual(
+    expect.objectContaining({
+      name: "--display-*",
+      pattern: true,
+      description: "Display variants.",
+    }),
+  );
+});
+
+test("a wildcard family without a matching concrete modifier is not treated as CSS-backed", () => {
+  const index = createIndex(
+    `/** @utility layout - Layout utilities.
+ * @selector .--display-flex
+ * @global
+ * @modifier --color-* - Colors.
+ */ .--display-flex { display: flex; }`,
+    { modifierConvention: "rscss" },
+  );
+  const diagnostics = modifier.model(index);
+
+  expect(diagnostics.filter(({ rule }) => rule === "surface-not-found")[0].message).toContain(
+    "--color-*",
+  );
+  expect(diagnostics.filter(({ rule }) => rule === "undocumented-surface")[0].message).toContain(
+    "--display-flex",
+  );
+});
+
 test("documented root modifiers cover matching modifiers on child parts", () => {
   const index = createIndex(
     `/** @component progress - A progress bar.
