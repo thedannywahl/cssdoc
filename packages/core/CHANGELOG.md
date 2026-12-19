@@ -1,5 +1,15 @@
 # @cssdoc/core
 
+## 1.1.0-rc.1
+
+### Patch Changes
+
+- [#163](https://github.com/thedannywahl/cssdoc/pull/163) [`13acccb`](https://github.com/thedannywahl/cssdoc/commit/13acccb258377ddb6604971dcf2066e3acbf658e) - Recognize documented wildcard modifier families backed by concrete CSS selectors.
+- Updated dependencies []:
+  - @cssdoc/regex@1.1.0-rc.1
+  - @cssdoc/rules@1.1.0-rc.1
+  - @cssdoc/spec@1.1.0-rc.1
+
 ## 1.1.0-beta.3
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @cssdoc/vscode-custom-data
 
+## 1.1.0-rc.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cssdoc/index@1.1.0-rc.1
+
 ## 1.1.0-beta.3
 
 ### Patch Changes
