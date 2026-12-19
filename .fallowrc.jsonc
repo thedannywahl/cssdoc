@@ -119,6 +119,7 @@
     "docs/.vitepress/data/*.data.ts",
     "docs/scripts/prepare-build.mts",
     "docs/scripts/snapshot-release.mts",
+    "emitters/html/scripts/generate-a11y-fixtures.mts",
     "examples/**/*.css",
     "fixtures/migration/*/*.css",
     "plugins/eslint/tests/fixtures/rscss/input.css",
