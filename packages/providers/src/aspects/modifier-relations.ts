@@ -48,6 +48,18 @@ function surfaceNameClaim(
   ) {
     return undefined;
   }
+  return surfaceNameClaimResolved(info, index, tag, kind);
+}
+
+/** Resolves one known surface-name claim after tag-kind validation. */
+function surfaceNameClaimResolved(
+  info: RecordInfo,
+  index: CssDocIndex,
+  tag: AuthoredRecordTag,
+  kind: "modifier" | "part" | "wrapper",
+):
+  | { kind: "modifier" | "part" | "wrapper"; name: string; key: string; tag: AuthoredRecordTag }
+  | undefined {
   const parsed = kind === "modifier" ? splitModifierArg(tag.argument) : splitPartArg(tag.argument);
   const selector =
     kind === "modifier" ? modifierTargetSelector(index, parsed.selector) : parsed.selector;

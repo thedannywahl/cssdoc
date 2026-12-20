@@ -109,6 +109,22 @@ function ambiguousPartDiagnostic(
   });
 }
 
+/** Reports an invalid authored part subject. */
+function invalidPartDiagnostic(
+  info: RecordInfo,
+  selector: string,
+  location: Diagnostic["span"],
+): Diagnostic {
+  return warn({
+    aspect: "part",
+    rule: "invalid-surface-subject",
+    tag: "part",
+    message: `Invalid @part subject ${JSON.stringify(selector)}.`,
+    record: info.entry.name,
+    span: location,
+  });
+}
+
 /** Checks one authored part selector against its CSS-backed surfaces. */
 function authoredPartDiagnostic(
   info: RecordInfo,
@@ -122,14 +138,7 @@ function authoredPartDiagnostic(
   if (subjectStatus === "unsupported" && !family) return undefined;
   const location = span ?? info.authoredPartLines.get(name) ?? info.span;
   if ((subjectStatus === "invalid" && !family) || isStandalonePartUnion(selector)) {
-    return warn({
-      aspect: "part",
-      rule: "invalid-surface-subject",
-      tag: "part",
-      message: `Invalid @part subject ${JSON.stringify(selector)}.`,
-      record: info.entry.name,
-      span: location,
-    });
+    return invalidPartDiagnostic(info, selector, location);
   }
   if (!family && partSelectorDefined(info, selector)) {
     return ambiguousPartDiagnostic(info, selector, location);

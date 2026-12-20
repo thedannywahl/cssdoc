@@ -570,29 +570,27 @@ function resolveWrapperEffect(reference: CssDocReference, lookup: ReferenceLooku
   return resolution;
 }
 
+/** Checks whether an effect member kind uses the selector-member resolver. */
+function isSelectorEffectKind(kind: string): boolean {
+  return kind === "modifier" || kind === "part" || kind === "state" || kind === "pseudo-element";
+}
+
 /** Resolves a record or its typed target through the shared reference resolver. */
 function resolveEffectTarget(reference: CssDocReference, lookup: ReferenceLookup) {
-  switch (reference.member?.kind) {
-    case undefined:
-      return resolveRecordReference(reference, lookup);
-    case "modifier":
-    case "part":
-    case "state":
-    case "pseudo-element":
-      return resolveSelectorMemberReference(reference, lookup);
-    case "wrapper":
-      return resolveWrapperEffect(reference, lookup);
-    case "scope":
-      return resolveScopeMemberReference(reference, lookup);
-    case "media":
-      return resolveMediaMemberReference(reference, lookup);
-    case "supports":
-      return resolveSupportsMemberReference(reference, lookup);
-    case "container":
-      return resolveContainerMemberReference(reference, lookup);
-    default:
-      return resolveNamedMemberReference(reference, lookup);
+  if (reference.member?.kind === undefined) return resolveRecordReference(reference, lookup);
+  if (isSelectorEffectKind(reference.member.kind)) {
+    return resolveSelectorMemberReference(reference, lookup);
   }
+  if (reference.member.kind === "wrapper") return resolveWrapperEffect(reference, lookup);
+  if (reference.member.kind === "scope") return resolveScopeMemberReference(reference, lookup);
+  if (reference.member.kind === "media") return resolveMediaMemberReference(reference, lookup);
+  if (reference.member.kind === "supports") {
+    return resolveSupportsMemberReference(reference, lookup);
+  }
+  if (reference.member.kind === "container") {
+    return resolveContainerMemberReference(reference, lookup);
+  }
+  return resolveNamedMemberReference(reference, lookup);
 }
 
 /** Reports one effect diagnostic at its authored tag. */
