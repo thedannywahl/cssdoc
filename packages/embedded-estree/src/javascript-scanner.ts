@@ -47,8 +47,8 @@ function interpolationStart(source: string, previousEnd: number, valueStart: num
   return source.slice(previousEnd - 2, previousEnd) === "${" ? previousEnd - 2 : previousEnd;
 }
 
-/** Finds the matching interpolation close while skipping quoted and comment text. */
 /* eslint-disable complexity -- Lexical scanning needs separate quote, comment, and brace branches. */
+/** Matches a closing brace while respecting quotes and comments. */
 function interpolationEnd(source: string, start: number, nextStart: number): number {
   let depth = 1;
   let quote: '"' | "'" | "`" | undefined;

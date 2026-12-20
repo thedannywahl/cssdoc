@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Embedded projection keeps the host scanner and projection pipeline together. */
 /**
  * `@cssdoc/embedded` — read cssdoc-annotated CSS out of host files where it lives embedded: JS/TS
  * tagged templates (such as `styled.x` and `css`, Lit, `keyframes`), HTML-like `<style>` blocks
@@ -616,14 +615,7 @@ export function projectCssWithInterpolations(
     writeProjectionRange(out, source, range, false, range.host === "js");
   }
   for (const comment of commentSet) writeProjectionRange(out, source, comment, false);
-  for (const range of masks) {
-    writeProjectionRange(
-      out,
-      source,
-      range,
-      !comments.some((comment) => comment.start <= range.start && comment.end >= range.end),
-    );
-  }
+  for (const range of masks) writeProjectionRange(out, source, range, true);
   const lineBreaks: number[] = [];
   for (const region of jsRegions) projectTemplateWhitespace(out, region, lineBreaks);
   const statementSource = templateInterpolationSource(source, out, lineBreaks, masks.length);
