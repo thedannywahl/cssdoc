@@ -118,6 +118,11 @@ function packageForPath(file: string): string {
     throw new Error(`Coverage path is outside the workspace: ${file}`);
   }
   if (relativePath.startsWith("docs/.vitepress/")) return "docs/.vitepress";
+  return packageNameFromRelativePath(relativePath);
+}
+
+/** Maps a workspace-relative coverage path to a package or directory. */
+function packageNameFromRelativePath(relativePath: string): string {
   const sourceIndex = relativePath.indexOf("/src/");
   if (sourceIndex !== -1) return relativePath.slice(0, sourceIndex);
   const [scope, name, nested] = relativePath.split("/");
@@ -153,18 +158,23 @@ function newMetrics(): CoverageMetrics {
 function addMetrics(target: CoverageMetrics, source: CoverageMetrics): void {
   for (const name of metricNames) {
     const metric = source[name];
-    if (
-      !Number.isSafeInteger(metric?.covered) ||
-      !Number.isSafeInteger(metric?.total) ||
-      metric.total < 0 ||
-      metric.covered < 0 ||
-      metric.covered > metric.total
-    ) {
-      throw new Error(`Coverage report is missing valid ${name} counts.`);
-    }
-    target[name].covered += metric.covered;
-    target[name].total += metric.total;
+    addMetric(target[name], metric, name);
   }
+}
+
+/** Adds one validated coverage dimension to an accumulator. */
+function addMetric(target: CoverageMetric, metric: CoverageMetric, name: MetricName): void {
+  if (
+    !Number.isSafeInteger(metric?.covered) ||
+    !Number.isSafeInteger(metric?.total) ||
+    metric.total < 0 ||
+    metric.covered < 0 ||
+    metric.covered > metric.total
+  ) {
+    throw new Error(`Coverage report is missing valid ${name} counts.`);
+  }
+  target.covered += metric.covered;
+  target.total += metric.total;
 }
 
 /** File-level coverage entries, excluding the aggregate row. */

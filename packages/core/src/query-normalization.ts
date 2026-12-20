@@ -218,37 +218,28 @@ function normalizeSupportsNode(
   node: CssNode,
   state: SupportsNormalization,
 ): typeof walk.skip | undefined {
-  switch (node.type) {
-    case "Condition":
-      normalizeSupportsCondition(node, state);
-      break;
-    case "FeatureFunction":
-      return normalizeSupportsFeatureNode(node, state);
-    case "GeneralEnclosed":
-      return normalizeGeneralEnclosed(node, state);
-    case "Declaration":
-      normalizeSupportsDeclaration(node, state);
-      break;
-    case "Identifier":
-      normalizeSupportsIdentifier(node, state);
-      break;
-    case "String":
-      state.valueStrings.push(node);
-      break;
-    case "Dimension":
-    case "Number":
-    case "Percentage":
-      normalizeNumericValue(node, state, (unit) => ident.encode(asciiLower(ident.decode(unit))));
-      break;
-    case "AtrulePrelude":
-    case "SupportsDeclaration":
-    case "Value":
-    case "Operator":
-      break;
-    default:
-      state.unsupported = true;
-  }
+  if (node.type === "FeatureFunction") return normalizeSupportsFeatureNode(node, state);
+  if (node.type === "GeneralEnclosed") return normalizeGeneralEnclosed(node, state);
+  normalizeSupportsNamedNode(node, state);
   return undefined;
+}
+
+/** Normalizes supports AST node types that do not require walk skipping. */
+function normalizeSupportsNamedNode(node: CssNode, state: SupportsNormalization): void {
+  if (node.type === "Condition") normalizeSupportsCondition(node, state);
+  else if (node.type === "Declaration") normalizeSupportsDeclaration(node, state);
+  else if (node.type === "Identifier") normalizeSupportsIdentifier(node, state);
+  else if (node.type === "String") state.valueStrings.push(node);
+  else if (node.type === "Dimension" || node.type === "Number" || node.type === "Percentage") {
+    normalizeNumericValue(node, state, (unit) => ident.encode(asciiLower(ident.decode(unit))));
+  } else if (
+    node.type !== "AtrulePrelude" &&
+    node.type !== "SupportsDeclaration" &&
+    node.type !== "Value" &&
+    node.type !== "Operator"
+  ) {
+    state.unsupported = true;
+  }
 }
 
 /** Canonicalizes a CSS number and records its token type. */
@@ -456,41 +447,35 @@ function normalizeQueryCondition(
   else if (status === "unsupported") state.unsupported = true;
 }
 
+/** Handles query AST node types that do not require walk skipping. */
+function normalizeQueryStandardNode(node: CssNode, state: QueryNormalization): void {
+  if (node.type === "MediaQuery") normalizeMediaQuery(node, state);
+  else if (node.type === "Feature") node.name = queryKeyword(node.name, state);
+  else if (node.type === "Identifier") normalizeQueryIdentifier(node, state);
+  else if (node.type === "Dimension" || node.type === "Number") {
+    normalizeNumericValue(node, state, (unit) => queryKeyword(unit, state));
+  } else if (node.type === "Condition") normalizeQueryCondition(node, state);
+  else if (
+    node.type !== "AtrulePrelude" &&
+    node.type !== "MediaQueryList" &&
+    node.type !== "FeatureRange" &&
+    node.type !== "Ratio"
+  ) {
+    state.unsupported = true;
+  }
+}
+
 /** Normalizes one media or container query AST node. */
 function normalizeQueryNode(
   node: CssNode,
   state: QueryNormalization,
 ): typeof walk.skip | undefined {
-  switch (node.type) {
-    case "GeneralEnclosed":
-      return normalizeGeneralEnclosed(node, state);
-    case "FeatureFunction":
-      normalizeQueryFeature(node, state);
-      return walk.skip;
-    case "MediaQuery":
-      normalizeMediaQuery(node, state);
-      break;
-    case "Feature":
-      node.name = queryKeyword(node.name, state);
-      break;
-    case "Identifier":
-      normalizeQueryIdentifier(node, state);
-      break;
-    case "Dimension":
-    case "Number":
-      normalizeNumericValue(node, state, (unit) => queryKeyword(unit, state));
-      break;
-    case "Condition":
-      normalizeQueryCondition(node, state);
-      break;
-    case "AtrulePrelude":
-    case "MediaQueryList":
-    case "FeatureRange":
-    case "Ratio":
-      break;
-    default:
-      state.unsupported = true;
+  if (node.type === "GeneralEnclosed") return normalizeGeneralEnclosed(node, state);
+  if (node.type === "FeatureFunction") {
+    normalizeQueryFeature(node, state);
+    return walk.skip;
   }
+  normalizeQueryStandardNode(node, state);
   return undefined;
 }
 
