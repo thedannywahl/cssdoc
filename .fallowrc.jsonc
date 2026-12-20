@@ -12,6 +12,10 @@
     "@cssdoc/markdown-020",
   ],
   "ignoreExports": [
+    {
+      "file": "servers/vscode/examples/interpolation.ts",
+      "exports": ["tileStyles"],
+    },
     // Used internally in production and imported by tests or the release snapshot script.
     {
       "file": "emitters/markdown/src/prose.ts",
@@ -165,6 +169,7 @@
     "servers/zed",
     "**/.worktrees/**",
     "**/.claude/worktrees/**",
+    "servers/vscode/examples/rscss/rscss-convention.ts",
     "scripts/generation/sync-schema.d.ts",
     "plugins/stylelint/src/index.d.ts",
     "fixtures/consumers/**",
@@ -188,6 +193,15 @@
     // Remove stale entries and never replace them with broad path-based ignores.
     // See .agents/fallow-adoption.md for the full review of each finding.
     "ignoredClones": [
+      // RC3 benchmark fixtures assert 300- and 600-part selector ownership with the same shape.
+      "dup:2fe1b116:2",
+      // Core parsing and provider diagnostics normalize the same selector key in separate rule owners.
+      "dup:4408aba7:2",
+      "dup:a015aa15:2",
+      // Authored and provider modifier subject parsing share a CSS selector target before rule-specific resolution.
+      "dup:4eece20c:2",
+      // HTML and JSON emitters use format-owned stable name comparators.
+      "dup:27805ee0:2",
       // Current and migration examples retain independently authored, release-specific inputs.
       "dup:ab597dd4:4",
       "dup:51c13c6d:4",
