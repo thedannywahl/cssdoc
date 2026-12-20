@@ -134,17 +134,14 @@ function modifierTags(
   return tags;
 }
 
-/** Renders one modifier and its optional relationship or description. */
-function modifier(
+/** Appends interaction, description, family, and affect details to one modifier. */
+function appendModifierDetails(
+  tags: string[],
   m: CssModifier,
   siblings: readonly CssModifier[],
-  targeted: readonly TargetedModifierRemark[],
+  partLabel: string | undefined,
   description: (text: string | undefined) => string,
-  references: ReferenceRenderContext,
-  partLabel?: string,
-): string {
-  const label = partLabel ?? (m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`${m.name}\``);
-  const tags = modifierTags(m, targeted, description, references);
+): void {
   if (partLabel && m.interaction) tags.push("interaction");
   if (m.description) tags.push(description(m.description));
   const family = documentedModifierFamily(m, siblings);
@@ -157,6 +154,20 @@ function modifier(
       ),
     );
   }
+}
+
+/** Renders one modifier and its optional relationship or description. */
+function modifier(
+  m: CssModifier,
+  siblings: readonly CssModifier[],
+  targeted: readonly TargetedModifierRemark[],
+  description: (text: string | undefined) => string,
+  references: ReferenceRenderContext,
+  partLabel?: string,
+): string {
+  const label = partLabel ?? (m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`${m.name}\``);
+  const tags = modifierTags(m, targeted, description, references);
+  appendModifierDetails(tags, m, siblings, partLabel, description);
   if (tags.length > 0) {
     return `${label} (${tags.join("; ")})`.replace(SPACE_BEFORE_CLOSE, ")");
   }
