@@ -66,7 +66,7 @@ jobs:
           DOCS_SNAPSHOT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           DOCS_SNAPSHOT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Smoke-test benchmark workloads
-        run: vp test benchmarks/tests/cssdoc.bench.mjs
+        run: vp run bench
       - name: Run coverage and measured Fallow health
         run: vp run fallow:health:measured
       - name: Check PR changed-line coverage
