@@ -207,5 +207,7 @@ function parseSelectorKey(input: string, kind: SelectorMemberKind): SelectorKey 
 /** Parses and canonicalizes one selector-backed member subject. */
 export function selectorKey(input: string, kind: SelectorMemberKind): SelectorKey {
   const cacheKey = `${kind}\0${input}`;
-  return { ...cachedNormalization(selectorKeys, cacheKey, () => parseSelectorKey(input, kind)) };
+  return {
+    ...cachedNormalization(selectorKeys, cacheKey, () => parseSelectorKey(input, kind), 4096),
+  };
 }
