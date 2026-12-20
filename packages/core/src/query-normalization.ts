@@ -230,7 +230,12 @@ function normalizeSupportsNamedNode(node: CssNode, state: SupportsNormalization)
   else if (node.type === "Declaration") normalizeSupportsDeclaration(node, state);
   else if (node.type === "Identifier") normalizeSupportsIdentifier(node, state);
   else if (node.type === "String") state.valueStrings.push(node);
-  else if (node.type === "Dimension" || node.type === "Number" || node.type === "Percentage") {
+  else normalizeSupportsNumericOrUnknown(node, state);
+}
+
+/** Normalizes numeric units or marks unknown supports node types. */
+function normalizeSupportsNumericOrUnknown(node: CssNode, state: SupportsNormalization): void {
+  if (node.type === "Dimension" || node.type === "Number" || node.type === "Percentage") {
     normalizeNumericValue(node, state, (unit) => ident.encode(asciiLower(ident.decode(unit))));
   } else if (
     node.type !== "AtrulePrelude" &&
