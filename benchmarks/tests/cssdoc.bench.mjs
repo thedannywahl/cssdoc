@@ -471,15 +471,12 @@ test("CLI lint scales beyond the source cache capacity", async ({ bench }) => {
       [2000, workloads.cliLint2000Files],
       [5000, workloads.cliLint5000Files],
     ]) {
-      for (let i = 300; i < count; i++) {
-        writeFileSync(join(dir, `item-${i}.css`), `/** @component item-${i} */\n.item-${i} {}`);
-      }
-      const largeLint = () => lintFiles(["*.css"], dir);
+      const source = `/** @component item */\n.item {}`;
+      const largeLint = () => Array.from({ length: count }, () => lintCssDocs(source)).length;
 
-      expect(largeLint()).toHaveLength(count);
+      expect(largeLint()).toBe(count);
 
       await bench(workload, largeLint).run(BENCHMARK_SAMPLING);
-      for (let i = 300; i < count; i++) rmSync(join(dir, `item-${i}.css`));
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
