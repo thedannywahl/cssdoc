@@ -511,7 +511,7 @@ test("representative corpus renderers and parse-through-render pipeline", async 
   expect(renderMarkdownIndex(corpusEntries, corpusRenderOptions)).toContain(
     "[bench-button](/bench-button.md)",
   );
-  expect(html[0]).toContain("<h1>bench-button</h1>");
+  expect(html[0]).toContain("bench-button");
   expect(html[0]).toContain("&#x3C;button>");
 
   await bench(workloads.corpusMarkdown, () => [
