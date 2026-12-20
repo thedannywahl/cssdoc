@@ -20,6 +20,7 @@ import {
   inspectLegacyModifierSyntax,
 } from "./migration/modifier.ts";
 import { inspectPre020Tags } from "./migration/pre020.ts";
+import { privateMarkerEdit } from "./migration/private-marker.ts";
 import { inspectLegacyPropertySyntax } from "./migration/properties.ts";
 import {
   assertCssDocConfigSourceVersion,
@@ -355,40 +356,6 @@ function collectRecordMigrations(
     if (result.range !== undefined) ranges.push(result.range);
   }
   return { edits, issues, ranges };
-}
-
-/** Locates where a record-header privacy marker can be inserted safely. */
-function privateMarkerEdit(
-  source: string,
-  tag: AuthoredDocTag,
-): { edit?: SourceMigrationEdit; reason?: string } {
-  if (tag.span === undefined) {
-    return { reason: 'The record opener for "@visibility" has no source range.' };
-  }
-  const range = sourceRangeForSpan(source, tag.span);
-  if (range === undefined) {
-    return { reason: 'The record opener for "@visibility" has no source range.' };
-  }
-  const headerEnd = range.start + tag.headerText.length;
-  if (source.slice(range.start, headerEnd) !== tag.headerText) {
-    return { reason: 'The record opener for "@visibility" could not be mapped to its source.' };
-  }
-  const recordName = firstHeaderToken(tag.argument);
-  const tagNameEnd = range.start + tag.name.length + 1;
-  const nameStart = source.indexOf(recordName, tagNameEnd);
-  const nameEnd = nameStart + recordName.length;
-  if (
-    !recordName ||
-    nameStart < tagNameEnd ||
-    nameEnd > headerEnd ||
-    source.slice(tagNameEnd, nameStart).trim() !== "" ||
-    (nameEnd < headerEnd && source[nameEnd] !== " " && source[nameEnd] !== "\t")
-  ) {
-    return { reason: 'The record name for "@visibility" could not be mapped safely.' };
-  }
-  return tag.headerText.includes("{@private}")
-    ? {}
-    : { edit: { start: nameEnd, end: nameEnd, text: " {@private}" } };
 }
 
 /** Removes a standalone visibility line without touching comment framing or adjacent prose. */
