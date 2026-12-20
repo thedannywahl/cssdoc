@@ -90,27 +90,28 @@ function findIgnoreRoot(cwd: string): string {
   }
 }
 
-/** Applies Git ignore rules and always excludes dependency directories. */
-/* eslint-disable complexity -- Ignore handling combines dependency and nested Git rules. */
-/** Applies root and nested Git ignore rules and dependency exclusions. */
-function isIgnored(file: string, ignoreRoot: string, respectIgnore: boolean): boolean {
-  const relativeFile = posixRelative(ignoreRoot, file);
-  if (relativeFile === "node_modules" || relativeFile.startsWith("node_modules/")) return true;
-  if (relativeFile.includes("/node_modules/")) return true;
-  if (!respectIgnore) return false;
-  if (relativeFile.startsWith("../") || relativeFile === "..") return false;
-  const matcher = ignore();
-  const rootIgnore = resolve(ignoreRoot, ".gitignore");
-  if (existsSync(rootIgnore)) matcher.add(readFileSync(rootIgnore, "utf8"));
+/** Collect nested .gitignore files from a file directory up to the ignore root. */
+function nestedGitignoreFiles(file: string, ignoreRoot: string): string[] {
+  const files: string[] = [];
   let directory = dirname(file);
-  const gitignoreFiles: string[] = [];
   while (directory === ignoreRoot || directory.startsWith(`${ignoreRoot}/`)) {
     const gitignore = resolve(directory, ".gitignore");
-    if (existsSync(gitignore)) gitignoreFiles.push(gitignore);
+    if (existsSync(gitignore)) files.push(gitignore);
     if (directory === ignoreRoot) break;
     directory = dirname(directory);
   }
-  for (const gitignore of gitignoreFiles.reverse()) {
+  return files;
+}
+
+/** Adds root and nested ignore patterns to one matcher. */
+function addGitignorePatterns(
+  matcher: ReturnType<typeof ignore>,
+  ignoreRoot: string,
+  file: string,
+): void {
+  const rootIgnore = resolve(ignoreRoot, ".gitignore");
+  if (existsSync(rootIgnore)) matcher.add(readFileSync(rootIgnore, "utf8"));
+  for (const gitignore of nestedGitignoreFiles(file, ignoreRoot).reverse()) {
     const base = posixRelative(ignoreRoot, dirname(gitignore));
     const prefix = base === "." ? "" : `${base}/`;
     const patterns = readFileSync(gitignore, "utf8")
@@ -119,9 +120,19 @@ function isIgnored(file: string, ignoreRoot: string, respectIgnore: boolean): bo
       .map((line) => `${prefix}${line}`);
     matcher.add(patterns);
   }
+}
+
+/** Applies Git ignore rules and always excludes dependency directories. */
+function isIgnored(file: string, ignoreRoot: string, respectIgnore: boolean): boolean {
+  const relativeFile = posixRelative(ignoreRoot, file);
+  if (relativeFile === "node_modules" || relativeFile.startsWith("node_modules/")) return true;
+  if (relativeFile.includes("/node_modules/")) return true;
+  if (!respectIgnore) return false;
+  if (relativeFile.startsWith("../") || relativeFile === "..") return false;
+  const matcher = ignore();
+  addGitignorePatterns(matcher, ignoreRoot, file);
   return matcher.ignores(relativeFile);
 }
-/* eslint-enable complexity -- CLI ignore handling. */
 
 /**
  * Expand lint input paths/globs into a stable list of absolute filenames.

@@ -111,6 +111,31 @@ function mapJsExtension(candidate: string): string[] {
   return [candidate];
 }
 
+/** Builds exact, extension-mapped, and index module candidates. */
+function moduleCandidates(key: string): string[] {
+  const candidates = new Set<string>([key]);
+  for (const candidate of mapJsExtension(key)) candidates.add(candidate);
+  for (const indexCandidate of ["index.ts", "index.tsx", "index.js", "index.mts", "index.cts"]) {
+    candidates.add(`${key}/${indexCandidate}`);
+  }
+  return [...candidates];
+}
+
+/** Finds uniquely resolved sources among module candidates. */
+function candidateSources(
+  candidates: readonly string[],
+  sources: ReadonlyMap<string, TemplateModuleSource>,
+): TemplateModuleSource[] {
+  return candidates.flatMap((candidate) => {
+    const direct = sources.get(candidate);
+    if (direct) return [direct];
+    return HOST_EXTENSIONS.flatMap((extension) => {
+      const source = sources.get(candidate + extension);
+      return source ? [source] : [];
+    });
+  });
+}
+
 /** Choose one exact or extension-expanded module without guessing between matches. */
 function targetModule(
   sourceKey: string,
@@ -130,19 +155,7 @@ function targetModule(
   if (key === undefined) return { reason: "module" };
   const exact = sources.get(key);
   if (exact) return { source: exact };
-  const candidates = new Set<string>([key]);
-  for (const candidate of mapJsExtension(key)) candidates.add(candidate);
-  for (const indexCandidate of ["index.ts", "index.tsx", "index.js", "index.mts", "index.cts"]) {
-    candidates.add(`${key}/${indexCandidate}`);
-  }
-  const matches = [...candidates].flatMap((candidate) => {
-    const direct = sources.get(candidate);
-    if (direct) return [direct];
-    return HOST_EXTENSIONS.flatMap((extension) => {
-      const source = sources.get(candidate + extension);
-      return source ? [source] : [];
-    });
-  });
+  const matches = candidateSources(moduleCandidates(key), sources);
   if (matches.length > 1) return { reason: "ambiguous" };
   return matches.length === 1 ? { source: matches[0] } : { reason: "module" };
 }

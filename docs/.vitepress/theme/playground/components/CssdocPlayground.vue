@@ -75,6 +75,25 @@ const assignedValues = computed(() =>
   readAssignedValues(() => cssValueSites(source.value.css, source.value.options).assignments),
 );
 
+/** Collects component- and modifier-owned class usages from playground markup. */
+function collectPlaygroundUsages(index: ReturnType<typeof createIndex>, markup: string) {
+  const { matcher } = index;
+  const bases = new Set<string>();
+  const usages: Array<{ base?: string; tokens: string[]; token: string }> = [];
+  for (const site of scanClassUsages(markup)) {
+    const tokens = site.tokens.map((token) => token.token);
+    const base = tokens.find((token) => index.componentForClass(token));
+    if (!base) continue;
+    bases.add(base);
+    for (const token of site.tokens) {
+      if (matcher.usageKind(token.token, base) !== undefined) {
+        usages.push({ base, tokens, token: token.token });
+      }
+    }
+  }
+  return { bases: [...bases], usages };
+}
+
 /** Consumer-side lint: scan the HTML's class attributes and check them against the component. */
 const usage = computed(() => {
   try {
@@ -82,22 +101,7 @@ const usage = computed(() => {
       ...source.value.options,
       modifierConvention: cfg.value.convention,
     });
-    const { matcher } = index;
-    const bases = new Set<string>();
-    const usages: Array<{ base?: string; tokens: string[]; token: string }> = [];
-    // Shared, comment-aware scanner: reads class/className/:class/class:name per element and skips
-    // commented-out markup, so `<!-- <div class="tabs--gone"> -->` examples don't get flagged.
-    for (const site of scanClassUsages(html.value)) {
-      const tokens = site.tokens.map((t) => t.token);
-      const base = tokens.find((t) => index.componentForClass(t));
-      if (!base) continue;
-      bases.add(base);
-      for (const t of site.tokens) {
-        if (matcher.usageKind(t.token, base) !== undefined) {
-          usages.push({ base, tokens, token: t.token });
-        }
-      }
-    }
+    const { bases, usages } = collectPlaygroundUsages(index, html.value);
     return {
       bases: [...bases],
       diagnostics: checkClassUsage(usages, index, cfg.value.severities),

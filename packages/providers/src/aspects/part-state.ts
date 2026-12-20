@@ -14,6 +14,31 @@ import type { AuthoredRecordTag } from "./surface.ts";
 
 /** CSS states that are known but not enabled by the default pseudo-class set. */
 const KNOWN_CONFIGURABLE_STATE_PSEUDO = /:(?:focus|hover)\b/u;
+
+/** Maps a part-state resolution to its diagnostic rule. */
+function partStateDiagnosticRule(
+  status: "resolved" | "ambiguous" | "invalid-subject" | "missing",
+): "ambiguous-surface" | "invalid-surface-subject" | "surface-not-found" {
+  if (status === "ambiguous") return "ambiguous-surface";
+  if (status === "invalid-subject") return "invalid-surface-subject";
+  return "surface-not-found";
+}
+
+/** Builds the part-state diagnostic message for a missing or ambiguous subject. */
+function partStateDiagnosticMessage(
+  status: "resolved" | "ambiguous" | "invalid-subject" | "missing",
+  subject: string,
+  entryName: string,
+): string {
+  if (status === "ambiguous") {
+    return `Documented CSS state "${subject}" matches multiple part surfaces.`;
+  }
+  const stateHint = KNOWN_CONFIGURABLE_STATE_PSEUDO.test(subject)
+    ? " Add it to `statePseudoClasses` to document it."
+    : "";
+  return `Documented CSS state "${subject}" of "${entryName}" has no matching selector.${stateHint}`;
+}
+
 /** Reports missing or ambiguous CSS-backed part-state annotations. */
 export function authoredPartStateDiagnostic(
   info: RecordInfo,
@@ -29,20 +54,11 @@ export function authoredPartStateDiagnostic(
   if ("diagnostic" in record) return record.diagnostic;
   const resolution = resolvePartStateSubject(record.record.entry.parts, parsed.owner, parsed.state);
   if (resolution.status === "resolved") return undefined;
-  const rule =
-    resolution.status === "ambiguous"
-      ? "ambiguous-surface"
-      : resolution.status === "invalid-subject"
-        ? "invalid-surface-subject"
-        : "surface-not-found";
   return warn({
     aspect: "record",
-    rule,
+    rule: partStateDiagnosticRule(resolution.status),
     tag: "cssstate",
-    message:
-      resolution.status === "ambiguous"
-        ? `Documented CSS state "${subject}" matches multiple part surfaces.`
-        : `Documented CSS state "${subject}" of "${info.entry.name}" has no matching selector.${KNOWN_CONFIGURABLE_STATE_PSEUDO.test(subject) ? " Add it to `statePseudoClasses` to document it." : ""}`,
+    message: partStateDiagnosticMessage(resolution.status, subject, info.entry.name),
     record: info.entry.name,
     span,
   });
