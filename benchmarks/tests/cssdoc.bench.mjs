@@ -476,7 +476,9 @@ test("CLI lint scales beyond the source cache capacity", async ({ bench }) => {
 
       expect(largeLint()).toBe(count);
 
+      /* eslint-disable eslint/no-await-in-loop -- Benchmarks must run serially to avoid measurement interference. */
       await bench(workload, largeLint).run(BENCHMARK_SAMPLING);
+      /* eslint-enable eslint/no-await-in-loop -- Serial benchmark loop. */
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
