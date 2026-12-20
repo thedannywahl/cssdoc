@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CssDocEntry } from "@cssdoc/core";
+import { toJson, type CssDocEntry } from "@cssdoc/core";
 import type { Diagnostic } from "@cssdoc/providers";
 
 import PlaygroundEntry from "./PlaygroundEntry.vue";
@@ -22,6 +22,10 @@ defineProps<{
       :entry="entry"
       :assigned-values="assignedValues"
     />
+    <details v-if="!error">
+      <summary>Published model JSON</summary>
+      <pre><code>{{ toJson(entries) }}</code></pre>
+    </details>
     <PlaygroundFindings :diagnostics="diagnostics" :error="error" />
   </div>
 </template>
