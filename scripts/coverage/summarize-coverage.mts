@@ -56,31 +56,37 @@ function parseCoverageMetrics(value: unknown, context: string): CoverageMetrics 
   if (!isRecord(value)) {
     throw new Error(`Coverage report is missing valid metrics for ${context}.`);
   }
-  const metric = (name: MetricName): CoverageMetric => {
-    const candidate = value[name];
-    if (!isRecord(candidate)) {
-      throw new Error(`Coverage report is missing valid ${name} counts for ${context}.`);
-    }
-    const { covered, total } = candidate;
-    if (
-      typeof covered !== "number" ||
-      typeof total !== "number" ||
-      !Number.isSafeInteger(covered) ||
-      !Number.isSafeInteger(total) ||
-      total < 0 ||
-      covered < 0 ||
-      covered > total
-    ) {
-      throw new Error(`Coverage report is missing valid ${name} counts for ${context}.`);
-    }
-    return { covered, total };
-  };
   return {
-    statements: metric("statements"),
-    branches: metric("branches"),
-    functions: metric("functions"),
-    lines: metric("lines"),
+    statements: parseCoverageMetric(value, "statements", context),
+    branches: parseCoverageMetric(value, "branches", context),
+    functions: parseCoverageMetric(value, "functions", context),
+    lines: parseCoverageMetric(value, "lines", context),
   };
+}
+
+/** Parses one coverage dimension with validation. */
+function parseCoverageMetric(
+  value: Record<string, unknown>,
+  name: MetricName,
+  context: string,
+): CoverageMetric {
+  const candidate = value[name];
+  if (!isRecord(candidate)) {
+    throw new Error(`Coverage report is missing valid ${name} counts for ${context}.`);
+  }
+  const { covered, total } = candidate;
+  if (
+    typeof covered !== "number" ||
+    typeof total !== "number" ||
+    !Number.isSafeInteger(covered) ||
+    !Number.isSafeInteger(total) ||
+    total < 0 ||
+    covered < 0 ||
+    covered > total
+  ) {
+    throw new Error(`Coverage report is missing valid ${name} counts for ${context}.`);
+  }
+  return { covered, total };
 }
 
 /**
@@ -127,12 +133,19 @@ function packageNameFromRelativePath(relativePath: string): string {
   if (sourceIndex !== -1) return relativePath.slice(0, sourceIndex);
   const [scope, name, nested] = relativePath.split("/");
   if (scope === "syntaxes" && name && nested) return `${scope}/${name}/${nested}`;
+  const scoped = packageScopeName(scope, name);
+  if (scoped !== undefined) return scoped;
+  if (!name) return "tooling";
+  throw new Error(`Coverage source is outside the configured package scope: ${relativePath}`);
+}
+
+/** Maps a known top-level scope and package name. */
+function packageScopeName(scope: string, name: string | undefined): string | undefined {
   if (["packages", "emitters", "generators", "plugins", "servers"].includes(scope) && name) {
     return `${scope}/${name}`;
   }
   if (["docs", "scripts", "benchmarks"].includes(scope)) return scope;
-  if (!name) return "tooling";
-  throw new Error(`Coverage source is outside the configured package scope: ${relativePath}`);
+  return undefined;
 }
 
 /**

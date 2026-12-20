@@ -244,6 +244,13 @@ function legacyOperationFromConfig(
   if (ruleOptions !== undefined && inheritedRuleOption(ruleOptions, "config") !== undefined) {
     return undefined;
   }
+  return legacyOperationRuleOptions(config);
+}
+
+/** Resolves legacy structure-ignore state from rule option inheritance. */
+function legacyOperationRuleOptions(
+  config: object,
+): CssDocConfigMigrationFile["legacyStructureIgnore"] {
   const refs: unknown = Reflect.get(config, "extends");
   return Array.isArray(refs) && refs.length > 0 ? { kind: "none" } : undefined;
 }

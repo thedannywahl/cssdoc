@@ -283,6 +283,19 @@ function legacyEffectEdit(
   if (!range || !proseRange || source.slice(proseRange.start, proseRange.end) !== prose) {
     return undefined;
   }
+  return legacyEffectEditForRanges(source, index, record, tag, prose, range, proseRange);
+}
+
+/** Builds a legacy affects edit after source ranges have been validated. */
+function legacyEffectEditForRanges(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+  record: ReturnType<typeof createIndex>["records"][number],
+  tag: AuthoredDocTag,
+  prose: string,
+  range: { start: number; end: number },
+  proseRange: { start: number; end: number },
+): SourceMigrationEdit | undefined {
   const selector = legacyEffectSource(index, record, tag.argument.trim());
   const target = legacyEffectTarget(index, prose.slice("@affects".length).trim());
   const lineStart = source.lastIndexOf("\n", range.start - 1) + 1;
