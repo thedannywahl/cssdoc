@@ -188,6 +188,20 @@ function hoverText(value: unknown): string | undefined {
   return value.contents.value;
 }
 
+/** Checks a workspace/configuration request item array. */
+function configurationItems(
+  value: unknown,
+): Array<{ scopeUri?: string; section: string }> | undefined {
+  if (!isRecord(value) || !Array.isArray(value.items)) return undefined;
+  const items = value.items.filter(
+    (item: unknown): item is { scopeUri?: string; section: string } =>
+      isRecord(item) &&
+      typeof item.section === "string" &&
+      (item.scopeUri === undefined || typeof item.scopeUri === "string"),
+  );
+  return items.length === value.items.length ? items : undefined;
+}
+
 function ipcServer(
   configuration?: (items: Array<{ scopeUri?: string; section: string }>) => unknown[],
   entry = serverBundle,
@@ -200,19 +214,11 @@ function ipcServer(
     if (!isRecord(message)) throw new TypeError("Expected an LSP message object");
     if (message.method === "workspace/configuration" && configuration) {
       const { params } = message;
-      if (
-        !isRecord(params) ||
-        !Array.isArray(params.items) ||
-        !params.items.every(
-          (item: unknown): item is { scopeUri?: string; section: string } =>
-            isRecord(item) &&
-            typeof item.section === "string" &&
-            (item.scopeUri === undefined || typeof item.scopeUri === "string"),
-        )
-      ) {
+      const items = configurationItems(params);
+      if (!items) {
         throw new TypeError("Expected workspace configuration request items");
       }
-      server.send({ jsonrpc: "2.0", id: message.id, result: configuration(params.items) });
+      server.send({ jsonrpc: "2.0", id: message.id, result: configuration(items) });
       return;
     }
     if (
