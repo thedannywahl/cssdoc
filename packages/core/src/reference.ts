@@ -416,6 +416,15 @@ function splitReferenceTargets(text: string): string[] | undefined {
     }
   }
   targets.push(text.slice(start).trim());
+  return referenceTargetsResult(targets, stack, state);
+}
+
+/** Validates delimiter and lexical state after reference targets are split. */
+function referenceTargetsResult(
+  targets: string[],
+  stack: string[],
+  state: CssLexicalState,
+): string[] | undefined {
   if (
     stack.length > 0 ||
     state.comment ||
