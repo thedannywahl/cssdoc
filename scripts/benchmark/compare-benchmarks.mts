@@ -143,6 +143,12 @@ function readMetadata(directory: string): BenchmarkMetadata {
 
 /** Validates the benchmark metadata envelope and required settings. */
 function validateBenchmarkMetadata(metadata: unknown, directory: string): void {
+  validateBenchmarkEnvelope(metadata, directory);
+  validateBenchmarkSettings(metadata, directory);
+}
+
+/** Validates benchmark metadata envelope and required environment fields. */
+function validateBenchmarkEnvelope(metadata: unknown, directory: string): void {
   if (
     !isRecord(metadata) ||
     metadata.schemaVersion !== 2 ||
@@ -159,6 +165,11 @@ function validateBenchmarkMetadata(metadata: unknown, directory: string): void {
       `Benchmark metadata in ${directory} is missing: ${missingMetadata.join(", ")}.`,
     );
   }
+}
+
+/** Validates benchmark sampling and lookup settings. */
+function validateBenchmarkSettings(metadata: unknown, directory: string): void {
+  if (!isRecord(metadata)) throw new Error(`Invalid benchmark settings in ${directory}.`);
   const { sampling } = metadata;
   if (
     typeof metadata.lookupsPerBatch !== "number" ||
