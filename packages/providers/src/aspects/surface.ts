@@ -33,6 +33,47 @@ import { authoredPartStateDiagnostic, undocumentedPartStateDiagnostics } from ".
 /** An authored tag retained in a record's source-preserving index metadata. */
 export type AuthoredRecordTag = NonNullable<RecordInfo["authoredDocTags"]>[number];
 
+/** Formats a shadow-part resolution into a diagnostic. */
+function cssPartResolutionDiagnostic(
+  resolution: ReturnType<typeof resolveNamedMemberReference>,
+  recordName: string,
+  name: string,
+  span: Diagnostic["span"],
+): Diagnostic | undefined {
+  if (resolution.status === "resolved" || resolution.status === "unavailable") return undefined;
+  if (resolution.status === "ambiguous") {
+    const member = resolution.stage === "member";
+    return warn({
+      aspect: "css-part",
+      rule: member ? "ambiguous-surface" : "ambiguous-reference",
+      tag: "csspart",
+      message: member
+        ? `Documented shadow part "${name}" matches multiple CSS occurrences.`
+        : `Record "${recordName}" is ambiguous in the CSS index.`,
+      record: recordName,
+      span,
+    });
+  }
+  if (resolution.status === "invalid-subject") {
+    return warn({
+      aspect: "css-part",
+      rule: "invalid-surface-subject",
+      tag: "csspart",
+      message: `Invalid @csspart subject ${JSON.stringify(name)}.`,
+      record: recordName,
+      span,
+    });
+  }
+  return warn({
+    aspect: "css-part",
+    rule: "surface-not-found",
+    tag: "csspart",
+    message: `Documented shadow part "${name}" of "${recordName}" has no matching CSS ::part() selector.`,
+    record: recordName,
+    span,
+  });
+}
+
 /** Returns the authoring diagnostic for one documented shadow-part subject, when needed. */
 function authoredCssPartDiagnostic(
   info: RecordInfo,
@@ -52,43 +93,7 @@ function authoredCssPartDiagnostic(
     },
     lookup,
   );
-  switch (resolution.status) {
-    case "resolved":
-    case "unavailable":
-      return undefined;
-    case "ambiguous":
-      return warn({
-        aspect: "css-part",
-        rule: resolution.stage === "member" ? "ambiguous-surface" : "ambiguous-reference",
-        tag: "csspart",
-        message:
-          resolution.stage === "member"
-            ? `Documented shadow part "${name}" matches multiple CSS occurrences.`
-            : `Record "${info.entry.name}" is ambiguous in the CSS index.`,
-        record: info.entry.name,
-        span,
-      });
-    case "invalid-subject":
-      return warn({
-        aspect: "css-part",
-        rule: "invalid-surface-subject",
-        tag: "csspart",
-        message: `Invalid @csspart subject ${JSON.stringify(name)}.`,
-        record: info.entry.name,
-        span,
-      });
-    case "missing":
-      return warn({
-        aspect: "css-part",
-        rule: "surface-not-found",
-        tag: "csspart",
-        message: `Documented shadow part "${name}" of "${info.entry.name}" has no matching CSS ::part() selector.`,
-        record: info.entry.name,
-        span,
-      });
-    default:
-      return undefined;
-  }
+  return cssPartResolutionDiagnostic(resolution, info.entry.name, name, span);
 }
 
 /** Providers for documented shadow parts. */
@@ -227,6 +232,47 @@ function selectorSurfaceLookup(
   }));
 }
 
+/** Formats a pseudo-element resolution into a diagnostic. */
+function pseudoElementResolutionDiagnostic(
+  resolution: ReturnType<typeof resolveSelectorMemberReference>,
+  recordName: string,
+  authoredSubject: string,
+  span: Diagnostic["span"],
+): Diagnostic | undefined {
+  if (resolution.status === "resolved" || resolution.status === "unavailable") return undefined;
+  if (resolution.status === "ambiguous") {
+    const member = resolution.stage === "member";
+    return warn({
+      aspect: "record",
+      rule: member ? "ambiguous-surface" : "ambiguous-reference",
+      tag: "pseudo",
+      message: member
+        ? `Documented pseudo-element "${authoredSubject}" matches multiple CSS selectors.`
+        : `Record "${recordName}" is ambiguous in the CSS index.`,
+      record: recordName,
+      span,
+    });
+  }
+  if (resolution.status === "invalid-subject") {
+    return warn({
+      aspect: "record",
+      rule: "invalid-surface-subject",
+      tag: "pseudo",
+      message: `Invalid @pseudo subject ${JSON.stringify(authoredSubject)}.`,
+      record: recordName,
+      span,
+    });
+  }
+  return warn({
+    aspect: "record",
+    rule: "surface-not-found",
+    tag: "pseudo",
+    message: `Documented pseudo-element "${authoredSubject}" of "${recordName}" has no matching CSS selector.`,
+    record: recordName,
+    span,
+  });
+}
+
 /** Reports invalid, missing, or ambiguous pseudo-element descriptions. */
 function authoredPseudoElementDiagnostic(
   info: RecordInfo,
@@ -247,46 +293,7 @@ function authoredPseudoElementDiagnostic(
     },
     lookup,
   );
-  switch (resolution.status) {
-    case "resolved":
-    case "unavailable":
-      return undefined;
-    case "ambiguous": {
-      const rule = resolution.stage === "member" ? "ambiguous-surface" : "ambiguous-reference";
-      const message =
-        resolution.stage === "member"
-          ? `Documented pseudo-element "${authoredSubject}" matches multiple CSS selectors.`
-          : `Record "${info.entry.name}" is ambiguous in the CSS index.`;
-      return warn({
-        aspect: "record",
-        rule,
-        tag: "pseudo",
-        message,
-        record: info.entry.name,
-        span,
-      });
-    }
-    case "invalid-subject":
-      return warn({
-        aspect: "record",
-        rule: "invalid-surface-subject",
-        tag: "pseudo",
-        message: `Invalid @pseudo subject ${JSON.stringify(authoredSubject)}.`,
-        record: info.entry.name,
-        span,
-      });
-    case "missing":
-      return warn({
-        aspect: "record",
-        rule: "surface-not-found",
-        tag: "pseudo",
-        message: `Documented pseudo-element "${authoredSubject}" of "${info.entry.name}" has no matching CSS selector.`,
-        record: info.entry.name,
-        span,
-      });
-    default:
-      return undefined;
-  }
+  return pseudoElementResolutionDiagnostic(resolution, info.entry.name, authoredSubject, span);
 }
 
 /** Routes qualified pseudo subjects separately from root pseudo-elements. */
@@ -397,44 +404,38 @@ function authoredStateResolutionDiagnostic(
   span: Diagnostic["span"],
   resolution: ReturnType<typeof resolveSelectorMemberReference>,
 ): Diagnostic | undefined {
-  switch (resolution.status) {
-    case "resolved":
-    case "unavailable":
-      return undefined;
-    case "ambiguous": {
-      const isMemberAmbiguous = resolution.stage === "member";
-      return warn({
-        aspect: "record",
-        rule: isMemberAmbiguous ? "ambiguous-surface" : "ambiguous-reference",
-        tag: "cssstate",
-        message: isMemberAmbiguous
-          ? `Documented CSS state "${authoredSubject}" matches multiple selectors.`
-          : `Record "${info.entry.name}" is ambiguous in the CSS index.`,
-        record: info.entry.name,
-        span,
-      });
-    }
-    case "invalid-subject":
-      return warn({
-        aspect: "record",
-        rule: "invalid-surface-subject",
-        tag: "cssstate",
-        message: `Invalid @cssstate subject ${JSON.stringify(authoredSubject)}.`,
-        record: info.entry.name,
-        span,
-      });
-    case "missing":
-      return warn({
-        aspect: "record",
-        rule: "surface-not-found",
-        tag: "cssstate",
-        message: `Documented CSS state "${authoredSubject}" of "${info.entry.name}" has no matching selector.`,
-        record: info.entry.name,
-        span,
-      });
-    default:
-      return undefined;
+  if (resolution.status === "resolved" || resolution.status === "unavailable") return undefined;
+  if (resolution.status === "ambiguous") {
+    const isMemberAmbiguous = resolution.stage === "member";
+    return warn({
+      aspect: "record",
+      rule: isMemberAmbiguous ? "ambiguous-surface" : "ambiguous-reference",
+      tag: "cssstate",
+      message: isMemberAmbiguous
+        ? `Documented CSS state "${authoredSubject}" matches multiple selectors.`
+        : `Record "${info.entry.name}" is ambiguous in the CSS index.`,
+      record: info.entry.name,
+      span,
+    });
   }
+  if (resolution.status === "invalid-subject") {
+    return warn({
+      aspect: "record",
+      rule: "invalid-surface-subject",
+      tag: "cssstate",
+      message: `Invalid @cssstate subject ${JSON.stringify(authoredSubject)}.`,
+      record: info.entry.name,
+      span,
+    });
+  }
+  return warn({
+    aspect: "record",
+    rule: "surface-not-found",
+    tag: "cssstate",
+    message: `Documented CSS state "${authoredSubject}" of "${info.entry.name}" has no matching selector.`,
+    record: info.entry.name,
+    span,
+  });
 }
 
 /** A source kind and member-map key for an AST-derived at-rule surface. */
