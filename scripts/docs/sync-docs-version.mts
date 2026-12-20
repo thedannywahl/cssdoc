@@ -342,8 +342,30 @@ function promoteDocs(
   const docs = join(root, "docs");
   const current = join(docs, "current");
   const archive = archiveKey ? join(docs, "archive", archiveKey) : undefined;
+  assertPromotionPreflight(docs, snapshot, current, archive);
+  promoteDocsTransaction(docs, snapshot, current, archive, archiveKey, writeRegistry);
+}
+
+/** Validates promotion paths before staging or replacing docs. */
+function assertPromotionPreflight(
+  docs: string,
+  snapshot: string,
+  current: string,
+  archive: string | undefined,
+): void {
   if (archive && existsSync(archive)) throw new Error(`Refusing to overwrite archive ${archive}`);
   assertNoExamples(snapshot, current);
+}
+
+/** Executes promotion staging, commit, and rollback. */
+function promoteDocsTransaction(
+  docs: string,
+  snapshot: string,
+  current: string,
+  archive: string | undefined,
+  archiveKey: string | undefined,
+  writeRegistry?: () => void,
+): void {
   const staging = mkdtempSync(join(docs, ".promotion-"));
   const replacement = join(staging, "replacement");
   const previous = join(staging, "previous");

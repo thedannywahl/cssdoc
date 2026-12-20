@@ -339,6 +339,14 @@ export function checkFileLineExceptions(
   }
 }
 
+/** Finds the exact tracked files covered by one line-length exception. */
+function exceptionMatches(
+  override: ReturnType<typeof readFileLinePolicy>["overrides"][number],
+  files: readonly string[],
+): string[] {
+  return files.filter((file) => override.files.some((pattern) => matchesGlob(file, pattern)));
+}
+
 /** Check one exception against the tracked file and its applicable baseline. */
 function checkFileLineException(
   override: ReturnType<typeof readFileLinePolicy>["overrides"][number],
@@ -347,9 +355,7 @@ function checkFileLineException(
   files: readonly string[],
   read: (path: string) => string,
 ): void {
-  const matches = files.filter((file) =>
-    override.files.some((pattern) => matchesGlob(file, pattern)),
-  );
+  const matches = exceptionMatches(override, files);
   if (override.files.length !== 1 || matches.length !== 1 || override.files[0] !== matches[0]) {
     throw new Error(
       `A file-length exception must name exactly one tracked file: ${override.files.join(", ")}.`,
