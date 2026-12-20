@@ -396,6 +396,16 @@ function unsafeStructureIgnoreMigration(
   if (Object.hasOwn(config, "structureIgnore")) return !canMigrateStructureIgnore(config, options);
   if (!Array.isArray(config.extends) || config.extends.length === 0) return false;
   const { ruleOptions } = config;
+  return unsafeInheritedStructureIgnore(ruleOptions, config, options);
+}
+
+/** Resolves inherited structure-ignore migration safety. */
+function unsafeInheritedStructureIgnore(
+  ruleOptions: unknown,
+  config: Record<string, unknown>,
+  options: CssDocConfigMigrationOptions,
+): boolean {
+  if (!Array.isArray(config.extends)) return false;
   if (isRecord(ruleOptions) && Object.hasOwn(ruleOptions, "structureIgnore")) return false;
   if (
     config.extends.length === 1 &&

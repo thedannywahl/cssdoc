@@ -47,6 +47,18 @@ function migratePropertySyntax(
   if (!property) return { edits: [], issues: [] };
   const tail = tag.argument.slice(property.authoredName.length);
   const match = LEGACY_PROPERTY_SYNTAX.exec(tail);
+  return migratePropertySyntaxMatch(source, tag, property, tail, match);
+}
+
+/** Applies or reviews a legacy property syntax match. */
+function migratePropertySyntaxMatch(
+  source: string,
+  tag: AuthoredDocTag,
+  property: ReturnType<typeof parseCssDocPropertyName>,
+  tail: string,
+  match: RegExpExecArray | null,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
+  if (!property) return { edits: [], issues: [] };
   if (!match) {
     return {
       edits: [],
