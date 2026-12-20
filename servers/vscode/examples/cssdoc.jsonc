@@ -1,8 +1,11 @@
 {
   // A playground config showing common cssdoc settings. Remove options you don't need; see the schema
   // for details:
-  "$schema": "https://cssdoc.dev/cssdoc.schema.json",
+  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
   "configVersion": 1,
+
+  // Index the standalone stylesheet and the embedded interpolation example for consumer features.
+  "sources": ["components.css", "interpolation.ts"],
 
   // Inherit tag definitions from other cssdoc configs or packages. Default: none.
   "extends": [],
@@ -60,7 +63,7 @@
     "missing-summary": "warn", // a documented component has no summary
     "undocumented-surface": "warn", // a documented CSS surface has no matching description
     "empty-prose": "warn", // a prose tag has no description or content
-    "deprecated-requires-canonical": "warn", // @deprecated modifier without a {@link} replacement
+    "deprecated-requires-canonical": "warn", // deprecated modifier without a replacement
     "surface-not-found": "warn", // a documented name never appears in the stylesheet
     "unknown-modifier": "warn", // a used modifier isn't documented on the component
     "deprecated-modifier": "warn", // a used modifier is marked @deprecated
