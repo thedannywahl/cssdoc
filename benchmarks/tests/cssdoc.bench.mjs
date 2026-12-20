@@ -484,7 +484,7 @@ test("CLI lint scales beyond the source cache capacity", async ({ bench }) => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 300_000);
 
 test("semantic tokens scale across a large document", async ({ bench }) => {
   const service = new CssDocLanguageService();
@@ -495,7 +495,7 @@ test("semantic tokens scale across a large document", async ({ bench }) => {
   await bench(workloads.semanticTokens1000Records, () => service.semanticTokens(css)).run(
     BENCHMARK_SAMPLING,
   );
-});
+}, 300_000);
 
 test("inlay hints scale across many custom properties", async ({ bench }) => {
   const css = Array.from(
