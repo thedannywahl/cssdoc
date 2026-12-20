@@ -234,7 +234,7 @@ function renderDigestEntry(
   const stage = e.releaseStage ? ` [${e.releaseStage}]` : "";
   const visibility = e.visibility === "internal" ? " [internal]" : "";
   lines.push(
-    `## ${e.name}${kind}${stage}${visibility}${e.className ? ` — \`${e.className}\`` : ""}`,
+    `## ${clean(e.name)}${kind}${stage}${visibility}${e.className ? ` — \`${e.className}\`` : ""}`,
   );
   if (e.summary) lines.push(digestSummary(e, references));
   if (e.deprecated !== undefined) {

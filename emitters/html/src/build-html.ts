@@ -34,7 +34,7 @@ import { escapeHtml } from "./document.ts";
 import { renderIndexPage } from "./index-page.ts";
 import { renderProjectedPage } from "./page/render-page.ts";
 import type { RelatedResolver } from "./sections.ts";
-import { pageSubcomponents } from "./subcomponents.ts";
+import { componentResolver, pageSubcomponents, type ComponentResolver } from "./subcomponents.ts";
 import {
   resolveHtmlDocumentOptions,
   type HtmlDocumentOptions,
@@ -80,6 +80,7 @@ export interface BuildHtmlResult {
   indexPath: string;
 }
 
+/* eslint-disable max-lines-per-function -- One build coordinates projection, preflight, and page writes. */
 /**
  * Resolve the input model and write one HTML page per visible record plus `index.html`. Records are
  * sorted by name; internal records are omitted unless explicitly included.
@@ -116,8 +117,32 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
     options.project?.lookupFor ?? options.lookupFor,
   );
   const membersByParent = resolvedMembers(entries);
+  const resolvers = new Map<string, ComponentResolver>();
+  const resolverFor = (baseHref: string): ComponentResolver => {
+    const existing = resolvers.get(baseHref);
+    if (existing) return existing;
+    const resolver = componentResolver(
+      entries,
+      {
+        destinations: options.destinations,
+        providers: options.project?.providers,
+        includeInternal: options.includeInternal,
+      },
+      baseHref,
+    );
+    resolvers.set(baseHref, resolver);
+    return resolver;
+  };
   const generatedPages = entries.map((entry) =>
-    renderPageFile(entry, entries, membersByParent, options, resolveRelated, documentOptions),
+    renderPageFile(
+      entry,
+      entries,
+      membersByParent,
+      options,
+      resolveRelated,
+      documentOptions,
+      resolverFor,
+    ),
   );
   const indexPath = join(options.outDir, "index.html");
   const indexHtml = renderIndexPage(
@@ -128,6 +153,7 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
       includePrivate: true,
       destinations: options.destinations,
       ...documentOptions,
+      projectedEntries: entries,
     },
     {
       baseHref: "./",
@@ -145,6 +171,7 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
   updatePageManifest(options.outDir, previous, entries, options.destinations);
   return { entries, pages: generatedPages.map((page) => page.path), indexPath };
 }
+/* eslint-enable max-lines-per-function -- BuildHTML coordination. */
 
 /** Updates generated-file ownership after all pages have been written. */
 function updatePageManifest(
@@ -170,6 +197,7 @@ function renderPageFile(
   options: BuildHtmlOptions,
   resolveRelated: RelatedResolver,
   documentOptions: ResolvedHtmlDocumentOptions,
+  resolverFor: (baseHref: string) => ComponentResolver,
 ): { path: string; html: string } {
   const path = join(options.outDir, `${resolveEntryDestination(entry, options.destinations)}.html`);
   const baseHref = relative(dirname(path), options.outDir).replaceAll("\\", "/") || ".";
@@ -199,6 +227,7 @@ function renderPageFile(
         includeInternal: options.includeInternal,
       },
       baseHref,
+      resolverFor(baseHref),
     ),
   );
   return { path, html };

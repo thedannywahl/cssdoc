@@ -6,13 +6,14 @@
  * @module \@cssdoc/cli
  */
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, matchesGlob, parse as parsePath, relative, resolve, sep } from "node:path";
+import { dirname, parse as parsePath, relative, resolve, sep } from "node:path";
 
 import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
 import { detectEmbeddedHost, lintCssDocsFromSource } from "@cssdoc/embedded";
 import { createNodeEmbeddedOptionsLoader } from "@cssdoc/embedded-estree/node";
 import { lintCssDocs, lintOptionsForFile, type Violation } from "@cssdoc/lint-core";
+import ignore from "ignore";
 
 /** One file's lint results. */
 export interface FileResult {
@@ -61,12 +62,17 @@ export interface LintCliResult {
 
 /** Loads and caches valid configs per source folder. */
 const loadConfig = createConfigLoader();
-
-/** Stores one Git ignore glob and whether it negates an earlier match. */
-interface IgnorePattern {
-  pattern: string;
-  negated: boolean;
+/** Escapes GitHub Actions workflow-command data. */
+function escapeWorkflowCommand(value: string): string {
+  return value
+    .replaceAll("%", "%25")
+    .replaceAll("\r", "%0D")
+    .replaceAll("\n", "%0A")
+    .replaceAll(":", "%3A")
+    .replaceAll(",", "%2C");
 }
+/** Separates Unix and Windows newline characters in ignore files. */
+const GITIGNORE_LINE_ENDING = /\r?\n/u;
 
 /** Converts a relative path to slash-separated form for glob matching. */
 function posixRelative(from: string, to: string): string {
@@ -84,57 +90,44 @@ function findIgnoreRoot(cwd: string): string {
   }
 }
 
-/** Reads non-empty Git ignore patterns from the root's `.gitignore`, if present. */
-function readIgnorePatterns(root: string): IgnorePattern[] {
-  const file = resolve(root, ".gitignore");
-  if (!existsSync(file)) return [];
-  return readFileSync(file, "utf8")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !line.startsWith("#"))
-    .map((line) => {
-      const negated = line.startsWith("!");
-      return { pattern: negated ? line.slice(1) : line, negated };
-    })
-    .filter((entry) => entry.pattern.length > 0);
-}
-
-/** Checks a repository-relative path against one Git ignore pattern. */
-function ignorePatternMatches(file: string, pattern: string): boolean {
-  const directoryOnly = pattern.endsWith("/");
-  let glob = pattern.startsWith("/") ? pattern.slice(1) : pattern;
-  if (glob.endsWith("/")) glob = glob.slice(0, -1);
-  if (!glob) return false;
-  if (!glob.includes("/")) glob = `**/${glob}`;
-  if (directoryOnly) glob = `${glob}/**`;
-  return (
-    matchesGlob(file, glob) || matchesGlob(file, glob.startsWith("**/") ? glob.slice(3) : glob)
-  );
-}
-
 /** Applies Git ignore rules and always excludes dependency directories. */
-function isIgnored(
-  file: string,
-  ignoreRoot: string,
-  patterns: readonly IgnorePattern[],
-  respectIgnore: boolean,
-): boolean {
+/* eslint-disable complexity -- Ignore handling combines dependency and nested Git rules. */
+/** Applies root and nested Git ignore rules and dependency exclusions. */
+function isIgnored(file: string, ignoreRoot: string, respectIgnore: boolean): boolean {
   const relativeFile = posixRelative(ignoreRoot, file);
   if (relativeFile === "node_modules" || relativeFile.startsWith("node_modules/")) return true;
   if (relativeFile.includes("/node_modules/")) return true;
   if (!respectIgnore) return false;
-  let ignored = false;
-  for (const { pattern, negated } of patterns) {
-    if (ignorePatternMatches(relativeFile, pattern)) ignored = !negated;
+  if (relativeFile.startsWith("../") || relativeFile === "..") return false;
+  const matcher = ignore();
+  const rootIgnore = resolve(ignoreRoot, ".gitignore");
+  if (existsSync(rootIgnore)) matcher.add(readFileSync(rootIgnore, "utf8"));
+  let directory = dirname(file);
+  const gitignoreFiles: string[] = [];
+  while (directory === ignoreRoot || directory.startsWith(`${ignoreRoot}/`)) {
+    const gitignore = resolve(directory, ".gitignore");
+    if (existsSync(gitignore)) gitignoreFiles.push(gitignore);
+    if (directory === ignoreRoot) break;
+    directory = dirname(directory);
   }
-  return ignored;
+  for (const gitignore of gitignoreFiles.reverse()) {
+    const base = posixRelative(ignoreRoot, dirname(gitignore));
+    const prefix = base === "." ? "" : `${base}/`;
+    const patterns = readFileSync(gitignore, "utf8")
+      .split(GITIGNORE_LINE_ENDING)
+      .filter((line) => line.length > 0 && !line.startsWith("#"))
+      .map((line) => `${prefix}${line}`);
+    matcher.add(patterns);
+  }
+  return matcher.ignores(relativeFile);
 }
+/* eslint-enable complexity -- CLI ignore handling. */
 
 /**
  * Expand lint input paths/globs into a stable list of absolute filenames.
  *
  * Patterns resolve from cwd and duplicate matches are removed. The nearest Git root's .gitignore
- * is applied; nested ignore files are not loaded, and dependency directories are always excluded.
+ * root and nested ignore files are applied, and dependency directories are always excluded.
  * Selection does not validate CSS syntax or load project configuration.
  *
  * @param globs - Paths or Node glob patterns, preferably passed without shell expansion.
@@ -155,13 +148,12 @@ export function resolveFiles(
 function selectFiles(globs: string[], cwd: string, options: { ignore?: boolean }) {
   const found = new Set<string>();
   const ignoreRoot = findIgnoreRoot(cwd);
-  const ignorePatterns = options.ignore === false ? [] : readIgnorePatterns(ignoreRoot);
   const missing: string[] = [];
   for (const pattern of globs) {
     const matches = globSync(pattern, { cwd });
     const selected = matches
       .map((match) => resolve(cwd, match))
-      .filter((file) => !isIgnored(file, ignoreRoot, ignorePatterns, options.ignore !== false));
+      .filter((file) => !isIgnored(file, ignoreRoot, options.ignore !== false));
     for (const file of selected) found.add(file);
     if (selected.length === 0) {
       missing.push(
@@ -230,6 +222,7 @@ export class CssDocInputError extends Error {
   }
 }
 
+/* eslint-disable max-lines-per-function -- Project selection and fix relinting stay together for one invocation. */
 /**
  * Lint selected files against their governing projects, optionally applying deterministic fixes.
  *
@@ -267,8 +260,15 @@ export function lintFiles(
       }
       let project = projects.get(configFile.filePath);
       if (!project) {
-        project = loadProject(configFile);
-        projects.set(configFile.filePath, project);
+        try {
+          project = loadProject(configFile);
+          projects.set(configFile.filePath, project);
+        } catch (error) {
+          if (error instanceof CssDocProjectLoadError) {
+            return lintOptionsForFile(configFile, file, { referenceScopeComplete: false });
+          }
+          throw error;
+        }
       }
       if (project.messages.length > 0) {
         throw new CssDocProjectLoadError(project.messages.join("\n"));
@@ -280,9 +280,22 @@ export function lintFiles(
     const embeddedOptions = { filename: file, host, ...embedded?.(file) };
     const lint = (text: string): Violation[] => {
       const lintOptions = optionsForSource();
-      return host
-        ? lintCssDocsFromSource(text, { ...lintOptions, ...embeddedOptions })
-        : lintCssDocs(text, { ...lintOptions, parse: resolveParser(dialectForFilename(file)) });
+      try {
+        return host
+          ? lintCssDocsFromSource(text, { ...lintOptions, ...embeddedOptions })
+          : lintCssDocs(text, { ...lintOptions, parse: resolveParser(dialectForFilename(file)) });
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        return [
+          {
+            rule: "missing-summary",
+            message: `cssdoc-host-parser: ${error.message}`,
+            record: "",
+            line: 1,
+            severity: "error",
+          },
+        ];
+      }
     };
     let violations = lint(source);
     if (options.fix) {
@@ -297,6 +310,7 @@ export function lintFiles(
     return { file: relative(cwd, file), violations };
   });
 }
+/* eslint-enable max-lines-per-function -- CLI lint invocation. */
 
 /** Formats per-file violations and aggregate counts for terminal output. */
 function formatPretty(results: FileResult[]): string {
@@ -327,8 +341,9 @@ function appendPrettyFile(
   for (const violation of violations) {
     if (violation.severity === "error") errors++;
     else warnings++;
+    const column = violation.span?.start.column ?? 1;
     lines.push(
-      `  ${violation.line}:0  ${violation.severity}  [${violation.rule}] ${violation.message}`,
+      `  ${violation.line}:${column}  ${violation.severity}  [${violation.rule}] ${violation.message}`,
     );
   }
   return { errors, warnings };
@@ -340,7 +355,15 @@ function formatGithub(results: FileResult[]): string {
   for (const { file, violations } of results) {
     for (const v of violations) {
       const level = v.severity === "error" ? "error" : "warning";
-      lines.push(`::${level} file=${file},line=${v.line}::[${v.rule}] ${v.message}`);
+      const column = v.span?.start.column;
+      const properties = [
+        `file=${escapeWorkflowCommand(file)}`,
+        `line=${v.line}`,
+        ...(column ? [`col=${column}`] : []),
+      ];
+      lines.push(
+        `::${level} ${properties.join(",")}::[${escapeWorkflowCommand(v.rule)}] ${escapeWorkflowCommand(v.message)}`,
+      );
     }
   }
   return lines.join("\n");

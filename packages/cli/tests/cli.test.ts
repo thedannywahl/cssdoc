@@ -208,7 +208,7 @@ test("lintFiles resolves local interpolation literals and supports opting out", 
   }
 });
 
-test("lintFiles surfaces JavaScript parse errors unless resolution is disabled", () => {
+test("lintFiles falls back to a host-parser diagnostic and continues", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-invalid-host-"));
   try {
     writeFileSync(
@@ -216,7 +216,14 @@ test("lintFiles surfaces JavaScript parse errors unless resolution is disabled",
       "const = ; const style = css`/** @component card */ .card {}`;",
     );
 
-    expect(() => lintFiles(["card.ts"], dir)).toThrow(SyntaxError);
+    const { violations } = lintFiles(["card.ts"], dir)[0];
+
+    expect(
+      violations.some(
+        (violation) =>
+          violation.rule === "missing-summary" && violation.message.includes("cssdoc-host-parser"),
+      ),
+    ).toBe(true);
     expect(() => lintFiles(["card.ts"], dir, { resolveInterpolations: false })).not.toThrow();
   } finally {
     rmSync(dir, { recursive: true, force: true });

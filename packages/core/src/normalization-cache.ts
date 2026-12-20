@@ -8,7 +8,7 @@ export function cachedNormalization<T>(cache: Map<string, T>, key: string, compu
   if (key.length > 2048) return compute();
   if (cache.has(key)) return cache.get(key)!;
   const result = compute();
-  if (cache.size >= 512) {
+  if (cache.size >= 4096) {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);
   }
