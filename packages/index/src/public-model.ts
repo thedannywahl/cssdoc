@@ -389,18 +389,23 @@ function projectCustomBlocks(
   const occurrences = original.customBlockData.occurrences.flatMap((occurrence, i) => {
     if (hasPrivateOrAmbiguousCustomBlockHeader(occurrence, options.configuration, true)) return [];
     const path = `customBlockData.occurrences[${i}]`;
-    if (options.configuration === undefined) {
-      return [
-        {
-          ...occurrence,
-        },
-      ];
-    }
-    assertKnownCustomBlockInlineTags(occurrence.rawText, options.configuration);
+    assertKnownCustomBlockInlineTags(
+      occurrence.rawText,
+      options.configuration,
+      options.configuration === undefined,
+    );
     if (occurrence.state !== "untyped") {
-      assertKnownCustomBlockInlineTags(occurrence.rawValue, options.configuration);
+      assertKnownCustomBlockInlineTags(
+        occurrence.rawValue,
+        options.configuration,
+        options.configuration === undefined,
+      );
       if (occurrence.prose !== undefined) {
-        assertKnownCustomBlockInlineTags(occurrence.prose, options.configuration);
+        assertKnownCustomBlockInlineTags(
+          occurrence.prose,
+          options.configuration,
+          options.configuration === undefined,
+        );
       }
     }
     return [

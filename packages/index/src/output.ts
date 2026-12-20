@@ -4,7 +4,6 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import {
   isPortableSourceKey,
-  isReservedOutputName,
   isValidOutputDestination,
   resolveEntryDestination,
   type CssDocEntry,
@@ -43,26 +42,6 @@ function validateOutputPath(outDir: string, page: string): void {
   }
 }
 
-/** Reject nonportable slugs even when no current record selects them. */
-function validateDestinations(destinations: Readonly<Record<string, string>> | undefined): void {
-  for (const [reference, destination] of Object.entries(destinations ?? {})) {
-    if (!isValidOutputDestination(destination)) {
-      throw new TypeError(
-        `Invalid output destination ${JSON.stringify(destination)} for ${JSON.stringify(reference)}; use lowercase, hyphenated, extensionless path segments.`,
-      );
-    }
-  }
-}
-
-/** Reject derived Windows device names before any output is written. */
-function validateRecordDestination(entry: CssDocEntry, destination: string): void {
-  if (destination.split("/").some((segment) => isReservedOutputName(segment))) {
-    throw new TypeError(
-      `Invalid output destination "${destination}" for ${entry.kind}:${entry.name}; configure a portable destination.`,
-    );
-  }
-}
-
 /** Reject output files that would need to act as directories. */
 function validatePathHierarchy(paths: ReadonlyMap<string, string>): void {
   for (const [path, owner] of paths) {
@@ -75,6 +54,17 @@ function validatePathHierarchy(paths: ReadonlyMap<string, string>): void {
         );
       }
       parent = dirname(parent);
+    }
+  }
+}
+
+/** Rejects explicit output destinations that are not portable path segments. */
+function validateDestinations(destinations: Readonly<Record<string, string>> | undefined): void {
+  for (const [reference, destination] of Object.entries(destinations ?? {})) {
+    if (!isValidOutputDestination(destination)) {
+      throw new TypeError(
+        `Invalid output destination ${JSON.stringify(destination)} for ${JSON.stringify(reference)}; use lowercase, hyphenated, extensionless path segments.`,
+      );
     }
   }
 }
@@ -104,12 +94,6 @@ export function preflightOutputDestinations(
   validateParent(outDir, join(outDir, directory));
   for (const entry of entries) {
     const destination = resolveEntryDestination(entry, destinations);
-    if (!isValidOutputDestination(destination)) {
-      throw new TypeError(
-        `Invalid output destination "${destination}" for ${entry.kind}:${entry.name}; configure a portable destination.`,
-      );
-    }
-    validateRecordDestination(entry, destination);
     const path = join(outDir, directory, `${destination}.${extension}`);
     if (directory) validateOutputPath(join(outDir, directory), path);
     register(path, `${entry.kind}:${entry.name} (${entry.source?.file ?? "source unavailable"})`);

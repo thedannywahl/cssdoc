@@ -76,9 +76,13 @@ export function hasPrivateOrAmbiguousCustomBlockHeader(
 }
 
 /** An absent active vocabulary can't rule out a configured alias for a link. */
-function hasIndeterminateMeaning(name: string, configuration: CssDocConfiguration): boolean {
+function hasIndeterminateMeaning(
+  name: string,
+  configuration: CssDocConfiguration,
+  hasActiveConfiguration: boolean,
+): boolean {
   const definition = configuration.tryGetTagDefinition(name);
-  if (!definition) return false;
+  if (!definition) return !hasActiveConfiguration;
   return configuration.isTagSupported(definition) && !configuration.tryResolveTagDefinition(name);
 }
 
@@ -97,7 +101,8 @@ export function assertKnownCustomBlockInlineTags(
   )) {
     if (
       !candidate.closed ||
-      (!allowUnknown && hasIndeterminateMeaning(candidate.name, configuration))
+      (!allowUnknown &&
+        hasIndeterminateMeaning(candidate.name, configuration, activeConfiguration !== undefined))
     ) {
       throw new Error(
         `Cannot safely project custom block inline tag @${candidate.name}; supply its active configuration and correct its syntax.`,
