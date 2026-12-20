@@ -92,14 +92,20 @@ function consistentProjection(results: string[], entry: CssDocEntry, path: strin
 /** Creates a source-aware projector for prose fields on one original record. */
 function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
   return (
-    text: string | undefined,
+    text: unknown,
     path: string,
     explicitMode?: "plain" | "markdown",
     sourcePath = path,
     origin?: CssDocEntry["inheritedFrom"] | null,
   ): string | undefined => {
     if (text === undefined) return undefined;
-    const bodies = matchingProseBodies(original, text, origin);
+    const projectedText =
+      typeof text === "string"
+        ? text
+        : typeof text === "number" || typeof text === "boolean"
+          ? String(text)
+          : (JSON.stringify(text) ?? "");
+    const bodies = matchingProseBodies(original, projectedText, origin);
     const fieldBodies = bodies.filter((body) => body.field === sourcePath);
     const matchingBodies = fieldBodies.length > 0 ? fieldBodies : bodies;
     const modes = explicitMode
@@ -108,8 +114,15 @@ function proseProjector(original: CssDocEntry, options: PublicModelOptions) {
     if (modes.length === 0) modes.push("markdown");
     const results = modes.map(
       (mode) =>
-        projectStructured(text, mode, sourcePath, path, origin ?? undefined, original, options)
-          .text,
+        projectStructured(
+          projectedText,
+          mode,
+          sourcePath,
+          path,
+          origin ?? undefined,
+          original,
+          options,
+        ).text,
     );
     return consistentProjection(results, original, path);
   };
@@ -353,7 +366,7 @@ function projectLegacyCustomBlocks(
         ) {
           return [];
         }
-        assertKnownCustomBlockInlineTags(text, options.configuration);
+        assertKnownCustomBlockInlineTags(text, options.configuration, true);
         return [project(text, `customBlocks.${tag}[${i}]`)!];
       });
       return visible.length > 0 ? [[tag, visible]] : [];
@@ -374,8 +387,15 @@ function projectCustomBlocks(
     return { customBlocks: Object.keys(customBlocks).length > 0 ? customBlocks : undefined };
   }
   const occurrences = original.customBlockData.occurrences.flatMap((occurrence, i) => {
-    if (hasPrivateOrAmbiguousCustomBlockHeader(occurrence, options.configuration)) return [];
+    if (hasPrivateOrAmbiguousCustomBlockHeader(occurrence, options.configuration, true)) return [];
     const path = `customBlockData.occurrences[${i}]`;
+    if (options.configuration === undefined) {
+      return [
+        {
+          ...occurrence,
+        },
+      ];
+    }
     assertKnownCustomBlockInlineTags(occurrence.rawText, options.configuration);
     if (occurrence.state !== "untyped") {
       assertKnownCustomBlockInlineTags(occurrence.rawValue, options.configuration);
@@ -383,19 +403,19 @@ function projectCustomBlocks(
         assertKnownCustomBlockInlineTags(occurrence.prose, options.configuration);
       }
     }
-    if (
-      occurrence.state !== "untyped" &&
-      project(occurrence.rawValue, `${path}.rawValue`, "markdown") !== occurrence.rawValue
-    ) {
-      return [];
-    }
     return [
       {
         ...occurrence,
         rawText: project(occurrence.rawText, `${path}.rawText`, "markdown")!,
-        ...(occurrence.state !== "untyped" && occurrence.prose !== undefined
-          ? { prose: project(occurrence.prose, `${path}.prose`, "markdown") }
-          : {}),
+        ...(occurrence.state === "untyped"
+          ? {}
+          : { rawValue: project(occurrence.rawValue, `${path}.rawValue`, "markdown") }),
+        ...(occurrence.state === "untyped" || occurrence.value === undefined
+          ? {}
+          : { value: project(occurrence.value, `${path}.value`, "markdown") }),
+        ...(occurrence.state === "untyped" || occurrence.prose === undefined
+          ? {}
+          : { prose: project(occurrence.prose, `${path}.prose`, "markdown") }),
       },
     ];
   });

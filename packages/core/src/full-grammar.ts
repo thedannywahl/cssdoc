@@ -46,7 +46,11 @@ export function markdownCodeRanges(
     }
     for (const child of node.children ?? []) visit(child);
   };
-  visit(fromMarkdown(text));
+  try {
+    visit(fromMarkdown(text));
+  } catch {
+    // A malformed or unsupported Markdown fragment should not block custom-block projection.
+  }
   const tags = scanInlineTags(text, configuration).filter((tag) => tag.closed);
   return ranges
     .filter(
