@@ -10,6 +10,7 @@ import type { CssDocIndex, RecordInfo } from "@cssdoc/index";
 
 import { headerArgumentWithoutMetadata } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
+import { warn } from "./diagnostics.ts";
 import { hasPrivateSurfaceProse, undocumentedPartSurfaces } from "./part-surface.ts";
 import type { AuthoredRecordTag } from "./surface.ts";
 
@@ -86,11 +87,51 @@ function hasDocumentedRootModifier(
   });
 }
 
+/** Reports bare modifier subjects that match more than one part surface. */
+function ambiguousBareModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
+  return (info.authoredDocTags ?? []).flatMap((tag) => {
+    if (tag.canonicalName !== "modifier" || !tag.known) return [];
+    const selector = headerArgumentWithoutMetadata(tag);
+    if (!selector || parsePartModifierArg(selector)) return [];
+    const target = selectorKey(
+      [".", "[", "#", ":"].some((prefix) => selector.startsWith(prefix))
+        ? selector
+        : index.matcher.selectorFor(selector),
+      "modifier",
+    );
+    if (target.status !== "valid") return [];
+    const matches = info.entry.parts.flatMap((part) =>
+      (part.modifiers ?? []).flatMap((modifier) => {
+        const key = selectorKey(
+          modifier.selector ?? index.matcher.selectorFor(modifier.name),
+          "modifier",
+        );
+        return key.status === "valid" && key.key === target.key ? [{ part, modifier }] : [];
+      }),
+    );
+    if (matches.length < 2) return [];
+    const suggestions = [
+      ...new Set(matches.map(({ part, modifier }) => `${part.name}.${modifier.name}`)),
+    ].join(" or ");
+    return [
+      warn({
+        aspect: "modifier",
+        rule: "ambiguous-surface",
+        tag: "modifier",
+        message: `Bare modifier "${selector}" matches multiple part surfaces; use ${suggestions}.`,
+        record: info.entry.name,
+        span: tag.span ?? info.span,
+      }),
+    ];
+  });
+}
+
 /** Reports undocumented part modifiers using owner-aware source spans. */
 export function undocumentedPartModifierDiagnostics(
   info: RecordInfo,
   index: CssDocIndex,
 ): Diagnostic[] {
+  const ambiguous = ambiguousBareModifierDiagnostics(info, index);
   const surfaces = info.entry.parts
     .flatMap((part: CssPart) =>
       (part.modifiers ?? []).map((modifier) => ({
@@ -106,7 +147,10 @@ export function undocumentedPartModifierDiagnostics(
           index.matcher.matchesModifier(family, member),
         ),
     );
-  return undocumentedPartSurfaces(info, "modifier", surfaces, ({ modifier }) =>
-    hasPrivateDescription(info, modifier, index),
-  );
+  return [
+    ...ambiguous,
+    ...undocumentedPartSurfaces(info, "modifier", surfaces, ({ modifier }) =>
+      hasPrivateDescription(info, modifier, index),
+    ),
+  ];
 }
