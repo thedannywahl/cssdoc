@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   isPortableSourceKey,
   isValidOutputDestination,
+  isReservedOutputName,
   resolveEntryDestination,
   type CssDocEntry,
 } from "@cssdoc/core";
@@ -58,6 +59,15 @@ function validatePathHierarchy(paths: ReadonlyMap<string, string>): void {
   }
 }
 
+/** Rejects Windows-reserved derived output destinations. */
+function validateRecordDestination(entry: CssDocEntry, destination: string): void {
+  if (destination.split("/").some((segment) => isReservedOutputName(segment))) {
+    throw new TypeError(
+      `Invalid output destination "${destination}" for ${entry.kind}:${entry.name}; configure a portable destination.`,
+    );
+  }
+}
+
 /** Rejects explicit output destinations that are not portable path segments. */
 function validateDestinations(destinations: Readonly<Record<string, string>> | undefined): void {
   for (const [reference, destination] of Object.entries(destinations ?? {})) {
@@ -94,6 +104,7 @@ export function preflightOutputDestinations(
   validateParent(outDir, join(outDir, directory));
   for (const entry of entries) {
     const destination = resolveEntryDestination(entry, destinations);
+    validateRecordDestination(entry, destination);
     const path = join(outDir, directory, `${destination}.${extension}`);
     if (directory) validateOutputPath(join(outDir, directory), path);
     register(path, `${entry.kind}:${entry.name} (${entry.source?.file ?? "source unavailable"})`);
