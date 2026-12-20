@@ -555,7 +555,7 @@ function scanMarkdown(src: string): { regions: Region[]; blanks: Mask[] } {
   return { regions: context.regions, blanks: context.blanks };
 }
 
-/** Runs the selected host scanner or unions all scanners in auto mode. */
+/** Scans an embedded source for CSS regions and interpolation masks. */
 function scan(
   source: string,
   opts: EmbeddedOptions,
