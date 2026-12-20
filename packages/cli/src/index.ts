@@ -289,7 +289,7 @@ export function lintFiles(
       const fixed = applyFixes(source, violations);
       if (fixed !== source) {
         writeFileSync(file, fixed);
-        projects.clear();
+        projects.delete(configFile.filePath);
         source = fixed;
         violations = lint(source);
       }

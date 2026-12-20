@@ -48,6 +48,10 @@ import {
   containsStyleRule,
 } from "./scope.ts";
 
+/** Form-control elements that give `:optional` an explicit state meaning. */
+const OPTIONAL_FORM_CONTROL_SELECTOR =
+  /(?:input|select|textarea|button|option|optgroup|fieldset|output|progress)\b/iu;
+
 export { containsStyleRule } from "./scope.ts";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
@@ -474,6 +478,9 @@ function collectPseudoClassStates(
   matcher: ModifierMatcher,
 ): void {
   for (const state of matcher.pseudoStatesIn(selector)) {
+    if (state.name === "optional" && !OPTIONAL_FORM_CONTROL_SELECTOR.test(selector)) {
+      continue;
+    }
     if (!acc.states.has(state.name)) {
       acc.states.set(state.name, { name: state.name, kind: "pseudo-class" });
     }
