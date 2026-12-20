@@ -56,7 +56,7 @@ function seoTitle(
 ): string {
   return pageData.frontmatter.layout === "home"
     ? "cssdoc — TSDoc, for CSS"
-    : typeof frontmatterTitle === "string"
+    : typeof frontmatterTitle === "string" && frontmatterTitle
       ? frontmatterTitle
       : pageData.title || siteData.title;
 }
@@ -67,7 +67,7 @@ function seoDescription(
   siteData: SeoHeadContext["siteData"],
   frontmatterDescription: unknown,
 ): string {
-  return typeof frontmatterDescription === "string"
+  return typeof frontmatterDescription === "string" && frontmatterDescription
     ? frontmatterDescription
     : pageData.description || siteData.description;
 }

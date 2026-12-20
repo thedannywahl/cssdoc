@@ -330,6 +330,25 @@ test("per-page metadata uses canonical clean URLs and page-specific content", ()
   );
 });
 
+test("empty frontmatter metadata falls back to page and site metadata", () => {
+  const frontmatter = { title: "", description: "" };
+  const pageHead = headFor({ frontmatter });
+
+  expect(pageHead).toContainEqual(["meta", { property: "og:title", content: "Setup" }]);
+  expect(pageHead).toContainEqual([
+    "meta",
+    { property: "og:description", content: "Page description" },
+  ]);
+
+  const siteHead = headFor({ frontmatter, title: "", description: "" });
+
+  expect(siteHead).toContainEqual(["meta", { property: "og:title", content: "Site" }]);
+  expect(siteHead).toContainEqual([
+    "meta",
+    { property: "og:description", content: "Site description" },
+  ]);
+});
+
 test("archive pages point search engines to the current release", () => {
   for (const version of ["0.18", "0.19"]) {
     const head = headFor({ relativePath: `${version}/guide/getting-started.md` });
