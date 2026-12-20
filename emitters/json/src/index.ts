@@ -143,7 +143,7 @@ export interface WriteJsonResult {
  */
 export function writeJson(options: WriteJsonOptions): WriteJsonResult {
   const entries = projectEntries(resolveProjectModelInput(options), options).toSorted((a, b) =>
-    a.name.localeCompare(b.name),
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
   );
   preflightOutputDestinations(
     options.perRecord ? entries : [],

@@ -100,7 +100,7 @@ export function buildHtml(options: BuildHtmlOptions): BuildHtmlResult {
   });
   const entries = projectedEntries
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+    .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   preflightOutputDestinations(entries, options.outDir, "html", options.destinations, [
     "index.html",
     PAGE_MANIFEST,

@@ -296,7 +296,7 @@ function projectBuildEntries(options: BuildCssApiOptions): CssDocEntry[] {
   });
   return projected
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+    .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
 /** Selects project records or parses the legacy source input. */

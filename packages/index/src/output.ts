@@ -104,6 +104,11 @@ export function preflightOutputDestinations(
   validateParent(outDir, join(outDir, directory));
   for (const entry of entries) {
     const destination = resolveEntryDestination(entry, destinations);
+    if (!isValidOutputDestination(destination)) {
+      throw new TypeError(
+        `Invalid output destination "${destination}" for ${entry.kind}:${entry.name}; configure a portable destination.`,
+      );
+    }
     validateRecordDestination(entry, destination);
     const path = join(outDir, directory, `${destination}.${extension}`);
     if (directory) validateOutputPath(join(outDir, directory), path);

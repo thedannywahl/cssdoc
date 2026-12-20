@@ -191,7 +191,7 @@ export function renderLlms(
 
   const sorted = projected
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+    .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const references = {
     baseHref: options.baseHref ?? "./",
     extension: ".md",
