@@ -143,15 +143,7 @@ function shippedChange(
 
 /** Whether an input changes shared packed output, excluding the input's own tests. */
 function sharedBuildChange(file: string): boolean {
-  // The Rust-only Zed packager doesn't change public npm output.
-  if (
-    file === "scripts/package-zed.sh" ||
-    file === "scripts/editor/package-zed.sh" ||
-    file.includes(".test.") ||
-    file.includes(".spec.")
-  ) {
-    return false;
-  }
+  if (isExcludedBuildChange(file)) return false;
   return (
     file === "vite.config.base.ts" ||
     file === "vite.shared.ts" ||
@@ -163,6 +155,16 @@ function sharedBuildChange(file: string): boolean {
     file.startsWith("scripts/generation/sync-webref") ||
     file.startsWith("scripts/generation/sync-schema") ||
     file.startsWith("scripts/generation/sync-model-schema")
+  );
+}
+
+/** Excludes test-only and Rust-only files from shared build impact. */
+function isExcludedBuildChange(file: string): boolean {
+  return (
+    file === "scripts/package-zed.sh" ||
+    file === "scripts/editor/package-zed.sh" ||
+    file.includes(".test.") ||
+    file.includes(".spec.")
   );
 }
 

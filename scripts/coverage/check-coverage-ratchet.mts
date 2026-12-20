@@ -46,6 +46,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** Reads and validates one package coverage percentage. */
+function parseCoveragePercentage(
+  metrics: Record<string, unknown>,
+  dimension: "lines" | "branches",
+  name: string,
+  file: string,
+): ReportedCoverage {
+  const metric = metrics[dimension];
+  if (!isRecord(metric)) {
+    throw new Error(`Missing ${dimension} coverage for ${name} in ${file}`);
+  }
+  const { pct } = metric;
+  if (pct !== null && (typeof pct !== "number" || !Number.isFinite(pct) || pct < 0 || pct > 100)) {
+    throw new Error(`Invalid ${dimension} coverage for ${name} in ${file}`);
+  }
+  return { pct };
+}
+
 /**
  * Parse the package percentages used by the configured coverage floors.
  *
@@ -62,23 +80,9 @@ function parseCoverageReport(value: unknown, file: string): CoverageReport {
     if (!isRecord(metrics)) {
       throw new Error(`Invalid package coverage metrics for ${name} in ${file}`);
     }
-    const percentage = (dimension: "lines" | "branches"): ReportedCoverage => {
-      const metric = metrics[dimension];
-      if (!isRecord(metric)) {
-        throw new Error(`Missing ${dimension} coverage for ${name} in ${file}`);
-      }
-      const { pct } = metric;
-      if (
-        pct !== null &&
-        (typeof pct !== "number" || !Number.isFinite(pct) || pct < 0 || pct > 100)
-      ) {
-        throw new Error(`Invalid ${dimension} coverage for ${name} in ${file}`);
-      }
-      return { pct };
-    };
     packages[name] = {
-      lines: percentage("lines"),
-      branches: percentage("branches"),
+      lines: parseCoveragePercentage(metrics, "lines", name, file),
+      branches: parseCoveragePercentage(metrics, "branches", name, file),
     };
   }
   return { packages };

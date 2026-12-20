@@ -84,9 +84,65 @@ function requiredString(metadata: Record<string, unknown>, key: string): string 
   return value;
 }
 
+/** Reads a positive benchmark numeric setting. */
+function requiredPositiveNumber(metadata: Record<string, unknown>, key: string): number {
+  const value = metadata[key];
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+    throw new Error(`Invalid benchmark ${key}.`);
+  }
+  return value;
+}
+
+/** Reads benchmark workload names after validation. */
+function benchmarkWorkloads(metadata: Record<string, unknown>): string[] {
+  if (!Array.isArray(metadata.workloads)) return [];
+  return metadata.workloads.filter((workload): workload is string => typeof workload === "string");
+}
+
+/** Reads a finite benchmark timing setting. */
+function requiredFiniteNumber(metadata: Record<string, unknown>): {
+  time: number;
+  warmupTime: number;
+} {
+  if (!isRecord(metadata.sampling)) throw new Error("Invalid benchmark settings.");
+  const { time, warmupTime } = metadata.sampling;
+  if (
+    typeof time !== "number" ||
+    !Number.isFinite(time) ||
+    typeof warmupTime !== "number" ||
+    !Number.isFinite(warmupTime)
+  ) {
+    throw new TypeError("Invalid benchmark settings.");
+  }
+  return { time, warmupTime };
+}
+
 /** Reads validated metadata from one benchmark run directory. */
 function readMetadata(directory: string): BenchmarkMetadata {
   const metadata: unknown = JSON.parse(readFileSync(resolve(directory, "metadata.json"), "utf8"));
+  validateBenchmarkMetadata(metadata, directory);
+  if (!isRecord(metadata)) throw new Error(`Unsupported benchmark metadata in ${directory}.`);
+  return {
+    schemaVersion: 2,
+    commit: requiredString(metadata, "commit"),
+    runtime: requiredString(metadata, "runtime"),
+    platform: requiredString(metadata, "platform"),
+    architecture: requiredString(metadata, "architecture"),
+    cpu: requiredString(metadata, "cpu"),
+    runner: requiredString(metadata, "runner"),
+    vitePlus: requiredString(metadata, "vitePlus"),
+    vitest: requiredString(metadata, "vitest"),
+    fixtureRevision: requiredString(metadata, "fixtureRevision"),
+    fingerprint: requiredString(metadata, "fingerprint"),
+    units: requiredString(metadata, "units"),
+    workloads: benchmarkWorkloads(metadata),
+    lookupsPerBatch: requiredPositiveNumber(metadata, "lookupsPerBatch"),
+    sampling: requiredFiniteNumber(metadata),
+  };
+}
+
+/** Validates the benchmark metadata envelope and required settings. */
+function validateBenchmarkMetadata(metadata: unknown, directory: string): void {
   if (
     !isRecord(metadata) ||
     metadata.schemaVersion !== 2 ||
@@ -116,23 +172,6 @@ function readMetadata(directory: string): BenchmarkMetadata {
   ) {
     throw new Error(`Invalid benchmark settings in ${directory}.`);
   }
-  return {
-    schemaVersion: 2,
-    commit: requiredString(metadata, "commit"),
-    runtime: requiredString(metadata, "runtime"),
-    platform: requiredString(metadata, "platform"),
-    architecture: requiredString(metadata, "architecture"),
-    cpu: requiredString(metadata, "cpu"),
-    runner: requiredString(metadata, "runner"),
-    vitePlus: requiredString(metadata, "vitePlus"),
-    vitest: requiredString(metadata, "vitest"),
-    fixtureRevision: requiredString(metadata, "fixtureRevision"),
-    fingerprint: requiredString(metadata, "fingerprint"),
-    units: requiredString(metadata, "units"),
-    lookupsPerBatch: metadata.lookupsPerBatch,
-    sampling: { time: sampling.time, warmupTime: sampling.warmupTime },
-    workloads: metadata.workloads,
-  };
 }
 
 /** Validates one task's latency metrics for comparison. */
