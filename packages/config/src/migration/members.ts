@@ -188,6 +188,23 @@ function legacySurfaceAliasEdit(
   return { start, end: start + match[0].length, text: ` {@as ${match[0].trim()}}` };
 }
 
+/** Reports interleaved legacy surface metadata. */
+function legacySurfaceAliasMetadataIssue(range: CssDocConfigMigrationRange): {
+  edits: SourceMigrationEdit[];
+  issues: SourceMigrationIssue[];
+} {
+  return {
+    edits: [],
+    issues: [
+      {
+        code: "ambiguous-legacy-syntax",
+        reason: "Surface metadata is interleaved with the subject; review the positional name.",
+        ...range,
+      },
+    ],
+  };
+}
+
 /** Checks CSS evidence and reports ambiguous positional surface names. */
 function legacySurfaceFullMatch(
   candidate: NonNullable<ReturnType<typeof legacySurfaceAliasArgument>>,
@@ -215,16 +232,7 @@ function inspectLegacySurfaceAlias(
   const range = tag.span && sourceRangeForSpan(source, tag.span);
   if (!range) return empty;
   if (!candidate.metadataSuffixValid) {
-    return {
-      edits: [],
-      issues: [
-        {
-          code: "ambiguous-legacy-syntax",
-          reason: "Surface metadata is interleaved with the subject; review the positional name.",
-          ...range,
-        },
-      ],
-    };
+    return legacySurfaceAliasMetadataIssue(range);
   }
   const selectors = record.selectorSources ?? [];
   const full = legacySurfaceFullMatch(candidate, selectors);
