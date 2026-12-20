@@ -125,15 +125,18 @@ function invalidPartDiagnostic(
   });
 }
 
+/** Whether a wildcard family is already represented by a patterned part. */
+function authoredPartFamilyIsRecorded(info: RecordInfo, family: string | undefined): boolean {
+  return Boolean(family && info.entry.parts.some((part) => part.pattern && part.name === family));
+}
+
 /** Checks one authored part selector against its CSS-backed surfaces. */
 function authoredPartDiagnostic(
   info: RecordInfo,
   { name, selector, span }: ReturnType<typeof authoredPartDeclarations>[number],
 ): Diagnostic | undefined {
   const family = selectorPartFamilyName(selector);
-  if (family && info.entry.parts.some((part) => part.pattern && part.name === family)) {
-    return undefined;
-  }
+  if (authoredPartFamilyIsRecorded(info, family)) return undefined;
   const subjectStatus = validateSelectorMemberSubject(selector, "part");
   if (subjectStatus === "unsupported" && !family) return undefined;
   const location = span ?? info.authoredPartLines.get(name) ?? info.span;

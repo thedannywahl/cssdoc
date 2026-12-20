@@ -154,6 +154,18 @@ export class EmbeddedIndexCache extends DocumentCache<EmbeddedDocumentAnalysis> 
     if (cached?.text === text) {
       return cached.index;
     }
+    return this.buildEmbeddedIndex(text, path, host, configuration, options, cached);
+  }
+
+  /** Builds a host-aware index for a document after cache misses. */
+  buildEmbeddedIndex(
+    text: string,
+    path: string | undefined,
+    host: EmbeddedHost,
+    configuration: CssDocConfiguration | undefined,
+    options?: EmbeddedOptions,
+    cached?: EmbeddedDocumentAnalysis,
+  ): CssDocIndex {
     const embeddedOptions = { ...options, host };
     const projection = projectCssWithInterpolations(text, embeddedOptions);
     const interpolations = resolveInterpolationRanges(text, projection, embeddedOptions);
