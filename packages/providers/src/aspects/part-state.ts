@@ -12,6 +12,8 @@ import {
 } from "./part-surface.ts";
 import type { AuthoredRecordTag } from "./surface.ts";
 
+/** CSS states that are known but not enabled by the default pseudo-class set. */
+const KNOWN_CONFIGURABLE_STATE_PSEUDO = /:(?:focus|hover)\b/u;
 /** Reports missing or ambiguous CSS-backed part-state annotations. */
 export function authoredPartStateDiagnostic(
   info: RecordInfo,
@@ -40,7 +42,7 @@ export function authoredPartStateDiagnostic(
     message:
       resolution.status === "ambiguous"
         ? `Documented CSS state "${subject}" matches multiple part surfaces.`
-        : `Documented CSS state "${subject}" of "${info.entry.name}" has no matching selector.`,
+        : `Documented CSS state "${subject}" of "${info.entry.name}" has no matching selector.${KNOWN_CONFIGURABLE_STATE_PSEUDO.test(subject) ? " Add it to `statePseudoClasses` to document it." : ""}`,
     record: info.entry.name,
     span,
   });

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { parseCssDocs } from "@cssdoc/core";
-import { scanClassUsages } from "@cssdoc/embedded";
+import {
+  parseCssDocsFromSource,
+  projectCssWithInterpolations,
+  projectionParser,
+  projectionRecordEnds,
+  scanClassUsages,
+} from "@cssdoc/embedded";
 import { createIndex, cssValueSites } from "@cssdoc/index";
 import {
   checkClassUsage,
@@ -26,12 +32,28 @@ const { active, css, html, config, loadPreset, cfg } = usePlaygroundInputs(
   resolveRuleSeverities,
   resolveNaming,
 );
+const embedded = computed(() => props.presets[active.value]?.source === "embedded");
+const source = computed(() => {
+  if (!embedded.value) return { css: css.value, options: {} };
+  const projection = projectCssWithInterpolations(css.value, { host: "js" });
+  return {
+    css: projection.css,
+    options: {
+      parse: projectionParser(css.value, { host: "js" }),
+      interpolations: projection.interpolations,
+      recordEndOffsets: projectionRecordEnds(projection),
+    },
+  };
+});
 
 /** Parse + author-side lint. Malformed CSS surfaces as an error, not a crash. */
 const model = computed(() =>
   safeModel(() => {
-    const entries = parseCssDocs(css.value, { modifierConvention: cfg.value.convention });
-    const index = createIndex(css.value, { modifierConvention: cfg.value.convention });
+    const options = { ...source.value.options, modifierConvention: cfg.value.convention };
+    const entries = embedded.value
+      ? parseCssDocsFromSource(css.value, { host: "js", modifierConvention: cfg.value.convention })
+      : parseCssDocs(source.value.css, options);
+    const index = createIndex(source.value.css, options);
     return {
       entries,
       diagnostics: [
@@ -39,7 +61,7 @@ const model = computed(() =>
         ...lintModel(index, cfg.value.severities, cfg.value.naming, cfg.value.structureIgnore),
         // `--x: value` assignments must match their `@property` syntax (e.g. --tabs-gap: #F00).
         ...checkPropertyAssignments(
-          cssValueSites(css.value).assignments,
+          cssValueSites(source.value.css, source.value.options).assignments,
           index,
           cfg.value.severities,
         ),
@@ -48,15 +70,18 @@ const model = computed(() =>
   }),
 );
 
-/** The effective (last) `--x: value` assignment for each custom property, to flag overrides. */
+/** The last written `--x: value` assignment for each custom property, regardless of cascade. */
 const assignedValues = computed(() =>
-  readAssignedValues(() => cssValueSites(css.value).assignments),
+  readAssignedValues(() => cssValueSites(source.value.css, source.value.options).assignments),
 );
 
 /** Consumer-side lint: scan the HTML's class attributes and check them against the component. */
 const usage = computed(() => {
   try {
-    const index = createIndex(css.value, { modifierConvention: cfg.value.convention });
+    const index = createIndex(source.value.css, {
+      ...source.value.options,
+      modifierConvention: cfg.value.convention,
+    });
     const { matcher } = index;
     const bases = new Set<string>();
     const usages: Array<{ base?: string; tokens: string[]; token: string }> = [];
@@ -73,9 +98,17 @@ const usage = computed(() => {
         }
       }
     }
-    return { bases: [...bases], diagnostics: checkClassUsage(usages, index, cfg.value.severities) };
-  } catch {
-    return { bases: [], diagnostics: [] };
+    return {
+      bases: [...bases],
+      diagnostics: checkClassUsage(usages, index, cfg.value.severities),
+      error: undefined,
+    };
+  } catch (error) {
+    return {
+      bases: [],
+      diagnostics: [],
+      error: error instanceof Error ? error.message : String(error),
+    };
   }
 });
 </script>
@@ -87,10 +120,12 @@ const usage = computed(() => {
     v-model:html="html"
     :active="active"
     :presets="presets"
+    :source="presets[active]?.source"
     :schema-json="schemaJson"
     :config-error="cfg.error"
     :bases="usage.bases"
     :diagnostics="usage.diagnostics"
+    :usage-error="usage.error"
     @select="loadPreset"
   >
     <PlaygroundCssOutput

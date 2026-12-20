@@ -191,7 +191,7 @@ export function renderLlms(
 
   const sorted = projected
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+    .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const references = {
     baseHref: options.baseHref ?? "./",
     extension: ".md",
@@ -234,7 +234,7 @@ function renderDigestEntry(
   const stage = e.releaseStage ? ` [${e.releaseStage}]` : "";
   const visibility = e.visibility === "internal" ? " [internal]" : "";
   lines.push(
-    `## ${e.name}${kind}${stage}${visibility}${e.className ? ` — \`${e.className}\`` : ""}`,
+    `## ${clean(e.name)}${kind}${stage}${visibility}${e.className ? ` — \`${e.className}\`` : ""}`,
   );
   if (e.summary) lines.push(digestSummary(e, references));
   if (e.deprecated !== undefined) {

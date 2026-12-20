@@ -6,7 +6,9 @@ import type { HistoricalEntry } from "../../historical-runtime.ts";
 import PlaygroundMemberRows from "./PlaygroundMemberRows.vue";
 
 const props = defineProps<{
-  entry: Pick<HistoricalEntry, "modifiers" | "parts" | "states" | "slots">;
+  entry: Pick<HistoricalEntry, "modifiers" | "parts" | "states" | "slots"> & {
+    shadowParts?: Array<{ name: string; description?: string }>;
+  };
 }>();
 interface MemberRow {
   name: string;
@@ -40,6 +42,15 @@ const facets = computed<MemberFacet[]>(() =>
     {
       label: "Parts",
       items: props.entry.parts.map((part) => ({
+        name: part.name,
+        description: part.description,
+        value: undefined,
+        deprecated: undefined,
+      })),
+    },
+    {
+      label: "Shadow parts",
+      items: (props.entry.shadowParts ?? []).map((part) => ({
         name: part.name,
         description: part.description,
         value: undefined,

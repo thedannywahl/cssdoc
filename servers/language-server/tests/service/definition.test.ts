@@ -42,7 +42,7 @@ test("authoring definitions return no location when the parser rejects the docum
   const index = createIndex("");
   const scope = { dir: "", index, severities: DEFAULT_RULE_SEVERITIES, naming: {} };
 
-  expect(
+  expect(() =>
     authoringDefinition(
       ".card {}",
       2,
@@ -52,7 +52,7 @@ test("authoring definitions return no location when the parser rejects the docum
       },
       () => scope,
     ),
-  ).toBeUndefined();
+  ).toThrow("Cannot parse");
 });
 
 test("authoring definition resolves a custom property used in CSS", () => {

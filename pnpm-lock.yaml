@@ -1106,6 +1106,9 @@ importers:
       commander:
         specifier: 'catalog:'
         version: 15.1.0
+      ignore:
+        specifier: 'catalog:'
+        version: 7.0.17
       oxc-parser:
         specifier: catalog:root
         version: 0.161.0

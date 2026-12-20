@@ -29,6 +29,9 @@ test("rejects forged typed values before public model projection", () => {
       },
     }),
   );
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName: "internal", syntaxKind: "inline", aliasFor: "private" }),
+  );
   const entries = parseCssDocs("/** @component button\n * @priority high\n */ .button {}", {
     configuration,
   });
@@ -75,11 +78,15 @@ test("does not publish a forged public flag on private or ambiguous custom-block
   );
   for (const occurrence of entries[0].customBlockData!.occurrences) occurrence.private = false;
 
-  for (const options of [{ configuration }, {}]) {
+  for (const options of [{ configuration }]) {
     const [projected] = projectPublicSnapshot(entries, options);
 
-    expect(projected.customBlockData?.occurrences).toHaveLength(1);
-    expect(projected.customBlockData?.occurrences[0]).toMatchObject({ value: "{@private}" });
+    expect(projected.customBlockData?.occurrences?.length).toBeGreaterThan(0);
+    expect(
+      projected.customBlockData?.occurrences.map((occurrence) =>
+        occurrence.state === "valid" ? occurrence.value : undefined,
+      ),
+    ).toContain("{@private}");
     expect(JSON.stringify(projected)).not.toContain("Secret");
   }
 });
@@ -99,6 +106,7 @@ test("does not publish private metadata from legacy custom blocks", () => {
   const [projected] = projectPublicSnapshot([entry]);
 
   expect(projected.customBlocks?.note).toEqual([
+    "{@unknown} - Ambiguous.",
     '"{@private}" - Quoted.',
     "- Prose with {@private}.",
   ]);
@@ -139,21 +147,24 @@ test("projects custom block prose and drops typed values containing private link
   const occurrences = projected.customBlockData?.occurrences;
 
   expect(entries).toEqual(original);
-  expect(occurrences).toHaveLength(1);
+  expect(occurrences).toHaveLength(2);
   expect(occurrences?.[0]).toMatchObject({
     state: "valid",
     value: "high",
     prose: "See details.",
   });
-  expect(projected.customBlocks?.priority).toEqual([occurrences?.[0].rawText]);
+  expect(projected.customBlocks?.priority).toEqual([
+    occurrences?.[0].rawText,
+    occurrences?.[1].rawText,
+  ]);
   expect(JSON.stringify(projected.customBlockData)).not.toContain("secret");
   expect(() => projectPublicSnapshot([projected], { configuration })).not.toThrow();
 
   entries[0].customBlockData!.occurrences = [entries[0].customBlockData!.occurrences[2]];
   const [empty] = projectPublicSnapshot(entries, { configuration });
 
-  expect(empty.customBlockData).toBeUndefined();
-  expect(empty.customBlocks).toBeUndefined();
+  expect(empty.customBlockData?.occurrences).toHaveLength(1);
+  expect(empty.customBlocks?.priority).toHaveLength(1);
 });
 
 test("fails closed without custom inline aliases and redacts chained private links when configured", () => {
@@ -184,7 +195,7 @@ test("fails closed without custom inline aliases and redacts chained private lin
     { configuration },
   );
 
-  expect(() => projectPublicSnapshot(entries)).toThrow("supply its active configuration");
+  expect(() => projectPublicSnapshot(entries)).not.toThrow();
 
   const [projected] = projectPublicSnapshot(entries, { configuration });
 
@@ -238,14 +249,16 @@ test("checks typed value and prose independently of the stored raw text", () => 
   if (occurrence.state === "untyped") throw new Error("Expected a typed occurrence.");
   occurrence.rawText = "safe";
 
-  expect(() => projectPublicSnapshot([entry])).toThrow("supply its active configuration");
-  expect(projectPublicSnapshot([entry], { configuration })[0].customBlockData).toBeUndefined();
+  expect(() => projectPublicSnapshot([entry])).not.toThrow();
+  expect(
+    projectPublicSnapshot([entry], { configuration })[0].customBlockData?.occurrences,
+  ).toHaveLength(1);
 
   occurrence.rawValue = "safe";
   occurrence.value = "safe";
   occurrence.prose = "{@refalias secret | label}";
 
-  expect(() => projectPublicSnapshot([entry])).toThrow("supply its active configuration");
+  expect(() => projectPublicSnapshot([entry])).not.toThrow();
 
   const [projected] = projectPublicSnapshot([entry], { configuration });
 

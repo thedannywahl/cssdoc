@@ -10,10 +10,11 @@
 
 /**
  * @component button - The primary action control.
+ * @element button - Use a native button for actions.
  * @remarks usage - Keep one button per primary action; secondary actions use `button--secondary`.
  * @modifier button--secondary — A lower-emphasis action.
  * @modifier button--danger — A destructive action.
- * @modifier button--ghost — @deprecated {@link button--secondary}
+ * @modifier button--ghost {@deprecated} {@replacement button--secondary} - The former low-emphasis style.
  * @part .button__icon — A leading glyph.
  * @cssstate :disabled — The control can't be activated.
  * @property --button-radius — The corner radius.
@@ -55,7 +56,7 @@
  *   - Delete the summary from the header ....... "missing-summary" on .button
  *   - Remove the "— A destructive action." .... "undocumented-surface" on
  *     text after `@modifier button--danger` ....  button--danger
- *   - Delete `{@link button--secondary}` from .. "deprecated-requires-canonical"
+ *   - Delete `{@replacement button--secondary}`  "deprecated-requires-canonical"
  *     the `@modifier button--ghost` line ........  (a deprecation needs a target)
  *   - Remove "— A leading glyph." after ........ "undocumented-surface" on
  *     `@part .button__icon` ....................   .button__icon
@@ -74,8 +75,11 @@
  * @modifier card--featured — A promoted card with extra emphasis.
  * @part .card__title — The heading row.
  * @part .card__body — The main content.
+ * @modifier .card__body--compact - Reduces spacing in the card body.
+ * @pseudo .card__body::before - A decorative line above the body.
  * @ref 1. Prevent margin collapse between stacked cards.
- * @ref 2. Overflow must be hidden so the border-radius clips the image.
+ * @annotation 2 - Overflow must be hidden so the border-radius clips the image.
+ * @ref 2
  * @structure
  * .card {
  *   .card__title {}
@@ -107,6 +111,16 @@
   margin-top: 0.5em;
 }
 
+.card__body--compact {
+  margin-top: 0.25em;
+}
+
+.card__body::before {
+  content: "";
+  display: block;
+  border-top: 1px solid;
+}
+
 /* TRY these edits to the card doc comment above:
  *   - In the `@structure` tree, change `.card__body {}` to `.card__nope {}`
  *     ......................................... "structure-unknown-selector"
@@ -114,7 +128,9 @@
  *   - Delete the whole `@component card` block . "card" and "card--featured" stop
  *     ..........................................  resolving in index.html / App.jsx
  *     (hover, completion, and modifier checks all go quiet for that component)
- *   - Hover .card { overflow: hidden } to see .. ref annotation prose in the tooltip
+ *   - Hover `@ref 2` in the doc comment ....... see its annotation in the tooltip
+ *   - Hover `.card__body--compact` in its rule . see the part modifier description
+ *   - Hover the `@pseudo` subject above ........ see the part pseudo description
  *
  * TRY these editor capabilities in index.html:
  *   - Hover `button--secondary` .................. hover shows its summary and docs
@@ -124,6 +140,7 @@
  *   - Change it to `button--x` ................... diagnostics report an unknown modifier;
  *     change it to `button--ghost` and use the .. quick fix replaces it with
  *     lightbulb (Ctrl/Cmd+.) ..................... `button--secondary`
+ *   - Replace the <button> with a <div> .......... "disallowed-element"
  */
 
 /**

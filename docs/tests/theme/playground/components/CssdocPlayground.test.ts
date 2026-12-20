@@ -64,6 +64,7 @@ test("updates parsed output and diagnostics as the editors and preset change", a
   expect(cssOutput.props("entries")).toEqual([]);
   expect(cssOutput.props("assignedValues")).toEqual({});
   expect(htmlOutput.props("bases")).toEqual([]);
+  expect(htmlOutput.props("error")).toEqual(expect.any(String));
 
   presetBar.vm.$emit("select", "bare");
   await nextTick();
@@ -136,5 +137,196 @@ test("applies the current ruleOptions.structureIgnore setting", async () => {
 
   expect(output.props("diagnostics")).toEqual(
     expect.arrayContaining([expect.objectContaining({ rule: "structure-unknown-selector" })]),
+  );
+});
+
+test.each([
+  ["bem", "tabs--vertical", []],
+  [
+    "bem",
+    "tabs--huge",
+    expect.arrayContaining([expect.objectContaining({ rule: "unknown-modifier" })]),
+  ],
+  [
+    "bem",
+    "tabs--boxed",
+    expect.arrayContaining([expect.objectContaining({ rule: "deprecated-modifier" })]),
+  ],
+  ["rscss", "-orientation-vertical", []],
+  [
+    "rscss",
+    "-orientation-huge",
+    expect.arrayContaining([expect.objectContaining({ rule: "unknown-modifier" })]),
+  ],
+  [
+    "rscss",
+    "-variant-boxed",
+    expect.arrayContaining([expect.objectContaining({ rule: "deprecated-modifier" })]),
+  ],
+  ["bare", "vertical", []],
+  ["bare", "huge", expect.arrayContaining([expect.objectContaining({ rule: "unknown-modifier" })])],
+  [
+    "bare",
+    "boxed",
+    expect.arrayContaining([expect.objectContaining({ rule: "deprecated-modifier" })]),
+  ],
+])("the %s sandbox checks %s", async (key, modifier, expected) => {
+  const wrapper = mount(CssdocPlayground, {
+    props: { schemaJson: "{}", presets },
+    global: {
+      stubs: {
+        CodeEditor: true,
+        PlaygroundConfigEditor: true,
+        PlaygroundCssOutput: true,
+        PlaygroundHtmlOutput: true,
+        PlaygroundPresetBar: true,
+      },
+    },
+  });
+  wrapper.getComponent(PlaygroundPresetBar).vm.$emit("select", key);
+  if (key === "bare") {
+    wrapper
+      .getComponent(PlaygroundConfigEditor)
+      .vm.$emit(
+        "update:modelValue",
+        presets.bare.config.replace('"unknown-modifier": "off"', '"unknown-modifier": "warn"'),
+      );
+  }
+  await nextTick();
+  const editor = wrapper.findAllComponents(CodeEditor)[1];
+  const output = wrapper.getComponent(PlaygroundHtmlOutput);
+
+  expect(output.props("diagnostics")).toEqual([]);
+
+  const snippet = `<div class="tabs ${modifier}"></div>`;
+  editor.vm.$emit("update:modelValue", presets[key].html.replace(`<!-- ${snippet} -->`, snippet));
+  await nextTick();
+
+  expect(output.props("diagnostics")).toEqual(expected);
+});
+
+test.each([
+  [
+    '@property --tabs-radius { syntax: "<length>"; inherits: false; initial-value: 4px; }',
+    "cssPropertiesDeclared",
+    "--tabs-radius",
+  ],
+  [".tabs:state(loading) { opacity: 0.5; }", "states", "loading"],
+  [".tabs:disabled { opacity: 0.4; }", "states", "disabled"],
+  [".tabs::part(indicator) { height: 2px; }", "shadowParts", "indicator"],
+])("the CSS sandbox extracts %s", async (snippet, field, name) => {
+  const wrapper = mount(CssdocPlayground, {
+    props: { schemaJson: "{}", presets },
+    global: {
+      stubs: {
+        CodeEditor: true,
+        PlaygroundConfigEditor: true,
+        PlaygroundCssOutput: true,
+        PlaygroundHtmlOutput: true,
+        PlaygroundPresetBar: true,
+      },
+    },
+  });
+  const editor = wrapper.findAllComponents(CodeEditor)[0];
+  const output = wrapper.getComponent(PlaygroundCssOutput);
+  editor.vm.$emit("update:modelValue", presets.bem.css.replace(`/* ${snippet} */`, snippet));
+  await nextTick();
+
+  const expected: unknown = expect.arrayContaining([expect.objectContaining({ name })]);
+
+  expect(output.props("entries")).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        [field]: expected,
+      }),
+    ]),
+  );
+});
+
+test("the CSS sandbox reports invalid assignments", async () => {
+  const wrapper = mount(CssdocPlayground, {
+    props: { schemaJson: "{}", presets },
+    global: {
+      stubs: {
+        CodeEditor: true,
+        PlaygroundConfigEditor: true,
+        PlaygroundCssOutput: true,
+        PlaygroundHtmlOutput: true,
+        PlaygroundPresetBar: true,
+      },
+    },
+  });
+  const editor = wrapper.findAllComponents(CodeEditor)[0];
+  const output = wrapper.getComponent(PlaygroundCssOutput);
+  const snippet = ".tabs { --tabs-gap: #F00; }";
+  editor.vm.$emit("update:modelValue", presets.bem.css.replace(`/* ${snippet} */`, snippet));
+  await nextTick();
+
+  expect(output.props("diagnostics")).toEqual(
+    expect.arrayContaining([expect.objectContaining({ rule: "invalid-property-value" })]),
+  );
+});
+
+test("the interpolation preset derives a family and checks matching HTML", async () => {
+  const wrapper = mount(CssdocPlayground, {
+    props: { schemaJson: "{}", presets },
+    global: {
+      stubs: {
+        CodeEditor: true,
+        PlaygroundConfigEditor: true,
+        PlaygroundCssOutput: true,
+        PlaygroundHtmlOutput: true,
+        PlaygroundPresetBar: true,
+      },
+    },
+  });
+  wrapper.getComponent(PlaygroundPresetBar).vm.$emit("select", "interpolation");
+  await nextTick();
+  const output = wrapper.getComponent(PlaygroundCssOutput);
+  const usage = wrapper.getComponent(PlaygroundHtmlOutput);
+
+  expect(output.props("error")).toBeUndefined();
+  expect(output.props("entries")).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        modifiers: [expect.objectContaining({ name: "card--size-*", pattern: true })],
+      }),
+    ]),
+  );
+  expect(usage.props("diagnostics")).toEqual([]);
+
+  const sourceEditor = wrapper.findAllComponents(CodeEditor)[0];
+
+  expect(sourceEditor.props("lang")).toBe("html");
+
+  sourceEditor.vm.$emit("update:modelValue", presets.interpolation.css.replace("${size}", "small"));
+  await nextTick();
+
+  const modifiers: unknown = expect.arrayContaining([
+    expect.objectContaining({ name: "card--size-small" }),
+  ]);
+
+  expect(output.props("entries")).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        modifiers,
+      }),
+    ]),
+  );
+
+  sourceEditor.vm.$emit("update:modelValue", presets.interpolation.css);
+  await nextTick();
+
+  const snippet = '<div class="card card--color-red">Card</div>';
+  wrapper
+    .findAllComponents(CodeEditor)[1]
+    .vm.$emit(
+      "update:modelValue",
+      presets.interpolation.html.replace(`<!-- ${snippet} -->`, snippet),
+    );
+  await nextTick();
+
+  expect(usage.props("diagnostics")).toEqual(
+    expect.arrayContaining([expect.objectContaining({ rule: "unknown-modifier" })]),
   );
 });

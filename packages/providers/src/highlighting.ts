@@ -40,6 +40,7 @@ const UNDIVIDED_SUBJECT_TAGS = new Set([
   "cssstate",
   "deprecated",
   "element",
+  "example",
   "extends",
   "function",
   "group",

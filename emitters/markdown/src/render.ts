@@ -248,7 +248,7 @@ function entryHeader(
   references: ReferenceRenderContext,
 ): string[] {
   const prefix = options.headingPrefix ? `${options.headingPrefix} ` : "";
-  const lines: string[] = [`# ${prefix}${entry.name}`, ""];
+  const lines: string[] = [`# ${prefix}${escProse(entry.name)}`, ""];
 
   const summary = entry.prose?.find((body) => body.field === "summary");
   const identity = entryIdentity(entry, options);

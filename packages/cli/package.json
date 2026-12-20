@@ -50,6 +50,7 @@
     "@cssdoc/embedded-estree": "workspace:*",
     "@cssdoc/lint-core": "workspace:*",
     "commander": "catalog:",
+    "ignore": "catalog:",
     "oxc-parser": "catalog:root"
   },
   "devDependencies": {

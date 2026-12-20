@@ -3,7 +3,7 @@
 // run here. Clean by default. Things to TRY inside the template below:
 //   - Delete the summary from `@component` ..... "missing-summary" on .badge
 //   - Add a bare `@example -` tag .......... "empty-prose" diagnostic
-//   - Hover .badge { padding } to see the ..... ref annotation prose in the tooltip
+//   - Hover `@ref 1` in the badge doc comment .. see its annotation in the tooltip
 //   - Hover .chip to see labeled examples .... multi-example feature in action
 
 /** CSS template tag recognized by the embedded-CSS scanner. */
@@ -15,7 +15,8 @@ export const badge: string = css`
    * @component badge - A small inline status label.
    * @modifier badge--success — A positive status.
    * @modifier badge--warning — A cautionary status.
-   * @ref 1. Matching browser default so badges align with surrounding text.
+   * @annotation 1 - Matching browser default so badges align with surrounding text.
+   * @ref 1
    * @example default - Neutral status badge
    * <span class="badge">New</span>
    * @example success - Positive status indicator
@@ -42,41 +43,42 @@ export const badge: string = css`
   }
 `;
 
-// A single JSDoc block can be BOTH TSDoc and cssdoc: TSDoc tools read `@param`/`@returns` for the
-// function, while cssdoc reads `@component`/`@modifier` for the CSS the function emits. Unknown tags are
-// ignored by each side, so they coexist — hover the function name for the TS signature, and the classes
-// inside the template for their cssdoc cards.
+// Keep the TypeScript function's JSDoc separate from the cssdoc comment inside its template.
+// Hover the function for its TS signature and the CSS classes for their cssdoc cards.
 /**
  * Build the chip stylesheet at a given scale.
  *
  * @param scale - Padding multiplier for the chip.
  * @returns The chip's CSS as a string.
- *
- * @component chip - A compact, inline label or tag.
- * @modifier chip--removable — Leaves room for a dismiss button.
- * @example default - Compact label chip
- * <span class="chip">CSS</span>
- * @example with-icon - Chip with leading icon
- * <span class="chip">
- *   <span class="chip__icon">📌</span>
- *   Featured Topic
- * </span>
- * @example removable - Chip with dismiss button
- * <div class="chip chip--removable">
- *   <span>Selected option</span>
- *   <button class="chip__remove" aria-label="Remove">×</button>
- * </div>
- * @example list-of-tags - Multiple chips for categorization
- * <div class="chip-list">
- *   <span class="chip">React</span>
- *   <span class="chip">Vue</span>
- *   <span class="chip">Angular</span>
- * </div>
- * @example clickable - Chip as button for filtering
- * <button class="chip" onclick="filter('docs')">Documentation</button>
  */
 export function chipStyles(scale = 1): string {
   return css`
+    /**
+     * @component chip - A compact, inline label or tag.
+     * @modifier chip--removable — Leaves room for a dismiss button.
+     * @part .chip__icon - The leading icon.
+     * @part .chip__remove - The dismiss button.
+     * @example default - Compact label chip
+     * <span class="chip">CSS</span>
+     * @example with-icon - Chip with leading icon
+     * <span class="chip">
+     *   <span class="chip__icon">📌</span>
+     *   Featured Topic
+     * </span>
+     * @example removable - Chip with dismiss button
+     * <div class="chip chip--removable">
+     *   <span>Selected option</span>
+     *   <button class="chip__remove" aria-label="Remove">×</button>
+     * </div>
+     * @example list-of-tags - Multiple chips for categorization
+     * <div class="chip-list">
+     *   <span class="chip">React</span>
+     *   <span class="chip">Vue</span>
+     *   <span class="chip">Angular</span>
+     * </div>
+     * @example clickable - Chip as button for filtering
+     * <button class="chip" onclick="filter('docs')">Documentation</button>
+     */
     .chip {
       display: inline-flex;
       align-items: center;

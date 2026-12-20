@@ -123,6 +123,16 @@ files it didn't track.
 | TextMate metadata payload   | Not consistently separate from other inline content | `variable.parameter.cssdoc`                         | Add that scope to a theme if metadata needs distinct styling. `{@link}` content keeps `markup.underline.link.cssdoc`. |
 | Provider argument spans     | Some undivided subjects had no argument span        | Valid undivided subjects receive an `argument` span | Handle the additional spans; existing role names are unchanged.                                                       |
 
+TextMate header matching now starts at line-leading block tags. New scopes cover
+`{@as}`, `{@deprecated}`, description-only headers, and metadata payloads; tab-indented
+comments also receive highlighting. The patch-level `tmlanguage` and `codemirror`
+packages ship these scope updates.
+
+When a BEM selector has no matching `@part` metadata, 1.1 can now discover part entries.
+These surfaces receive `undocumented-surface` or `surface-not-found` diagnostics. Add
+the matching `@part` tag or qualified modifier subject to keep the legacy-looking selector
+out of the warning set.
+
 For example, a CodeMirror theme that used to color a metadata value through the link class:
 
 ```css

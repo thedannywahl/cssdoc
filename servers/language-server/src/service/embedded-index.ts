@@ -68,8 +68,14 @@ function tryParseIndex(
 ): CssDocIndex | undefined {
   try {
     return createIndex(text, options);
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (
+      error instanceof SyntaxError ||
+      (error instanceof Error && error.name === "CssSyntaxError")
+    ) {
+      return undefined;
+    }
+    throw error;
   }
 }
 

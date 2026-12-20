@@ -187,6 +187,17 @@ function resolveElementConstraints(
 /** Sorts named model entries alphabetically by name. */
 const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name);
 
+/** Reports when an explicit base-class rule exists for the record name. */
+function hasExplicitBaseRule(name: string, nodes: readonly ChildNode[]): boolean {
+  return nodes.some(
+    (node) =>
+      node.type === "rule" &&
+      node.selectors?.some((selector) =>
+        selector.split(",").some((branch) => branch.trim() === `.${name}`),
+      ),
+  );
+}
+
 /** Build one entry from its record name, doc comment, and nodes. */
 function buildEntry(
   name: string,
@@ -199,7 +210,8 @@ function buildEntry(
   interpolations?: ParseOptions["interpolations"],
   generatedRootEvidence = false,
 ): { entry: CssDocEntry; partNames: readonly string[] } {
-  const generatedRoot = generatedRootEvidence && !doc.className;
+  const generatedRoot =
+    generatedRootEvidence && !doc.className && !hasExplicitBaseRule(name, nodes);
   const className = generatedRoot ? "&" : inferEntryClass(name, doc, nodes, interpolations);
   const acc = createCollected(className);
   const baseNoDot = className.replace(LEADING_DOT, "");

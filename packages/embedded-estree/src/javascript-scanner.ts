@@ -32,6 +32,62 @@ function requiredRange(value: unknown): JavaScriptSourceRange {
   return range;
 }
 
+/** Finds the interpolation opener without mistaking escaped `${` text for syntax. */
+function interpolationStart(source: string, previousEnd: number, valueStart: number): number {
+  for (
+    let index = Math.min(previousEnd, valueStart);
+    index >= 0 && index >= previousEnd - 2;
+    index--
+  ) {
+    if (!source.startsWith("${", index)) continue;
+    let backslashes = 0;
+    for (let cursor = index - 1; cursor >= 0 && source[cursor] === "\\"; cursor--) backslashes++;
+    if (backslashes % 2 === 0) return index;
+  }
+  return source.slice(previousEnd - 2, previousEnd) === "${" ? previousEnd - 2 : previousEnd;
+}
+
+/* eslint-disable complexity -- Lexical scanning needs separate quote, comment, and brace branches. */
+/** Matches a closing brace while respecting quotes and comments. */
+function interpolationEnd(source: string, start: number, nextStart: number): number {
+  let depth = 1;
+  let quote: '"' | "'" | "`" | undefined;
+  let end = start + 2;
+  for (; end < nextStart && end < source.length; end++) {
+    const char = source[end];
+    if (quote) {
+      if (char === "\\") {
+        end++;
+      } else if (char === quote) {
+        quote = undefined;
+      }
+      continue;
+    }
+    if (char === "/" && source[end + 1] === "*") {
+      const close = source.indexOf("*/", end + 2);
+      if (close === -1 || close >= nextStart) break;
+      end = close + 1;
+      continue;
+    }
+    if (char === "/" && source[end + 1] === "/") {
+      const newline = source.indexOf("\n", end + 2);
+      if (newline === -1) break;
+      end = newline;
+      continue;
+    }
+    if (char === '"' || char === "'" || char === "`") {
+      quote = char;
+    } else if (char === "{") {
+      depth++;
+    } else if (char === "}") {
+      depth--;
+      if (depth === 0) break;
+    }
+  }
+  return end < source.length && source[end] === "}" ? end + 1 : nextStart;
+}
+/* eslint-enable complexity -- Lexical interpolation scanner. */
+
 /** Reads a delimiter position from Babel or Oxc template-element offsets. */
 function interpolationRange(
   source: string,
@@ -42,9 +98,8 @@ function interpolationRange(
   const previous = requiredRange(left);
   const next = requiredRange(right);
   const value = requiredRange(expression);
-  const start =
-    source.slice(previous.end - 2, previous.end) === "${" ? previous.end - 2 : previous.end;
-  const end = source[next.start] === "}" ? next.start + 1 : next.start;
+  const start = interpolationStart(source, previous.end, value.start);
+  const end = interpolationEnd(source, start, next.start);
   if (
     !source.startsWith("${", start) ||
     source[end - 1] !== "}" ||
