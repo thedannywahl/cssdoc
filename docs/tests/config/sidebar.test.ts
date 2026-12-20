@@ -256,6 +256,14 @@ describe("createSidebars package navigation", () => {
   });
 });
 
+/** Finds the named sidebar item and asserts that its category remains visible. */
+function expectSidebarCategory(sidebar: ReturnType<typeof sidebarFor>, category: string): void {
+  const item = find(sidebar, category);
+
+  expect(item?.items).toBeDefined();
+  expect(item?.items?.every((entry) => entry.link)).toBe(true);
+}
+
 describe("active package navigation", () => {
   test("shows symbols only for the active package and keeps its categories collapsible", () => {
     const routes = withPackageSidebar(
@@ -278,6 +286,9 @@ describe("active package navigation", () => {
     expect(find(core, "@cssdoc/core")?.link).toBe("/api/packages/@cssdoc/core/");
     expect(find(core, "@cssdoc/core")?.collapsed).toBe(false);
     expect(find(core, "Functions")?.collapsed).toBe(true);
+
+    expectSidebarCategory(core, "Functions");
+
     expect(find(core, "parseCssDocs")?.link).toBe(
       "/api/packages/@cssdoc/core/functions/parseCssDocs.md",
     );
