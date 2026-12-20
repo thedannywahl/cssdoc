@@ -45,6 +45,33 @@ function canonicalMetadata(
   return { url: canonical, canonical, nonCurrent };
 }
 
+/** Shared VitePress page and site data used to build SEO metadata. */
+type SeoHeadContext = Parameters<NonNullable<UserConfig["transformHead"]>>[0];
+
+/** Resolves the title from frontmatter and site fallbacks. */
+function seoTitle(
+  pageData: SeoHeadContext["pageData"],
+  siteData: SeoHeadContext["siteData"],
+  frontmatterTitle: unknown,
+): string {
+  return pageData.frontmatter.layout === "home"
+    ? "cssdoc — TSDoc, for CSS"
+    : typeof frontmatterTitle === "string"
+      ? frontmatterTitle
+      : pageData.title || siteData.title;
+}
+
+/** Resolves the description from frontmatter and site fallbacks. */
+function seoDescription(
+  pageData: SeoHeadContext["pageData"],
+  siteData: SeoHeadContext["siteData"],
+  frontmatterDescription: unknown,
+): string {
+  return typeof frontmatterDescription === "string"
+    ? frontmatterDescription
+    : pageData.description || siteData.description;
+}
+
 /** Build per-page social metadata and canonical URLs. */
 export function pageMetadata(hostname: string): NonNullable<UserConfig["transformHead"]> {
   return ({ pageData, siteData }) => {
@@ -56,11 +83,8 @@ export function pageMetadata(hostname: string): NonNullable<UserConfig["transfor
     if (frontmatterDescription !== undefined && typeof frontmatterDescription !== "string") {
       throw new TypeError("Page frontmatter description must be a string");
     }
-    const title =
-      pageData.frontmatter.layout === "home"
-        ? "cssdoc — TSDoc, for CSS"
-        : frontmatterTitle || pageData.title || siteData.title;
-    const pageDescription = frontmatterDescription || pageData.description || siteData.description;
+    const title = seoTitle(pageData, siteData, frontmatterTitle);
+    const pageDescription = seoDescription(pageData, siteData, frontmatterDescription);
     const { url, canonical, nonCurrent } = canonicalMetadata(hostname, pageData.relativePath);
     const canonicalLink: HeadConfig[] =
       canonical === undefined ? [] : [["link", { rel: "canonical", href: canonical }]];
