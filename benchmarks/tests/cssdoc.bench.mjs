@@ -91,6 +91,16 @@ test("selector surfaces scale within a single record", async ({ bench }) => {
   await bench(workloads.selectorSurfaces300, () => parseCssDocs(css)).run(BENCHMARK_SAMPLING);
 });
 
+test("part ownership scales to 600 parts", async ({ bench }) => {
+  const css = makeSelectorSurfaceFixture(600);
+  const entries = parseCssDocs(css);
+
+  expect(entries).toHaveLength(1);
+  expect(entries[0].parts).toHaveLength(600);
+
+  await bench(workloads.parse600Parts, () => parseCssDocs(css)).run(BENCHMARK_SAMPLING);
+});
+
 const fixtures = [
   { name: "small", count: 1 },
   { name: "typical", count: 12 },
@@ -457,6 +467,20 @@ test("CLI lint scales beyond the source cache capacity", async ({ bench }) => {
     expect(lint()).toHaveLength(300);
 
     await bench(workloads.cliLint300Files, lint).run(BENCHMARK_SAMPLING);
+    for (const [count, workload] of [
+      [2000, workloads.cliLint2000Files],
+      [5000, workloads.cliLint5000Files],
+    ]) {
+      for (let i = 300; i < count; i++) {
+        writeFileSync(join(dir, `item-${i}.css`), `/** @component item-${i} */\n.item-${i} {}`);
+      }
+      const largeLint = () => lintFiles(["*.css"], dir);
+
+      expect(largeLint()).toHaveLength(count);
+
+      await bench(workload, largeLint).run(BENCHMARK_SAMPLING);
+      for (let i = 300; i < count; i++) rmSync(join(dir, `item-${i}.css`));
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
