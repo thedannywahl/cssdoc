@@ -556,6 +556,7 @@ test("JSDoc lint requires documented types in JavaScript but not TypeScript", ()
             labels[0].span.line,
           ]),
       ).toEqual([["warning", true, 2]]);
+      // Oxlint reports a missing @throws type on the declaration, not the tag.
       expect(
         parseLintOutput(result.stdout)
           .diagnostics.filter(({ code }) => code === "jsdoc(require-throws-type)")
@@ -564,7 +565,7 @@ test("JSDoc lint requires documented types in JavaScript but not TypeScript", ()
             filename.endsWith("example.mjs"),
             labels[0].span.line,
           ]),
-      ).toEqual([["warning", true, 3]]);
+      ).toEqual([["warning", true, 1]]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
