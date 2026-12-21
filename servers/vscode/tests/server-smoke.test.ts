@@ -1,4 +1,10 @@
-import { type ChildProcessWithoutNullStreams, execFileSync, fork, spawn } from "node:child_process";
+import {
+  type ChildProcessWithoutNullStreams,
+  execFileSync,
+  fork,
+  spawn,
+  spawnSync,
+} from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -108,7 +114,15 @@ function consumeFrames(buffer: Buffer, receive: (message: unknown) => void): Buf
 test("the bundled server.mjs starts and answers LSP diagnostics", async () => {
   // Always rebuild so we test the current source, not a stale artifact: a broken esbuild config throws
   // here (build failure), and a bundle that builds but crashes on load is caught by the process below.
-  execFileSync("node", ["scripts/build.mts", "--sourcemap"], { cwd: root });
+  const build = spawnSync("node", ["scripts/build.mts", "--sourcemap"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (build.error) throw build.error;
+  if (build.status !== 0) throw new Error(`Extension build failed: ${build.stderr}`);
+
+  expect(build.stderr).not.toContain('Unrecognized target environment "es2026"');
+
   const bundle = readFileSync(serverBundle, "utf8");
 
   expect(bundle).toContain(

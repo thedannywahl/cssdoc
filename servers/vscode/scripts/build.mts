@@ -5,6 +5,8 @@ import { dirname, join } from "node:path";
 
 import { build, type BuildOptions } from "esbuild";
 
+import tsconfig from "../../../tsconfig.base.json" with { type: "json" };
+
 /** Resolver scoped to the VS Code extension package. */
 const require = createRequire(import.meta.url);
 
@@ -67,6 +69,11 @@ const common: BuildOptions = {
   bundle: true,
   platform: "node",
   target: "node24",
+  // esbuild doesn't recognize es2026; its separate node24 target controls the emitted syntax.
+  tsconfigRaw: {
+    ...tsconfig,
+    compilerOptions: { ...tsconfig.compilerOptions, target: "esnext" },
+  },
   minify: true,
   external: ["typescript/*"],
   sourcemap: process.argv.includes("--sourcemap") ? "linked" : false,
