@@ -9,6 +9,7 @@ import { afterAll, expect, test, vi } from "vite-plus/test";
 import { CSSDOC_TAG_NAMES } from "../../spec/src/index.ts";
 import {
   createRootFixture,
+  lintDiagnosticFileLines,
   lintDiagnosticLines,
   lintInRootAndCli,
   parseLintOutput,
@@ -516,22 +517,10 @@ test("promise lint checks rejection handlers and prefers await, including for VS
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "promise(prefer-catch)")
-          .map(({ severity, filename, labels }) => [
-            severity,
-            filename.endsWith("promises.mjs"),
-            labels[0].span.line,
-          ]),
+        lintDiagnosticFileLines(result.stdout, "promise(prefer-catch)", "promises.mjs"),
       ).toEqual([["warning", true, 2]]);
       expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "promise(prefer-await-to-then)")
-          .map(({ severity, filename, labels }) => [
-            severity,
-            filename.endsWith("promises.mjs"),
-            labels[0].span.line,
-          ]),
+        lintDiagnosticFileLines(result.stdout, "promise(prefer-await-to-then)", "promises.mjs"),
       ).toEqual([
         ["warning", true, 2],
         ["warning", true, 3],
@@ -571,32 +560,14 @@ test("JSDoc lint requires documented types in JavaScript but not TypeScript", ()
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "jsdoc(require-param-type)")
-          .map(({ severity, filename, labels }) => [
-            severity,
-            filename.endsWith("example.mjs"),
-            labels[0].span.line,
-          ]),
+        lintDiagnosticFileLines(result.stdout, "jsdoc(require-param-type)", "example.mjs"),
       ).toEqual([["warning", true, 1]]);
       expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "jsdoc(require-returns-type)")
-          .map(({ severity, filename, labels }) => [
-            severity,
-            filename.endsWith("example.mjs"),
-            labels[0].span.line,
-          ]),
+        lintDiagnosticFileLines(result.stdout, "jsdoc(require-returns-type)", "example.mjs"),
       ).toEqual([["warning", true, 2]]);
       // Oxlint reports a missing @throws type on the declaration, not the tag.
       expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "jsdoc(require-throws-type)")
-          .map(({ severity, filename, labels }) => [
-            severity,
-            filename.endsWith("example.mjs"),
-            labels[0].span.line,
-          ]),
+        lintDiagnosticFileLines(result.stdout, "jsdoc(require-throws-type)", "example.mjs"),
       ).toEqual([["warning", true, 1]]);
     }
   } finally {
@@ -746,13 +717,7 @@ test("lint hoists independent production functions but preserves closures and te
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(consistent-function-scoping)")
-          .map(({ severity, filename, labels }) => [
-            severity,
-            filename.endsWith("scope.mjs"),
-            labels[0].span.line,
-          ]),
+        lintDiagnosticFileLines(result.stdout, "unicorn(consistent-function-scoping)", "scope.mjs"),
       ).toEqual([["warning", true, 1]]);
     }
   } finally {

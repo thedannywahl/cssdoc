@@ -88,3 +88,17 @@ export function lintDiagnosticLines(json: string, rule: string): Array<[string, 
     .diagnostics.filter(({ code }) => code === rule)
     .map(({ severity, labels }) => [severity, labels[0].span.line]);
 }
+
+export function lintDiagnosticFileLines(
+  json: string,
+  rule: string,
+  file: string,
+): Array<[string, boolean, number]> {
+  return parseLintOutput(json)
+    .diagnostics.filter(({ code }) => code === rule)
+    .map(({ severity, filename, labels }) => [
+      severity,
+      filename.endsWith(file),
+      labels[0].span.line,
+    ]);
+}
