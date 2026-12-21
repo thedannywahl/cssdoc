@@ -90,6 +90,20 @@ export function writeConfigTestTsconfig(directory: string, root?: string): void 
   );
 }
 
+export function withConfigTsFixture(
+  root: string,
+  prefix: string,
+  run: (directory: string) => void,
+): void {
+  const directory = mkdtempSync(join(root, "packages/config/tests", prefix));
+  try {
+    writeConfigTestTsconfig(directory);
+    run(directory);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 interface LintDiagnostic {
   code: string;
   severity: string;

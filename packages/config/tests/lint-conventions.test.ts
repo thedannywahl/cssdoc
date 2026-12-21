@@ -14,8 +14,8 @@ import {
   lintInRootAndCli,
   lintJson,
   parseLintOutput,
+  withConfigTsFixture,
   withRootFixture,
-  writeConfigTestTsconfig,
 } from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -604,9 +604,7 @@ test("model schema inference rejects drift in optional nested model fields", () 
 
 test("type-aware lint flags redundant assertions and distinguishes non-null from unknown narrowing", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/assertions-"));
-  try {
-    writeConfigTestTsconfig(directory);
+  withConfigTsFixture(root, "assertions-", (directory) => {
     const file = join(directory, "assertions.ts");
     writeFileSync(
       file,
@@ -641,9 +639,7 @@ test("type-aware lint flags redundant assertions and distinguishes non-null from
           .map(({ severity, labels }) => [severity, labels[0].span.line]),
       ).toEqual([["warning", 7]]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint hoists independent production functions but preserves closures and test-local helpers", () => {
@@ -700,25 +696,19 @@ test.each([
   },
 ])("$title", ({ prefix, fileName, source, rule, line }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests", prefix));
-  try {
-    writeConfigTestTsconfig(directory);
+  withConfigTsFixture(root, prefix, (directory) => {
     const file = join(directory, fileName);
     writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(lintDiagnosticLines(result.stdout, rule)).toEqual([["warning", line]]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint prefers function-property contracts and the compiler rejects narrower callbacks", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/variance-"));
-  try {
-    writeConfigTestTsconfig(directory);
+  withConfigTsFixture(root, "variance-", (directory) => {
     const file = join(directory, "contracts.ts");
     writeFileSync(
       file,
@@ -738,7 +728,5 @@ test("lint prefers function-property contracts and the compiler rejects narrower
       ]);
       expect(lintDiagnosticLines(result.stdout, "typescript(TS2322)")).toEqual([["error", 5]]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

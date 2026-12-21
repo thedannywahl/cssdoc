@@ -18,6 +18,7 @@ import {
   lintWithRootConfigDiagnostics,
   isObject,
   parseLintOutput,
+  withConfigTsFixture,
   withRootFixture,
   writeConfigTestTsconfig,
 } from "./toolchain-fixture.ts";
@@ -206,9 +207,7 @@ test("TSDoc definitions follow the cssdoc vocabulary", () => {
 
 test("lint permits workspace filename conventions but rejects snake-case module names", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.filename-check-"));
-  try {
-    writeConfigTestTsconfig(directory);
+  withConfigTsFixture(root, ".filename-check-", (directory) => {
     const files = [
       "kebab-case.test.ts",
       "camelCase.test.ts",
@@ -239,16 +238,12 @@ test("lint permits workspace filename conventions but rejects snake-case module 
           .map(({ severity, filename }) => [severity, filename.endsWith("snake_case.test.ts")]),
       ).toEqual([["warning", true]]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint keeps declarations separate without splitting destructuring or loop initializers", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.declaration-check-"));
-  try {
-    writeConfigTestTsconfig(directory);
+  withConfigTsFixture(root, ".declaration-check-", (directory) => {
     const file = join(directory, "declarations.test.ts");
     writeFileSync(
       file,
@@ -272,9 +267,7 @@ test("lint keeps declarations separate without splitting destructuring or loop i
           .map(({ labels }) => labels[0].span.line),
       ).toEqual([1]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint permits regex contracts consistently across native and JavaScript checks", () => {
@@ -495,9 +488,7 @@ test("lint treats dynamic execution, lost exports, and invalid interpolation as 
 
 test("lint avoids redundant switch blocks while preserving lexical case scope", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.switch-check-"));
-  try {
-    writeConfigTestTsconfig(directory);
+  withConfigTsFixture(root, ".switch-check-", (directory) => {
     const file = join(directory, "scope.test.ts");
     writeFileSync(
       file,
@@ -523,16 +514,12 @@ test("lint avoids redundant switch blocks while preserving lexical case scope", 
       ).toEqual([5]);
       expect(diagnostics.filter(({ code }) => code === "eslint(no-case-declarations)")).toEqual([]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint checks Oxc correctness without rejecting valid numeric and ownership contracts", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.oxc-check-"));
-  try {
-    writeConfigTestTsconfig(directory);
+  withConfigTsFixture(root, ".oxc-check-", (directory) => {
     const file = join(directory, "checks.test.ts");
     writeFileSync(
       file,
@@ -577,16 +564,12 @@ test("lint checks Oxc correctness without rejecting valid numeric and ownership 
         [21, "oxc(no-accumulating-spread)", "warning"],
       ]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint narrows unknown conditions while preserving known truthiness and return values", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.condition-check-"));
-  try {
-    writeConfigTestTsconfig(directory);
+  withConfigTsFixture(root, ".condition-check-", (directory) => {
     const file = join(directory, "conditions.test.ts");
     writeFileSync(
       file,
@@ -609,9 +592,7 @@ test("lint narrows unknown conditions while preserving known truthiness and retu
       ]);
       expect(lintDiagnosticLines(result.stdout, "typescript(prefer-optional-chain)")).toEqual([]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint distinguishes redundant iterator arrays from explicit snapshots", () => {
@@ -767,9 +748,7 @@ test.each([
   },
 ])("$title", ({ prefix, fileName, source, rule, lines }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests", prefix));
-  try {
-    writeConfigTestTsconfig(directory);
+  withConfigTsFixture(root, prefix, (directory) => {
     const file = join(directory, fileName);
     writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCore(root, file)) {
@@ -778,16 +757,12 @@ test.each([
         lines.map((line) => ["warning", line]),
       );
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint simplifies strict Boolean comparisons but preserves nullable and unknown guards", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.boolean-comparison-check-"));
-  try {
-    writeConfigTestTsconfig(directory);
+  withConfigTsFixture(root, ".boolean-comparison-check-", (directory) => {
     const file = join(directory, "booleans.ts");
     writeFileSync(
       file,
@@ -809,16 +784,12 @@ test("lint simplifies strict Boolean comparisons but preserves nullable and unkn
           .map(({ severity, labels }) => [severity, labels[0].span.line]),
       ).toEqual([["warning", 1]]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint rejects broad empty-object types but permits objects, unknown, and non-null intersections", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.empty-object-check-"));
-  try {
-    writeConfigTestTsconfig(directory);
+  withConfigTsFixture(root, ".empty-object-check-", (directory) => {
     const file = join(directory, "types.ts");
     writeFileSync(
       file,
@@ -839,9 +810,7 @@ test("lint rejects broad empty-object types but permits objects, unknown, and no
         ["error", 2],
       ]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("workspace lint rejects unsafe assertions but accepts guarded narrowing", () => {

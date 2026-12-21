@@ -10,6 +10,7 @@ import {
   lintInRootAndCli,
   lintJson,
   parseLintOutput,
+  withConfigTsFixture,
   withRootFixture,
   writeConfigTestTsconfig,
 } from "./toolchain-fixture.ts";
@@ -30,9 +31,7 @@ function withTypeAwareFixture(run: (root: string, directory: string) => void): v
 
 test("lint prefers exec for single regex matches but preserves global match arrays", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/regex-execution-"));
-  try {
-    writeConfigTestTsconfig(directory);
+  withConfigTsFixture(root, "regex-execution-", (directory) => {
     const file = join(directory, "execution.ts");
     writeFileSync(
       file,
@@ -48,9 +47,7 @@ test("lint prefers exec for single regex matches but preserves global match arra
         ["warning", 1],
       ]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test.each([
