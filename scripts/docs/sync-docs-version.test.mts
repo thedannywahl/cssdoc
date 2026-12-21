@@ -255,7 +255,17 @@ test("retires a later archive's playground, navigation, and Markdown links", asy
       "",
     ].join("\n"),
   );
-  writeFileSync(join(current, "guide/index.md"), "[Try it](../playground#example)\n");
+  writeFileSync(
+    join(current, "guide/index.md"),
+    [
+      "[Try it](../playground#example)",
+      "[HTML](../playground.html?example=1)",
+      "[Markdown](../playground.md)",
+      "[Folder](../playground/)",
+      "[External](https://example.test/playground.html)",
+      "",
+    ].join("\n"),
+  );
   writeFileSync(
     join(current, "snapshot/sidebar.json"),
     JSON.stringify({
@@ -274,7 +284,10 @@ test("retires a later archive's playground, navigation, and Markdown links", asy
   expect(home).not.toContain("link: /playground");
   expect(home).toContain("See [guides](/guide/).");
   expect(home).toContain("[example](/playground)");
-  expect(readFileSync(join(archive, "guide/index.md"), "utf8")).not.toContain("playground");
+  expect(readFileSync(join(archive, "guide/index.md"), "utf8")).toContain(
+    "[External](https://example.test/playground.html)",
+  );
+  expect(readFileSync(join(archive, "guide/index.md"), "utf8")).not.toContain("../playground");
   expect(JSON.parse(readFileSync(join(archive, "snapshot/sidebar.json"), "utf8"))).toEqual({
     "/": [{ text: "Guide", link: "/guide/" }],
   });
