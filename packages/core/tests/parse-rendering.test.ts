@@ -1159,72 +1159,69 @@ test("multi-line tag descriptions: @modifier with wrapped description", () => {
   expect(modifier?.interaction).toBe(true);
 });
 
-test("multi-line tag descriptions: @part with wrapped description", () => {
-  const src = [
-    "/**",
-    " * @component widget",
-    ' * @part [data-slot="content"] — The main content area.',
-    " *   Supports nested components and complex layouts.",
-    " */",
-    ".widget {}",
-    ".widget [data-slot='content'] {}",
-  ].join("\n");
-  const [widget] = parseCssDocs(src);
-  const part = widget.parts.find((p) => p.name === "data-slot");
+test.each([
+  {
+    title: "@part with wrapped description",
+    src: [
+      "/**",
+      " * @component widget",
+      ' * @part [data-slot="content"] — The main content area.',
+      " *   Supports nested components and complex layouts.",
+      " */",
+      ".widget {}",
+      ".widget [data-slot='content'] {}",
+    ],
+    collection: "parts",
+    name: "data-slot",
+    description: "The main content area.\n  Supports nested components and complex layouts.",
+  },
+  {
+    title: "@property with wrapped description",
+    src: [
+      "/**",
+      " * @component x-banner",
+      ' * @property --banner-bg {@syntax "<color>"} — Background color for the banner.',
+      " *   Accepts any valid CSS color value.",
+      " */",
+      ".x-banner {}",
+    ],
+    collection: "cssPropertiesDeclared",
+    name: "--banner-bg",
+    description: "Background color for the banner.\n  Accepts any valid CSS color value.",
+  },
+  {
+    title: "@cssstate with wrapped description",
+    src: [
+      "/**",
+      " * @component button",
+      " * @cssstate :disabled — The button is disabled and",
+      " *   cannot be interacted with.",
+      " */",
+      ".button {}",
+      ".button:disabled {}",
+    ],
+    collection: "states",
+    name: "disabled",
+    description: "The button is disabled and\n  cannot be interacted with.",
+  },
+  {
+    title: "@csspart with wrapped description",
+    src: [
+      "/**",
+      " * @component x-widget",
+      " * @csspart handle — The drag handle, exposing the full",
+      " *   surface area for user interaction.",
+      " */",
+      ".x-widget::part(handle) {}",
+    ],
+    collection: "shadowParts",
+    name: "handle",
+    description: "The drag handle, exposing the full\n  surface area for user interaction.",
+  },
+] as const)("multi-line tag descriptions: $title", ({ src, collection, name, description }) => {
+  const [entry] = parseCssDocs(src.join("\n"));
 
-  expect(part?.description).toBe(
-    "The main content area.\n  Supports nested components and complex layouts.",
-  );
-});
-
-test("multi-line tag descriptions: @property with wrapped description", () => {
-  const src = [
-    "/**",
-    " * @component x-banner",
-    ' * @property --banner-bg {@syntax "<color>"} — Background color for the banner.',
-    " *   Accepts any valid CSS color value.",
-    " */",
-    ".x-banner {}",
-  ].join("\n");
-  const [banner] = parseCssDocs(src);
-  const prop = banner.cssPropertiesDeclared.find((p) => p.name === "--banner-bg");
-
-  expect(prop?.description).toBe(
-    "Background color for the banner.\n  Accepts any valid CSS color value.",
-  );
-});
-
-test("multi-line tag descriptions: @cssstate with wrapped description", () => {
-  const src = [
-    "/**",
-    " * @component button",
-    " * @cssstate :disabled — The button is disabled and",
-    " *   cannot be interacted with.",
-    " */",
-    ".button {}",
-    ".button:disabled {}",
-  ].join("\n");
-  const [button] = parseCssDocs(src);
-  const state = button.states.find((s) => s.name === "disabled");
-
-  expect(state?.description).toBe("The button is disabled and\n  cannot be interacted with.");
-});
-
-test("multi-line tag descriptions: @csspart with wrapped description", () => {
-  const src = [
-    "/**",
-    " * @component x-widget",
-    " * @csspart handle — The drag handle, exposing the full",
-    " *   surface area for user interaction.",
-    " */",
-    ".x-widget::part(handle) {}",
-  ].join("\n");
-  const [widget] = parseCssDocs(src);
-  const part = widget.shadowParts.find((p) => p.name === "handle");
-
-  expect(part?.description).toBe(
-    "The drag handle, exposing the full\n  surface area for user interaction.",
-  );
+  expect(entry[collection].find((item) => item.name === name)?.description).toBe(description);
 });
 
 test("multi-line tag descriptions: preserve Markdown list structure in @remarks", () => {
