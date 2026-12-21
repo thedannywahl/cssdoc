@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { projectCssWithInterpolations } from "@cssdoc/embedded";
 import { createBabelEmbeddedOptions } from "@cssdoc/embedded-estree/babel";
-import * as ts from "typescript-checker";
+import { API } from "typescript/sync";
 import { expect, test } from "vite-plus/test";
 
 import { checkerInterpolations } from "../src/server/checker-interpolations.ts";
@@ -25,14 +25,17 @@ test("resolves finite props-function return types without inventing broad or nes
     `  .card--\${(p: { choice: ${Array.from({ length: 257 }, (_, i) => `'v${i}'`).join(" | ")} }) => p.choice} {}`,
     "`;",
   ].join("\n");
+  const api = new API({ cwd: directory });
+  let program: ReturnType<API["createProgram"]> | undefined;
   try {
     writeFileSync(path, source);
-    const program = ts.createProgram([path], { strict: true, noEmit: true });
+    program = api.createProgram([path], { strict: true, noEmit: true });
     const projection = projectCssWithInterpolations(source, {
       ...createBabelEmbeddedOptions(path),
       host: "js",
     });
-    const resolutions = checkerInterpolations(ts, program, path, source, projection);
+    const project = program.getProject();
+    const resolutions = checkerInterpolations(project, program, path, source, projection);
 
     expect(
       resolutions.map((range) => ({
@@ -46,8 +49,10 @@ test("resolves finite props-function return types without inventing broad or nes
       { expression: "${p => 'fixed' as const}", kind: "literal", value: "fixed" },
       { expression: "${(p => p.size)}", kind: "literals", values: ["lg", "sm"] },
     ]);
-    expect(checkerInterpolations(ts, program, path, `${source}\n`, projection)).toEqual([]);
+    expect(checkerInterpolations(project, program, path, `${source}\n`, projection)).toEqual([]);
   } finally {
+    program?.dispose();
+    api.close();
     rmSync(directory, { recursive: true, force: true });
   }
 });

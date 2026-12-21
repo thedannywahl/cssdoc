@@ -345,17 +345,3 @@ test("lints a Vue <style> block through postcss-html (comment inside the block)"
   expect(warnings.some((t) => t.includes("missing-summary"))).toBe(true);
   expect(warnings.some((t) => t.includes("undocumented-surface"))).toBe(true);
 });
-
-test("lints an in-template comment through postcss-styled-syntax", async () => {
-  const ts = `import styled from "styled-components";
-const Button = styled.button\`
-  /**
-   * @component button
-   */
-  color: red;
-  &.-size-sm { font-size: small; }
-\`;`;
-  const warnings = await lintWith(ts, "postcss-styled-syntax");
-
-  expect(warnings.some((t) => t.includes("missing-summary"))).toBe(true);
-});

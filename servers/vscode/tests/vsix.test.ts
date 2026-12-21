@@ -6,6 +6,10 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
+import {
+  currentVsixTarget,
+  typescriptRuntimePackage,
+} from "../../../scripts/release/vsix-targets.mts";
 import { checkVsix, readVsixManifest } from "./vsix/check-vsix.mts";
 
 const directories: string[] = [];
@@ -31,12 +35,47 @@ function fixture(missing?: string): { root: string; archive: string } {
   for (const name of ["extension.cjs", "server.mjs"]) {
     if (name !== missing) writeFileSync(join(root, "extension/dist", name), "fixture");
   }
+  const target = currentVsixTarget();
+  const runtimePackage = typescriptRuntimePackage(target);
+  const runtime = join(
+    root,
+    "extension/dist/node_modules/@typescript",
+    runtimePackage.slice("@typescript/".length),
+  );
+  const typescript = join(root, "extension/dist/node_modules/typescript");
+  mkdirSync(join(runtime, "lib"), { recursive: true });
+  mkdirSync(join(typescript, "lib"), { recursive: true });
+  writeFileSync(
+    join(root, "extension.vsixmanifest"),
+    `<PackageManifest><Metadata><Identity Id="cssdoc-vscode" TargetPlatform="${target}"/></Metadata></PackageManifest>`,
+  );
+  writeFileSync(
+    join(typescript, "package.json"),
+    JSON.stringify({ name: "typescript", version: "7.1.2" }),
+  );
+  writeFileSync(join(typescript, "lib/getExePath.js"), "export default () => '';");
+  writeFileSync(
+    join(runtime, "package.json"),
+    JSON.stringify({ name: runtimePackage, version: "7.1.2" }),
+  );
+  writeFileSync(join(runtime, "lib/lib.d.ts"), "declare const fixture: string;");
+  if (missing !== "runtime") {
+    writeFileSync(
+      join(runtime, "lib", target.startsWith("win32-") ? "tsc.exe" : "tsc"),
+      "fixture",
+      { mode: 0o755 },
+    );
+  }
   return { root, archive: join(root, "fixture.vsix") };
+}
+
+function zipFixture(root: string, archive: string, flags = "-qr"): void {
+  execFileSync("zip", [flags, archive, "extension", "extension.vsixmanifest"], { cwd: root });
 }
 
 test("reads packaged metadata from regular extension members", () => {
   const { root, archive } = fixture();
-  execFileSync("zip", ["-qr", archive, "extension"], { cwd: root });
+  zipFixture(root, archive);
 
   expect(readVsixManifest(archive)).toEqual(metadata);
 });
@@ -47,14 +86,14 @@ test("rejects another publisher's extension metadata", () => {
     join(root, "extension/package.json"),
     JSON.stringify({ ...metadata, publisher: "another-publisher" }),
   );
-  execFileSync("zip", ["-qr", archive, "extension"], { cwd: root });
+  zipFixture(root, archive);
 
   expect(() => readVsixManifest(archive)).toThrow("publisher");
 });
 
-test.each(["extension.cjs", "server.mjs"])("rejects a missing %s bundle", (missing) => {
+test.each(["extension.cjs", "server.mjs", "runtime"])("rejects a missing %s payload", (missing) => {
   const { root, archive } = fixture(missing);
-  execFileSync("zip", ["-qr", archive, "extension"], { cwd: root });
+  zipFixture(root, archive);
 
   expect(() => readVsixManifest(archive)).toThrow("Unsafe or incomplete VSIX");
 });
@@ -62,7 +101,7 @@ test.each(["extension.cjs", "server.mjs"])("rejects a missing %s bundle", (missi
 test("rejects archive symlinks before installing executable extension code", () => {
   const { root, archive } = fixture();
   symlinkSync("../package.json", join(root, "extension/dist/linked.json"));
-  execFileSync("zip", ["-qry", archive, "extension"], { cwd: root });
+  zipFixture(root, archive, "-qry");
 
   expect(() => readVsixManifest(archive)).toThrow("Unsafe or incomplete VSIX");
 });
@@ -70,20 +109,22 @@ test("rejects archive symlinks before installing executable extension code", () 
 test("rejects out-of-extension members and legacy CommonJS servers", () => {
   const { root, archive } = fixture();
   writeFileSync(join(root, "outside.js"), "fixture");
-  execFileSync("zip", ["-qr", archive, "extension", "outside.js"], { cwd: root });
+  execFileSync("zip", ["-qr", archive, "extension", "extension.vsixmanifest", "outside.js"], {
+    cwd: root,
+  });
 
   expect(() => readVsixManifest(archive)).toThrow("Unsafe or incomplete VSIX");
 
   rmSync(archive);
   writeFileSync(join(root, "extension/dist/server.cjs"), "fixture");
-  execFileSync("zip", ["-qr", archive, "extension"], { cwd: root });
+  zipFixture(root, archive);
 
   expect(() => readVsixManifest(archive)).toThrow("Unsafe or incomplete VSIX");
 });
 
 test("rejects versions that differ from the source before downloading or running VS Code", async () => {
   const { root, archive } = fixture();
-  execFileSync("zip", ["-qr", archive, "extension"], { cwd: root });
+  zipFixture(root, archive);
 
   await expect(checkVsix(archive)).rejects.toThrow("versions don't match the source checkout");
 });
@@ -94,14 +135,14 @@ test("rejects a different declared minimum editor version before starting the ho
     join(root, "extension/package.json"),
     JSON.stringify({ ...metadata, engines: { vscode: "^1.124.0" } }),
   );
-  execFileSync("zip", ["-qr", archive, "extension"], { cwd: root });
+  zipFixture(root, archive);
 
   await expect(checkVsix(archive)).rejects.toThrow("engine doesn't match the source checkout");
 });
 
 test("rejects a symlink candidate before copying or running it", async () => {
   const { root, archive } = fixture();
-  execFileSync("zip", ["-qr", archive, "extension"], { cwd: root });
+  zipFixture(root, archive);
   const candidate = join(root, "linked.vsix");
   symlinkSync(archive, candidate);
 
@@ -110,7 +151,7 @@ test("rejects a symlink candidate before copying or running it", async () => {
 
 test("the CLI fails explicitly for a source-invalid candidate", () => {
   const { root, archive } = fixture();
-  execFileSync("zip", ["-qr", archive, "extension"], { cwd: root });
+  zipFixture(root, archive);
   const result = spawnSync(
     process.execPath,
     [fileURLToPath(new URL("./vsix/scripts/cli.mts", import.meta.url)), archive],

@@ -19,11 +19,11 @@ const config: UserConfig = mergeConfig(
         "test:vsix": { command: "node tests/vsix/scripts/cli.mts", cache: false },
         icon: { command: "node scripts/gen-icon.mts", cache: false },
         package: {
-          command: "vp run -t build && vsce package --no-dependencies -o cssdoc.vsix",
+          command: "vp run -t build && node scripts/package.mts",
           cache: false,
         },
         "package:preview": {
-          command: "vp run -t build && vsce package --no-dependencies --pre-release -o cssdoc.vsix",
+          command: "vp run -t build && node scripts/package.mts --pre-release",
           cache: false,
         },
       },

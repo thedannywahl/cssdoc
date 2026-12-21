@@ -131,6 +131,11 @@ test("the bundled server.mjs starts and answers LSP diagnostics", async () => {
   expect(map.sources.some((source) => source.includes("jsonc-parser/lib/esm/"))).toBe(true);
 
   const server: ChildProcessWithoutNullStreams = spawn("node", [serverBundle, "--stdio"]);
+  let stderr = "";
+  server.stderr.setEncoding("utf8");
+  server.stderr.on("data", (chunk: string) => {
+    stderr += chunk;
+  });
   const send = (msg: unknown): void => {
     server.stdin.write(frame(msg));
   };
@@ -139,7 +144,10 @@ test("the bundled server.mjs starts and answers LSP diagnostics", async () => {
   const stopped = Promise.withResolvers<undefined>();
   const deadline = Promise.withResolvers<never>();
   const timer = setTimeout(
-    () => deadline.reject(new Error("server diagnostics or shutdown didn't finish within 10s")),
+    () =>
+      deadline.reject(
+        new Error(`server diagnostics or shutdown didn't finish within 10s:\n${stderr}`),
+      ),
     10_000,
   );
   server.on("error", reject);
@@ -228,6 +236,7 @@ function ipcServer(
   entry = serverBundle,
 ) {
   const server = fork(entry, ["--node-ipc"], { silent: true });
+  server.stderr?.pipe(process.stderr);
   type Reply = { id: number; result?: unknown; method?: string; params?: unknown };
   const pending = new Map<number, (reply: Reply) => void>();
   let id = 0;
@@ -528,7 +537,10 @@ test.each([
 ])(
   "the %s server resolves imported TypeScript literal types",
   async (_kind, entry) => {
-    if (entry === serverBundle) execFileSync("node", ["scripts/build.mts"], { cwd: root });
+    if (entry === serverBundle) {
+      execFileSync("node", ["scripts/build.mts"], { cwd: root });
+      execFileSync("node", ["scripts/package.mts"], { cwd: root });
+    }
     const fixture = mkdtempSync(join(tmpdir(), "cssdoc-checker-bundle-"));
     const host = join(fixture, "card.ts");
     const uri = pathToFileURL(host).href;

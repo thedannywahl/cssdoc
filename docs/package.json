@@ -66,7 +66,7 @@
     "typedoc": "catalog:",
     "typedoc-plugin-markdown": "catalog:docs",
     "typedoc-vitepress-theme": "catalog:docs",
-    "typescript": "catalog:docs",
+    "typescript": "catalog:",
     "vitepress": "catalog:docs",
     "vitepress-plugin-banner": "catalog:docs",
     "vitepress-plugin-llms": "catalog:docs",

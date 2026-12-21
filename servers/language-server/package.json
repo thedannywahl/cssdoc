@@ -53,14 +53,13 @@
     "@cssdoc/rules": "workspace:*",
     "markdown-exit": "catalog:",
     "oxc-parser": "catalog:root",
-    "typescript-checker": "npm:typescript@^6.0.3",
+    "typescript": "catalog:",
     "vscode-languageserver": "catalog:",
     "vscode-languageserver-textdocument": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "publint": "catalog:",
-    "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },

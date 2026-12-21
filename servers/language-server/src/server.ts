@@ -31,7 +31,7 @@ import {
 } from "vscode-languageserver/node";
 
 import { SERVER_CAPABILITIES } from "./server/capabilities.ts";
-import { loadTypeScriptChecker } from "./server/checker-loader.ts";
+import { loadTypeScriptApi } from "./server/checker-loader.ts";
 import { invalidateCheckerOptions, withCheckerOptions } from "./server/checker-options.ts";
 import { CheckerProjects } from "./server/checker-projects.ts";
 import { isCheckerConfiguration, isCheckerInput } from "./server/checker-watch.ts";
@@ -146,7 +146,7 @@ class LanguageServer {
   constructor(embedded?: EmbeddedOptionsProvider) {
     this.checkerEnabled = embedded !== undefined;
     this.checker = new CheckerProjects(
-      loadTypeScriptChecker,
+      loadTypeScriptApi,
       (path) => this.rootFor(path),
       (message) => this.connection.console.warn(message),
       () => {

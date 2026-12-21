@@ -39,7 +39,8 @@ catalog:
   "@clack/prompts": ^1.9.0
   "@bomb.sh/tab": ^0.0.23
   # TypeDoc integration
-  typedoc: ^0.28.20
+  # Temporary TS 7 compatibility fork; keep the dependency name as `typedoc` for plugins.
+  typedoc: npm:typedoc-ts7@0.28.21
   stylelint: ^18.0.0
   eslint: ^10.17.0
   "@eslint/css": ^2.0.1
@@ -60,7 +61,6 @@ catalog:
   "@vitest/coverage-v8": 5.1.2
   publint: ^0.3.25
   # Release
-  postcss-styled-syntax: ^0.7.4
   postcss-html: ^2.0.1
   "@codemirror/language": ^6.13.1
   "@codemirror/state": ^6.7.6
@@ -116,7 +116,6 @@ catalogs:
     picomatch: 4.0.7
   docs:
     "@viteplus/versions": ^3.1.1
-    typescript: ^6.0.3
     "@codemirror/lang-css": ^6.3.1
     "@codemirror/lang-html": ^6.4.12
     "@codemirror/lang-json": ^6.0.2

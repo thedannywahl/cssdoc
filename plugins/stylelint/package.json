@@ -41,7 +41,6 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "postcss-html": "catalog:",
-    "postcss-styled-syntax": "catalog:",
     "publint": "catalog:",
     "stylelint": "catalog:",
     "typescript": "catalog:",

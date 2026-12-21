@@ -1,5 +1,5 @@
 // VS Code loads the client as CommonJS. The separately forked language server runs as an ES module.
-import { copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
@@ -37,19 +37,30 @@ copyFileSync(
   "schemas/cssdoc.schema.json",
 );
 
-// The checker loads lazily and needs TypeScript's standard library files beside its runtime.
-/** Resolver scoped to the checker-owning language server package. */
-const serverRequire = createRequire(new URL("../../language-server/package.json", import.meta.url));
-/** TypeScript runtime and standard library location. */
-const checkerDirectory = dirname(serverRequire.resolve("typescript-checker"));
-mkdirSync("dist/typescript", { recursive: true });
-for (const file of readdirSync(checkerDirectory)) {
-  if (file === "typescript.js" || (file.startsWith("lib.") && file.endsWith(".d.ts"))) {
-    copyFileSync(join(checkerDirectory, file), join("dist/typescript", file));
+// TypeScript's API package stays external so its native compiler can be selected per VSIX target.
+/** Copies the TypeScript API runtime into the extension bundle. */
+function vendorTypeScriptRuntime(): void {
+  const serverRequire = createRequire(
+    new URL("../../language-server/package.json", import.meta.url),
+  );
+  const typescriptPackage = serverRequire.resolve("typescript/package.json");
+  const typescriptDirectory = dirname(typescriptPackage);
+  const vendoredTypeScript = "dist/node_modules/typescript";
+  cpSync(join(typescriptDirectory, "dist"), join(vendoredTypeScript, "dist"), { recursive: true });
+  cpSync(join(typescriptDirectory, "enums"), join(vendoredTypeScript, "enums"), {
+    recursive: true,
+  });
+  mkdirSync(join(vendoredTypeScript, "lib"), { recursive: true });
+  copyFileSync(
+    join(typescriptDirectory, "lib/getExePath.js"),
+    join(vendoredTypeScript, "lib/getExePath.js"),
+  );
+  copyFileSync(typescriptPackage, join(vendoredTypeScript, "package.json"));
+  for (const file of ["LICENSE", "NOTICE.txt"]) {
+    copyFileSync(join(typescriptDirectory, file), join(vendoredTypeScript, file));
   }
 }
-copyFileSync(join(checkerDirectory, "../LICENSE.txt"), "dist/typescript/LICENSE.txt");
-copyFileSync(join(checkerDirectory, "../package.json"), "dist/typescript/package.json");
+vendorTypeScriptRuntime();
 
 /** Shared esbuild options for the two extension bundles. */
 const common: BuildOptions = {
@@ -57,6 +68,7 @@ const common: BuildOptions = {
   platform: "node",
   target: "node24",
   minify: true,
+  external: ["typescript/*"],
   sourcemap: process.argv.includes("--sourcemap") ? "linked" : false,
   logLevel: "info",
 };
@@ -65,7 +77,7 @@ await build({
   ...common,
   format: "cjs",
   entryPoints: ["src/index.ts"],
-  external: ["vscode"],
+  external: ["vscode", "typescript/*"],
   outfile: "dist/extension.cjs",
 });
 await build({
