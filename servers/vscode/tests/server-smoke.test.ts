@@ -202,6 +202,27 @@ function configurationItems(
   return items.length === value.items.length ? items : undefined;
 }
 
+function respondToServerRequest(
+  server: ReturnType<typeof fork>,
+  message: Record<string, unknown>,
+  configuration?: (items: Array<{ scopeUri?: string; section: string }>) => unknown[],
+): boolean {
+  if (message.method === "workspace/configuration" && configuration) {
+    const items = configurationItems(message.params);
+    if (!items) throw new TypeError("Expected workspace configuration request items");
+    server.send({ jsonrpc: "2.0", id: message.id, result: configuration(items) });
+    return true;
+  }
+  if (
+    message.method === "client/registerCapability" ||
+    message.method === "client/unregisterCapability"
+  ) {
+    server.send({ jsonrpc: "2.0", id: message.id, result: null });
+    return true;
+  }
+  return false;
+}
+
 function ipcServer(
   configuration?: (items: Array<{ scopeUri?: string; section: string }>) => unknown[],
   entry = serverBundle,
@@ -212,22 +233,7 @@ function ipcServer(
   let id = 0;
   server.on("message", (message: unknown) => {
     if (!isRecord(message)) throw new TypeError("Expected an LSP message object");
-    if (message.method === "workspace/configuration" && configuration) {
-      const { params } = message;
-      const items = configurationItems(params);
-      if (!items) {
-        throw new TypeError("Expected workspace configuration request items");
-      }
-      server.send({ jsonrpc: "2.0", id: message.id, result: configuration(items) });
-      return;
-    }
-    if (
-      message.method === "client/registerCapability" ||
-      message.method === "client/unregisterCapability"
-    ) {
-      server.send({ jsonrpc: "2.0", id: message.id, result: null });
-      return;
-    }
+    if (respondToServerRequest(server, message, configuration)) return;
     if (typeof message.id !== "number") return;
     const reply: Reply = {
       id: message.id,
