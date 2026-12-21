@@ -245,35 +245,39 @@ test("migration commands normalize Windows separators and resolution uses defaul
   });
 });
 
-test("migration commands print coded state errors as JSON", async () => {
-  const harness = createHarness();
-  harness.runtime.migrateConfig = () => {
-    throw new MigrationStateError("report-invalid", "report.json", "Invalid report.");
-  };
-  await runCli(["migrate-config", "--source-version", "0.20.x", "--resume"], harness.runtime);
-
-  expect(JSON.parse(harness.err.join(""))).toEqual({
-    code: "report-invalid",
-    path: "report.json",
+test.each([
+  {
+    command: "migrate-config",
+    method: "migrateConfig" as const,
+    args: ["migrate-config", "--source-version", "0.20.x", "--resume"],
+    code: "report-invalid" as const,
     message: "Invalid report.",
-  });
-  expect(harness.exits.at(-1)).toBe(1);
-});
-
-test("resolve-migration prints coded state errors as JSON", async () => {
+  },
+  {
+    command: "resolve-migration",
+    method: "recordResolution" as const,
+    args: [
+      "resolve-migration",
+      "review.json",
+      "--report",
+      "report.json",
+      "--journal",
+      "journal.json",
+    ],
+    code: "report-missing" as const,
+    message: "Missing report.",
+  },
+])("$command prints coded state errors as JSON", async ({ method, args, code, message }) => {
   const harness = createHarness();
-  harness.runtime.recordResolution = () => {
-    throw new MigrationStateError("report-missing", "report.json", "Missing report.");
+  harness.runtime[method] = () => {
+    throw new MigrationStateError(code, "report.json", message);
   };
-  await runCli(
-    ["resolve-migration", "review.json", "--report", "report.json", "--journal", "journal.json"],
-    harness.runtime,
-  );
+  await runCli(args, harness.runtime);
 
   expect(JSON.parse(harness.err.join(""))).toEqual({
-    code: "report-missing",
+    code,
     path: "report.json",
-    message: "Missing report.",
+    message,
   });
   expect(harness.exits.at(-1)).toBe(1);
 });
