@@ -268,7 +268,10 @@ test("ambiguous-reference flags unqualified relationships with duplicate record 
   ).toBe(true);
 });
 
-test("reference-not-found doesn't fire when the @memberOf parent is documented", () => {
+test.each([
+  ["reference-not-found", "the @memberOf parent is documented"],
+  ["restricted-member-outside-structure", "the @memberOf is unrestricted"],
+])("%s doesn't fire when %s", (rule) => {
   const css = [
     "/**",
     " * @component table - A data table.",
@@ -282,7 +285,7 @@ test("reference-not-found doesn't fire when the @memberOf parent is documented",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
 
-  expect(diagnostics.map((d) => d.rule)).not.toContain("reference-not-found");
+  expect(diagnostics.map((d) => d.rule)).not.toContain(rule);
 });
 
 test("@structure @member shorthand resolves to a component record reference", () => {
@@ -343,23 +346,6 @@ test.each([
   const diagnostics = lintModel(createIndex(css));
 
   expect(diagnostics.some((d) => d.rule === "restricted-member-outside-structure")).toBe(expected);
-});
-
-test("restricted-member-outside-structure doesn't fire for an unrestricted @memberOf", () => {
-  const css = [
-    "/**",
-    " * @component table - A data table.",
-    " */",
-    ".table {}",
-    "/**",
-    " * @component table-cell - A table cell.",
-    " * @memberOf table",
-    " */",
-    ".table-cell {}",
-  ].join("\n");
-  const diagnostics = lintModel(createIndex(css));
-
-  expect(diagnostics.map((d) => d.rule)).not.toContain("restricted-member-outside-structure");
 });
 
 test("conflicting child claims do not appear as a missing reciprocal claim", () => {
