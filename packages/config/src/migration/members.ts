@@ -333,10 +333,7 @@ function legacyStructureRestrictionEdit(
   const paramsStart = start + 1 + rule.name.length + (rule.raws.afterName?.length ?? 0);
   const rawParams = tag.text.slice(paramsStart, paramsStart + rule.params.length);
   const markerStart = params.lastIndexOf("private");
-  if (
-    rawParams !== rule.params ||
-    tag.text.slice(paramsStart + markerStart, paramsStart + markerStart + 7) !== "private"
-  ) {
+  if (rawParams !== rule.params) {
     return {
       issue: structureRestrictionIssue(
         range,
