@@ -72,20 +72,16 @@ test("migrates config before source and safely resumes the completed run", () =>
   });
 });
 
-test("runs only the explicitly selected phase", () => {
-  withProject('{ "rules": {} }\n', (root) => {
-    const result = migrateCombined({ ...options(root), sources: [] }, runners);
+test.each([
+  { phase: "config", skipped: "source", config: '{ "rules": {} }\n', omit: { sources: [] } },
+  { phase: "source", skipped: "config", config: '{"configVersion":1}\n', omit: { configs: [] } },
+] as const)("runs only the selected $phase phase", ({ phase, skipped, config, omit }) => {
+  withProject(config, (root) => {
+    const result = migrateCombined({ ...options(root), ...omit }, runners);
 
     expect(result.report.status).toBe("completed");
-    expect(result.report.config.status).toBe("completed");
-    expect(result.report.source.status).toBe("not-selected");
-  });
-  withProject('{"configVersion":1}\n', (root) => {
-    const result = migrateCombined({ ...options(root), configs: [] }, runners);
-
-    expect(result.report.status).toBe("completed");
-    expect(result.report.config.status).toBe("not-selected");
-    expect(result.report.source.status).toBe("completed");
+    expect(result.report[phase].status).toBe("completed");
+    expect(result.report[skipped].status).toBe("not-selected");
   });
 });
 
