@@ -1,9 +1,14 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import type { PassThrough } from "node:stream";
+import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";
 
 import { expect, vi } from "vite-plus/test";
+import {
+  createMessageConnection,
+  StreamMessageReader,
+  StreamMessageWriter,
+} from "vscode-languageserver/node";
 import type { Connection, MessageConnection } from "vscode-languageserver/node";
 
 import { lintFiles } from "../../../packages/cli/src/index.ts";
@@ -80,6 +85,17 @@ vi.mock(import("vscode-languageserver/node"), async (importOriginal) => {
 export const startLanguageServer: typeof StartLanguageServer = (await import("../src/server.ts"))
   .startLanguageServer;
 /* oxlint-enable node/no-top-level-await */
+
+export function createTestClient(
+  ...args: Parameters<typeof StartLanguageServer>
+): MessageConnection {
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer(...args);
+  return createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+}
 
 export async function checkMissingDocument(client: MessageConnection): Promise<void> {
   const missing = {

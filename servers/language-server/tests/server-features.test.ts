@@ -1,7 +1,6 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";
 
 import { CssDocConfigFile } from "@cssdoc/config";
@@ -9,15 +8,10 @@ import { createBabelEmbeddedOptions } from "@cssdoc/embedded-estree/babel";
 import { createOxcEmbeddedOptions } from "@cssdoc/embedded-estree/oxc";
 import { ruleDocsUrl } from "@cssdoc/rules/docs";
 import { expect, test, vi } from "vite-plus/test";
-import {
-  createMessageConnection,
-  StreamMessageReader,
-  StreamMessageWriter,
-} from "vscode-languageserver/node";
+import type { createMessageConnection } from "vscode-languageserver/node";
 
 import {
-  startLanguageServer,
-  transport,
+  createTestClient,
   disposeServer,
   expectProviderDiagnosticState,
   checkMissingDocument,
@@ -43,12 +37,7 @@ test("refreshes checker-backed diagnostics when an imported type changes", async
   writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
   writeFileSync(host, source);
   writeFileSync(types, "export type Size = 'wide';");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer(createBabelEmbeddedOptions);
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient(createBabelEmbeddedOptions);
   const uri = pathToFileURL(host).href;
   const typeUri = pathToFileURL(types).href;
   const publications: Array<{ uri: string; diagnostics: Array<{ code?: string }> }> = [];
@@ -143,12 +132,7 @@ test.each([
     writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
     writeFileSync(button, buttonText);
     writeFileSync(card, cardText);
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer(adapter);
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    const client = createTestClient(adapter);
     const diagnosticUris: string[] = [];
     client.onNotification("textDocument/publishDiagnostics", (params: { uri: string }) => {
       diagnosticUris.push(params.uri);
@@ -257,12 +241,7 @@ test("the source server handles LSP requests and document lifecycle over streams
     "/** @component button - Primary action.\n * @property --button-color - Color.\n */\n.button { color: var(--button-color); }";
   writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "sources": ["*.css"]}');
   writeFileSync(file, css);
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const diagnosticUris: string[] = [];
   client.onNotification("textDocument/publishDiagnostics", (params: { uri: string }) => {
     diagnosticUris.push(params.uri);
@@ -351,12 +330,7 @@ test("the source server applies workspace settings and registers watchers", asyn
     '{"configVersion": 1, "sources": ["components/**/*.vue"]}',
   );
   const uri = pathToFileURL(dir).href;
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const configurations: unknown[] = [];
   const registrations: unknown[] = [];
   const watcherRegistrations: string[] = [];
@@ -426,12 +400,7 @@ test("the source server applies workspace settings and registers watchers", asyn
 }, 15_000);
 
 test("the source server warns about invalid pushed settings", async () => {
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const messages: string[] = [];
   client.onNotification("window/logMessage", (params: { message: string }) => {
     messages.push(params.message);
@@ -460,12 +429,7 @@ test.each(["untitled:card.css", "vscode-remote://ssh-remote+host/project/card.cs
     const file = join(dir, "card.css");
     const css = "/** @component card - A card.\n * @remarks - Full-only remarks.\n */\n.card {}";
     writeFileSync(file, css);
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer();
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    const client = createTestClient();
     client.listen();
     try {
       await client.sendRequest("initialize", {
@@ -519,12 +483,7 @@ test.each([
   const file = join(dir, name);
   writeFileSync(file, css);
   writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ configVersion: 1, sources: [name] }));
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   const uri = pathToFileURL(join(dir, "host.html")).href;
   try {
@@ -566,12 +525,7 @@ test("the source server reports invalid config and stylesheet indexing errors", 
   writeFileSync(config, "{ invalid json");
   writeFileSync(file, "/** @component card */\n.card {");
   const loadFile = vi.spyOn(CssDocConfigFile, "loadFile");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const messages: string[] = [];
   const shown: Array<{ type: number; message: string }> = [];
   client.onNotification("window/logMessage", (params: { message: string }) => {
@@ -658,12 +612,7 @@ test("the source server treats failed provider lookups as incomplete", async () 
   );
   const source = incompleteProviderSource;
   writeFileSync(file, source);
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const messages: string[] = [];
   let latest: { uri: string; diagnostics: Array<{ code?: string }> } | undefined;
   client.onNotification("window/logMessage", (params: { message: string }) => {
@@ -720,12 +669,7 @@ test("the source server applies file-specific lint policy", async () => {
     }),
   );
   writeFileSync(file, source);
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   let latest: Array<{ code?: string; severity: number }> | undefined;
   client.onNotification(
     "textDocument/publishDiagnostics",
@@ -794,12 +738,7 @@ test.each([true, false])(
       JSON.stringify({ configVersion: 1, rules: { "missing-summary": severity } });
     writeFileSync(configPath, config("off"));
     writeFileSync(file, "/** @component card */\n.card {}");
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer();
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    const client = createTestClient();
     let latest:
       | { uri: string; diagnostics: Array<{ code?: string; severity: number }> }
       | undefined;

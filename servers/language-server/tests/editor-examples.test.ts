@@ -1,18 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PassThrough } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { createBabelEmbeddedOptions } from "@cssdoc/embedded-estree/babel";
 import { expect, test, vi } from "vite-plus/test";
-import {
-  createMessageConnection,
-  StreamMessageReader,
-  StreamMessageWriter,
-} from "vscode-languageserver/node";
+import type { createMessageConnection } from "vscode-languageserver/node";
 
 import type { LspDiagnostic } from "../src/service.ts";
-import { startLanguageServer, transport } from "./server-fixture.ts";
+import { createTestClient, transport } from "./server-fixture.ts";
 
 const root = fileURLToPath(new URL("../../vscode/examples/", import.meta.url));
 const examples = [
@@ -238,12 +233,7 @@ async function checkAuthoring(client: Client, publications: Publications): Promi
 }
 
 test("the VS Code examples demonstrate diagnostics and editor features", async () => {
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer(createBabelEmbeddedOptions);
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient(createBabelEmbeddedOptions);
   const publications: Publications = new Map();
   client.onNotification(
     "textDocument/publishDiagnostics",

@@ -31,6 +31,20 @@ function patternAssociationErrors(
   return errors;
 }
 
+async function grammarBodyReader(): Promise<(name: string) => string> {
+  const grammar = new Grammar([SPEC]);
+  await grammar.parse();
+  const source = grammar.rootFiles[0];
+  return (name) => {
+    const production = source.elements.find(
+      (element): element is Production =>
+        element instanceof Production && element.name.text === name,
+    );
+    if (!production?.body) throw new Error(`Missing ${name} body`);
+    return production.body.getText(source);
+  };
+}
+
 test("CssDoc.grammarkdown is a valid grammarkdown spec", async () => {
   const grammar = new Grammar([SPEC]);
   await grammar.check();
@@ -168,17 +182,7 @@ test("tag descriptions include the whitespace used by the parser around separato
 });
 
 test("the grammar describes scoped surface metadata and block effects", async () => {
-  const grammar = new Grammar([SPEC]);
-  await grammar.parse();
-  const source = grammar.rootFiles[0];
-  const body = (name: string): string => {
-    const production = source.elements.find(
-      (element): element is Production =>
-        element instanceof Production && element.name.text === name,
-    );
-    if (!production?.body) throw new Error(`Missing ${name} body`);
-    return production.body.getText(source);
-  };
+  const body = await grammarBodyReader();
 
   expect(body("ModifierTag")).toContain("ModifierMetadataList WhiteSpace Separator");
 
@@ -204,17 +208,7 @@ test("the grammar describes scoped surface metadata and block effects", async ()
 });
 
 test("prose-only blocks require dividers and structured headers retain subjects", async () => {
-  const grammar = new Grammar([SPEC]);
-  await grammar.parse();
-  const source = grammar.rootFiles[0];
-  const body = (name: string): string => {
-    const production = source.elements.find(
-      (element): element is Production =>
-        element instanceof Production && element.name.text === name,
-    );
-    if (!production?.body) throw new Error(`Missing ${name} body`);
-    return production.body.getText(source);
-  };
+  const body = await grammarBodyReader();
 
   expect(body("StageTag")).toContain("ReleaseStage WhiteSpace Separator");
   expect(body("SinceTag")).toContain("RecordName WhiteSpace Separator");

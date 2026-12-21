@@ -1,7 +1,6 @@
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PassThrough } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
@@ -9,16 +8,11 @@ import { CssDocConfigFile } from "@cssdoc/config";
 import * as configApi from "@cssdoc/config";
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "@cssdoc/core";
 import { expect, test, vi } from "vite-plus/test";
-import {
-  createMessageConnection,
-  StreamMessageReader,
-  StreamMessageWriter,
-} from "vscode-languageserver/node";
+import type { createMessageConnection } from "vscode-languageserver/node";
 
 import type { LspDiagnostic } from "../src/service.ts";
 import {
-  startLanguageServer,
-  transport,
+  createTestClient,
   disposeServer,
   expectDiagnosticPresence,
   expectMatchingCliReference,
@@ -36,12 +30,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
     writeFileSync(join(dir, name, "style.css"), `/** @component ${name} */ .${name} {}`);
   }
   const loadFile = vi.spyOn(CssDocConfigFile, "loadFile");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   try {
     await client.sendRequest("initialize", {
@@ -67,12 +56,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
 
 test("initialization warns about removed source options and starts", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-legacy-initialize-"));
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const warnings: string[] = [];
   client.onNotification("window/logMessage", (message: { message: string }) => {
     warnings.push(message.message);
@@ -111,12 +95,7 @@ test.each([
       writeFileSync(join(folder, "cssdoc.json"), '{"configVersion": 1, "sources": []}');
     }
     const loadFile = vi.spyOn(CssDocConfigFile, "loadFile");
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer();
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    const client = createTestClient();
     client.listen();
     try {
       await client.sendRequest("initialize", {
@@ -153,12 +132,7 @@ test("waits for workspace exclusions before discovery but reports configs of ope
   const settings = Promise.withResolvers<unknown[]>();
   const requests = vi.fn<() => Promise<unknown[]>>(() => settings.promise);
   const messages: string[] = [];
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.onRequest("workspace/configuration", requests);
   client.onNotification("window/showMessage", (message: { message: string }) => {
     messages.push(message.message);
@@ -207,12 +181,7 @@ test("continues discovery and reports errors when workspace settings fail", asyn
   writeFileSync(join(nested, "cssdoc.json"), "{}");
   const warnings: string[] = [];
   const messages: string[] = [];
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.onRequest("workspace/configuration", () => {
     throw new Error("settings unavailable");
   });
@@ -253,12 +222,7 @@ test("rescans nested configs when workspace exclusions change", async () => {
   writeFileSync(join(nested, "cssdoc.json"), "{}");
   let excluded = true;
   const messages: string[] = [];
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const requests = vi.fn<() => unknown[]>(() => [
     { editor: { providerScanExclude: excluded ? ["nested"] : [] } },
   ]);
@@ -306,12 +270,7 @@ test("project diagnostics resolve source-qualified references against unsaved si
   const projectLoader = configApi.createProjectLoader();
   const forget = vi.spyOn(projectLoader, "forgetOverride");
   const createLoader = vi.spyOn(configApi, "createProjectLoader").mockReturnValue(projectLoader);
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const publications: LspDiagnostic[][] = [];
   client.onNotification(
     "textDocument/publishDiagnostics",
@@ -385,12 +344,7 @@ test("content refresh skips discovery while a queued watched change still discov
   writeFileSync(base, baseText);
   writeFileSync(child, childText);
   const discover = vi.spyOn(configApi, "discoverProjectSources");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const publications: LspDiagnostic[][] = [];
   client.onNotification(
     "textDocument/publishDiagnostics",
@@ -468,12 +422,7 @@ test("saving unrelated documents skips discovery but sources and providers refre
   writeFileSync(join(dir, "vendor.css"), "/** @component widget */ .widget {}");
   const discover = vi.spyOn(configApi, "discoverProjectSources");
   const resolve = vi.spyOn(configApi, "resolveProviders");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   try {
     await client.sendRequest("initialize", {
@@ -550,12 +499,7 @@ test("saving unrelated JSON skips discovery but saving an extended config reload
   writeFileSync(basePath, '{"configVersion": 1}');
   const discover = vi.spyOn(configApi, "discoverProjectSources");
   const loadFile = vi.spyOn(CssDocConfigFile, "loadFile");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   try {
     await client.sendRequest("initialize", {
@@ -614,12 +558,7 @@ test("content refresh rebuilds only the affected project scope", async () => {
   writeFileSync(alpha, alphaText);
   writeFileSync(beta, betaText);
   const resolve = vi.spyOn(configApi, "resolveProviders");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const publications: string[] = [];
   client.onNotification("textDocument/publishDiagnostics", (params: { uri: string }) => {
     publications.push(params.uri);
@@ -695,12 +634,7 @@ test.each(["save", "watch"])(
     writeFileSync(alphaConfig, '{"configVersion": 1, "extends": ["../base.json"], "sources": []}');
     writeFileSync(betaConfig, '{"configVersion": 1, "sources": []}');
     const resolve = vi.spyOn(configApi, "resolveProviders");
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer();
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    const client = createTestClient();
     client.listen();
     try {
       await client.sendRequest("initialize", {
@@ -785,12 +719,7 @@ test.each(["css", "json"])(
     writeFileSync(betaConfig, '{"configVersion": 1, "sources": []}');
     writeFileSync(provider, providerText);
     const resolve = vi.spyOn(configApi, "resolveProviders");
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer();
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    const client = createTestClient();
     client.listen();
     try {
       await client.sendRequest("initialize", {
@@ -843,12 +772,7 @@ test("package provider changes refresh only consumers and register the resolved 
   writeFileSync(alphaConfig, '{"configVersion":1,"sources":[],"providers":[{"path":"vendor"}]}');
   writeFileSync(betaConfig, '{"configVersion":1,"sources":[]}');
   const resolve = vi.spyOn(configApi, "resolveProviders");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const registrations: unknown[] = [];
   client.onRequest("client/registerCapability", (params) => {
     registrations.push(params);
@@ -915,12 +839,7 @@ test("unselected documents use an incomplete reference scope", async () => {
   const text = "/** @component child\n * @extends missing\n */\n.child {}";
   writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "sources": []}');
   writeFileSync(file, text);
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   let diagnostics: Array<{ code?: string }> | undefined;
   client.onNotification(
     "textDocument/publishDiagnostics",
@@ -967,12 +886,7 @@ test("hover links inherited provider prose using the consumer's configured prefi
     join(dir, "provider.css"),
     "/** @component base - See {@link component:button | Button}. */ .base {}\n/** @component button */ .button {}",
   );
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   try {
     await client.sendRequest("initialize", {
@@ -1010,12 +924,7 @@ test("editor indexes follow configured source globs and retain per-file definiti
     '<template><div /></template>\n<style lang="scss">\n$tone: red;\n/** @component panel - Panel. */\n.panel { color: $tone; }\n</style>',
   );
   writeFileSync(join(dir, "excluded.css"), "/** @component excluded - Excluded. */ .excluded {}");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   try {
     await client.sendRequest("initialize", {
@@ -1079,12 +988,7 @@ test("documents without a governing config do not acquire a workspace-wide index
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-unconfigured-lsp-"));
   writeFileSync(join(dir, "card.css"), "/** @component card - Card. */ .card {}");
   const uri = pathToFileURL(join(dir, "example.html")).href;
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   try {
     await client.sendRequest("initialize", {
@@ -1122,12 +1026,7 @@ test("nested projects do not resolve records from their parent project", async (
   writeFileSync(join(empty, "cssdoc.json"), '{"configVersion": 1, "sources": []}');
   writeFileSync(join(nested, "inner.css"), "/** @component inner - Inner. */ .inner {}");
   const uri = pathToFileURL(join(nested, "example.html")).href;
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   try {
     await client.sendRequest("initialize", {
@@ -1196,12 +1095,7 @@ test("closing external documents leaves unrelated workspace scopes intact", asyn
   }
   const discover = vi.spyOn(configApi, "discoverProjectSources");
   const resolve = vi.spyOn(configApi, "resolveProviders");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   try {
     await client.sendRequest("initialize", {
@@ -1274,12 +1168,7 @@ test.each(["workspace", "no workspace"] as const)(
     writeFileSync(join(external, "cssdoc.json"), '{"configVersion": 1}');
     writeFileSync(join(external, "card.css"), "/** @component card - External card. */ .card {}");
     const uri = pathToFileURL(join(external, "example.html")).href;
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer();
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    const client = createTestClient();
     client.listen();
     try {
       await client.sendRequest("initialize", {
@@ -1330,12 +1219,7 @@ test.each(["workspace", "no workspace"] as const)(
 test("debounces document diagnostics and cancels pending validation on close", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
   const uri = pathToFileURL(join(dir, "unsaved.css")).href;
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const published: Array<{ uri: string; diagnostics: Array<{ code?: string }> }> = [];
   client.onNotification(
     "textDocument/publishDiagnostics",
