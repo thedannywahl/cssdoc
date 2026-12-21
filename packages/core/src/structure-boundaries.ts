@@ -210,9 +210,10 @@ export function startCssQuoteOrComment(
   line: string,
   index: number,
   state: CssLexicalState,
+  allowQuotes = true,
 ): number {
   const char = line[index];
-  if (char === QUOTE_SINGLE_CHAR || char === QUOTE_DOUBLE_CHAR) {
+  if (allowQuotes && (char === QUOTE_SINGLE_CHAR || char === QUOTE_DOUBLE_CHAR)) {
     state.quote = char;
     return 1;
   }
@@ -320,10 +321,7 @@ function scanStructureCharacter(
       return 0;
     }
   }
-  const started =
-    cssSubject || state.stack.length > 0 || line[index] === FORWARD_SLASH_CHAR
-      ? startCssQuoteOrComment(line, index, state)
-      : 0;
+  const started = startCssQuoteOrComment(line, index, state, cssSubject || state.stack.length > 0);
   if (started) return started - 1;
   recordStatementBoundary(line[index], index, state, result);
   if (updateStructureNesting(line[index], state)) {
