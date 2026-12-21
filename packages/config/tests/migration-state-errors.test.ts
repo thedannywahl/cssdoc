@@ -30,6 +30,18 @@ vi.mock(import("node:fs"), async (importOriginal) => {
   };
 });
 
+function expectStateWriteFailure(root: string, code: string, path: string): void {
+  let caught: unknown;
+  try {
+    migrateConfigFiles({ root, files: ["cssdoc.json"], sourceVersion: "0.20.x" });
+  } catch (error) {
+    caught = error;
+  }
+
+  expect(caught).toBeInstanceOf(MigrationStateError);
+  expect(caught).toMatchObject({ code, path });
+}
+
 test("keeps the original source when writing the journal fails", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-migration-state-"));
   const config = join(root, "cssdoc.json");
@@ -38,18 +50,8 @@ test("keeps the original source when writing the journal fails", () => {
   writeFileSync(config, source);
   state.failTarget = join(realpathSync(root), ".cssdoc-migration-journal.json");
   try {
-    let caught: unknown;
-    try {
-      migrateConfigFiles({ root, files: ["cssdoc.json"], sourceVersion: "0.20.x" });
-    } catch (error) {
-      caught = error;
-    }
+    expectStateWriteFailure(root, "journal-write-failed", ".cssdoc-migration-journal.json");
 
-    expect(caught).toBeInstanceOf(MigrationStateError);
-    expect(caught).toMatchObject({
-      code: "journal-write-failed",
-      path: ".cssdoc-migration-journal.json",
-    });
     expect(existsSync(journal)).toBe(false);
     expect(readdirSync(root).some((name) => name.endsWith(".tmp"))).toBe(false);
     expect(readFileSync(config, "utf8")).toBe(source);
@@ -66,18 +68,8 @@ test("preserves the journal for recovery when writing the report fails", () => {
   writeFileSync(config, '{ "rules": {} }\n');
   state.failTarget = join(realpathSync(root), ".cssdoc-migration-report.json");
   try {
-    let caught: unknown;
-    try {
-      migrateConfigFiles({ root, files: ["cssdoc.json"], sourceVersion: "0.20.x" });
-    } catch (error) {
-      caught = error;
-    }
+    expectStateWriteFailure(root, "report-write-failed", ".cssdoc-migration-report.json");
 
-    expect(caught).toBeInstanceOf(MigrationStateError);
-    expect(caught).toMatchObject({
-      code: "report-write-failed",
-      path: ".cssdoc-migration-report.json",
-    });
     expect(existsSync(journal)).toBe(true);
     expect(readdirSync(root).some((name) => name.endsWith(".tmp"))).toBe(false);
 
