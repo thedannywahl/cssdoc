@@ -862,8 +862,10 @@ test("@affects defers member diagnostics when supplied occurrence completeness i
   expect(diagnostics).toEqual([]);
 });
 
-test("@affects resolves CSS-backed wrapper targets and reports missing ones", () => {
-  const css = `/** @component card
+test.each([
+  {
+    name: "resolves CSS-backed wrapper targets and reports missing ones",
+    css: `/** @component card
  * @affects modifier(.card--wide) -> card#wrapper([data-slot=body]), card#wrapper(.missing) - Changes layout.
  * @wrapper [data-slot="body"] {@as content} - Body.
  * @structure
@@ -871,15 +873,13 @@ test("@affects resolves CSS-backed wrapper targets and reports missing ones", ()
  */
 .card {}
 .card--wide {}
-.card [data-slot=body] {}`;
-  const diagnostics = lintModel(createIndex(css)).filter((item) => item.tag === "affects");
-
-  expect(diagnostics.map(({ rule }) => rule)).toEqual(["reference-not-found"]);
-  expect(diagnostics[0].message).toContain("wrapper(.missing)");
-});
-
-test("@affects validates wrapper subjects, reports ambiguity, and defers unavailable structures", () => {
-  const css = `/** @component card
+.card [data-slot=body] {}`,
+    rules: ["reference-not-found"],
+    message: "wrapper(.missing)",
+  },
+  {
+    name: "validates wrapper subjects, reports ambiguity, and defers unavailable structures",
+    css: `/** @component card
  * @affects modifier(.card--wide) -> card#wrapper(.body), other#wrapper(.missing), other#wrapper(.a, .b) - Changes layout.
  * @structure
  * .card { .body {} .body {} }
@@ -888,14 +888,15 @@ test("@affects validates wrapper subjects, reports ambiguity, and defers unavail
 .card--wide {}
 .card .body {}
 /** @component other */
-.other {}`;
+.other {}`,
+    rules: ["ambiguous-surface", "invalid-surface-subject"],
+    message: "wrapper(.body)",
+  },
+])("@affects $name", ({ css, rules, message }) => {
   const diagnostics = lintModel(createIndex(css)).filter((item) => item.tag === "affects");
 
-  expect(diagnostics.map(({ rule }) => rule)).toEqual([
-    "ambiguous-surface",
-    "invalid-surface-subject",
-  ]);
-  expect(diagnostics[0].message).toContain("wrapper(.body)");
+  expect(diagnostics.map(({ rule }) => rule)).toEqual(rules);
+  expect(diagnostics[0].message).toContain(message);
 });
 
 test("@affects defers wrapper lookup when CSS selector evidence is unavailable", () => {
