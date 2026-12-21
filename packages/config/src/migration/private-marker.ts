@@ -1,7 +1,7 @@
 import type { AuthoredDocTag } from "@cssdoc/index";
 
 import type { SourceMigrationEdit } from "./source.ts";
-import { firstHeaderToken, sourceRangeForSpan } from "./source.ts";
+import { recordHeaderSubjectEnd, sourceRangeForSpan } from "./source.ts";
 
 /** Locates where a record-header privacy marker can be inserted safely. */
 export function privateMarkerEdit(
@@ -29,15 +29,9 @@ function privateMarkerNameEdit(
   tag: AuthoredDocTag,
   headerEnd: number,
 ): { edit?: SourceMigrationEdit; reason?: string } {
-  const recordName = firstHeaderToken(tag.argument);
-  const tagNameEnd = range.start + tag.name.length + 1;
-  const nameStart = source.indexOf(recordName, tagNameEnd);
-  const nameEnd = nameStart + recordName.length;
+  const nameEnd = recordHeaderSubjectEnd(source, range.start, tag, headerEnd);
   if (
-    !recordName ||
-    nameStart < tagNameEnd ||
-    nameEnd > headerEnd ||
-    source.slice(tagNameEnd, nameStart).trim() !== "" ||
+    nameEnd === undefined ||
     (nameEnd < headerEnd && source[nameEnd] !== " " && source[nameEnd] !== "\t")
   ) {
     return { reason: 'The record name for "@visibility" could not be mapped safely.' };

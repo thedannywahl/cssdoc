@@ -38,6 +38,7 @@ import { LEGACY_TAG_RENAMES } from "./migration/settings.ts";
 import { applySourceMigration, SourceMigrationEditError } from "./migration/source-edits.ts";
 import {
   firstHeaderToken,
+  recordHeaderSubjectEnd,
   authoredDocTags,
   collectAuthoredTagMigrations,
   sourceRangeForSpan,
@@ -233,17 +234,10 @@ function summaryInsertionPoint(
   if (source.slice(range.start, headerEnd) !== tag.headerText) {
     return { reason: 'The record opener for "@summary" could not be mapped to its source.' };
   }
-  const subject = firstHeaderToken(tag.argument);
-  const tagNameEnd = range.start + tag.name.length + 1;
-  const subjectStart = source.indexOf(subject, tagNameEnd);
-  const subjectEnd = subjectStart + subject.length;
-  const headerTail = source.slice(subjectEnd, headerEnd).trim();
+  const subjectEnd = recordHeaderSubjectEnd(source, range.start, tag, headerEnd);
   if (
-    !subject ||
-    subjectStart < tagNameEnd ||
-    subjectEnd > headerEnd ||
-    source.slice(tagNameEnd, subjectStart).trim() !== "" ||
-    !["", "{@private}"].includes(headerTail)
+    subjectEnd === undefined ||
+    !["", "{@private}"].includes(source.slice(subjectEnd, headerEnd).trim())
   ) {
     return {
       reason:
