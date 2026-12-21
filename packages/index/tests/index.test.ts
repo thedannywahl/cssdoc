@@ -741,6 +741,19 @@ function conditionFixture<Result>(
   return { css, index, resolve };
 }
 
+function expectIncompleteCondition(
+  { css, index, resolve }: ReturnType<typeof conditionFixture>,
+  reference: string,
+): void {
+  expect(resolve(reference, index, false)).toMatchObject({ status: "unavailable" });
+  expect(resolve(reference, indexFromEntries(index.entries))).toMatchObject({
+    status: "unavailable",
+  });
+  expect(resolve(reference, createIndex(css, { parse: parsePostcss }))).toMatchObject({
+    status: "unavailable",
+  });
+}
+
 function expectAmbiguousCondition(result: unknown): void {
   expect(result).toMatchObject({
     status: "ambiguous",
@@ -821,16 +834,13 @@ test("media member lookup distinguishes missing, invalid, and equivalent queries
 });
 
 test("media member lookup preserves incompleteness and source identity", () => {
-  const { css, index, resolve } = mediaFixture();
+  const fixture = mediaFixture();
+  const { resolve } = fixture;
 
   expect(resolve("card#media((width:calc(30px + 1px)))")).toMatchObject({ status: "unavailable" });
-  expect(resolve("card#media((color))", index, false)).toMatchObject({ status: "unavailable" });
-  expect(resolve("card#media((color))", indexFromEntries(index.entries))).toMatchObject({
-    status: "unavailable",
-  });
-  expect(resolve("card#media((color))", createIndex(css, { parse: parsePostcss }))).toMatchObject({
-    status: "unavailable",
-  });
+
+  expectIncompleteCondition(fixture, "card#media((color))");
+
   expect(resolve("other#media((color))")).toMatchObject({ status: "resolved" });
 
   const equivalent = createIndex("/** @component card */ @media (width: 1.0px) { .card {} }");
@@ -908,19 +918,11 @@ test("container member lookup distinguishes missing, invalid, and unsupported qu
 });
 
 test("container member lookup preserves source completeness and privacy", () => {
-  const { css, index, resolve } = containerFixture();
+  const fixture = containerFixture();
+  const { index, resolve } = fixture;
 
-  expect(resolve("card#container((width: .5px))", index, false)).toMatchObject({
-    status: "unavailable",
-  });
-  expect(resolve("card#container((width: .5px))", indexFromEntries(index.entries))).toMatchObject({
-    status: "unavailable",
-  });
-  expect(
-    resolve("card#container((width: .5px))", createIndex(css, { parse: parsePostcss })),
-  ).toMatchObject({
-    status: "unavailable",
-  });
+  expectIncompleteCondition(fixture, "card#container((width: .5px))");
+
   expect(resolve("other#container((width > 10px))")).toMatchObject({ status: "resolved" });
 
   const parsed = parseReference("card#container(layout (width > 30px))");
@@ -1082,17 +1084,11 @@ test("supports member lookup distinguishes missing, invalid, and unsupported sub
 });
 
 test("supports member lookup preserves source completeness and privacy", () => {
-  const { css, index, resolve } = supportsFixture();
+  const fixture = supportsFixture();
+  const { index, resolve } = fixture;
 
-  expect(resolve("card#supports((display: grid))", index, false)).toMatchObject({
-    status: "unavailable",
-  });
-  expect(resolve("card#supports((display: grid))", indexFromEntries(index.entries))).toMatchObject({
-    status: "unavailable",
-  });
-  expect(
-    resolve("card#supports((display: grid))", createIndex(css, { parse: parsePostcss })),
-  ).toMatchObject({ status: "unavailable" });
+  expectIncompleteCondition(fixture, "card#supports((display: grid))");
+
   expect(resolve("other#supports((display: flex))")).toMatchObject({ status: "resolved" });
 
   const numeric = createIndex("/** @component card */ @supports (z-index: 1) { .card {} }");
