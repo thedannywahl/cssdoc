@@ -136,6 +136,20 @@ function legacyReplacementMatchesCss(
   return cssKey.status === "valid" && targetKey.status === "valid" && cssKey.key === targetKey.key;
 }
 
+/** Validates both CSS-backed endpoints and any CSS-owned replacement. */
+function legacyModifierLinkMatchesCss(
+  index: ReturnType<typeof createIndex>,
+  record: ReturnType<typeof createIndex>["records"][number],
+  source: string,
+  target: string,
+  deprecated: boolean,
+): boolean {
+  const sourceSelector = legacyEffectSource(index, record, source);
+  const targetSelector = legacyEffectSource(index, record, target);
+  if (!sourceSelector || !targetSelector) return false;
+  return !deprecated || legacyReplacementMatchesCss(index, record, sourceSelector, targetSelector);
+}
+
 /** Converts a relationship consisting solely of a legacy, unlabelled target link. */
 function legacyModifierLinkEdit(
   source: string,
@@ -148,12 +162,14 @@ function legacyModifierLinkEdit(
   const remainder = prose.slice(marker.length).trim();
   const link = CSSDOC_LEGACY_INLINE_LINK.exec(remainder);
   if (link?.[0] !== remainder || !link.groups.reference) return undefined;
-  const sourceSelector = legacyEffectSource(index, record, tag.argument.trim());
-  const targetSelector = legacyEffectSource(index, record, link.groups.reference);
-  if (!sourceSelector || !targetSelector) return undefined;
   if (
-    marker === "@deprecated" &&
-    !legacyReplacementMatchesCss(index, record, sourceSelector, targetSelector)
+    !legacyModifierLinkMatchesCss(
+      index,
+      record,
+      tag.argument.trim(),
+      link.groups.reference,
+      marker === "@deprecated",
+    )
   ) {
     return undefined;
   }

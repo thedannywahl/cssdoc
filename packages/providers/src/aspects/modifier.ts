@@ -291,6 +291,23 @@ function qualifiedModifierDiagnostic(
   });
 }
 
+/** Reports malformed subjects that are not incomplete editor input. */
+function invalidModifierDiagnostic(
+  info: RecordInfo,
+  authored: { selector: string; span?: SourceSpan },
+  selector: string,
+): Diagnostic | undefined {
+  if (!authored.selector.trim() || selector.includes("{@")) return undefined;
+  return warn({
+    aspect: "modifier",
+    rule: "invalid-surface-subject",
+    tag: "modifier",
+    message: `Documented modifier "${selector}" of "${info.entry.name}" is not a supported modifier selector.`,
+    record: info.entry.name,
+    span: authored.span ?? info.span,
+  });
+}
+
 /** Validates one authored modifier subject against its record's CSS. */
 function authoredModifierDiagnostic(
   info: RecordInfo,
@@ -304,15 +321,7 @@ function authoredModifierDiagnostic(
   const key = normalizeSelectorMemberSubject(selector, "modifier");
   const family = isModifierFamily(name, selector, index);
   if (key.status === "invalid" && !family) {
-    if (!authored.selector.trim() || selector.includes("{@")) return undefined;
-    return warn({
-      aspect: "modifier",
-      rule: "invalid-surface-subject",
-      tag: "modifier",
-      message: `Documented modifier "${selector}" of "${info.entry.name}" is not a supported modifier selector.`,
-      record: info.entry.name,
-      span: authored.span ?? info.span,
-    });
+    return invalidModifierDiagnostic(info, authored, selector);
   }
   if (key.status === "unsupported" || modifierSurfaceDefined(info, name, selector, index, family)) {
     return undefined;
