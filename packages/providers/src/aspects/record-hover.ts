@@ -673,9 +673,13 @@ function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverCo
 }
 
 /** Formats an example according to its prose mode and inferred language. */
-function formatRecordExample(text: string, mode: string | undefined): string {
-  if (mode === "plain") return plainHoverProse(text);
-  if (mode === "markdown") return unescapeInlineOpeners(text, "markdown");
+function formatRecordExample(
+  { text, prose }: RecordHoverEntry["examples"][number],
+  references: HoverReferenceContext,
+): string {
+  if (prose?.links?.length) return hoverLinkedProse(prose, references);
+  if (prose?.mode === "plain") return plainHoverProse(text);
+  if (prose?.mode === "markdown") return unescapeInlineOpeners(text, "markdown");
   const example = text.trim();
   if (MARKDOWN_BACKTICK_FENCE_LINE_PREFIX.exec(example) !== null) return example;
   const language = example.includes(LESS_THAN_CHAR) ? "html" : "css";
@@ -698,10 +702,7 @@ function recordExamplesFragment(
   }
   for (const exampleIndex of examples) {
     const example = entry.examples[exampleIndex];
-    const text = example.prose?.links?.length
-      ? hoverLinkedProse(example.prose, context.references)
-      : formatRecordExample(example.text, example.prose?.mode);
-    const formatted = escapeHoverProse(text);
+    const formatted = escapeHoverProse(formatRecordExample(example, context.references));
     fragment.push(
       "",
       example.private || example.prose?.private ? privateHoverLabel(formatted) : formatted,
