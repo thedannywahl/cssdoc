@@ -15,6 +15,7 @@ import { createMarkdownRenderer } from "vitepress";
 import { compileTemplate } from "vue/compiler-sfc";
 
 import {
+  INHERITED_PRIVATE_EXAMPLE_CSS,
   MODIFIER_FAMILY_CSS,
   PART_MODIFIER_CSS,
   PART_PSEUDO_CSS,
@@ -419,12 +420,7 @@ test("private examples never appear in Markdown output", () => {
 });
 
 test("inherited internal-base documentation stays out of public Markdown", () => {
-  const entries = parseCssDocs(`/** @component base {@private} - Secret summary.
- * @example - Secret example.
- */ .base {}
-/** @component child
- * @extends base
- */ .child {}`);
+  const entries = parseCssDocs(INHERITED_PRIVATE_EXAMPLE_CSS);
   const child = entries.find(({ name }) => name === "child")!;
 
   expect(renderEntry(child)).not.toContain("Secret");

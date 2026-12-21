@@ -7,11 +7,13 @@ import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import {
+  INHERITED_PRIVATE_EXAMPLE_CSS,
   MEMBER_NAMES_CSS,
   MODIFIER_FAMILY_CSS,
   PART_MODIFIER_CSS,
   PART_PSEUDO_CSS,
   PART_STATE_CSS,
+  PRIVATE_CHILD_EXAMPLE_CSS,
   PRIVATE_EXAMPLE_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
@@ -589,12 +591,7 @@ test("private examples never appear in HTML output", () => {
 });
 
 test("inherited internal-base documentation appears only in explicitly private HTML", () => {
-  const entries = parseCssDocs(`/** @component base {@private} - Secret summary.
- * @example - Secret example.
- */ .base {}
-/** @component child
- * @extends base
- */ .child {}`);
+  const entries = parseCssDocs(INHERITED_PRIVATE_EXAMPLE_CSS);
   const child = entries.find(({ name }) => name === "child")!;
 
   expect(renderPage(child)).not.toContain("Secret");
@@ -607,10 +604,7 @@ test("inherited internal-base documentation appears only in explicitly private H
 
 test("HTML builds preserve public projection and explicitly included private examples", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-private-"));
-  const css = `/** @component child
- * @example docs - Visible example.
- * @example docs {@private} - Secret example.
- */ .child {}`;
+  const css = PRIVATE_CHILD_EXAMPLE_CSS;
   try {
     const publicBuild = buildHtml({ css, sourceKey: "fixture.css", outDir });
 

@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { PRIVATE_CHILD_EXAMPLE_CSS } from "../../../fixtures/tests/render-fixtures.ts";
 import { buildCssApi } from "../src/build.ts";
 
 test("builds membership links from resolved and implied relationships", () => {
@@ -290,10 +291,7 @@ test("renders structured links in member table descriptions", () => {
 
 test("Markdown builds preserve public projection and explicitly included private examples", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-private-"));
-  const css = `/** @component child
- * @example docs - Visible example.
- * @example docs {@private} - Secret example.
- */ .child {}`;
+  const css = PRIVATE_CHILD_EXAMPLE_CSS;
   try {
     const publicBuild = buildCssApi({ css, sourceKey: "fixture.css", outDir });
 

@@ -34,6 +34,18 @@ export const PRIVATE_EXAMPLE_CSS = `/** @component button
  */
 .button {}`;
 
+export const PRIVATE_CHILD_EXAMPLE_CSS = `/** @component child
+ * @example docs - Visible example.
+ * @example docs {@private} - Secret example.
+ */ .child {}`;
+
+export const INHERITED_PRIVATE_EXAMPLE_CSS = `/** @component base {@private} - Secret summary.
+ * @example - Secret example.
+ */ .base {}
+/** @component child
+ * @extends base
+ */ .child {}`;
+
 export const MEMBER_NAMES_CSS = `/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.
  * @part .button__icon {@as glyph} - Icon.
