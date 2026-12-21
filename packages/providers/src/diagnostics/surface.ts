@@ -20,6 +20,7 @@ import {
   hasMeaningfulProse,
   headerArgumentWithoutMetadata,
   invalidRequiredForArgument,
+  isDividedAuthoredTag,
   malformedTagHeaderDiagnostic,
   withAuthoredTag,
   type AuthoredTag,
@@ -117,7 +118,7 @@ export function consumedTokenSurfaceDiagnostics(
 ): Diagnostic[] {
   const consumedNames = new Set(recordInfo.entry.cssPropertiesConsumed.map(({ name }) => name));
   return (recordInfo.authoredDocTags ?? []).flatMap((tag) => {
-    if (tag.canonicalName !== "token" || !tag.known || !tag.enabled || !tag.hasDivider) {
+    if (!isDividedAuthoredTag(tag, "token")) {
       return [];
     }
     const argument = tag.argument.trim();

@@ -18,6 +18,11 @@ export { grammarDiagnostic } from "./diagnostic.ts";
 /** The source-preserved representation of one authored block tag. */
 export type AuthoredTag = NonNullable<CssDocIndex["records"][number]["authoredDocTags"]>[number];
 
+/** Identifies an enabled authored tag with a completed subject/prose divider. */
+export function isDividedAuthoredTag(tag: AuthoredTag, name: string): boolean {
+  return tag.canonicalName === name && tag.known && tag.enabled && tag.hasDivider;
+}
+
 /** SemVer 2.0.0, including valid prerelease and build identifiers. */
 const SEMVER_VERSION: RegExp =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;

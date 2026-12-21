@@ -22,7 +22,7 @@ import {
   PAREN_OPEN_CHAR,
 } from "@cssdoc/regex";
 
-import { headerArgumentWithoutMetadata } from "../diagnostics/grammar.ts";
+import { headerArgumentWithoutMetadata, isDividedAuthoredTag } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
 import { authoredPartPseudoDiagnostic, undocumentedPartPseudoDiagnostics } from "./part-pseudo.ts";
@@ -96,7 +96,7 @@ function authoredCssPartDiagnostic(
   lookup: ReferenceLookup,
 ): Diagnostic | undefined {
   const name = headerArgumentWithoutMetadata(tag);
-  if (tag.canonicalName !== "csspart" || !tag.known || !tag.enabled || !tag.hasDivider || !name) {
+  if (!isDividedAuthoredTag(tag, "csspart") || !name) {
     return undefined;
   }
   const span = tag.span ?? info.docCommentSpan ?? info.span;
@@ -253,7 +253,7 @@ function authoredPseudoElementDiagnostic(
   tag: AuthoredRecordTag,
   lookup: ReferenceLookup,
 ): Diagnostic | undefined {
-  if (tag.canonicalName !== "pseudo" || !tag.known || !tag.enabled || !tag.hasDivider) {
+  if (!isDividedAuthoredTag(tag, "pseudo")) {
     return undefined;
   }
   const authoredSubject = tag.argument.trim();
@@ -342,7 +342,7 @@ function authoredStateDiagnostic(
   tag: AuthoredRecordTag,
   lookup: ReferenceLookup,
 ): Diagnostic | undefined {
-  if (tag.canonicalName !== "cssstate" || !tag.known || !tag.enabled || !tag.hasDivider) {
+  if (!isDividedAuthoredTag(tag, "cssstate")) {
     return undefined;
   }
   if (parsePartStateArg(headerArgumentWithoutMetadata(tag))) {
