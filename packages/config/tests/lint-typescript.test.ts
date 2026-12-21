@@ -269,92 +269,70 @@ test("lint spreads iterable copies but preserves mapped and array-like conversio
   }
 });
 
-test("lint rejects accidental switch fallthrough", () => {
+test.each([
+  {
+    title: "lint rejects accidental switch fallthrough",
+    prefix: "fallthrough-check-",
+    fileName: "switches.mjs",
+    source: [
+      "function broken(value) {",
+      "  switch (value) {",
+      '    case 1: console.error("one");',
+      '    case 2: return "two";',
+      '    default: return "other";',
+      "  }",
+      "}",
+      "function intentional(value) {",
+      "  switch (value) {",
+      '    case 1: console.error("one");',
+      "      // falls through",
+      '    case 2: return "two";',
+      '    default: return "other";',
+      "  }",
+      "}",
+      "console.error(broken(1), intentional(1));",
+    ],
+    rule: "eslint(no-fallthrough)",
+    line: 4,
+  },
+  {
+    title: "lint rejects recursive accessors",
+    prefix: "accessor-check-",
+    fileName: "accessors.mjs",
+    source: [
+      "class Broken { get value() { return this.value; } }",
+      "class Safe { get value() { return this.backing; } }",
+      "console.error(new Broken(), new Safe());",
+    ],
+    rule: "unicorn(no-accessor-recursion)",
+    line: 1,
+  },
+  {
+    title: "lint rejects filling arrays with shared references",
+    prefix: "array-fill-check-",
+    fileName: "arrays.mjs",
+    source: [
+      "const unsafe = Array(3).fill({});",
+      "const safe = Array.from({ length: 3 }, () => ({}));",
+      "const primitives = Array(3).fill(0);",
+      "console.error(unsafe, safe, primitives);",
+    ],
+    rule: "unicorn(no-array-fill-with-reference-type)",
+    line: 1,
+  },
+])("$title", ({ prefix, fileName, source, rule, line }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "fallthrough-check-");
+  const directory = createRootFixture(root, prefix);
   try {
-    const file = join(directory, "switches.mjs");
-    writeFileSync(
-      file,
-      [
-        "function broken(value) {",
-        "  switch (value) {",
-        '    case 1: console.error("one");',
-        '    case 2: return "two";',
-        '    default: return "other";',
-        "  }",
-        "}",
-        "function intentional(value) {",
-        "  switch (value) {",
-        '    case 1: console.error("one");',
-        "      // falls through",
-        '    case 2: return "two";',
-        '    default: return "other";',
-        "  }",
-        "}",
-        "console.error(broken(1), intentional(1));",
-      ].join("\n"),
-    );
+    const file = join(directory, fileName);
+    writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "eslint(no-fallthrough)")
+          .diagnostics.filter(({ code }) => code === rule)
           .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["error", 4]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint rejects recursive accessors", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "accessor-check-");
-  try {
-    const file = join(directory, "accessors.mjs");
-    writeFileSync(
-      file,
-      [
-        "class Broken { get value() { return this.value; } }",
-        "class Safe { get value() { return this.backing; } }",
-        "console.error(new Broken(), new Safe());",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(no-accessor-recursion)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["error", 1]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint rejects filling arrays with shared references", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "array-fill-check-");
-  try {
-    const file = join(directory, "arrays.mjs");
-    writeFileSync(
-      file,
-      [
-        "const unsafe = Array(3).fill({});",
-        "const safe = Array.from({ length: 3 }, () => ({}));",
-        "const primitives = Array(3).fill(0);",
-        "console.error(unsafe, safe, primitives);",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(no-array-fill-with-reference-type)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["error", 1]]);
+      ).toEqual([["error", line]]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
