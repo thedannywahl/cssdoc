@@ -240,19 +240,21 @@ function recordReferenceDiagnostics(
     );
     return;
   }
-  if (ref.kind && !kinds.has(ref.kind)) {
-    context.out.push(
-      structureWarning(
-        context.info,
-        "reference-not-found",
-        `${AT_CHAR}structure references "${node.selector}", but "${ref.name}" isn't documented as kind "${ref.kind}".`,
-        undefined,
-        "structure",
-      ),
-    );
+  if (ref.kind) {
+    if (!kinds.has(ref.kind)) {
+      context.out.push(
+        structureWarning(
+          context.info,
+          "reference-not-found",
+          `${AT_CHAR}structure references "${node.selector}", but "${ref.name}" isn't documented as kind "${ref.kind}".`,
+          undefined,
+          "structure",
+        ),
+      );
+    }
     return;
   }
-  if (!ref.kind && kinds.size > 1) {
+  if (kinds.size > 1) {
     context.out.push(
       structureWarning(
         context.info,
