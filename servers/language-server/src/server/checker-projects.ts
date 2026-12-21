@@ -182,11 +182,12 @@ export class CheckerProjects {
       project.state.watchDirty = true;
     }
     const program = project.service.getProgram();
-    if (program && project.state.watchDirty) {
+    if (!program) return [];
+    if (project.state.watchDirty) {
       project.state.watchDirty = false;
       this.updateExternalPaths(compiler);
     }
-    return program ? checkerInterpolations(compiler, program, path, source, projection) : [];
+    return checkerInterpolations(compiler, program, path, source, projection);
   }
 
   private updateExternalPaths(compiler: TypeScript): void {
