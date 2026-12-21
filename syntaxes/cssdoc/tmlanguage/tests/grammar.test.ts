@@ -1,5 +1,5 @@
 import { CSSDOC_TAG_NAMES } from "@cssdoc/spec";
-import { createHighlighter } from "shiki";
+import { createHighlighter, type ThemedToken } from "shiki";
 import { expect, test } from "vite-plus/test";
 
 import { includeReferences } from "../../../tests/include-references.ts";
@@ -12,6 +12,11 @@ import cssdocGrammar, {
 } from "../src/index.ts";
 import { withCssdocHighlighter } from "./highlighter-fixture.ts";
 import { cssdocTokenOptions } from "./token-options.ts";
+
+const isCssdocTag = (token: ThemedToken) =>
+  token.explanation?.some((part) =>
+    part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
+  );
 
 test.each([
   ["```", "````"],
@@ -31,12 +36,7 @@ test.each([
       " */",
     ].join("\n");
     const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
-    const hasTag = (line: number) =>
-      lines[line]?.some((token) =>
-        token.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-        ),
-      );
+    const hasTag = (line: number) => lines[line]?.some(isCssdocTag);
 
     expect(hasTag(1)).toBe(true);
     expect(hasTag(3)).toBe(false);
@@ -96,12 +96,7 @@ test("indented code hides tags without hiding unindented comments", async () => 
       ].join("\n"),
       cssdocTokenOptions,
     );
-    const tagged = (line: number) =>
-      lines[line]?.filter((token) =>
-        token.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-        ),
-      );
+    const tagged = (line: number) => lines[line]?.filter(isCssdocTag);
 
     expect(tagged(1)?.map((token) => token.content)).toEqual(["@example"]);
     expect(tagged(2)).toEqual([]);
@@ -261,11 +256,7 @@ test("inline code hides tags inside its span until a matching delimiter or comme
     const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
     const tagText = (line: number) =>
       lines[line]
-        ?.filter((token) =>
-          token.explanation?.some((part) =>
-            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-          ),
-        )
+        ?.filter(isCssdocTag)
         .map((token) => token.content)
         .join("");
 
@@ -286,13 +277,7 @@ test("inline code hides tags inside matched multiline backtick spans", async () 
     ].join("\n");
     const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
     const hasLinkTag = (line: number) =>
-      lines[line]?.some(
-        (token) =>
-          token.content === "@link" &&
-          token.explanation?.some((part) =>
-            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-          ),
-      );
+      lines[line]?.some((token) => token.content === "@link" && isCssdocTag(token));
 
     expect(hasLinkTag(2)).toBe(false);
     expect(hasLinkTag(3)).toBe(true);
@@ -309,12 +294,7 @@ test("escaped inline-code openers do not hide tags, but even backslashes allow c
       " */",
     ].join("\n");
     const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
-    const tagCount = (line: number) =>
-      lines[line]?.filter((token) =>
-        token.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-        ),
-      ).length;
+    const tagCount = (line: number) => lines[line]?.filter(isCssdocTag).length;
 
     expect(tagCount(1)).toBe(1);
     expect(tagCount(2)).toBe(1);
@@ -331,11 +311,7 @@ test.each([
     const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
     const tagged = lines
       .flat()
-      .filter((token) =>
-        token.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-        ),
-      )
+      .filter((token) => isCssdocTag(token))
       .map((token) => token.content);
 
     expect(tagged).toEqual(["@modifier", "part"]);
@@ -360,12 +336,7 @@ test.each(["css", "scss", "less"] as const)(
         theme: "github-light",
         includeExplanation: "scopeName",
       });
-      const hasTag = (line: number) =>
-        lines[line].some((token) =>
-          token.explanation?.some((part) =>
-            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-          ),
-        );
+      const hasTag = (line: number) => lines[line].some(isCssdocTag);
 
       expect(hasTag(0)).toBe(false);
       expect(hasTag(1)).toBe(true);
@@ -423,12 +394,7 @@ test.each(["css", "scss", "less"] as const)(
         ].join("\n"),
         { lang, theme: "github-light", includeExplanation: "scopeName" },
       );
-      const tagged = (line: number) =>
-        lines[line].filter((token) =>
-          token.explanation?.some((part) =>
-            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-          ),
-        );
+      const tagged = (line: number) => lines[line].filter(isCssdocTag);
       for (let line = 0; line < 7; line++) expect(tagged(line)).toEqual([]);
 
       expect(tagged(7).map((token) => token.content)).toEqual(["@component"]);
@@ -469,12 +435,7 @@ test("legacy @summary is not highlighted as a CSSDoc tag", async () => {
       "/**\n * @component button - Button.\n * @summary Legacy summary.\n */",
       cssdocTokenOptions,
     );
-    const tags = (line: number) =>
-      lines[line]?.filter((token) =>
-        token.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-        ),
-      );
+    const tags = (line: number) => lines[line]?.filter(isCssdocTag);
 
     expect(tags(1)?.map((token) => token.content)).toContain("@component");
     expect(tags(2)).toHaveLength(0);
