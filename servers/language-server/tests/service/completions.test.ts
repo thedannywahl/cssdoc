@@ -262,42 +262,46 @@ test("qualified modifier completions replace only the authored subject", () => {
   });
 });
 
-test("qualified state completions work in embedded CSS and do not suggest ambiguous aliases", () => {
-  const service = new CssDocLanguageService(createIndex(""));
-  const text = `<style>/** @component card
+test.each([
+  {
+    name: "qualified state completions work in embedded CSS and do not suggest ambiguous aliases",
+    text: `<style>/** @component card
  * @part .card__head {@as content}
  * @part .card__body {@as content}
  * @cssstate 
  */
 .card {}
 .card__head:disabled {}
-.card__body:checked {}</style>`;
-  const result = service.completions(text, { line: 3, character: 13 }, "card.html", "html");
-
-  expect(result.map((item) => item.label)).toEqual([
-    "card__body:checked",
-    ".card__body:checked",
-    "card__head:disabled",
-    ".card__head:disabled",
-  ]);
-});
-
-test("pseudo completions avoid ambiguous aliases and work in embedded CSS", () => {
-  const service = new CssDocLanguageService(createIndex(""));
-  const text = `<style>/** @component card
+.card__body:checked {}</style>`,
+    character: 13,
+    labels: [
+      "card__body:checked",
+      ".card__body:checked",
+      "card__head:disabled",
+      ".card__head:disabled",
+    ],
+  },
+  {
+    name: "pseudo completions avoid ambiguous aliases and work in embedded CSS",
+    text: `<style>/** @component card
  * @part .card__head {@as content}
  * @part .card__body {@as content}
  * @pseudo 
  */
 .card {}
 .card__head::before {}
-.card__body::after {}</style>`;
-  const result = service.completions(text, { line: 3, character: 11 }, "card.html", "html");
+.card__body::after {}</style>`,
+    character: 11,
+    labels: [
+      "card__body::after",
+      ".card__body::after",
+      "card__head::before",
+      ".card__head::before",
+    ],
+  },
+])("$name", ({ text, character, labels }) => {
+  const service = new CssDocLanguageService(createIndex(""));
+  const result = service.completions(text, { line: 3, character }, "card.html", "html");
 
-  expect(result.map((item) => item.label)).toEqual([
-    "card__body::after",
-    ".card__body::after",
-    "card__head::before",
-    ".card__head::before",
-  ]);
+  expect(result.map((item) => item.label)).toEqual(labels);
 });
