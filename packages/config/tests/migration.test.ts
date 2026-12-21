@@ -572,12 +572,17 @@ test("reports legacy modifier relationship prose for review", () => {
 });
 
 test.each([
-  [".button--old {}", "missing replacement"],
-  [".button--new {}", "missing source"],
-  ["", "missing both endpoints"],
-])("preserves a legacy relationship with %s", (rules) => {
+  ["missing replacement", ".button--new", ".button--old {}"],
+  ["missing source", ".button--new", ".button--new {}"],
+  ["missing both endpoints", ".button--new", ""],
+  [
+    "a conflicting canonical modifier",
+    ".button--alternative",
+    ".button--new {}\n.button--alternative {}\n/* @deprecated use .button--new */\n.button--old {}",
+  ],
+])("preserves a legacy relationship with %s", (_description, replacement, rules) => {
   const source = `/** @component button - Button.
- * @modifier .button--old - @deprecated {@link .button--new}
+ * @modifier .button--old - @deprecated {@link ${replacement}}
  */
 .button {}
 ${rules}`;
@@ -609,27 +614,6 @@ test("reports doc-only legacy modifiers that disappear from the 1.0 CSS surface"
   expect(result.report.files[0]?.status).toBe("needs-review");
   expect(issue?.range && source.slice(issue.range.start, issue.range.end)).toContain(
     "@modifier .button--busy",
-  );
-});
-
-test("preserves a legacy replacement when the CSS names a different canonical modifier", () => {
-  const source = `/** @component button - Button.
- * @modifier .button--old - @deprecated {@link .button--alternative}
- */
-.button {}
-.button--new {}
-.button--alternative {}
-/* @deprecated use .button--new */
-.button--old {}`;
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/button.css",
-  });
-
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]?.status).toBe("needs-review");
-  expect(result.report.files[0]?.issues.map(({ code }) => code)).toContain(
-    "ambiguous-legacy-syntax",
   );
 });
 
