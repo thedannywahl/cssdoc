@@ -693,27 +693,30 @@ test("@structure a nested @variant group renders as a grouped sub-list and still
   expect(md).toContain("- [button](./button.md)");
 });
 
-test("@structure @component refs carry cardinality and resolve links", () => {
+test.each([
+  { tag: "@component", subject: "close-button", name: "close-button" },
+  { tag: "@member", subject: "tray", name: "drawer-layout.tray" },
+])("@structure $tag refs carry cardinality and resolve links", ({ tag, subject, name }) => {
   const [layout] = parseCssDocs(
     [
       "/**",
       " * @component drawer-layout - A drawer layout.",
       " * @structure",
       " * .drawer-layout {",
-      " *   @component close-button:optional {}",
+      ` *   ${tag} ${subject}:optional {}`,
       " * }",
       " */",
       ".drawer-layout {}",
     ].join("\n"),
   );
   const md = renderEntry(layout, {
-    resolveComponent: (c) =>
-      c === "close-button" ? { name: "close-button", href: "./close-button.md" } : undefined,
+    resolveComponent: (candidate) =>
+      candidate === name ? { name, href: `./${name}.md` } : undefined,
   });
 
-  expect(md).toContain("close-button (component, 0..1)");
+  expect(md).toContain(`${name} (component, 0..1)`);
   expect(md).toContain("## Subcomponents");
-  expect(md).toContain("- [close-button](./close-button.md)");
+  expect(md).toContain(`- [${name}](./${name}.md)`);
 });
 
 test("structure component references exclude other record kinds", () => {
@@ -728,31 +731,6 @@ test("structure component references exclude other record kinds", () => {
   expect(md).toContain("button (component, 0..1)");
   expect(md).toContain("input (component, 0..1)");
   expect(md).toContain("@utility spacing:optional");
-});
-
-test("@structure @member refs carry cardinality and resolve links", () => {
-  const [layout] = parseCssDocs(
-    [
-      "/**",
-      " * @component drawer-layout - A drawer layout.",
-      " * @structure",
-      " * .drawer-layout {",
-      " *   @member tray:optional {}",
-      " * }",
-      " */",
-      ".drawer-layout {}",
-    ].join("\n"),
-  );
-  const md = renderEntry(layout, {
-    resolveComponent: (c) =>
-      c === "drawer-layout.tray"
-        ? { name: "drawer-layout.tray", href: "./drawer-layout.tray.md" }
-        : undefined,
-  });
-
-  expect(md).toContain("drawer-layout.tray (component, 0..1)");
-  expect(md).toContain("## Subcomponents");
-  expect(md).toContain("- [drawer-layout.tray](./drawer-layout.tray.md)");
 });
 
 test("@memberOf feeds the parent's Subcomponents section even without @structure nesting", () => {
