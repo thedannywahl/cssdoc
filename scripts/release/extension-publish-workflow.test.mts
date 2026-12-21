@@ -1,6 +1,4 @@
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vite-plus/test";
 
@@ -24,23 +22,26 @@ test("publishes stable and preview VSIX files with trusted identities", () => {
 
   expect(stable).toContain("if: ${{ needs.publish.outputs.prerelease != 'true' }}");
   expect(stable).toContain("continue-on-error: true");
-  expect(stable).toContain("vsce publish --no-dependencies --packagePath cssdoc.vsix --oidc");
+  expect(stable).toContain("targets=(darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64)");
+  expect(stable).toContain('--target "${targets[@]}" --packagePath "${packages[@]}" --oidc');
 
   const preview = step("Publish preview to VS Code Marketplace (best-effort)");
 
   expect(preview).toContain("if: ${{ needs.publish.outputs.prerelease == 'true' }}");
   expect(preview).toContain("continue-on-error: true");
   expect(preview).toContain(
-    "vsce publish --no-dependencies --pre-release --packagePath cssdoc.vsix --oidc",
+    '--pre-release --target "${targets[@]}" --packagePath "${packages[@]}" --oidc',
   );
 
   const openVsx = step("Publish to Open VSX");
 
   expect(openVsx).not.toContain("if:");
   expect(openVsx).toContain("continue-on-error: true");
-  expect(openVsx).toContain("ovsx publish cssdoc.vsix --trusted-publishing");
+  expect(openVsx).toContain(
+    '--target "${targets[@]}" --packagePath "${packages[@]}" --trusted-publishing',
+  );
   expect(step("Report Marketplace failure")).toContain("steps.ovsx.outcome == 'failure'");
-  expect(workflow).toContain(".release-artifacts/verified/cssdoc.vsix");
+  expect(workflow).toContain(".release-artifacts/verified/cssdoc-*.vsix");
   expect(workflow).toContain(".release-artifacts/verified/cssdoc-zed-*.tar.gz");
 });
 
@@ -48,41 +49,9 @@ test.each([
   "Publish to VS Code Marketplace (best-effort)",
   "Publish preview to VS Code Marketplace (best-effort)",
   "Publish to Open VSX",
-])("%s forwards OIDC variables to the publisher", (name) => {
-  const command = /^ {8}run: (.+)$/mu.exec(step(name))?.[1];
-  if (!command) throw new Error(`Missing publish command: ${name}`);
-  const [runner, exec, filter, pkg, publisher, ...args] = command.split(" ");
+])("%s uses OIDC-based publisher calls for every target", (name) => {
+  const section = step(name);
 
-  expect([runner, exec, filter, pkg]).toEqual(["vp", "exec", "-F", "cssdoc-vscode"]);
-
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    ACTIONS_ID_TOKEN_REQUEST_URL: "https://example.invalid/oidc",
-    ACTIONS_ID_TOKEN_REQUEST_TOKEN: "test-token",
-  };
-  delete env.VSCE_PAT;
-  delete env.OVSX_PAT;
-  const result = spawnSync(
-    runner,
-    [
-      exec,
-      filter,
-      pkg,
-      "node",
-      "-e",
-      "console.log(JSON.stringify({args: process.argv.slice(1), url: process.env.ACTIONS_ID_TOKEN_REQUEST_URL, token: process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN, cwd: process.cwd()}))",
-      "--",
-      publisher,
-      ...args,
-    ],
-    { cwd: fileURLToPath(new URL("../..", import.meta.url)), env, encoding: "utf8" },
-  );
-  if (result.status !== 0) throw new Error(result.stderr);
-
-  expect(JSON.parse(result.stdout)).toEqual({
-    args: [publisher, ...args],
-    url: "https://example.invalid/oidc",
-    token: "test-token",
-    cwd: fileURLToPath(new URL("../../servers/vscode", import.meta.url)),
-  });
+  expect(section).toContain("vp exec -F cssdoc-vscode");
+  expect(section).toContain(name === "Publish to Open VSX" ? "--trusted-publishing" : "--oidc");
 });

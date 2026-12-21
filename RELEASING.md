@@ -99,15 +99,16 @@ your normal extension directory or user profile. It tests the minimum supported 
 retains the downloaded editor under `.release-artifacts/vscode-test/`, and writes hash-bound
 validation evidence under `.release-artifacts/` only after the host checks succeed.
 
-Read-only CI packages and installs the VSIX, builds the docs, checks versioned search, and retains
-the verified outputs under run-attempt-specific artifact names. A separate required job tests and
-packages the Zed archive. Branch-based Zed candidates don't require a release tag; tag builds still
-reject a mismatched version. Publication and deployment consume those exact checked bytes.
+Read-only CI packages and installs the Linux x64 VSIX, builds the docs, checks versioned search, and
+retains the verified outputs under run-attempt-specific artifact names. Required native jobs package
+and test Linux arm64, macOS x64/arm64, and Windows x64 VSIX targets. A separate required job tests
+and packages the Zed archive. Branch-based Zed candidates don't require a release tag; tag builds
+still reject a mismatched version. Publication and deployment consume those exact checked bytes.
 
-After both producers succeed, branch CI seals their exact bytes into `release-assets-<attempt>`.
+After every required producer succeeds, branch CI seals the exact bytes into `release-assets-<attempt>`.
 The flat inventory binds the source commit, CI run and attempt, public and editor versions,
 toolchain/platform, completed gates, sizes, and SHA-256 hashes. It includes the original npm
-archives, installed-host-bound VSIX, WASI2 Zed archive, a tar of search-verified docs, and the
+archives, all five installed-host-bound VSIX targets, WASI2 Zed archive, a tar of search-verified docs, and the
 exact version's authored root release notes. The collector checks Actions' ZIP digests, rejects
 unexpected members, verifies every payload, and never rebuilds or repacks packages or extensions.
 PR CI retains producer outputs but doesn't seal publishable assets; the aggregate gate requires
@@ -375,8 +376,9 @@ The verified-source Release dispatch:
 
 - publishes all public npm packages with the prepared npm tag and provenance, and creates a GitHub
   Release marked as a prerelease when appropriate;
-- attaches and publishes the installed-host-verified VS Code extension to the **VS Code Marketplace**
-  (`vsce`) and **Open VSX** (`ovsx`). Both receive the same preview-marked VSIX for prereleases.
+- attaches and publishes the five installed-host-verified VS Code extension targets to the
+  **VS Code Marketplace** (`vsce`) and **Open VSX** (`ovsx`). Both receive the same preview-marked
+  target packages for prereleases.
   Marketplace preview versions use the major/minor of the
   latest stable tag preceding the preview, with an incrementing patch starting at 1000, recorded in
   the docs registry alongside the bundled language-server version. Stable extensions use the npm version;
@@ -435,11 +437,12 @@ The verified-source Release dispatch:
 ## Notes
 
 - The private `cssdoc-vscode` extension is skipped by npm publishing; it goes to
-  the VS Code Marketplace + Open VSX via the `publish-extension` job. CI packages and installs the
-  `.vsix` once; publication attaches and publishes the same bytes to each marketplace independently.
-  A failure doesn't skip the other publisher; the job emits an explicit error and summary.
-  The attached VSIX can also be downloaded and uploaded by hand or sideloaded. Build it locally
-  with `vp run ext:package`, or use `vp run ext:package:preview` for a preview VSIX.
+  the VS Code Marketplace + Open VSX via the `publish-extension` job. CI packages and verifies one
+  VSIX per supported desktop target; publication attaches and publishes the same bytes to each
+  marketplace independently. A failure doesn't skip the other publisher; the job emits an explicit
+  error and summary. Each attached VSIX can also be downloaded and sideloaded. Build the current
+  host's stable package with `vp run ext:package`, or its preview package with
+  `vp run ext:package:preview`.
 - `vp run publish:dry` does a full dry-run publish without touching the registry.
 - `vp run zed:package` builds the Zed archive locally with Rust and the `wasm32-wasip2` target.
   Extract it to a permanent directory and use **zed: install dev extension** to select that directory.

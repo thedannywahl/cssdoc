@@ -129,13 +129,13 @@ test("returns the full authorized release manifest and removes extracted files o
   const { directory } = assets;
 
   expect(assets.manifest.npm).toEqual(manifest);
-  expect(readFileSync(join(directory, "cssdoc.vsix"))).toEqual(
-    readFileSync(join(output, "cssdoc.vsix")),
+  expect(readFileSync(join(directory, "cssdoc-linux-x64.vsix"))).toEqual(
+    readFileSync(join(output, "cssdoc-linux-x64.vsix")),
   );
 
   assets.remove();
 
-  expect(() => readFileSync(join(directory, "cssdoc.vsix"))).toThrow("ENOENT");
+  expect(() => readFileSync(join(directory, "cssdoc-linux-x64.vsix"))).toThrow("ENOENT");
 });
 
 test.each([

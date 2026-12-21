@@ -17,6 +17,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  vsix-platforms:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: darwin-arm64
+            runner: macos-latest
+          - target: darwin-x64
+            runner: macos-15-intel
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+          - target: win32-x64
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          cache: true
+      - name: Package host-native VSIX
+        run: vp run ext:package
+      - name: Verify installed VSIX on Linux arm64
+        if: matrix.target == 'linux-arm64'
+        run: dbus-run-session -- xvfb-run -a vp run ext:test:vsix
+      - name: Verify installed VSIX on macOS and Windows
+        if: matrix.target != 'linux-arm64'
+        run: vp run ext:test:vsix
+      - name: Retain verified platform VSIX
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vsix-${{ matrix.target }}-${{ github.run_attempt }}
+          path: |
+            servers/vscode/cssdoc-${{ matrix.target }}.vsix
+            .release-artifacts/vsix-${{ matrix.target }}-*.json
+          include-hidden-files: true
+          if-no-files-found: error
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -111,7 +151,7 @@ jobs:
         with:
           name: editor-docs-candidates-${{ github.run_attempt }}
           path: |
-            servers/vscode/cssdoc.vsix
+            servers/vscode/cssdoc-*.vsix
             .release-artifacts/vsix-*.json
             .release-artifacts/docs-candidate/docs.tar.gz
           include-hidden-files: true
@@ -158,7 +198,7 @@ jobs:
           if-no-files-found: error
 
   release-assets:
-    needs: [verify, zed-candidate]
+    needs: [verify, vsix-platforms, zed-candidate]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -233,7 +273,7 @@ jobs:
           fi
 
   ci-gate:
-    needs: [verify, zed-candidate, release-assets, windows-migration, commitlint]
+    needs: [verify, vsix-platforms, zed-candidate, release-assets, windows-migration, commitlint]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -241,6 +281,7 @@ jobs:
       - name: Reject failed, cancelled, or unexpectedly skipped validation
         if: >-
           needs.verify.result != 'success' ||
+          needs.vsix-platforms.result != 'success' ||
           needs.zed-candidate.result != 'success' ||
           (github.event_name != 'pull_request' && needs.release-assets.result != 'success') ||
           needs.windows-migration.result != 'success' ||

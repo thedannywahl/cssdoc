@@ -120,7 +120,7 @@ jobs:
           target_commitish: ${{ inputs.source-sha }}
           body_path: .release-artifacts/verified/release-notes.md
           files: |
-            .release-artifacts/verified/cssdoc.vsix
+            .release-artifacts/verified/cssdoc-*.vsix
             .release-artifacts/verified/cssdoc-zed-*.tar.gz
             .release-artifacts/verified/release-manifest.json
           fail_on_unmatched_files: true
@@ -186,21 +186,30 @@ jobs:
         run: |
           vp run artifacts:authorize
           vp run artifacts:consume
-          cp .release-artifacts/verified/cssdoc.vsix servers/vscode/cssdoc.vsix
+          cp .release-artifacts/verified/cssdoc-*.vsix servers/vscode/
       - name: Publish to VS Code Marketplace (best-effort)
         id: vsce
         if: ${{ needs.publish.outputs.prerelease != 'true' }}
         continue-on-error: true
-        run: vp exec -F cssdoc-vscode vsce publish --no-dependencies --packagePath cssdoc.vsix --oidc
+        run: |
+          targets=(darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64)
+          packages=(cssdoc-darwin-arm64.vsix cssdoc-darwin-x64.vsix cssdoc-linux-arm64.vsix cssdoc-linux-x64.vsix cssdoc-win32-x64.vsix)
+          vp exec -F cssdoc-vscode vsce publish --no-dependencies --target "${targets[@]}" --packagePath "${packages[@]}" --oidc
       - name: Publish preview to VS Code Marketplace (best-effort)
         id: vsce-preview
         if: ${{ needs.publish.outputs.prerelease == 'true' }}
         continue-on-error: true
-        run: vp exec -F cssdoc-vscode vsce publish --no-dependencies --pre-release --packagePath cssdoc.vsix --oidc
+        run: |
+          targets=(darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64)
+          packages=(cssdoc-darwin-arm64.vsix cssdoc-darwin-x64.vsix cssdoc-linux-arm64.vsix cssdoc-linux-x64.vsix cssdoc-win32-x64.vsix)
+          vp exec -F cssdoc-vscode vsce publish --no-dependencies --pre-release --target "${targets[@]}" --packagePath "${packages[@]}" --oidc
       - name: Publish to Open VSX
         id: ovsx
         continue-on-error: true
-        run: vp exec -F cssdoc-vscode ovsx publish cssdoc.vsix --trusted-publishing
+        run: |
+          targets=(darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64)
+          packages=(cssdoc-darwin-arm64.vsix cssdoc-darwin-x64.vsix cssdoc-linux-arm64.vsix cssdoc-linux-x64.vsix cssdoc-win32-x64.vsix)
+          vp exec -F cssdoc-vscode ovsx publish --target "${targets[@]}" --packagePath "${packages[@]}" --trusted-publishing
       - name: Report Marketplace failure
         if: ${{ always() && (steps.vsce.outcome == 'failure' || steps.vsce-preview.outcome == 'failure' || steps.ovsx.outcome == 'failure') }}
         run: |

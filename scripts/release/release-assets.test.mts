@@ -12,6 +12,7 @@ import { candidateCheckout, packFixtureArchive } from "./fixtures/candidate-chec
 import { packNpmCandidates, CandidateSet } from "./npm-candidates.mts";
 import { readReleaseAssets, ReleaseAssets } from "./release-assets.mts";
 import { sealReleaseAssets } from "./seal-release-assets.mts";
+import { VSIX_TARGETS, vsixFilename } from "./vsix-targets.mts";
 
 vi.mock(import("node:child_process"), async (original) => ({
   ...(await original()),
@@ -46,22 +47,26 @@ function producerPayloads(
 ): void {
   put("docs/.vitepress/dist/index.html", "<html>Verified site</html>");
   packDocsCandidate(root);
-  const vsix = Buffer.from("installed VSIX candidate");
-  const evidence = {
-    version: "0.20.1001",
-    serverVersion: "1.0.0",
-    vscodeVersion: "1.125.0",
-    installed: true,
-    hover: true,
-    semanticTokens: true,
-    sha256: hash(vsix),
-    ...change.evidence,
-  };
-  put(".release-artifacts/editor/servers/vscode/cssdoc.vsix", vsix);
-  put(
-    `.release-artifacts/editor/.release-artifacts/vsix-${hash(vsix)}.json`,
-    JSON.stringify(evidence),
-  );
+  for (const target of VSIX_TARGETS) {
+    const bytes = Buffer.from(`installed VSIX candidate ${target}`);
+    const directory =
+      target === "linux-x64" ? ".release-artifacts/editor" : `.release-artifacts/vsix-${target}`;
+    put(`${directory}/servers/vscode/${vsixFilename(target)}`, bytes);
+    put(
+      `${directory}/.release-artifacts/vsix-${target}-${hash(bytes)}.json`,
+      JSON.stringify({
+        version: "0.20.1001",
+        serverVersion: "1.0.0",
+        vscodeVersion: "1.125.0",
+        target,
+        installed: true,
+        hover: true,
+        semanticTokens: true,
+        sha256: hash(bytes),
+        ...(target === "linux-x64" ? change.evidence : {}),
+      }),
+    );
+  }
   put(
     ".release-artifacts/editor/.release-artifacts/docs-candidate/docs.tar.gz",
     readFileSync(join(root, ".release-artifacts/docs-candidate/docs.tar.gz")),
@@ -148,8 +153,19 @@ async function fixture(change: FixtureChange = {}) {
   const npm = CandidateSet.assert(JSON.parse(readFileSync(pointer, "utf8")));
   producerPayloads(root, put, executeFixture, change);
   if (change.npm) writeFileSync(pointer, JSON.stringify({ ...npm, ...change.npm }));
-  const families = ["npm-candidates", "editor-docs-candidates", "zed-candidates"];
-  const zipDirectories = ["npm", "editor", "zed"];
+  const extraTargets = VSIX_TARGETS.filter((target) => target !== "linux-x64");
+  const families = [
+    "npm-candidates",
+    "editor-docs-candidates",
+    "zed-candidates",
+    ...extraTargets.map((target) => `vsix-${target}`),
+  ];
+  const zipDirectories = [
+    "npm",
+    "editor",
+    "zed",
+    ...extraTargets.map((target) => `vsix-${target}`),
+  ];
   const archives = families.map((family, index) => {
     const zip = join(root, `.release-artifacts/${family}.zip`);
     native.execFileSync("zip", ["-qr", zip, "."], {
@@ -190,9 +206,16 @@ test("seals every exact producer byte and binds source, tools, gates, and instal
 
   expect(manifest.ci).toEqual(context);
   expect(manifest.npm).toEqual(npm);
+  expect(manifest.vsix.map(({ target }) => target).toSorted()).toEqual(
+    [...VSIX_TARGETS].toSorted(),
+  );
   expect(manifest.artifacts.map(({ kind }) => kind)).toEqual([
     "npm",
     "npm",
+    "vsix",
+    "vsix",
+    "vsix",
+    "vsix",
     "vsix",
     "zed",
     "docs",
@@ -209,7 +232,7 @@ test("seals every exact producer byte and binds source, tools, gates, and instal
     "### Fixes\n\n- Authored release.\n",
   );
   expect(vi.mocked(execFileSync).mock.calls.filter(([command]) => command === "gh")).toHaveLength(
-    6,
+    14,
   );
   expect(vi.mocked(execFileSync).mock.calls.filter(([command]) => command === "vp")).toEqual([
     ["vp", ["--version"], { encoding: "utf8" }],
@@ -220,7 +243,7 @@ test("seals every exact producer byte and binds source, tools, gates, and instal
 test.each([
   [{ extraEditorFile: true }, "artifact ZIP members"],
   [{ evidence: { sha256: "a".repeat(64) } }, "installed-host evidence"],
-  [{ evidence: { vscodeVersion: "1.126.0" } }, "source/version/CI identity"],
+  [{ evidence: { vscodeVersion: "1.126.0" } }, "Installed VSIX evidence"],
   [{ zedManifest: 'version = "0.19.0"\n' }, "manifest differs"],
   [{ wasm: Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]) }, "WASI2 component"],
   [{ npm: { dirty: true } }, "clean CI evidence"],
@@ -242,6 +265,8 @@ test.each([
   ["npm-path", "Unsafe npm"],
   ["collision", "duplicate release asset filenames"],
   ["gate", "must be true"],
+  ["vsix-target", "Installed VSIX evidence"],
+  ["vsix-hash", "installed-host evidence"],
   ["tampered", "checksum mismatch"],
   ["extra", "directory inventory"],
   ["symlink", "regular file"],
@@ -267,16 +292,22 @@ test.each([
       manifest.npm.directory = "../outside";
     },
     collision: () => {
-      manifest.npm.artifacts[0].filename = "cssdoc.vsix";
+      manifest.npm.artifacts[0].filename = "cssdoc-linux-x64.vsix";
     },
     gate: () => {
       Object.assign(manifest.gates, { search: false });
     },
-    tampered: () => writeFileSync(join(directory, "cssdoc.vsix"), "tampered"),
+    "vsix-target": () => {
+      manifest.vsix[0].target = manifest.vsix[1].target;
+    },
+    "vsix-hash": () => {
+      manifest.vsix[0].sha256 = "a".repeat(64);
+    },
+    tampered: () => writeFileSync(join(directory, "cssdoc-linux-x64.vsix"), "tampered"),
     extra: () => writeFileSync(join(directory, "unexpected.txt"), "extra"),
     symlink: () => {
-      rmSync(join(directory, "cssdoc.vsix"));
-      symlinkSync(join(directory, "docs.tar.gz"), join(directory, "cssdoc.vsix"));
+      rmSync(join(directory, "cssdoc-linux-x64.vsix"));
+      symlinkSync(join(directory, "docs.tar.gz"), join(directory, "cssdoc-linux-x64.vsix"));
     },
     notes: () => {
       const bytes = Buffer.from("Unrelated release notes.\n");
