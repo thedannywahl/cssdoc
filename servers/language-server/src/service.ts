@@ -373,16 +373,9 @@ export class CssDocLanguageService {
     }
     // Authoring embedded CSS in a host document — run the same resolution over the projected CSS,
     // passing the original text so masked `${…}` interpolations are restored in the card.
-    const embedded = embeddedAuthoring(text, path, languageId, this.embeddedOptions);
-    if (embedded) {
-      const target = selectorTarget(
-        text,
-        offset,
-        path,
-        embedded.interpolations,
-        governing,
-        this.embeddedOptions,
-      );
+    const embeddedTarget = this.embeddedTarget(text, offset, path, languageId, governing);
+    if (embeddedTarget) {
+      const { embedded, target } = embeddedTarget;
       if (target) return this.selectorHover(target, governing, exampleFilter);
       const h = this.authoringHover(
         embedded.text,
@@ -608,6 +601,32 @@ export class CssDocLanguageService {
     return hover ? { contents: hover.contents } : undefined;
   }
 
+  /** Finds an embedded selector using the same scope for hover and definition. */
+  private embeddedTarget(
+    text: string,
+    offset: number,
+    path: string | undefined,
+    languageId: string | undefined,
+    scope?: ConfigScope,
+  ):
+    | {
+        embedded: NonNullable<ReturnType<typeof embeddedAuthoring>>;
+        target: SelectorContextTarget | undefined;
+      }
+    | undefined {
+    const embedded = embeddedAuthoring(text, path, languageId, this.embeddedOptions);
+    if (!embedded) return undefined;
+    const target = selectorTarget(
+      text,
+      offset,
+      path,
+      embedded.interpolations,
+      scope ?? this.scopeForPath(path),
+      this.embeddedOptions,
+    );
+    return { embedded, target };
+  }
+
   /**
    * Definition at a position — the CSS rule for the thing under the cursor. Mirrors {@link hover}: it
    * jumps from a class *usage* (`class`/`className`, `clsx(…)`, Vue `:class`, Svelte `class:name`) to the
@@ -630,16 +649,9 @@ export class CssDocLanguageService {
         (file) => this.scopeForPath(file),
       );
     }
-    const embedded = embeddedAuthoring(text, path, languageId, this.embeddedOptions);
-    if (embedded) {
-      const target = selectorTarget(
-        text,
-        offset,
-        path,
-        embedded.interpolations,
-        this.scopeForPath(path),
-        this.embeddedOptions,
-      );
+    const embeddedTarget = this.embeddedTarget(text, offset, path, languageId);
+    if (embeddedTarget) {
+      const { embedded, target } = embeddedTarget;
       if (target) return toLocation(definitionForSelectorContext(target));
       const d = authoringDefinition(
         embedded.text,
