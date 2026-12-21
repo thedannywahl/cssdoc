@@ -28,6 +28,16 @@ function mockPreviewVersion(label) {
   });
 }
 
+function mockMissingPath(suffix) {
+  vi.doMock(import("node:fs"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      existsSync: (path) => !String(path).endsWith(suffix) && original.existsSync(path),
+    };
+  });
+}
+
 const headFor = (page) =>
   config.transformHead({
     pageData: {
@@ -600,14 +610,7 @@ test("each frozen line restores its navigation snapshot unchanged", async () => 
 
 test("an archive without a navigation snapshot fails the build", async () => {
   vi.resetModules();
-  vi.doMock(import("node:fs"), async (importOriginal) => {
-    const original = await importOriginal();
-    return {
-      ...original,
-      existsSync: (path) =>
-        !String(path).endsWith("/archive/0.19/snapshot/nav.json") && original.existsSync(path),
-    };
-  });
+  mockMissingPath("/archive/0.19/snapshot/nav.json");
   try {
     await expect(
       import("../.vitepress/config.ts").then(({ default: resolveConfig }) =>
@@ -622,14 +625,7 @@ test("an archive without a navigation snapshot fails the build", async () => {
 
 test("the current version uses workspace navigation when its snapshot is absent", async () => {
   vi.resetModules();
-  vi.doMock(import("node:fs"), async (importOriginal) => {
-    const original = await importOriginal();
-    return {
-      ...original,
-      existsSync: (path) =>
-        !String(path).endsWith("/current/snapshot/nav.json") && original.existsSync(path),
-    };
-  });
+  mockMissingPath("/current/snapshot/nav.json");
   try {
     const { frozenNav } = await import("../.vitepress/config/versions.ts");
 
