@@ -118,28 +118,29 @@ test("require-component-docs schema has proper structure", () => {
   expect(schema.additionalProperties).toBe(false);
 });
 
-test("require-component-docs schema has pattern property", () => {
+test.each([
+  {
+    name: "require-component-docs schema has pattern property",
+    key: "pattern",
+    type: "string",
+    description: "RegExp pattern",
+  },
+  {
+    name: "require-component-docs schema has skipUtilities property",
+    key: "skipUtilities",
+    type: "boolean",
+    description: "@utility",
+  },
+])("$name", ({ key, type, description }) => {
   const rule = plugin.rules["require-component-docs"];
   const properties = record(record(rule.meta.schema[0]).properties);
 
-  expect(properties.pattern).toBeDefined();
+  expect(properties[key]).toBeDefined();
 
-  const patternProp = record(properties.pattern);
+  const property = record(properties[key]);
 
-  expect(patternProp.type).toBe("string");
-  expect(patternProp.description).toContain("RegExp pattern");
-});
-
-test("require-component-docs schema has skipUtilities property", () => {
-  const rule = plugin.rules["require-component-docs"];
-  const properties = record(record(rule.meta.schema[0]).properties);
-
-  expect(properties.skipUtilities).toBeDefined();
-
-  const skipUtilProp = record(properties.skipUtilities);
-
-  expect(skipUtilProp.type).toBe("boolean");
-  expect(skipUtilProp.description).toContain("@utility");
+  expect(property.type).toBe(type);
+  expect(property.description).toContain(description);
 });
 
 test("require-component-docs create function returns object with Rule visitor", () => {
