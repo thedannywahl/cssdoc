@@ -88,3 +88,11 @@ test("derives concrete and wildcard class-attribute modifiers only when appropri
     { name: "-selected", prop: "selected" },
   ]);
 });
+
+test("prefers non-empty separators before the empty-separator fallback", () => {
+  const matcher = new ModifierMatcher({ structure: "chained", separator: ["", "-"] });
+
+  expect(matcher.modifiersIn('.card[class*="-"][class*="word"]', "card")).toEqual([
+    { name: "word*", prop: "word", pattern: true },
+  ]);
+});

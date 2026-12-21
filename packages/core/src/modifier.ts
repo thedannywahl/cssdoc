@@ -514,9 +514,9 @@ export class ModifierMatcher {
 
   /** Derive a modifier name from a `[class OP value]` selector, or `undefined` when it isn't one. */
   private classAttrFamily(op: string, value: string): string | undefined {
-    const sep = this.separators.find((s) => s !== "" && value.startsWith(s));
-    if (sep === undefined && this.separators.every((s) => s !== "")) return undefined; // not a modifier value
-    if (value.length <= (sep?.length ?? 0)) return undefined; // no literal core beyond the separator
+    const sep = this.separators.find((s) => s !== "" && value.startsWith(s)) ?? "";
+    if (sep === "" && !this.separators.includes("")) return undefined;
+    if (value.length <= sep.length) return undefined;
     if (op === CARET_CHAR) return undefined; // anchors to the attribute start (base class), not a chained modifier
     if (op === DOLLAR_CHAR) return `${ASTERISK_CHAR}${value}`;
     if (op === "" || op === TILDE_CHAR) return value; // exact class → a concrete modifier
