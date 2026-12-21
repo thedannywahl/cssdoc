@@ -148,13 +148,15 @@ function main(): number {
   }
   if (staged) return collectAndScoreStaged(files, snapshot);
 
-  validateCoverageMetadata(snapshot);
+  validateCoverageMetadata(
+    JSON.parse(readFileSync(".coverage-reports/metadata.json", "utf8")),
+    snapshot,
+  );
   return scorePatch(files, ".coverage-reports/lcov.info");
 }
 
 /** Ensures the coverage metadata belongs to the clean checked-out commit. */
-function validateCoverageMetadata(snapshot: string): void {
-  const metadata: unknown = JSON.parse(readFileSync(".coverage-reports/metadata.json", "utf8"));
+export function validateCoverageMetadata(metadata: unknown, snapshot: string): void {
   if (
     metadata === null ||
     typeof metadata !== "object" ||
@@ -167,4 +169,4 @@ function validateCoverageMetadata(snapshot: string): void {
   }
 }
 
-process.exitCode = main();
+if (import.meta.main) process.exitCode = main();

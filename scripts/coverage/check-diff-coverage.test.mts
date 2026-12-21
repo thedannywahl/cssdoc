@@ -5,6 +5,8 @@ import { delimiter, dirname, join, resolve } from "node:path";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
+import { validateCoverageMetadata } from "./check-diff-coverage.mts";
+
 const script = resolve("scripts/coverage/check-diff-coverage.mts");
 const collector = resolve("scripts/coverage/collect-coverage.mts");
 const source = "packages/core/src/coverage-probe.ts";
@@ -72,6 +74,22 @@ function writeCoverage(directory: string, sha: string, coverage: string) {
 function run(directory: string, args: string[] = [], env: NodeJS.ProcessEnv = process.env) {
   return spawnSync(process.execPath, [script, ...args], { cwd: directory, env, encoding: "utf8" });
 }
+
+test("requires metadata for the exact clean commit", () => {
+  expect(() => validateCoverageMetadata({ commit: "head", dirty: false }, "head")).not.toThrow();
+
+  for (const metadata of [
+    null,
+    [],
+    {},
+    { commit: "other", dirty: false },
+    { commit: "head" },
+    { commit: "head", dirty: true },
+    { commit: "head", dirty: "false" },
+  ]) {
+    expect(() => validateCoverageMetadata(metadata, "head")).toThrow("current clean commit");
+  }
+});
 
 test.each([
   [17, 0, "85%"],
