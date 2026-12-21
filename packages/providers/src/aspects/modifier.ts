@@ -14,6 +14,7 @@ import {
 } from "@cssdoc/index";
 import { AT_CHAR, BRACE_CLOSE_CHAR, BRACE_OPEN_CHAR } from "@cssdoc/regex";
 
+import { isEnabledAuthoredTag } from "../diagnostics/grammar.ts";
 import type { Completion, Diagnostic, Hover } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
 import { codeSpan } from "./hover-format.ts";
@@ -242,9 +243,7 @@ function partModifierDeprecationDiagnostics(info: RecordInfo, index: CssDocIndex
 
 /** Reports authored modifier names not represented by owned selectors. */
 function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
-  const tags = info.authoredDocTags?.filter(
-    (tag) => tag.canonicalName === "modifier" && tag.known && tag.enabled,
-  );
+  const tags = info.authoredDocTags?.filter((tag) => isEnabledAuthoredTag(tag, "modifier"));
   const declarations = tags
     ? tags.map((tag) => ({ ...splitModifierArg(tag.argument), span: tag.span }))
     : [...info.authoredModifiers].map((name) => ({

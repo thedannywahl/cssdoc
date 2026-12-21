@@ -2,7 +2,7 @@ import { parsePartStateArg, type CssPart, type CssState } from "@cssdoc/core/lit
 import { partStateSurfaces, resolvePartStateSubject } from "@cssdoc/core/selectors";
 import type { RecordInfo, ReferenceLookup } from "@cssdoc/index";
 
-import { headerArgumentWithoutMetadata } from "../diagnostics/grammar.ts";
+import { headerArgumentWithoutMetadata, isEnabledAuthoredTag } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
 import { warn } from "./diagnostics.ts";
 import {
@@ -67,7 +67,7 @@ export function authoredPartStateDiagnostic(
 /** Whether the effective authored description for this part state is private. */
 function hasPrivateDescription(info: RecordInfo, part: CssPart, state: CssState): boolean {
   const tag = info.authoredDocTags?.findLast((item) => {
-    if (item.canonicalName !== "cssstate" || !item.known || !item.enabled) return false;
+    if (!isEnabledAuthoredTag(item, "cssstate")) return false;
     const parsed = parsePartStateArg(headerArgumentWithoutMetadata(item));
     if (!parsed) return false;
     const found = resolvePartStateSubject(info.entry.parts, parsed.owner, parsed.state);

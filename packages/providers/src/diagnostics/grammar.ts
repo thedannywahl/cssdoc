@@ -18,9 +18,14 @@ export { grammarDiagnostic } from "./diagnostic.ts";
 /** The source-preserved representation of one authored block tag. */
 export type AuthoredTag = NonNullable<CssDocIndex["records"][number]["authoredDocTags"]>[number];
 
+/** Identifies a known, enabled authored tag by its canonical name. */
+export function isEnabledAuthoredTag(tag: AuthoredTag, name: string): boolean {
+  return tag.canonicalName === name && tag.known && tag.enabled;
+}
+
 /** Identifies an enabled authored tag with a completed subject/prose divider. */
 export function isDividedAuthoredTag(tag: AuthoredTag, name: string): boolean {
-  return tag.canonicalName === name && tag.known && tag.enabled && tag.hasDivider;
+  return isEnabledAuthoredTag(tag, name) && tag.hasDivider;
 }
 
 /** SemVer 2.0.0, including valid prerelease and build identifiers. */

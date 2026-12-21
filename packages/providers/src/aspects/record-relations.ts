@@ -38,6 +38,7 @@ import {
 } from "@cssdoc/index";
 import { AT_CHAR } from "@cssdoc/regex";
 
+import { isEnabledAuthoredTag } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
 import { warn } from "./diagnostics.ts";
 import type { RecordModelContext } from "./record-context.ts";
@@ -703,9 +704,7 @@ function effectSourceDiagnostic(
 
 /** Reports malformed or unresolvable authored effect references. */
 export function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
-  const tags = (info.authoredDocTags ?? []).filter(
-    (tag) => tag.canonicalName === "affects" && tag.known && tag.enabled,
-  );
+  const tags = (info.authoredDocTags ?? []).filter((tag) => isEnabledAuthoredTag(tag, "affects"));
   if (tags.length === 0) return [];
   const lookup = effectLookup(context);
   return tags.flatMap((tag) => {

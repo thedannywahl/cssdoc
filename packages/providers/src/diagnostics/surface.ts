@@ -21,6 +21,7 @@ import {
   headerArgumentWithoutMetadata,
   invalidRequiredForArgument,
   isDividedAuthoredTag,
+  isEnabledAuthoredTag,
   malformedTagHeaderDiagnostic,
   withAuthoredTag,
   type AuthoredTag,
@@ -630,9 +631,7 @@ function modifierGuidanceDiagnostic(
   tag: AuthoredTag,
 ): Diagnostic[] {
   if (
-    tag.canonicalName !== "remarks" ||
-    !tag.known ||
-    !tag.enabled ||
+    !isEnabledAuthoredTag(tag, "remarks") ||
     malformedTagHeaderDiagnostic(tag, recordInfo.entry.name) ||
     (tag.remarkKind !== "deprecation" && tag.remarkKind !== "alias")
   ) {
@@ -698,7 +697,7 @@ export function conflictingAnnotationDefinitionDiagnostics(
   const firstDescriptions = new Map<string, string>();
   const diagnostics: Diagnostic[] = [];
   for (const tag of recordInfo.authoredDocTags ?? []) {
-    if (tag.canonicalName !== "annotation" || !tag.known || !tag.enabled) continue;
+    if (!isEnabledAuthoredTag(tag, "annotation")) continue;
     const id = headerArgumentWithoutMetadata(tag).trim().split(WHITESPACE_SEQUENCE, 1)[0];
     const description = tag.proseText.trim().replaceAll(/\r\n?/gu, "\n");
     if (!id || !hasMeaningfulProse(description)) continue;

@@ -6,6 +6,7 @@ import {
 } from "@cssdoc/core/selectors";
 import { normalizeSelectorMemberSubject, type CssDocIndex, type RecordInfo } from "@cssdoc/index";
 
+import { isEnabledAuthoredTag } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
 import { warn } from "./diagnostics.ts";
 import { modifierTargetSelector } from "./modifier.ts";
@@ -24,7 +25,7 @@ export function modifierRelationshipDiagnostics(
 ): Diagnostic[] {
   if (!info.selectorText.trim()) return [];
   const authored = (info.authoredDocTags ?? []).flatMap((tag) => {
-    if (tag.canonicalName !== "modifier" || !tag.known || !tag.enabled) return [];
+    if (!isEnabledAuthoredTag(tag, "modifier")) return [];
     return tag.headerMetadata.flatMap((metadata) =>
       modifierRelationshipDiagnostic(info, index, tag, metadata),
     );

@@ -13,6 +13,7 @@ import {
 } from "@cssdoc/index";
 import { AT_CHAR, DOT_CHAR } from "@cssdoc/regex";
 
+import { isEnabledAuthoredTag } from "../diagnostics/grammar.ts";
 import type { Diagnostic, ResolvedNaming } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
 import { matchesSelectorDefinition } from "./selector-matching.ts";
@@ -69,9 +70,7 @@ function partNameDiagnostic(
 
 /** Keeps each source tag separate even when documentation names repeat. */
 function authoredPartDeclarations(info: RecordInfo) {
-  const tags = info.authoredDocTags?.filter(
-    (tag) => tag.canonicalName === "part" && tag.known && tag.enabled,
-  );
+  const tags = info.authoredDocTags?.filter((tag) => isEnabledAuthoredTag(tag, "part"));
   return tags
     ? tags.map((tag) => ({ ...splitAstPartArg(tag.argument), span: tag.span }))
     : [...info.authoredParts].map(([name, selector]) => ({
