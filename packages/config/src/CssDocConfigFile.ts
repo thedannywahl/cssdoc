@@ -315,8 +315,9 @@ function providerAndRenderSettings(
   extendsFiles: CssDocConfigFile[],
   tagDefinitions: CssDocTagDefinition[],
 ) {
+  const providers = raw.providers ?? [];
   validateRenderDestinations(raw.render, messages);
-  validateProviderIds(raw.providers ?? [], messages);
+  validateProviderIds(providers, messages);
   validateNamingSettings(raw, messages);
   const tagConfiguration = effectiveTagConfiguration(extendsFiles, tagDefinitions);
   const tagSeverities = validatedTagRuleSeverities(
@@ -325,7 +326,7 @@ function providerAndRenderSettings(
     messages,
   );
   return {
-    providers: raw.providers ?? [],
+    providers,
     rules: raw.rules === undefined ? {} : raw.rules,
     ruleSeveritiesByTag: tagSeverities === undefined ? {} : tagSeverities,
     overrides:
