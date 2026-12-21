@@ -23,6 +23,21 @@ import {
 const waitForPublications = (actual: string[], expected: string[]) =>
   vi.waitFor(() => expect(actual).toEqual(expect.arrayContaining(expected)), { timeout: 10_000 });
 
+async function initializeSettingsClient(
+  client: ReturnType<typeof createTestClient>,
+  dir: string,
+  messages: string[],
+) {
+  client.onNotification("window/showMessage", (message: { message: string }) => {
+    messages.push(message.message);
+  });
+  client.listen();
+  await initializeTestWorkspace(client, dir, {
+    capabilities: { workspace: { configuration: true } },
+  });
+  await client.sendNotification("initialized", {});
+}
+
 test("loads each governing config once per rebuild and reloads after a watched change", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
   const config = join(dir, "cssdoc.json");
@@ -126,15 +141,8 @@ test("waits for workspace exclusions before discovery but reports configs of ope
   const messages: string[] = [];
   const client = createTestClient();
   client.onRequest("workspace/configuration", requests);
-  client.onNotification("window/showMessage", (message: { message: string }) => {
-    messages.push(message.message);
-  });
-  client.listen();
   try {
-    await initializeTestWorkspace(client, dir, {
-      capabilities: { workspace: { configuration: true } },
-    });
-    await client.sendNotification("initialized", {});
+    await initializeSettingsClient(client, dir, messages);
     await vi.waitFor(() => expect(requests).toHaveBeenCalledOnce());
     await delay(300);
 
@@ -177,15 +185,8 @@ test("continues discovery and reports errors when workspace settings fail", asyn
   client.onNotification("window/logMessage", (message: { message: string }) => {
     warnings.push(message.message);
   });
-  client.onNotification("window/showMessage", (message: { message: string }) => {
-    messages.push(message.message);
-  });
-  client.listen();
   try {
-    await initializeTestWorkspace(client, dir, {
-      capabilities: { workspace: { configuration: true } },
-    });
-    await client.sendNotification("initialized", {});
+    await initializeSettingsClient(client, dir, messages);
     await vi.waitFor(() =>
       expect(messages.some((message) => message.includes("Missing required configVersion"))).toBe(
         true,
@@ -214,15 +215,8 @@ test("rescans nested configs when workspace exclusions change", async () => {
     { editor: { providerScanExclude: excluded ? ["nested"] : [] } },
   ]);
   client.onRequest("workspace/configuration", requests);
-  client.onNotification("window/showMessage", (message: { message: string }) => {
-    messages.push(message.message);
-  });
-  client.listen();
   try {
-    await initializeTestWorkspace(client, dir, {
-      capabilities: { workspace: { configuration: true } },
-    });
-    await client.sendNotification("initialized", {});
+    await initializeSettingsClient(client, dir, messages);
     await vi.waitFor(() => expect(requests).toHaveBeenCalledOnce());
     await delay(350);
 
