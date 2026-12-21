@@ -347,12 +347,12 @@ test("phase two bundle gate reports scanner, lite, full core, and CodeMirror siz
   );
 });
 
-test("the lite dependency audit recognizes a transitive Markdown engine", async () => {
+async function liteDependencyInputs(contents: string): Promise<string[]> {
   const graph = await build({
     tsconfigRaw: esbuildTsconfig,
     absWorkingDir: workspaceRoot,
     stdin: {
-      contents: 'export { fromMarkdown } from "mdast-util-from-markdown";',
+      contents,
       resolveDir: resolve(workspaceRoot, "packages/core"),
     },
     bundle: true,
@@ -361,44 +361,31 @@ test("the lite dependency audit recognizes a transitive Markdown engine", async 
     write: false,
     metafile: true,
   });
+  return Object.keys(graph.metafile.inputs);
+}
 
-  expect(Object.keys(graph.metafile.inputs).some((path) => isMarkdownEngine(path))).toBe(true);
+test("the lite dependency audit recognizes a transitive Markdown engine", async () => {
+  const inputs = await liteDependencyInputs(
+    'export { fromMarkdown } from "mdast-util-from-markdown";',
+  );
+
+  expect(inputs.some((path) => isMarkdownEngine(path))).toBe(true);
 });
 
 test("the lite dependency audit recognizes the runtime model validator", async () => {
-  const graph = await build({
-    tsconfigRaw: esbuildTsconfig,
-    absWorkingDir: workspaceRoot,
-    stdin: {
-      contents: 'export { validateCssDocModel } from "@cssdoc/core/schema";',
-      resolveDir: resolve(workspaceRoot, "packages/core"),
-    },
-    bundle: true,
-    platform: "browser",
-    format: "esm",
-    write: false,
-    metafile: true,
-  });
+  const inputs = await liteDependencyInputs(
+    'export { validateCssDocModel } from "@cssdoc/core/schema";',
+  );
 
-  expect(Object.keys(graph.metafile.inputs).some((path) => isModelValidator(path))).toBe(true);
+  expect(inputs.some((path) => isModelValidator(path))).toBe(true);
 });
 
 test("the lite dependency audit recognizes the full CSS parser but permits its selector parser", async () => {
-  const graph = await build({
-    tsconfigRaw: esbuildTsconfig,
-    absWorkingDir: workspaceRoot,
-    stdin: {
-      contents: 'import { parse } from "css-tree"; export const ast = parse(".card {}");',
-      resolveDir: resolve(workspaceRoot, "packages/core"),
-    },
-    bundle: true,
-    platform: "browser",
-    format: "esm",
-    write: false,
-    metafile: true,
-  });
+  const inputs = await liteDependencyInputs(
+    'import { parse } from "css-tree"; export const ast = parse(".card {}");',
+  );
 
-  expect(Object.keys(graph.metafile.inputs).some((path) => isForbiddenParser(path))).toBe(true);
+  expect(inputs.some((path) => isForbiddenParser(path))).toBe(true);
   expect(isForbiddenParser("/node_modules/css-tree/lib/parser/parse-selector.js")).toBe(false);
   expect(isForbiddenParser("/node_modules/postcss/lib/postcss.js")).toBe(true);
   expect(
