@@ -150,10 +150,8 @@ function validateVueStyle(path: string, body: string, lang: string | undefined):
   if (lang && !["css", "scss", "less"].includes(lang)) {
     throw new Error(`${path}: unsupported Vue style language ${lang}.`);
   }
-  if (
-    (lang === "scss" && body.includes("#{")) ||
-    (lang === "less" && (body.includes("@{") || body.includes("${") || body.includes("`")))
-  ) {
+  const interpolations = lang === "scss" ? ["#{"] : lang === "less" ? ["@{", "${", "`"] : [];
+  if (lang && interpolations.some((token) => body.includes(token))) {
     throw new Error(`${path}: review Vue ${lang} interpolation while checking suppressions.`);
   }
   if (lang === "scss") parseScss(body, { from: path });
@@ -362,10 +360,9 @@ function checkFileLineException(
     );
   }
   const file = matches[0];
-  let baseLimit = limit;
-  for (const entry of baseline) {
-    if (entry.files.some((pattern) => matchesGlob(file, pattern))) baseLimit = entry.limit;
-  }
+  const baseLimit =
+    baseline.findLast((entry) => entry.files.some((pattern) => matchesGlob(file, pattern)))
+      ?.limit ?? limit;
   const source = read(file);
   const lines = source.length === 0 ? 0 : source.split("\n").length - Number(source.endsWith("\n"));
   if (
