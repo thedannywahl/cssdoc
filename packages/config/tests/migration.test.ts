@@ -1006,14 +1006,23 @@ test.each(["internal", "public"] as const)(
   },
 );
 
-test("reports visibility explanations without discarding them", () => {
-  const source = [
-    "/**",
-    " * @component button",
-    " * @visibility internal - Only for internal use.",
-    " */",
-    ".button {}",
-  ].join("\n");
+test.each([
+  {
+    name: "reports visibility explanations without discarding them",
+    component: "@component button",
+    visibility: "@visibility internal - Only for internal use.",
+    code: "ambiguous-legacy-syntax",
+    reason: "has an explanation",
+  },
+  {
+    name: "reports conflicting public visibility and a private record marker",
+    component: "@component button {@private}",
+    visibility: "@visibility public",
+    code: "conflicting-declarations",
+    reason: "resolve its visibility manually",
+  },
+])("$name", ({ component, visibility, code, reason }) => {
+  const source = ["/**", ` * ${component}`, ` * ${visibility}`, " */", ".button {}"].join("\n");
   const result = migrateCssDocDirectivesText(source, {
     sourceVersion: "0.20.x",
     path: "src/button.css",
@@ -1022,9 +1031,9 @@ test("reports visibility explanations without discarding them", () => {
   expect(result.content).toBe(source);
   expect(result.report.files[0]).toMatchObject({
     status: "needs-review",
-    issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
+    issues: [expect.objectContaining({ code })],
   });
-  expect(result.report.files[0]?.issues[0]?.reason).toContain("has an explanation");
+  expect(result.report.files[0]?.issues[0]?.reason).toContain(reason);
 });
 
 test("migrates visibility tags with an empty prose divider", () => {
@@ -1043,24 +1052,4 @@ test("migrates visibility tags with an empty prose divider", () => {
   expect(result.content).not.toContain("@visibility");
   expect(result.content).toContain("@component button {@private}");
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-});
-
-test("reports conflicting public visibility and a private record marker", () => {
-  const source = [
-    "/**",
-    " * @component button {@private}",
-    " * @visibility public",
-    " */",
-    ".button {}",
-  ].join("\n");
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/button.css",
-  });
-
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]).toMatchObject({
-    status: "needs-review",
-    issues: [expect.objectContaining({ code: "conflicting-declarations" })],
-  });
 });
