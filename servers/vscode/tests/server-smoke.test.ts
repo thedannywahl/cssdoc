@@ -284,6 +284,18 @@ function ipcServer(
 type Diagnostic = { code: string; severity: number };
 type IpcServer = ReturnType<typeof ipcServer>["server"];
 
+async function initializeIpcWorkspace(
+  { server, request }: ReturnType<typeof ipcServer>,
+  directory: string | null,
+): Promise<void> {
+  await request("initialize", {
+    processId: process.pid,
+    rootUri: directory === null ? null : pathToFileURL(directory).href,
+    capabilities: {},
+  });
+  server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+}
+
 async function nextDiagnostics(server: IpcServer, uri: string): Promise<Diagnostic[]> {
   const { promise, resolve, reject } = Promise.withResolvers<Diagnostic[]>();
   const timer = setTimeout(() => {
@@ -478,12 +490,7 @@ test("the bundled ESM server handles IPC, CSS syntax, and JSONC workspace config
 `;
   const { server, request } = ipcServer();
   try {
-    await request("initialize", {
-      processId: process.pid,
-      rootUri: pathToFileURL(fixture).href,
-      capabilities: {},
-    });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    await initializeIpcWorkspace({ server, request }, fixture);
     const defaultDiagnostics = await diagnosticsForDocument(
       server,
       pathToFileURL(join(fixture, "default.css")).href,
@@ -570,12 +577,7 @@ test.each([
     writeFileSync(host, source);
     const { server, request } = ipcServer(undefined, entry);
     try {
-      await request("initialize", {
-        processId: process.pid,
-        rootUri: pathToFileURL(fixture).href,
-        capabilities: {},
-      });
-      server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+      await initializeIpcWorkspace({ server, request }, fixture);
       const diagnostics = await diagnosticsForDocument(server, uri, "typescript", source);
 
       expect(diagnostics.map(({ code }) => code)).not.toContain("surface-not-found");
@@ -698,12 +700,7 @@ test("the bundled server returns an explicit replacement for doc-tag completions
   const { server, request } = ipcServer();
   const uri = "file:///completion.css";
   try {
-    await request("initialize", {
-      processId: process.pid,
-      rootUri: null,
-      capabilities: {},
-    });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    await initializeIpcWorkspace({ server, request }, null);
     server.send({
       jsonrpc: "2.0",
       method: "textDocument/didOpen",
@@ -953,12 +950,7 @@ test("the server refreshes discovered files and unsaved stylesheet changes", asy
       ).result,
     );
   try {
-    await request("initialize", {
-      processId: process.pid,
-      rootUri: pathToFileURL(fixture).href,
-      capabilities: {},
-    });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    await initializeIpcWorkspace({ server, request }, fixture);
     server.send({
       jsonrpc: "2.0",
       method: "textDocument/didOpen",
@@ -1120,12 +1112,7 @@ test("inlay hint requests return only hints within the requested range", async (
   const uri = pathToFileURL(join(fixture, "page.html")).href;
   const { server, request } = ipcServer();
   try {
-    await request("initialize", {
-      processId: process.pid,
-      rootUri: pathToFileURL(fixture).href,
-      capabilities: {},
-    });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    await initializeIpcWorkspace({ server, request }, fixture);
     server.send({
       jsonrpc: "2.0",
       method: "textDocument/didOpen",
@@ -1163,12 +1150,7 @@ test("definitions from a multi-file index retain their source URI and local line
   writeFileSync(beta, "/**\n * @component beta - Second component.\n */\n.beta { color: blue; }\n");
   const { server, request } = ipcServer();
   try {
-    await request("initialize", {
-      processId: process.pid,
-      rootUri: pathToFileURL(fixture).href,
-      capabilities: {},
-    });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    await initializeIpcWorkspace({ server, request }, fixture);
     for (const [name, file] of [
       ["alpha", alpha],
       ["beta", beta],
