@@ -145,41 +145,38 @@ test("reports an unresolvable legacy inline effect without changing it", () => {
   });
 });
 
-test("migrates a legacy inline effect targeting a documented state", () => {
-  const source = `/** @component table - Table.
+test.each([
+  {
+    name: "migrates a legacy inline effect targeting a documented state",
+    source: `/** @component table - Table.
  * @modifier .table--stacked - @affects cell.disabled — Disables the cell.
  */
 .table--stacked {}
 /** @component cell - Cell.
  * @cssstate :disabled - Disabled.
  */
-.cell:disabled {}`;
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "table.css",
-  });
-
-  expect(result.content).toContain(
-    "@affects modifier(.table--stacked) -> cell#state(:disabled) - Disables the cell.",
-  );
-  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-});
-
-test("migrates a legacy inline effect targeting a documented part", () => {
-  const source = `/** @component table
+.cell:disabled {}`,
+    expected: "@affects modifier(.table--stacked) -> cell#state(:disabled) - Disables the cell.",
+  },
+  {
+    name: "migrates a legacy inline effect targeting a documented part",
+    source: `/** @component table
  * @modifier .table--stacked - @affects cell.label
  */
 .table--stacked {}
 /** @component cell
  * @part .label - Label.
  */
-.cell .label {}`;
+.cell .label {}`,
+    expected: "@affects modifier(.table--stacked) -> cell#part(.label)",
+  },
+])("$name", ({ source, expected }) => {
   const result = migrateCssDocDirectivesText(source, {
     sourceVersion: "0.20.x",
     path: "table.css",
   });
 
-  expect(result.content).toContain("@affects modifier(.table--stacked) -> cell#part(.label)");
+  expect(result.content).toContain(expected);
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 });
 
