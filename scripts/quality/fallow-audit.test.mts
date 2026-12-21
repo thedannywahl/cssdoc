@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { type } from "arktype";
+import { parse } from "jsonc-parser";
 import { afterEach, expect, test } from "vite-plus/test";
 
 const temporary: string[] = [];
@@ -24,6 +25,11 @@ const config = {
     rules: [{ from: "library", allow: [] }],
   },
 };
+const fourLineCloneBody = [
+  "const first = input * 7 + 11 + input * 3;",
+  "const second = input * 13 + 17 + input * 5;",
+  "return first + second + input * 19 + first * second;",
+].join("\n");
 const AuditReport = type({
   attribution: { dead_code_introduced: "number" },
   changed_files_count: "number",
@@ -176,15 +182,13 @@ test.each(["health", "architecture", "dupes"])(
 
 test("the duplication gate detects a four-line clone below the former line floor", () => {
   const dir = fixture();
-  const body = [
-    "const first = input * 7 + 11 + input * 3;",
-    "const second = input * 13 + 17 + input * 5;",
-    "return first + second + input * 19 + first * second;",
-  ].join("\n");
-  writeFileSync(join(dir, "library.ts"), `export function value(input: number) {\n${body} }`);
+  writeFileSync(
+    join(dir, "library.ts"),
+    `export function value(input: number) {\n${fourLineCloneBody} }`,
+  );
   writeFileSync(
     join(dir, "main.ts"),
-    `function clone(input: number) {\n${body} }\nconsole.log(clone(1));`,
+    `function clone(input: number) {\n${fourLineCloneBody} }\nconsole.log(clone(1));`,
   );
 
   expect(run(dir, "dupes", "--min-lines", "5", "--fail-on-issues").status).toBe(0);
@@ -196,6 +200,31 @@ test("the duplication gate detects a four-line clone below the former line floor
     type({ stats: { clone_groups: "number" } }).assert(JSON.parse(failed.stdout)).stats
       .clone_groups,
   ).toBeGreaterThan(0);
+});
+
+test("the workspace duplication gate includes tests but excludes generated output", () => {
+  const dir = fixture();
+  const workspace = type({
+    duplicates: { ignoreDefaults: "boolean", ignore: "string[]" },
+  }).assert(parse(readFileSync(resolve(".fallowrc.jsonc"), "utf8")));
+  writeFileSync(join(dir, ".fallowrc.jsonc"), JSON.stringify({ ...config, ...workspace }));
+
+  const clone = `function calculate(input: number) {\n${fourLineCloneBody}\n}\nconsole.log(calculate(1));`;
+  mkdirSync(join(dir, "out"));
+  writeFileSync(join(dir, "out", "first.ts"), clone);
+  writeFileSync(join(dir, "out", "second.ts"), clone);
+
+  expect(run(dir, "dupes", "--fail-on-issues").status).toBe(0);
+
+  writeFileSync(join(dir, "first.test.ts"), clone);
+  writeFileSync(join(dir, "second.test.ts"), clone);
+  const result = run(dir, "dupes", "--fail-on-issues");
+
+  expect(result.status).toBe(1);
+  expect(result.stdout).toContain("first.test.ts");
+  expect(result.stdout).toContain("second.test.ts");
+  expect(result.stdout).not.toContain("out/first.ts");
+  expect(result.stdout).not.toContain("out/second.ts");
 });
 
 test.each([[[]], [["--advisory"]]])(

@@ -51,6 +51,10 @@ Full and production dead-code/dependency gates and the architecture gate now run
 strict health gates are required there too. Stage 7's health and production-source Oxlint budgets
 are active; CRAP findings remain advisory and don't block the structural health gate.
 
+The duplication gate includes test and mock files as well as production code. Fallow's generated
+output exclusions remain explicit in the config. There is no baseline for existing test clones:
+the gate fails until each finding is remediated or retained as a reviewed fingerprint exception.
+
 ## Dependency cleanup
 
 The three generators consume `CssDocIndex`, not core directly. The CLI consumes config, index,

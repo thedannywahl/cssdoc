@@ -166,6 +166,19 @@
     "skipLocal": false,
     "near": true,
     "threshold": 1,
+    // Include tests while retaining Fallow's generated-output exclusions.
+    "ignoreDefaults": false,
+    "ignore": [
+      "**/.next/**",
+      "**/.nuxt/**",
+      "**/.svelte-kit/**",
+      "**/.turbo/**",
+      "**/.parcel-cache/**",
+      "**/.vite/**",
+      "**/.cache/**",
+      "**/out/**",
+      "**/storybook-static/**",
+    ],
     // Fingerprint-specific exceptions are reviewed against current clone evidence.
     // Remove stale entries and never replace them with broad path-based ignores.
     // See .agents/fallow-adoption.md for the full review of each finding.
