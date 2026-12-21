@@ -475,7 +475,13 @@ test("surface-not-found: @part defined only in nested CSS rule is not a false po
   expect(byRule(lintCssDocs(css), "surface-not-found")).toHaveLength(0);
 });
 
-test("surface-not-found: an @affects modifier must be defined in the source record", () => {
+test.each([
+  {
+    description: "must be defined in the source record",
+    targetRule: ".table-row.-hover { background: var(--highlight); }",
+  },
+  { description: "warns when no record defines it", targetRule: ".table-row {}" },
+])("surface-not-found: an @affects modifier $description", ({ targetRule }) => {
   const css = [
     "/**",
     " * @component table - A data table.",
@@ -485,25 +491,7 @@ test("surface-not-found: an @affects modifier must be defined in the source reco
     "/**",
     " * @component table-row - A table row.",
     " */",
-    ".table-row.-hover { background: var(--highlight); }",
-  ].join("\n");
-
-  expect(
-    byRule(lintCssDocs(css, { modifierConvention: "rscss" }), "surface-not-found"),
-  ).toHaveLength(1);
-});
-
-test("surface-not-found: an @affects modifier still warns when no record defines it", () => {
-  const css = [
-    "/**",
-    " * @component table - A data table.",
-    " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
-    " */",
-    ".table {}",
-    "/**",
-    " * @component table-row - A table row.",
-    " */",
-    ".table-row {}",
+    targetRule,
   ].join("\n");
 
   expect(
