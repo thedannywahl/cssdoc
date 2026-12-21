@@ -287,10 +287,11 @@ export class CssDocLanguageService {
     // `:class`, Svelte `class:name`). Offer the component's modifiers when a base is already present,
     // else the components.
     const tokens = classAttrAt(text, offset)?.tokens ?? usageSiteAt(text, offset);
-    if (!isCustomProperty && !tokens) return [];
-    const scopes = this.scopesFor(text, path, languageId);
-    if (isCustomProperty) return this.customPropertyCompletions(scopes, path);
-    return tokens ? this.classCompletions(tokens, scopes, path) : [];
+    if (isCustomProperty) {
+      return this.customPropertyCompletions(this.scopesFor(text, path, languageId), path);
+    }
+    if (!tokens) return [];
+    return this.classCompletions(tokens, this.scopesFor(text, path, languageId), path);
   }
 
   private classCompletions(
