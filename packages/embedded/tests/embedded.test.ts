@@ -1320,40 +1320,40 @@ test("embedded parsing and linting surface parser failures", () => {
   expect(() => lintCssDocsFromSource(source, { host: "html", parse })).toThrow(failure);
 });
 
-test("scanClassUsages reads class tokens from HTML, JSX, Vue, and Svelte, per element", () => {
-  const toks = (src: string) => scanClassUsages(src).flatMap((s) => s.tokens.map((t) => t.token));
+const classTokens = (src: string) =>
+  scanClassUsages(src).flatMap((site) => site.tokens.map((token) => token.token));
 
+test("scanClassUsages reads class tokens from HTML, JSX, Vue, and Svelte, per element", () => {
   // HTML / static
-  expect(toks(`<div class="btn btn--primary"></div>`)).toEqual(["btn", "btn--primary"]);
+  expect(classTokens(`<div class="btn btn--primary"></div>`)).toEqual(["btn", "btn--primary"]);
   // JSX className string + brace-with-literal
-  expect(toks(`<button className="btn btn--lg" />`)).toEqual(["btn", "btn--lg"]);
-  expect(toks(`<button className={clsx("btn", "btn--lg")} />`)).toEqual(["btn", "btn--lg"]);
+  expect(classTokens(`<button className="btn btn--lg" />`)).toEqual(["btn", "btn--lg"]);
+  expect(classTokens(`<button className={clsx("btn", "btn--lg")} />`)).toEqual(["btn", "btn--lg"]);
   // Vue :class array of string literals
-  expect(toks(`<button class="btn" :class="['btn--primary', x && 'btn--lg']" />`)).toEqual([
+  expect(classTokens(`<button class="btn" :class="['btn--primary', x && 'btn--lg']" />`)).toEqual([
     "btn",
     "btn--primary",
     "btn--lg",
   ]);
   // Svelte class:name toggles a class, alongside the static class
-  expect(toks(`<button class="btn" class:btn--active={on} />`)).toEqual(["btn", "btn--active"]);
-});
-
-test("scanClassUsages ignores commented-out markup (HTML and JS comments)", () => {
-  const toks = (src: string) => scanClassUsages(src).flatMap((s) => s.tokens.map((t) => t.token));
-
-  expect(toks(`<!-- <div class="tabs tabs--boxed"></div> -->`)).toEqual([]);
-  expect(toks(`{/* <button className="btn btn--x" /> */}`)).toEqual([]);
-  // A real element beside a commented one is still read; a URL with // isn't mistaken for a comment.
-  expect(toks(`<a href="http://x" class="tabs" /> <!-- <b class="tabs--gone"/> -->`)).toEqual([
-    "tabs",
+  expect(classTokens(`<button class="btn" class:btn--active={on} />`)).toEqual([
+    "btn",
+    "btn--active",
   ]);
 });
 
-test("scanClassUsages masks `${…}` interpolations in a template literal to its static prefix", () => {
-  const toks = (src: string) => scanClassUsages(src).flatMap((s) => s.tokens.map((t) => t.token));
+test("scanClassUsages ignores commented-out markup (HTML and JS comments)", () => {
+  expect(classTokens(`<!-- <div class="tabs tabs--boxed"></div> -->`)).toEqual([]);
+  expect(classTokens(`{/* <button className="btn btn--x" /> */}`)).toEqual([]);
+  // A real element beside a commented one is still read; a URL with // isn't mistaken for a comment.
+  expect(
+    classTokens(`<a href="http://x" class="tabs" /> <!-- <b class="tabs--gone"/> -->`),
+  ).toEqual(["tabs"]);
+});
 
+test("scanClassUsages masks `${…}` interpolations in a template literal to its static prefix", () => {
   // Vue :class bound to a template literal — the dynamic suffix is masked, leaving the static prefix.
-  expect(toks('<span :class="`-icon-${icon.name}`"></span>')).toEqual(["-icon-"]);
+  expect(classTokens('<span :class="`-icon-${icon.name}`"></span>')).toEqual(["-icon-"]);
 });
 
 test("scanClassUsages reports accurate offsets", () => {
