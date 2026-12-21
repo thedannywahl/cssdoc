@@ -587,11 +587,8 @@ export class CssDocLanguageService {
       if (hover) return hover;
     }
     const sibling = project && siblingComponentClass(cls, index, project);
-    if (sibling) {
-      const hover = this.classHover(sibling, sibling, project, exampleFilter, references?.());
-      if (hover) return hover;
-    }
-    return undefined;
+    if (!sibling) return undefined;
+    return this.classHover(sibling, sibling, project, exampleFilter, references?.());
   }
 
   private classHover(
