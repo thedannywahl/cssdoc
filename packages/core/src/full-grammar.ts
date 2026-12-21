@@ -215,6 +215,16 @@ function assertMarkdownAstNode(node: unknown): asserts node is MarkdownAstNode {
   }
 }
 
+/** Visits a validated Markdown tree in source order. */
+function visitMarkdownAst(node: unknown, visit: (node: MarkdownAstNode) => void): void {
+  assertMarkdownAstNode(node);
+  visit(node);
+  if ("children" in node) {
+    if (!Array.isArray(node.children)) throw new TypeError("Invalid Markdown AST children");
+    for (const child of node.children) visitMarkdownAst(child, visit);
+  }
+}
+
 /** Checks whether an AST node is a reference link with a matching definition. */
 function isResolvedReference(node: MarkdownAstNode, references: Set<string>): boolean {
   return (
@@ -249,34 +259,18 @@ function effectiveMode(
     maskInlineTags(text, scanInlineTagsOutsideCode(text, code, configuration)),
   );
   const references = new Set<string>();
-  const collectReferences = (node: unknown): void => {
-    if (typeof node !== "object" || node === null) return;
-    if (
-      "type" in node &&
-      node.type === "definition" &&
-      "identifier" in node &&
-      typeof node.identifier === "string"
-    ) {
+  visitMarkdownAst(tree, (node) => {
+    if (node.type === "definition" && typeof node.identifier === "string") {
       references.add(node.identifier);
     }
-    if ("children" in node && Array.isArray(node.children)) {
-      for (const child of node.children) collectReferences(child);
-    }
-  };
-  collectReferences(tree);
+  });
   let markdown = false;
   let paragraphs = 0;
-  const visit = (node: unknown): void => {
-    assertMarkdownAstNode(node);
+  visitMarkdownAst(tree, (node) => {
     if (isResolvedReference(node, references)) markdown = true;
     if (signals.has(node.type)) markdown = true;
     if (node.type === "paragraph") paragraphs++;
-    if ("children" in node) {
-      if (!Array.isArray(node.children)) throw new TypeError("Invalid Markdown AST children");
-      for (const child of node.children) visit(child);
-    }
-  };
-  visit(tree);
+  });
   return markdown || paragraphs > 1 ? "markdown" : "plain";
 }
 
