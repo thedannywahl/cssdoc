@@ -87,9 +87,13 @@ export function assertProtection(settings: JsonObject, protection: JsonObject | 
 function validBranchPolicy(protection: JsonObject | null): boolean {
   return (
     validReviewPolicy(object(protection?.required_pull_request_reviews)) &&
-    object(protection?.enforce_admins)?.enabled === true &&
-    object(protection?.allow_force_pushes)?.enabled === false &&
-    object(protection?.allow_deletions)?.enabled === false
+    (
+      [
+        ["enforce_admins", true],
+        ["allow_force_pushes", false],
+        ["allow_deletions", false],
+      ] as const
+    ).every(([field, enabled]) => object(protection?.[field])?.enabled === enabled)
   );
 }
 

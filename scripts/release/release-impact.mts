@@ -145,16 +145,17 @@ function shippedChange(
 function sharedBuildChange(file: string): boolean {
   if (isExcludedBuildChange(file)) return false;
   return (
-    file === "vite.config.base.ts" ||
-    file === "vite.shared.ts" ||
-    file.startsWith("scripts/package-") ||
-    file.startsWith("scripts/package/package-") ||
-    file.startsWith("scripts/sync-webref") ||
-    file.startsWith("scripts/sync-schema") ||
-    file.startsWith("scripts/sync-model-schema") ||
-    file.startsWith("scripts/generation/sync-webref") ||
-    file.startsWith("scripts/generation/sync-schema") ||
-    file.startsWith("scripts/generation/sync-model-schema")
+    ["vite.config.base.ts", "vite.shared.ts"].includes(file) ||
+    [
+      "scripts/package-",
+      "scripts/package/package-",
+      "scripts/sync-webref",
+      "scripts/sync-schema",
+      "scripts/sync-model-schema",
+      "scripts/generation/sync-webref",
+      "scripts/generation/sync-schema",
+      "scripts/generation/sync-model-schema",
+    ].some((prefix) => file.startsWith(prefix))
   );
 }
 

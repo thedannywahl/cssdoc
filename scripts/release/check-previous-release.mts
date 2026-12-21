@@ -70,9 +70,9 @@ function publishedTag(version: string): string {
 function taggedCommit(tag: string): string {
   const { object: refObject } = record(api(`repos/${repository}/git/ref/tags/${tag}`));
   let object = refObject;
-  for (let depth = 0; depth < 8 && optionalRecord(object)?.type === "tag"; depth++) {
+  for (let depth = 0; depth < 8; depth++) {
     const tagObject = optionalRecord(object);
-    if (!tagObject) break;
+    if (tagObject?.type !== "tag") break;
     if (typeof tagObject.sha !== "string" || !oid.test(tagObject.sha)) {
       throw new Error("Previous release tag has an invalid object.");
     }
