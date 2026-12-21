@@ -1142,21 +1142,60 @@ test("entry.source records line/column, and file when fileName is supplied", () 
   expect(withoutFile.source?.line).toBe(2);
 });
 
-test("multi-line tag descriptions: @modifier with wrapped description", () => {
-  const src = [
-    "/**",
-    " * @component progress-circle",
-    " * @modifier -should-animate {@interaction} — Toggled by JS",
-    " *   while the ring's growth animation runs.",
-    " */",
-    ".progress-circle {}",
-    ".progress-circle.-should-animate {}",
-  ].join("\n");
-  const [circle] = parseCssDocs(src);
-  const modifier = circle.modifiers.find((m) => m.name === "-should-animate");
+test.each([
+  {
+    title: "@modifier with wrapped description",
+    src: [
+      "/**",
+      " * @component progress-circle",
+      " * @modifier -should-animate {@interaction} — Toggled by JS",
+      " *   while the ring's growth animation runs.",
+      " */",
+      ".progress-circle {}",
+      ".progress-circle.-should-animate {}",
+    ],
+    name: "-should-animate",
+    expected: {
+      description: "Toggled by JS\n  while the ring's growth animation runs.",
+      interaction: true,
+    },
+  },
+  {
+    title: "preserve authored indentation in continuation lines",
+    src: [
+      "/**",
+      " * @component button",
+      " * @modifier -large — Makes the button large.",
+      " *            Great for call-to-action sections.",
+      " */",
+      ".button {}",
+      ".button.-large {}",
+    ],
+    name: "-large",
+    expected: {
+      description: "Makes the button large.\n           Great for call-to-action sections.",
+    },
+  },
+  {
+    title: "preserve blank continuation lines",
+    src: [
+      "/**",
+      " * @component test-widget - This is a summary.",
+      " * ",
+      " * @modifier -test — First line.",
+      " *   ",
+      " *   Second line.",
+      " */",
+      ".test-widget {}",
+      ".test-widget.-test {}",
+    ],
+    name: "-test",
+    expected: { description: "First line.\n  \n  Second line." },
+  },
+])("multi-line tag descriptions: $title", ({ src, name, expected }) => {
+  const [entry] = parseCssDocs(src.join("\n"));
 
-  expect(modifier?.description).toBe("Toggled by JS\n  while the ring's growth animation runs.");
-  expect(modifier?.interaction).toBe(true);
+  expect(entry.modifiers.find((modifier) => modifier.name === name)).toMatchObject(expected);
 });
 
 test.each([
@@ -1261,24 +1300,6 @@ test("multi-line accessibility remarks preserve Markdown paragraph structure", (
   expect(accessibility).toContain("\n- Ensure sufficient");
 });
 
-test("multi-line tag descriptions: preserve authored indentation in continuation lines", () => {
-  const src = [
-    "/**",
-    " * @component button",
-    " * @modifier -large — Makes the button large.",
-    " *            Great for call-to-action sections.",
-    " */",
-    ".button {}",
-    ".button.-large {}",
-  ].join("\n");
-  const [button] = parseCssDocs(src);
-  const mod = button.modifiers.find((m) => m.name === "-large");
-
-  expect(mod?.description).toBe(
-    "Makes the button large.\n           Great for call-to-action sections.",
-  );
-});
-
 test("multi-line tag descriptions: single-line tags remain unchanged", () => {
   const src = [
     "/**",
@@ -1298,24 +1319,6 @@ test("multi-line tag descriptions: single-line tags remain unchanged", () => {
   const part = widget.parts.find((p) => p.name === "header");
 
   expect(part?.description).toBe("Also a single line.");
-});
-
-test("multi-line tag descriptions: preserve blank continuation lines", () => {
-  const src = [
-    "/**",
-    " * @component test-widget - This is a summary.",
-    " * ",
-    " * @modifier -test — First line.",
-    " *   ",
-    " *   Second line.",
-    " */",
-    ".test-widget {}",
-    ".test-widget.-test {}",
-  ].join("\n");
-  const [widget] = parseCssDocs(src);
-  const mod = widget.modifiers.find((m) => m.name === "-test");
-
-  expect(mod?.description).toBe("First line.\n  \n  Second line.");
 });
 
 test("multi-line tag descriptions: numbered and header structures are preserved", () => {
