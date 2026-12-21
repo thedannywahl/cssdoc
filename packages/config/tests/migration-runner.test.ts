@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseCssDocs } from "@cssdoc/core";
+import type { CssDocIndex } from "@cssdoc/index";
 import { applyDirectives, lintModel, type Diagnostic } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
@@ -205,9 +206,9 @@ test.each([
   });
 });
 
-test("the authoring example loads as a project and documents its CSS surface", () => {
-  const corpus = fileURLToPath(new URL("../../../examples/button/", import.meta.url));
-  const project = loadProject(CssDocConfigFile.loadFile(join(corpus, "cssdoc.json")));
+function loadDocumentedExample(name: string, config: string): CssDocIndex {
+  const corpus = fileURLToPath(new URL(`../../../examples/${name}/`, import.meta.url));
+  const project = loadProject(CssDocConfigFile.loadFile(join(corpus, config)));
 
   expect(project.messages).toEqual([]);
   expect(project.workspace.sources).toHaveLength(1);
@@ -215,6 +216,13 @@ test("the authoring example loads as a project and documents its CSS surface", (
   const [{ index }] = project.workspace.sources;
 
   expect(lintModel(index)).toEqual([]);
+
+  return index;
+}
+
+test("the authoring example loads as a project and documents its CSS surface", () => {
+  const index = loadDocumentedExample("button", "cssdoc.json");
+
   expect(index.entries[0]?.modifiers.map((item) => item.name)).toContain("button--quiet");
   expect(index.entries[0]?.cssPropertiesConsumed.map((item) => item.name)).toContain(
     "--button-radius",
@@ -228,15 +236,8 @@ test.each([
 ] as const)(
   "the %s playground preset uses its configured 1.0 grammar",
   (scenario, config, old, replacement) => {
-    const corpus = fileURLToPath(new URL(`../../../examples/${scenario}/`, import.meta.url));
-    const project = loadProject(CssDocConfigFile.loadFile(join(corpus, config)));
+    const index = loadDocumentedExample(scenario, config);
 
-    expect(project.messages).toEqual([]);
-    expect(project.workspace.sources).toHaveLength(1);
-
-    const [{ index }] = project.workspace.sources;
-
-    expect(lintModel(index)).toEqual([]);
     expect(
       index.entries[0]?.modifiers.find((modifier) => modifier.name === old)?.deprecated,
     ).toMatchObject({
@@ -246,15 +247,8 @@ test.each([
 );
 
 test("the banner example documents CSS-backed parts and consumed tokens", () => {
-  const corpus = fileURLToPath(new URL("../../../examples/x-banner/", import.meta.url));
-  const project = loadProject(CssDocConfigFile.loadFile(join(corpus, "cssdoc.jsonc")));
+  const index = loadDocumentedExample("x-banner", "cssdoc.jsonc");
 
-  expect(project.messages).toEqual([]);
-  expect(project.workspace.sources).toHaveLength(1);
-
-  const [{ index }] = project.workspace.sources;
-
-  expect(lintModel(index)).toEqual([]);
   expect(index.entries[0]?.parts.map((part) => part.name)).toEqual(["action", "body", "close"]);
   expect(index.entries[0]?.cssPropertiesConsumed.map((token) => token.name)).toEqual([
     "--banner-bg",
