@@ -6,6 +6,18 @@ import { expect, test } from "vite-plus/test";
 import { migrateConfigFiles, migrateConfigText } from "../../src/migrate.ts";
 import { withProject } from "./project.ts";
 
+function expectSelectionMismatch(root: string): void {
+  expect(() =>
+    migrateConfigFiles({
+      root,
+      files: ["first.json"],
+      sourceVersion: "0.20.x",
+      resume: true,
+      requireExactSelection: true,
+    }),
+  ).toThrow("doesn't match the selected paths");
+}
+
 test("exact-selection resume rejects a foreign journal before writing any file", () => {
   withProject((root) => {
     const source = '{ "rules": {} }\n';
@@ -22,15 +34,8 @@ test("exact-selection resume rejects a foreign journal before writing any file",
       }),
     );
 
-    expect(() =>
-      migrateConfigFiles({
-        root,
-        files: ["first.json"],
-        sourceVersion: "0.20.x",
-        resume: true,
-        requireExactSelection: true,
-      }),
-    ).toThrow("doesn't match the selected paths");
+    expectSelectionMismatch(root);
+
     expect(readFileSync(join(root, "other.json"), "utf8")).toBe(source);
     expect(readFileSync(join(root, "first.json"), "utf8")).toBe(source);
 
@@ -53,15 +58,8 @@ test("exact-selection resume rejects a report for another selection", () => {
     writeFileSync(join(root, "other.json"), source);
     migrateConfigFiles({ root, files: ["other.json"], sourceVersion: "0.20.x" });
 
-    expect(() =>
-      migrateConfigFiles({
-        root,
-        files: ["first.json"],
-        sourceVersion: "0.20.x",
-        resume: true,
-        requireExactSelection: true,
-      }),
-    ).toThrow("doesn't match the selected paths");
+    expectSelectionMismatch(root);
+
     expect(readFileSync(join(root, "first.json"), "utf8")).toBe(source);
   });
 });
