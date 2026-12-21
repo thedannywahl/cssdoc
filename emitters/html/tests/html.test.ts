@@ -7,6 +7,7 @@ import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import {
+  DEPRECATION_LINKS_CSS,
   INHERITED_PRIVATE_EXAMPLE_CSS,
   MEMBER_NAMES_CSS,
   MODIFIER_FAMILY_CSS,
@@ -366,11 +367,7 @@ test("single-record rendering hides unverified inline targets", () => {
 });
 
 test("renders public structured links in record deprecation guidance", () => {
-  const index = createIndex(`/** @component card
- * @deprecated - Use {@link component:other | Other}; ask {@link component:secret | Hidden}.
- */ .card {}
-/** @component other */ .other {}
-/** @component secret {@private} */ .secret {}`);
+  const index = createIndex(DEPRECATION_LINKS_CSS);
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
   const page = renderPage(index.entries[0], { lookupFor: () => lookup });
 

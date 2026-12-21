@@ -50,6 +50,12 @@ export const PRIVATE_LINK_LABEL_CSS = `/** @component visible - Read {@link comp
  */ .visible {}
 /** @component card {@private} */ .card {}`;
 
+export const DEPRECATION_LINKS_CSS = `/** @component card
+ * @deprecated - Use {@link component:other | Other}; ask {@link component:secret | Hidden}.
+ */ .card {}
+/** @component other */ .other {}
+/** @component secret {@private} */ .secret {}`;
+
 export const MEMBER_NAMES_CSS = `/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.
  * @part .button__icon {@as glyph} - Icon.

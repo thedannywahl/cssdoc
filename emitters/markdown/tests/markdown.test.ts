@@ -15,6 +15,7 @@ import { createMarkdownRenderer } from "vitepress";
 import { compileTemplate } from "vue/compiler-sfc";
 
 import {
+  DEPRECATION_LINKS_CSS,
   INHERITED_PRIVATE_EXAMPLE_CSS,
   MODIFIER_FAMILY_CSS,
   PART_MODIFIER_CSS,
@@ -154,11 +155,7 @@ test.each([
 });
 
 test("renders public structured links in record deprecation guidance", () => {
-  const index = createIndex(`/** @component card
- * @deprecated - Use {@link component:other | Other}; ask {@link component:secret | Hidden}.
- */ .card {}
-/** @component other */ .other {}
-/** @component secret {@private} */ .secret {}`);
+  const index = createIndex(DEPRECATION_LINKS_CSS);
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
   const page = renderEntry(index.entries[0], { lookupFor: () => lookup });
 
