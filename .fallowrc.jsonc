@@ -298,7 +298,7 @@
   "rules": {
     "complexity-cyclomatic": "error",
     "complexity-cognitive": "error",
-    "complexity-crap": "warn",
+    "complexity-crap": "error",
     "complexity-file-lines": "error",
   },
   "health": {
