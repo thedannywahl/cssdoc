@@ -345,26 +345,8 @@ test("semantic tokens include shared header arguments and dividers without overl
   ).toBe(true);
 });
 
-test("semantic tokens retain later block tags after incomplete header metadata", () => {
-  const text = [
-    "/**",
-    " * @modifier .button--busy {@interaction",
-    " * @component sample",
-    " */",
-  ].join("\n");
-  const lines = text.split("\n");
-  const svc = new CssDocLanguageService(createIndex(""));
-  const tags = svc
-    .semanticTokens(text)
-    .filter((token) => token.tokenType === 4)
-    .map((token) =>
-      lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
-    );
-
-  expect(tags).toContain("@component");
-});
-
 test.each([
+  "@modifier .button--busy {@interaction",
   '@part [data-slot="body',
   "@pseudo body::",
   "@cssstate body:state(",
