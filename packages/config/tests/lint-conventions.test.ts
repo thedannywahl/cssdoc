@@ -234,169 +234,102 @@ test("restriction lint preserves repository conventions and checks unsafe forms"
   }
 });
 
-test("lint prefers native import.meta path properties", () => {
+test.each([
+  {
+    title: "lint prefers native import.meta path properties",
+    prefix: "import-meta-check-",
+    fileName: "paths.mjs",
+    source: [
+      'import { fileURLToPath } from "node:url";',
+      "const legacy = fileURLToPath(import.meta.url);",
+      "const modern = import.meta.filename;",
+      "const relative = fileURLToPath(new URL('..', import.meta.url));",
+      "console.error(legacy, modern, relative);",
+    ],
+    rule: "unicorn(prefer-import-meta-properties)",
+    lines: [2],
+  },
+  {
+    title: "lint prefers flat for flattening arrays",
+    prefix: "array-flat-check-",
+    fileName: "arrays.mjs",
+    source: [
+      "const values = [[1], [2]];",
+      "const legacy = values.flatMap((value) => value);",
+      "const flat = values.flat();",
+      "const mapped = values.flatMap((value) => value.map((number) => number + 1));",
+      "console.error(legacy, flat, mapped);",
+    ],
+    rule: "unicorn(prefer-array-flat)",
+    lines: [2],
+  },
+  {
+    title: "lint prefers sets for repeated membership checks",
+    prefix: "set-has-check-",
+    fileName: "membership.mjs",
+    source: [
+      "const values = ['one', 'two'];",
+      "function unsafe(value) { return values.includes(value); }",
+      "const set = new Set(['one', 'two']);",
+      "function safe(value) { return set.has(value); }",
+      "console.error(unsafe('one'), safe('two'));",
+    ],
+    rule: "unicorn(prefer-set-has)",
+    lines: [1],
+  },
+  {
+    title: "lint prefers replaceAll for global replacements",
+    prefix: "replace-all-check-",
+    fileName: "replace.mjs",
+    source: [
+      "const legacy = 'banana'.replace(/a/gu, 'o');",
+      "const modern = 'banana'.replaceAll('a', 'o');",
+      "const first = 'banana'.replace('a', 'o');",
+      "console.error(legacy, modern, first);",
+    ],
+    rule: "unicorn(prefer-string-replace-all)",
+    lines: [1],
+  },
+  {
+    title: "lint flags callback references that receive extra iterator arguments",
+    prefix: "callback-check-",
+    fileName: "callbacks.mjs",
+    source: [
+      "const input = ['10', '10'];",
+      "const unsafe = input.map(parseInt);",
+      "const safe = input.map((value) => parseInt(value, 10));",
+      "console.error(unsafe, safe);",
+    ],
+    rule: "unicorn(no-array-callback-reference)",
+    lines: [2],
+  },
+  {
+    title: "lint prefers Unicode code point APIs",
+    prefix: "code-point-check-",
+    fileName: "unicode.mjs",
+    source: [
+      "const legacy = String.fromCharCode(65);",
+      "const modern = String.fromCodePoint(65);",
+      "const code = modern.charCodeAt(0);",
+      "const point = modern.codePointAt(0);",
+      "console.error(legacy, modern, code, point);",
+    ],
+    rule: "unicorn(prefer-code-point)",
+    lines: [1, 3],
+  },
+])("$title", ({ prefix, fileName, source, rule, lines }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "import-meta-check-");
+  const directory = createRootFixture(root, prefix);
   try {
-    const file = join(directory, "paths.mjs");
-    writeFileSync(
-      file,
-      [
-        'import { fileURLToPath } from "node:url";',
-        "const legacy = fileURLToPath(import.meta.url);",
-        "const modern = import.meta.filename;",
-        "const relative = fileURLToPath(new URL('..', import.meta.url));",
-        "console.error(legacy, modern, relative);",
-      ].join("\n"),
-    );
+    const file = join(directory, fileName);
+    writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(prefer-import-meta-properties)")
+          .diagnostics.filter(({ code }) => code === rule)
           .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint prefers flat for flattening arrays", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "array-flat-check-");
-  try {
-    const file = join(directory, "arrays.mjs");
-    writeFileSync(
-      file,
-      [
-        "const values = [[1], [2]];",
-        "const legacy = values.flatMap((value) => value);",
-        "const flat = values.flat();",
-        "const mapped = values.flatMap((value) => value.map((number) => number + 1));",
-        "console.error(legacy, flat, mapped);",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(prefer-array-flat)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint prefers sets for repeated membership checks", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "set-has-check-");
-  try {
-    const file = join(directory, "membership.mjs");
-    writeFileSync(
-      file,
-      [
-        "const values = ['one', 'two'];",
-        "function unsafe(value) { return values.includes(value); }",
-        "const set = new Set(['one', 'two']);",
-        "function safe(value) { return set.has(value); }",
-        "console.error(unsafe('one'), safe('two'));",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(prefer-set-has)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint prefers replaceAll for global replacements", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "replace-all-check-");
-  try {
-    const file = join(directory, "replace.mjs");
-    writeFileSync(
-      file,
-      [
-        "const legacy = 'banana'.replace(/a/gu, 'o');",
-        "const modern = 'banana'.replaceAll('a', 'o');",
-        "const first = 'banana'.replace('a', 'o');",
-        "console.error(legacy, modern, first);",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(prefer-string-replace-all)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint flags callback references that receive extra iterator arguments", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "callback-check-");
-  try {
-    const file = join(directory, "callbacks.mjs");
-    writeFileSync(
-      file,
-      [
-        "const input = ['10', '10'];",
-        "const unsafe = input.map(parseInt);",
-        "const safe = input.map((value) => parseInt(value, 10));",
-        "console.error(unsafe, safe);",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(no-array-callback-reference)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint prefers Unicode code point APIs", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "code-point-check-");
-  try {
-    const file = join(directory, "unicode.mjs");
-    writeFileSync(
-      file,
-      [
-        "const legacy = String.fromCharCode(65);",
-        "const modern = String.fromCodePoint(65);",
-        "const code = modern.charCodeAt(0);",
-        "const point = modern.codePointAt(0);",
-        "console.error(legacy, modern, code, point);",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(prefer-code-point)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([
-        ["warning", 1],
-        ["warning", 3],
-      ]);
+      ).toEqual(lines.map((line) => ["warning", line]));
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
