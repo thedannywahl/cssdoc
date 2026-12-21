@@ -4,6 +4,21 @@ import { expect, test } from "vite-plus/test";
 import { createCssdocHighlighter } from "./highlighter-fixture.ts";
 import { cssdocTokenOptions } from "./token-options.ts";
 
+function tagTokens(
+  highlighter: Awaited<ReturnType<typeof createCssdocHighlighter>>,
+  source: string,
+): string[] {
+  return highlighter
+    .codeToTokensBase(source, cssdocTokenOptions)
+    .flat()
+    .filter((token) =>
+      token.explanation?.some((part) =>
+        part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
+      ),
+    )
+    .map((token) => token.content);
+}
+
 const TAG_SOURCES: Readonly<Record<string, string>> = {
   component: "/** @component sample */",
   name: "/** @name sample */",
@@ -64,20 +79,12 @@ test("does not tokenize a block tag mentioned in prose", async () => {
   const highlighter = await createCssdocHighlighter();
 
   try {
-    const tagTokens = (source: string) =>
-      highlighter
-        .codeToTokensBase(source, cssdocTokenOptions)
-        .flat()
-        .filter((token) =>
-          token.explanation?.some((part) =>
-            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-          ),
-        )
-        .map((token) => token.content);
-
-    expect(tagTokens("/** @remarks - Mention @component inside prose. */")).toEqual(["@remarks"]);
+    expect(tagTokens(highlighter, "/** @remarks - Mention @component inside prose. */")).toEqual([
+      "@remarks",
+    ]);
     expect(
       tagTokens(
+        highlighter,
         [
           "/**",
           " * @remarks - Mention @component inside prose.",
@@ -101,15 +108,7 @@ test("keeps the static grammar independent of custom and disabled tag configurat
       " * @deprecated legacy",
       " */",
     ].join("\n");
-    const tags = highlighter
-      .codeToTokensBase(source, cssdocTokenOptions)
-      .flat()
-      .filter((token) =>
-        token.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-        ),
-      )
-      .map((token) => token.content);
+    const tags = tagTokens(highlighter, source);
 
     expect(tags).toEqual(["@deprecated"]);
   } finally {
@@ -125,15 +124,7 @@ test("tokenizes every standard tag at a valid header position", async () => {
   try {
     for (const name of CSSDOC_TAG_NAMES) {
       const source = TAG_SOURCES[name];
-      const tags = highlighter
-        .codeToTokensBase(source, cssdocTokenOptions)
-        .flat()
-        .filter((token) =>
-          token.explanation?.some((part) =>
-            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-          ),
-        )
-        .map((token) => token.content);
+      const tags = tagTokens(highlighter, source);
 
       expect(tags, `Expected @${name} to receive the cssdoc tag scope`).toContain(`@${name}`);
     }
