@@ -505,17 +505,18 @@ class LanguageServer {
         pathsToRefresh.every((path) => !mayBeProvider(this.watchChangeContext(), path));
       const affectedScopes = this.rebuild(pathsToRefresh, reuseInputs);
       if (needsWatcherRegistration) void this.registerWatchers();
-      let refreshedDocument = false;
-      for (const doc of this.documents.all()) {
+      const affectedDocuments = this.documents.all().filter((doc) => {
         const path = fsPathOf(doc.uri);
-        if (refreshAll || (path && affectedScopes.has(this.scopeKeyForPath(path)))) {
-          refreshedDocument = true;
-          this.hoverFilters.delete(doc.uri);
-          this.cancelValidation(doc.uri);
-          this.validate(doc);
-        }
+        return refreshAll || Boolean(path && affectedScopes.has(this.scopeKeyForPath(path)));
+      });
+      for (const doc of affectedDocuments) {
+        this.hoverFilters.delete(doc.uri);
+        this.cancelValidation(doc.uri);
+        this.validate(doc);
       }
-      if (refreshedDocument) refreshClientFeatures(this.connection, this.refreshSupport);
+      if (affectedDocuments.length > 0) {
+        refreshClientFeatures(this.connection, this.refreshSupport);
+      }
     }, 200);
   };
 
