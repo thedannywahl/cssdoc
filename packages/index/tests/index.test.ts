@@ -731,14 +731,20 @@ function conditionFixture<Result>(
   resolveReference: (...args: Parameters<typeof resolveMediaMemberReference>) => Result,
 ) {
   const index = createIndex(css, { file: "cards.css" });
-  const resolve = (text: string, scopeIndex = index, complete = true): Result => {
+  const reference = (text: string) => {
     const parsed = parseReference(text);
     if (!parsed.ok) throw new Error(parsed.error);
-    return resolveReference(parsed.reference, {
+    return parsed.reference;
+  };
+  const resolve = (text: string, scopeIndex = index, complete = true): Result =>
+    resolveReference(reference(text), {
       workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
     });
-  };
-  return { css, index, resolve };
+  const visibility = (text: string) =>
+    referenceVisibility(reference(text), {
+      workspace: { complete: true, sources: [{ index, sourceKey: "cards.css" }] },
+    });
+  return { css, index, resolve, visibility };
 }
 
 function expectIncompleteCondition(
@@ -919,20 +925,13 @@ test("container member lookup distinguishes missing, invalid, and unsupported qu
 
 test("container member lookup preserves source completeness and privacy", () => {
   const fixture = containerFixture();
-  const { index, resolve } = fixture;
+  const { resolve, visibility } = fixture;
 
   expectIncompleteCondition(fixture, "card#container((width: .5px))");
 
   expect(resolve("other#container((width > 10px))")).toMatchObject({ status: "resolved" });
 
-  const parsed = parseReference("card#container(layout (width > 30px))");
-  if (!parsed.ok) throw new Error(parsed.error);
-
-  expect(
-    referenceVisibility(parsed.reference, {
-      workspace: { complete: true, sources: [{ index, sourceKey: "cards.css" }] },
-    }),
-  ).toBe("private");
+  expect(visibility("card#container(layout (width > 30px))")).toBe("private");
 });
 
 test("container style queries retain case-sensitive custom-property values", () => {
@@ -1085,7 +1084,7 @@ test("supports member lookup distinguishes missing, invalid, and unsupported sub
 
 test("supports member lookup preserves source completeness and privacy", () => {
   const fixture = supportsFixture();
-  const { index, resolve } = fixture;
+  const { resolve, visibility } = fixture;
 
   expectIncompleteCondition(fixture, "card#supports((display: grid))");
 
@@ -1121,14 +1120,7 @@ test("supports member lookup preserves source completeness and privacy", () => {
     status: "unavailable",
   });
 
-  const parsed = parseReference("card#supports((font-family: MyFont))");
-  if (!parsed.ok) throw new Error(parsed.error);
-
-  expect(
-    referenceVisibility(parsed.reference, {
-      workspace: { complete: true, sources: [{ index, sourceKey: "cards.css" }] },
-    }),
-  ).toBe("private");
+  expect(visibility("card#supports((font-family: MyFont))")).toBe("private");
 });
 
 test("supports and media retain distinct dimension-unit uncertainty", () => {
