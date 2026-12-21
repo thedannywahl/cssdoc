@@ -1,6 +1,10 @@
 import { parse as parsePostcss } from "postcss";
 import { expect, test } from "vite-plus/test";
 
+import {
+  ACTION_ROW_COMPONENT_VARIANTS_CSS,
+  ACTION_ROW_VARIANTS_CSS,
+} from "../../../fixtures/tests/structure-variant-fixtures.ts";
 import { cardinalityFromMatch } from "../src/cardinality.ts";
 import { parsePlainDocComment as parseDocComment, parseStructure } from "../src/grammar.ts";
 import {
@@ -401,26 +405,7 @@ test("@structure accepts restricted member markers after cardinality", () => {
 });
 
 test("@structure a nested `@variant` group is a local choice between alternative subtrees", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component action-row - A single action, or a small group of them.",
-      " * @structure",
-      " * .action-row {",
-      " *   slot {}",
-      " *   @variant single {",
-      " *     @component button:optional {}",
-      " *   }",
-      " *   @variant group {",
-      " *     .button-group:optional {",
-      " *       @component button:one-or-more:max-2 {}",
-      " *     }",
-      " *   }",
-      " * }",
-      " */",
-      ".action-row {}",
-    ].join("\n"),
-  );
+  const [entry] = parseCssDocs(ACTION_ROW_COMPONENT_VARIANTS_CSS);
   const [root] = entry.structure!;
 
   expect(root.children).toHaveLength(2);
@@ -451,23 +436,7 @@ test("@structure a nested `@variant` group is a local choice between alternative
 });
 
 test("@structure a nested `@variant` group renders as a nested subgraph in Mermaid", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component action-row - A single action, or a small group of them.",
-      " * @structure",
-      " * .action-row {",
-      " *   @variant single {",
-      " *     .action:optional {}",
-      " *   }",
-      " *   @variant group {",
-      " *     .action-group:optional {}",
-      " *   }",
-      " * }",
-      " */",
-      ".action-row {}",
-    ].join("\n"),
-  );
+  const [entry] = parseCssDocs(ACTION_ROW_VARIANTS_CSS);
   const mermaid = toMermaid(entry.structure!);
 
   expect(mermaid).toContain(`subgraph sg2 ["single"]`);

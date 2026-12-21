@@ -3,6 +3,10 @@ import { createIndex, memberKey } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import {
+  ACTION_ROW_VARIANTS_CSS,
+  PROGRESS_VARIANTS_CSS,
+} from "../../../fixtures/tests/structure-variant-fixtures.ts";
+import {
   applyDirectives,
   checkClassUsage,
   completeClasses,
@@ -1077,44 +1081,17 @@ test.each([
   {
     title: "labels each @variant block when @variant is authored",
     name: "progress",
-    css: [
-      "/**",
-      " * @component progress - An upload progress control.",
-      " * @structure",
-      " * @variant wrapped {",
-      " *   label { progress {} }",
-      " * }",
-      " * @variant labelled {",
-      " *   label {}",
-      " *   progress {}",
-      " * }",
-      " */",
-      ".progress {}",
-    ],
+    css: PROGRESS_VARIANTS_CSS,
     expected: ["/* Variant: wrapped */", "/* Variant: labelled */"],
   },
   {
     title: "re-serializes a nested @variant group as @variant blocks",
     name: "action-row",
-    css: [
-      "/**",
-      " * @component action-row - A single action, or a small group of them.",
-      " * @structure",
-      " * .action-row {",
-      " *   @variant single {",
-      " *     .action:optional {}",
-      " *   }",
-      " *   @variant group {",
-      " *     .action-group:optional {}",
-      " *   }",
-      " * }",
-      " */",
-      ".action-row {}",
-    ],
+    css: ACTION_ROW_VARIANTS_CSS,
     expected: ["@variant single {", "@variant group {", ".action", ".action-group"],
   },
 ])("hover Structure section $title", ({ name, css, expected }) => {
-  const idx = createIndex(css.join("\n"));
+  const idx = createIndex(css);
   const card = hoverForClass(name, name, idx, "full")?.contents ?? "";
 
   for (const fragment of expected) expect(card).toContain(fragment);

@@ -17,6 +17,10 @@ import {
   PRIVATE_EXAMPLE_CSS,
   PRIVATE_LINK_LABEL_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
+import {
+  ACTION_ROW_VARIANTS_CSS,
+  PROGRESS_VARIANTS_CSS,
+} from "../../../fixtures/tests/structure-variant-fixtures.ts";
 import { inlineAliasFixture } from "../../../packages/core/tests/inline-alias-fixture.ts";
 import { inheritedRelatedFixture } from "../../../packages/index/tests/inherited-related-fixture.ts";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
@@ -800,22 +804,7 @@ test("renders declaration, state, and member facets with missing and supplied de
 });
 
 test("renderPage renders each @variant block under its own labelled heading", () => {
-  const [progress] = parseCssDocs(
-    [
-      "/**",
-      " * @component progress - An upload progress control.",
-      " * @structure",
-      " * @variant wrapped {",
-      " *   label { progress {} }",
-      " * }",
-      " * @variant labelled {",
-      " *   label {}",
-      " *   progress {}",
-      " * }",
-      " */",
-      ".progress {}",
-    ].join("\n"),
-  );
+  const [progress] = parseCssDocs(PROGRESS_VARIANTS_CSS);
   const html = renderPage(progress);
 
   expect(html).toContain("<h4>Variant: wrapped</h4>");
@@ -823,23 +812,7 @@ test("renderPage renders each @variant block under its own labelled heading", ()
 });
 
 test("renderPage lists a nested @variant group's alternatives under a '(choose one)' item", () => {
-  const [row] = parseCssDocs(
-    [
-      "/**",
-      " * @component action-row - A single action, or a small group of them.",
-      " * @structure",
-      " * .action-row {",
-      " *   @variant single {",
-      " *     .action:optional {}",
-      " *   }",
-      " *   @variant group {",
-      " *     .action-group:optional {}",
-      " *   }",
-      " * }",
-      " */",
-      ".action-row {}",
-    ].join("\n"),
-  );
+  const [row] = parseCssDocs(ACTION_ROW_VARIANTS_CSS);
   const html = renderPage(row);
 
   expect(html).toContain("(choose one)");

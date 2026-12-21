@@ -16,6 +16,10 @@ import { createIndex } from "@cssdoc/index";
 import { Ajv } from "ajv";
 import { expect, test } from "vite-plus/test";
 
+import {
+  ACTION_ROW_COMPONENT_VARIANTS_CSS,
+  PROGRESS_VARIANTS_CSS,
+} from "../../../fixtures/tests/structure-variant-fixtures.ts";
 import { cssDocEntrySchema, cssDocSchema, renderJson, writeJson } from "../src/index.ts";
 
 const CSS = `
@@ -827,21 +831,7 @@ test("record header privacy applies regardless of legacy visibility tags", () =>
 });
 
 test("structureVariants (from @variant blocks) round-trips through JSON and validates against the schema", () => {
-  const VARIANT_CSS = `
-/**
- * @component progress - An upload progress control.
- * @structure
- * @variant wrapped {
- *   label { progress {} }
- * }
- * @variant labelled {
- *   label {}
- *   progress {}
- * }
- */
-.progress {}
-`;
-  const entries = parseCssDocs(VARIANT_CSS);
+  const entries = parseCssDocs(`\n${PROGRESS_VARIANTS_CSS}\n`);
   const parsed = parseModel(renderJson(entries));
   const progress = parsed.find((e) => e.name === "progress")!;
 
@@ -853,25 +843,7 @@ test("structureVariants (from @variant blocks) round-trips through JSON and vali
 });
 
 test("bounded max-N cardinality and a nested @variant group round-trip through JSON and validate against the schema", () => {
-  const ACTION_ROW_CSS = `
-/**
- * @component action-row - A single action, or a small group of them.
- * @structure
- * .action-row {
- *   slot {}
- *   @variant single {
- *     @component button:optional {}
- *   }
- *   @variant group {
- *     .button-group:optional {
- *       @component button:one-or-more:max-2 {}
- *     }
- *   }
- * }
- */
-.action-row {}
-`;
-  const entries = parseCssDocs(ACTION_ROW_CSS);
+  const entries = parseCssDocs(`\n${ACTION_ROW_COMPONENT_VARIANTS_CSS}\n`);
   const parsed = parseModel(renderJson(entries));
   const row = parsed.find((e) => e.name === "action-row")!;
   const variantGroup = row.structure![0].children[1];

@@ -22,6 +22,7 @@ import {
   PART_STATE_CSS,
   PRIVATE_EXAMPLE_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
+import { PROGRESS_VARIANTS_CSS } from "../../../fixtures/tests/structure-variant-fixtures.ts";
 import {
   CssDocConfiguration as SourceConfiguration,
   CssDocTagDefinition,
@@ -830,22 +831,7 @@ test("structureView selects which Structure representation(s) render (default bo
 });
 
 test("@structure @variant blocks render one combined diagram with a labelled subgraph by default", () => {
-  const [progress] = parseCssDocs(
-    [
-      "/**",
-      " * @component progress - An upload progress control.",
-      " * @structure",
-      " * @variant wrapped {",
-      " *   label { progress {} }",
-      " * }",
-      " * @variant labelled {",
-      " *   label {}",
-      " *   progress {}",
-      " * }",
-      " */",
-      ".progress {}",
-    ].join("\n"),
-  );
+  const [progress] = parseCssDocs(PROGRESS_VARIANTS_CSS);
   const md = renderEntry(progress, {});
 
   expect(md).toContain("```mermaid");
@@ -856,22 +842,7 @@ test("@structure @variant blocks render one combined diagram with a labelled sub
 });
 
 test('structureVariantView: "sections" renders one labelled subsection per @variant', () => {
-  const [progress] = parseCssDocs(
-    [
-      "/**",
-      " * @component progress - An upload progress control.",
-      " * @structure",
-      " * @variant wrapped {",
-      " *   label { progress {} }",
-      " * }",
-      " * @variant labelled {",
-      " *   label {}",
-      " *   progress {}",
-      " * }",
-      " */",
-      ".progress {}",
-    ].join("\n"),
-  );
+  const [progress] = parseCssDocs(PROGRESS_VARIANTS_CSS);
   const md = renderEntry(progress, { structureVariantView: "sections" });
 
   expect(md).toContain("### Variant: wrapped");
