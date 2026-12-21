@@ -753,6 +753,8 @@ test.each([
     }),
   }),
   Object.assign(new Error("malformed response"), { stdout: "not JSON" }),
+  new Error("no captured output"),
+  Object.assign(new Error("non-text output"), { stdout: Buffer.from("not JSON") }),
 ])("doesn't recover unrelated publication failures: %s", (failure) => {
   const root = fixture("1.0.0-rc.1", "rc");
   mockRegistry("1.0.0-rc.1", "1.0.0-beta.2");
