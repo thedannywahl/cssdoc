@@ -590,12 +590,32 @@ test("migrates inherited and file-scoped rule settings with equivalent effective
   });
 });
 
-test("migrates CSS directives atomically and preserves the report on rerun", () => {
-  withProject((root) => {
-    const source = [
+test.each([
+  {
+    name: "CSS directives",
+    source: [
       "/* cssdoc-disable private-member-orphaned, undocumented-modifier - generated */",
       ".card {}",
-    ].join("\n");
+    ].join("\n"),
+    migrated: "restricted-member-outside-structure, undocumented-surface(modifier) - generated",
+  },
+  {
+    name: "legacy example labels",
+    source: [
+      "/**",
+      " * @component card",
+      " * @example labels=[docs, demo]",
+      " * labels=[literal] remains example body text.",
+      " * ```html",
+      " * <button>Save</button>",
+      " * ```",
+      " */",
+      ".card {}",
+    ].join("\n"),
+    migrated: "@example docs, demo -\n * labels=[literal] remains example body text.",
+  },
+])("migrates $name and preserves the report on rerun", ({ source, migrated }) => {
+  withProject((root) => {
     writeFileSync(join(root, "card.css"), source);
 
     const result = migrateCssDocDirectiveFiles({
@@ -605,9 +625,7 @@ test("migrates CSS directives atomically and preserves the report on rerun", () 
     });
 
     expect(result.changedFiles).toEqual(["card.css"]);
-    expect(readFileSync(join(root, "card.css"), "utf8")).toContain(
-      "restricted-member-outside-structure, undocumented-surface(modifier) - generated",
-    );
+    expect(readFileSync(join(root, "card.css"), "utf8")).toContain(migrated);
     expect(result.report.files[0]).toMatchObject({
       path: "card.css",
       status: "migrated",
@@ -618,6 +636,9 @@ test("migrates CSS directives atomically and preserves the report on rerun", () 
       join(root, ".cssdoc-source-migration-report.json"),
       "utf8",
     );
+
+    expect(parseCssDocConfigMigrationReport(reportBeforeRerun)).toEqual(result.report);
+
     const rerun = migrateCssDocDirectiveFiles({
       root,
       sourceVersion: "0.20.x",
@@ -630,54 +651,6 @@ test("migrates CSS directives atomically and preserves the report on rerun", () 
       reportBeforeRerun,
     );
     expect(existsSync(join(root, ".cssdoc-source-migration-journal.json"))).toBe(false);
-  });
-});
-
-test("migrates legacy example labels and preserves the source migration report on rerun", () => {
-  withProject((root) => {
-    const source = [
-      "/**",
-      " * @component card",
-      " * @example labels=[docs, demo]",
-      " * labels=[literal] remains example body text.",
-      " * ```html",
-      " * <button>Save</button>",
-      " * ```",
-      " */",
-      ".card {}",
-    ].join("\n");
-    writeFileSync(join(root, "card.css"), source);
-
-    const result = migrateCssDocDirectiveFiles({
-      root,
-      files: ["card.css"],
-      sourceVersion: "0.20.x",
-    });
-
-    expect(result.changedFiles).toEqual(["card.css"]);
-    expect(readFileSync(join(root, "card.css"), "utf8")).toContain(
-      "@example docs, demo -\n * labels=[literal] remains example body text.",
-    );
-    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-
-    const persistedReport = readFileSync(
-      join(root, ".cssdoc-source-migration-report.json"),
-      "utf8",
-    );
-
-    expect(parseCssDocConfigMigrationReport(persistedReport)).toEqual(result.report);
-
-    const rerun = migrateCssDocDirectiveFiles({
-      root,
-      sourceVersion: "0.20.x",
-      resume: true,
-    });
-
-    expect(rerun.changedFiles).toEqual([]);
-    expect(rerun.report).toEqual(result.report);
-    expect(readFileSync(join(root, ".cssdoc-source-migration-report.json"), "utf8")).toBe(
-      persistedReport,
-    );
   });
 });
 
