@@ -668,8 +668,10 @@ test("reference-not-found doesn't fire when the @affects target is documented", 
   expect(diagnostics.map((d) => d.rule)).not.toContain("reference-not-found");
 });
 
-test("@affects resolves part-owned pseudo targets by owner and CSS selector", () => {
-  const index = createIndex(`/** @component table
+test.each([
+  {
+    kind: "pseudo",
+    css: `/** @component table
  * @affects modifier(.table--wide) -> cell#pseudo-element(body::before) - Effect.
  * @affects modifier(.table--wide) -> cell#pseudo-element(.cell__body::after) - Missing.
  */
@@ -679,16 +681,11 @@ test("@affects resolves part-owned pseudo targets by owner and CSS selector", ()
  * @part .cell__body {@as body} - Body.
  */
 .cell {}
-.cell__body::before {}`);
-  const diagnostics = lintModel(index).filter((diagnostic) => diagnostic.tag === "affects");
-
-  expect(diagnostics).toHaveLength(1);
-  expect(diagnostics[0]).toMatchObject({ rule: "reference-not-found" });
-  expect(diagnostics[0].span?.start.line).toBe(3);
-});
-
-test("@affects resolves part-owned state targets by owner and CSS selector", () => {
-  const index = createIndex(`/** @component table
+.cell__body::before {}`,
+  },
+  {
+    kind: "state",
+    css: `/** @component table
  * @affects modifier(.table--wide) -> cell#state(body:disabled) - Effect.
  * @affects modifier(.table--wide) -> cell#state(.cell__body:checked) - Missing.
  */
@@ -698,8 +695,12 @@ test("@affects resolves part-owned state targets by owner and CSS selector", () 
  * @part .cell__body {@as body} - Body.
  */
 .cell:disabled {}
-.cell__body:disabled {}`);
-  const diagnostics = lintModel(index).filter((diagnostic) => diagnostic.tag === "affects");
+.cell__body:disabled {}`,
+  },
+])("@affects resolves part-owned $kind targets by owner and CSS selector", ({ css }) => {
+  const diagnostics = lintModel(createIndex(css)).filter(
+    (diagnostic) => diagnostic.tag === "affects",
+  );
 
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0]).toMatchObject({ rule: "reference-not-found" });
