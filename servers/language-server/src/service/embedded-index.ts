@@ -197,17 +197,15 @@ export class EmbeddedIndexCache extends DocumentCache<EmbeddedDocumentAnalysis> 
       buildOptions,
       this.build,
     );
-    if (path !== undefined && this.documents.has(path)) {
-      this.documents.set(path, {
-        text,
-        host,
-        configuration,
-        projection: projection.css,
-        parserKey,
-        generatedRootOffsets: roots,
-        index,
-      });
-    }
+    this.rememberOpenDocument(path, {
+      text,
+      host,
+      configuration,
+      projection: projection.css,
+      parserKey,
+      generatedRootOffsets: roots,
+      index,
+    });
     return index;
   }
 }
