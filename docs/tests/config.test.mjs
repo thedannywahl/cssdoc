@@ -12,6 +12,22 @@ import { docsVersions } from "../.vitepress/versions/versions-node.ts";
 const config = resolveSite({ command: "build", mode: "production" });
 const { latest } = docsVersions;
 
+function mockPreviewVersion(label) {
+  vi.doMock(import("../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      docsVersions: {
+        ...original.docsVersions,
+        next: "next",
+        versions: {
+          ...original.docsVersions.versions,
+          next: { release: "1.0.0-beta.1", label },
+        },
+      },
+    };
+  });
+}
+
 const headFor = (page) =>
   config.transformHead({
     pageData: {
@@ -139,19 +155,7 @@ test("version locales don't advertise separate languages", () => {
 
 test("an active preview uses the next route", async () => {
   vi.resetModules();
-  vi.doMock(import("../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
-    const original = await importOriginal();
-    return {
-      docsVersions: {
-        ...original.docsVersions,
-        next: "next",
-        versions: {
-          ...original.docsVersions.versions,
-          next: { release: "1.0.0-beta.1", label: "1.0.0 (next)" },
-        },
-      },
-    };
-  });
+  mockPreviewVersion("1.0.0 (next)");
   vi.doMock(import("../.vitepress/config/versions.ts"), async (importOriginal) => {
     const original = await importOriginal();
     return {
@@ -381,19 +385,7 @@ test("archive pages without a current counterpart omit the canonical link", asyn
 
 test("preview pages link to the current release only when the page exists there", async () => {
   vi.resetModules();
-  vi.doMock(import("../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
-    const original = await importOriginal();
-    return {
-      docsVersions: {
-        ...original.docsVersions,
-        next: "next",
-        versions: {
-          ...original.docsVersions.versions,
-          next: { release: "1.0.0-beta.1", label: "1.0.0 (next)" },
-        },
-      },
-    };
-  });
+  mockPreviewVersion("1.0.0 (next)");
   try {
     const { pageMetadata } = await import("../.vitepress/config/seo.ts");
     const head = (relativePath) =>
@@ -650,19 +642,7 @@ test("the current version uses workspace navigation when its snapshot is absent"
 
 test("the preview uses workspace navigation instead of a frozen snapshot", async () => {
   vi.resetModules();
-  vi.doMock(import("../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
-    const original = await importOriginal();
-    return {
-      docsVersions: {
-        ...original.docsVersions,
-        next: "next",
-        versions: {
-          ...original.docsVersions.versions,
-          next: { label: "Next", release: "1.0.0-beta.1" },
-        },
-      },
-    };
-  });
+  mockPreviewVersion("Next");
   try {
     const { frozenNav } = await import("../.vitepress/config/versions.ts");
 
