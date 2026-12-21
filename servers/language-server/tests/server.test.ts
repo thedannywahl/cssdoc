@@ -23,28 +23,6 @@ import {
 const waitForPublications = (actual: string[], expected: string[]) =>
   vi.waitFor(() => expect(actual).toEqual(expect.arrayContaining(expected)), { timeout: 10_000 });
 
-function providerRefreshAssertion(
-  client: ReturnType<typeof createTestClient>,
-  resolve: {
-    mockClear: () => unknown;
-    mock: { calls: Array<Parameters<typeof configApi.resolveProviders>> };
-  },
-  alphaConfig: string,
-): (method: string, params: object) => Promise<Array<string | undefined>> {
-  return async (method, params) => {
-    resolve.mockClear();
-    await client.sendNotification(method, params);
-    await vi.waitFor(() =>
-      expect(resolve).toHaveBeenCalledWith(
-        expect.objectContaining({ filePath: alphaConfig }),
-        expect.anything(),
-      ),
-    );
-
-    return resolve.mock.calls.map(([config]) => config.filePath);
-  };
-}
-
 test("loads each governing config once per rebuild and reloads after a watched change", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
   const config = join(dir, "cssdoc.json");
@@ -711,17 +689,22 @@ test.each(["css", "json"])(
         textDocument: { uri: providerUri, languageId: extension, version: 1, text: providerText },
       });
       await delay(400);
-      const expectRefresh = providerRefreshAssertion(client, resolve, alphaConfig);
+      const expectRefresh = async (method: string, params: object): Promise<void> => {
+        resolve.mockClear();
+        await client.sendNotification(method, params);
+        await vi.waitFor(() =>
+          expect(resolve).toHaveBeenCalledWith(
+            expect.objectContaining({ filePath: alphaConfig }),
+            expect.anything(),
+          ),
+        );
 
-      await expect(
-        expectRefresh("textDocument/didSave", { textDocument: { uri: providerUri } }),
-      ).resolves.not.toContain(betaConfig);
-      await expect(
-        expectRefresh("workspace/didChangeWatchedFiles", {
-          changes: [{ uri: providerUri, type: 2 }],
-        }),
-      ).resolves.not.toContain(betaConfig);
-
+        expect(resolve.mock.calls.map(([config]) => config.filePath)).not.toContain(betaConfig);
+      };
+      await expectRefresh("textDocument/didSave", { textDocument: { uri: providerUri } });
+      await expectRefresh("workspace/didChangeWatchedFiles", {
+        changes: [{ uri: providerUri, type: 2 }],
+      });
       await client.sendRequest("shutdown");
     } finally {
       resolve.mockRestore();
@@ -778,20 +761,25 @@ test("package provider changes refresh only consumers and register the resolved 
       },
     });
     await delay(250);
-    const expectRefresh = providerRefreshAssertion(client, resolve, alphaConfig);
+    const expectRefresh = async (method: string, params: object): Promise<void> => {
+      resolve.mockClear();
+      await client.sendNotification(method, params);
+      await vi.waitFor(() =>
+        expect(resolve).toHaveBeenCalledWith(
+          expect.objectContaining({ filePath: alphaConfig }),
+          expect.anything(),
+        ),
+      );
+
+      expect(resolve.mock.calls.map(([config]) => config.filePath)).not.toContain(betaConfig);
+    };
     writeFileSync(provider, "/** @component updated */ .updated {}");
-
-    await expect(
-      expectRefresh("workspace/didChangeWatchedFiles", {
-        changes: [{ uri: pathToFileURL(provider).href, type: 2 }],
-      }),
-    ).resolves.not.toContain(betaConfig);
-    await expect(
-      expectRefresh("textDocument/didSave", {
-        textDocument: { uri: pathToFileURL(provider).href },
-      }),
-    ).resolves.not.toContain(betaConfig);
-
+    await expectRefresh("workspace/didChangeWatchedFiles", {
+      changes: [{ uri: pathToFileURL(provider).href, type: 2 }],
+    });
+    await expectRefresh("textDocument/didSave", {
+      textDocument: { uri: pathToFileURL(provider).href },
+    });
     await client.sendRequest("shutdown");
   } finally {
     resolve.mockRestore();
