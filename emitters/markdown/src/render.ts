@@ -303,12 +303,17 @@ function entryMetadata(entry: CssDocEntry, options: RenderEntryOptions, lines: s
   const meta: string[] = [];
   if (entry.since) meta.push(`**Since:** ${escProse(entry.since)}`);
   if (entry.group) meta.push(`**Group:** ${escProse(entry.group)}`);
-  if (options.includeDecorators && entry.decorators?.length) {
-    meta.push(`**Decorators:** ${entry.decorators.map((d) => code(`@${d}`)).join(" ")}`);
-  }
+  const decorators = decoratorMetadata(entry, options);
+  if (decorators) meta.push(decorators);
   const src = options.resolveSource?.(entry);
   if (src) meta.push(`**Source:** [${escProse(src.label ?? "source")}](${src.href})`);
   if (meta.length > 0) lines.push(meta.join(" · "), "");
+}
+
+/** Renders decorators only when requested and present. */
+function decoratorMetadata(entry: CssDocEntry, options: RenderEntryOptions): string | undefined {
+  if (!options.includeDecorators || !entry.decorators?.length) return undefined;
+  return `**Decorators:** ${entry.decorators.map((d) => code(`@${d}`)).join(" ")}`;
 }
 
 /** Renders example, usage, and annotation sections. */

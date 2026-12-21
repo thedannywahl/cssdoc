@@ -5,6 +5,20 @@ import { compileTemplate } from "vue/compiler-sfc";
 
 import { renderEntry, renderIndex } from "../src/render.ts";
 
+test("renders decorator metadata only when requested and nonempty", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.decorators = ["readonly", "sealed"];
+
+  expect(renderEntry(entry)).not.toContain("**Decorators:**");
+  expect(renderEntry(entry, { includeDecorators: true })).toContain(
+    "**Decorators:** `@readonly` `@sealed`",
+  );
+
+  entry.decorators = [];
+
+  expect(renderEntry(entry, { includeDecorators: true })).not.toContain("**Decorators:**");
+});
+
 test.each(["refalias", "related", "as"])("uses the supplied inline vocabulary for @%s", (alias) => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
