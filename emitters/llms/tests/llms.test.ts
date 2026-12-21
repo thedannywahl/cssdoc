@@ -14,6 +14,7 @@ import {
   PRIVATE_LINK_LABEL_CSS,
   TOKEN_GUIDANCE_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
+import { dynamicPartFamilyFixture } from "../../../packages/core/tests/dynamic-part-family-fixture.ts";
 import { renderLlms, writeLlms } from "../src/index.ts";
 
 test("identifies family-covered modifiers without replacing concrete descriptions", () => {
@@ -135,12 +136,7 @@ test("resolves embedded interpolations before writing the digest", () => {
 });
 
 test("renders dynamic part families and their descriptions", () => {
-  const css =
-    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
-  const start = css.indexOf("aaaa");
-  const entries = parseCssDocs(css, {
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const entries = dynamicPartFamilyFixture();
 
   expect(renderLlms(entries)).toContain("`.card__item-*` (Dynamic items.)");
 });

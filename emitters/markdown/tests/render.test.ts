@@ -4,6 +4,7 @@ import { createMarkdownRenderer } from "vitepress";
 import { compileTemplate } from "vue/compiler-sfc";
 
 import { MEMBER_NAMES_CSS } from "../../../fixtures/tests/render-fixtures.ts";
+import { dynamicPartFamilyFixture } from "../../../packages/core/tests/dynamic-part-family-fixture.ts";
 import { inlineAliasFixture } from "../../../packages/core/tests/inline-alias-fixture.ts";
 import { renderEntry, renderIndex } from "../src/render.ts";
 
@@ -107,12 +108,7 @@ test("renders projected selector contexts separately from authored related recor
 });
 
 test("renders dynamic part families and their descriptions", () => {
-  const css =
-    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
-  const start = css.indexOf("aaaa");
-  const [entry] = parseCssDocs(css, {
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const [entry] = dynamicPartFamilyFixture();
 
   expect(renderEntry(entry)).toContain("| `.card__item-*` | Dynamic items. |");
 });

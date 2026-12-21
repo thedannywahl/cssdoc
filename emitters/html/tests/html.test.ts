@@ -26,6 +26,7 @@ import {
   ACTION_ROW_VARIANTS_CSS,
   PROGRESS_VARIANTS_CSS,
 } from "../../../fixtures/tests/structure-variant-fixtures.ts";
+import { dynamicPartFamilyFixture } from "../../../packages/core/tests/dynamic-part-family-fixture.ts";
 import { inlineAliasFixture } from "../../../packages/core/tests/inline-alias-fixture.ts";
 import { inheritedRelatedFixture } from "../../../packages/index/tests/inherited-related-fixture.ts";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
@@ -160,12 +161,7 @@ test("resolves embedded interpolations before building HTML", () => {
 });
 
 test("renders dynamic part families and their descriptions", () => {
-  const css =
-    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
-  const start = css.indexOf("aaaa");
-  const [entry] = parseCssDocs(css, {
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const [entry] = dynamicPartFamilyFixture();
   const html = renderPage(entry);
 
   expect(html).toContain("<code>.card__item-*</code>");
