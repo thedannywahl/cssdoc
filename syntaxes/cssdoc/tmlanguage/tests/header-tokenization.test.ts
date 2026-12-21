@@ -393,14 +393,27 @@ test("does not invent subjects for empty built-in headers", async () => {
   });
 });
 
-test("tokenizes selector-shaped header values without swallowing metadata or prose", async () => {
+test.each([
+  {
+    name: "selector-shaped header values without swallowing metadata or prose",
+    cases: SELECTOR_HEADER_CASES.map((item) => ({
+      ...item,
+      scope: "entity.other.attribute-name.part.cssdoc",
+    })),
+  },
+  {
+    name: "record and memberOf subjects with their metadata and dividers",
+    cases: RECORD_HEADER_CASES.map((item) => ({ ...item, scope: "entity.name.type.cssdoc" })),
+  },
+  { name: "complete comma-separated token and member headers", cases: MULTI_VALUE_HEADER_CASES },
+])("tokenizes $name", async ({ cases }) => {
   await withCssdocHighlighter((highlighter) => {
-    for (const { source, argument, divider } of SELECTOR_HEADER_CASES) {
+    for (const { source, argument, divider, scope } of cases) {
       const parts = partsFor(highlighter, source);
 
       expect({
         source,
-        argument: textInScope(parts, "entity.other.attribute-name.part.cssdoc"),
+        argument: textInScope(parts, scope),
         divider: textInScope(parts, "punctuation.separator.cssdoc"),
       }).toEqual({ source, argument, divider });
     }
@@ -577,20 +590,6 @@ test("does not invent arguments for no-argument block tags", async () => {
   });
 });
 
-test("tokenizes record and memberOf subjects with their metadata and dividers", async () => {
-  await withCssdocHighlighter((highlighter) => {
-    for (const { source, argument, divider } of RECORD_HEADER_CASES) {
-      const parts = partsFor(highlighter, source);
-
-      expect({
-        source,
-        argument: textInScope(parts, "entity.name.type.cssdoc"),
-        divider: textInScope(parts, "punctuation.separator.cssdoc"),
-      }).toEqual({ source, argument, divider });
-    }
-  });
-});
-
 test("tokenizes generic, list-valued, and metadata-bearing header arguments", async () => {
   await withCssdocHighlighter((highlighter) => {
     for (const { source, argument, metadata, divider } of GENERIC_HEADER_CASES) {
@@ -624,18 +623,8 @@ test("tokenizes property values and prose dividers around header metadata", asyn
   });
 });
 
-test("tokenizes complete comma-separated token and member headers", async () => {
+test("keeps description-only token and member headers free of subjects", async () => {
   await withCssdocHighlighter((highlighter) => {
-    for (const { source, argument, scope, divider } of MULTI_VALUE_HEADER_CASES) {
-      const parts = partsFor(highlighter, source);
-
-      expect({
-        source,
-        argument: textInScope(parts, scope),
-        divider: textInScope(parts, "punctuation.separator.cssdoc"),
-      }).toEqual({ source, argument, divider });
-    }
-
     expect(
       textInScope(
         partsFor(highlighter, "/** @token - Description only. */"),
