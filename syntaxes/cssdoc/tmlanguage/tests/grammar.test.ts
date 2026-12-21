@@ -662,7 +662,7 @@ test("@selector and @pseudo have value highlighting, but @class is not a tag", (
 
 /* oxlint-enable eslint/require-unicode-regexp */
 
-test("@structure region highlights nested @scope and @variant with names", () => {
+test("@structure region highlights nested @scope", () => {
   const g = buildInjectionGrammar();
   const structurePatterns = g.repository["structure-content"]?.patterns ?? [];
   const patternsStr = JSON.stringify(structurePatterns);
@@ -670,14 +670,7 @@ test("@structure region highlights nested @scope and @variant with names", () =>
   expect(patternsStr).toContain("scope");
   expect(patternsStr).toContain("variant");
 
-  const scopePattern = structurePatterns.find(
-    (p: unknown) =>
-      typeof p === "object" &&
-      p !== null &&
-      "match" in p &&
-      typeof p.match === "string" &&
-      p.match.includes("scope"),
-  );
+  const scopePattern = structurePatterns.find((pattern) => pattern.match?.includes("scope"));
 
   expect(scopePattern).toBeDefined();
 
@@ -689,14 +682,13 @@ test("@structure region highlights nested @scope and @variant with names", () =>
 
   expect(scopeMatch?.[0]).toBe("@scope");
   expect(SCOPE.exec("@scope-menu (.menu) {")).toBeNull();
+});
 
-  const structureTagPattern = structurePatterns.find(
-    (p: unknown) =>
-      typeof p === "object" &&
-      p !== null &&
-      "match" in p &&
-      typeof p.match === "string" &&
-      p.match.includes("variant"),
+test("@structure region highlights nested @variant and @member names", () => {
+  const structurePatterns = buildInjectionGrammar().repository["structure-content"]?.patterns ?? [];
+
+  const structureTagPattern = structurePatterns.find((pattern) =>
+    pattern.match?.includes("variant"),
   );
 
   expect(structureTagPattern).toBeDefined();
