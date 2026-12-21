@@ -180,17 +180,16 @@ function renderStructureContent(
   options: StructureOptions,
   fragments: Record<string, string[]>,
 ): Array<{ name: string; href: string }> {
-  if (!entry.structure?.length && !entry.structureVariants?.length) return [];
+  const { variants, normalizedStructure } = normalizedStructureContent(entry);
+  if (normalizedStructure.length === 0 && !variants?.length) return [];
   fragments.structure.push("## Structure", "");
   if (entry.structureDescription) {
     fragments.structure.push(safeMarkdownBlock(entry.structureDescription), "");
   }
-  const { variants, normalizedStructure } = normalizedStructureContent(entry);
   // Both views classify each node (root / part / slot / sibling component): `self` keeps the record's
   // own class from reading as a sibling, and `resolveComponent` resolves siblings to component names.
-  const self = entry.className?.startsWith(DOT_CHAR)
-    ? entry.className.slice(1)
-    : (entry.className ?? "");
+  const className = entry.className ?? "";
+  const self = className.startsWith(DOT_CHAR) ? className.slice(1) : className;
   const view = options.structureView ?? "both";
   renderStructureViews(variants, normalizedStructure, self, view, options, fragments.structure);
   return options.resolveComponent ? structureComponents(entry, options.resolveComponent) : [];
