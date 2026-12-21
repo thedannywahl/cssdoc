@@ -55,23 +55,6 @@ export { DEFAULT_SECTION_ORDER } from "@cssdoc/index";
 export type { SectionKey } from "@cssdoc/index";
 export { cell, escProse, normalizeProseMarkdown } from "./prose.ts";
 
-/** Matches custom inline aliases that require an active configuration. */
-const CUSTOM_BLOCK_ALIAS_LOOKUP = /\{@(?:refalias|reference)\b/u;
-
-/** Reports custom-block alias syntax that needs an active configuration. */
-function hasCustomBlockAliasLookup(entry: CssDocEntry): boolean {
-  return (
-    entry.customBlockData?.occurrences.some((occurrence) =>
-      [
-        occurrence.rawText,
-        ...(occurrence.state === "untyped" ? [] : [occurrence.rawValue, occurrence.prose]),
-      ]
-        .filter((text): text is string => typeof text === "string")
-        .some((text) => CUSTOM_BLOCK_ALIAS_LOOKUP.test(text)),
-    ) ?? false
-  );
-}
-
 /** Resolve a record to a source link (file/line), for the "Source" line. Supplied by the caller. */
 export type ResolveSource = (entry: CssDocEntry) =>
   | {
@@ -645,11 +628,6 @@ export function renderEntry(
   options: RenderEntryOptions = {},
   context?: MarkdownReferenceContext,
 ): string {
-  if (options.configuration === undefined && hasCustomBlockAliasLookup(sourceEntry)) {
-    throw new Error(
-      "Cannot safely project custom block inline tag @refalias; supply its active configuration.",
-    );
-  }
   const references = context ?? { baseHref: options.baseHref ?? "./", extension: ".md" };
   const [entry] = projectRenderSnapshot([sourceEntry], {
     includePrivate: options.includePrivate,

@@ -103,7 +103,9 @@ test("does not publish private metadata from legacy custom blocks", () => {
     secret: ["{@private} - Hidden."],
   };
 
-  const [projected] = projectPublicSnapshot([entry]);
+  expect(() => projectPublicSnapshot([entry])).toThrow("supply its active configuration");
+
+  const [projected] = projectPublicSnapshot([entry], { configuration: new CssDocConfiguration() });
 
   expect(projected.customBlocks?.note).toEqual([
     "{@unknown} - Ambiguous.",
@@ -195,7 +197,7 @@ test("fails closed without custom inline aliases and redacts chained private lin
     { configuration },
   );
 
-  expect(() => projectPublicSnapshot(entries)).not.toThrow();
+  expect(() => projectPublicSnapshot(entries)).toThrow("supply its active configuration");
 
   const [projected] = projectPublicSnapshot(entries, { configuration });
 
@@ -249,7 +251,7 @@ test("checks typed value and prose independently of the stored raw text", () => 
   if (occurrence.state === "untyped") throw new Error("Expected a typed occurrence.");
   occurrence.rawText = "safe";
 
-  expect(() => projectPublicSnapshot([entry])).not.toThrow();
+  expect(() => projectPublicSnapshot([entry])).toThrow("supply its active configuration");
   expect(
     projectPublicSnapshot([entry], { configuration })[0].customBlockData?.occurrences,
   ).toHaveLength(1);
@@ -258,7 +260,7 @@ test("checks typed value and prose independently of the stored raw text", () => 
   occurrence.value = "safe";
   occurrence.prose = "{@refalias secret | label}";
 
-  expect(() => projectPublicSnapshot([entry])).not.toThrow();
+  expect(() => projectPublicSnapshot([entry])).toThrow("supply its active configuration");
 
   const [projected] = projectPublicSnapshot([entry], { configuration });
 
@@ -997,6 +999,7 @@ test("projects private links throughout members and structure without mutating t
   const original = structuredClone(entry);
   const paths: string[] = [];
   const [projected] = projectPublicModel([entry], {
+    configuration: new CssDocConfiguration(),
     lookupFor: ({ path }) => {
       paths.push(path);
       return { workspace: { complete: true, sources: [{ index }] } };

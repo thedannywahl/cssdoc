@@ -5,10 +5,10 @@ import { compileTemplate } from "vue/compiler-sfc";
 
 import { renderEntry, renderIndex } from "../src/render.ts";
 
-test("uses the supplied inline vocabulary when projecting custom block prose", () => {
+test.each(["refalias", "related", "as"])("uses the supplied inline vocabulary for @%s", (alias) => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
-    new CssDocTagDefinition({ tagName: "refalias", syntaxKind: "inline", aliasFor: "link" }),
+    new CssDocTagDefinition({ tagName: alias, syntaxKind: "inline", aliasFor: "link" }),
   );
   configuration.addTagDefinition(
     new CssDocTagDefinition({
@@ -23,7 +23,7 @@ test("uses the supplied inline vocabulary when projecting custom block prose", (
     }),
   );
   const [entry] = parseCssDocs(
-    "/** @component card\n * @priority true - See {@refalias secret | detail}.\n */ .card {}",
+    `/** @component card\n * @priority true - See {@${alias} secret | detail}.\n */ .card {}`,
     { configuration },
   );
 

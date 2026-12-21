@@ -81,8 +81,9 @@ function hasIndeterminateMeaning(
   configuration: CssDocConfiguration,
   hasActiveConfiguration: boolean,
 ): boolean {
+  if (!hasActiveConfiguration) return true;
   const definition = configuration.tryGetTagDefinition(name);
-  if (!definition) return !hasActiveConfiguration;
+  if (!definition || definition.syntaxKind !== "inline") return false;
   return configuration.isTagSupported(definition) && !configuration.tryResolveTagDefinition(name);
 }
 
@@ -90,7 +91,6 @@ function hasIndeterminateMeaning(
 export function assertKnownCustomBlockInlineTags(
   text: string,
   activeConfiguration?: CssDocConfiguration,
-  allowUnknown = false,
 ): void {
   const configuration = activeConfiguration ?? new CssDocConfiguration();
   const protectedRanges = markdownCodeRanges(text, configuration);
@@ -101,8 +101,7 @@ export function assertKnownCustomBlockInlineTags(
   )) {
     if (
       !candidate.closed ||
-      (!allowUnknown &&
-        hasIndeterminateMeaning(candidate.name, configuration, activeConfiguration !== undefined))
+      hasIndeterminateMeaning(candidate.name, configuration, activeConfiguration !== undefined)
     ) {
       throw new Error(
         `Cannot safely project custom block inline tag @${candidate.name}; supply its active configuration and correct its syntax.`,

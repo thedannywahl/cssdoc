@@ -366,7 +366,7 @@ function projectLegacyCustomBlocks(
         ) {
           return [];
         }
-        assertKnownCustomBlockInlineTags(text, options.configuration, true);
+        assertKnownCustomBlockInlineTags(text, options.configuration);
         return [project(text, `customBlocks.${tag}[${i}]`)!];
       });
       return visible.length > 0 ? [[tag, visible]] : [];
@@ -389,23 +389,11 @@ function projectCustomBlocks(
   const occurrences = original.customBlockData.occurrences.flatMap((occurrence, i) => {
     if (hasPrivateOrAmbiguousCustomBlockHeader(occurrence, options.configuration, true)) return [];
     const path = `customBlockData.occurrences[${i}]`;
-    assertKnownCustomBlockInlineTags(
-      occurrence.rawText,
-      options.configuration,
-      options.configuration === undefined,
-    );
+    assertKnownCustomBlockInlineTags(occurrence.rawText, options.configuration);
     if (occurrence.state !== "untyped") {
-      assertKnownCustomBlockInlineTags(
-        occurrence.rawValue,
-        options.configuration,
-        options.configuration === undefined,
-      );
+      assertKnownCustomBlockInlineTags(occurrence.rawValue, options.configuration);
       if (occurrence.prose !== undefined) {
-        assertKnownCustomBlockInlineTags(
-          occurrence.prose,
-          options.configuration,
-          options.configuration === undefined,
-        );
+        assertKnownCustomBlockInlineTags(occurrence.prose, options.configuration);
       }
     }
     return [

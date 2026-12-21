@@ -79,35 +79,38 @@ test("renders part modifiers with ownership, status, and public prose", () => {
   expect(html).not.toContain("Secret modifier.");
 });
 
-test("uses configured inline aliases to project custom block links", () => {
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({ tagName: "refalias", syntaxKind: "inline", aliasFor: "link" }),
-  );
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "boolean" },
-      },
-    }),
-  );
-  const [entry] = parseCssDocs(
-    "/** @component card\n * @priority true - See {@refalias secret | detail}.\n */ .card {}",
-    { configuration },
-  );
+test.each(["refalias", "related", "as"])(
+  "uses configured @%s aliases for custom block links",
+  (alias) => {
+    const configuration = new CssDocConfiguration();
+    configuration.addTagDefinition(
+      new CssDocTagDefinition({ tagName: alias, syntaxKind: "inline", aliasFor: "link" }),
+    );
+    configuration.addTagDefinition(
+      new CssDocTagDefinition({
+        tagName: "priority",
+        syntaxKind: "block",
+        customBlock: {
+          identity: "example/priority",
+          revision: 1,
+          placement: "header",
+          value: { kind: "boolean" },
+        },
+      }),
+    );
+    const [entry] = parseCssDocs(
+      `/** @component card\n * @priority true - See {@${alias} secret | detail}.\n */ .card {}`,
+      { configuration },
+    );
 
-  expect(() => renderPage(entry)).toThrow("supply its active configuration");
+    expect(() => renderPage(entry)).toThrow("supply its active configuration");
 
-  const html = renderPage(entry, { configuration });
+    const html = renderPage(entry, { configuration });
 
-  expect(html).toContain("detail");
-  expect(html).not.toContain("secret");
-});
+    expect(html).toContain("detail");
+    expect(html).not.toContain("secret");
+  },
+);
 
 test("renders custom-block states and escapes values without exposing private occurrences", () => {
   const configuration = new CssDocConfiguration();

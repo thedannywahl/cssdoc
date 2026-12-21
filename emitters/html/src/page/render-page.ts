@@ -36,23 +36,6 @@ import {
   htmlSubcomponentSection,
 } from "./sections.ts";
 
-/** Matches custom inline aliases that require an active configuration. */
-const CUSTOM_BLOCK_ALIAS_LOOKUP = /\{@(?:refalias|reference)\b/u;
-
-/** Reports custom-block alias syntax that needs an active configuration. */
-function hasCustomBlockAliasLookup(entry: CssDocEntry): boolean {
-  return (
-    entry.customBlockData?.occurrences.some((occurrence) =>
-      [
-        occurrence.rawText,
-        ...(occurrence.state === "untyped" ? [] : [occurrence.rawValue, occurrence.prose]),
-      ]
-        .filter((text): text is string => typeof text === "string")
-        .some((text) => CUSTOM_BLOCK_ALIAS_LOOKUP.test(text)),
-    ) ?? false
-  );
-}
-
 /** Options shared by the direct and workspace-projected record renderers. */
 interface ProjectedPageOptions extends HtmlDocumentOptions {
   indexHref?: string;
@@ -75,11 +58,6 @@ export function renderRecordPage(
   options: DirectPageOptions = {},
   context?: ReferenceRenderContext,
 ): string {
-  if (options.configuration === undefined && hasCustomBlockAliasLookup(sourceEntry)) {
-    throw new Error(
-      "Cannot safely project custom block inline tag @refalias; supply its active configuration.",
-    );
-  }
   const documentOptions = resolveHtmlDocumentOptions(options);
   const references = context ?? { baseHref: "./", extension: ".html" };
   const [entry] = projectRenderSnapshot([sourceEntry], {
