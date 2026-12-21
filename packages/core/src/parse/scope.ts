@@ -3,6 +3,7 @@ import { generate, ident, parse as parseSelector, type CssNode } from "css-tree"
 import type { ChildNode } from "postcss";
 
 import type { CaptureNames as LocalCaptureNames } from "../generated/regex-capture-names.ts";
+import { pseudoSelectorList } from "../selector-children.ts";
 
 /** Checks for a style rule or in-rule declaration, excluding keyframe steps. */
 export function containsStyleRule(nodes: readonly ChildNode[], inStyleRule: boolean): boolean {
@@ -220,8 +221,8 @@ function ownsRoot(
   if (node.type !== "PseudoClassSelector") return false;
   if (node.name === "scope") return !node.children && ampBase === base;
   if (!["is", "where"].includes(node.name)) return false;
-  const list = node.children?.first;
-  if (list?.type !== "SelectorList") return false;
+  const list = pseudoSelectorList(node);
+  if (!list) return false;
   const alternatives = list.children.toArray();
   return (
     alternatives.length > 0 &&
@@ -236,8 +237,8 @@ function ownsRoot(
 function rootSurfaceNode(node: CssNode): boolean {
   if (node.type !== "PseudoClassSelector" || !node.children) return true;
   if (node.name === "has") return false;
-  const list = node.children.first;
-  if (list?.type !== "SelectorList") return true;
+  const list = pseudoSelectorList(node);
+  if (!list) return true;
   const alternatives = list.children.toArray();
   return alternatives.every((selector) => {
     const children = compoundChildren(selector);

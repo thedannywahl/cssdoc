@@ -10,3 +10,11 @@ export function onlyChild(children: List<CssNode>, type: CssNode["type"]): CssNo
   const child = children.size === 1 ? children.first : null;
   return child?.type === type ? child : undefined;
 }
+
+/** Reads the selector-list argument of a pseudo-class when CSS-tree parsed one. */
+export function pseudoSelectorList(
+  node: Extract<CssNode, { type: "PseudoClassSelector" }>,
+): Extract<CssNode, { type: "SelectorList" }> | undefined {
+  const first = node.children?.first;
+  return first?.type === "SelectorList" ? first : undefined;
+}

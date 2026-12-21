@@ -41,14 +41,14 @@ import { ident } from "css-tree/utils";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { matchesModifierPattern } from "./modifier-pattern.ts";
-import { onlyChild } from "./selector-children.ts";
+import { onlyChild, pseudoSelectorList } from "./selector-children.ts";
 import { selectorClassNames } from "./selector-classes.ts";
 
 /** A neutral universal alternative doesn't constrain standalone utility ownership. */
 function isUniversalWhere(node: CssNode): boolean {
   if (node.type !== "PseudoClassSelector" || ident.decode(node.name) !== "where") return false;
-  const list = node.children?.first;
-  if (list?.type !== "SelectorList") return false;
+  const list = pseudoSelectorList(node);
+  if (!list) return false;
   const alternative = onlyChild(list.children, "Selector");
   if (!alternative) return false;
   return onlyChild(alternative.children, "TypeSelector")?.name === "*";
