@@ -128,9 +128,9 @@ export function assertRecordIdentities(
       return (
         entry.name !== before.name ||
         entry.kind !== before.kind ||
-        entry.source?.file !== before.source?.file ||
-        entry.source?.line !== before.source?.line ||
-        entry.source?.column !== before.source?.column
+        (["file", "line", "column"] as const).some(
+          (field) => entry.source?.[field] !== before.source?.[field],
+        )
       );
     })
   ) {
