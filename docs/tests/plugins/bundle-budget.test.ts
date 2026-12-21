@@ -149,37 +149,24 @@ test("the bundle budget leaves server builds untouched", async () => {
   ).resolves.toBeDefined();
 });
 
-test("the client keeps frozen runtime chunks separate instead of recombining them over budget", async () => {
-  const prefix = "/docs/releases/1.0.0/playground/dist/";
-  const frozen: Plugin = {
+test.each([
+  {
+    title: "frozen runtime chunks separate instead of recombining them over budget",
+    prefix: "/docs/releases/1.0.0/playground/dist/",
     name: "test-frozen-runtime",
-    resolveId: (id) => (id.startsWith(prefix) ? id : undefined),
-    load: (id) =>
-      id.startsWith(prefix)
-        ? `export default function value() { return "${"x".repeat(310_000)}"; }`
-        : undefined,
-  };
-
-  await expect(
-    build({
-      configFile: false,
-      logLevel: "silent",
-      plugins: [
-        virtualEntry(
-          `import a from "${prefix}a.js"; import b from "${prefix}b.js"; console.log(a(), b());`,
-        ),
-        frozen,
-        docsBundleBudget(),
-      ],
-      build: { write: false, minify: false, rolldownOptions: { input: "virtual:entry" } },
-    }),
-  ).resolves.toBeDefined();
-});
-
-test("the client keeps workspace package chunks under the ordinary budget", async () => {
-  const prefix = "/workspace/packages/";
-  const packages: Plugin = {
+    first: "a.js",
+    second: "b.js",
+  },
+  {
+    title: "workspace package chunks under the ordinary budget",
+    prefix: "/workspace/packages/",
     name: "test-workspace-packages",
+    first: "a/dist/index.js",
+    second: "b/dist/index.js",
+  },
+])("the client keeps $title", async ({ prefix, name, first, second }) => {
+  const modules: Plugin = {
+    name,
     resolveId: (id) => (id.startsWith(prefix) ? id : undefined),
     load: (id) =>
       id.startsWith(prefix)
@@ -193,9 +180,9 @@ test("the client keeps workspace package chunks under the ordinary budget", asyn
       logLevel: "silent",
       plugins: [
         virtualEntry(
-          `import a from "${prefix}a/dist/index.js"; import b from "${prefix}b/dist/index.js"; console.log(a(), b());`,
+          `import a from "${prefix}${first}"; import b from "${prefix}${second}"; console.log(a(), b());`,
         ),
-        packages,
+        modules,
         docsBundleBudget(),
       ],
       build: { write: false, minify: false, rolldownOptions: { input: "virtual:entry" } },
