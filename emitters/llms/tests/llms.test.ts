@@ -6,18 +6,16 @@ import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import {
+  MODIFIER_FAMILY_CSS,
+  PART_MODIFIER_CSS,
+  PART_PSEUDO_CSS,
+  PART_STATE_CSS,
+} from "../../tests/render-fixtures.ts";
 import { renderLlms, writeLlms } from "../src/index.ts";
 
 test("identifies family-covered modifiers without replacing concrete descriptions", () => {
-  const entries = parseCssDocs(
-    `/** @utility layout - Layout.
- * @selector .--display-flex
- * @global
- * @modifier --display-* - Display variants.
- * @modifier --display-flex - Flex layout.
- */ .--display-flex {} .--display-block {} .--position-fixed {}`,
-    { modifierConvention: "rscss" },
-  );
+  const entries = parseCssDocs(MODIFIER_FAMILY_CSS, { modifierConvention: "rscss" });
   const output = renderLlms(entries);
 
   expect(output).toContain("`--display-block` (family: `--display-*`)");
@@ -27,12 +25,7 @@ test("identifies family-covered modifiers without replacing concrete description
 });
 
 test("includes part pseudo selectors and aliases without exposing private prose", () => {
-  const entries = parseCssDocs(`/** @component card
- * @part .card__body {@as body} - Body.
- * @pseudo body::before {@as decoration} - Public decoration.
- * @pseudo body::after {@private} - Secret decoration.
- */ .card {}
-.card__body::before, .card__body::after {}`);
+  const entries = parseCssDocs(PART_PSEUDO_CSS);
   const output = renderLlms(entries);
 
   expect(output).toContain("`.card__body::before` (part: `body`; as `decoration`)");
@@ -42,12 +35,7 @@ test("includes part pseudo selectors and aliases without exposing private prose"
 });
 
 test("includes part states with their owners and keeps private state prose out", () => {
-  const entries = parseCssDocs(`/** @component card
- * @part .card__body {@as body} - Body.
- * @cssstate body:disabled - Body disabled.
- * @cssstate .card__footer:disabled {@private} - Secret state.
- */ .card:disabled {}
-.card__body:disabled, .card__footer:disabled {}`);
+  const entries = parseCssDocs(PART_STATE_CSS);
   const output = renderLlms(entries);
 
   expect(output).toContain("`:disabled`");
@@ -57,14 +45,7 @@ test("includes part states with their owners and keeps private state prose out",
 });
 
 test("includes part modifiers with ownership and public prose", () => {
-  const entries = parseCssDocs(`/** @component card
- * @part .card__body {@as body} - Body.
- * @modifier .card__body--compact {@as condensed} {@interaction} - Compact body.
- * @modifier .card__body--secret {@private} - Secret modifier.
- */ .card {}
-.card__body {}
-.card__body--compact {}
-.card__body--secret {}`);
+  const entries = parseCssDocs(PART_MODIFIER_CSS);
   const output = renderLlms(entries);
 
   expect(output).toContain("`condensed` (`.card__body--compact`) (part: `body`)");

@@ -23,6 +23,12 @@ import { parsePlainDocComment as parseLiteDocComment } from "../../../packages/c
 import { phaseTwoEmbeddedSource } from "../../../packages/embedded/tests/phase-two-fixture.ts";
 import { tokenizeComment } from "../../../syntaxes/cssdoc/codemirror/src/index.ts";
 import { renderPage } from "../../html/src/index.ts";
+import {
+  MODIFIER_FAMILY_CSS,
+  PART_MODIFIER_CSS,
+  PART_PSEUDO_CSS,
+  PART_STATE_CSS,
+} from "../../tests/render-fixtures.ts";
 import { buildCssApi, buildSidebar, parseSidebar, renderEntry, renderIndex } from "../src/index.ts";
 import { escProse } from "../src/render.ts";
 
@@ -41,15 +47,7 @@ const CSS = `
 `;
 
 test("identifies family-covered modifiers without replacing concrete descriptions", () => {
-  const [entry] = parseCssDocs(
-    `/** @utility layout - Layout.
- * @selector .--display-flex
- * @global
- * @modifier --display-* - Display variants.
- * @modifier --display-flex - Flex layout.
- */ .--display-flex {} .--display-block {} .--position-fixed {}`,
-    { modifierConvention: "rscss" },
-  );
+  const [entry] = parseCssDocs(MODIFIER_FAMILY_CSS, { modifierConvention: "rscss" });
   const output = renderEntry(entry);
 
   expect(output).toContain("| `.--display-block` | Family: `.--display-*` |");
@@ -111,12 +109,7 @@ test("keeps modifier family coverage within the owning part", () => {
 });
 
 test("renders part pseudo selectors and aliases without exposing private prose", () => {
-  const [entry] = parseCssDocs(`/** @component card
- * @part .card__body {@as body} - Body.
- * @pseudo body::before {@as decoration} - Public decoration.
- * @pseudo body::after {@private} - Secret decoration.
- */ .card {}
-.card__body::before, .card__body::after {}`);
+  const [entry] = parseCssDocs(PART_PSEUDO_CSS);
   const output = renderEntry(entry);
 
   expect(output).toContain("`.card__body::before` (part: `body`; as `decoration`)");
@@ -126,12 +119,7 @@ test("renders part pseudo selectors and aliases without exposing private prose",
 });
 
 test("renders part states with their owners and keeps private state prose out", () => {
-  const [entry] = parseCssDocs(`/** @component card
- * @part .card__body {@as body} - Body.
- * @cssstate body:disabled - Body disabled.
- * @cssstate .card__footer:disabled {@private} - Secret state.
- */ .card:disabled {}
-.card__body:disabled, .card__footer:disabled {}`);
+  const [entry] = parseCssDocs(PART_STATE_CSS);
   const output = renderEntry(entry);
 
   expect(output).toContain("`:disabled`");
@@ -142,14 +130,7 @@ test("renders part states with their owners and keeps private state prose out", 
 });
 
 test("renders part modifiers with ownership, status, and public prose", () => {
-  const [entry] = parseCssDocs(`/** @component card
- * @part .card__body {@as body} - Body.
- * @modifier .card__body--compact {@as condensed} {@interaction} - Compact body.
- * @modifier .card__body--secret {@private} - Secret modifier.
- */ .card {}
-.card__body {}
-.card__body--compact {}
-.card__body--secret {}`);
+  const [entry] = parseCssDocs(PART_MODIFIER_CSS);
   const output = renderEntry(entry);
 
   expect(output).toContain("`condensed` (`.card__body--compact`) (part: `body`)");

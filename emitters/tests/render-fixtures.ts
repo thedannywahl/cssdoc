@@ -1,0 +1,29 @@
+export const MODIFIER_FAMILY_CSS = `/** @utility layout - Layout.
+ * @selector .--display-flex
+ * @global
+ * @modifier --display-* - Display variants.
+ * @modifier --display-flex - Flex layout.
+ */ .--display-flex {} .--display-block {} .--position-fixed {}`;
+
+export const PART_PSEUDO_CSS = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Public decoration.
+ * @pseudo body::after {@private} - Secret decoration.
+ */ .card {}
+.card__body::before, .card__body::after {}`;
+
+export const PART_STATE_CSS = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:disabled - Body disabled.
+ * @cssstate .card__footer:disabled {@private} - Secret state.
+ */ .card:disabled {}
+.card__body:disabled, .card__footer:disabled {}`;
+
+export const PART_MODIFIER_CSS = `/** @component card
+ * @part .card__body {@as body} - Body.
+ * @modifier .card__body--compact {@as condensed} {@interaction} - Compact body.
+ * @modifier .card__body--secret {@private} - Secret modifier.
+ */ .card {}
+.card__body {}
+.card__body--compact {}
+.card__body--secret {}`;
