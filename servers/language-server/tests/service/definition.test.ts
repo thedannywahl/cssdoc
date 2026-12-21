@@ -9,6 +9,19 @@ import {
   propertyDefinition,
 } from "../../src/service/definition.ts";
 
+function qualifiedSubjectLookup(
+  text: string,
+): (needle: string) => ReturnType<typeof authoringDefinition> {
+  const scope = {
+    dir: "",
+    index: createIndex(""),
+    severities: DEFAULT_RULE_SEVERITIES,
+    naming: {},
+  };
+  return (needle) =>
+    authoringDefinition(text, text.indexOf(needle) + 2, "card.css", undefined, () => scope);
+}
+
 test("authoring record lookup skips records without a source comment span", () => {
   const text = "/** @component first */ .first {}\n/** @component second */ .second {}";
   const index = createIndex(text);
@@ -88,14 +101,7 @@ test("qualified pseudo subjects navigate to the matching part's rule", () => {
  */
 .card {}
 .card__body::before { content: ""; }`;
-  const scope = {
-    dir: "",
-    index: createIndex(""),
-    severities: DEFAULT_RULE_SEVERITIES,
-    naming: {},
-  };
-  const lookup = (needle: string) =>
-    authoringDefinition(text, text.indexOf(needle) + 2, "card.css", undefined, () => scope);
+  const lookup = qualifiedSubjectLookup(text);
 
   expect(lookup("body::before")).toMatchObject({
     uri: "card.css",
@@ -114,14 +120,7 @@ test("qualified state subjects navigate only to their own CSS-backed rule", () =
  */
 .card:disabled {}
 .card__body:disabled {}`;
-  const scope = {
-    dir: "",
-    index: createIndex(""),
-    severities: DEFAULT_RULE_SEVERITIES,
-    naming: {},
-  };
-  const lookup = (needle: string) =>
-    authoringDefinition(text, text.indexOf(needle) + 2, "card.css", undefined, () => scope);
+  const lookup = qualifiedSubjectLookup(text);
 
   expect(lookup("body:disabled")).toMatchObject({
     uri: "card.css",
@@ -140,14 +139,7 @@ test("qualified modifier subjects navigate to their own CSS-backed rule", () => 
 .card {}
 .card__body {}
 .card__body--compact {}`;
-  const scope = {
-    dir: "",
-    index: createIndex(""),
-    severities: DEFAULT_RULE_SEVERITIES,
-    naming: {},
-  };
-  const lookup = (needle: string) =>
-    authoringDefinition(text, text.indexOf(needle) + 2, "card.css", undefined, () => scope);
+  const lookup = qualifiedSubjectLookup(text);
 
   expect(lookup("body.card__body--compact")).toMatchObject({
     uri: "card.css",
