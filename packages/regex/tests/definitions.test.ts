@@ -314,20 +314,15 @@ test("element-tag sources can follow a consumed whitespace separator", () => {
   );
 });
 
-test("captures base-class references without admitting modifier or digit prefixes", () => {
-  const pattern = new RegExp(CSSDOC_BASE_CLASS_REFERENCE, "gu");
+test.each([
+  ["base-class", CSSDOC_BASE_CLASS_REFERENCE, ["Card", "_part-1"]],
+  ["permissive", CSS_CLASS_REFERENCE, ["Card", "_part-1", "-modifier", "1part"]],
+])("captures %s class references", (_kind, source, expected) => {
+  const pattern = new RegExp(source, "gu");
 
   expect(
     [...".Card ._part-1 .-modifier .1part".matchAll(pattern)].map((match) => match[1]),
-  ).toEqual(["Card", "_part-1"]);
-});
-
-test("captures permissive class references, including modifiers and digit prefixes", () => {
-  const pattern = new RegExp(CSS_CLASS_REFERENCE, "gu");
-
-  expect(
-    [...".Card ._part-1 .-modifier .1part".matchAll(pattern)].map((match) => match[1]),
-  ).toEqual(["Card", "_part-1", "-modifier", "1part"]);
+  ).toEqual(expected);
 });
 
 test("preserves selector scanning captures and strips functional pseudo selectors", () => {
