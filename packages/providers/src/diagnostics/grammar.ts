@@ -535,6 +535,14 @@ function invalidHeaderMetadataDiagnostic(
   );
 }
 
+/** Reads the authored argument from either a closed or unfinished metadata tag. */
+function metadataArgument(
+  tag: AuthoredTag,
+  metadata: AuthoredTag["headerMetadata"][number],
+): string {
+  return tag.headerText.slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0)).trim();
+}
+
 /** Checks a custom metadata argument rule and returns its diagnostic when invalid. */
 function invalidBuiltInPropertyMetadataArgument(
   tag: AuthoredTag,
@@ -548,9 +556,7 @@ function invalidBuiltInPropertyMetadataArgument(
   ) {
     return undefined;
   }
-  const argument = tag.headerText
-    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
-    .trim();
+  const argument = metadataArgument(tag, metadata);
   const valid =
     metadata.tag === "inherits"
       ? !argument || argument.toLowerCase() === "true" || argument.toLowerCase() === "false"
@@ -571,9 +577,7 @@ export function invalidRequiredForArgument(
   metadata: AuthoredTag["headerMetadata"][number],
   recordName: string,
 ): Diagnostic | undefined {
-  const argument = tag.headerText
-    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
-    .trim();
+  const argument = metadataArgument(tag, metadata);
   if (argument) return undefined;
   return grammarDiagnostic(
     "invalid-inline-tag",
@@ -621,9 +625,7 @@ function invalidCustomMetadataArgument(
 ): Diagnostic | undefined {
   const rule = metadata.metadata?.argument;
   if (rule === undefined || rule === "optional") return undefined;
-  const argument = tag.headerText
-    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
-    .trim();
+  const argument = metadataArgument(tag, metadata);
   if ((rule === "none" && !argument) || (rule === "required" && argument)) return undefined;
   const detail = rule === "none" ? "doesn't accept an argument" : "requires an argument";
   return grammarDiagnostic(
@@ -642,9 +644,7 @@ function invalidIdentifierMetadataArgument(
 ): Diagnostic | undefined {
   if (metadata.tag !== "as" && metadata.tag !== "profile") return undefined;
   if (metadata.tag === "profile" && !metadata.closed) return undefined;
-  const value = tag.headerText
-    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
-    .trim();
+  const value = metadataArgument(tag, metadata);
   if (isCssIdentifier(value)) return undefined;
   return grammarDiagnostic(
     "invalid-inline-tag",
@@ -661,9 +661,7 @@ function invalidModifierMetadataArgument(
   recordName: string,
 ): Diagnostic | undefined {
   if (tag.canonicalName !== "modifier") return undefined;
-  const value = tag.headerText
-    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
-    .trim();
+  const value = metadataArgument(tag, metadata);
   const flag = ["interaction", "global", "deprecated"].includes(metadata.tag);
   const target = ["alias", "replacement"].includes(metadata.tag);
   let detail: string | undefined;
