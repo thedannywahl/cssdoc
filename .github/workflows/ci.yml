@@ -136,14 +136,16 @@ jobs:
       - name: Package preview VSIX candidate
         if: steps.candidate.outputs.prerelease == 'true'
         run: vp run ext:package:preview
-      - name: Install browser for search checks
-        run: cd docs && vp exec playwright install --with-deps chromium
+      - name: Install browsers for documentation checks
+        run: cd docs && vp exec playwright install --with-deps chromium firefox webkit
       - name: Verify installed VSIX candidate
         run: dbus-run-session -- xvfb-run -a vp run ext:test:vsix
       - name: Build deployable documentation
         run: vp run docs:build
       - name: Verify versioned search
         run: vp run @cssdoc/docs#test:search
+      - name: Verify playground browser compatibility
+        run: vp run @cssdoc/docs#test:playground
       - name: Pack verified documentation without rebuilding
         run: vp run artifacts:docs
       - name: Retain verified editor and documentation candidates

@@ -1,12 +1,9 @@
 import { strict as assert } from "node:assert";
-import { env } from "node:process";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 
 import { chromium, type Browser } from "playwright";
-import { serve } from "vitepress";
 
 import { docsVersions } from "../.vitepress/versions/versions-node.ts";
+import { withDocsPreview } from "./preview-server.mts";
 
 /** Search each version in a fresh browser context and record its requested index. */
 async function checkVersion(browser: Browser, origin: string, base: string, version: string) {
@@ -46,13 +43,7 @@ async function checkVersion(browser: Browser, origin: string, base: string, vers
 
 /** Verify the published version indexes against real search results and browser requests. */
 export async function checkSearch(): Promise<void> {
-  const docs = fileURLToPath(new URL("../", import.meta.url));
-  const app = await serve({ root: docs, port: 0 });
-  try {
-    const address = app.server.address();
-    assert.ok(address !== null && typeof address !== "string", "Preview server has no TCP address");
-    const origin = `http://127.0.0.1:${address.port}`;
-    const base = env.DOCS_BASE ?? "/";
+  await withDocsPreview(async (origin, base) => {
     const browser = await chromium.launch();
     try {
       const versions = Object.keys(docsVersions.versions);
@@ -65,9 +56,7 @@ export async function checkSearch(): Promise<void> {
     } finally {
       await browser.close();
     }
-  } finally {
-    await promisify(app.server.close.bind(app.server))();
-  }
+  });
 }
 
 if (import.meta.main) await checkSearch();

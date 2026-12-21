@@ -26,6 +26,7 @@ const config: UserConfig = mergeConfig(
           cache: false,
         },
         "test:search": { command: "node scripts/check-search.mts", cache: false },
+        "test:playground": { command: "node scripts/check-playground.mts", cache: false },
         "docs:preview": { command: "vitepress preview", cache: false },
       },
     },
