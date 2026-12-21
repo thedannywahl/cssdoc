@@ -688,16 +688,10 @@ function recordFromComment(
   const blocks = collectDocCommentBlocks(comment, configuration);
   const name = options.isRecordBoundary ? customName : recordNameOfBlocks(blocks, configuration);
   if (!name) return undefined;
-  const start = node.source?.start;
-  const source: CssSource | undefined =
-    options.fileName || start
-      ? { file: options.fileName, line: start?.line, column: start?.column }
-      : undefined;
   return {
     name,
     doc: parseDocCommentBlocks(comment, blocks, configuration, parse),
     nodes: [],
-    source,
   };
 }
 
@@ -718,11 +712,14 @@ function collectDocRecords(
       return record?.name;
     },
     options.recordEndOffsets,
-  ).map(({ comment, nodes }) => ({
-    ...records.get(comment)!,
-    nodes,
-    offset: comment.source?.start?.offset,
-  }));
+  ).map(({ comment, nodes }) => {
+    const start = comment.source?.start;
+    const source: CssSource | undefined =
+      options.fileName || start
+        ? { file: options.fileName, line: start?.line, column: start?.column }
+        : undefined;
+    return { ...records.get(comment)!, nodes, source, offset: start?.offset };
+  });
 }
 
 /**
