@@ -150,12 +150,7 @@ function isSimpleModifierSelector(node: CssNode | null | undefined): boolean {
   if (node?.type === "PseudoClassSelector" && asciiLower(ident.decode(node.name)) === "is") {
     return false;
   }
-  return (
-    node?.type === "ClassSelector" ||
-    node?.type === "AttributeSelector" ||
-    node?.type === "IdSelector" ||
-    node?.type === "PseudoClassSelector"
-  );
+  return node?.type === "IdSelector" || isSimpleStateSelector(node);
 }
 
 /** Checks the selector node kinds accepted for a state subject. */

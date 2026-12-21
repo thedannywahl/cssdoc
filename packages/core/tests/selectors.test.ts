@@ -85,6 +85,17 @@ test("cached selector identities retain kind and aren't changed by callers", () 
   expect(selectorKey(".button .icon", "modifier")).toEqual({ status: "invalid" });
 });
 
+test.each([
+  [".active", "valid", "valid"],
+  ["[aria-expanded]", "valid", "valid"],
+  [":hover", "valid", "valid"],
+  ["#active", "valid", "invalid"],
+  [":is(.active)", "invalid", "valid"],
+] as const)("validates %s for modifier and state identities", (selector, modifier, state) => {
+  expect(selectorKey(selector, "modifier").status).toBe(modifier);
+  expect(selectorKey(selector, "state").status).toBe(state);
+});
+
 test("cached identifiers retain their parsing options and are isolated from callers", () => {
   const first = identifierKey("theme.dark", true, false);
 
