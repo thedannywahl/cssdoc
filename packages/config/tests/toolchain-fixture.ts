@@ -2,8 +2,12 @@ import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-export function lintJson(cwd: string, file: string): SpawnSyncReturns<string> {
-  return spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
+export function lintJson(
+  cwd: string,
+  file: string,
+  ...otherFiles: string[]
+): SpawnSyncReturns<string> {
+  return spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file, ...otherFiles], {
     cwd,
     encoding: "utf8",
   });
@@ -30,10 +34,22 @@ export function lintWithRootConfigDiagnostics(
   return { ...result, diagnostics: parseLintOutput(result.stdout).diagnostics };
 }
 
-export function* lintInRootAndCli(root: string, file: string): Generator<SpawnSyncReturns<string>> {
-  for (const cwd of [root, join(root, "packages/cli")]) {
-    yield lintJson(cwd, file);
+export function* lintInDirectories(
+  directories: string[],
+  file: string,
+  ...otherFiles: string[]
+): Generator<SpawnSyncReturns<string>> {
+  for (const cwd of directories) {
+    yield lintJson(cwd, file, ...otherFiles);
   }
+}
+
+export function lintInRootAndCli(
+  root: string,
+  file: string,
+  ...otherFiles: string[]
+): Generator<SpawnSyncReturns<string>> {
+  return lintInDirectories([root, join(root, "packages/cli")], file, ...otherFiles);
 }
 
 export function* lintInRootAndCore(

@@ -10,6 +10,7 @@ import { CSSDOC_TAG_NAMES } from "../../spec/src/index.ts";
 import {
   lintDiagnosticFileLines,
   lintDiagnosticLines,
+  lintInDirectories,
   lintInRootAndCli,
   lintJson,
   parseLintOutput,
@@ -451,12 +452,7 @@ test("import lint flags anonymous default exports", () => {
     const safe = join(directory, "safe.mjs");
     writeFileSync(unsafe, "export default { name: 'card' };\n");
     writeFileSync(safe, "const card = { name: 'card' };\nexport default card;\n");
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", unsafe, safe], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, unsafe, safe)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -485,12 +481,7 @@ test("promise lint checks rejection handlers and prefers await, including for VS
         "void read();",
       ].join("\n"),
     );
-    for (const cwd of [root, vscode]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file, extension], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInDirectories([root, vscode], file, extension)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         lintDiagnosticFileLines(result.stdout, "promise(prefer-catch)", "promises.mjs"),
@@ -524,13 +515,7 @@ test("JSDoc lint requires documented types in JavaScript but not TypeScript", ()
       typescript,
       "/** @param value - Input.\n * @returns Output.\n * @throws On invalid input. */\nfunction typed(value: string) { return value; }\nconsole.error(typed('a'));\n",
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--no-ignore", "--format", "json", javascript, typescript],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInRootAndCli(root, javascript, typescript)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         lintDiagnosticFileLines(result.stdout, "jsdoc(require-param-type)", "example.mjs"),
@@ -676,12 +661,7 @@ test("lint hoists independent production functions but preserves closures and te
     ].join("\n");
     writeFileSync(file, source);
     writeFileSync(fixture, source);
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file, fixture], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file, fixture)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         lintDiagnosticFileLines(result.stdout, "unicorn(consistent-function-scoping)", "scope.mjs"),

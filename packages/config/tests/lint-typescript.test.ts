@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +6,7 @@ import { afterAll, expect, test, vi } from "vite-plus/test";
 
 import {
   lintDiagnosticLines,
+  lintInDirectories,
   lintInRootAndCli,
   lintJson,
   parseLintOutput,
@@ -187,13 +187,7 @@ test("lint prefers ESM while preserving the extension CommonJS parser shim", () 
     const shim = join(vscode, "src/shims/css-tree.ts");
     writeFileSync(legacy, 'const fs = require("node:fs");\nconsole.error(fs);\n');
     writeFileSync(modern, 'import { readFile } from "node:fs";\nconsole.error(readFile);\n');
-    for (const cwd of [root, vscode]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--no-ignore", "--format", "json", legacy, modern, shim],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInDirectories([root, vscode], legacy, modern, shim)) {
       // The ESM fixture also correctly rejects the undefined CommonJS require global.
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
@@ -291,12 +285,7 @@ test("selected nursery rules check control flow, imports, and Node ESM globals",
         "console.error(process.version, present, sum([1]));",
       ].join("\n"),
     );
-    for (const workspace of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file, valid], {
-        cwd: workspace,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file, valid)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
       const output = parseLintOutput(result.stdout);
@@ -403,12 +392,7 @@ test("type-aware lint detects unsafe boundaries", () =>
     ];
     const safe = join(directory, "safe.ts");
     writeFileSync(safe, 'const value: unknown = JSON.parse("{}");\nconsole.error(value);\n');
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const configured = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file, safe], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const configured of lintInRootAndCli(root, file, safe)) {
       expect(configured.status, `${configured.stdout}\n${configured.stderr}`).toBe(1);
 
       for (const rule of rules) {
@@ -573,16 +557,7 @@ test("type-aware lint flags unsafe template interpolations", () =>
     );
     const javascript = join(directory, "templates.mjs");
     writeFileSync(javascript, "const value = new Date();\nconsole.error(`${value}`);\n");
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--no-ignore", "--format", "json", file, javascript],
-        {
-          cwd,
-          encoding: "utf8",
-        },
-      );
-
+    for (const result of lintInRootAndCli(root, file, javascript)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         lintDiagnosticLines(result.stdout, "typescript(restrict-template-expressions)"),
