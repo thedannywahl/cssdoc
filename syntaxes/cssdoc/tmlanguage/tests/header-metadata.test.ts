@@ -1,15 +1,14 @@
 import { expect, test } from "vite-plus/test";
 
 import { HEADER_METADATA_CASES } from "../../../../packages/spec/tests/header-cases.ts";
-import { createCssdocHighlighter } from "./highlighter-fixture.ts";
+import type { createCssdocHighlighter } from "./highlighter-fixture.ts";
+import { withCssdocHighlighter } from "./highlighter-fixture.ts";
 import { cssdocTokenOptions } from "./token-options.ts";
 
-async function createTestHighlighter() {
-  const highlighter = await createCssdocHighlighter();
-  return highlighter;
-}
-
-function partsFor(highlighter: Awaited<ReturnType<typeof createTestHighlighter>>, source: string) {
+function partsFor(
+  highlighter: Awaited<ReturnType<typeof createCssdocHighlighter>>,
+  source: string,
+) {
   return highlighter
     .codeToTokensBase(source, cssdocTokenOptions)
     .flat()
@@ -46,8 +45,7 @@ test.each(
     value,
   })),
 )("tokenizes header metadata in $header", async ({ header, metadata, value }) => {
-  const highlighter = await createTestHighlighter();
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const parts = partsFor(highlighter, `/** ${header} */`);
 
     expect(textInScope(parts, "meta.header-metadata.cssdoc")).toBe(metadata);
@@ -57,7 +55,5 @@ test.each(
     expect(textInScope(parts, "storage.type.class.cssdoc")).toContain(
       `@${metadata.slice(2).split(/[ }]/, 1)[0]}`,
     );
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
