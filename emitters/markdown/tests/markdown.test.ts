@@ -772,19 +772,19 @@ test("@structure comma-separated selector list resolves every alternative in the
   expect(md).toContain("- [table-row-header](./table-row-header.md)");
 });
 
+const COLOCATION_STRUCTURE_CSS = [
+  "/**",
+  " * @component shell - A shell.",
+  " * @structure",
+  " * .shell {",
+  " *   .tabs-list:optional:is(.pfx-card) {}",
+  " * }",
+  " */",
+  ".shell {}",
+].join("\n");
+
 test(":is() co-location renders `+ componentName (component)` in text tree and adds to Subcomponents", () => {
-  const [shell] = parseCssDocs(
-    [
-      "/**",
-      " * @component shell - A shell.",
-      " * @structure",
-      " * .shell {",
-      " *   .tabs-list:optional:is(.pfx-card) {}",
-      " * }",
-      " */",
-      ".shell {}",
-    ].join("\n"),
-  );
+  const [shell] = parseCssDocs(COLOCATION_STRUCTURE_CSS);
   const md = renderEntry(shell, {
     structureView: "text",
     resolveComponent: (c) => (c === "pfx-card" ? { name: "card", href: "./card.md" } : undefined),
@@ -796,18 +796,7 @@ test(":is() co-location renders `+ componentName (component)` in text tree and a
 });
 
 test(":is() co-location with unresolved class renders bare class name in text tree", () => {
-  const [shell] = parseCssDocs(
-    [
-      "/**",
-      " * @component shell - A shell.",
-      " * @structure",
-      " * .shell {",
-      " *   .tabs-list:optional:is(.pfx-card) {}",
-      " * }",
-      " */",
-      ".shell {}",
-    ].join("\n"),
-  );
+  const [shell] = parseCssDocs(COLOCATION_STRUCTURE_CSS);
   // Without a resolver, co-located selector appears verbatim.
   const md = renderEntry(shell, { structureView: "text" });
 
