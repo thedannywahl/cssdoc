@@ -68,8 +68,11 @@ test("handles following tags after incomplete built-in headers", () => {
   }
 });
 
-test.each(HEADER_CASES)(
-  "classifies the complete built-in @$tag header",
+test.each([
+  ...HEADER_CASES.map((item) => ({ ...item, scenario: "built-in" })),
+  ...HEADER_METADATA_CASES.map((item) => ({ ...item, scenario: "metadata" })),
+])(
+  "classifies $scenario @$tag header $header with exact token spans",
   ({ tag, header, argument, metadata, divider }) => {
     const text = `/** ${header} */`;
     const tokens = tokenizeComment(text);
@@ -87,28 +90,6 @@ test.each(HEADER_CASES)(
             ...(metadata.value === undefined ? [] : [{ type: "keyword", text: metadata.value }]),
             { type: "punct", text: "}" },
           ]),
-      ...(divider === undefined ? [] : [{ type: "punct", text: divider }]),
-    ];
-
-    expect(actual).toEqual(expectedTokenRanges(text, expected));
-  },
-);
-
-test.each(HEADER_METADATA_CASES)(
-  "classifies @$tag metadata with exact token spans",
-  ({ tag, header, argument, metadata, divider }) => {
-    const text = `/** ${header} */`;
-    const tokens = tokenizeComment(text);
-    const actual = tokens.map(({ type, from, to }) => ({ type, from, to }));
-    const expected = [
-      { type: "tag", text: `@${tag}` },
-      ...(argument === undefined
-        ? []
-        : [{ type: ARGUMENT_TYPES[tag] ?? "keyword", text: argument }]),
-      { type: "punct", text: "{" },
-      { type: "tag", text: `@${metadata.tag}` },
-      ...(metadata.value === undefined ? [] : [{ type: "keyword", text: metadata.value }]),
-      { type: "punct", text: "}" },
       ...(divider === undefined ? [] : [{ type: "punct", text: divider }]),
     ];
 
