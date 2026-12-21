@@ -16,6 +16,22 @@ import {
   toMermaid,
 } from "../src/index.ts";
 
+const NAV_PROFILE_CSS = [
+  "/**",
+  " * @component app-shell",
+  " * @structure",
+  " * .app-shell {",
+  " *   @component nav (--top-nav) {}",
+  " * }",
+  " */",
+  ".app-shell {}",
+  "",
+  "/**",
+  " * @component nav",
+  " */",
+  ".nav {}",
+].join("\n");
+
 test("buildCustomMediaDeclarations: emits deduped @custom-media declarations", () => {
   const entries = parseCssDocs(
     [
@@ -51,23 +67,7 @@ test("buildCustomMediaDeclarations: emits deduped @custom-media declarations", (
 });
 
 test("buildCustomMediaDeclarations: uses resolveValue output", () => {
-  const entries = parseCssDocs(
-    [
-      "/**",
-      " * @component app-shell",
-      " * @structure",
-      " * .app-shell {",
-      " *   @component nav (--top-nav) {}",
-      " * }",
-      " */",
-      ".app-shell {}",
-      "",
-      "/**",
-      " * @component nav",
-      " */",
-      ".nav {}",
-    ].join("\n"),
-  );
+  const entries = parseCssDocs(NAV_PROFILE_CSS);
 
   expect(
     buildCustomMediaDeclarations(entries, {
@@ -100,24 +100,8 @@ test("compileCustomMediaDeclarations: compiles declarations directly from CSS", 
 });
 
 test("compileCustomMediaDeclarations: passes parse and resolver options", () => {
-  const css = [
-    "/**",
-    " * @component app-shell",
-    " * @structure",
-    " * .app-shell {",
-    " *   @component nav (--top-nav) {}",
-    " * }",
-    " */",
-    ".app-shell {}",
-    "",
-    "/**",
-    " * @component nav",
-    " */",
-    ".nav {}",
-  ].join("\n");
-
   expect(
-    compileCustomMediaDeclarations(css, {
+    compileCustomMediaDeclarations(NAV_PROFILE_CSS, {
       resolveValue: (profile) => (profile === "--top-nav" ? "(width >= 64rem)" : true),
       modifierConvention: "rscss",
     }),
