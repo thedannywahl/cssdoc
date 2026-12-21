@@ -109,23 +109,17 @@ class CaptureSource {
     collectTypeImports(this.parsed, this.imports);
   }
   private reference(type: CaptureType): TypeImport | undefined {
-    if (type.type === "TSTypeReference" && type.typeName.type === "Identifier") {
-      return this.imports.get(type.typeName.name);
-    }
-    if (
-      type.type === "TSTypeReference" &&
-      type.typeName.type === "TSQualifiedName" &&
-      type.typeName.left.type === "Identifier"
-    ) {
-      const namespace = this.imports.get(type.typeName.left.name);
-      if (namespace?.name === "*") {
-        return { name: type.typeName.right.name, source: namespace.source };
-      }
-    }
     if (type.type === "TSImportType" && type.qualifier?.type === "Identifier") {
       return { name: type.qualifier.name, source: type.source.value };
     }
-    return undefined;
+    if (type.type !== "TSTypeReference") return undefined;
+    const name = type.typeName;
+    if (name.type === "Identifier") return this.imports.get(name.name);
+    if (name.type !== "TSQualifiedName" || name.left.type !== "Identifier") return undefined;
+    const namespace = this.imports.get(name.left.name);
+    return namespace?.name === "*"
+      ? { name: name.right.name, source: namespace.source }
+      : undefined;
   }
 
   private contracts(type: CaptureType): CaptureType[] {
