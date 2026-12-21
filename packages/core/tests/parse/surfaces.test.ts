@@ -2,27 +2,32 @@ import { expect, test } from "vite-plus/test";
 
 import { parseCssDocs } from "../../src/parse.ts";
 
-test("authored replacement metadata sets the modifier's canonical", () => {
-  const [comp] = parseCssDocs(
-    `/**\n * @component alert\n * @modifier -variant-error {@deprecated} {@replacement -color-danger}\n */\n` +
+test.each([
+  {
+    field: "deprecated",
+    source:
+      `/**\n * @component alert\n * @modifier -variant-error {@deprecated} {@replacement -color-danger}\n */\n` +
       `.alert.-variant-error { color: red; }\n.alert.-color-danger {}`,
-    { modifierConvention: "rscss" },
-  );
-  const alias = comp.modifiers.find((m) => m.name === "-variant-error")!;
-
-  expect(alias.deprecated?.canonical).toBe("-color-danger");
-});
-
-test("authored alias metadata sets the modifier's alias canonical", () => {
-  const [comp] = parseCssDocs(
-    `/**\n * @component breadcrumb\n * @modifier -size-small {@alias -size-sm}\n */\n` +
+    modifier: "-variant-error",
+    canonical: "-color-danger",
+  },
+  {
+    field: "alias",
+    source:
+      `/**\n * @component breadcrumb\n * @modifier -size-small {@alias -size-sm}\n */\n` +
       `.breadcrumb.-size-sm { font-size: 0.875rem; }\n.breadcrumb.-size-small {}`,
-    { modifierConvention: "rscss" },
-  );
-  const alias = comp.modifiers.find((m) => m.name === "-size-small")!;
+    modifier: "-size-small",
+    canonical: "-size-sm",
+  },
+] as const)(
+  "authored $field metadata sets the modifier's canonical",
+  ({ source, modifier, field, canonical }) => {
+    const [comp] = parseCssDocs(source, { modifierConvention: "rscss" });
+    const alias = comp.modifiers.find((m) => m.name === modifier)!;
 
-  expect(alias.alias?.canonical).toBe("-size-sm");
-});
+    expect(alias[field]?.canonical).toBe(canonical);
+  },
+);
 
 test("an authored `@alias` cannot promote an unrecognized modifier under the default convention", () => {
   const [comp] = parseCssDocs(
