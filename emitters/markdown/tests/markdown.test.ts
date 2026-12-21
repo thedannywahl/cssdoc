@@ -109,36 +109,46 @@ test("keeps modifier family coverage within the owning part", () => {
   expect(output).toContain("| `.card__body--size-large` (part: `card__footer`) | — |");
 });
 
-test("renders part pseudo selectors and aliases without exposing private prose", () => {
-  const [entry] = parseCssDocs(PART_PSEUDO_CSS);
+test.each([
+  {
+    title: "renders part pseudo selectors and aliases without exposing private prose",
+    css: PART_PSEUDO_CSS,
+    present: [
+      "`.card__body::before` (part: `body`; as `decoration`)",
+      "Public decoration.",
+      "`.card__body::after` (part: `body`)",
+    ],
+    absent: "Secret decoration.",
+  },
+  {
+    title: "renders part states with their owners and keeps private state prose out",
+    css: PART_STATE_CSS,
+    present: [
+      "`:disabled`",
+      "`.card__body:disabled` (part: `body`)",
+      "Body disabled.",
+      "`.card__footer:disabled` (part: `card__footer`)",
+    ],
+    absent: "Secret state.",
+  },
+  {
+    title: "renders part modifiers with ownership, status, and public prose",
+    css: PART_MODIFIER_CSS,
+    present: [
+      "`condensed` (`.card__body--compact`) (part: `body`)",
+      "Interaction",
+      "Compact body.",
+      "`.card__body--secret` (part: `body`)",
+    ],
+    absent: "Secret modifier.",
+  },
+])("$title", ({ css, present, absent }) => {
+  const [entry] = parseCssDocs(css);
   const output = renderEntry(entry);
 
-  expect(output).toContain("`.card__body::before` (part: `body`; as `decoration`)");
-  expect(output).toContain("Public decoration.");
-  expect(output).toContain("`.card__body::after` (part: `body`)");
-  expect(output).not.toContain("Secret decoration.");
-});
+  for (const expected of present) expect(output).toContain(expected);
 
-test("renders part states with their owners and keeps private state prose out", () => {
-  const [entry] = parseCssDocs(PART_STATE_CSS);
-  const output = renderEntry(entry);
-
-  expect(output).toContain("`:disabled`");
-  expect(output).toContain("`.card__body:disabled` (part: `body`)");
-  expect(output).toContain("Body disabled.");
-  expect(output).toContain("`.card__footer:disabled` (part: `card__footer`)");
-  expect(output).not.toContain("Secret state.");
-});
-
-test("renders part modifiers with ownership, status, and public prose", () => {
-  const [entry] = parseCssDocs(PART_MODIFIER_CSS);
-  const output = renderEntry(entry);
-
-  expect(output).toContain("`condensed` (`.card__body--compact`) (part: `body`)");
-  expect(output).toContain("Interaction");
-  expect(output).toContain("Compact body.");
-  expect(output).toContain("`.card__body--secret` (part: `body`)");
-  expect(output).not.toContain("Secret modifier.");
+  expect(output).not.toContain(absent);
 });
 
 test("renders public structured links in record deprecation guidance", () => {

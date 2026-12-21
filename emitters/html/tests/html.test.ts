@@ -26,40 +26,46 @@ test("identifies family-covered modifiers without replacing concrete description
   expect(html).toContain("<code>.--position-fixed</code></td><td>—");
 });
 
-test("renders part pseudo selectors and aliases without exposing private prose", () => {
-  const [entry] = parseCssDocs(PART_PSEUDO_CSS);
+test.each([
+  {
+    title: "renders part pseudo selectors and aliases without exposing private prose",
+    css: PART_PSEUDO_CSS,
+    present: [
+      "<code>.card__body::before</code> (part: <code>body</code>; as <code>decoration</code>)",
+      "Public decoration.",
+      "<code>.card__body::after</code> (part: <code>body</code>)",
+    ],
+    absent: "Secret decoration.",
+  },
+  {
+    title: "renders part states with their owners and keeps private state prose out",
+    css: PART_STATE_CSS,
+    present: [
+      "<code>:disabled</code>",
+      "<code>.card__body:disabled</code> (part: <code>body</code>)",
+      "Body disabled.",
+      "<code>.card__footer:disabled</code> (part: <code>card__footer</code>)",
+    ],
+    absent: "Secret state.",
+  },
+  {
+    title: "renders part modifiers with ownership, status, and public prose",
+    css: PART_MODIFIER_CSS,
+    present: [
+      "<code>condensed</code> (<code>.card__body--compact</code>) (part: <code>body</code>)",
+      "Interaction",
+      "Compact body.",
+      "<code>.card__body--secret</code> (part: <code>body</code>)",
+    ],
+    absent: "Secret modifier.",
+  },
+])("$title", ({ css, present, absent }) => {
+  const [entry] = parseCssDocs(css);
   const html = renderPage(entry);
 
-  expect(html).toContain(
-    "<code>.card__body::before</code> (part: <code>body</code>; as <code>decoration</code>)",
-  );
-  expect(html).toContain("Public decoration.");
-  expect(html).toContain("<code>.card__body::after</code> (part: <code>body</code>)");
-  expect(html).not.toContain("Secret decoration.");
-});
+  for (const expected of present) expect(html).toContain(expected);
 
-test("renders part states with their owners and keeps private state prose out", () => {
-  const [entry] = parseCssDocs(PART_STATE_CSS);
-  const html = renderPage(entry);
-
-  expect(html).toContain("<code>:disabled</code>");
-  expect(html).toContain("<code>.card__body:disabled</code> (part: <code>body</code>)");
-  expect(html).toContain("Body disabled.");
-  expect(html).toContain("<code>.card__footer:disabled</code> (part: <code>card__footer</code>)");
-  expect(html).not.toContain("Secret state.");
-});
-
-test("renders part modifiers with ownership, status, and public prose", () => {
-  const [entry] = parseCssDocs(PART_MODIFIER_CSS);
-  const html = renderPage(entry);
-
-  expect(html).toContain(
-    "<code>condensed</code> (<code>.card__body--compact</code>) (part: <code>body</code>)",
-  );
-  expect(html).toContain("Interaction");
-  expect(html).toContain("Compact body.");
-  expect(html).toContain("<code>.card__body--secret</code> (part: <code>body</code>)");
-  expect(html).not.toContain("Secret modifier.");
+  expect(html).not.toContain(absent);
 });
 
 test.each(["refalias", "related", "as"])(
