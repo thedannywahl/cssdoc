@@ -673,17 +673,12 @@ export class CssDocConfigFile {
     if (cached) return cached;
     visited.add(filePath);
     try {
-      if (!existsSync(filePath)) {
-        const missing = empty(true);
-        cache.set(filePath, missing);
-        return missing;
-      }
-
-      const raw = readConfig(filePath, messages);
+      const fileNotFound = !existsSync(filePath);
+      const raw = fileNotFound ? undefined : readConfig(filePath, messages);
       if (!raw) {
-        const invalid = empty(false);
-        cache.set(filePath, invalid);
-        return invalid;
+        const result = empty(fileNotFound);
+        cache.set(filePath, result);
+        return result;
       }
       const extendsFiles = CssDocConfigFile.loadExtends(
         filePath,
