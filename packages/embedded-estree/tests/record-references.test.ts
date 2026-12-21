@@ -24,11 +24,8 @@ test("connects unique records through direct same-file template uses", () => {
   ].join("\r\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
   const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { oxc, babel } = parsePrograms(source);
 
-  expect(oxc.errors).toEqual([]);
-
-  for (const program of [oxc.program, babel]) {
+  for (const program of parsePrograms(source)) {
     const references = findEstreeRecordReferences(source, projection, program, entries);
 
     expect(
@@ -64,11 +61,8 @@ test("selects only documented composition templates in standalone statements", (
   ].join("\r\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
   const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { oxc, babel } = parsePrograms(source);
 
-  expect(oxc.errors).toEqual([]);
-
-  for (const program of [oxc.program, babel]) {
+  for (const program of parsePrograms(source)) {
     const references = findEstreeCompositionReferences(source, projection, program, entries);
 
     expect(references).toMatchObject([
@@ -159,11 +153,8 @@ test("identifies only unambiguously undocumented component selectors", () => {
   ].join("\r\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
   const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { oxc, babel } = parsePrograms(source);
 
-  expect(oxc.errors).toEqual([]);
-
-  for (const program of [oxc.program, babel]) {
+  for (const program of parsePrograms(source)) {
     const references = findEstreeUndocumentedSelectorReferences(
       source,
       projection,

@@ -19,11 +19,8 @@ test("associates named and default imports with their containing records", () =>
   ].join("\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
   const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { oxc, babel } = parsePrograms(source);
 
-  expect(oxc.errors).toEqual([]);
-
-  for (const program of [oxc.program, babel]) {
+  for (const program of parsePrograms(source)) {
     const imports = findEstreeRecordImports(source, projection, program, entries);
 
     expect(

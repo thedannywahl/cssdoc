@@ -17,11 +17,8 @@ test("connects named and default exports to uniquely documented templates", () =
   ].join("\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
   const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { oxc, babel } = parsePrograms(source);
 
-  expect(oxc.errors).toEqual([]);
-
-  for (const program of [oxc.program, babel]) {
+  for (const program of parsePrograms(source)) {
     const exports = findEstreeRecordExports(source, projection, program, entries);
 
     expect(

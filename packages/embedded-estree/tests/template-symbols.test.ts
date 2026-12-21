@@ -1,9 +1,9 @@
-import { parse } from "@babel/parser";
 import { projectCssWithInterpolations } from "@cssdoc/embedded";
 import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { findEstreeTemplateSymbols } from "../src/index.ts";
+import { parsePrograms } from "./parser-fixture.ts";
 
 test("discovers scanner-owned host bindings and their exports across parsers", () => {
   const source = [
@@ -17,10 +17,6 @@ test("discovers scanner-owned host bindings and their exports across parsers", (
     "const other = html`.not-css {}`;",
   ].join("\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
-  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
-  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
-
-  expect(oxc.errors).toEqual([]);
 
   const expected = [
     ["Card", "component", true, ".card { color: red }"],
@@ -29,7 +25,7 @@ test("discovers scanner-owned host bindings and their exports across parsers", (
     ["Form", "component", false, ".form {}"],
     ["Card", "component", false, ".local {}"],
   ];
-  for (const program of [babel, oxc.program]) {
+  for (const program of parsePrograms(source)) {
     const symbols = findEstreeTemplateSymbols(program, projection);
 
     expect(
@@ -91,12 +87,8 @@ test("retains actual exported names without attributing exports to shadowed bind
     "function render() { const Card = styled.div`.local {}`; }",
   ].join("\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
-  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
-  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
 
-  expect(oxc.errors).toEqual([]);
-
-  for (const program of [oxc.program, babel]) {
+  for (const program of parsePrograms(source)) {
     expect(
       findEstreeTemplateSymbols(program, projection).map(({ name, exportedNames }) => [
         name,

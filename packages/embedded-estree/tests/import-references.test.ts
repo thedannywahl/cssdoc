@@ -15,11 +15,8 @@ test("collects direct value imports with scanner-owned UTF-16 ranges", () => {
     "const sheet = css`${common} ${Button}:hover .card {} ${TypeOnly} ${Skip} ${tokens}`;",
   ].join("\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
-  const { oxc, babel } = parsePrograms(source);
 
-  expect(oxc.errors).toEqual([]);
-
-  for (const program of [oxc.program, babel]) {
+  for (const program of parsePrograms(source)) {
     const references = findEstreeImportReferences(program, projection);
 
     expect(
@@ -42,11 +39,8 @@ test("resolves string-literal export names in imports", () => {
     "const sheet = css`${Button}:hover .card {}`;",
   ].join("\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
-  const { oxc, babel } = parsePrograms(source);
 
-  expect(oxc.errors).toEqual([]);
-
-  for (const program of [oxc.program, babel]) {
+  for (const program of parsePrograms(source)) {
     expect(findEstreeImportReferences(program, projection)).toMatchObject([
       { localName: "Button", importedName: "button-view", specifier: "./button" },
     ]);
