@@ -113,7 +113,13 @@ class CaptureSource {
       return { name: type.qualifier.name, source: type.source.value };
     }
     if (type.type !== "TSTypeReference") return undefined;
-    const name = type.typeName;
+    return this.typeReference(type.typeName);
+  }
+
+  /** Resolves direct imports and namespace-qualified type names. */
+  private typeReference(
+    name: Extract<CaptureType, { type: "TSTypeReference" }>["typeName"],
+  ): TypeImport | undefined {
     if (name.type === "Identifier") return this.imports.get(name.name);
     if (name.type !== "TSQualifiedName" || name.left.type !== "Identifier") return undefined;
     const namespace = this.imports.get(name.left.name);
