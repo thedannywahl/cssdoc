@@ -15,6 +15,31 @@ test("classifies and renders BEM modifiers, element usages, and unrelated classe
   expect(matcher.matchesModifier("card--size-*", "other--size-large")).toBe(false);
 });
 
+test("collects BEM elements and deduplicates their modifiers", () => {
+  const matcher = new ModifierMatcher(resolveModifierConvention("bem"));
+  const elements = matcher.elementsIn(
+    ".card__title.card__title--large, .card__title--large, .card__title--small, .card__icon",
+    "card",
+  );
+
+  expect(elements).toMatchObject([
+    {
+      name: "card__title",
+      modifiers: [{ name: "card__title--large" }, { name: "card__title--small" }],
+    },
+    { name: "card__icon", modifiers: [] },
+  ]);
+  expect(
+    new ModifierMatcher(resolveModifierConvention("rscss")).elementsIn(".card__title", "card"),
+  ).toEqual([]);
+  expect(
+    new ModifierMatcher({ structure: "suffix", separator: "--" }).elementsIn(
+      ".card__title",
+      "card",
+    ),
+  ).toEqual([]);
+});
+
 test("classifies chained states separately from modifiers and their base", () => {
   const matcher = new ModifierMatcher(
     resolveModifierConvention({
