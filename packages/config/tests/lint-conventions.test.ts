@@ -8,11 +8,11 @@ import { afterAll, expect, test, vi } from "vite-plus/test";
 
 import { CSSDOC_TAG_NAMES } from "../../spec/src/index.ts";
 import {
-  createRootFixture,
   lintDiagnosticFileLines,
   lintDiagnosticLines,
   lintInRootAndCli,
   parseLintOutput,
+  withRootFixture,
   writeConfigTestTsconfig,
 } from "./toolchain-fixture.ts";
 
@@ -84,8 +84,7 @@ test("unassigned CSS imports are allowed while other side-effect imports warn", 
 
 test("style fixes preserve explicit Vitest imports, strict assertions, and catalog order", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "style-check-");
-  try {
+  withRootFixture(root, "style-check-", (directory) => {
     const file = join(directory, "style.test.ts");
     writeFileSync(
       file,
@@ -127,15 +126,12 @@ test("style fixes preserve explicit Vitest imports, strict assertions, and catal
     expect(fixed).toContain("expect(actual).toBe(true)");
     expect(fixed).toContain("expect(false).toBe(false)");
     expect(fixed).toContain("{ zebra: 1, alpha: 2 }");
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("style lint allows literal security fixtures but checks production strings", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "style-check-");
-  try {
+  withRootFixture(root, "style-check-", (directory) => {
     const source = 'const template = "${value}";\nconst url = "javascript:alert(1)";\n';
     const diagnostics = (name: string) => {
       const file = join(directory, name);
@@ -153,15 +149,12 @@ test("style lint allows literal security fixtures but checks production strings"
       expect(fixture).not.toContain(rule);
       expect(production).toContain(rule);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("restriction lint preserves repository conventions and checks unsafe forms", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "restriction-check-");
-  try {
+  withRootFixture(root, "restriction-check-", (directory) => {
     const diagnostics = (name: string, source: string) => {
       const file = join(directory, name);
       mkdirSync(dirname(file), { recursive: true });
@@ -236,9 +229,7 @@ test("restriction lint preserves repository conventions and checks unsafe forms"
     expect(diagnostics("ambient.d.ts", 'declare module "example" {}')).not.toContain(
       "import(unambiguous)",
     );
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test.each([
@@ -449,8 +440,7 @@ test.each([
   },
 ])("$title", ({ prefix, fileName, source, rule, lines }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, prefix);
-  try {
+  withRootFixture(root, prefix, (directory) => {
     const file = join(directory, fileName);
     writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCli(root, file)) {
@@ -459,15 +449,12 @@ test.each([
         lines.map((line) => ["warning", line]),
       );
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("import lint flags anonymous default exports", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "default-export-check-");
-  try {
+  withRootFixture(root, "default-export-check-", (directory) => {
     const unsafe = join(directory, "unsafe.mjs");
     const safe = join(directory, "safe.mjs");
     writeFileSync(unsafe, "export default { name: 'card' };\n");
@@ -485,16 +472,13 @@ test("import lint flags anonymous default exports", () => {
           .map(({ severity, filename }) => [severity, filename.endsWith("unsafe.mjs")]),
       ).toEqual([["warning", true]]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("promise lint checks rejection handlers and prefers await, including for VS Code", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const vscode = fileURLToPath(new URL("../../../servers/vscode/", import.meta.url));
-  const directory = createRootFixture(root, "promise-catch-check-");
-  try {
+  withRootFixture(root, "promise-catch-check-", (directory) => {
     const file = join(directory, "promises.mjs");
     const extension = join(vscode, "src/index.ts");
     writeFileSync(
@@ -526,15 +510,12 @@ test("promise lint checks rejection handlers and prefers await, including for VS
         ["warning", true, 3],
       ]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("JSDoc lint requires documented types in JavaScript but not TypeScript", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "jsdoc-types-check-");
-  try {
+  withRootFixture(root, "jsdoc-types-check-", (directory) => {
     const javascript = join(directory, "example.mjs");
     const typescript = join(directory, "example.ts");
     writeFileSync(
@@ -570,15 +551,12 @@ test("JSDoc lint requires documented types in JavaScript but not TypeScript", ()
         lintDiagnosticFileLines(result.stdout, "jsdoc(require-throws-type)", "example.mjs"),
       ).toEqual([["warning", true, 1]]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("import lint uses top-level type imports only when every import is a type", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "type-specifier-check-");
-  try {
+  withRootFixture(root, "type-specifier-check-", (directory) => {
     writeFileSync(
       join(directory, "dependency.ts"),
       "export interface Item { name: string; }\nexport const value = 1;\n",
@@ -601,9 +579,7 @@ test("import lint uses top-level type imports only when every import is a type",
         [["warning", 1]],
       );
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("model schema inference rejects drift in optional nested model fields", () => {
@@ -695,8 +671,7 @@ test("type-aware lint flags redundant assertions and distinguishes non-null from
 
 test("lint hoists independent production functions but preserves closures and test-local helpers", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "function-scope-check-");
-  try {
+  withRootFixture(root, "function-scope-check-", (directory) => {
     const file = join(directory, "scope.mjs");
     const fixture = join(directory, "scope.test.mjs");
     const source = [
@@ -720,9 +695,7 @@ test("lint hoists independent production functions but preserves closures and te
         lintDiagnosticFileLines(result.stdout, "unicorn(consistent-function-scoping)", "scope.mjs"),
       ).toEqual([["warning", true, 1]]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test.each([
