@@ -460,12 +460,7 @@ function normalizeQueryStandardNode(node: CssNode, state: QueryNormalization): v
   else if (node.type === "Dimension" || node.type === "Number") {
     normalizeNumericValue(node, state, (unit) => queryKeyword(unit, state));
   } else if (node.type === "Condition") normalizeQueryCondition(node, state);
-  else if (
-    node.type !== "AtrulePrelude" &&
-    node.type !== "MediaQueryList" &&
-    node.type !== "FeatureRange" &&
-    node.type !== "Ratio"
-  ) {
+  else if (!["AtrulePrelude", "MediaQueryList", "FeatureRange", "Ratio"].includes(node.type)) {
     state.unsupported = true;
   }
 }
