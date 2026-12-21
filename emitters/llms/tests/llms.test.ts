@@ -11,6 +11,7 @@ import {
   PART_MODIFIER_CSS,
   PART_PSEUDO_CSS,
   PART_STATE_CSS,
+  PRIVATE_LINK_LABEL_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
 import { renderLlms, writeLlms } from "../src/index.ts";
 
@@ -388,10 +389,7 @@ test("projects private links in llms output", () => {
 });
 
 test("private-link labels stay plain and escaped in llms Markdown", () => {
-  const css = `/** @component visible - Read {@link component:card | <tag>{{secret}}}.
- */ .visible {}
-/** @component card {@private} */ .card {}`;
-  const index = createIndex(css);
+  const index = createIndex(PRIVATE_LINK_LABEL_CSS);
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
   const digest = renderLlms(index.entries, { lookupFor: () => lookup });
 

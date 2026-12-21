@@ -15,6 +15,7 @@ import {
   PART_STATE_CSS,
   PRIVATE_CHILD_EXAMPLE_CSS,
   PRIVATE_EXAMPLE_CSS,
+  PRIVATE_LINK_LABEL_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
@@ -569,10 +570,7 @@ test("private example links project to plain legacy-example text", () => {
 });
 
 test("private-link labels stay escaped HTML text", () => {
-  const css = `/** @component visible - Read {@link component:card | <tag>{{secret}}}.
- */ .visible {}
-/** @component card {@private} */ .card {}`;
-  const index = createIndex(css);
+  const index = createIndex(PRIVATE_LINK_LABEL_CSS);
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
   const html = renderPage(index.entries[0], { lookupFor: () => lookup });
 

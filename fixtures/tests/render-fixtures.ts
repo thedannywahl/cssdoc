@@ -46,6 +46,10 @@ export const INHERITED_PRIVATE_EXAMPLE_CSS = `/** @component base {@private} - S
  * @extends base
  */ .child {}`;
 
+export const PRIVATE_LINK_LABEL_CSS = `/** @component visible - Read {@link component:card | <tag>{{secret}}}.
+ */ .visible {}
+/** @component card {@private} */ .card {}`;
+
 export const MEMBER_NAMES_CSS = `/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.
  * @part .button__icon {@as glyph} - Icon.
