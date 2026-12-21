@@ -726,6 +726,21 @@ test("ordinary comments cannot steal a record's source scope occurrences", () =>
   expect(index.records[1].docCommentSpan?.start.line).toBe(7);
 });
 
+function conditionFixture<Result>(
+  css: string,
+  resolveReference: (...args: Parameters<typeof resolveMediaMemberReference>) => Result,
+) {
+  const index = createIndex(css, { file: "cards.css" });
+  const resolve = (text: string, scopeIndex = index, complete = true): Result => {
+    const parsed = parseReference(text);
+    if (!parsed.ok) throw new Error(parsed.error);
+    return resolveReference(parsed.reference, {
+      workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
+    });
+  };
+  return { css, index, resolve };
+}
+
 function mediaFixture() {
   const css = `/** @component card */
 @media screen and (min-width: 40rem) {
@@ -741,15 +756,7 @@ function mediaFixture() {
 @media (width: 9007199254740993px) { .card {} }
 /** @component other */
 @media (color) { .other {} }`;
-  const index = createIndex(css, { file: "cards.css" });
-  const resolve = (text: string, scopeIndex = index, complete = true) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return resolveMediaMemberReference(parsed.reference, {
-      workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
-    });
-  };
-  return { css, index, resolve };
+  return conditionFixture(css, resolveMediaMemberReference);
 }
 
 test("media members preserve owned source occurrences and ambiguity", () => {
@@ -841,15 +848,7 @@ function containerFixture() {
 @container (height > 1px) { @keyframes fade { from { opacity: 0 } } }
 /** @component other */
 @container (width > 10px) { .other {} }`;
-  const index = createIndex(css, { file: "cards.css" });
-  const resolve = (text: string, scopeIndex = index, complete = true) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return resolveContainerMemberReference(parsed.reference, {
-      workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
-    });
-  };
-  return { css, index, resolve };
+  return conditionFixture(css, resolveContainerMemberReference);
 }
 
 test("container members preserve owned occurrences and named query identity", () => {
@@ -1037,15 +1036,7 @@ function supportsFixture() {
 @supports (color: red) { @keyframes fade { from { opacity: 0 } } }
 /** @component other */
 @supports (display: flex) { .other {} }`;
-  const index = createIndex(css, { file: "cards.css" });
-  const resolve = (text: string, scopeIndex = index, complete = true) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return resolveSupportsMemberReference(parsed.reference, {
-      workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
-    });
-  };
-  return { css, index, resolve };
+  return conditionFixture(css, resolveSupportsMemberReference);
 }
 
 test("supports members preserve occurrences and value case sensitivity", () => {
