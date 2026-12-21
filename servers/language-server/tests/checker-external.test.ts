@@ -45,7 +45,18 @@ test("tracks external extended configs and imported types for live watching", ()
     expect(projects.resolve(path, source, projection, new Map())).toContainEqual(
       expect.objectContaining({ kind: "literal", value: "wide" }),
     );
-    expect(projects.externalInputs).toEqual(expect.arrayContaining([base, types]));
+    expect(projects.externalInputs).toEqual([base, types].toSorted());
+    expect(changed).toHaveBeenCalledOnce();
+
+    const updated = `${source}\n`;
+    projects.resolve(
+      path,
+      updated,
+      projectCssWithInterpolations(updated, { ...createBabelEmbeddedOptions(path), host: "js" }),
+      new Map(),
+    );
+
+    expect(projects.externalInputs).toEqual([base, types].toSorted());
     expect(changed).toHaveBeenCalledOnce();
     expect(
       watcherPatterns({

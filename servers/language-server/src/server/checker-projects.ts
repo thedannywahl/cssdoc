@@ -249,21 +249,20 @@ export class CheckerProjects {
   }
 
   private updateExternalPaths(): void {
-    const paths = new Set<string>();
-    for (const [config, project] of this.projects) {
+    const paths = [...this.projects].flatMap(([config, project]) => {
       const compilerProject = project.snapshot.getConfiguredProject(config);
-      if (!compilerProject) continue;
+      if (!compilerProject) return [];
       const { program } = compilerProject;
-      for (const path of program.getConfigFileNames()) {
-        if (!this.rootFor(path)) paths.add(path);
-      }
-      for (const path of program.getSourceFileNames()) {
-        if (this.rootFor(path)) continue;
-        const sourceFile = program.getSourceFile(path);
-        if (sourceFile && !program.isSourceFileDefaultLibrary(sourceFile)) paths.add(path);
-      }
-    }
-    const next = [...paths].toSorted();
+      return [
+        ...program.getConfigFileNames().filter((path) => !this.rootFor(path)),
+        ...program.getSourceFileNames().filter((path) => {
+          if (this.rootFor(path)) return false;
+          const sourceFile = program.getSourceFile(path);
+          return sourceFile !== undefined && !program.isSourceFileDefaultLibrary(sourceFile);
+        }),
+      ];
+    });
+    const next = [...new Set(paths)].toSorted();
     if (
       next.length === this.externalPaths.length &&
       next.every((path, index) => path === this.externalPaths[index])
