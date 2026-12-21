@@ -49,7 +49,8 @@ Existing build, check, test, and publish checks remain required.
 Full and production dead-code/dependency gates and the architecture gate now run through
 `vp run check:fallow` as part of the existing check and readiness paths. The duplication and
 strict health gates are required there too. Stage 7's health and production-source Oxlint budgets
-are active; CRAP findings remain advisory and don't block the structural health gate.
+are active; moderate-or-higher complexity and CRAP findings block the health gate. Without runtime
+coverage, Fallow's CRAP scores are estimates based on static test reachability.
 
 The duplication gate includes test and mock files as well as production code. Fallow's generated
 output exclusions remain explicit in the config. The whole-workspace gate fails when adjusted
