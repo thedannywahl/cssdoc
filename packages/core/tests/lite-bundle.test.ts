@@ -364,20 +364,21 @@ async function liteDependencyInputs(contents: string): Promise<string[]> {
   return Object.keys(graph.metafile.inputs);
 }
 
-test("the lite dependency audit recognizes a transitive Markdown engine", async () => {
-  const inputs = await liteDependencyInputs(
-    'export { fromMarkdown } from "mdast-util-from-markdown";',
-  );
+test.each([
+  {
+    name: "a transitive Markdown engine",
+    contents: 'export { fromMarkdown } from "mdast-util-from-markdown";',
+    matches: isMarkdownEngine,
+  },
+  {
+    name: "the runtime model validator",
+    contents: 'export { validateCssDocModel } from "@cssdoc/core/schema";',
+    matches: isModelValidator,
+  },
+])("the lite dependency audit recognizes $name", async ({ contents, matches }) => {
+  const inputs = await liteDependencyInputs(contents);
 
-  expect(inputs.some((path) => isMarkdownEngine(path))).toBe(true);
-});
-
-test("the lite dependency audit recognizes the runtime model validator", async () => {
-  const inputs = await liteDependencyInputs(
-    'export { validateCssDocModel } from "@cssdoc/core/schema";',
-  );
-
-  expect(inputs.some((path) => isModelValidator(path))).toBe(true);
+  expect(inputs.some((path) => matches(path))).toBe(true);
 });
 
 test("the lite dependency audit recognizes the full CSS parser but permits its selector parser", async () => {
