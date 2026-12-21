@@ -78,13 +78,12 @@ function sourceMapPaths(mapPath: string): string[] {
     value === null ||
     !("sources" in value) ||
     !Array.isArray(value.sources) ||
-    !value.sources.every((source: unknown) => typeof source === "string") ||
-    ("sourceRoot" in value && typeof value.sourceRoot !== "string")
+    !value.sources.every((source: unknown) => typeof source === "string")
   ) {
     throw new Error(`Invalid source map: ${mapPath}`);
   }
-  const sourceRoot =
-    "sourceRoot" in value && typeof value.sourceRoot === "string" ? value.sourceRoot : "";
+  const sourceRoot = "sourceRoot" in value ? value.sourceRoot : "";
+  if (typeof sourceRoot !== "string") throw new TypeError(`Invalid source map: ${mapPath}`);
   return value.sources.map((source: string) => resolve(dirname(mapPath), sourceRoot, source));
 }
 
