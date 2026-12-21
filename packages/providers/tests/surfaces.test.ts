@@ -528,6 +528,12 @@ test("pseudo-element subjects are validated and AST-derived pseudo-elements need
 });
 
 test("at-rule surface tags must match AST-derived functions, keyframes, and layers", () => {
+  const expectAtRuleTags = (diagnostics: ReturnType<typeof lintModel>) =>
+    expect(diagnostics.map(({ tag }) => tag ?? "").sort((a, b) => a.localeCompare(b))).toEqual([
+      "function",
+      "keyframes",
+      "layer",
+    ]);
   const missing = lintModel(
     createIndex(`/** @component spinner - A spinner.
  * @function --missing - Missing function.
@@ -537,12 +543,7 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
 .spinner {}`),
   );
 
-  expect(
-    missing
-      .filter(({ rule }) => rule === "surface-not-found")
-      .map(({ tag }) => tag ?? "")
-      .sort((a, b) => a.localeCompare(b)),
-  ).toEqual(["function", "keyframes", "layer"]);
+  expectAtRuleTags(missing.filter(({ rule }) => rule === "surface-not-found"));
 
   const invalid = lintModel(
     createIndex(`/** @component spinner - A spinner.
@@ -553,12 +554,7 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
 .spinner {}`),
   );
 
-  expect(
-    invalid
-      .filter(({ rule }) => rule === "invalid-surface-subject")
-      .map(({ tag }) => tag ?? "")
-      .sort((a, b) => a.localeCompare(b)),
-  ).toEqual(["function", "keyframes", "layer"]);
+  expectAtRuleTags(invalid.filter(({ rule }) => rule === "invalid-surface-subject"));
 
   const escapedLayer = createIndex(`/** @component spinner - A spinner.
  * @layer \\63 omponents - Component layer.
@@ -580,11 +576,7 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
 .spinner {}`),
   ).filter(({ rule }) => rule === "undocumented-surface");
 
-  expect(undocumented.map(({ tag }) => tag ?? "").sort((a, b) => a.localeCompare(b))).toEqual([
-    "function",
-    "keyframes",
-    "layer",
-  ]);
+  expectAtRuleTags(undocumented);
 });
 
 test("validates and documents each layer in a comma-separated subject", () => {
