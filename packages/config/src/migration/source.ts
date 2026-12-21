@@ -98,7 +98,7 @@ export function inspectUnindexedLegacyTags(
 ): SourceMigrationIssue[] {
   const indexedStarts = new Set(
     authoredDocTags(index).flatMap((tag) => {
-      const range = tag.span && sourceRangeForSpan(source, tag.span);
+      const range = sourceRangeForSpan(source, tag.span);
       return range ? [range.start] : [];
     }),
   );
@@ -203,8 +203,11 @@ function sourceOffset(
 /** Maps an index source span into offsets in the original CSS file. */
 export function sourceRangeForSpan(
   source: string,
-  span: { start: { line: number; column: number }; end: { line: number; column: number } },
+  span:
+    | { start: { line: number; column: number }; end: { line: number; column: number } }
+    | undefined,
 ): CssDocConfigMigrationRange | undefined {
+  if (span === undefined) return undefined;
   const start = sourceOffset(source, span.start);
   const end = sourceOffset(source, span.end);
   return start === undefined || end === undefined ? undefined : { start, end };

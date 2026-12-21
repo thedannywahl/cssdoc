@@ -229,7 +229,7 @@ function inspectLegacySurfaceAlias(
   const candidate = legacySurfaceAliasArgument(tag);
   if (!candidate) return empty;
   const { kind, argument, selector, match } = candidate;
-  const range = tag.span && sourceRangeForSpan(source, tag.span);
+  const range = sourceRangeForSpan(source, tag.span);
   if (!range) return empty;
   if (!candidate.metadataSuffixValid) {
     return legacySurfaceAliasMetadataIssue(range);
@@ -237,12 +237,12 @@ function inspectLegacySurfaceAlias(
   const selectors = record.selectorSources ?? [];
   const full = legacySurfaceFullMatch(candidate, selectors);
   const prefix = matchSelectorSubject(selector, selectors, kind);
-  const edit =
-    full === "missing" && prefix === "found"
-      ? legacySurfaceAliasEdit(source, tag, argument, match)
-      : undefined;
-  if (edit) return { edits: [edit], issues: [] };
-  if (full === "found" && prefix !== "found") return empty;
+  if (prefix !== "found") {
+    if (full === "found") return empty;
+  } else if (full === "missing") {
+    const edit = legacySurfaceAliasEdit(source, tag, argument, match);
+    if (edit) return { edits: [edit], issues: [] };
+  }
   return {
     edits: [],
     issues: [

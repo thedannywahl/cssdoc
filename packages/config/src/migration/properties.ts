@@ -14,7 +14,7 @@ const LEGACY_PROPERTY_SYNTAX: RegExp = /^\s+<[\w-]+>/u;
 
 /** Reports a descriptor that cannot be rewritten safely. */
 function propertySyntaxReview(source: string, tag: AuthoredDocTag): SourceMigrationIssue[] {
-  const range = tag.span === undefined ? undefined : sourceRangeForSpan(source, tag.span);
+  const range = sourceRangeForSpan(source, tag.span);
   return range
     ? [
         {

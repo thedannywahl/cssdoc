@@ -320,7 +320,7 @@ function inspectLegacySummary(
 } {
   const tags = (record.authoredDocTags ?? []).filter((candidate) => isLegacySummaryTag(candidate));
   const tag = tags[0];
-  const range = tag?.span === undefined ? undefined : sourceRangeForSpan(source, tag.span);
+  const range = sourceRangeForSpan(source, tag?.span);
   if (tag === undefined || range === undefined) return { edits: [] };
   const duplicateReason = duplicateSummaryReason(tags);
   return duplicateReason === undefined
@@ -648,7 +648,7 @@ function migratedGrammarIssues(
     ...migratedPartIssues(source, path, index, configuration),
     ...applyDirectives(lintModel(index), source).flatMap((diagnostic) => {
       if (!grammarErrors.has(diagnostic.rule)) return [];
-      const range = diagnostic.span && sourceRangeForSpan(source, diagnostic.span);
+      const range = sourceRangeForSpan(source, diagnostic.span);
       if (range === undefined) {
         throw new Error(`Cannot map migrated diagnostic ${diagnostic.rule} in ${path}.`);
       }

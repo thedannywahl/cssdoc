@@ -62,8 +62,8 @@ function migrateLegacyModifierFlag(
   tag: AuthoredDocTag,
   marker: string,
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
-  const range = tag.span && sourceRangeForSpan(source, tag.span);
-  const proseRange = tag.prose?.span && sourceRangeForSpan(source, tag.prose.span);
+  const range = sourceRangeForSpan(source, tag.span);
+  const proseRange = sourceRangeForSpan(source, tag.prose?.span);
   if (!range || !proseRange) {
     return legacyModifierFlagIssue(marker, range ?? { start: 0, end: source.length });
   }
@@ -102,8 +102,8 @@ function modifierRelationshipRange(
   tag: AuthoredDocTag,
   prose: string,
 ): CssDocConfigMigrationRange | undefined {
-  const tagRange = tag.span && sourceRangeForSpan(source, tag.span);
-  const proseRange = tag.prose?.span && sourceRangeForSpan(source, tag.prose.span);
+  const tagRange = sourceRangeForSpan(source, tag.span);
+  const proseRange = sourceRangeForSpan(source, tag.prose?.span);
   if (
     !tagRange ||
     !proseRange ||
@@ -181,7 +181,7 @@ function inspectLegacyModifierRelationship(
   if (prose === "@deprecated") return migrateLegacyModifierFlag(source, tag, "@deprecated");
   const edit = legacyModifierLinkEdit(source, index, record, tag, prose);
   if (edit && !prose.startsWith("@alias ")) return { edits: [edit], issues: [] };
-  const range = (tag.span && sourceRangeForSpan(source, tag.span)) ?? {
+  const range = sourceRangeForSpan(source, tag.span) ?? {
     start: 0,
     end: source.length,
   };
@@ -260,7 +260,7 @@ function inspectLegacyEffectTag(
         code: "ambiguous-legacy-syntax",
         reason:
           "Review the legacy @affects source and target before converting it to a typed @affects block.",
-        ...((tag.span && sourceRangeForSpan(source, tag.span)) ?? { start: 0, end: source.length }),
+        ...(sourceRangeForSpan(source, tag.span) ?? { start: 0, end: source.length }),
       },
     ],
   };
@@ -274,8 +274,8 @@ function legacyEffectEdit(
   tag: AuthoredDocTag,
   prose: string,
 ): SourceMigrationEdit | undefined {
-  const range = tag.span && sourceRangeForSpan(source, tag.span);
-  const proseRange = tag.prose?.span && sourceRangeForSpan(source, tag.prose.span);
+  const range = sourceRangeForSpan(source, tag.span);
+  const proseRange = sourceRangeForSpan(source, tag.prose?.span);
   if (!range || !proseRange || source.slice(proseRange.start, proseRange.end) !== prose) {
     return undefined;
   }
