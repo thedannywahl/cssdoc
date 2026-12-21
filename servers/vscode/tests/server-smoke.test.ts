@@ -262,8 +262,13 @@ async function nextDiagnostics(server: IpcServer, uri: string): Promise<Diagnost
     reject(new Error(`No diagnostics for ${uri}`));
   }, 10_000);
   function onMessage(message: unknown): void {
-    if (typeof message !== "object" || message === null || !("method" in message)) return;
-    if (message.method !== "textDocument/publishDiagnostics" || !("params" in message)) return;
+    if (
+      !isRecord(message) ||
+      message.method !== "textDocument/publishDiagnostics" ||
+      !("params" in message)
+    ) {
+      return;
+    }
     const { params } = message;
     if (!isRecord(params)) {
       reject(new TypeError("Expected diagnostic parameters"));
