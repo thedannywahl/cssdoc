@@ -968,14 +968,24 @@ test("duplicate record ids flag same-kind as error and cross-kind as warning", (
   expect(crossKind.every((d) => d.severity === "warning")).toBe(true);
 });
 
-test("structure record refs flag unknown and ambiguous records", () => {
+test.each([
+  {
+    name: "structure record refs flag unknown and ambiguous records",
+    references: [" *   @ghost {}", " *   @badge {}"],
+    reportsErrors: true,
+  },
+  {
+    name: "typed structure record refs resolve by kind",
+    references: [" *   @component badge {}"],
+    reportsErrors: false,
+  },
+])("$name", ({ references, reportsErrors }) => {
   const css = [
     "/**",
     " * @component shell - Container.",
     " * @structure",
     " * .shell {",
-    " *   @ghost {}",
-    " *   @badge {}",
+    ...references,
     " * }",
     " */",
     ".shell {}",
@@ -989,43 +999,15 @@ test("structure record refs flag unknown and ambiguous records", () => {
     ".badge-layout {}",
   ].join("\n");
 
-  const diagnostics = lintModel(
-    createIndex(css),
-    resolveRuleSeverities({ "duplicate-record-id-cross-kind": "off" }),
+  const diagnostics = new Set(
+    lintModel(
+      createIndex(css),
+      resolveRuleSeverities({ "duplicate-record-id-cross-kind": "off" }),
+    ).map((d) => d.rule),
   );
 
-  expect(diagnostics.map((d) => d.rule)).toContain("reference-not-found");
-  expect(diagnostics.map((d) => d.rule)).toContain("ambiguous-reference");
-});
-
-test("typed structure record refs resolve by kind", () => {
-  const css = [
-    "/**",
-    " * @component shell - Container.",
-    " * @structure",
-    " * .shell {",
-    " *   @component badge {}",
-    " * }",
-    " */",
-    ".shell {}",
-    "/**",
-    " * @component badge - A badge.",
-    " */",
-    ".badge {}",
-    "/**",
-    " * @utility badge - Badge utility.",
-    " */",
-    ".badge-layout {}",
-  ].join("\n");
-  const diagnostics = lintModel(
-    createIndex(css),
-    resolveRuleSeverities({
-      "duplicate-record-id-cross-kind": "off",
-    }),
-  ).map((d) => d.rule);
-
-  expect(diagnostics).not.toContain("reference-not-found");
-  expect(diagnostics).not.toContain("ambiguous-reference");
+  expect(diagnostics.has("reference-not-found")).toBe(reportsErrors);
+  expect(diagnostics.has("ambiguous-reference")).toBe(reportsErrors);
 });
 
 test("typed structure refs flag mismatched kinds", () => {
