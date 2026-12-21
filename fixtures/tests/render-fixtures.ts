@@ -27,3 +27,21 @@ export const PART_MODIFIER_CSS = `/** @component card
 .card__body {}
 .card__body--compact {}
 .card__body--secret {}`;
+
+export const PRIVATE_EXAMPLE_CSS = `/** @component button
+ * @example docs - Visible example.
+ * @example docs {@private} - Private example.
+ */
+.button {}`;
+
+export const MEMBER_NAMES_CSS = `/** @component button - Button.
+ * @modifier .button--busy {@as loading} - Busy.
+ * @part .button__icon {@as glyph} - Icon.
+ * @wrapper .frame {@as shell} - Frame.
+ * @structure
+ * .button { .frame {} }
+ */
+.button {}
+.button--busy {}
+.button__icon {}
+.frame {}`;

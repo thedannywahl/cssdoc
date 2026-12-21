@@ -7,11 +7,13 @@ import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import {
+  MEMBER_NAMES_CSS,
   MODIFIER_FAMILY_CSS,
   PART_MODIFIER_CSS,
   PART_PSEUDO_CSS,
   PART_STATE_CSS,
-} from "../../tests/render-fixtures.ts";
+  PRIVATE_EXAMPLE_CSS,
+} from "../../../fixtures/tests/render-fixtures.ts";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
 
@@ -490,17 +492,7 @@ test("keeps private token prose out of public HTML", () => {
 });
 
 test("renders documentation names alongside CSS selectors", () => {
-  const [entry] = parseCssDocs(`/** @component button - Button.
- * @modifier .button--busy {@as loading} - Busy.
- * @part .button__icon {@as glyph} - Icon.
- * @wrapper .frame {@as shell} - Frame.
- * @structure
- * .button { .frame {} }
- */
-.button {}
-.button--busy {}
-.button__icon {}
-.frame {}`);
+  const [entry] = parseCssDocs(MEMBER_NAMES_CSS);
   const html = renderPage(entry);
 
   expect(html).toContain("<code>loading</code> (<code>.button--busy</code>)");
@@ -583,11 +575,7 @@ test("private-link labels stay escaped HTML text", () => {
 });
 
 test("private examples never appear in HTML output", () => {
-  const [entry] = parseCssDocs(`/** @component button
- * @example docs - Visible example.
- * @example docs {@private} - Private example.
- */
-.button {}`);
+  const [entry] = parseCssDocs(PRIVATE_EXAMPLE_CSS);
   const html = renderPage(entry);
 
   expect(html).toContain("Visible example.");

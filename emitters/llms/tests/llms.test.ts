@@ -11,7 +11,7 @@ import {
   PART_MODIFIER_CSS,
   PART_PSEUDO_CSS,
   PART_STATE_CSS,
-} from "../../tests/render-fixtures.ts";
+} from "../../../fixtures/tests/render-fixtures.ts";
 import { renderLlms, writeLlms } from "../src/index.ts";
 
 test("identifies family-covered modifiers without replacing concrete descriptions", () => {

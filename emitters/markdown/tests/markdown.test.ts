@@ -15,6 +15,13 @@ import { createMarkdownRenderer } from "vitepress";
 import { compileTemplate } from "vue/compiler-sfc";
 
 import {
+  MODIFIER_FAMILY_CSS,
+  PART_MODIFIER_CSS,
+  PART_PSEUDO_CSS,
+  PART_STATE_CSS,
+  PRIVATE_EXAMPLE_CSS,
+} from "../../../fixtures/tests/render-fixtures.ts";
+import {
   CssDocConfiguration as SourceConfiguration,
   CssDocTagDefinition,
 } from "../../../packages/core/src/configuration.ts";
@@ -23,12 +30,6 @@ import { parsePlainDocComment as parseLiteDocComment } from "../../../packages/c
 import { phaseTwoEmbeddedSource } from "../../../packages/embedded/tests/phase-two-fixture.ts";
 import { tokenizeComment } from "../../../syntaxes/cssdoc/codemirror/src/index.ts";
 import { renderPage } from "../../html/src/index.ts";
-import {
-  MODIFIER_FAMILY_CSS,
-  PART_MODIFIER_CSS,
-  PART_PSEUDO_CSS,
-  PART_STATE_CSS,
-} from "../../tests/render-fixtures.ts";
 import { buildCssApi, buildSidebar, parseSidebar, renderEntry, renderIndex } from "../src/index.ts";
 import { escProse } from "../src/render.ts";
 
@@ -400,11 +401,7 @@ test.each(["plain", "markdown", "auto"] as const)(
 );
 
 test("private examples never appear in Markdown output", () => {
-  const [entry] = parseCssDocs(`/** @component button
- * @example docs - Visible example.
- * @example docs {@private} - Private example.
- */
-.button {}`);
+  const [entry] = parseCssDocs(PRIVATE_EXAMPLE_CSS);
   const markdown = renderEntry(entry);
 
   expect(markdown).toContain("Visible example.");

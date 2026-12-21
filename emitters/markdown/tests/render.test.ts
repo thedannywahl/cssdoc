@@ -3,6 +3,7 @@ import { expect, test } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
 import { compileTemplate } from "vue/compiler-sfc";
 
+import { MEMBER_NAMES_CSS } from "../../../fixtures/tests/render-fixtures.ts";
 import { renderEntry, renderIndex } from "../src/render.ts";
 
 test("renders decorator metadata only when requested and nonempty", () => {
@@ -221,17 +222,7 @@ test("escapes authored group headings on the index page", () => {
 });
 
 test("renders documentation names with their CSS selectors", () => {
-  const [entry] = parseCssDocs(`/** @component button - Button.
- * @modifier .button--busy {@as loading} - Busy.
- * @part .button__icon {@as glyph} - Icon.
- * @wrapper .frame {@as shell} - Frame.
- * @structure
- * .button { .frame {} }
- */
-.button {}
-.button--busy {}
-.button__icon {}
-.frame {}`);
+  const [entry] = parseCssDocs(MEMBER_NAMES_CSS);
   const page = renderEntry(entry);
 
   expect(page).toContain("`loading` (`.button--busy`)");
