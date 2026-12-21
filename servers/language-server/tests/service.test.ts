@@ -28,6 +28,23 @@ const sharedService = new CssDocLanguageService(
 );
 const summaryWarnSeverities = resolveRuleSeverities({ "missing-summary": "warn" });
 
+function serviceWithSiblingEntries(
+  own: ReturnType<typeof createIndex>,
+  siblings: ReturnType<typeof parseCssDocs>,
+): CssDocLanguageService {
+  const service = new CssDocLanguageService(own);
+  service.setScopes([
+    {
+      dir: "/app",
+      index: own,
+      siblingIndex: indexFromEntries(siblings),
+      severities: DEFAULT_RULE_SEVERITIES,
+      naming: {},
+    },
+  ]);
+  return service;
+}
+
 test("embedded indexes are reused for unchanged projections and released on close", () => {
   const build = vi.fn<typeof createIndex>(createIndex);
   const cache = new EmbeddedIndexCache(build);
@@ -439,16 +456,7 @@ test("property completions use project author views and public provider views", 
  */ .widget {}
 @property --provider-tone { syntax: "*"; inherits: true; initial-value: red; }
 /** @component hidden {@private} */ .hidden {}`);
-  const svc = new CssDocLanguageService(own);
-  svc.setScopes([
-    {
-      dir: "/app",
-      index: own,
-      siblingIndex: indexFromEntries([...own.entries, ...provider]),
-      severities: DEFAULT_RULE_SEVERITIES,
-      naming: {},
-    },
-  ]);
+  const svc = serviceWithSiblingEntries(own, [...own.entries, ...provider]);
   const text = ".x { color: var(--";
   const completions = svc.completions(text, positionAt(text.length), "/app/page.css", "css");
 
@@ -469,16 +477,7 @@ test("class completions include a governing scope's provider records and modifie
     "/**\n * @component widget\n * @modifier quiet Quiet mode.\n */\n.widget {}\n.widget--quiet {}",
   );
   const own = createIndex("");
-  const svc = new CssDocLanguageService(own);
-  svc.setScopes([
-    {
-      dir: "/app",
-      index: own,
-      siblingIndex: indexFromEntries(provider),
-      severities: DEFAULT_RULE_SEVERITIES,
-      naming: {},
-    },
-  ]);
+  const svc = serviceWithSiblingEntries(own, provider);
   const emptyClass = '<div class="">';
 
   expect(
@@ -499,16 +498,7 @@ test("class completions label project internals and suppress private provider do
 /** @component button - Public button. */ .button {}`);
   const provider = parseCssDocs(`/** @component widget - See {@link component:hidden}. */ .widget {}
 /** @component hidden {@private} */ .hidden {}`);
-  const svc = new CssDocLanguageService(own);
-  svc.setScopes([
-    {
-      dir: "/app",
-      index: own,
-      siblingIndex: indexFromEntries([...own.entries, ...provider]),
-      severities: DEFAULT_RULE_SEVERITIES,
-      naming: {},
-    },
-  ]);
+  const svc = serviceWithSiblingEntries(own, [...own.entries, ...provider]);
   const markup = '<div class="">';
   const completions = svc.completions(markup, positionAt(12), "/app/page.html", "html");
   const card = completions.find((item) => item.label === "card");
@@ -538,16 +528,7 @@ test("project hovers show labeled private guidance while provider hovers stay pu
  * @remarks {@private} - Provider secret.
  * @example docs {@private} - Provider example.
  */ .widget {}`);
-  const svc = new CssDocLanguageService(own);
-  svc.setScopes([
-    {
-      dir: "/app",
-      index: own,
-      siblingIndex: indexFromEntries([...own.entries, ...provider]),
-      severities: DEFAULT_RULE_SEVERITIES,
-      naming: {},
-    },
-  ]);
+  const svc = serviceWithSiblingEntries(own, [...own.entries, ...provider]);
   const projectMarkup = '<div class="card">';
   const projectHover = svc.hover(projectMarkup, positionAt(13), "/app/page.html", "html")?.contents;
 
@@ -578,16 +559,7 @@ test("modifier hovers use author visibility for project records and public visib
  * @modifier .widget--busy - See {@link component:hidden}.
  */ .widget {} .widget--busy {}
 /** @component hidden {@private} */ .hidden {}`);
-  const svc = new CssDocLanguageService(own);
-  svc.setScopes([
-    {
-      dir: "/app",
-      index: own,
-      siblingIndex: indexFromEntries([...own.entries, ...provider]),
-      severities: DEFAULT_RULE_SEVERITIES,
-      naming: {},
-    },
-  ]);
+  const svc = serviceWithSiblingEntries(own, [...own.entries, ...provider]);
   const projectMarkup = '<div class="card card--busy">';
   const projectHover = svc.hover(projectMarkup, positionAt(22), "/app/page.html", "html")?.contents;
 
