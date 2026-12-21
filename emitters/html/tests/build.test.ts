@@ -6,6 +6,7 @@ import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { expectObstructedDestination } from "../../../fixtures/tests/output-destination-assertions.ts";
+import { INTERNAL_RECORD_CSS } from "../../../fixtures/tests/render-fixtures.ts";
 import { buildHtml } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
 
@@ -146,13 +147,7 @@ test("buildHtml writes a page per record and an index linking to them", () => {
 
 test("buildHtml omits internal records by default and includes them on request", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-visibility-"));
-  const css = `
-/** @component public-card */
-.public-card {}
-
-/** @component author-note {@private} */
-.author-note {}
-`;
+  const css = INTERNAL_RECORD_CSS;
   const result = buildHtml({ css, sourceKey: "fixture.css", outDir });
 
   expect(result.entries.map((entry) => entry.name)).toEqual(["public-card"]);

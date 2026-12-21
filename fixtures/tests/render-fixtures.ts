@@ -39,6 +39,14 @@ export const PRIVATE_CHILD_EXAMPLE_CSS = `/** @component child
  * @example docs {@private} - Secret example.
  */ .child {}`;
 
+export const INTERNAL_RECORD_CSS = `
+/** @component public-card */
+.public-card {}
+
+/** @component author-note {@private} */
+.author-note {}
+`;
+
 export const INHERITED_PRIVATE_EXAMPLE_CSS = `/** @component base {@private} - Secret summary.
  * @example - Secret example.
  */ .base {}
