@@ -342,10 +342,7 @@ test("type-aware lint rejects floating and misused promises", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: join(root, "tsconfig.base.json"), include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory, root);
     const file = join(directory, "promises.ts");
     writeFileSync(
       file,
@@ -385,10 +382,7 @@ test("type-aware lint detects unsafe boundaries", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: join(root, "tsconfig.base.json"), include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory, root);
     const file = join(directory, "unsafe.ts");
     writeFileSync(
       file,
@@ -466,10 +460,7 @@ test("type-aware lint rejects unsafe enum assignments and comparisons", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: join(root, "tsconfig.base.json"), include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory, root);
     const file = join(directory, "enums.ts");
     writeFileSync(
       file,
@@ -571,10 +562,7 @@ test.each([
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: join(root, "tsconfig.base.json"), include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory, root);
     const file = join(directory, fileName);
     writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCli(root, file)) {
@@ -592,10 +580,7 @@ test("type-aware lint flags unsafe template interpolations", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: join(root, "tsconfig.base.json"), include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory, root);
     const file = join(directory, "templates.ts");
     writeFileSync(
       file,
@@ -681,10 +666,7 @@ test("switch lint requires cases or an intentional fallback", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: join(root, "tsconfig.base.json"), include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory, root);
     const file = join(directory, "switches.ts");
     writeFileSync(
       file,

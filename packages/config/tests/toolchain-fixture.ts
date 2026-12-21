@@ -30,10 +30,13 @@ export function createRootFixture(root: string, prefix: string): string {
   return mkdtempSync(join(directory, prefix));
 }
 
-export function writeConfigTestTsconfig(directory: string): void {
+export function writeConfigTestTsconfig(directory: string, root?: string): void {
   writeFileSync(
     join(directory, "tsconfig.json"),
-    JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
+    JSON.stringify({
+      extends: root ? join(root, "tsconfig.base.json") : "../../../../tsconfig.base.json",
+      include: ["*.ts"],
+    }),
   );
 }
 
