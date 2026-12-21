@@ -642,10 +642,11 @@ function addRecordHoverReferences(entry: RecordHoverEntry, context: RecordHoverC
 
 /** Renders the record structure section and its variants. */
 function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverContext): string[] {
+  const variants = entry.structureVariants ?? [];
   const mode = hoverSectionMode(
     context,
     "structure",
-    Boolean(entry.structure?.length || entry.structureVariants?.length),
+    Boolean(entry.structure?.length || variants.length > 0),
   );
   if (mode === "skip") return [];
   const fragment = ["", bold(`${context.icon("list-tree")}Structure`)];
@@ -657,8 +658,8 @@ function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverCo
     fragment.push("", hoverDescription(entry, entry.structureDescription, context.references));
   }
   fragment.push("", `${MARKDOWN_BACKTICK_FENCE_TEXT}css`);
-  if (entry.structureVariants?.length) {
-    entry.structureVariants.forEach((variant, index) => {
+  if (variants.length > 0) {
+    variants.forEach((variant, index) => {
       if (index > 0) fragment.push("");
       fragment.push(
         `${FORWARD_SLASH_CHAR}${ASTERISK_CHAR} Variant: ${variant.name ?? `Variant ${index + 1}`} ${COMMENT_END_TEXT}`,
