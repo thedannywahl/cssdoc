@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createIndex, indexFromEntries } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { dynamicPartFamilyIndex } from "../../../packages/index/tests/dynamic-part-family-fixture.ts";
 import { toCem, writeCem } from "../src/index.ts";
 
 const CSS = `
@@ -44,11 +45,7 @@ test("toCem maps each record to a declaration with cssProperties, cssParts, and 
 });
 
 test("doesn't present dynamic class-part families as shadow parts", () => {
-  const css = "/** @component card */ .card {} .card__item-aaaa {}";
-  const start = css.indexOf("aaaa");
-  const index = createIndex(css, {
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const index = dynamicPartFamilyIndex();
 
   expect(index.entries[0].parts[0]).toMatchObject({ name: "card__item-*", pattern: true });
   expect(toCem(index).modules[0].declarations[0].cssParts).toEqual([]);
