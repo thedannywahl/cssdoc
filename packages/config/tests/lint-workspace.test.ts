@@ -760,34 +760,48 @@ test("lint normalizes literal spelling, catch names, and DOM data attributes", (
   }
 });
 
-test("lint uses suffixes for simple array types and generics for complex array types", () => {
+test.each([
+  {
+    title: "lint uses suffixes for simple array types and generics for complex array types",
+    prefix: ".array-type-check-",
+    fileName: "arrays.ts",
+    source: [
+      "export type SimpleGeneric = Array<string>;",
+      "export type ComplexSuffix = { value: string }[];",
+      "export type Simple = string[];",
+      "export type Complex = Array<{ value: string }>;",
+      "export type ReadonlySimple = readonly string[];",
+      "export type ReadonlyComplex = ReadonlyArray<{ value: string }>;",
+      "export type Tuple = Array<[number, string]>;",
+    ],
+    rule: "typescript(array-type)",
+    lines: [1, 2],
+  },
+  {
+    title: "lint rejects unrelated generic parameters but preserves input-output relationships",
+    prefix: ".generic-parameter-check-",
+    fileName: "generics.ts",
+    source: [
+      "export function unrelated<T extends string>(value: T): string { return value; }",
+      "export function identity<T>(value: T): T { return value; }",
+    ],
+    rule: "typescript(no-unnecessary-type-parameters)",
+    lines: [1],
+  },
+])("$title", ({ prefix, fileName, source, rule, lines }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.array-type-check-"));
+  const directory = mkdtempSync(join(root, "packages/config/tests", prefix));
   try {
     writeConfigTestTsconfig(directory);
-    const file = join(directory, "arrays.ts");
-    writeFileSync(
-      file,
-      [
-        "export type SimpleGeneric = Array<string>;",
-        "export type ComplexSuffix = { value: string }[];",
-        "export type Simple = string[];",
-        "export type Complex = Array<{ value: string }>;",
-        "export type ReadonlySimple = readonly string[];",
-        "export type ReadonlyComplex = ReadonlyArray<{ value: string }>;",
-        "export type Tuple = Array<[number, string]>;",
-      ].join("\n"),
-    );
+    const file = join(directory, fileName);
+    writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(array-type)")
+          .diagnostics.filter(({ code }) => code === rule)
           .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([
-        ["warning", 1],
-        ["warning", 2],
-      ]);
+      ).toEqual(lines.map((line) => ["warning", line]));
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -861,32 +875,6 @@ test("lint rejects broad empty-object types but permits objects, unknown, and no
         ["error", 1],
         ["error", 2],
       ]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint rejects unrelated generic parameters but preserves input-output relationships", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.generic-parameter-check-"));
-  try {
-    writeConfigTestTsconfig(directory);
-    const file = join(directory, "generics.ts");
-    writeFileSync(
-      file,
-      [
-        "export function unrelated<T extends string>(value: T): string { return value; }",
-        "export function identity<T>(value: T): T { return value; }",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCore(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(no-unnecessary-type-parameters)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
