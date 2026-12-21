@@ -769,30 +769,48 @@ test("lint hoists independent production functions but preserves closures and te
   }
 });
 
-test("lint keeps public members implicit while preserving constructor parameter properties", () => {
+test.each([
+  {
+    title: "lint keeps public members implicit while preserving constructor parameter properties",
+    prefix: "accessibility-",
+    fileName: "members.ts",
+    source: [
+      "export class Members {",
+      "  constructor(public value: string) {}",
+      "  public redundant(): string { return this.value; }",
+      "  implicit(): string { return this.value; }",
+      "  protected inherited(): string { return this.value; }",
+      "}",
+    ],
+    rule: "typescript(explicit-member-accessibility)",
+    line: 3,
+  },
+  {
+    title: "lint requires async promise declarations without wrapping arrow forwarders",
+    prefix: "async-declarations-",
+    fileName: "async.ts",
+    source: [
+      "export function legacy(): Promise<number> { return Promise.resolve(1); }",
+      "export async function modern(): Promise<number> { return Promise.resolve(1); }",
+      "export const forward = (): Promise<number> => Promise.resolve(1);",
+    ],
+    rule: "typescript(promise-function-async)",
+    line: 1,
+  },
+])("$title", ({ prefix, fileName, source, rule, line }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/accessibility-"));
+  const directory = mkdtempSync(join(root, "packages/config/tests", prefix));
   try {
     writeConfigTestTsconfig(directory);
-    const file = join(directory, "members.ts");
-    writeFileSync(
-      file,
-      [
-        "export class Members {",
-        "  constructor(public value: string) {}",
-        "  public redundant(): string { return this.value; }",
-        "  implicit(): string { return this.value; }",
-        "  protected inherited(): string { return this.value; }",
-        "}",
-      ].join("\n"),
-    );
+    const file = join(directory, fileName);
+    writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(explicit-member-accessibility)")
+          .diagnostics.filter(({ code }) => code === rule)
           .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 3]]);
+      ).toEqual([["warning", line]]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -830,33 +848,6 @@ test("lint prefers function-property contracts and the compiler rejects narrower
           .filter(({ code }) => code === "typescript(TS2322)")
           .map(({ severity, labels }) => [severity, labels[0].span.line]),
       ).toEqual([["error", 5]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint requires async promise declarations without wrapping arrow forwarders", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/async-declarations-"));
-  try {
-    writeConfigTestTsconfig(directory);
-    const file = join(directory, "async.ts");
-    writeFileSync(
-      file,
-      [
-        "export function legacy(): Promise<number> { return Promise.resolve(1); }",
-        "export async function modern(): Promise<number> { return Promise.resolve(1); }",
-        "export const forward = (): Promise<number> => Promise.resolve(1);",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(promise-function-async)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
