@@ -4,6 +4,7 @@ import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { findEstreeImportReferences } from "../src/index.ts";
+import { parsePrograms } from "./parser-fixture.ts";
 
 test("collects direct value imports with scanner-owned UTF-16 ranges", () => {
   const source = [
@@ -14,8 +15,7 @@ test("collects direct value imports with scanner-owned UTF-16 ranges", () => {
     "const sheet = css`${common} ${Button}:hover .card {} ${TypeOnly} ${Skip} ${tokens}`;",
   ].join("\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
-  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
-  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
+  const { oxc, babel } = parsePrograms(source);
 
   expect(oxc.errors).toEqual([]);
 
@@ -42,8 +42,7 @@ test("resolves string-literal export names in imports", () => {
     "const sheet = css`${Button}:hover .card {}`;",
   ].join("\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
-  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
-  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
+  const { oxc, babel } = parsePrograms(source);
 
   expect(oxc.errors).toEqual([]);
 

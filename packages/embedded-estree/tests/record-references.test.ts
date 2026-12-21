@@ -1,6 +1,4 @@
-import { parse } from "@babel/parser";
 import { parseCssDocsFromSource, projectCssWithInterpolations } from "@cssdoc/embedded";
-import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { createBabelEmbeddedOptions } from "../src/babel.ts";
@@ -11,6 +9,7 @@ import {
   findEstreeUndocumentedSelectorReferences,
 } from "../src/index.ts";
 import { createOxcEmbeddedOptions } from "../src/oxc.ts";
+import { parsePrograms } from "./parser-fixture.ts";
 import { createRecordFixture } from "./record-fixture.ts";
 
 test("connects unique records through direct same-file template uses", () => {
@@ -25,8 +24,7 @@ test("connects unique records through direct same-file template uses", () => {
   ].join("\r\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
   const entries = parseCssDocsFromSource(source, { host: "js" });
-  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
-  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
+  const { oxc, babel } = parsePrograms(source);
 
   expect(oxc.errors).toEqual([]);
 
@@ -66,8 +64,7 @@ test("selects only documented composition templates in standalone statements", (
   ].join("\r\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
   const entries = parseCssDocsFromSource(source, { host: "js" });
-  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
-  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
+  const { oxc, babel } = parsePrograms(source);
 
   expect(oxc.errors).toEqual([]);
 
@@ -163,8 +160,7 @@ test("identifies only unambiguously undocumented component selectors", () => {
   ].join("\r\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
   const entries = parseCssDocsFromSource(source, { host: "js" });
-  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
-  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
+  const { oxc, babel } = parsePrograms(source);
 
   expect(oxc.errors).toEqual([]);
 

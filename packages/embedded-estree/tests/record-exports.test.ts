@@ -1,9 +1,8 @@
-import { parse } from "@babel/parser";
 import { parseCssDocsFromSource, projectCssWithInterpolations } from "@cssdoc/embedded";
-import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { findEstreeRecordExports } from "../src/index.ts";
+import { parsePrograms } from "./parser-fixture.ts";
 import { createRecordFixture } from "./record-fixture.ts";
 
 test("connects named and default exports to uniquely documented templates", () => {
@@ -18,8 +17,7 @@ test("connects named and default exports to uniquely documented templates", () =
   ].join("\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
   const entries = parseCssDocsFromSource(source, { host: "js" });
-  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
-  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
+  const { oxc, babel } = parsePrograms(source);
 
   expect(oxc.errors).toEqual([]);
 
