@@ -16,6 +16,7 @@ import { createIndex } from "@cssdoc/index";
 import { Ajv } from "ajv";
 import { expect, test } from "vite-plus/test";
 
+import { rejectUnsafeManifest } from "../../../fixtures/tests/output-destination-assertions.ts";
 import {
   ACTION_ROW_COMPONENT_VARIANTS_CSS,
   PROGRESS_VARIANTS_CSS,
@@ -142,16 +143,11 @@ test("removes stale generated record files and optional indexes without touching
 test("rejects unsafe JSON manifests before modifying output", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-manifest-"));
   try {
-    writeFileSync(join(outDir, "model.json"), "keep");
-    writeFileSync(
-      join(outDir, ".cssdoc-json-pages.json"),
-      JSON.stringify({ version: 1, pages: ["model.json"] }),
-    );
-
-    expect(() => writeJson({ css: "", sourceKey: "card.css", outDir })).toThrow(
-      /Invalid CSS page manifest/u,
-    );
-    expect(readFileSync(join(outDir, "model.json"), "utf8")).toBe("keep");
+    expect(
+      rejectUnsafeManifest(outDir, "model.json", ".cssdoc-json-pages.json", ["model.json"], () =>
+        writeJson({ css: "", sourceKey: "card.css", outDir }),
+      ),
+    ).toBe("keep");
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }

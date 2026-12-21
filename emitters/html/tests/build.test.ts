@@ -5,7 +5,10 @@ import { join } from "node:path";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
-import { expectObstructedDestination } from "../../../fixtures/tests/output-destination-assertions.ts";
+import {
+  expectObstructedDestination,
+  rejectUnsafeManifest,
+} from "../../../fixtures/tests/output-destination-assertions.ts";
 import { INTERNAL_RECORD_CSS } from "../../../fixtures/tests/render-fixtures.ts";
 import { buildHtml } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
@@ -28,16 +31,15 @@ test("removes stale generated HTML pages without touching authored files", () =>
 test("rejects unsafe HTML manifests before modifying output", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-manifest-"));
   try {
-    writeFileSync(join(outDir, "index.html"), "keep");
-    writeFileSync(
-      join(outDir, ".cssdoc-html-pages.json"),
-      JSON.stringify({ version: 1, pages: ["../secret.html"] }),
-    );
-
-    expect(() => buildHtml({ css: "", sourceKey: "card.css", outDir })).toThrow(
-      /Invalid CSS page manifest/u,
-    );
-    expect(readFileSync(join(outDir, "index.html"), "utf8")).toBe("keep");
+    expect(
+      rejectUnsafeManifest(
+        outDir,
+        "index.html",
+        ".cssdoc-html-pages.json",
+        ["../secret.html"],
+        () => buildHtml({ css: "", sourceKey: "card.css", outDir }),
+      ),
+    ).toBe("keep");
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }

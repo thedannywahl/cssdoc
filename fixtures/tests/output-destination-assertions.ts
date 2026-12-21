@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect } from "vite-plus/test";
@@ -22,4 +22,19 @@ export function expectObstructedDestination(
       destinations: { button: "forms/button" },
     }),
   ).toThrow(/not a directory/u);
+}
+
+export function rejectUnsafeManifest(
+  outDir: string,
+  outputName: string,
+  manifestName: string,
+  pages: string[],
+  build: () => unknown,
+): string {
+  writeFileSync(join(outDir, outputName), "keep");
+  writeFileSync(join(outDir, manifestName), JSON.stringify({ version: 1, pages }));
+
+  expect(build).toThrow(/Invalid CSS page manifest/u);
+
+  return readFileSync(join(outDir, outputName), "utf8");
 }
