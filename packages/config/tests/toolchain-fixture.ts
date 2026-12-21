@@ -1,5 +1,15 @@
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
+
+export function* lintInRootAndCli(root: string, file: string): Generator<SpawnSyncReturns<string>> {
+  for (const cwd of [root, join(root, "packages/cli")]) {
+    yield spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
+      cwd,
+      encoding: "utf8",
+    });
+  }
+}
 
 export function createRootFixture(root: string, prefix: string): string {
   const directory = join(root, ".test-tmp");

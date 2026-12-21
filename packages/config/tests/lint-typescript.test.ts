@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterAll, expect, test, vi } from "vite-plus/test";
 
-import { createRootFixture, parseLintOutput } from "./toolchain-fixture.ts";
+import { createRootFixture, lintInRootAndCli, parseLintOutput } from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -28,12 +28,7 @@ test("lint prefers exec for single regex matches but preserves global match arra
         'console.error("xx".match(new RegExp("x", "gu")));',
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -59,12 +54,7 @@ test("lint prefers raw templates for literal backslashes but preserves character
         String.raw`console.error("line\nnext");`,
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -94,12 +84,7 @@ test("lint requires explicit collection lengths without rewriting meaningful thr
         'if (unique.size === 0) console.error("empty");',
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -135,12 +120,7 @@ test("lint combines lonely guards but preserves blocks with intervening side eff
         "nested(true, false); combined(true, false); sideEffects(true, false);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -170,12 +150,7 @@ test("lint groups adjacent collection writes but preserves interleaved observati
         "console.error(separate, grouped, observed);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -202,12 +177,7 @@ test("lint prefers logical fallbacks without conflating empty values and nullish
         'console.error(value ?? "fallback");',
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -258,12 +228,7 @@ test("lint prefers exitCode so command output can drain before termination", () 
   try {
     const file = join(directory, "exit.mjs");
     writeFileSync(file, "process.exit(1);\nprocess.exitCode = 1;\n");
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -291,12 +256,7 @@ test("lint spreads iterable copies but preserves mapped and array-like conversio
         "console.error(Array.from({ length: 2 }));",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -335,12 +295,7 @@ test("lint rejects accidental switch fallthrough", () => {
         "console.error(broken(1), intentional(1));",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -366,12 +321,7 @@ test("lint rejects recursive accessors", () => {
         "console.error(new Broken(), new Safe());",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -398,12 +348,7 @@ test("lint rejects filling arrays with shared references", () => {
         "console.error(unsafe, safe, primitives);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -598,12 +543,7 @@ test("TypeScript lint rejects the unsafe Function type", () => {
         "console.error(unsafe, safe);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -637,12 +577,7 @@ test("type-aware lint rejects unsafe enum assignments and comparisons", () => {
         'console.error(unsafe(0), safe(), unsafeComparison(Mode.Ready, "ready"), safeComparison(Mode.Ready));',
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -678,12 +613,7 @@ test("type-aware lint requires comparators for non-string array sorts", () => {
         '["b", "a"].sort();',
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -720,12 +650,7 @@ test("type-aware lint flags deprecated APIs", () => {
         "local({ rootUri: '', configurationSection: '' });",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -763,12 +688,7 @@ test("type-aware lint flags confusing void expressions but allows concise callba
         "console.error(result, callback);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -798,12 +718,7 @@ test("type-aware lint flags inconsistent return paths", () => {
         "console.error(unsafe(true), safe(false));",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -884,12 +799,7 @@ test("type-aware lint prefers nullish defaults without changing falsy primitive 
         "console.error(render(undefined, ''));",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)

@@ -9,7 +9,12 @@ import { afterAll, expect, test, vi } from "vite-plus/test";
 
 import tsdocConfig from "../../../tsdoc.json" with { type: "json" };
 import { CSSDOC_TAGS } from "../../spec/src/index.ts";
-import { createRootFixture, isObject, parseLintOutput } from "./toolchain-fixture.ts";
+import {
+  createRootFixture,
+  lintInRootAndCli,
+  isObject,
+  parseLintOutput,
+} from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -91,12 +96,7 @@ test("Node imports use the node: protocol in root and package lint runs", () => 
       file,
       'import fs from "fs";\nimport path from "node:path";\nconsole.error(fs, path);\n',
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
       const diagnostics = parseLintOutput(result.stdout).diagnostics.filter(

@@ -1,52 +1,8 @@
 import { createHighlighter } from "shiki";
 import { expect, test } from "vite-plus/test";
 
+import { HEADER_METADATA_CASES } from "../../../../packages/spec/tests/header-cases.ts";
 import cssdocGrammar from "../src/index.ts";
-
-interface HeaderMetadataCase {
-  header: string;
-  metadata: string;
-  value?: string;
-}
-
-const HEADER_METADATA_CASES: readonly HeaderMetadataCase[] = [
-  { header: "@modifier .button--busy {@interaction}", metadata: "{@interaction}" },
-  { header: "@modifier .button--global {@global}", metadata: "{@global}" },
-  { header: "@modifier .button--old {@deprecated}", metadata: "{@deprecated}" },
-  {
-    header: "@modifier .button--old {@replacement .button--new}",
-    metadata: "{@replacement .button--new}",
-    value: ".button--new",
-  },
-  {
-    header: "@modifier .button--alias {@alias .button--new}",
-    metadata: "{@alias .button--new}",
-    value: ".button--new",
-  },
-  { header: "@part .icon {@as glyph}", metadata: "{@as glyph}", value: "glyph" },
-  {
-    header: '@property --color {@syntax "<color>"}',
-    metadata: '{@syntax "<color>"}',
-    value: '"<color>"',
-  },
-  { header: "@property --color {@initial 1px}", metadata: "{@initial 1px}", value: "1px" },
-  { header: "@property --color {@inherits false}", metadata: "{@inherits false}", value: "false" },
-  {
-    header: "@element button {@profile phrasing}",
-    metadata: "{@profile phrasing}",
-    value: "phrasing",
-  },
-  {
-    header: "@remarks {@for modifier(.button--busy)} - Guidance.",
-    metadata: "{@for modifier(.button--busy)}",
-    value: "modifier(.button--busy)",
-  },
-  { header: "@remarks {@private} - Internal.", metadata: "{@private}" },
-  {
-    header: "@memberOf parent {@restricted}",
-    metadata: "{@restricted}",
-  },
-];
 
 async function createTestHighlighter() {
   const highlighter = await createHighlighter({
@@ -90,22 +46,25 @@ const textInScope = (
     .map((part) => part.content)
     .join("");
 
-test.each(HEADER_METADATA_CASES)(
-  "tokenizes header metadata in $header",
-  async ({ header, metadata, value }) => {
-    const highlighter = await createTestHighlighter();
-    try {
-      const parts = partsFor(highlighter, `/** ${header} */`);
+test.each(
+  HEADER_METADATA_CASES.map(({ header, metadata: { tag, value } }) => ({
+    header,
+    metadata: `{@${tag}${value === undefined ? "" : ` ${value}`}}`,
+    value,
+  })),
+)("tokenizes header metadata in $header", async ({ header, metadata, value }) => {
+  const highlighter = await createTestHighlighter();
+  try {
+    const parts = partsFor(highlighter, `/** ${header} */`);
 
-      expect(textInScope(parts, "meta.header-metadata.cssdoc")).toBe(metadata);
-      expect(
-        textInScopes(parts, ["meta.header-metadata.cssdoc", "variable.parameter.cssdoc"]),
-      ).toBe(value ?? "");
-      expect(textInScope(parts, "storage.type.class.cssdoc")).toContain(
-        `@${metadata.slice(2).split(/[ }]/, 1)[0]}`,
-      );
-    } finally {
-      highlighter.dispose();
-    }
-  },
-);
+    expect(textInScope(parts, "meta.header-metadata.cssdoc")).toBe(metadata);
+    expect(textInScopes(parts, ["meta.header-metadata.cssdoc", "variable.parameter.cssdoc"])).toBe(
+      value ?? "",
+    );
+    expect(textInScope(parts, "storage.type.class.cssdoc")).toContain(
+      `@${metadata.slice(2).split(/[ }]/, 1)[0]}`,
+    );
+  } finally {
+    highlighter.dispose();
+  }
+});

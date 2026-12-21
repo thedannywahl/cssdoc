@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, expect, test, vi } from "vite-plus/test";
 
 import { CSSDOC_TAG_NAMES } from "../../spec/src/index.ts";
-import { createRootFixture, parseLintOutput } from "./toolchain-fixture.ts";
+import { createRootFixture, lintInRootAndCli, parseLintOutput } from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -249,12 +249,7 @@ test("lint prefers native import.meta path properties", () => {
         "console.error(legacy, modern, relative);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -282,12 +277,7 @@ test("lint prefers flat for flattening arrays", () => {
         "console.error(legacy, flat, mapped);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -315,12 +305,7 @@ test("lint prefers sets for repeated membership checks", () => {
         "console.error(unsafe('one'), safe('two'));",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -347,12 +332,7 @@ test("lint prefers replaceAll for global replacements", () => {
         "console.error(legacy, modern, first);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -379,12 +359,7 @@ test("lint flags callback references that receive extra iterator arguments", () 
         "console.error(unsafe, safe);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -412,12 +387,7 @@ test("lint prefers Unicode code point APIs", () => {
         "console.error(legacy, modern, code, point);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -527,12 +497,7 @@ test("Vitest lint flags ambiguous truthiness assertions", () => {
         "});",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -621,12 +586,7 @@ test("Vitest lint prefers resolves for asynchronous assertions", () => {
         "});",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -656,12 +616,7 @@ test("Vitest lint consistently uses test inside and outside describe", () => {
         "});",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -696,12 +651,7 @@ test("import lint uses top-level type imports only when every import is a type",
         "console.error(items, value);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       // The type-only inline import also violates no-import-type-side-effects.
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
@@ -729,12 +679,7 @@ test("promise lint prefers withResolvers over executor constructors", () => {
         "console.error(legacy, modern.promise);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -812,12 +757,7 @@ test("type-aware lint flags redundant assertions and distinguishes non-null from
         "export function nonNull(value: string | undefined): string { return value!; }",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -865,12 +805,7 @@ test("lint prefers TypeError for a failed type check without changing operationa
         'export function operational() { throw new Error("Request failed"); }',
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -896,12 +831,7 @@ test("lint prefers at for end-relative access but leaves ordinary indices alone"
         "console.error(values.at(-1), values[0]);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -929,12 +859,7 @@ test("lint prefers structuredClone for copying but permits JSON serialization", 
         "console.error(JSON.parse(serialized));",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -960,12 +885,7 @@ test("lint prefers Number for decimal coercion but permits explicit nondecimal p
         'console.error(Number.parseInt("ff", 16));',
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -991,12 +911,7 @@ test("lint checks search results against the documented minus-one sentinel", () 
         "console.error(index === -1, index !== -1);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -1067,12 +982,7 @@ test("lint keeps public members implicit while preserving constructor parameter 
         "}",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -1104,12 +1014,7 @@ test("lint prefers function-property contracts and the compiler rejects narrower
         "export const checked: Property = { read: narrow };",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
       const { diagnostics } = parseLintOutput(result.stdout);
@@ -1147,12 +1052,7 @@ test("lint requires async promise declarations without wrapping arrow forwarders
         "export const forward = (): Promise<number> => Promise.resolve(1);",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
