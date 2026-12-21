@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runInNewContext } from "node:vm";
 
 import {
   CSSDOC_MODEL_SCHEMA_VERSION,
@@ -37,6 +38,35 @@ function fixture(providers: object[]) {
 function modelSnapshot(entries: ReturnType<typeof parseCssDocs>) {
   return { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
 }
+
+test.each([
+  [
+    "cross-realm error",
+    (): unknown => runInNewContext('new TypeError("read failed")'),
+    "read failed",
+  ],
+  ["native error", (): unknown => new TypeError("read failed"), "read failed"],
+  ["non-error", (): unknown => "read rejected", "read rejected"],
+  [
+    "error-like object",
+    (): unknown => Object.setPrototypeOf({ message: "lookalike" }, Error.prototype),
+    "Error: lookalike",
+  ],
+])("reports a provider %s", (_kind, makeError, message) => {
+  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
+  writeFileSync(join(dir, "model.json"), "{}");
+  const error = makeError();
+  vi.spyOn(utf8, "readUtf8File").mockImplementation(() => {
+    throw error;
+  });
+
+  const result = resolveProviders(config);
+
+  expect(result.complete).toBe(false);
+  expect(result.messages).toEqual([
+    `Cannot load provider "./model.json" (resolved to "${join(dir, "model.json")}"): ${message}`,
+  ]);
+});
 
 test("reports ArkType 3 provider validation issues with JSON pointer paths", () => {
   const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);

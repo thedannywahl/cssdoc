@@ -56,9 +56,6 @@ const GLOB_SPECIAL = /[*?[\]{}()!]/;
 /** Matches an optional final slash when normalizing provider page URLs. */
 const HREF_TRAILING_SLASH = /\/?$/u;
 
-/** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
-const isErrorInstance = (error: unknown): error is Error => error instanceof Error;
-
 /** The upstream components a config consumes, plus a resolver for links to their rendered pages. */
 export interface ResolvedProviders {
   /** Every component/record the declared providers document. */
@@ -219,7 +216,7 @@ function resolveProviderPaths(
     }
     return paths;
   } catch (error) {
-    const message = isErrorInstance(error) ? error.message : String(error);
+    const message = Error.isError(error) ? error.message : String(error);
     collection.messages.push(`Cannot resolve provider "${provider.path}": ${message}`);
     collection.complete = false;
     return [];
@@ -251,7 +248,7 @@ function collectProviderFile(
   try {
     loaded = load(path);
   } catch (error) {
-    const message = isErrorInstance(error) ? error.message : String(error);
+    const message = Error.isError(error) ? error.message : String(error);
     collection.messages.push(
       `Cannot load provider "${provider.path}" (resolved to "${path}"): ${message}`,
     );
