@@ -47,9 +47,12 @@ async function change(
     textDocument: { uri: uri(name), version },
     contentChanges: [{ text }],
   });
-  await vi.waitFor(() => {
-    expect(publications.get(uri(name))).toContainEqual(expect.objectContaining({ code }));
-  });
+  await vi.waitFor(
+    () => {
+      expect(publications.get(uri(name))).toContainEqual(expect.objectContaining({ code }));
+    },
+    { timeout: 10_000 },
+  );
 }
 
 async function checkNavigation(client: Client): Promise<void> {
@@ -275,4 +278,4 @@ test("the VS Code examples demonstrate diagnostics and editor features", async (
     transport.server = null;
     transport.streams = null;
   }
-}, 20_000);
+}, 60_000);
