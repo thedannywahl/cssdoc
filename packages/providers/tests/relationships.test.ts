@@ -914,43 +914,33 @@ test("@affects defers wrapper lookup when CSS selector evidence is unavailable",
   expect(diagnostics).toEqual([]);
 });
 
-test("surface-not-found: an @affects modifier needs CSS backing in its own record", () => {
-  const css = [
-    "/**",
-    " * @component table - A data table.",
-    " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
-    " */",
-    ".table {}",
-    "/**",
-    " * @component table-row - A table row.",
-    " */",
-    ".table-row.-hover { background: var(--highlight); }",
-  ].join("\n");
-  const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
+test.each([
+  {
+    title: "the target record defines it",
+    target: ".table-row.-hover { background: var(--highlight); }",
+  },
+  { title: "neither record defines it", target: ".table-row {}" },
+])(
+  "surface-not-found: an @affects modifier needs CSS backing in its own record when $title",
+  ({ target }) => {
+    const css = [
+      "/**",
+      " * @component table - A data table.",
+      " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
+      " */",
+      ".table {}",
+      "/**",
+      " * @component table-row - A table row.",
+      " */",
+      target,
+    ].join("\n");
+    const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
 
-  expect(diagnostics).toContainEqual(
-    expect.objectContaining({ rule: "surface-not-found", tag: "affects" }),
-  );
-});
-
-test("surface-not-found: an @affects modifier still warns when neither record defines it", () => {
-  const css = [
-    "/**",
-    " * @component table - A data table.",
-    " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
-    " */",
-    ".table {}",
-    "/**",
-    " * @component table-row - A table row.",
-    " */",
-    ".table-row {}",
-  ].join("\n");
-  const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
-
-  expect(diagnostics).toContainEqual(
-    expect.objectContaining({ rule: "surface-not-found", tag: "affects" }),
-  );
-});
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({ rule: "surface-not-found", tag: "affects" }),
+    );
+  },
+);
 
 test("duplicate record ids flag same-kind as error and cross-kind as warning", () => {
   const css = [
