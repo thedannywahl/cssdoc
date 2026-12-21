@@ -12,6 +12,7 @@ import type { createMessageConnection } from "vscode-languageserver/node";
 
 import type { LspDiagnostic } from "../src/service.ts";
 import {
+  closeDocumentAndShutdown,
   createTestClient,
   disposeServer,
   expectDiagnosticPresence,
@@ -163,8 +164,7 @@ test("waits for workspace exclusions before discovery but reports configs of ope
         true,
       ),
     );
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     loadFile.mockRestore();
     disposeServer(client, dir);
@@ -825,8 +825,7 @@ test("unselected documents use an incomplete reference scope", async () => {
     });
     await vi.waitFor(() => expect(diagnostics).toBeDefined());
     expectDiagnosticPresence(diagnostics, "reference-not-found", false);
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -870,8 +869,7 @@ test("hover links inherited provider prose using the consumer's configured prefi
 
     expect(hover.contents.value).toContain("[Button](https://example.test/docs/button.md)");
 
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -969,8 +967,7 @@ test("documents without a governing config do not acquire a workspace-wide index
       }),
     ).resolves.toBeNull();
 
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -1037,8 +1034,7 @@ test("nested projects do not resolve records from their parent project", async (
     ).resolves.toBeNull();
 
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: emptyUri } });
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -1169,8 +1165,7 @@ test.each(["workspace", "no workspace"] as const)(
         expect(updated.contents.value).toContain("Unsaved external card.");
       });
       await client.sendNotification("textDocument/didClose", { textDocument: { uri: sourceUri } });
-      await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-      await client.sendRequest("shutdown");
+      await closeDocumentAndShutdown(client, uri);
     } finally {
       disposeServer(client, dir);
     }

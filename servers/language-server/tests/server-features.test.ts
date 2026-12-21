@@ -11,6 +11,7 @@ import { expect, test, vi } from "vite-plus/test";
 import type { createMessageConnection } from "vscode-languageserver/node";
 
 import {
+  closeDocumentAndShutdown,
   createTestClient,
   disposeServer,
   expectProviderDiagnosticState,
@@ -313,8 +314,7 @@ test("the source server handles LSP requests and document lifecycle over streams
 
     await checkCompletion(client, dir);
     await checkMissingDocument(client);
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -451,8 +451,7 @@ test.each(["untitled:card.css", "vscode-remote://ssh-remote+host/project/card.cs
       expect(hover.contents.value).toContain("A card.");
       expect(hover.contents.value).toContain("Full-only remarks.");
 
-      await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-      await client.sendRequest("shutdown");
+      await closeDocumentAndShutdown(client, uri);
     } finally {
       disposeServer(client, dir);
     }
@@ -508,8 +507,7 @@ test.each([
 
     expect(definition.uri).toBe(pathToFileURL(file).href);
 
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -637,8 +635,7 @@ test("the source server treats failed provider lookups as incomplete", async () 
     await vi.waitFor(() => {
       expectProviderDiagnosticState(latest?.diagnostics, true);
     });
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -678,8 +675,7 @@ test("the source server applies file-specific lint policy", async () => {
         latest?.find((diagnostic) => diagnostic.code === "component-name-case")?.severity,
       ).toBe(1);
     });
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -780,8 +776,7 @@ test.each([true, false])(
       await vi.waitFor(() => {
         expect(latest?.diagnostics.some(({ code }) => code === "missing-summary")).toBe(false);
       });
-      await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-      await client.sendRequest("shutdown");
+      await closeDocumentAndShutdown(client, uri);
     } finally {
       disposeServer(client, dir);
     }

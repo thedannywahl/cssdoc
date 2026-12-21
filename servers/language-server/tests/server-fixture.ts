@@ -108,6 +108,14 @@ export async function initializeTestWorkspace(
   });
 }
 
+export async function closeDocumentAndShutdown(
+  client: MessageConnection,
+  uri: string,
+): Promise<void> {
+  await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+  await client.sendRequest("shutdown");
+}
+
 export async function checkMissingDocument(client: MessageConnection): Promise<void> {
   const missing = {
     textDocument: { uri: "file:///missing.css" },
