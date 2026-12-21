@@ -595,7 +595,77 @@ test("type-aware lint rejects unsafe enum assignments and comparisons", () => {
   }
 });
 
-test("type-aware lint requires comparators for non-string array sorts", () => {
+test.each([
+  {
+    title: "type-aware lint requires comparators for non-string array sorts",
+    fileName: "sort.ts",
+    source: [
+      "const numbers = [10, 2];",
+      "numbers.sort();",
+      "numbers.toSorted((a, b) => a - b);",
+      '["b", "a"].sort();',
+    ],
+    rule: "typescript(require-array-sort-compare)",
+    lines: [2],
+  },
+  {
+    title: "type-aware lint flags deprecated APIs",
+    fileName: "deprecated.ts",
+    source: [
+      "/** @deprecated Use modern instead. */",
+      "function old() { return 1; }",
+      "function modern() { return 1; }",
+      "console.error(old(), modern());",
+      "interface Example {",
+      "  /** @deprecated */ rootUri: string;",
+      "  /** @deprecated */ configurationSection: string;",
+      "}",
+      "function local(value: Example) { console.error(value.rootUri, value.configurationSection); }",
+      "local({ rootUri: '', configurationSection: '' });",
+    ],
+    rule: "typescript(no-deprecated)",
+    lines: [4, 9, 9, 10, 10],
+  },
+  {
+    title: "type-aware lint flags confusing void expressions but allows concise callbacks",
+    fileName: "void.ts",
+    source: [
+      "function work(): void {}",
+      "const result = work();",
+      "const callback = () => work();",
+      "work();",
+      "console.error(result, callback);",
+    ],
+    rule: "typescript(no-confusing-void-expression)",
+    lines: [2],
+  },
+  {
+    title: "type-aware lint flags inconsistent return paths",
+    fileName: "returns.ts",
+    source: [
+      "function unsafe(flag: boolean) { if (flag) return 1; }",
+      "function safe(flag: boolean) { if (flag) return 1; return undefined; }",
+      "console.error(unsafe(true), safe(false));",
+    ],
+    rule: "typescript(consistent-return)",
+    lines: [1],
+  },
+  {
+    title: "type-aware lint prefers nullish defaults without changing falsy primitive defaults",
+    fileName: "defaults.ts",
+    source: [
+      "function render(value: { name: string } | undefined, label: string | undefined) {",
+      "  const legacy = value || { name: 'default' };",
+      "  const modern = value ?? { name: 'default' };",
+      "  const nonempty = label || 'default';",
+      "  return [legacy, modern, nonempty];",
+      "}",
+      "console.error(render(undefined, ''));",
+    ],
+    rule: "typescript(prefer-nullish-coalescing)",
+    lines: [2],
+  },
+])("$title", ({ fileName, source, rule, lines }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
   try {
@@ -603,128 +673,15 @@ test("type-aware lint requires comparators for non-string array sorts", () => {
       join(directory, "tsconfig.json"),
       JSON.stringify({ extends: join(root, "tsconfig.base.json"), include: ["*.ts"] }),
     );
-    const file = join(directory, "sort.ts");
-    writeFileSync(
-      file,
-      [
-        "const numbers = [10, 2];",
-        "numbers.sort();",
-        "numbers.toSorted((a, b) => a - b);",
-        '["b", "a"].sort();',
-      ].join("\n"),
-    );
+    const file = join(directory, fileName);
+    writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(require-array-sort-compare)")
+          .diagnostics.filter(({ code }) => code === rule)
           .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("type-aware lint flags deprecated APIs", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: join(root, "tsconfig.base.json"), include: ["*.ts"] }),
-    );
-    const file = join(directory, "deprecated.ts");
-    writeFileSync(
-      file,
-      [
-        "/** @deprecated Use modern instead. */",
-        "function old() { return 1; }",
-        "function modern() { return 1; }",
-        "console.error(old(), modern());",
-        "interface Example {",
-        "  /** @deprecated */ rootUri: string;",
-        "  /** @deprecated */ configurationSection: string;",
-        "}",
-        "function local(value: Example) { console.error(value.rootUri, value.configurationSection); }",
-        "local({ rootUri: '', configurationSection: '' });",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(no-deprecated)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([
-        ["warning", 4],
-        ["warning", 9],
-        ["warning", 9],
-        ["warning", 10],
-        ["warning", 10],
-      ]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("type-aware lint flags confusing void expressions but allows concise callbacks", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: join(root, "tsconfig.base.json"), include: ["*.ts"] }),
-    );
-    const file = join(directory, "void.ts");
-    writeFileSync(
-      file,
-      [
-        "function work(): void {}",
-        "const result = work();",
-        "const callback = () => work();",
-        "work();",
-        "console.error(result, callback);",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(no-confusing-void-expression)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("type-aware lint flags inconsistent return paths", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: join(root, "tsconfig.base.json"), include: ["*.ts"] }),
-    );
-    const file = join(directory, "returns.ts");
-    writeFileSync(
-      file,
-      [
-        "function unsafe(flag: boolean) { if (flag) return 1; }",
-        "function safe(flag: boolean) { if (flag) return 1; return undefined; }",
-        "console.error(unsafe(true), safe(false));",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(consistent-return)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
+      ).toEqual(lines.map((line) => ["warning", line]));
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -772,40 +729,6 @@ test("type-aware lint flags unsafe template interpolations", () => {
         ["error", 2],
         ["error", 2],
       ]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("type-aware lint prefers nullish defaults without changing falsy primitive defaults", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: join(root, "tsconfig.base.json"), include: ["*.ts"] }),
-    );
-    const file = join(directory, "defaults.ts");
-    writeFileSync(
-      file,
-      [
-        "function render(value: { name: string } | undefined, label: string | undefined) {",
-        "  const legacy = value || { name: 'default' };",
-        "  const modern = value ?? { name: 'default' };",
-        "  const nonempty = label || 'default';",
-        "  return [legacy, modern, nonempty];",
-        "}",
-        "console.error(render(undefined, ''));",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(prefer-nullish-coalescing)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
