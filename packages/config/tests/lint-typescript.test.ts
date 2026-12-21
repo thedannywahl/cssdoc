@@ -41,59 +41,102 @@ test("lint prefers exec for single regex matches but preserves global match arra
   }
 });
 
-test("lint prefers raw templates for literal backslashes but preserves character escapes", () => {
+test.each([
+  {
+    title: "lint prefers raw templates for literal backslashes but preserves character escapes",
+    prefix: "raw-string-check-",
+    fileName: "strings.mjs",
+    source: [
+      String.raw`console.error("\\d+");`,
+      "console.error(String.raw`\\d+`);",
+      String.raw`console.error("line\nnext");`,
+    ].join("\n"),
+    code: "unicorn(prefer-string-raw)",
+    expected: [["warning", 1]],
+  },
+  {
+    title: "lint requires explicit collection lengths without rewriting meaningful thresholds",
+    prefix: "collection-length-check-",
+    fileName: "lengths.mjs",
+    source: [
+      "const items = [1];",
+      'if (items.length) console.error("present");',
+      'if (items.length > 0) console.error("present");',
+      'if (items.length > 1) console.error("multiple");',
+      "const unique = new Set(items);",
+      'if (!unique.size) console.error("empty");',
+      'if (unique.size === 0) console.error("empty");',
+    ].join("\n"),
+    code: "unicorn(explicit-length-check)",
+    expected: [
+      ["warning", 2],
+      ["warning", 6],
+    ],
+  },
+  {
+    title: "lint groups adjacent collection writes but preserves interleaved observations",
+    prefix: "collection-writes-check-",
+    fileName: "writes.mjs",
+    source: [
+      "const separate = [];",
+      "separate.push(1); separate.push(2);",
+      "const grouped = [];",
+      "grouped.push(1, 2);",
+      "const observed = [];",
+      "observed.push(1); console.error(observed.length); observed.push(2);",
+      "console.error(separate, grouped, observed);",
+    ].join("\n"),
+    code: "unicorn(prefer-single-call)",
+    expected: [["warning", 2]],
+  },
+  {
+    title: "lint prefers logical fallbacks without conflating empty values and nullish values",
+    prefix: "logical-fallback-check-",
+    fileName: "fallbacks.mjs",
+    source: [
+      'const value = "";',
+      'console.error(value ? value : "fallback");',
+      'console.error(value || "fallback");',
+      'console.error(value ?? "fallback");',
+    ].join("\n"),
+    code: "unicorn(prefer-logical-operator-over-ternary)",
+    expected: [["warning", 2]],
+  },
+  {
+    title: "lint prefers exitCode so command output can drain before termination",
+    prefix: "exit-code-check-",
+    fileName: "exit.mjs",
+    source: "process.exit(1);\nprocess.exitCode = 1;\n",
+    code: "unicorn(no-process-exit)",
+    expected: [["warning", 1]],
+  },
+  {
+    title: "lint spreads iterable copies but preserves mapped and array-like conversions",
+    prefix: "iterable-copy-check-",
+    fileName: "copies.mjs",
+    source: [
+      "const values = new Set([1, 2]);",
+      "console.error(Array.from(values));",
+      "console.error([...values]);",
+      "console.error(Array.from(values, (value) => value * 2));",
+      "console.error(Array.from({ length: 2 }));",
+    ].join("\n"),
+    code: "unicorn(prefer-spread)",
+    expected: [["warning", 2]],
+  },
+])("$title", ({ prefix, fileName, source, code: rule, expected }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "raw-string-check-");
+  const directory = createRootFixture(root, prefix);
   try {
-    const file = join(directory, "strings.mjs");
-    writeFileSync(
-      file,
-      [
-        String.raw`console.error("\\d+");`,
-        "console.error(String.raw`\\d+`);",
-        String.raw`console.error("line\nnext");`,
-      ].join("\n"),
-    );
+    const file = join(directory, fileName);
+    writeFileSync(file, source);
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(prefer-string-raw)")
+          .diagnostics.filter(({ code }) => code === rule)
           .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint requires explicit collection lengths without rewriting meaningful thresholds", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "collection-length-check-");
-  try {
-    const file = join(directory, "lengths.mjs");
-    writeFileSync(
-      file,
-      [
-        "const items = [1];",
-        'if (items.length) console.error("present");',
-        'if (items.length > 0) console.error("present");',
-        'if (items.length > 1) console.error("multiple");',
-        "const unique = new Set(items);",
-        'if (!unique.size) console.error("empty");',
-        'if (unique.size === 0) console.error("empty");',
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(explicit-length-check)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([
-        ["warning", 2],
-        ["warning", 6],
-      ]);
+      ).toEqual(expected);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -133,65 +176,6 @@ test("lint combines lonely guards but preserves blocks with intervening side eff
   }
 });
 
-test("lint groups adjacent collection writes but preserves interleaved observations", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "collection-writes-check-");
-  try {
-    const file = join(directory, "writes.mjs");
-    writeFileSync(
-      file,
-      [
-        "const separate = [];",
-        "separate.push(1); separate.push(2);",
-        "const grouped = [];",
-        "grouped.push(1, 2);",
-        "const observed = [];",
-        "observed.push(1); console.error(observed.length); observed.push(2);",
-        "console.error(separate, grouped, observed);",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(prefer-single-call)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint prefers logical fallbacks without conflating empty values and nullish values", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "logical-fallback-check-");
-  try {
-    const file = join(directory, "fallbacks.mjs");
-    writeFileSync(
-      file,
-      [
-        'const value = "";',
-        'console.error(value ? value : "fallback");',
-        'console.error(value || "fallback");',
-        'console.error(value ?? "fallback");',
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(
-            ({ code }) => code === "unicorn(prefer-logical-operator-over-ternary)",
-          )
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
 test("lint prefers ESM while preserving the extension CommonJS parser shim", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const vscode = fileURLToPath(new URL("../../../servers/vscode/", import.meta.url));
@@ -216,53 +200,6 @@ test("lint prefers ESM while preserving the extension CommonJS parser shim", () 
           .diagnostics.filter(({ code }) => code === "unicorn(prefer-module)")
           .map(({ severity, filename }) => [severity, filename.endsWith("legacy.mjs")]),
       ).toEqual([["warning", true]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint prefers exitCode so command output can drain before termination", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "exit-code-check-");
-  try {
-    const file = join(directory, "exit.mjs");
-    writeFileSync(file, "process.exit(1);\nprocess.exitCode = 1;\n");
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(no-process-exit)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint spreads iterable copies but preserves mapped and array-like conversions", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "iterable-copy-check-");
-  try {
-    const file = join(directory, "copies.mjs");
-    writeFileSync(
-      file,
-      [
-        "const values = new Set([1, 2]);",
-        "console.error(Array.from(values));",
-        "console.error([...values]);",
-        "console.error(Array.from(values, (value) => value * 2));",
-        "console.error(Array.from({ length: 2 }));",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(prefer-spread)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
