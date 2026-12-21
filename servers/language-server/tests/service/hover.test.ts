@@ -6,6 +6,13 @@ import { expect, test, vi } from "vite-plus/test";
 import { CssDocLanguageService } from "../../src/service.ts";
 import { attributeFamilyHover, authorCommentHover } from "../../src/service/hover.ts";
 
+function qualifiedHoverLookup(
+  text: string,
+): (line: number, character: number) => ReturnType<CssDocLanguageService["hover"]> {
+  const service = new CssDocLanguageService(createIndex(""));
+  return (line, character) => service.hover(text, { line, character }, "card.css", "css");
+}
+
 test("annotation hover selects the reference at the cursor and ignores missing annotations", () => {
   const text = `/** @component card
  * @annotation 1 - First.
@@ -80,13 +87,13 @@ test("qualified pseudo hover shows the CSS surface and its own description", () 
  */
 .card {}
 .card__body::before {}`;
-  const service = new CssDocLanguageService(createIndex(""));
-  const hover = service.hover(text, { line: 2, character: 15 }, "card.css", "css");
+  const lookup = qualifiedHoverLookup(text);
+  const hover = lookup(2, 15);
 
   expect(hover?.contents).toContain(".card__body::before");
   expect(hover?.contents).toContain("decoration");
   expect(hover?.contents).toContain("Background");
-  expect(service.hover(text, { line: 3, character: 15 }, "card.css", "css")).toBeUndefined();
+  expect(lookup(3, 15)).toBeUndefined();
 });
 
 test("qualified state hover shows its CSS surface and description", () => {
@@ -97,12 +104,12 @@ test("qualified state hover shows its CSS surface and description", () => {
  */
 .card {}
 .card__body:disabled {}`;
-  const service = new CssDocLanguageService(createIndex(""));
-  const hover = service.hover(text, { line: 2, character: 16 }, "card.css", "css");
+  const lookup = qualifiedHoverLookup(text);
+  const hover = lookup(2, 16);
 
   expect(hover?.contents).toContain(".card__body:disabled");
   expect(hover?.contents).toContain("Body disabled");
-  expect(service.hover(text, { line: 3, character: 16 }, "card.css", "css")).toBeUndefined();
+  expect(lookup(3, 16)).toBeUndefined();
 });
 
 test("qualified modifier hover shows the owning part and its description", () => {
@@ -113,8 +120,7 @@ test("qualified modifier hover shows the owning part and its description", () =>
 .card {}
 .card__body {}
 .card__body--compact {}`;
-  const service = new CssDocLanguageService(createIndex(""));
-  const hover = service.hover(text, { line: 2, character: 16 }, "card.css", "css");
+  const hover = qualifiedHoverLookup(text)(2, 16);
 
   expect(hover?.contents).toContain("body");
   expect(hover?.contents).toContain("card__body--compact");
@@ -131,8 +137,7 @@ test("qualified modifier hover includes its replacement and targeted guidance", 
 .card__body {}
 .card__body--old {}
 .card__body--new {}`;
-  const service = new CssDocLanguageService(createIndex(""));
-  const hover = service.hover(text, { line: 2, character: 20 }, "card.css", "css");
+  const hover = qualifiedHoverLookup(text)(2, 20);
 
   expect(hover?.contents).toContain("**Deprecated**");
   expect(hover?.contents).toContain("`.card__body--new`");
