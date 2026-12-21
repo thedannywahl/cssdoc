@@ -352,8 +352,30 @@ test.each([
   expect(tags).toContain("@component");
 });
 
-test("semantic tokens retain named @ref subjects and their divider", () => {
-  const text = "/** @ref badge.icon-1 - badge.icon-1 is prose too. */";
+test.each([
+  [
+    "named @ref subjects and their divider",
+    "/** @ref badge.icon-1 - badge.icon-1 is prose too. */",
+    [
+      { text: "@ref", type: 4 },
+      { text: "badge.icon-1", type: 1 },
+      { text: "-", type: 0 },
+    ],
+  ],
+  [
+    "list arguments, header metadata, and dividers",
+    "/** @element button, input {@profile phrasing} — Elements. */",
+    [
+      { text: "@element", type: 4 },
+      { text: "button, input", type: 1 },
+      { text: "{", type: 0 },
+      { text: "@profile", type: 4 },
+      { text: "phrasing", type: 1 },
+      { text: "}", type: 0 },
+      { text: "—", type: 0 },
+    ],
+  ],
+])("semantic tokens distinguish %s", (_description, text, expected) => {
   const svc = new CssDocLanguageService(createIndex(""));
   const tokens = svc.semanticTokens(text).toSorted((a, b) => a.startCharacter - b.startCharacter);
 
@@ -362,32 +384,7 @@ test("semantic tokens retain named @ref subjects and their divider", () => {
       text: text.slice(token.startCharacter, token.startCharacter + token.length),
       type: token.tokenType,
     })),
-  ).toEqual([
-    { text: "@ref", type: 4 },
-    { text: "badge.icon-1", type: 1 },
-    { text: "-", type: 0 },
-  ]);
-});
-
-test("semantic tokens distinguish list arguments, header metadata, and dividers", () => {
-  const text = "/** @element button, input {@profile phrasing} — Elements. */";
-  const svc = new CssDocLanguageService(createIndex(""));
-  const tokens = svc.semanticTokens(text).toSorted((a, b) => a.startCharacter - b.startCharacter);
-
-  expect(
-    tokens.map((token) => ({
-      text: text.slice(token.startCharacter, token.startCharacter + token.length),
-      type: token.tokenType,
-    })),
-  ).toEqual([
-    { text: "@element", type: 4 },
-    { text: "button, input", type: 1 },
-    { text: "{", type: 0 },
-    { text: "@profile", type: 4 },
-    { text: "phrasing", type: 1 },
-    { text: "}", type: 0 },
-    { text: "—", type: 0 },
-  ]);
+  ).toEqual(expected);
 });
 
 test("semantic tokens retain undivided and multi-value header argument spans", () => {
