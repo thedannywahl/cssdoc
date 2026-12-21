@@ -1,22 +1,22 @@
 # Releasing
 
 Changesets now records release impact during development; see
-[contributor instructions](CONTRIBUTING.md#recording-release-impact). Its fixed group contains public
-npm packages only. Private packages don't receive Changesets versions or tags, and the VS Code
-extension retains its Marketplace allocation. Changesets setup doesn't bump beta.2 or publish.
+[contributor instructions](CONTRIBUTING.md#recording-release-impact). Its fixed group contains the
+public npm packages and private `@cssdoc/*` workspaces, including the docs. Private workspaces aren't
+published or tagged, and the VS Code extension retains its separate Marketplace allocation.
 Use the protected release-preparation workflow to create version candidates. Candidate preparation
 doesn't publish; publication requires verified release-branch CI artifacts, protected deployment
 environments, and separate authorization.
 
-The Changesets fixed pattern explicitly excludes `@cssdoc/docs`: merely ignoring a private package
-doesn't exclude its version from prerelease counter calculations. The preparation adapter keeps
-Changesets' base version and release notes, but starts a newly entered beta or rc channel at `.1`.
-Subsequent prereleases on that channel use the native counter. Isolated tests cover beta.1 startup,
-beta.2 -> rc.1 -> rc.2 -> 1.0.0, preserving published beta notes and private package versions.
+All fixed-group workspace versions must match before preparation so private packages can't distort
+prerelease counters. The preparation adapter keeps Changesets' base version and release notes, but
+starts a newly entered beta or rc channel at `.1`. Subsequent prereleases on that channel use the
+native counter. Isolated tests cover beta.1 startup and beta.2 -> rc.1 -> rc.2 -> 1.0.0 while
+preserving published beta notes and the extension's separate version.
 Preparation doesn't publish or authorize a release.
 
 cssdoc uses **Conventional Commits** for commits and **Changesets** for versions and changelogs.
-Public npm packages share a fixed version; private tooling and Marketplace versions remain separate.
+Scoped workspace packages share a fixed version; the Marketplace version remains separate.
 Prepared versions must pass CI before publication.
 
 ## Day to day

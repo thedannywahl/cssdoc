@@ -30,8 +30,8 @@ commitlint policy as CI; run `vp config --hooks --no-agent` to reinstall the hoo
 Keep writing Conventional Commits. Add a Changeset with `vp run changeset` when a change affects
 consumers: shipped behavior, runtime dependencies, schemas, or package contents. Select the affected
 public packages and describe the change and any migration action. Changesets keeps the public npm
-packages on one fixed version; private tooling and the separately versioned VS Code extension aren't
-part of that group.
+packages and private `@cssdoc/*` workspaces on one fixed version. The VS Code extension uses a
+separate Marketplace version.
 
 Docs, tests, and development-only tooling don't need a Changeset. Check pending releases with
 `vp run changeset:status --since <base-ref>` using the PR's actual base. Don't run Changesets
