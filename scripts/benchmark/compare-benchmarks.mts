@@ -75,6 +75,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Checks a finite numeric setting from untrusted benchmark data. */
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/** Checks a positive integer setting from untrusted benchmark data. */
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
 /** Reads a required non-empty string field from benchmark metadata. */
 function requiredString(metadata: Record<string, unknown>, key: string): string {
   const value = metadata[key];
@@ -87,7 +97,7 @@ function requiredString(metadata: Record<string, unknown>, key: string): string 
 /** Reads a positive benchmark numeric setting. */
 function requiredPositiveNumber(metadata: Record<string, unknown>, key: string): number {
   const value = metadata[key];
-  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+  if (!isPositiveInteger(value)) {
     throw new Error(`Invalid benchmark ${key}.`);
   }
   return value;
@@ -106,12 +116,7 @@ function requiredFiniteNumber(metadata: Record<string, unknown>): {
 } {
   if (!isRecord(metadata.sampling)) throw new Error("Invalid benchmark settings.");
   const { time, warmupTime } = metadata.sampling;
-  if (
-    typeof time !== "number" ||
-    !Number.isFinite(time) ||
-    typeof warmupTime !== "number" ||
-    !Number.isFinite(warmupTime)
-  ) {
+  if (!isFiniteNumber(time) || !isFiniteNumber(warmupTime)) {
     throw new TypeError("Invalid benchmark settings.");
   }
   return { time, warmupTime };
@@ -172,14 +177,10 @@ function validateBenchmarkSettings(metadata: unknown, directory: string): void {
   if (!isRecord(metadata)) throw new Error(`Invalid benchmark settings in ${directory}.`);
   const { sampling } = metadata;
   if (
-    typeof metadata.lookupsPerBatch !== "number" ||
-    !Number.isInteger(metadata.lookupsPerBatch) ||
-    metadata.lookupsPerBatch <= 0 ||
+    !isPositiveInteger(metadata.lookupsPerBatch) ||
     !isRecord(sampling) ||
-    typeof sampling.time !== "number" ||
-    !Number.isFinite(sampling.time) ||
-    typeof sampling.warmupTime !== "number" ||
-    !Number.isFinite(sampling.warmupTime)
+    !isFiniteNumber(sampling.time) ||
+    !isFiniteNumber(sampling.warmupTime)
   ) {
     throw new Error(`Invalid benchmark settings in ${directory}.`);
   }
