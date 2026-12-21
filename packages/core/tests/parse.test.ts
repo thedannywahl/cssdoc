@@ -1303,46 +1303,37 @@ test("@structure record refs do not redefine the record", () => {
   ]);
 });
 
-test("@structure resolves @member against the immediate parent scope", () => {
+test.each([
+  {
+    name: "@structure resolves @member against the immediate parent scope",
+    root: "foo",
+    reference: "@member bar:optional",
+    expected: "@component foo.bar",
+  },
+  {
+    name: "@structure parses cardinality pseudos on @component refs",
+    root: "tray",
+    reference: "@component close-button:optional",
+    expected: "@component close-button",
+  },
+])("$name", ({ root, reference, expected }) => {
   const [entry] = parseCssDocs(
     [
       "/**",
-      " * @component foo",
+      ` * @component ${root}`,
       " * @structure",
-      " * .foo {",
-      " *   @member bar:optional {}",
+      ` * .${root} {`,
+      ` *   ${reference} {}`,
       " * }",
       " */",
-      ".foo {}",
+      `.${root} {}`,
     ].join("\n"),
   );
 
   expect(entry.structure).toEqual([
     {
-      selector: ".foo",
-      children: [{ selector: "@component foo.bar", cardinality: "optional", children: [] }],
-    },
-  ]);
-});
-
-test("@structure parses cardinality pseudos on @component refs", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component tray",
-      " * @structure",
-      " * .tray {",
-      " *   @component close-button:optional {}",
-      " * }",
-      " */",
-      ".tray {}",
-    ].join("\n"),
-  );
-
-  expect(entry.structure).toEqual([
-    {
-      selector: ".tray",
-      children: [{ selector: "@component close-button", cardinality: "optional", children: [] }],
+      selector: `.${root}`,
+      children: [{ selector: expected, cardinality: "optional", children: [] }],
     },
   ]);
 });
