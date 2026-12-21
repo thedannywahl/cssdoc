@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
   // Keep the config pin aligned with the Fallow version used in CI.
-  "minimumVersion": "3.52.0",
+  "minimumVersion": "3.59.1",
   "failOnParseError": true,
   "includeEntryExports": true,
   // Fallow loads these integrations natively, outside the analyzed import graph.
@@ -160,8 +160,8 @@
     "docs/current/snapshot/**",
     "docs/archive/*/snapshot/**",
   ],
-  "duplicates": {
-    "mode": "mild",
+  "duplication": {
+    "mode": "exact",
     "minTokens": 40,
     "minLines": 4,
     "minOccurrences": 2,
@@ -186,75 +186,138 @@
     // See .agents/fallow-adoption.md for the full review of each finding.
     "ignoredClones": [
       // RC3 benchmark fixtures assert 300- and 600-part selector ownership with the same shape.
-      "dup:2fe1b116:2",
+      "dup:e109a5282fe1b116:2",
       // Core parsing and provider diagnostics normalize the same selector key in separate rule owners.
-      "dup:4408aba7:2",
-      "dup:a015aa15:2",
+      "dup:91f1cedf4408aba7:2",
+      "dup:1154ad3ea015aa15:2",
       // Authored and provider modifier subject parsing share a CSS selector target before rule-specific resolution.
-      "dup:4eece20c:2",
+      "dup:f566bf3d4eece20c:2",
       // HTML and JSON emitters use format-owned stable name comparators.
-      "dup:27805ee0:2",
+      "dup:c2235f4727805ee0:2",
       // Current and migration examples retain independently authored, release-specific inputs.
-      "dup:ab597dd4:4",
-      "dup:51c13c6d:4",
-      "dup:df25a929:4",
-      "dup:bbcc9401:4",
+      "dup:a8fe0edaab597dd4:4",
+      "dup:3a7d43cb51c13c6d:4",
+      "dup:942d69f0df25a929:4",
+      "dup:bd702772bbcc9401:4",
       // packages/index/src/reference.ts: media and container wrappers use different lookup policies.
-      "dup:260b3561:2",
+      "dup:8bd3f764260b3561:2",
       // HTML and Markdown project with format-specific escaping and render contexts.
-      "dup:d790638d:2",
+      "dup:71b0e6b0d790638d:2",
       // Separate Markdown section builders bind the same surface-prose renderer.
-      "dup:8886d3e8:2",
+      "dup:c10c93d38886d3e8:2",
       // Separate HTML section builders bind the same surface-prose renderer.
-      "dup:0f691e12:2",
+      "dup:b494edb10f691e12:2",
       // A manifest writer and a section helper have different parameters and side effects.
-      "dup:759ad8aa:2",
+      "dup:4778e089759ad8aa:2",
       // HTML and Markdown select their own source modes before format-specific parsing.
-      "dup:262a5b79:2",
+      "dup:61e44dd7262a5b79:2",
       // Separate Markdown tree walks avoid an extra parse and serve different sanitization policies.
-      "dup:7f05e679:2",
+      "dup:849f23227f05e679:2",
       // packages/index/src/index-model.ts: property and function getters return different public shapes.
-      "dup:1d2cb5b7:2",
+      "dup:2482aa6b1d2cb5b7:2",
       // Usage diagnostics share guards but apply different rules.
-      "dup:cbf306bc:2",
-      // packages/core/src/modifier.ts: pseudo-class and pseudo-element scanners use distinct typed patterns.
-      "dup:446b8ba8:2",
+      "dup:71b197cecbf306bc:2",
       // Public loader/provider option shapes remain independent of provider runtime dependencies.
-      "dup:92ad088d:2",
+      "dup:cdc0aa4192ad088d:2",
       // Selector metadata and reference lists scan CSS lexical state with different delimiter rules.
-      "dup:e7e45b66:2",
+      "dup:0e20bd7be7e45b66:2",
       // Typed named/selector adapters share lookup machinery but retain distinct completeness contracts.
-      "dup:d1a14019:2",
-      "dup:790d7fa7:2",
+      "dup:12f5ebd8d1a14019:2",
+      "dup:08023e11790d7fa7:2",
       // Membership diagnostics share the warning builder, not their rules or messages.
-      "dup:24ebc3b3:2",
+      "dup:76d4fb4724ebc3b3:2",
       // Nested benchmark collections require distinct object checks and diagnostic labels.
-      "dup:6ba416a6:2",
+      "dup:788e186c6ba416a6:2",
       // packages/providers/src/highlighting.ts: matching parameters feed different highlighting logic.
-      "dup:22fe5590:2",
+      "dup:4c553fa422fe5590:2",
       // Property and function completions expose different member types and details.
-      "dup:7084f16f:2",
+      "dup:1aed8a837084f16f:2",
       // Nested rule families have independently typed fields and reset policies.
-      "dup:ad9f8aec:2",
+      "dup:f84bddbbad9f8aec:2",
       // ESLint and Stylelint obtain source text and cache results through different host lifetimes.
-      "dup:d3005ee2:2",
+      "dup:a67233bbd3005ee2:2",
       // Separate parser cases assert distinct selector and alias contracts.
-      "dup:c5f5b865:4",
+      "dup:d1cac520c5f5b865:4",
       // Format-specific render tests cover unrelated features despite the common parse/render/assert shape.
-      "dup:7b999f71:10",
+      "dup:67e59c377b999f71:10",
       // Independent HTML, Markdown, and theme tests share only the parse/render/assert shape.
-      "dup:ee81ea1a:8",
+      "dup:d315a4f6ee81ea1a:8",
       // Variance, regex execution, and Boolean narrowing test distinct lint and compiler contracts.
-      "dup:445c8774:3",
+      "dup:558fd105445c8774:3",
       // Structure boundaries and nested Markdown fences exercise separate comment grammar cases.
-      "dup:60bd795d:4",
+      "dup:955c117460bd795d:4",
     ],
+    "ignoreSymlinks": false,
   },
   "rules": {
-    "complexity-cyclomatic": "error",
-    "complexity-cognitive": "error",
-    "complexity-crap": "error",
-    "complexity-file-lines": "error",
+    "high-cyclomatic-complexity": "error",
+    "high-cognitive-complexity": "error",
+    "high-crap-score": "error",
+    "long-file": "error",
+    "unused-file": "error",
+    "unused-export": "error",
+    "unused-type": "error",
+    "unused-dependency": "error",
+    "unused-dev-dependency": "warn",
+    "unused-optional-dependency": "warn",
+    "unused-enum-member": "error",
+    "unused-class-member": "error",
+    "unused-namespace-member": "warn",
+    "unused-store-member": "warn",
+    "unprovided-inject": "warn",
+    "unrendered-component": "warn",
+    "unused-component-prop": "warn",
+    "unused-component-emit": "warn",
+    "unused-component-input": "warn",
+    "unused-component-output": "warn",
+    "unused-svelte-event": "warn",
+    "unused-effect-layer": "warn",
+    "unused-tagged-error": "warn",
+    "unproduced-catch-tag": "warn",
+    "unused-server-action": "warn",
+    "unused-load-data-key": "warn",
+    "prop-drilling": "off",
+    "thin-wrapper": "off",
+    "duplicate-prop-shape": "off",
+    "css-token-drift": "warn",
+    "css-duplicate-block": "warn",
+    "css-selector-complexity": "warn",
+    "css-dead-surface": "warn",
+    "css-broken-reference": "warn",
+    "unresolved-import": "error",
+    "unlisted-dependency": "error",
+    "unlisted-binary": "warn",
+    "duplicate-export": "error",
+    "duplicate-export-alias": "warn",
+    "type-only-dependency": "warn",
+    "test-only-dependency": "warn",
+    "dev-dependency-in-production": "warn",
+    "circular-dependency": "error",
+    "re-export-cycle": "warn",
+    "package-cycle": "warn",
+    "boundary-violation": "error",
+    "boundary-coverage": "error",
+    "boundary-call-violation": "error",
+    "feature-flag": "off",
+    "stale-suppression": "warn",
+    "missing-suppression-reason": "off",
+    "unused-catalog-entry": "warn",
+    "empty-catalog-group": "warn",
+    "unresolved-catalog-reference": "error",
+    "unused-dependency-override": "warn",
+    "misconfigured-dependency-override": "error",
+    "policy-violation": "warn",
+    "invalid-client-export": "warn",
+    "mixed-client-server-barrel": "warn",
+    "misplaced-directive": "warn",
+    "route-collision": "error",
+    "dynamic-segment-name-conflict": "error",
+    "weakened-test": "warn",
+    "added-suppression": "warn",
+    "test-only-branch": "warn",
+    "diverged-clone-sibling": "off",
+    "added-dependency": "off",
+    "introduced-clone-group": "warn",
   },
   "health": {
     "maxCyclomatic": 15,
@@ -895,5 +958,8 @@
         "ignoreDependencies": ["css-tree", "vscode-types-latest"],
       },
     },
+  },
+  "security": {
+    "candidates": ["security-sinks", "server-leaks"],
   },
 }

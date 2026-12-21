@@ -866,3 +866,15 @@ Re-review each group if its fingerprint or occurrence count changes.
 | `dup:ee81ea1a:8`  | HTML, Markdown, and theme cases independently check member names, private examples, variants, and format-specific presentation.     |
 | `dup:445c8774:3`  | Variance, regex execution, and Boolean narrowing use shared setup but exercise different lint and compiler contracts.               |
 | `dup:60bd795d:4`  | Comment grammar cases independently cover structure dividers, CSS at-rules, unfinished fences, and nested indented code.            |
+
+### Fallow 3.59 migration
+
+The v4 migrator converted the reviewed keys to longer fingerprints and preserved the v3 rule
+severities and detection scope. The active keys and reasons live in `.fallowrc.jsonc`; the tables
+above describe historical checkpoints. Regex-aware hashing no longer reports the modifier scanner
+clone, so its obsolete exception was removed. The migrated `exact` mode preserves the previous
+`mild` scan: both reported 642 groups at 4.7534% in the same worktree.
+
+Clone reports classify groups as `source`, `test`, or `mixed`. This is a review aid, not a separate
+test threshold: the same four-line, 40-token gate applies to all locations. The 1% cap and the
+zero-unreviewed-group gate remain unchanged.

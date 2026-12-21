@@ -15,8 +15,8 @@ const config = {
   includeEntryExports: true,
   failOnParseError: true,
   health: { maxCyclomatic: 20, maxCognitive: 15 },
-  rules: { "complexity-cyclomatic": "error", "complexity-cognitive": "error" },
-  duplicates: { minTokens: 40, minLines: 4, threshold: 1, near: true },
+  rules: { "high-cyclomatic-complexity": "error", "high-cognitive-complexity": "error" },
+  duplication: { minTokens: 40, minLines: 4, threshold: 1, near: true },
   boundaries: {
     zones: [
       { name: "app", patterns: ["main.ts"] },
@@ -91,7 +91,7 @@ test("clean and docs-only PRs pass against the explicit target SHA", () => {
   expect(result.status).toBe(0);
   expect(JSON.parse(result.stdout)).toMatchObject({
     kind: "audit",
-    schema_version: 14,
+    schema_version: 15,
     verdict: "pass",
     base_ref: base,
   });
@@ -101,10 +101,10 @@ test("deleting the last import catches the untouched library in the full gate an
   const dir = fixture();
   const library = readFileSync(join(dir, "library.ts"), "utf8");
 
-  expect(run(dir, "dead-code", "--fail-on-issues").status).toBe(0);
+  expect(run(dir, "dead-code", "--fail-on-findings").status).toBe(0);
 
   writeFileSync(join(dir, "main.ts"), 'console.log("removed");');
-  const full = run(dir, "dead-code", "--fail-on-issues");
+  const full = run(dir, "dead-code", "--fail-on-findings");
 
   expect(full.status).toBe(1);
   expect(full.stdout).toContain("library.ts");
@@ -134,12 +134,14 @@ test("the index audit ignores dirty and untracked source but sees a staged last-
   expect(JSON.stringify(result.dead_code)).not.toContain("untracked.ts");
 }, 30_000);
 
-test.each(["health", "architecture", "dupes"])(
+test.each(["health", "architecture", "duplication"])(
   "the required %s gate fails an intentional regression",
   (command) => {
     const dir = fixture();
     const flags =
-      command === "health" ? ["--complexity", "--min-severity", "moderate"] : ["--fail-on-issues"];
+      command === "health"
+        ? ["--complexity", "--min-severity", "moderate"]
+        : ["--fail-on-findings"];
 
     expect(run(dir, command, ...flags).status).toBe(0);
 
@@ -191,9 +193,9 @@ test("the duplication gate detects a four-line clone below the former line floor
     `function clone(input: number) {\n${fourLineCloneBody} }\nconsole.log(clone(1));`,
   );
 
-  expect(run(dir, "dupes", "--min-lines", "5", "--fail-on-issues").status).toBe(0);
+  expect(run(dir, "duplication", "--min-lines", "5", "--fail-on-findings").status).toBe(0);
 
-  const failed = run(dir, "dupes", "--fail-on-issues");
+  const failed = run(dir, "duplication", "--fail-on-findings");
 
   expect(failed.status).toBe(1);
   expect(
@@ -205,7 +207,7 @@ test("the duplication gate detects a four-line clone below the former line floor
 test("the workspace duplication gate includes tests but excludes generated output", () => {
   const dir = fixture();
   const workspace = type({
-    duplicates: { ignoreDefaults: "boolean", ignore: "string[]" },
+    duplication: { ignoreDefaults: "boolean", ignore: "string[]" },
   }).assert(parse(readFileSync(resolve(".fallowrc.jsonc"), "utf8")));
   writeFileSync(join(dir, ".fallowrc.jsonc"), JSON.stringify({ ...config, ...workspace }));
 
@@ -214,17 +216,30 @@ test("the workspace duplication gate includes tests but excludes generated outpu
   writeFileSync(join(dir, "out", "first.ts"), clone);
   writeFileSync(join(dir, "out", "second.ts"), clone);
 
-  expect(run(dir, "dupes", "--fail-on-issues").status).toBe(0);
+  expect(run(dir, "duplication", "--fail-on-findings").status).toBe(0);
 
   writeFileSync(join(dir, "first.test.ts"), clone);
   writeFileSync(join(dir, "second.test.ts"), clone);
-  const result = run(dir, "dupes", "--fail-on-issues");
+  const result = run(dir, "duplication", "--fail-on-findings");
 
   expect(result.status).toBe(1);
   expect(result.stdout).toContain("first.test.ts");
   expect(result.stdout).toContain("second.test.ts");
   expect(result.stdout).not.toContain("out/first.ts");
   expect(result.stdout).not.toContain("out/second.ts");
+  expect(
+    type({ clone_groups: type({ location: "string" }).array() }).assert(JSON.parse(result.stdout))
+      .clone_groups,
+  ).toContainEqual(expect.objectContaining({ location: "test" }));
+
+  writeFileSync(join(dir, "third.ts"), clone);
+  const mixed = run(dir, "duplication", "--fail-on-findings");
+
+  expect(mixed.status).toBe(1);
+  expect(
+    type({ clone_groups: type({ location: "string" }).array() }).assert(JSON.parse(mixed.stdout))
+      .clone_groups,
+  ).toContainEqual(expect.objectContaining({ location: "mixed" }));
 });
 
 test.each([[[]], [["--advisory"]]])(
@@ -261,7 +276,7 @@ test("advisory mode keeps a real new error report without treating it as a tool 
   expect(result.stderr).toContain("pilot is advisory");
   expect(JSON.parse(readFileSync(join(dir, "report.json"), "utf8"))).toMatchObject({
     kind: "audit",
-    schema_version: 14,
+    schema_version: 15,
     verdict: "fail",
   });
 });

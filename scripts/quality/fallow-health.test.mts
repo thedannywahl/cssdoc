@@ -13,9 +13,9 @@ const config = {
   entry: ["index.ts"],
   health: { maxCyclomatic: 15, maxCognitive: 10, cyclomaticPolicy: "literal-membership" },
   rules: {
-    "complexity-cyclomatic": "error",
-    "complexity-cognitive": "error",
-    "complexity-crap": "warn",
+    "high-cyclomatic-complexity": "error",
+    "high-cognitive-complexity": "error",
+    "high-crap-score": "warn",
   },
 };
 const env = { ...process.env };
@@ -74,7 +74,7 @@ test("migration orchestration can use providers without allowing loader imports 
     mkdirSync(dirname(join(dir, file)), { recursive: true });
     writeFileSync(join(dir, file), source);
   }
-  const args = ["architecture", "--fail-on-issues", "--format", "json", "--quiet", "--no-cache"];
+  const args = ["architecture", "--fail-on-findings", "--format", "json", "--quiet", "--no-cache"];
   const allowed = spawnSync(binary, args, { cwd: dir, env, encoding: "utf8" });
 
   expect(allowed.status).toBe(0);

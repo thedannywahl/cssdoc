@@ -80,8 +80,8 @@ jobs:
           mkdir -p .fallow-reports
           vp exec fallow --version
           vp exec fallow doctor
-          vp exec fallow workspaces --format json --quiet > .fallow-reports/workspaces.json
-          vp exec fallow list --entry-points --format json --quiet > .fallow-reports/entries.json
+          vp exec fallow project workspaces --format json --quiet > .fallow-reports/workspaces.json
+          vp exec fallow project info --format json --quiet > .fallow-reports/entries.json
       - run: vp run build
       - name: Collect advisory Fallow baseline
         continue-on-error: true
