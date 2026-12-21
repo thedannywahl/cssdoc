@@ -17,6 +17,16 @@ vi.setConfig({ testTimeout: 30_000 });
 
 afterAll(() => vi.resetConfig());
 
+function withTypeAwareFixture(run: (root: string, directory: string) => void): void {
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
+  try {
+    run(root, directory);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 test("lint prefers exec for single regex matches but preserves global match arrays", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/regex-execution-"));
@@ -338,10 +348,8 @@ test("selected nursery rules check control flow, imports, and Node ESM globals",
   }
 });
 
-test("type-aware lint rejects floating and misused promises", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
+test("type-aware lint rejects floating and misused promises", () =>
+  withTypeAwareFixture((root, directory) => {
     writeConfigTestTsconfig(directory, root);
     const file = join(directory, "promises.ts");
     writeFileSync(
@@ -373,15 +381,10 @@ test("type-aware lint rejects floating and misused promises", () => {
         .filter(({ code }) => code === "typescript(no-misused-promises)")
         .map(({ severity, labels }) => [severity, labels[0].span.line]),
     ).toEqual([["error", 4]]);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("type-aware lint detects unsafe boundaries", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
+test("type-aware lint detects unsafe boundaries", () =>
+  withTypeAwareFixture((root, directory) => {
     writeConfigTestTsconfig(directory, root);
     const file = join(directory, "unsafe.ts");
     writeFileSync(
@@ -427,15 +430,10 @@ test("type-aware lint detects unsafe boundaries", () => {
         expect(diagnostics.some(({ filename }) => filename.endsWith("/safe.ts"))).toBe(false);
       }
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("TypeScript lint rejects the unsafe Function type", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
+test("TypeScript lint rejects the unsafe Function type", () =>
+  withTypeAwareFixture((root, directory) => {
     const file = join(directory, "functions.ts");
     writeFileSync(
       file,
@@ -451,15 +449,10 @@ test("TypeScript lint rejects the unsafe Function type", () => {
         ["error", 1],
       ]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("type-aware lint rejects unsafe enum assignments and comparisons", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
+test("type-aware lint rejects unsafe enum assignments and comparisons", () =>
+  withTypeAwareFixture((root, directory) => {
     writeConfigTestTsconfig(directory, root);
     const file = join(directory, "enums.ts");
     writeFileSync(
@@ -483,10 +476,7 @@ test("type-aware lint rejects unsafe enum assignments and comparisons", () => {
         ["error", 5],
       ]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+  }));
 
 test.each([
   {
@@ -558,10 +548,8 @@ test.each([
     rule: "typescript(prefer-nullish-coalescing)",
     lines: [2],
   },
-])("$title", ({ fileName, source, rule, lines }) => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
+])("$title", ({ fileName, source, rule, lines }) =>
+  withTypeAwareFixture((root, directory) => {
     writeConfigTestTsconfig(directory, root);
     const file = join(directory, fileName);
     writeFileSync(file, source.join("\n"));
@@ -571,15 +559,11 @@ test.each([
         lines.map((line) => ["warning", line]),
       );
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+  }),
+);
 
-test("type-aware lint flags unsafe template interpolations", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
+test("type-aware lint flags unsafe template interpolations", () =>
+  withTypeAwareFixture((root, directory) => {
     writeConfigTestTsconfig(directory, root);
     const file = join(directory, "templates.ts");
     writeFileSync(
@@ -613,15 +597,10 @@ test("type-aware lint flags unsafe template interpolations", () => {
         ["error", 2],
       ]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("type import lint requires type-only imports", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
+test("type import lint requires type-only imports", () =>
+  withTypeAwareFixture((root, directory) => {
     writeFileSync(join(directory, "dependency.ts"), "export interface Item { name: string; }\n");
     const file = join(directory, "imports.ts");
     writeFileSync(
@@ -657,15 +636,10 @@ test("type import lint requires type-only imports", () => {
         .filter(({ code }) => code === "typescript(explicit-module-boundary-types)")
         .map(({ severity, labels }) => [severity, labels[0].span.line]),
     ).toEqual([["error", 5]]);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("switch lint requires cases or an intentional fallback", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
+test("switch lint requires cases or an intentional fallback", () =>
+  withTypeAwareFixture((root, directory) => {
     writeConfigTestTsconfig(directory, root);
     const file = join(directory, "switches.ts");
     writeFileSync(
@@ -692,15 +666,10 @@ test("switch lint requires cases or an intentional fallback", () => {
         .filter(({ code }) => code === "typescript(switch-exhaustiveness-check)")
         .map(({ severity, labels }) => [severity, labels[0].span.line]),
     ).toEqual([["error", 2]]);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("TypeScript lint rejects require calls and explicit any", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
+test("TypeScript lint rejects require calls and explicit any", () =>
+  withTypeAwareFixture((root, directory) => {
     const file = join(directory, "imports.ts");
     writeFileSync(
       file,
@@ -718,15 +687,10 @@ test("TypeScript lint rejects require calls and explicit any", () => {
     expect(parseLintOutput(result.stdout).diagnostics).toContainEqual(
       expect.objectContaining({ code: "typescript(no-explicit-any)", severity: "error" }),
     );
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+  }));
 
-test("TypeScript suppression comments require safe alternatives", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/type-aware-check-"));
-  try {
+test("TypeScript suppression comments require safe alternatives", () =>
+  withTypeAwareFixture((root, directory) => {
     const file = join(directory, "comments.ts");
     writeFileSync(
       file,
@@ -752,7 +716,4 @@ test("TypeScript suppression comments require safe alternatives", () => {
     expect(diagnostics.map(({ severity, labels }) => [severity, labels[0].span.line])).toEqual([
       ["error", 1],
     ]);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+  }));
