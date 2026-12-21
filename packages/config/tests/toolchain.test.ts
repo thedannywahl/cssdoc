@@ -801,6 +801,9 @@ test("merged configs retain required artifact and publishing boundaries", () => 
     pack: { exports: false },
     run: { tasks: { generate: { cache: false } } },
   });
+});
+
+test("merged editor and benchmark configs preserve their build boundaries", () => {
   expect(vscodeConfig.run?.tasks?.package).toMatchObject({ cache: false });
   expect(vscodeConfig.run?.tasks?.["package:preview"]).toMatchObject({ cache: false });
   expect(benchmarkConfig.test?.experimental).toMatchObject({ viteModuleRunner: false });
