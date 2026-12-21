@@ -5,7 +5,12 @@ import { fileURLToPath } from "node:url";
 
 import { afterAll, expect, test, vi } from "vite-plus/test";
 
-import { createRootFixture, lintInRootAndCli, parseLintOutput } from "./toolchain-fixture.ts";
+import {
+  createRootFixture,
+  lintInRootAndCli,
+  parseLintOutput,
+  writeConfigTestTsconfig,
+} from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -15,10 +20,7 @@ test("lint prefers exec for single regex matches but preserves global match arra
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/regex-execution-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const file = join(directory, "execution.ts");
     writeFileSync(
       file,

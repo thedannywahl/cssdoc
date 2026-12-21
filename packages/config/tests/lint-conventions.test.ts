@@ -7,7 +7,12 @@ import { fileURLToPath } from "node:url";
 import { afterAll, expect, test, vi } from "vite-plus/test";
 
 import { CSSDOC_TAG_NAMES } from "../../spec/src/index.ts";
-import { createRootFixture, lintInRootAndCli, parseLintOutput } from "./toolchain-fixture.ts";
+import {
+  createRootFixture,
+  lintInRootAndCli,
+  parseLintOutput,
+  writeConfigTestTsconfig,
+} from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -680,10 +685,7 @@ test("type-aware lint flags redundant assertions and distinguishes non-null from
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/assertions-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const file = join(directory, "assertions.ts");
     writeFileSync(
       file,
@@ -771,10 +773,7 @@ test("lint keeps public members implicit while preserving constructor parameter 
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/accessibility-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const file = join(directory, "members.ts");
     writeFileSync(
       file,
@@ -804,10 +803,7 @@ test("lint prefers function-property contracts and the compiler rejects narrower
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/variance-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const file = join(directory, "contracts.ts");
     writeFileSync(
       file,
@@ -844,10 +840,7 @@ test("lint requires async promise declarations without wrapping arrow forwarders
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/async-declarations-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const file = join(directory, "async.ts");
     writeFileSync(
       file,

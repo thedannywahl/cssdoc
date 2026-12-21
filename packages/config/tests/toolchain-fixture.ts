@@ -1,5 +1,5 @@
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export function* lintInRootAndCli(root: string, file: string): Generator<SpawnSyncReturns<string>> {
@@ -28,6 +28,13 @@ export function createRootFixture(root: string, prefix: string): string {
   const directory = join(root, ".test-tmp");
   mkdirSync(directory, { recursive: true });
   return mkdtempSync(join(directory, prefix));
+}
+
+export function writeConfigTestTsconfig(directory: string): void {
+  writeFileSync(
+    join(directory, "tsconfig.json"),
+    JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
+  );
 }
 
 interface LintDiagnostic {

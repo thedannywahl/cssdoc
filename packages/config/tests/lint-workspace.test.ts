@@ -15,6 +15,7 @@ import {
   lintInRootAndCore,
   isObject,
   parseLintOutput,
+  writeConfigTestTsconfig,
 } from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -212,10 +213,7 @@ test("lint permits workspace filename conventions but rejects snake-case module 
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/.filename-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const files = [
       "kebab-case.test.ts",
       "camelCase.test.ts",
@@ -255,10 +253,7 @@ test("lint keeps declarations separate without splitting destructuring or loop i
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/.declaration-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const file = join(directory, "declarations.test.ts");
     writeFileSync(
       file,
@@ -419,10 +414,7 @@ test("lint checks JSX semantics without imposing a framework or breaking focus c
 });
 
 function createSeverityFixtures(directory: string): string[] {
-  writeFileSync(
-    join(directory, "tsconfig.json"),
-    JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-  );
+  writeConfigTestTsconfig(directory);
   const templates = join(directory, "templates.test.ts");
   writeFileSync(
     templates,
@@ -518,10 +510,7 @@ test("lint avoids redundant switch blocks while preserving lexical case scope", 
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/.switch-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const file = join(directory, "scope.test.ts");
     writeFileSync(
       file,
@@ -556,10 +545,7 @@ test("lint checks Oxc correctness without rejecting valid numeric and ownership 
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/.oxc-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const file = join(directory, "checks.test.ts");
     writeFileSync(
       file,
@@ -613,10 +599,7 @@ test("lint narrows unknown conditions while preserving known truthiness and retu
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/.condition-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const file = join(directory, "conditions.test.ts");
     writeFileSync(
       file,
@@ -781,10 +764,7 @@ test("lint uses suffixes for simple array types and generics for complex array t
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/.array-type-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const file = join(directory, "arrays.ts");
     writeFileSync(
       file,
@@ -818,10 +798,7 @@ test("lint simplifies strict Boolean comparisons but preserves nullable and unkn
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/.boolean-comparison-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const file = join(directory, "booleans.ts");
     writeFileSync(
       file,
@@ -856,10 +833,7 @@ test("lint rejects broad empty-object types but permits objects, unknown, and no
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/.empty-object-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const file = join(directory, "types.ts");
     writeFileSync(
       file,
@@ -897,10 +871,7 @@ test("lint rejects unrelated generic parameters but preserves input-output relat
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/.generic-parameter-check-"));
   try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+    writeConfigTestTsconfig(directory);
     const file = join(directory, "generics.ts");
     writeFileSync(
       file,
