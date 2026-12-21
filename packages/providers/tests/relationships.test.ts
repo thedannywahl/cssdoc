@@ -124,16 +124,30 @@ test(":is() co-location is accepted when the class resolves to a sibling compone
   expect(rules).not.toContain("reference-not-found");
 });
 
-test(":is() co-location emits reference-not-found when the class has no matching component", () => {
+test.each([
+  {
+    title: "the class has no matching component",
+    selector: ".tabs-list:optional:is(.unknown-card)",
+    extra: [],
+    message: "unknown-card",
+  },
+  {
+    title: "the class is a utility, not a component",
+    selector: ".tabs-list:is(.pfx-layout)",
+    extra: ["/**", " * @utility pfx-layout - A utility.", " */", ".pfx-layout {}"],
+    message: "isn't documented as a component",
+  },
+])(":is() co-location emits reference-not-found when $title", ({ selector, extra, message }) => {
   const css = [
     "/**",
     " * @component shell - A shell.",
     " * @structure",
     " * .shell {",
-    " *   .tabs-list:optional:is(.unknown-card) {}",
+    ` *   ${selector} {}`,
     " * }",
     " */",
     ".shell {}",
+    ...extra,
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
   const unknowns = diagnostics.filter(
@@ -141,31 +155,7 @@ test(":is() co-location emits reference-not-found when the class has no matching
   );
 
   expect(unknowns).toHaveLength(1);
-  expect(unknowns[0].message).toContain("unknown-card");
-});
-
-test(":is() co-location emits reference-not-found when the class is a utility, not a component", () => {
-  const css = [
-    "/**",
-    " * @component shell - A shell.",
-    " * @structure",
-    " * .shell {",
-    " *   .tabs-list:is(.pfx-layout) {}",
-    " * }",
-    " */",
-    ".shell {}",
-    "/**",
-    " * @utility pfx-layout - A utility.",
-    " */",
-    ".pfx-layout {}",
-  ].join("\n");
-  const diagnostics = lintModel(createIndex(css));
-  const unknowns = diagnostics.filter(
-    (d) => d.rule === "reference-not-found" && d.tag === "structure",
-  );
-
-  expect(unknowns).toHaveLength(1);
-  expect(unknowns[0].message).toContain("isn't documented as a component");
+  expect(unknowns[0].message).toContain(message);
 });
 
 test("reference-not-found flags a @memberOf naming a record that isn't documented", () => {
