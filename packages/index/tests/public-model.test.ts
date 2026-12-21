@@ -15,6 +15,23 @@ import {
 } from "../src/index.ts";
 import { projectPublicModel } from "../src/public-model.ts";
 
+function addPriorityTag(configuration: CssDocConfiguration): void {
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      allowMultiple: true,
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: "header",
+        value: { kind: "string" },
+        inlineTags: ["private"],
+      },
+    }),
+  );
+}
+
 test("rejects forged typed values before public model projection", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
@@ -53,20 +70,7 @@ test("does not publish a forged public flag on private or ambiguous custom-block
   configuration.addTagDefinition(
     new CssDocTagDefinition({ tagName: "internal", syntaxKind: "inline", aliasFor: "private" }),
   );
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      allowMultiple: true,
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "string" },
-        inlineTags: ["private"],
-      },
-    }),
-  );
+  addPriorityTag(configuration);
   const entries = parseCssDocs(
     `/** @component button
  * @priority hidden {@private} - Secret one.
@@ -121,20 +125,7 @@ test("does not publish private metadata from legacy custom blocks", () => {
 
 test("projects custom block prose and drops typed values containing private links", () => {
   const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      allowMultiple: true,
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "string" },
-        inlineTags: ["private"],
-      },
-    }),
-  );
+  addPriorityTag(configuration);
   const entries = parseCssDocs(
     `/** @component button
  * @priority high - See {@link secret | details}.
