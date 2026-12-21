@@ -7,6 +7,25 @@ import { expect, test } from "vite-plus/test";
 
 import { assertPreviousRelease } from "./check-previous-release.mts";
 
+function expectInvalidTagObjects(
+  root: string,
+  source: string,
+  released: string,
+  data: Record<string, unknown>,
+  update: (value: unknown) => void,
+): void {
+  for (const [object, message] of [
+    [{ type: "tag", sha: "bad" }, "invalid object"],
+    [{ type: "tag", sha: 42 }, "invalid object"],
+    [{ type: "tree", sha: released }, "doesn't resolve"],
+    [{ type: "commit", sha: "A".repeat(40) }, "doesn't resolve"],
+  ] as const) {
+    update({ ...data, ref: { object } });
+
+    expect(() => assertPreviousRelease(root, source)).toThrow(message);
+  }
+}
+
 test("requires a complete previous release and authoritative tag in source ancestry", () => {
   const root = resolve(".test-tmp", `previous-release-${randomUUID()}`);
   const bin = join(root, "bin");
@@ -82,16 +101,7 @@ console.log(JSON.stringify(value));
 
     expect(() => assertPreviousRelease(root, source)).toThrow("Command failed");
 
-    for (const [object, message] of [
-      [{ type: "tag", sha: "bad" }, "invalid object"],
-      [{ type: "tag", sha: 42 }, "invalid object"],
-      [{ type: "tree", sha: released }, "doesn't resolve"],
-      [{ type: "commit", sha: "A".repeat(40) }, "doesn't resolve"],
-    ] as const) {
-      update({ ...data, ref: { object } });
-
-      expect(() => assertPreviousRelease(root, source)).toThrow(message);
-    }
+    expectInvalidTagObjects(root, source, released, data, update);
 
     update({ ...data, annotated: { object: { type: "commit", sha: "b".repeat(40) } } });
 
