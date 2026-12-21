@@ -238,6 +238,14 @@
       "dup:ad9f8aec:2",
       // ESLint and Stylelint obtain source text and cache results through different host lifetimes.
       "dup:d3005ee2:2",
+      // Separate parser cases assert distinct selector and alias contracts.
+      "dup:c5f5b865:4",
+      // Format-specific render tests cover unrelated features despite the common parse/render/assert shape.
+      "dup:7b999f71:10",
+      // Independent lint rules and compiler checks use different fixtures and working directories.
+      "dup:e3c9ad4c:4",
+      // Structure boundaries and nested Markdown fences exercise separate comment grammar cases.
+      "dup:60bd795d:4",
     ],
   },
   "rules": {
