@@ -8,6 +8,7 @@ import { afterAll, expect, test, vi } from "vite-plus/test";
 import {
   lintDiagnosticLines,
   lintInRootAndCli,
+  lintJson,
   parseLintOutput,
   withRootFixture,
   writeConfigTestTsconfig,
@@ -347,10 +348,7 @@ test("type-aware lint rejects floating and misused promises", () =>
         "handler();",
       ].join("\n"),
     );
-    const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-      cwd: root,
-      encoding: "utf8",
-    });
+    const result = lintJson(root, file);
 
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
@@ -599,10 +597,7 @@ test("type import lint requires type-only imports", () =>
         "export function declared(): number { return 1; }",
       ].join("\n"),
     );
-    const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-      cwd: root,
-      encoding: "utf8",
-    });
+    const result = lintJson(root, file);
 
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
@@ -637,10 +632,7 @@ test("switch lint requires cases or an intentional fallback", () =>
         'console.error(incomplete("open"), fallback("open"), complete("open"));',
       ].join("\n"),
     );
-    const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-      cwd: root,
-      encoding: "utf8",
-    });
+    const result = lintJson(root, file);
 
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
@@ -660,10 +652,7 @@ test("TypeScript lint rejects require calls and explicit any", () =>
       file,
       'const fs = require("node:fs");\nconst value: any = 1;\nconsole.error(fs, value);\n',
     );
-    const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-      cwd: root,
-      encoding: "utf8",
-    });
+    const result = lintJson(root, file);
 
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
     expect(parseLintOutput(result.stdout).diagnostics).toContainEqual(
@@ -687,10 +676,7 @@ test("TypeScript suppression comments require safe alternatives", () =>
         "console.error(ignored, expected);",
       ].join("\n"),
     );
-    const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-      cwd: root,
-      encoding: "utf8",
-    });
+    const result = lintJson(root, file);
 
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 

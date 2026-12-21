@@ -11,6 +11,7 @@ import {
   lintDiagnosticFileLines,
   lintDiagnosticLines,
   lintInRootAndCli,
+  lintJson,
   parseLintOutput,
   withRootFixture,
   writeConfigTestTsconfig,
@@ -62,10 +63,7 @@ test("unassigned CSS imports are allowed while other side-effect imports warn", 
     );
     for (const workspace of ["../../../", "../../../servers/vscode/"]) {
       const cwd = fileURLToPath(new URL(workspace, import.meta.url));
-      const lint = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
+      const lint = lintJson(cwd, file);
 
       expect(lint.status).toBe(0);
 
@@ -136,10 +134,7 @@ test("style lint allows literal security fixtures but checks production strings"
     const diagnostics = (name: string) => {
       const file = join(directory, name);
       writeFileSync(file, source);
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd: root,
-        encoding: "utf8",
-      });
+      const result = lintJson(root, file);
       const output = parseLintOutput(result.stdout);
       return output.diagnostics.map(({ code }) => code);
     };
@@ -159,10 +154,7 @@ test("restriction lint preserves repository conventions and checks unsafe forms"
       const file = join(directory, name);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, source);
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd: root,
-        encoding: "utf8",
-      });
+      const result = lintJson(root, file);
       const output = parseLintOutput(result.stdout);
       return output.diagnostics.map(({ code }) => code);
     };

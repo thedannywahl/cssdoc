@@ -12,6 +12,7 @@ import { CSSDOC_TAGS } from "../../spec/src/index.ts";
 import {
   lintDiagnosticLines,
   lintInRootAndCli,
+  lintJson,
   lintInRootAndCore,
   isObject,
   parseLintOutput,
@@ -127,10 +128,7 @@ test("regexp lint detects dangerous native patterns in root and package runs", (
       ].join("\n"),
     );
     for (const workspace of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd: workspace,
-        encoding: "utf8",
-      });
+      const result = lintJson(workspace, file);
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
@@ -329,10 +327,7 @@ test("root and docs lint enforce the same Vue correctness rules", () => {
       ].join("\n"),
     );
     for (const cwd of [root, docs]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
+      const result = lintJson(cwd, file);
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
@@ -971,11 +966,7 @@ test("documentation lint accepts TSDoc return descriptions and rejects empty one
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   withRootFixture(root, "tsdoc-check-", (directory) => {
     const file = join(directory, "returns.ts");
-    const lint = () =>
-      spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd: root,
-        encoding: "utf8",
-      });
+    const lint = () => lintJson(root, file);
 
     writeFileSync(
       file,
@@ -1006,10 +997,7 @@ test("documentation lint checks parameter tags without requiring them on every f
     const file = join(directory, "params.ts");
     const lint = (source: string) => {
       writeFileSync(file, source);
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd: root,
-        encoding: "utf8",
-      });
+      const result = lintJson(root, file);
       const output = parseLintOutput(result.stdout);
       return output.diagnostics.map((diagnostic) => diagnostic.code);
     };
