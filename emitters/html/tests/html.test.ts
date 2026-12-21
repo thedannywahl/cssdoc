@@ -18,6 +18,7 @@ import {
   PART_STATE_CSS,
   PRIVATE_EXAMPLE_CSS,
   PRIVATE_LINK_LABEL_CSS,
+  PRIVATE_TARGETED_REMARK_CSS,
   TARGETED_REMARK_LINKS_CSS,
   TOKEN_GUIDANCE_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
@@ -583,13 +584,7 @@ test("HTML respects prose modes for remarks and filtered examples", () => {
 });
 
 test("targeted remarks render beside their modifier without duplication or private leakage", () => {
-  const [entry] = parseCssDocs(`/** @component card
- * @modifier card--old {@deprecated}
- * @remarks deprecation {@for .card--old} - Replace old variant.
- * @remarks deprecation {@for .card--old} {@private} - Private migration detail.
- */
-.card {}
-.card--old {}`);
+  const [entry] = parseCssDocs(PRIVATE_TARGETED_REMARK_CSS);
   const html = renderPage(entry);
 
   expect(html).toContain("<em>Deprecated</em> — Replace old variant.");

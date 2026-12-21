@@ -92,6 +92,14 @@ export const TARGETED_REMARK_LINKS_CSS = `/** @component card
 .card {}
 .card--old {}`;
 
+export const PRIVATE_TARGETED_REMARK_CSS = `/** @component card
+ * @modifier card--old {@deprecated}
+ * @remarks deprecation {@for .card--old} - Replace old variant.
+ * @remarks deprecation {@for .card--old} {@private} - Private migration detail.
+ */
+.card {}
+.card--old {}`;
+
 export const MEMBER_NAMES_CSS = `/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.
  * @part .button__icon {@as glyph} - Icon.

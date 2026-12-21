@@ -23,6 +23,7 @@ import {
   PART_PSEUDO_CSS,
   PART_STATE_CSS,
   PRIVATE_EXAMPLE_CSS,
+  PRIVATE_TARGETED_REMARK_CSS,
   TARGETED_REMARK_LINKS_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
 import { PROGRESS_VARIANTS_CSS } from "../../../fixtures/tests/structure-variant-fixtures.ts";
@@ -1209,13 +1210,7 @@ test("classNames.stage only applies to the record's own stage", () => {
 });
 
 test("targeted remarks render beside their modifier without duplication or private leakage", () => {
-  const [entry] = parseCssDocs(`/** @component card
- * @modifier card--old {@deprecated}
- * @remarks deprecation {@for .card--old} - Replace old variant.
- * @remarks deprecation {@for .card--old} {@private} - Private migration detail.
- */
-.card {}
-.card--old {}`);
+  const [entry] = parseCssDocs(PRIVATE_TARGETED_REMARK_CSS);
   const md = renderEntry(entry);
 
   expect(md).toContain("_Deprecated_ — Replace old variant.");
