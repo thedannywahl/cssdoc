@@ -2,7 +2,7 @@
 
 For a 1.0 project, see [upgrade from cssdoc 1.0](#upgrade-from-cssdoc-1-0). To migrate a
 version-controlled project using 0.18.x, 0.19.x, or 0.20.x syntax, follow the steps below. The
-migrator rewrites safe cases and reports decisions that need your review. Use Node.js 26 or later.
+migrator rewrites safe cases and reports decisions that need your review. Use Node.js 26.15.1 or later.
 
 ## Install the CLI
 
@@ -107,6 +107,9 @@ compose new expressions. Use `RegExp.escape` for literal runtime input; it requi
 current browser.
 
 ## Upgrade from cssdoc 1.0 {#upgrade-from-cssdoc-1-0}
+
+Upgrade Node.js to 26.15.1 or later before updating cssdoc. Earlier Node 26 releases are affected
+by the [JSON.parse security vulnerability](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).
 
 Upgrade model consumers before producers. A 1.1 provider reader accepts supported 1.0 snapshots as
 untyped data, but a 1.0 consumer doesn't accept a 1.1 model. Generated-root records can omit

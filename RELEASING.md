@@ -447,4 +447,4 @@ The verified-source Release dispatch:
 - `vp run zed:package` builds the Zed archive locally with Rust and the `wasm32-wasip2` target.
   Extract it to a permanent directory and use **zed: install dev extension** to select that directory.
   This overrides the registry extension. The prebuilt archive doesn't include Rust source; the
-  extension still needs Node.js 26 or newer and network access to install the pinned language server.
+  extension still needs Node.js 26.15.1 or newer and network access to install the pinned language server.

@@ -111,6 +111,9 @@ test("published packages declare the root Node.js requirement", () => {
     ],
     { cwd: root },
   );
+
+  expect(rootManifest.engines.node).toBe(">=26.15.1");
+
   for (const path of manifests) {
     const manifest: unknown = JSON.parse(readFileSync(join(root, path), "utf8"));
     if (!isObject(manifest)) throw new TypeError(`Invalid package manifest: ${path}`);
