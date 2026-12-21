@@ -37,8 +37,9 @@ function declarationStarts(program: EstreeProgram): Map<number, number> {
   const parents = new WeakMap<EstreeNode, EstreeNode>();
   const starts = new Map<number, number>();
   walkEstree(program, (node, parent) => {
-    if (parent) parents.set(node, parent);
-    if (node.type !== "VariableDeclarator" || parent?.type !== "VariableDeclaration") return;
+    if (!parent) return;
+    parents.set(node, parent);
+    if (node.type !== "VariableDeclarator" || parent.type !== "VariableDeclaration") return;
     if (!Array.isArray(parent.declarations) || parent.declarations.length !== 1) return;
     const binding = nodeRange(node);
     const declarationParent = parents.get(parent);
