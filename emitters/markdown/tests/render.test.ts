@@ -4,6 +4,7 @@ import { createMarkdownRenderer } from "vitepress";
 import { compileTemplate } from "vue/compiler-sfc";
 
 import { MEMBER_NAMES_CSS } from "../../../fixtures/tests/render-fixtures.ts";
+import { inlineAliasFixture } from "../../../packages/core/tests/inline-alias-fixture.ts";
 import { renderEntry, renderIndex } from "../src/render.ts";
 
 test("renders decorator metadata only when requested and nonempty", () => {
@@ -21,26 +22,7 @@ test("renders decorator metadata only when requested and nonempty", () => {
 });
 
 test.each(["refalias", "related", "as"])("uses the supplied inline vocabulary for @%s", (alias) => {
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({ tagName: alias, syntaxKind: "inline", aliasFor: "link" }),
-  );
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "boolean" },
-      },
-    }),
-  );
-  const [entry] = parseCssDocs(
-    `/** @component card\n * @priority true - See {@${alias} secret | detail}.\n */ .card {}`,
-    { configuration },
-  );
+  const { configuration, entry } = inlineAliasFixture(alias);
 
   expect(() => renderEntry(entry)).toThrow("supply its active configuration");
 

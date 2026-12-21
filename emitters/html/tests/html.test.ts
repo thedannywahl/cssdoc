@@ -17,6 +17,7 @@ import {
   PRIVATE_EXAMPLE_CSS,
   PRIVATE_LINK_LABEL_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
+import { inlineAliasFixture } from "../../../packages/core/tests/inline-alias-fixture.ts";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
 
@@ -74,26 +75,7 @@ test.each([
 test.each(["refalias", "related", "as"])(
   "uses configured @%s aliases for custom block links",
   (alias) => {
-    const configuration = new CssDocConfiguration();
-    configuration.addTagDefinition(
-      new CssDocTagDefinition({ tagName: alias, syntaxKind: "inline", aliasFor: "link" }),
-    );
-    configuration.addTagDefinition(
-      new CssDocTagDefinition({
-        tagName: "priority",
-        syntaxKind: "block",
-        customBlock: {
-          identity: "example/priority",
-          revision: 1,
-          placement: "header",
-          value: { kind: "boolean" },
-        },
-      }),
-    );
-    const [entry] = parseCssDocs(
-      `/** @component card\n * @priority true - See {@${alias} secret | detail}.\n */ .card {}`,
-      { configuration },
-    );
+    const { configuration, entry } = inlineAliasFixture(alias);
 
     expect(() => renderPage(entry)).toThrow("supply its active configuration");
 
