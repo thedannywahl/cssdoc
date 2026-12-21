@@ -61,11 +61,8 @@ test("initialization warns about removed source options and starts", async () =>
   });
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
+    await initializeTestWorkspace(client, dir, {
       initializationOptions: { css: [], include: [], exclude: [] },
-      capabilities: {},
     });
     await vi.waitFor(() => expect(warnings).toHaveLength(3));
 
@@ -96,11 +93,8 @@ test.each([
     const client = createTestClient();
     client.listen();
     try {
-      await client.sendRequest("initialize", {
-        processId: null,
-        rootUri: pathToFileURL(dir).href,
+      await initializeTestWorkspace(client, dir, {
         initializationOptions,
-        capabilities: {},
       });
       const loaded = new Set(loadFile.mock.calls.map(([path]) => path));
 
@@ -137,9 +131,7 @@ test("waits for workspace exclusions before discovery but reports configs of ope
   });
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
+    await initializeTestWorkspace(client, dir, {
       capabilities: { workspace: { configuration: true } },
     });
     await client.sendNotification("initialized", {});
@@ -190,9 +182,7 @@ test("continues discovery and reports errors when workspace settings fail", asyn
   });
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
+    await initializeTestWorkspace(client, dir, {
       capabilities: { workspace: { configuration: true } },
     });
     await client.sendNotification("initialized", {});
@@ -229,9 +219,7 @@ test("rescans nested configs when workspace exclusions change", async () => {
   });
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
+    await initializeTestWorkspace(client, dir, {
       capabilities: { workspace: { configuration: true } },
     });
     await client.sendNotification("initialized", {});
@@ -750,9 +738,7 @@ test("package provider changes refresh only consumers and register the resolved 
   client.onRequest("client/unregisterCapability", () => null);
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
+    await initializeTestWorkspace(client, dir, {
       capabilities: {
         workspace: {
           didChangeWatchedFiles: { dynamicRegistration: true, relativePatternSupport: true },
@@ -853,9 +839,7 @@ test("hover links inherited provider prose using the consumer's configured prefi
   const client = createTestClient();
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
+    await initializeTestWorkspace(client, dir, {
       capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
     });
     await client.sendNotification("initialized", {});
@@ -890,9 +874,7 @@ test("editor indexes follow configured source globs and retain per-file definiti
   const client = createTestClient();
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
+    await initializeTestWorkspace(client, dir, {
       capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
     });
     await client.sendNotification("initialized", {});
@@ -987,11 +969,8 @@ test("nested projects do not resolve records from their parent project", async (
   const client = createTestClient();
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
+    await initializeTestWorkspace(client, dir, {
       initializationOptions: { providerDiscovery: false },
-      capabilities: {},
     });
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
@@ -1055,11 +1034,7 @@ test("closing external documents leaves unrelated workspace scopes intact", asyn
   const client = createTestClient();
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(workspace).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, workspace);
     await client.sendNotification("initialized", {});
     const openAndClose = async (folder: string): Promise<number> => {
       const uri = pathToFileURL(join(folder, "example.html")).href;

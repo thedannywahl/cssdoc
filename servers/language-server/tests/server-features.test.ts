@@ -139,9 +139,7 @@ test.each([
     const uri = pathToFileURL(card).href;
     const buttonUri = pathToFileURL(button).href;
     try {
-      await client.sendRequest("initialize", {
-        processId: null,
-        rootUri: pathToFileURL(dir).href,
+      await initializeTestWorkspace(client, dir, {
         capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
       });
       await client.sendNotification("initialized", {});
@@ -483,9 +481,7 @@ test.each([
   client.listen();
   const uri = pathToFileURL(join(dir, "host.html")).href;
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
+    await initializeTestWorkspace(client, dir, {
       capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
     });
     await client.sendNotification("initialized", {});

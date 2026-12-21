@@ -9,7 +9,7 @@ import {
   StreamMessageReader,
   StreamMessageWriter,
 } from "vscode-languageserver/node";
-import type { Connection, MessageConnection } from "vscode-languageserver/node";
+import type { ClientCapabilities, Connection, MessageConnection } from "vscode-languageserver/node";
 
 import { lintFiles } from "../../../packages/cli/src/index.ts";
 import type { startLanguageServer as StartLanguageServer } from "../src/server.ts";
@@ -100,11 +100,13 @@ export function createTestClient(
 export async function initializeTestWorkspace(
   client: MessageConnection,
   dir: string,
+  options: { capabilities?: ClientCapabilities; initializationOptions?: unknown } = {},
 ): Promise<void> {
   await client.sendRequest("initialize", {
     processId: null,
     rootUri: pathToFileURL(dir).href,
     capabilities: {},
+    ...options,
   });
 }
 
