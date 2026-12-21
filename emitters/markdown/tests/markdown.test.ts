@@ -14,10 +14,10 @@ import { expect, test } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
 import { compileTemplate } from "vue/compiler-sfc";
 
+import { internalRecordProjection } from "../../../fixtures/tests/internal-record-projection.ts";
 import {
   DEPRECATION_LINKS_CSS,
   INHERITED_PRIVATE_EXAMPLE_CSS,
-  INTERNAL_RECORD_CSS,
   MODIFIER_FAMILY_CSS,
   PART_MODIFIER_CSS,
   PART_PSEUDO_CSS,
@@ -1087,18 +1087,13 @@ test("buildCssApi writes per-record pages, an index, and a compatible sidebar", 
 });
 
 test("buildCssApi omits internal records by default and includes them on request", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-visibility-"));
-  const css = INTERNAL_RECORD_CSS;
-  const result = buildCssApi({ css, sourceKey: "fixture.css", outDir });
+  const result = internalRecordProjection("cssdoc-md-visibility-", "md", buildCssApi);
 
-  expect(result.entries.map((entry) => entry.name)).toEqual(["public-card"]);
-  expect(result.pages.map((path) => path.split("/").at(-1))).toEqual(["public-card.md"]);
-  expect(readFileSync(result.indexPath, "utf8")).not.toContain("author-note");
-
-  const internal = buildCssApi({ css, sourceKey: "fixture.css", outDir, includeInternal: true });
-
-  expect(internal.entries.map((entry) => entry.name)).toEqual(["author-note", "public-card"]);
-  expect(readFileSync(join(outDir, "author-note.md"), "utf8")).toContain("`internal`");
+  expect(result.publicNames).toEqual(["public-card"]);
+  expect(result.publicPages).toEqual(["public-card.md"]);
+  expect(result.publicIndex).not.toContain("author-note");
+  expect(result.internalNames).toEqual(["author-note", "public-card"]);
+  expect(result.internalPage).toContain("`internal`");
 });
 
 test("buildSidebar groups records by kind and lists Overview first", () => {
