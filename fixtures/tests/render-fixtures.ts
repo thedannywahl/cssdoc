@@ -56,6 +56,16 @@ export const DEPRECATION_LINKS_CSS = `/** @component card
 /** @component other */ .other {}
 /** @component secret {@private} */ .secret {}`;
 
+export const MEMBER_LINKS_CSS = `/** @component card
+ * @modifier .card--busy - See {@link component:other | Other}.
+ * @part .card__icon - Use {@link component:other | Icon guide}.
+ * @part .card__badge - See {@link component:other | Other}.
+ */ .card {}
+.card--busy {}
+.card__icon {}
+.card__badge {}
+/** @component other */ .other {}`;
+
 export const MEMBER_NAMES_CSS = `/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.
  * @part .button__icon {@as glyph} - Icon.

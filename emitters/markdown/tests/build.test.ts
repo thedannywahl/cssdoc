@@ -16,6 +16,7 @@ import { expect, test } from "vite-plus/test";
 
 import { expectObstructedDestination } from "../../../fixtures/tests/output-destination-assertions.ts";
 import { privateExampleProjection } from "../../../fixtures/tests/private-example-projection.ts";
+import { MEMBER_LINKS_CSS } from "../../../fixtures/tests/render-fixtures.ts";
 import { inheritedRelatedFixture } from "../../../packages/index/tests/inherited-related-fixture.ts";
 import { buildCssApi } from "../src/build.ts";
 
@@ -248,17 +249,8 @@ test("renders provider references with the consumer's provider prefix", () => {
 
 test("renders structured links in member table descriptions", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-member-links-"));
-  const css = `/** @component card
- * @modifier .card--busy - See {@link component:other | Other}.
- * @part .card__icon - Use {@link component:other | Icon guide}.
- * @part .card__badge - See {@link component:other | Other}.
- */ .card {}
-.card--busy {}
-.card__icon {}
-.card__badge {}
-/** @component other */ .other {}`;
   try {
-    buildCssApi({ css, sourceKey: "card.css", outDir });
+    buildCssApi({ css: MEMBER_LINKS_CSS, sourceKey: "card.css", outDir });
     const page = readFileSync(join(outDir, "card.md"), "utf8");
 
     expect(page).toContain("[Other](/other.md)");

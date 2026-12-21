@@ -10,6 +10,7 @@ import { privateExampleProjection } from "../../../fixtures/tests/private-exampl
 import {
   DEPRECATION_LINKS_CSS,
   INHERITED_PRIVATE_EXAMPLE_CSS,
+  MEMBER_LINKS_CSS,
   MEMBER_NAMES_CSS,
   MODIFIER_FAMILY_CSS,
   PART_MODIFIER_CSS,
@@ -409,15 +410,8 @@ test.each(["plain", "markdown"] as const)(
 
 test("renders structured links in HTML member descriptions", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-member-links-"));
-  const css = `/** @component card
- * @modifier .card--busy - See {@link component:other | Other}.
- * @part .card__icon - Use {@link component:other | Icon guide}.
- */ .card {}
-.card--busy {}
-.card__icon {}
-/** @component other */ .other {}`;
   try {
-    buildHtml({ css, sourceKey: "card.css", outDir });
+    buildHtml({ css: MEMBER_LINKS_CSS, sourceKey: "card.css", outDir });
     const page = readFileSync(join(outDir, "card.html"), "utf8");
 
     expect(page).toContain('<a href="./other.html">Other</a>');
