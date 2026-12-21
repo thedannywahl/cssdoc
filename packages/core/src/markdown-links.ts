@@ -24,20 +24,24 @@ export interface MarkdownLinkRange {
   end: number;
 }
 
-/** Selects an autolink whose destination and syntax are safe to retain. */
-function safeAutolinkRange(node: Node, text: string): MarkdownLinkRange | undefined {
+/** Reads a complete source range from a Markdown node. */
+function markdownNodeRange(node: Node): MarkdownLinkRange | undefined {
   const start = node.position?.start.offset;
   const end = node.position?.end.offset;
-  if (node.type !== "link" || node.url === undefined || start === undefined || end === undefined) {
-    return undefined;
-  }
-  const source = text.slice(start, end);
+  return start !== undefined && end !== undefined ? { start, end } : undefined;
+}
+
+/** Selects an autolink whose destination and syntax are safe to retain. */
+function safeAutolinkRange(node: Node, text: string): MarkdownLinkRange | undefined {
+  const range = markdownNodeRange(node);
+  if (node.type !== "link" || node.url === undefined || !range) return undefined;
+  const source = text.slice(range.start, range.end);
   return source.startsWith("<") &&
     source.endsWith(">") &&
     !source.includes("{{") &&
     !source.includes("{@") &&
     safeProseUrl(node.url)
-    ? { start, end }
+    ? range
     : undefined;
 }
 
@@ -126,11 +130,10 @@ function collectEdits(
   definitions: Map<string, string>,
   edits: Edit[],
 ): void {
-  const start = node.position?.start.offset;
-  const end = node.position?.end.offset;
-  if (start !== undefined && end !== undefined) {
+  const range = markdownNodeRange(node);
+  if (range) {
     if (node.type === "code" || node.type === "inlineCode") return;
-    const edit = nodeEdit(node, text, definitions, start, end);
+    const edit = nodeEdit(node, text, definitions, range.start, range.end);
     if (edit) {
       edits.push(edit);
       return;
@@ -159,15 +162,14 @@ function unsafeNodeRange(
   node: Node,
   definitions: Map<string, string>,
 ): MarkdownLinkRange | undefined {
-  const start = node.position?.start.offset;
-  const end = node.position?.end.offset;
-  if (start === undefined || end === undefined) return undefined;
+  const range = markdownNodeRange(node);
+  if (!range) return undefined;
   const destination = linkDestination(node, definitions);
   if (destination !== undefined && !safeProseUrl(destination, isImage(node))) {
-    return { start, end };
+    return range;
   }
   if (node.type === "definition" && node.url !== undefined && !safeProseUrl(node.url)) {
-    return { start, end };
+    return range;
   }
   return undefined;
 }
