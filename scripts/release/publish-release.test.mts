@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { downloadVerifiedNpmCandidates } from "./download-npm-candidates.mts";
+import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 import { CandidateSet, readNpmCandidates } from "./npm-candidates.mts";
 import { publishRelease } from "./publish-release.mts";
 
@@ -39,9 +40,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   currentCandidates = undefined;
   currentDownloadedCandidates = undefined;
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  removeFixtureDirectories(directories);
 });
 
 function fixture(version: string, npmTag?: string): string {

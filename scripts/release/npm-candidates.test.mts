@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { candidateCheckout, packFixtureArchive } from "./fixtures/candidate-checkout.mts";
+import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 import {
   assertSafeNpmArchive,
   CandidateSet,
@@ -32,9 +33,7 @@ const directories: string[] = [];
 
 afterEach(() => {
   vi.mocked(execFileSync).mockReset();
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  removeFixtureDirectories(directories);
 });
 
 async function fixture() {

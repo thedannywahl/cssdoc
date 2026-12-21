@@ -9,6 +9,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { packDocsCandidate } from "./docs-candidate.mts";
 import { candidateCheckout, packFixtureArchive } from "./fixtures/candidate-checkout.mts";
+import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 import { packNpmCandidates, CandidateSet } from "./npm-candidates.mts";
 import { readReleaseAssets, ReleaseAssets } from "./release-assets.mts";
 import { sealReleaseAssets } from "./seal-release-assets.mts";
@@ -34,9 +35,7 @@ const hash = (bytes: Uint8Array): string => createHash("sha256").update(bytes).d
 
 afterEach(() => {
   vi.mocked(execFileSync).mockReset();
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  removeFixtureDirectories(directories);
 });
 
 function producerPayloads(

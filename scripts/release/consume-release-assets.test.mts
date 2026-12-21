@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import type * as ChildProcess from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -9,6 +9,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { consumeReleaseAssets } from "./consume-release-assets.mts";
 import { installGhResponses, sealedCheckout } from "./fixtures/sealed-checkout.mts";
+import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 
 vi.mock(import("node:child_process"), async (original) => ({
   ...(await original()),
@@ -20,9 +21,7 @@ const directories: string[] = [];
 
 afterEach(() => {
   vi.mocked(execFileSync).mockReset();
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  removeFixtureDirectories(directories);
 });
 
 async function fixture(branch = "release/1.0", version = "1.0.0") {

@@ -1,12 +1,13 @@
 import { execFileSync } from "node:child_process";
 import type * as ChildProcess from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { checkVersionPr } from "./check-version-pr.mts";
+import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 import { PullEvent } from "./github-proof.mts";
 import { checkMergedVersionPr } from "./merged-version-pr.mts";
 
@@ -24,9 +25,7 @@ const directories: string[] = [];
 afterEach(() => {
   vi.mocked(execFileSync).mockReset();
   vi.mocked(checkVersionPr).mockReset();
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  removeFixtureDirectories(directories);
 });
 
 async function fixture(fetchMismatch = false) {

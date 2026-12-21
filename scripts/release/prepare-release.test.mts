@@ -5,7 +5,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -21,6 +20,7 @@ import type { syncZedVersion } from "../editor/sync-zed-version.mts";
 import type { syncReadmeLinks } from "../generation/sync-readme-links.mts";
 import type { syncRuleDocsUrl } from "../generation/sync-rule-docs-url.mts";
 import { syncSchemaId } from "../generation/sync-schema.mts";
+import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 import { prepareRelease } from "./prepare-release.mts";
 import type { writeReleaseChannel } from "./release-channel.mts";
 import { renderReleaseNotes } from "./release-notes.mts";
@@ -74,9 +74,7 @@ afterEach(() => {
   vi.mocked(execFileSync).mockReset();
   vi.mocked(versionWithChangesets).mockReset();
   vi.mocked(syncDocsVersion).mockReset();
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  removeFixtureDirectories(directories);
 });
 
 function readPreparationState(root: string): Record<string, unknown> {
