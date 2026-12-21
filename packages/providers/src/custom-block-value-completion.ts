@@ -8,7 +8,7 @@ import {
 import { tokenize, tokenTypes } from "css-tree/tokenizer";
 import { string as cssString } from "css-tree/utils";
 
-import { findTypedCustomBlock } from "./custom-block-completion.ts";
+import { customBlockLineEnd, findTypedCustomBlock } from "./custom-block-completion.ts";
 
 /** Typed block retained by the shared comment parser. */
 type Occurrence = NonNullable<ParsedDoc["typedCustomBlocks"]>[number];
@@ -55,9 +55,7 @@ function valueRange(
   block: DocCommentBlock,
   occurrence: Occurrence,
 ): { start: number; end: number } | undefined {
-  const newline = comment.indexOf("\n", block.start);
-  const lineEnd = newline === -1 ? comment.length : newline;
-  if (offset > lineEnd) return undefined;
+  if (offset > customBlockLineEnd(comment, block)) return undefined;
   const argumentStart = block.start + occurrence.tagName.length + 1;
   const divider = block.header
     ? blockSourceRange(block, block.header.dividerStart, block.header.dividerStart).start
@@ -69,7 +67,7 @@ function valueRange(
   ) {
     return undefined;
   }
-  if (offset < argumentStart || (divider !== undefined && offset === divider)) return undefined;
+  if (offset < argumentStart || offset === divider) return undefined;
   return locatedValueRange(comment, offset, block, occurrence, placement, argumentStart);
 }
 
