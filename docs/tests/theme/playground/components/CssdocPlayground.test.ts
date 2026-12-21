@@ -12,9 +12,9 @@ import PlaygroundHtmlOutput from "../../../../.vitepress/theme/playground/compon
 import PlaygroundPresetBar from "../../../../.vitepress/theme/playground/components/PlaygroundPresetBar.vue";
 import { presets } from "../../../../.vitepress/theme/playground/model/presets.ts";
 
-test("updates parsed output and diagnostics as the editors and preset change", async () => {
-  const wrapper = mount(CssdocPlayground, {
-    props: { schemaJson: '{"title":"test schema"}', presets },
+function mountPlayground(schemaJson = "{}", presetSet: typeof presets = presets) {
+  return mount(CssdocPlayground, {
+    props: { schemaJson, presets: presetSet },
     global: {
       stubs: {
         CodeEditor: true,
@@ -25,6 +25,10 @@ test("updates parsed output and diagnostics as the editors and preset change", a
       },
     },
   });
+}
+
+test("updates parsed output and diagnostics as the editors and preset change", async () => {
+  const wrapper = mountPlayground('{"title":"test schema"}');
   const configEditor = wrapper.getComponent(PlaygroundConfigEditor);
   const presetBar = wrapper.getComponent(PlaygroundPresetBar);
   const cssOutput = wrapper.getComponent(PlaygroundCssOutput);
@@ -85,18 +89,7 @@ test("accepts a custom preset without a built-in BEM example", () => {
       config: "{}",
     },
   };
-  const wrapper = mount(CssdocPlayground, {
-    props: { schemaJson: "custom schema", presets: custom },
-    global: {
-      stubs: {
-        CodeEditor: true,
-        PlaygroundConfigEditor: true,
-        PlaygroundCssOutput: true,
-        PlaygroundHtmlOutput: true,
-        PlaygroundPresetBar: true,
-      },
-    },
-  });
+  const wrapper = mountPlayground("custom schema", custom);
 
   expect(wrapper.getComponent(PlaygroundPresetBar).props("active")).toBe("custom");
   expect(wrapper.getComponent(PlaygroundConfigEditor).props("schema")).toBe("custom schema");
@@ -114,18 +107,7 @@ test("applies the current ruleOptions.structureIgnore setting", async () => {
       config: '{"ruleOptions":{"structureIgnore":["external"]}}',
     },
   };
-  const wrapper = mount(CssdocPlayground, {
-    props: { schemaJson: "{}", presets: custom },
-    global: {
-      stubs: {
-        CodeEditor: true,
-        PlaygroundConfigEditor: true,
-        PlaygroundCssOutput: true,
-        PlaygroundHtmlOutput: true,
-        PlaygroundPresetBar: true,
-      },
-    },
-  });
+  const wrapper = mountPlayground("{}", custom);
   const output = wrapper.getComponent(PlaygroundCssOutput);
 
   expect(output.props("diagnostics")).not.toEqual(
@@ -171,18 +153,7 @@ test.each([
     expect.arrayContaining([expect.objectContaining({ rule: "deprecated-modifier" })]),
   ],
 ])("the %s sandbox checks %s", async (key, modifier, expected) => {
-  const wrapper = mount(CssdocPlayground, {
-    props: { schemaJson: "{}", presets },
-    global: {
-      stubs: {
-        CodeEditor: true,
-        PlaygroundConfigEditor: true,
-        PlaygroundCssOutput: true,
-        PlaygroundHtmlOutput: true,
-        PlaygroundPresetBar: true,
-      },
-    },
-  });
+  const wrapper = mountPlayground();
   wrapper.getComponent(PlaygroundPresetBar).vm.$emit("select", key);
   if (key === "bare") {
     wrapper
@@ -215,18 +186,7 @@ test.each([
   [".tabs:disabled { opacity: 0.4; }", "states", "disabled"],
   [".tabs::part(indicator) { height: 2px; }", "shadowParts", "indicator"],
 ])("the CSS sandbox extracts %s", async (snippet, field, name) => {
-  const wrapper = mount(CssdocPlayground, {
-    props: { schemaJson: "{}", presets },
-    global: {
-      stubs: {
-        CodeEditor: true,
-        PlaygroundConfigEditor: true,
-        PlaygroundCssOutput: true,
-        PlaygroundHtmlOutput: true,
-        PlaygroundPresetBar: true,
-      },
-    },
-  });
+  const wrapper = mountPlayground();
   const editor = wrapper.findAllComponents(CodeEditor)[0];
   const output = wrapper.getComponent(PlaygroundCssOutput);
   editor.vm.$emit("update:modelValue", presets.bem.css.replace(`/* ${snippet} */`, snippet));
@@ -244,18 +204,7 @@ test.each([
 });
 
 test("the CSS sandbox reports invalid assignments", async () => {
-  const wrapper = mount(CssdocPlayground, {
-    props: { schemaJson: "{}", presets },
-    global: {
-      stubs: {
-        CodeEditor: true,
-        PlaygroundConfigEditor: true,
-        PlaygroundCssOutput: true,
-        PlaygroundHtmlOutput: true,
-        PlaygroundPresetBar: true,
-      },
-    },
-  });
+  const wrapper = mountPlayground();
   const editor = wrapper.findAllComponents(CodeEditor)[0];
   const output = wrapper.getComponent(PlaygroundCssOutput);
   const snippet = ".tabs { --tabs-gap: #F00; }";
@@ -268,18 +217,7 @@ test("the CSS sandbox reports invalid assignments", async () => {
 });
 
 test("the interpolation preset derives a family and checks matching HTML", async () => {
-  const wrapper = mount(CssdocPlayground, {
-    props: { schemaJson: "{}", presets },
-    global: {
-      stubs: {
-        CodeEditor: true,
-        PlaygroundConfigEditor: true,
-        PlaygroundCssOutput: true,
-        PlaygroundHtmlOutput: true,
-        PlaygroundPresetBar: true,
-      },
-    },
-  });
+  const wrapper = mountPlayground();
   wrapper.getComponent(PlaygroundPresetBar).vm.$emit("select", "interpolation");
   await nextTick();
   const output = wrapper.getComponent(PlaygroundCssOutput);
