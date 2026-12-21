@@ -383,6 +383,63 @@ test.each([
     rule: "unicorn(consistent-existence-index-check)",
     lines: [2],
   },
+  {
+    title: "Vitest lint flags ambiguous truthiness assertions",
+    prefix: "boolean-matchers-check-",
+    fileName: "assertions.test.ts",
+    source: [
+      'import { expect, test } from "vite-plus/test";',
+      'test("checks booleans", () => {',
+      "  expect(true).toBeTruthy();",
+      "  expect(false).toBe(false);",
+      "});",
+    ],
+    rule: "vitest(prefer-strict-boolean-matchers)",
+    lines: [3],
+  },
+  {
+    title: "Vitest lint prefers resolves for asynchronous assertions",
+    prefix: "expect-resolves-check-",
+    fileName: "async.test.ts",
+    source: [
+      'import { expect, test } from "vite-plus/test";',
+      'test("checks resolutions", async () => {',
+      "  expect(await Promise.resolve(1)).toBe(1);",
+      "  await expect(Promise.resolve(1)).resolves.toBe(1);",
+      "});",
+    ],
+    rule: "vitest(prefer-expect-resolves)",
+    lines: [3],
+  },
+  {
+    title: "Vitest lint consistently uses test inside and outside describe",
+    prefix: "test-name-check-",
+    fileName: "names.test.ts",
+    source: [
+      'import { describe, expect, it, test } from "vite-plus/test";',
+      'it("legacy", () => { expect(true).toBe(true); });',
+      'test("modern", () => { expect(true).toBe(true); });',
+      'describe("nested", () => {',
+      '  it("legacy", () => { expect(true).toBe(true); });',
+      '  test("modern", () => { expect(true).toBe(true); });',
+      "});",
+    ],
+    rule: "vitest(consistent-test-it)",
+    lines: [2, 5],
+  },
+  {
+    title: "promise lint prefers withResolvers over executor constructors",
+    prefix: "promise-constructor-check-",
+    fileName: "promises.mjs",
+    source: [
+      "const legacy = new Promise((resolve) => resolve(1));",
+      "const modern = Promise.withResolvers();",
+      "modern.resolve(1);",
+      "console.error(legacy, modern.promise);",
+    ],
+    rule: "promise(avoid-new)",
+    lines: [1],
+  },
 ])("$title", ({ prefix, fileName, source, rule, lines }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = createRootFixture(root, prefix);
@@ -481,34 +538,6 @@ test("promise lint checks rejection handlers and prefers await, including for VS
   }
 });
 
-test("Vitest lint flags ambiguous truthiness assertions", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "boolean-matchers-check-");
-  try {
-    const file = join(directory, "assertions.test.ts");
-    writeFileSync(
-      file,
-      [
-        'import { expect, test } from "vite-plus/test";',
-        'test("checks booleans", () => {',
-        "  expect(true).toBeTruthy();",
-        "  expect(false).toBe(false);",
-        "});",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "vitest(prefer-strict-boolean-matchers)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 3]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
 test("JSDoc lint requires documented types in JavaScript but not TypeScript", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = createRootFixture(root, "jsdoc-types-check-");
@@ -571,67 +600,6 @@ test("JSDoc lint requires documented types in JavaScript but not TypeScript", ()
   }
 });
 
-test("Vitest lint prefers resolves for asynchronous assertions", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "expect-resolves-check-");
-  try {
-    const file = join(directory, "async.test.ts");
-    writeFileSync(
-      file,
-      [
-        'import { expect, test } from "vite-plus/test";',
-        'test("checks resolutions", async () => {',
-        "  expect(await Promise.resolve(1)).toBe(1);",
-        "  await expect(Promise.resolve(1)).resolves.toBe(1);",
-        "});",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "vitest(prefer-expect-resolves)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 3]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("Vitest lint consistently uses test inside and outside describe", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "test-name-check-");
-  try {
-    const file = join(directory, "names.test.ts");
-    writeFileSync(
-      file,
-      [
-        'import { describe, expect, it, test } from "vite-plus/test";',
-        'it("legacy", () => { expect(true).toBe(true); });',
-        'test("modern", () => { expect(true).toBe(true); });',
-        'describe("nested", () => {',
-        '  it("legacy", () => { expect(true).toBe(true); });',
-        '  test("modern", () => { expect(true).toBe(true); });',
-        "});",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "vitest(consistent-test-it)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([
-        ["warning", 2],
-        ["warning", 5],
-      ]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
 test("import lint uses top-level type imports only when every import is a type", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = createRootFixture(root, "type-specifier-check-");
@@ -657,33 +625,6 @@ test("import lint uses top-level type imports only when every import is a type",
       expect(
         parseLintOutput(result.stdout)
           .diagnostics.filter(({ code }) => code === "import(consistent-type-specifier-style)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("promise lint prefers withResolvers over executor constructors", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "promise-constructor-check-");
-  try {
-    const file = join(directory, "promises.mjs");
-    writeFileSync(
-      file,
-      [
-        "const legacy = new Promise((resolve) => resolve(1));",
-        "const modern = Promise.withResolvers();",
-        "modern.resolve(1);",
-        "console.error(legacy, modern.promise);",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "promise(avoid-new)")
           .map(({ severity, labels }) => [severity, labels[0].span.line]),
       ).toEqual([["warning", 1]]);
     }
