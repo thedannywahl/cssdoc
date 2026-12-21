@@ -18,6 +18,7 @@ import { downloadAndUnzipVSCode } from "@vscode/test-electron";
 import { type } from "arktype";
 import { build } from "esbuild";
 
+import { esbuildTsconfig } from "../../../../scripts/esbuild-tsconfig.mts";
 import { VsixEvidence } from "../../../../scripts/release/vsix-evidence.mts";
 import {
   assertVsixTarget,
@@ -205,6 +206,7 @@ async function installedEvidence(
     platform: "node",
     format: "cjs",
     target: "node24",
+    tsconfigRaw: esbuildTsconfig,
     external: ["vscode"],
   });
   const report = join(directory, "report.json");
