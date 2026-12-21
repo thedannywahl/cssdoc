@@ -2,6 +2,7 @@ import { CSSDOC_TAG_NAMES } from "@cssdoc/spec";
 import { createHighlighter } from "shiki";
 import { expect, test } from "vite-plus/test";
 
+import { includeReferences } from "../../../tests/include-references.ts";
 import atRuleGrammar from "../cssdoc.atrules.injection.tmLanguage.json" with { type: "json" };
 import grammar from "../cssdoc.injection.tmLanguage.json" with { type: "json" };
 import cssdocGrammar, {
@@ -10,43 +11,6 @@ import cssdocGrammar, {
   cssdocAtRules,
 } from "../src/index.ts";
 import { cssdocTokenOptions } from "./token-options.ts";
-
-function addIncludeValue(
-  key: string,
-  value: unknown,
-  references: Set<string>,
-  pending: unknown[],
-): void {
-  if (key === "include" && typeof value === "string" && value.startsWith("#")) {
-    references.add(value.slice(1));
-  } else {
-    pending.push(value);
-  }
-}
-
-function isUnknownArray(value: unknown): value is unknown[] {
-  return Array.isArray(value);
-}
-
-function visitIncludeNode(node: unknown, references: Set<string>, pending: unknown[]): void {
-  if (isUnknownArray(node)) {
-    pending.push(...node);
-    return;
-  }
-  if (typeof node !== "object" || node === null) return;
-  for (const [key, value] of Object.entries(node)) {
-    addIncludeValue(key, value, references, pending);
-  }
-}
-
-function includeReferences(...roots: unknown[]): Set<string> {
-  const references = new Set<string>();
-  const pending = [...roots];
-  while (pending.length > 0) {
-    visitIncludeNode(pending.pop(), references, pending);
-  }
-  return references;
-}
 
 test.each([
   ["```", "````"],
