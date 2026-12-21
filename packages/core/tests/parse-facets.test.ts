@@ -89,8 +89,11 @@ test("discovers distinct root and part pseudo-elements and resolves aliases in e
   ]);
 });
 
-test("matches escaped and attribute part identities without treating annotations as CSS evidence", () => {
-  const [entry] = parseCssDocs(`/** @component card
+test.each([
+  {
+    title:
+      "matches escaped and attribute part identities without treating annotations as CSS evidence",
+    css: `/** @component card
  * @part .card__body\\.wide {@as body} - Wide body.
  * @part [data-slot="label"] {@as label} - Label.
  * @pseudo body::before - Body decoration.
@@ -98,14 +101,39 @@ test("matches escaped and attribute part identities without treating annotations
  * @pseudo label::marker - Missing marker.
  */
 .card__body\\.wide::before {}
-.card [data-slot="label"]::after {}`);
+.card [data-slot="label"]::after {}`,
+    parts: [
+      { name: "body", pseudos: [{ name: "before", description: "Body decoration." }] },
+      { name: "label", pseudos: [{ name: "after", description: "Label decoration." }] },
+    ],
+  },
+  {
+    title: "derives part-owned pseudos from a part's scope root",
+    css: `/** @component card
+ * @part .card__body {@as body}
+ * @pseudo body::before - Body.
+ * @part [data-slot="label"] {@as label}
+ * @pseudo label::after - Label.
+ */
+.card {}
+@scope (.card__body) {
+  :scope::before {}
+  &::after {}
+}
+@scope ([data-slot="label"]) {
+  :scope::after {}
+}`,
+    parts: [
+      { name: "body", pseudos: [{ name: "after" }, { name: "before", description: "Body." }] },
+      { name: "label", pseudos: [{ name: "after", description: "Label." }] },
+    ],
+  },
+])("$title", ({ css, parts }) => {
+  const [entry] = parseCssDocs(css);
 
-  expect(entry.parts.find((part) => part.name === "body")?.pseudoElements).toEqual([
-    { name: "before", description: "Body decoration." },
-  ]);
-  expect(entry.parts.find((part) => part.name === "label")?.pseudoElements).toEqual([
-    { name: "after", description: "Label decoration." },
-  ]);
+  for (const { name, pseudos } of parts) {
+    expect(entry.parts.find((part) => part.name === name)?.pseudoElements).toEqual(pseudos);
+  }
 });
 
 test("does not apply pseudo aliases that collide within one part", () => {
@@ -135,31 +163,6 @@ test("discovers part pseudos in nested rules, selector lists, and scopes", () =>
       name === "card__body" ? ["after", "before", "marker"] : ["after", "before"],
     );
   }
-});
-
-test("derives part-owned pseudos from a part's scope root", () => {
-  const [entry] = parseCssDocs(`/** @component card
- * @part .card__body {@as body}
- * @pseudo body::before - Body.
- * @part [data-slot="label"] {@as label}
- * @pseudo label::after - Label.
- */
-.card {}
-@scope (.card__body) {
-  :scope::before {}
-  &::after {}
-}
-@scope ([data-slot="label"]) {
-  :scope::after {}
-}`);
-
-  expect(entry.parts.find((part) => part.name === "body")?.pseudoElements).toEqual([
-    { name: "after" },
-    { name: "before", description: "Body." },
-  ]);
-  expect(entry.parts.find((part) => part.name === "label")?.pseudoElements).toEqual([
-    { name: "after", description: "Label." },
-  ]);
 });
 
 test("collects part pseudos under generated root evidence", () => {
