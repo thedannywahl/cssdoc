@@ -477,10 +477,8 @@ function inspectVisibilityRecord(
   if ("code" in validation) return fail(validation.code, validation.reason);
   const marker = recordVisibilityMarkerEdit(source, record, validation.visibility, configuration);
   const removal = visibilityLineEdit(source, tag, range);
-  const reason = marker.issue?.reason ?? removal.reason;
-  if (reason !== undefined) {
-    return fail(marker.issue?.code ?? "ambiguous-legacy-syntax", reason);
-  }
+  if (marker.issue) return fail(marker.issue.code, marker.issue.reason);
+  if (removal.reason !== undefined) return fail("ambiguous-legacy-syntax", removal.reason);
   const edits = [marker.edit, removal.edit].filter(
     (edit): edit is SourceMigrationEdit => edit !== undefined,
   );
