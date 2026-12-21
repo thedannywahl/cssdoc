@@ -656,8 +656,8 @@ function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverCo
   if (entry.structureDescription) {
     fragment.push("", hoverDescription(entry, entry.structureDescription, context.references));
   }
+  fragment.push("", `${MARKDOWN_BACKTICK_FENCE_TEXT}css`);
   if (entry.structureVariants?.length) {
-    fragment.push("", `${MARKDOWN_BACKTICK_FENCE_TEXT}css`);
     entry.structureVariants.forEach((variant, index) => {
       if (index > 0) fragment.push("");
       fragment.push(
@@ -665,15 +665,10 @@ function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverCo
         ...renderStructureTree(variant.nodes),
       );
     });
-    fragment.push(MARKDOWN_BACKTICK_FENCE_TEXT);
-    return escapeHoverProse(fragment.join("\n")).split("\n");
+  } else {
+    fragment.push(...renderStructureTree(entry.structure ?? []));
   }
-  fragment.push(
-    "",
-    `${MARKDOWN_BACKTICK_FENCE_TEXT}css`,
-    ...renderStructureTree(entry.structure ?? []),
-    MARKDOWN_BACKTICK_FENCE_TEXT,
-  );
+  fragment.push(MARKDOWN_BACKTICK_FENCE_TEXT);
   return escapeHoverProse(fragment.join("\n")).split("\n");
 }
 
