@@ -111,27 +111,29 @@ test("reports removed tags in scoped directives without broadening the suppressi
   expect(source.slice(issue?.range?.start, issue?.range?.end)).toBe("@summary");
 });
 
-test("ordinary source-local warnings don't make an unchanged migration need review", () => {
-  const options = { sourceVersion: "0.20.x" as const, path: "src/card.css" };
-  const css = `/** @component card - Card. */
+test.each([
+  {
+    name: "source-local",
+    css: `/** @component card - Card. */
 .card {}
-.card:state(disabled) { color: red; }`;
-  const result = migrateCssDocDirectivesText(css, options);
-
-  expect(result.content).toBe(css);
-  expect(result.report.files[0]).toMatchObject({ status: "unchanged", issues: [] });
-});
-
-test("ordinary prose warnings don't mask deterministic source migration", () => {
-  const options = { sourceVersion: "0.20.x" as const, path: "src/card.css" };
-  const css = `/** @component card - Card.
+.card:state(disabled) { color: red; }`,
+  },
+  {
+    name: "prose",
+    css: `/** @component card - Card.
  * @extends button
  * @remarks - See [the guide](javascript:alert).
  * @example -
  */
-.card {}`;
-  const result = migrateCssDocDirectivesText(css, options);
+.card {}`,
+  },
+])("ordinary $name warnings don't make an unchanged migration need review", ({ css }) => {
+  const result = migrateCssDocDirectivesText(css, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
 
+  expect(result.content).toBe(css);
   expect(result.report.files[0]).toMatchObject({ status: "unchanged", issues: [] });
 });
 
