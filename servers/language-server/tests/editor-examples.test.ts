@@ -212,29 +212,20 @@ async function checkEmbeddedExamples(client: Client, publications: Publications)
 
 async function checkAuthoring(client: Client, publications: Publications): Promise<void> {
   const css = source("components.css");
-  const partHover = await hoverAt(
-    client,
-    "components.css",
-    css,
-    ".card__body--compact {",
-    ".card__body--compact",
+  const hoverCases = [
+    [".card__body--compact {", ".card__body--compact", "Reduces spacing in the card body"],
+    [
+      "@pseudo .card__body::before - A decorative line",
+      "::before",
+      "decorative line above the body",
+    ],
+    [" * @ref 2\n", "ref 2", "Overflow must be hidden"],
+  ] as const;
+  await Promise.all(
+    hoverCases.map(([line, token, expected]) =>
+      expect(hoverAt(client, "components.css", css, line, token)).resolves.toContain(expected),
+    ),
   );
-
-  expect(partHover).toContain("Reduces spacing in the card body");
-
-  const pseudoHover = await hoverAt(
-    client,
-    "components.css",
-    css,
-    "@pseudo .card__body::before - A decorative line",
-    "::before",
-  );
-
-  expect(pseudoHover).toContain("decorative line above the body");
-
-  const refHover = await hoverAt(client, "components.css", css, " * @ref 2\n", "ref 2");
-
-  expect(refHover).toContain("Overflow must be hidden");
 
   await change(
     client,
