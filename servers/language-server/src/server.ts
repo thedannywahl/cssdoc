@@ -690,17 +690,15 @@ class LanguageServer {
     if (checkerChanged) this.invalidateChecker(isCheckerConfiguration(path));
     this.service.closeDocument(path);
     this.loadProject.forgetOverride(path);
-    this.checker.retain([...this.documentOverrides().keys()]);
+    const openPaths = [...this.documentOverrides().keys()];
+    this.checker.retain(openPaths);
     if (checkerChanged) this.scheduleRefresh(false);
     const lastExternalDocument =
       !this.rootFor(path) &&
       !this.configForFolder(dirname(path)).fileNotFound &&
-      !this.documents.all().some((document) => {
-        const otherPath = fsPathOf(document.uri);
-        return (
-          otherPath !== undefined && this.scopeKeyForPath(otherPath) === this.scopeKeyForPath(path)
-        );
-      });
+      !openPaths.some(
+        (otherPath) => this.scopeKeyForPath(otherPath) === this.scopeKeyForPath(path),
+      );
     if (
       this.cssPaths.includes(path) ||
       mayBeProvider(this.watchChangeContext(), path) ||

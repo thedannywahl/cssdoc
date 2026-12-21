@@ -1229,6 +1229,32 @@ test("closing external documents leaves unrelated workspace scopes intact", asyn
     await expect(openAndClose(unrelated)).resolves.toBe(0);
     await expect(openAndClose(external)).resolves.toBeGreaterThan(0);
 
+    const externalUris = ["first.html", "second.html"].map(
+      (file) => pathToFileURL(join(external, file)).href,
+    );
+    await Promise.all(
+      externalUris.map((uri) =>
+        client.sendNotification("textDocument/didOpen", {
+          textDocument: { uri, languageId: "html", version: 1, text: '<div class="card"></div>' },
+        }),
+      ),
+    );
+    await delay(400);
+    discover.mockClear();
+    await client.sendNotification("textDocument/didClose", {
+      textDocument: { uri: externalUris[0] },
+    });
+    await delay(400);
+
+    expect(discover).not.toHaveBeenCalled();
+
+    await client.sendNotification("textDocument/didClose", {
+      textDocument: { uri: externalUris[1] },
+    });
+    await delay(400);
+
+    expect(discover.mock.calls.length).toBeGreaterThan(0);
+
     await client.sendRequest("shutdown");
   } finally {
     discover.mockRestore();
