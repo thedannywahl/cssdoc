@@ -261,6 +261,7 @@ test.each([
   ["missing", "release asset inventory"],
   ["kind", "release asset inventory"],
   ["npm-hash", "verified npm candidates"],
+  ["npm-size", "verified npm candidates"],
   ["npm-path", "Unsafe npm"],
   ["collision", "duplicate release asset filenames"],
   ["gate", "must be true"],
@@ -286,6 +287,9 @@ test.each([
     },
     "npm-hash": () => {
       manifest.npm.artifacts[0].sha256 = "a".repeat(64);
+    },
+    "npm-size": () => {
+      manifest.npm.artifacts[0].size += 1;
     },
     "npm-path": () => {
       manifest.npm.directory = "../outside";

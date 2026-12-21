@@ -166,9 +166,11 @@ function assertAssetInventory(manifest: typeof ReleaseAssets.infer): void {
   if (!isDeepStrictEqual(actual, expected)) {
     throw new Error("Missing, unexpected, or duplicate release asset inventory.");
   }
+  const assets = new Map(
+    manifest.artifacts.map(({ filename, sha256, size }) => [filename, { sha256, size }]),
+  );
   for (const npm of manifest.npm.artifacts) {
-    const asset = manifest.artifacts.find((item) => item.filename === npm.filename);
-    if (asset?.sha256 !== npm.sha256 || asset.size !== npm.size) {
+    if (!isDeepStrictEqual(assets.get(npm.filename), { sha256: npm.sha256, size: npm.size })) {
       throw new Error("Release asset inventory differs from verified npm candidates.");
     }
   }
@@ -176,9 +178,7 @@ function assertAssetInventory(manifest: typeof ReleaseAssets.infer): void {
     if (!isVsixTarget(evidence.target)) {
       throw new Error("Release assets contain an unsupported VSIX target.");
     }
-    const installedVsix = manifest.artifacts.find(
-      (asset) => asset.filename === vsixFilename(evidence.target),
-    );
+    const installedVsix = assets.get(vsixFilename(evidence.target));
     if (installedVsix?.sha256 !== evidence.sha256) {
       throw new Error(`VSIX asset doesn't match installed-host evidence: ${evidence.target}`);
     }
