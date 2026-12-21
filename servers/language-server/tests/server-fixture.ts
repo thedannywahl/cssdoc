@@ -82,7 +82,7 @@ vi.mock(import("vscode-languageserver/node"), async (importOriginal) => {
 });
 
 /* oxlint-disable node/no-top-level-await -- The server must load after the transport mock is installed. */
-export const startLanguageServer: typeof StartLanguageServer = (await import("../src/server.ts"))
+const startLanguageServer: typeof StartLanguageServer = (await import("../src/server.ts"))
   .startLanguageServer;
 /* oxlint-enable node/no-top-level-await */
 
