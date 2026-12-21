@@ -36,6 +36,9 @@ function hasOnlyKeys(value: Record<string, unknown>, keys: readonly string[]): b
   return Object.keys(value).every((key) => keys.includes(key));
 }
 
+/** Scalar kinds without additional constraints. */
+const scalarKinds = ["string", "boolean", "number", "integer"] as const;
+
 /** Checks a scalar descriptor and copies its mutable values. */
 function scalar(value: unknown): CssDocCustomScalarDescriptor {
   if (!isObject(value) || typeof value.kind !== "string") {
@@ -47,17 +50,8 @@ function scalar(value: unknown): CssDocCustomScalarDescriptor {
     }
     return Object.freeze({ kind: "enum", values: Object.freeze(stringList(value.values, false)) });
   }
-  if (hasOnlyKeys(value, ["kind"])) {
-    switch (value.kind) {
-      case "string":
-      case "boolean":
-      case "number":
-      case "integer":
-        return Object.freeze({ kind: value.kind });
-      default:
-        break;
-    }
-  }
+  const kind = scalarKinds.find((candidate) => candidate === value.kind);
+  if (kind && hasOnlyKeys(value, ["kind"])) return Object.freeze({ kind });
   throw new TypeError(`Unsupported custom block scalar kind: ${JSON.stringify(value.kind)}.`);
 }
 
