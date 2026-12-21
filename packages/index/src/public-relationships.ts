@@ -190,8 +190,7 @@ function filterRelationshipProse(
     if (body.tag === "deprecated" && !replacementVisible) {
       return [{ ...body, header: "@deprecated" }];
     }
-    if (body.tag === "extends" && !extendsVisible) return [];
-    if (isHiddenMembershipBody(body.tag, hiddenMembership)) return [];
+    if (isHiddenRelationshipBody(body.tag, extendsVisible, hiddenMembership)) return [];
     if (body.tag === "affects") {
       return effectHeaderIsPublic(body.header, original, options) ? [body] : [];
     }
@@ -206,12 +205,17 @@ function relatedHeaderIsHidden(header: string, hidden: ReadonlySet<string>): boo
   return hidden.has(name.startsWith(".") ? name.slice(1) : name);
 }
 
-/** Selects membership prose that would reveal an inaccessible target. */
-function isHiddenMembershipBody(
+/** Selects relationship prose that would reveal an inaccessible target. */
+function isHiddenRelationshipBody(
   tag: string,
+  extendsVisible: boolean,
   hidden: { member: boolean; memberOf: boolean },
 ): boolean {
-  return (tag === "member" && hidden.member) || (tag === "memberOf" && hidden.memberOf);
+  return (
+    (tag === "extends" && !extendsVisible) ||
+    (tag === "member" && hidden.member) ||
+    (tag === "memberOf" && hidden.memberOf)
+  );
 }
 
 /** Keeps an effect header only when all referenced targets are public. */
