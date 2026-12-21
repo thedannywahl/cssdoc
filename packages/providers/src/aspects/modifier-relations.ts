@@ -202,21 +202,9 @@ function modifierSelfAliasDiagnostic(
   tag: AuthoredRecordTag,
   target: string,
 ): Diagnostic | undefined {
-  const source = normalizeSelectorMemberSubject(
-    modifierTargetSelector(index, splitModifierArg(tag.argument).selector),
-    "modifier",
-  );
-  const destination = normalizeSelectorMemberSubject(
-    modifierTargetSelector(index, target),
-    "modifier",
-  );
-  if (
-    source.status !== "valid" ||
-    destination.status !== "valid" ||
-    source.key !== destination.key
-  ) {
-    return undefined;
-  }
+  const source = modifierTargetSelector(index, splitModifierArg(tag.argument).selector);
+  const destination = modifierTargetSelector(index, target);
+  if (sameModifierSelector(source, destination) !== true) return undefined;
   return warn({
     aspect: "modifier",
     rule: "relationship-conflict",
@@ -236,21 +224,10 @@ function modifierReplacementConflict(
 ): Diagnostic | undefined {
   const replacement = cssReplacementFor(info, index, tag);
   if (!replacement?.canonical) return undefined;
-  const authoredKey = normalizeSelectorMemberSubject(
-    modifierTargetSelector(index, target),
-    "modifier",
-  );
-  const cssKey = normalizeSelectorMemberSubject(
-    explicitModifierTarget(replacement.target) ?? index.matcher.selectorFor(replacement.canonical),
-    "modifier",
-  );
-  if (
-    authoredKey.status !== "valid" ||
-    cssKey.status !== "valid" ||
-    authoredKey.key === cssKey.key
-  ) {
-    return undefined;
-  }
+  const authored = modifierTargetSelector(index, target);
+  const css =
+    explicitModifierTarget(replacement.target) ?? index.matcher.selectorFor(replacement.canonical);
+  if (sameModifierSelector(authored, css) !== false) return undefined;
   return warn({
     aspect: "modifier",
     rule: "relationship-conflict",
@@ -259,6 +236,14 @@ function modifierReplacementConflict(
     record: info.entry.name,
     span: tag.span ?? info.docCommentSpan ?? info.span,
   });
+}
+
+/** Compares valid modifier selectors, leaving invalid or unsupported subjects indeterminate. */
+function sameModifierSelector(left: string, right: string): boolean | undefined {
+  const leftKey = normalizeSelectorMemberSubject(left, "modifier");
+  const rightKey = normalizeSelectorMemberSubject(right, "modifier");
+  if (leftKey.status !== "valid" || rightKey.status !== "valid") return undefined;
+  return leftKey.key === rightKey.key;
 }
 
 /** Reads the CSS-owned target for the uniquely matched documented modifier. */
