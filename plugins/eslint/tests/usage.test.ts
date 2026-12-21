@@ -28,8 +28,8 @@ const rules = {
   "cssdoc/valid-class-usage": "warn",
 } satisfies Linter.RulesRecord;
 
-const lintJsx = (code: string): string[] => {
-  const linter = new Linter({ cwd: dir });
+const lintJsx = (code: string, cwd = dir): string[] => {
+  const linter = new Linter({ cwd });
   return linter
     .verify(
       code,
@@ -45,7 +45,7 @@ const lintJsx = (code: string): string[] => {
           rules,
         },
       ],
-      join(dir, "test.jsx"),
+      join(cwd, "test.jsx"),
     )
     .map((m) => m.message);
 };
@@ -429,31 +429,7 @@ writeFileSync(
   }),
 );
 
-const cubeRules = {
-  "cssdoc/valid-class-usage": "warn",
-} satisfies Linter.RulesRecord;
-
-const lintJsxCube = (code: string): string[] => {
-  const linter = new Linter({ cwd: cubeDir });
-  return linter
-    .verify(
-      code,
-      [
-        {
-          files: ["**/*.jsx"],
-          languageOptions: {
-            ecmaVersion: "latest",
-            sourceType: "module",
-            parserOptions: { ecmaFeatures: { jsx: true } },
-          },
-          plugins: { cssdoc: plugin },
-          rules: cubeRules,
-        },
-      ],
-      join(cubeDir, "test.jsx"),
-    )
-    .map((m) => m.message);
-};
+const lintJsxCube = (code: string): string[] => lintJsx(code, cubeDir);
 
 test("JSX attribute (CUBE): an unknown data-attribute value is flagged; a known one is not", () => {
   const bad = lintJsxCube(`export const x = <div className="card" data-variant="bogus" />;`);
