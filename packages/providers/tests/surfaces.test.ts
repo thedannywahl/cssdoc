@@ -435,34 +435,35 @@ test("reports collisions between pseudo documentation aliases on one part", () =
   expect(diagnostics).toHaveLength(2);
 });
 
-test("checks pseudo aliases against undocumented sibling pseudos", () => {
-  const indexed = createIndex(`/** @component card
+test.each([
+  {
+    name: "checks pseudo aliases against undocumented sibling pseudos",
+    css: `/** @component card
  * @pseudo .card__body::before {@as decoration} - Before.
  */ .card {}
-.card__body::before, .card__body::after {}`);
-
-  expect(lintModel(indexed).filter(({ rule }) => rule === "ambiguous-surface")).toEqual([]);
-});
-
-test("checks pseudo alias conflicts against the final valid name for each surface", () => {
-  const indexed = createIndex(`/** @component card
+.card__body::before, .card__body::after {}`,
+  },
+  {
+    name: "checks pseudo alias conflicts against the final valid name for each surface",
+    css: `/** @component card
  * @pseudo .card__body::before {@as decoration} - Earlier.
  * @pseudo .card__body::before {@as icon} - Later.
  * @pseudo .card__body::after {@as decoration} - Other.
  */ .card {}
-.card__body::before, .card__body::after {}`);
-
-  expect(lintModel(indexed).filter(({ rule }) => rule === "ambiguous-surface")).toEqual([]);
-});
-
-test("ignores invalid pseudo aliases when checking part alias collisions", () => {
-  const indexed = createIndex(`/** @component card
+.card__body::before, .card__body::after {}`,
+  },
+  {
+    name: "ignores invalid pseudo aliases when checking part alias collisions",
+    css: `/** @component card
  * @pseudo .card__body::before {@as !} - Before.
  * @pseudo .card__body::after {@as marker} - After.
  */ .card {}
-.card__body::before, .card__body::after {}`);
-
-  expect(lintModel(indexed).filter(({ rule }) => rule === "ambiguous-surface")).toEqual([]);
+.card__body::before, .card__body::after {}`,
+  },
+])("$name", ({ css }) => {
+  expect(lintModel(createIndex(css)).filter(({ rule }) => rule === "ambiguous-surface")).toEqual(
+    [],
+  );
 });
 
 test("treats equivalent escaped aliases as conflicts only within the same part", () => {
