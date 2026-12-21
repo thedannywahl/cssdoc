@@ -83,37 +83,36 @@ test("selects only documented composition templates in standalone statements", (
   }
 });
 
-test("does not choose an owner when the containing template has multiple records", () => {
-  const source = [
-    "/** @component button */",
-    "const Button = styled.button`.button {}`;",
-    "/** @component card */",
-    "const Card = styled.div`/** @component icon */ .icon {} ${Button}:hover .card {}`;",
-  ].join("\n");
-  const { projection, entries, program } = createRecordFixture(source);
-
-  expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
-});
-
-test("does not attribute a reference to a later record in the same template", () => {
-  const source = [
-    "/** @component button */",
-    "const Button = styled.button`.button {}`;",
-    "const Card = styled.div`${Button}:hover .card {} /** @component card */ .card {}`;",
-  ].join("\n");
-  const { projection, entries, program } = createRecordFixture(source);
-
-  expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
-});
-
-test("does not choose between multiple records or infer missing target records", () => {
-  const source = [
-    "/** @component button */",
-    "const Button = styled.button`/** @component icon */ .icon {}`;",
-    "const undocumented = css`.undocumented {}`;",
-    "/** @component card */",
-    "const Card = styled.div`${Button} ${undocumented} .card {}`;",
-  ].join("\n");
+test.each([
+  {
+    title: "does not choose an owner when the containing template has multiple records",
+    lines: [
+      "/** @component button */",
+      "const Button = styled.button`.button {}`;",
+      "/** @component card */",
+      "const Card = styled.div`/** @component icon */ .icon {} ${Button}:hover .card {}`;",
+    ],
+  },
+  {
+    title: "does not attribute a reference to a later record in the same template",
+    lines: [
+      "/** @component button */",
+      "const Button = styled.button`.button {}`;",
+      "const Card = styled.div`${Button}:hover .card {} /** @component card */ .card {}`;",
+    ],
+  },
+  {
+    title: "does not choose between multiple records or infer missing target records",
+    lines: [
+      "/** @component button */",
+      "const Button = styled.button`/** @component icon */ .icon {}`;",
+      "const undocumented = css`.undocumented {}`;",
+      "/** @component card */",
+      "const Card = styled.div`${Button} ${undocumented} .card {}`;",
+    ],
+  },
+])("$title", ({ lines }) => {
+  const source = lines.join("\n");
   const { projection, entries, program } = createRecordFixture(source);
 
   expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
