@@ -119,13 +119,41 @@ test("does not close an embedded comment in a later region", () => {
   }
 });
 
-test("handles comment-like text in strings and dialect line comments across regions", () => {
-  const source = `<style lang="scss">.first { content: "/*"; } // /* not a block comment
-</style><style lang="scss">/** @component second */ .second {}</style>`;
-
-  expect(parseCssDocsFromSource(source, { host: "html" }).map((entry) => entry.name)).toEqual([
-    "second",
-  ]);
+test.each([
+  {
+    name: "handles comment-like text in strings and dialect line comments across regions",
+    source: `<style lang="scss">.first { content: "/*"; } // /* not a block comment
+</style><style lang="scss">/** @component second */ .second {}</style>`,
+    host: "html",
+    record: "second",
+  },
+  {
+    name: "auto detection ignores a nested style tag inside a CSS template string",
+    source: `const styles = css\`
+/** @component card */
+.card { content: "<style lang='less'>.mixin();</style>"; }
+\`;`,
+    host: "auto",
+    record: "card",
+  },
+  {
+    name: "auto detection ignores comment-like text inside a CSS template string",
+    source: `const styles = css\`
+/** @component card */
+.card { content: "<style>/** not a comment</style>"; }
+\`;`,
+    host: "auto",
+    record: "card",
+  },
+  {
+    name: "script raw text containing HTML comment syntax does not hide later styles",
+    source: `<script><!-- <style>.fake {}</style></script>
+<style>/** @component real */ .real {}</style>`,
+    host: "html",
+    record: "real",
+  },
+] as const)("$name", ({ source, host, record }) => {
+  expect(parseCssDocsFromSource(source, { host }).map((entry) => entry.name)).toEqual([record]);
 });
 
 test("reports a later unfinished template comment with its UTF-16 position", () => {
@@ -244,26 +272,6 @@ test("honors a custom parser for mixed embedded regions", () => {
       },
     }),
   ).toThrow("custom parser called");
-});
-
-test("auto detection ignores a nested style tag inside a CSS template string", () => {
-  const source = `const styles = css\`
-/** @component card */
-.card { content: "<style lang='less'>.mixin();</style>"; }
-\`;`;
-
-  expect(parseCssDocsFromSource(source, { host: "auto" }).map((entry) => entry.name)).toEqual([
-    "card",
-  ]);
-
-  const withCommentText = `const styles = css\`
-/** @component card */
-.card { content: "<style>/** not a comment</style>"; }
-\`;`;
-
-  expect(
-    parseCssDocsFromSource(withCommentText, { host: "auto" }).map((entry) => entry.name),
-  ).toEqual(["card"]);
 });
 
 test("host detection and style language matching retain their case and offset behavior", () => {
@@ -1185,15 +1193,6 @@ test("HTML projection ignores style markup inside scripts without skipping real 
 
   expect(projection).not.toContain(".fake");
   expect(projection).not.toContain(".other");
-  expect(parseCssDocsFromSource(source, { host: "html" }).map((entry) => entry.name)).toEqual([
-    "real",
-  ]);
-});
-
-test("script raw text containing HTML comment syntax does not hide later styles", () => {
-  const source = `<script><!-- <style>.fake {}</style></script>
-<style>/** @component real */ .real {}</style>`;
-
   expect(parseCssDocsFromSource(source, { host: "html" }).map((entry) => entry.name)).toEqual([
     "real",
   ]);
