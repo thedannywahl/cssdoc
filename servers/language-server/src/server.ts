@@ -710,6 +710,23 @@ class LanguageServer {
     }
   };
 
+  private documentSaved(uri: string): void {
+    const path = fsPathOf(uri);
+    if (!path) return;
+    const context = this.watchChangeContext();
+    if (mayBeConfig(context, path)) {
+      const scoped = canRefreshConfigScope(context, path);
+      this.configFiles.clear();
+      this.scheduleRefresh(true, scoped ? [path] : undefined, true);
+    } else if (mayBeProvider(context, path)) {
+      this.scheduleRefresh(true, [path]);
+    } else if (this.cssPaths.includes(path)) {
+      this.scheduleRefresh(false, [path]);
+    } else if (mayBeProjectSource(context, path)) {
+      this.scheduleRefresh(true, [path]);
+    }
+  }
+
   private registerDocuments(): void {
     this.documents.onDidOpen((e) => {
       const path = fsPathOf(e.document.uri);
@@ -737,20 +754,7 @@ class LanguageServer {
         this.scheduleValidation(e.document.uri);
       }
     });
-    this.documents.onDidSave((event) => {
-      const path = fsPathOf(event.document.uri);
-      if (path && mayBeConfig(this.watchChangeContext(), path)) {
-        const scoped = canRefreshConfigScope(this.watchChangeContext(), path);
-        this.configFiles.clear();
-        this.scheduleRefresh(true, scoped ? [path] : undefined, true);
-      } else if (path && mayBeProvider(this.watchChangeContext(), path)) {
-        this.scheduleRefresh(true, [path]);
-      } else if (path && this.cssPaths.includes(path)) {
-        this.scheduleRefresh(false, [path]);
-      } else if (path && mayBeProjectSource(this.watchChangeContext(), path)) {
-        this.scheduleRefresh(true, [path]);
-      }
-    });
+    this.documents.onDidSave((event) => this.documentSaved(event.document.uri));
     this.documents.onDidClose((e) => this.documentClosed(e.document.uri));
     this.connection.onDidChangeWatchedFiles(this.watchedFilesChanged);
     this.connection.onShutdown(() => {

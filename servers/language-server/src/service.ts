@@ -267,21 +267,10 @@ export class CssDocLanguageService {
   ): LspCompletion[] {
     const offset = offsetAt(text, position);
     const before = text.slice(0, offset);
-    const directiveTags = directiveTagCompletions(
-      text,
-      offset,
-      path,
-      languageId,
-      () => this.scopeForPath(path).configuration ?? new CssDocConfiguration(),
-    );
+    const configuration = () => this.scopeForPath(path).configuration ?? new CssDocConfiguration();
+    const directiveTags = directiveTagCompletions(text, offset, path, languageId, configuration);
     if (directiveTags !== undefined) return directiveTags;
-    const tags = docTagCompletions(
-      text,
-      offset,
-      path,
-      languageId,
-      () => this.scopeForPath(path).configuration ?? new CssDocConfiguration(),
-    );
+    const tags = docTagCompletions(text, offset, path, languageId, configuration);
     if (tags !== undefined) return tags;
     const pseudos = partPseudoCompletions(
       text,
