@@ -6,10 +6,10 @@ import { fileURLToPath } from "node:url";
 import { afterAll, expect, test, vi } from "vite-plus/test";
 
 import {
-  createRootFixture,
   lintDiagnosticLines,
   lintInRootAndCli,
   parseLintOutput,
+  withRootFixture,
   writeConfigTestTsconfig,
 } from "./toolchain-fixture.ts";
 
@@ -137,23 +137,19 @@ test.each([
   },
 ])("$title", ({ prefix, fileName, source, code: rule, expected }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, prefix);
-  try {
+  withRootFixture(root, prefix, (directory) => {
     const file = join(directory, fileName);
     writeFileSync(file, source);
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(lintDiagnosticLines(result.stdout, rule)).toEqual(expected);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint combines lonely guards but preserves blocks with intervening side effects", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "lonely-guard-check-");
-  try {
+  withRootFixture(root, "lonely-guard-check-", (directory) => {
     const file = join(directory, "guards.mjs");
     writeFileSync(
       file,
@@ -178,16 +174,13 @@ test("lint combines lonely guards but preserves blocks with intervening side eff
           .map(({ severity }) => severity),
       ).toEqual(["warning"]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint prefers ESM while preserving the extension CommonJS parser shim", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const vscode = fileURLToPath(new URL("../../../servers/vscode/", import.meta.url));
-  const directory = createRootFixture(root, "module-check-");
-  try {
+  withRootFixture(root, "module-check-", (directory) => {
     const legacy = join(directory, "legacy.mjs");
     const modern = join(directory, "modern.mjs");
     const shim = join(vscode, "src/shims/css-tree.ts");
@@ -208,9 +201,7 @@ test("lint prefers ESM while preserving the extension CommonJS parser shim", () 
           .map(({ severity, filename }) => [severity, filename.endsWith("legacy.mjs")]),
       ).toEqual([["warning", true]]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test.each([
@@ -266,23 +257,19 @@ test.each([
   },
 ])("$title", ({ prefix, fileName, source, rule, line }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, prefix);
-  try {
+  withRootFixture(root, prefix, (directory) => {
     const file = join(directory, fileName);
     writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(lintDiagnosticLines(result.stdout, rule)).toEqual([["error", line]]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("selected nursery rules check control flow, imports, and Node ESM globals", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "nursery-check-");
-  try {
+  withRootFixture(root, "nursery-check-", (directory) => {
     writeFileSync(join(directory, "exports.js"), "export const present = 1;\n");
     const file = join(directory, "sample.mjs");
     writeFileSync(
@@ -343,9 +330,7 @@ test("selected nursery rules check control flow, imports, and Node ESM globals",
         ),
       ).toEqual([]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("type-aware lint rejects floating and misused promises", () =>
