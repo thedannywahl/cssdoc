@@ -252,46 +252,51 @@ function inheritPartMembers(parts: CssPart[], base: CssDocEntry, inherit: Inheri
     if (!part.modifiers && !part.pseudoElements && !part.states) return part;
     const inheritedPart = uniqueMatch(all, base.parts, index, partKey);
     if (!inheritedPart) return part;
-    return {
-      ...part,
-      ...(part.modifiers && inheritedPart.modifiers
-        ? {
-            modifiers: inherit(
-              part.modifiers,
-              inheritedPart.modifiers,
-              (item) => partModifierKey(part, item),
-              "modifier",
-              undefined,
-              (body) => partModifierBodyKey(base, body),
-            ),
-          }
-        : {}),
-      ...(part.pseudoElements && inheritedPart.pseudoElements
-        ? {
-            pseudoElements: inherit(
-              part.pseudoElements,
-              inheritedPart.pseudoElements,
-              (item) => partPseudoKey(part, item),
-              "pseudo",
-              undefined,
-              (body) => partPseudoBodyKey(base, body),
-            ),
-          }
-        : {}),
-      ...(part.states && inheritedPart.states
-        ? {
-            states: inherit(
-              part.states,
-              inheritedPart.states,
-              (item) => partStateKey(part, item),
-              "cssstate",
-              undefined,
-              (body) => partStateBodyKey(base, body),
-            ),
-          }
-        : {}),
-    };
+    const copy = { ...part };
+    if (part.modifiers) {
+      copy.modifiers = inheritPartMemberList(
+        part.modifiers,
+        inheritedPart.modifiers,
+        inherit,
+        (item) => partModifierKey(part, item),
+        "modifier",
+        (body) => partModifierBodyKey(base, body),
+      );
+    }
+    if (part.pseudoElements) {
+      copy.pseudoElements = inheritPartMemberList(
+        part.pseudoElements,
+        inheritedPart.pseudoElements,
+        inherit,
+        (item) => partPseudoKey(part, item),
+        "pseudo",
+        (body) => partPseudoBodyKey(base, body),
+      );
+    }
+    if (part.states) {
+      copy.states = inheritPartMemberList(
+        part.states,
+        inheritedPart.states,
+        inherit,
+        (item) => partStateKey(part, item),
+        "cssstate",
+        (body) => partStateBodyKey(base, body),
+      );
+    }
+    return copy;
   });
+}
+
+/** Retains local members when the inherited part has no corresponding surface list. */
+function inheritPartMemberList<T extends Surface>(
+  local: T[],
+  inherited: T[] | undefined,
+  inherit: Inherit,
+  key: (item: T) => Key,
+  tag: string,
+  bodyKeyFor: (body: ProseBody) => Key,
+): T[] {
+  return inherited ? inherit(local, inherited, key, tag, undefined, bodyKeyFor) : local;
 }
 
 /** Inherits descriptions for named CSS surfaces. */

@@ -146,6 +146,23 @@ test("inherits part modifier prose only through a uniquely matching part", () =>
   ).toBeUndefined();
 });
 
+test("keeps local part members when the inherited part has no corresponding lists", () => {
+  const [base, child] = parseCssDocs(`/** @component base */ .base {}
+/** @component child */ .child {}`);
+  base.parts = [{ name: "body" }, { name: "label" }];
+  child.parts = [
+    {
+      name: "body",
+      modifiers: [{ name: "compact", prop: "compact" }],
+      pseudoElements: [{ name: "before" }],
+      states: [{ name: "disabled", kind: "pseudo-class" }],
+    },
+    { name: "label", modifiers: [] },
+  ];
+
+  expect(mergeInheritedEntry(child, base, new CssDocConfiguration()).parts).toEqual(child.parts);
+});
+
 test("inherits part modifier prose by owner and CSS identity without conflating privacy", () => {
   const [base, child] = parseCssDocs(`/** @component base
  * @modifier one.-compact - Shared.
