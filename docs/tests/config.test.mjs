@@ -304,35 +304,34 @@ test.each(["0.18", "0.19"])("the %s archive has its own routes and navigation", 
   expect(sidebar["/reference/"].every((item) => item.link && !item.items)).toBe(true);
 });
 
-test("per-page metadata uses canonical clean URLs and page-specific content", () => {
-  expect(headFor({})).toContainEqual([
+test("per-page metadata uses canonical clean URLs and page-specific content", async () => {
+  await expect(headFor({})).resolves.toContainEqual([
     "link",
     { rel: "canonical", href: "https://cssdoc.dev/guide/setup" },
   ]);
-  expect(
+  await expect(
     headFor({ relativePath: "guide/index.md", frontmatter: { title: "Custom" } }),
-  ).toContainEqual(["meta", { property: "og:title", content: "Custom" }]);
-  expect(headFor({ relativePath: "index.md", frontmatter: { layout: "home" } })).toContainEqual([
-    "link",
-    { rel: "canonical", href: "https://cssdoc.dev/" },
-  ]);
-  expect(headFor({ title: "", description: "" })).toContainEqual([
+  ).resolves.toContainEqual(["meta", { property: "og:title", content: "Custom" }]);
+  await expect(
+    headFor({ relativePath: "index.md", frontmatter: { layout: "home" } }),
+  ).resolves.toContainEqual(["link", { rel: "canonical", href: "https://cssdoc.dev/" }]);
+  await expect(headFor({ title: "", description: "" })).resolves.toContainEqual([
     "meta",
     { property: "og:description", content: "Site description" },
   ]);
-  expect(headFor({ title: "", description: "" })).toContainEqual([
+  await expect(headFor({ title: "", description: "" })).resolves.toContainEqual([
     "meta",
     { property: "og:title", content: "Site" },
   ]);
-  expect(() => headFor({ frontmatter: { title: 1 } })).toThrow("title must be a string");
-  expect(() => headFor({ frontmatter: { description: false } })).toThrow(
+  await expect(headFor({ frontmatter: { title: 1 } })).rejects.toThrow("title must be a string");
+  await expect(headFor({ frontmatter: { description: false } })).rejects.toThrow(
     "description must be a string",
   );
 });
 
-test("empty frontmatter metadata falls back to page and site metadata", () => {
+test("empty frontmatter metadata falls back to page and site metadata", async () => {
   const frontmatter = { title: "", description: "" };
-  const pageHead = headFor({ frontmatter });
+  const pageHead = await headFor({ frontmatter });
 
   expect(pageHead).toContainEqual(["meta", { property: "og:title", content: "Setup" }]);
   expect(pageHead).toContainEqual([
@@ -340,7 +339,7 @@ test("empty frontmatter metadata falls back to page and site metadata", () => {
     { property: "og:description", content: "Page description" },
   ]);
 
-  const siteHead = headFor({ frontmatter, title: "", description: "" });
+  const siteHead = await headFor({ frontmatter, title: "", description: "" });
 
   expect(siteHead).toContainEqual(["meta", { property: "og:title", content: "Site" }]);
   expect(siteHead).toContainEqual([
@@ -349,9 +348,9 @@ test("empty frontmatter metadata falls back to page and site metadata", () => {
   ]);
 });
 
-test("archive pages point search engines to the current release", () => {
+test("archive pages point search engines to the current release", async () => {
   for (const version of ["0.18", "0.19"]) {
-    const head = headFor({ relativePath: `${version}/guide/getting-started.md` });
+    const head = await headFor({ relativePath: `${version}/guide/getting-started.md` });
 
     expect(head).toContainEqual([
       "link",
@@ -360,14 +359,13 @@ test("archive pages point search engines to the current release", () => {
     expect(head).toContainEqual(["meta", { name: "robots", content: "noindex, follow" }]);
   }
 
-  expect(headFor({ relativePath: `${latest}/guide/getting-started.md` })).not.toContainEqual([
-    "meta",
-    { name: "robots", content: "noindex, follow" },
-  ]);
+  await expect(
+    headFor({ relativePath: `${latest}/guide/getting-started.md` }),
+  ).resolves.not.toContainEqual(["meta", { name: "robots", content: "noindex, follow" }]);
 });
 
-test("archive pages without a current counterpart omit the canonical link", () => {
-  const head = headFor({ relativePath: "0.18/guide/modifier-conventions.md" });
+test("archive pages without a current counterpart omit the canonical link", async () => {
+  const head = await headFor({ relativePath: "0.18/guide/modifier-conventions.md" });
 
   expect(head.some(([tag, attributes]) => tag === "link" && attributes.rel === "canonical")).toBe(
     false,
