@@ -863,4 +863,5 @@ Re-review each group if its fingerprint or occurrence count changes.
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `dup:c5f5b865:4`  | Parser cases cover part selector kinds, descendant aliases, modifier selector kinds, and modifier aliases.                          |
 | `dup:7b999f71:10` | HTML and Markdown tests render different features and assert format-specific output; their parse/render/assert shape is incidental. |
+| `dup:445c8774:3`  | Variance, regex execution, and Boolean narrowing use shared setup but exercise different lint and compiler contracts.               |
 | `dup:60bd795d:4`  | Comment grammar cases independently cover structure dividers, CSS at-rules, unfinished fences, and nested indented code.            |
