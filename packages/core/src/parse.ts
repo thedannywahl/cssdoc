@@ -229,11 +229,12 @@ function buildEntry(
     matcher,
     baseNoDot,
     typeRoot: !className.startsWith("."),
-    rootSelector: generatedRoot ? "&" : doc.fullSelector,
+    ...(generatedRoot
+      ? { rootSelector: "&", ampBase: className, surfaceAmpBase: className }
+      : { rootSelector: doc.fullSelector }),
     prefixNoDot,
     inScope: generatedRoot,
     inStyleRule: false,
-    ...(generatedRoot ? { ampBase: className, surfaceAmpBase: className } : {}),
     inlineMode,
     ownScopeEligible,
     globalUtility: doc.kind === "utility" && doc.global === true,
