@@ -236,12 +236,7 @@ function inheritSelectorDescriptions(copy: CssDocEntry, base: CssDocEntry, inher
     (item) => selectorKey(item.selector ?? `.${item.name}`, "modifier"),
     "modifier",
   );
-  copy.parts = inherit(
-    copy.parts,
-    base.parts,
-    (item) => selectorKey(item.selector ?? `.${item.name}`, "part"),
-    "part",
-  );
+  copy.parts = inherit(copy.parts, base.parts, partKey, "part");
   copy.parts = inheritPartMembers(copy.parts, base, inherit);
   copy.states = inherit(
     copy.states,
