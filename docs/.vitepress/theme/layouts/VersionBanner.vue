@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useVersionSwitcher } from "@viteplus/versions/components/version-switcher.component";
+import { useVersionSwitcher } from "@viteplus/versions/components/version-switcher.component.ts";
 import { useData } from "vitepress";
 import { banner, type BannerRule, type BannerThemeConfig } from "vitepress-plugin-banner";
 import { computed } from "vue";
