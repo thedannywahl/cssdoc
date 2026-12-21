@@ -1239,42 +1239,34 @@ test("doesn't claim project completeness without a valid governing config", () =
   }
 });
 
-test("retains healthy sources but marks the scope incomplete when a source cannot be parsed", () => {
+test.each([
+  {
+    name: "unparseable CSS alongside a healthy source",
+    filename: "broken.css",
+    contents: ".broken {",
+    healthy: true,
+    sourceKeys: ["good.css"],
+  },
+  {
+    name: "invalid UTF-8",
+    filename: "invalid.css",
+    contents: Buffer.from([0xff]),
+    healthy: false,
+    sourceKeys: [],
+  },
+])("marks the scope incomplete for $name", ({ filename, contents, healthy, sourceKeys }) => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
   try {
     const configPath = join(root, "cssdoc.json");
     writeFileSync(configPath, '{"configVersion": 1, "sources": ["*.css"]}');
-    writeFileSync(join(root, "good.css"), "/** @component good */ .good {}");
-    writeFileSync(join(root, "broken.css"), ".broken {");
+    if (healthy) writeFileSync(join(root, "good.css"), "/** @component good */ .good {}");
+    writeFileSync(join(root, filename), contents);
     const result = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
 
     expect(result.workspace.complete).toBe(false);
-    expect(result.workspace.sources.map((source) => source.sourceKey)).toEqual(["good.css"]);
+    expect(result.workspace.sources.map((source) => source.sourceKey)).toEqual(sourceKeys);
     expect(result.messages).toHaveLength(1);
-    expect(result.messages[0]).toContain("broken.css");
-
-    const parsed = parseReference("missing");
-    if (!parsed.ok) throw new Error(`Invalid reference: ${parsed.error}`);
-
-    expect(resolveRecordReference(parsed.reference, result)).toMatchObject({
-      status: "unavailable",
-    });
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("marks a project incomplete when a selected source contains invalid UTF-8", () => {
-  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
-  try {
-    const configPath = join(root, "cssdoc.json");
-    writeFileSync(configPath, '{"configVersion": 1, "sources": ["*.css"]}');
-    writeFileSync(join(root, "invalid.css"), Buffer.from([0xff]));
-    const result = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
-
-    expect(result.workspace.complete).toBe(false);
-    expect(result.workspace.sources).toEqual([]);
-    expect(result.messages).toEqual([expect.stringContaining("invalid.css")]);
+    expect(result.messages[0]).toContain(filename);
 
     const parsed = parseReference("missing");
     if (!parsed.ok) throw new Error(`Invalid reference: ${parsed.error}`);
