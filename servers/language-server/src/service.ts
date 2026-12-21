@@ -635,9 +635,8 @@ export class CssDocLanguageService {
       );
     }
     const embedded = embeddedAuthoring(text, path, languageId, this.embeddedOptions);
-    const target =
-      embedded &&
-      selectorTarget(
+    if (embedded) {
+      const target = selectorTarget(
         text,
         offset,
         path,
@@ -645,8 +644,7 @@ export class CssDocLanguageService {
         this.scopeForPath(path),
         this.embeddedOptions,
       );
-    if (target) return toLocation(definitionForSelectorContext(target));
-    if (embedded) {
+      if (target) return toLocation(definitionForSelectorContext(target));
       const d = authoringDefinition(
         embedded.text,
         offset,
