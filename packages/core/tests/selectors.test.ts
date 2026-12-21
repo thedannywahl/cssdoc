@@ -137,6 +137,14 @@ test("query normalization rejects excessively long numeric exponents", () => {
   expect(supportsKey(`(width: ${number}px)`)).toEqual({ status: "unsupported" });
 });
 
+test("query normalization preserves signed decimal and exponent identity", () => {
+  expect(queryKey("(width > +.05E+2px)", "media")).toEqual(queryKey("(width > 5px)", "media"));
+  expect(queryKey("(width > -001.20E+2px)", "media")).toEqual(
+    queryKey("(width > -120px)", "media"),
+  );
+  expect(queryKey("(width > -.05px)", "media")).not.toEqual(queryKey("(width > .05px)", "media"));
+});
+
 test("normalization caches failures and evicts the oldest entry at capacity", () => {
   const cache = new Map<string, string | undefined>();
   const missing = vi.fn<() => undefined>(() => undefined);

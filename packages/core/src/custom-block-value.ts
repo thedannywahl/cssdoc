@@ -1,5 +1,6 @@
 import { tokenize, tokenTypes } from "css-tree/tokenizer";
 
+import { cssNumberParts } from "./css-number.ts";
 import { parseCssString } from "./css-string.ts";
 import { isCssToken } from "./css-token.ts";
 import type {
@@ -29,15 +30,8 @@ function isExactInteger(input: string, value: number): boolean {
 
 /** Reconstructs an integer decimal token without rounding. */
 function integerDigits(input: string): string | undefined {
-  let unsigned = input;
-  const negative = unsigned.startsWith("-");
-  if (negative || unsigned.startsWith("+")) unsigned = unsigned.slice(1);
-  const exponentAt = unsigned.toLowerCase().indexOf("e");
-  const mantissa = exponentAt === -1 ? unsigned : unsigned.slice(0, exponentAt);
-  const exponent = exponentAt === -1 ? 0 : Number(unsigned.slice(exponentAt + 1));
-  const dot = mantissa.indexOf(".");
-  const digits = mantissa.replace(".", "");
-  const scale = exponent - (dot === -1 ? 0 : mantissa.length - dot - 1);
+  const { negative, digits, exponent, fractionLength } = cssNumberParts(input);
+  const scale = Number(exponent) - fractionLength;
   if (allZeros(digits)) return "0";
   const integer = applyIntegerScale(digits, scale);
   if (integer === undefined) return undefined;

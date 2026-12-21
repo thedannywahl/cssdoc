@@ -46,12 +46,14 @@ test("rejects fractional and rounded integers while accepting exactly represente
   for (const [raw, value] of [
     ["1e3", 1000],
     ["1.00", 1],
+    ["-001.20E+2", -120],
+    ["+.05e2", 5],
     ["9007199254740992", 9_007_199_254_740_992],
     ["0e99999", 0],
   ] as const) {
     expect(decodeCustomBlockValue(raw, { kind: "integer" })).toEqual({ ok: true, value });
   }
-  for (const raw of ["1.2", "9007199254740993", "9007199254740991.1", "1e-999"]) {
+  for (const raw of ["1.2", "-1.20E+0", "9007199254740993", "9007199254740991.1", "1e-999"]) {
     expect(decodeCustomBlockValue(raw, { kind: "integer" })).toEqual({
       ok: false,
       reason: "integer",

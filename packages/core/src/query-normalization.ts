@@ -11,20 +11,14 @@ import {
   type StringNode,
 } from "css-tree";
 
+import { cssNumberParts } from "./css-number.ts";
 import { cachedNormalization } from "./normalization-cache.ts";
 import { asciiLower, selectorKey, type SelectorKey } from "./selector-normalization.ts";
 
 /** Converts a CSS numeric token to a precision-preserving canonical form. */
 function canonicalCssNumber(text: string): string | undefined {
-  const negative = text.startsWith("-");
-  const unsigned = text.startsWith("-") || text.startsWith("+") ? text.slice(1) : text;
-  const exponentAt = unsigned.toLowerCase().indexOf("e");
-  const mantissa = exponentAt === -1 ? unsigned : unsigned.slice(0, exponentAt);
-  const rawExponent = exponentAt === -1 ? "0" : unsigned.slice(exponentAt + 1);
+  const { negative, digits, exponent: rawExponent, fractionLength } = cssNumberParts(text);
   if (rawExponent.length > 1000) return undefined;
-  const dot = mantissa.indexOf(".");
-  const fractionLength = dot === -1 ? 0 : mantissa.length - dot - 1;
-  const digits = dot === -1 ? mantissa : mantissa.slice(0, dot) + mantissa.slice(dot + 1);
   const start = firstNonZeroDigit(digits);
   if (start === digits.length) return "0";
   const end = lastNonZeroDigitEnd(digits);
