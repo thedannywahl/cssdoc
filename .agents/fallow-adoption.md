@@ -859,9 +859,8 @@ excluded-import warning, and the shared files are explicitly owned by the tools 
 These exact fingerprints retain independent assertions rather than merging unrelated scenarios.
 Re-review each group if its fingerprint or occurrence count changes.
 
-| Key               | Reason                                                                                                                                    |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `dup:c5f5b865:4`  | Parser cases cover part selector kinds, descendant aliases, modifier selector kinds, and modifier aliases.                                |
-| `dup:7b999f71:10` | HTML and Markdown tests render different features and assert format-specific output; their parse/render/assert shape is incidental.       |
-| `dup:e3c9ad4c:4`  | Typed lint cases cover variance, regex execution, Boolean narrowing, and iterator snapshots with different configurations and assertions. |
-| `dup:60bd795d:4`  | Comment grammar cases independently cover structure dividers, CSS at-rules, unfinished fences, and nested indented code.                  |
+| Key               | Reason                                                                                                                              |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `dup:c5f5b865:4`  | Parser cases cover part selector kinds, descendant aliases, modifier selector kinds, and modifier aliases.                          |
+| `dup:7b999f71:10` | HTML and Markdown tests render different features and assert format-specific output; their parse/render/assert shape is incidental. |
+| `dup:60bd795d:4`  | Comment grammar cases independently cover structure dividers, CSS at-rules, unfinished fences, and nested indented code.            |

@@ -242,8 +242,6 @@
       "dup:c5f5b865:4",
       // Format-specific render tests cover unrelated features despite the common parse/render/assert shape.
       "dup:7b999f71:10",
-      // Independent lint rules and compiler checks use different fixtures and working directories.
-      "dup:e3c9ad4c:4",
       // Structure boundaries and nested Markdown fences exercise separate comment grammar cases.
       "dup:60bd795d:4",
     ],
