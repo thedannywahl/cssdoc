@@ -492,7 +492,7 @@ test("public ancestor prose stays public when inherited through an internal reco
   expect(projected.examples.map(({ text }) => text)).toEqual(["Public example."]);
 });
 
-test("unresolved inheritance chains and cycles retain only local documentation", () => {
+test("inheritance cycles retain only local documentation", () => {
   const entries = parseCssDocs(
     `/** @component a - A local.
  * @extends b
@@ -505,27 +505,34 @@ test("unresolved inheritance chains and cycles retain only local documentation",
 /** @component c
  * @extends a
  */
-.c {}
-/** @component parent - Parent local.
- * @extends missing
- */
-.parent {}
-/** @component child
- * @extends parent
- */
-.child {}`,
+.c {}`,
   );
   const byName = new Map(entries.map((entry) => [entry.name, entry]));
 
   expect(byName.get("a")?.summary).toBe("A local.");
   expect(byName.get("b")?.summary).toBe("B local.");
   expect(byName.get("c")?.summary).toBeUndefined();
-  expect(byName.get("child")?.summary).toBeUndefined();
 
   for (const entry of entries) expect(entry.inheritedFrom).toBeUndefined();
   for (const name of ["a", "b", "c"]) {
     expect(byName.get(name)?.inheritance).toEqual({ status: "cycle" });
   }
+});
+
+test("missing inheritance chains retain only local documentation", () => {
+  const entries = parseCssDocs(`/** @component parent - Parent local.
+ * @extends missing
+ */
+.parent {}
+/** @component child
+ * @extends parent
+ */
+.child {}`);
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+
+  expect(byName.get("child")?.summary).toBeUndefined();
+
+  for (const entry of entries) expect(entry.inheritedFrom).toBeUndefined();
   for (const name of ["parent", "child"]) {
     expect(byName.get(name)?.inheritance).toEqual({ status: "missing" });
   }
