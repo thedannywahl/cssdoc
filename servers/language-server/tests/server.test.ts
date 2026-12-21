@@ -24,6 +24,11 @@ import {
 const waitForPublications = (actual: string[], expected: string[]) =>
   vi.waitFor(() => expect(actual).toEqual(expect.arrayContaining(expected)), { timeout: 10_000 });
 
+async function initializeWorkspace(client: ReturnType<typeof createTestClient>, dir: string) {
+  await initializeTestWorkspace(client, dir);
+  await client.sendNotification("initialized", {});
+}
+
 async function initializeSettingsClient(
   client: ReturnType<typeof createTestClient>,
   dir: string,
@@ -260,8 +265,7 @@ test("project diagnostics resolve source-qualified references against unsaved si
   );
   client.listen();
   try {
-    await initializeTestWorkspace(client, dir);
-    await client.sendNotification("initialized", {});
+    await initializeWorkspace(client, dir);
     await openTestCssDocument(client, childUri, childText);
     await vi.waitFor(() => expect(publications.length).toBeGreaterThan(0));
     expectDiagnosticPresence(publications.at(-1), "reference-not-found", false);
@@ -328,8 +332,7 @@ test("content refresh skips discovery while a queued watched change still discov
   );
   client.listen();
   try {
-    await initializeTestWorkspace(client, dir);
-    await client.sendNotification("initialized", {});
+    await initializeWorkspace(client, dir);
     await openTestCssDocument(client, childUri, childText);
     await openTestCssDocument(client, baseUri, baseText);
     await vi.waitFor(() => expect(publications.length).toBeGreaterThanOrEqual(1));
@@ -391,8 +394,7 @@ test("saving unrelated documents skips discovery but sources and providers refre
   const client = createTestClient();
   client.listen();
   try {
-    await initializeTestWorkspace(client, dir);
-    await client.sendNotification("initialized", {});
+    await initializeWorkspace(client, dir);
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri: unrelated, languageId: "javascript", version: 1, text: "const x = 1;" },
     });
@@ -455,8 +457,7 @@ test("saving unrelated JSON skips discovery but saving an extended config reload
   const client = createTestClient();
   client.listen();
   try {
-    await initializeTestWorkspace(client, dir);
-    await client.sendNotification("initialized", {});
+    await initializeWorkspace(client, dir);
     await Promise.all(
       [unrelatedUri, baseUri].map((uri) =>
         client.sendNotification("textDocument/didOpen", {
@@ -514,8 +515,7 @@ test("content refresh rebuilds only the affected project scope", async () => {
   });
   client.listen();
   try {
-    await initializeTestWorkspace(client, dir);
-    await client.sendNotification("initialized", {});
+    await initializeWorkspace(client, dir);
     await openTestCssDocument(client, alphaUri, alphaText);
     await openTestCssDocument(client, betaUri, betaText);
     await waitForPublications(publications, [alphaUri, betaUri]);
@@ -578,8 +578,7 @@ test.each(["save", "watch"])(
     const client = createTestClient();
     client.listen();
     try {
-      await initializeTestWorkspace(client, dir);
-      await client.sendNotification("initialized", {});
+      await initializeWorkspace(client, dir);
       await client.sendNotification("textDocument/didOpen", {
         textDocument: {
           uri: pathToFileURL(base).href,
@@ -659,8 +658,7 @@ test.each(["css", "json"])(
     const client = createTestClient();
     client.listen();
     try {
-      await initializeTestWorkspace(client, dir);
-      await client.sendNotification("initialized", {});
+      await initializeWorkspace(client, dir);
       await client.sendNotification("textDocument/didOpen", {
         textDocument: { uri: providerUri, languageId: extension, version: 1, text: providerText },
       });
@@ -777,8 +775,7 @@ test("unselected documents use an incomplete reference scope", async () => {
   );
   client.listen();
   try {
-    await initializeTestWorkspace(client, dir);
-    await client.sendNotification("initialized", {});
+    await initializeWorkspace(client, dir);
     await openTestCssDocument(client, uri, text);
     await vi.waitFor(() => expect(diagnostics).toBeDefined());
     expectDiagnosticPresence(diagnostics, "reference-not-found", false);
@@ -907,8 +904,7 @@ test("documents without a governing config do not acquire a workspace-wide index
   const client = createTestClient();
   client.listen();
   try {
-    await initializeTestWorkspace(client, dir);
-    await client.sendNotification("initialized", {});
+    await initializeWorkspace(client, dir);
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "html", version: 1, text: '<div class="card"></div>' },
     });
@@ -1131,8 +1127,7 @@ test("debounces document diagnostics and cancels pending validation on close", a
   );
   client.listen();
   try {
-    await initializeTestWorkspace(client, dir);
-    await client.sendNotification("initialized", {});
+    await initializeWorkspace(client, dir);
     await openTestCssDocument(client, uri, "/** @component a */ .a {}");
     await vi.waitFor(() => expect(published).toHaveLength(1));
     published.length = 0;
