@@ -33,31 +33,33 @@ test("connects named and default exports to uniquely documented templates", () =
   }
 });
 
-test("omits reassigned, shadowed, undocumented, and multiply documented templates", () => {
-  const source = [
-    "/** @component changed */",
-    "export let Changed = styled.div`.changed {}`;",
-    "Changed = other;",
-    "/** @component shadowed */",
-    "export const Shadowed = styled.div`.shadowed {}`;",
-    "function render() { const Shadowed = other; }",
-    "export const Undocumented = css`.undocumented {}`;",
-    "/** @component parent */",
-    "export const Parent = styled.div`/** @component child */ .child {}`;",
-    "/** @component old */",
-    "export var Old = css`.old {}`;",
-  ].join("\n");
-  const { projection, entries, program } = createRecordFixture(source);
-
-  expect(findEstreeRecordExports(source, projection, program, entries)).toEqual([]);
-});
-
-test("omits all exports when dynamic scope prevents reliable binding analysis", () => {
-  const source = [
-    "/** @component button */",
-    "export const Button = styled.button`.button {}`;",
-    "eval(code);",
-  ].join("\n");
+test.each([
+  {
+    title: "reassigned, shadowed, undocumented, and multiply documented templates",
+    lines: [
+      "/** @component changed */",
+      "export let Changed = styled.div`.changed {}`;",
+      "Changed = other;",
+      "/** @component shadowed */",
+      "export const Shadowed = styled.div`.shadowed {}`;",
+      "function render() { const Shadowed = other; }",
+      "export const Undocumented = css`.undocumented {}`;",
+      "/** @component parent */",
+      "export const Parent = styled.div`/** @component child */ .child {}`;",
+      "/** @component old */",
+      "export var Old = css`.old {}`;",
+    ],
+  },
+  {
+    title: "all exports when dynamic scope prevents reliable binding analysis",
+    lines: [
+      "/** @component button */",
+      "export const Button = styled.button`.button {}`;",
+      "eval(code);",
+    ],
+  },
+])("omits $title", ({ lines }) => {
+  const source = lines.join("\n");
   const { projection, entries, program } = createRecordFixture(source);
 
   expect(findEstreeRecordExports(source, projection, program, entries)).toEqual([]);
