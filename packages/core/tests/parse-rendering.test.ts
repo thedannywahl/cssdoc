@@ -1216,22 +1216,41 @@ test.each([
   expect(entry[collection].find((item) => item.name === name)?.description).toBe(description);
 });
 
-test("multi-line tag descriptions: preserve Markdown list structure in @remarks", () => {
-  const src = [
-    "/**",
-    " * @component wrapper",
-    " * @remarks",
-    " * ✅ Use when:",
-    " * - Building a full product page",
-    " * - The page uses GlobalNav",
-    " */",
-    ".wrapper {}",
-  ].join("\n");
-  const [wrapper] = parseCssDocs(src);
+test.each([
+  {
+    name: "unordered",
+    src: [
+      "/**",
+      " * @component wrapper",
+      " * @remarks",
+      " * ✅ Use when:",
+      " * - Building a full product page",
+      " * - The page uses GlobalNav",
+      " */",
+      ".wrapper {}",
+    ],
+    remarks: "✅ Use when:\n- Building a full product page\n- The page uses GlobalNav",
+  },
+  {
+    name: "numbered",
+    src: [
+      "/**",
+      " * @component steps",
+      " * @remarks",
+      " * Follow these steps:",
+      " * 1. Click the button",
+      " * 2. Wait for confirmation",
+      " * 3. Proceed to the next page",
+      " */",
+      ".steps {}",
+    ],
+    remarks:
+      "Follow these steps:\n1. Click the button\n2. Wait for confirmation\n3. Proceed to the next page",
+  },
+])("preserves $name Markdown lists in multi-line remarks", ({ src, remarks }) => {
+  const [entry] = parseCssDocs(src.join("\n"));
 
-  expect(wrapper.remarks).toBe(
-    "✅ Use when:\n- Building a full product page\n- The page uses GlobalNav",
-  );
+  expect(entry.remarks).toBe(remarks);
 });
 
 test("multi-line accessibility remarks preserve Markdown paragraph structure", () => {
@@ -1272,25 +1291,6 @@ test("multi-line tag descriptions: single-line tags remain unchanged", () => {
   const part = widget.parts.find((p) => p.name === "header");
 
   expect(part?.description).toBe("Also a single line.");
-});
-
-test("multi-line tag descriptions: numbered and header structures are preserved", () => {
-  const src = [
-    "/**",
-    " * @component steps",
-    " * @remarks",
-    " * Follow these steps:",
-    " * 1. Click the button",
-    " * 2. Wait for confirmation",
-    " * 3. Proceed to the next page",
-    " */",
-    ".steps {}",
-  ].join("\n");
-  const [steps] = parseCssDocs(src);
-
-  expect(steps.remarks).toContain("1. Click");
-  expect(steps.remarks).toContain("2. Wait");
-  expect(steps.remarks).toContain("3. Proceed");
 });
 
 test("multi-line descriptions preserve heading prefixes only with one to six hashes and whitespace", () => {
