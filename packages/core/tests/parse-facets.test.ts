@@ -1276,14 +1276,16 @@ test("CSS property descriptors take precedence over conflicting authored descrip
 });
 
 test("standalone parsing uses stylesheet registrations outside a record", () => {
-  const entries = parseCssDocs(`@property --before { inherits: false; initial-value: 2px; }
+  const css = `@property --before { inherits: false; initial-value: 2px; }
 /** @component first
  * @property --before {@inherits} {@initial 1px} - Before.
  * @property --escaped {@initial 3px} - After.
  */ .first {}
 /** @component second */ .second {}
-@property --esc\\61 ped { inherits: true; initial-value: 4px; }`);
+@property --esc\\61 ped { inherits: true; initial-value: 4px; }`;
+  const entries = parseCssDocs(css);
 
+  expect(parseCssDocs(css, { recordEndOffsets: [] })).toEqual(entries);
   expect(entries[0].cssPropertiesDeclared).toMatchObject([
     { name: "--before", inherits: false, initialValue: "2px", initialValueSource: "css" },
     { name: "--escaped", inherits: true, initialValue: "4px", initialValueSource: "css" },
