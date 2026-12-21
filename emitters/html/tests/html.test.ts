@@ -6,6 +6,7 @@ import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { privateExampleProjection } from "../../../fixtures/tests/private-example-projection.ts";
 import {
   DEPRECATION_LINKS_CSS,
   INHERITED_PRIVATE_EXAMPLE_CSS,
@@ -14,7 +15,6 @@ import {
   PART_MODIFIER_CSS,
   PART_PSEUDO_CSS,
   PART_STATE_CSS,
-  PRIVATE_CHILD_EXAMPLE_CSS,
   PRIVATE_EXAMPLE_CSS,
   PRIVATE_LINK_LABEL_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
@@ -563,19 +563,10 @@ test("inherited internal-base documentation appears only in explicitly private H
 });
 
 test("HTML builds preserve public projection and explicitly included private examples", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-private-"));
-  const css = PRIVATE_CHILD_EXAMPLE_CSS;
-  try {
-    const publicBuild = buildHtml({ css, sourceKey: "fixture.css", outDir });
+  const { publicPage, privatePage } = privateExampleProjection("cssdoc-html-private-", buildHtml);
 
-    expect(readFileSync(publicBuild.pages[0], "utf8")).not.toContain("Secret example.");
-
-    const privateBuild = buildHtml({ css, sourceKey: "fixture.css", outDir, includePrivate: true });
-
-    expect(readFileSync(privateBuild.pages[0], "utf8")).toContain("Secret example.");
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expect(publicPage).not.toContain("Secret example.");
+  expect(privatePage).toContain("Secret example.");
 });
 
 test("HTML respects prose modes for remarks and filtered examples", () => {

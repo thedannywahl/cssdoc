@@ -15,7 +15,7 @@ import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { expectObstructedDestination } from "../../../fixtures/tests/output-destination-assertions.ts";
-import { PRIVATE_CHILD_EXAMPLE_CSS } from "../../../fixtures/tests/render-fixtures.ts";
+import { privateExampleProjection } from "../../../fixtures/tests/private-example-projection.ts";
 import { inheritedRelatedFixture } from "../../../packages/index/tests/inherited-related-fixture.ts";
 import { buildCssApi } from "../src/build.ts";
 
@@ -270,24 +270,10 @@ test("renders structured links in member table descriptions", () => {
 });
 
 test("Markdown builds preserve public projection and explicitly included private examples", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-private-"));
-  const css = PRIVATE_CHILD_EXAMPLE_CSS;
-  try {
-    const publicBuild = buildCssApi({ css, sourceKey: "fixture.css", outDir });
+  const { publicPage, privatePage } = privateExampleProjection("cssdoc-md-private-", buildCssApi);
 
-    expect(readFileSync(publicBuild.pages[0], "utf8")).not.toContain("Secret example.");
-
-    const privateBuild = buildCssApi({
-      css,
-      sourceKey: "fixture.css",
-      outDir,
-      includePrivate: true,
-    });
-
-    expect(readFileSync(privateBuild.pages[0], "utf8")).toContain("Secret example.");
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expect(publicPage).not.toContain("Secret example.");
+  expect(privatePage).toContain("Secret example.");
 });
 
 test("doesn't publish links to private related or member records", () => {
