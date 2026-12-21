@@ -315,7 +315,7 @@ function authoredModifierDiagnostic(
       span: authored.span ?? info.span,
     });
   }
-  if (key.status === "unsupported" || modifierSurfaceDefined(info, name, selector, index)) {
+  if (key.status === "unsupported" || modifierSurfaceDefined(info, name, selector, index, family)) {
     return undefined;
   }
   return warn({
@@ -334,9 +334,10 @@ function modifierSurfaceDefined(
   name: string,
   selector: string,
   index: CssDocIndex,
+  family: boolean,
 ): boolean {
   return (
-    (isModifierFamily(name, selector, index) &&
+    (family &&
       info.entry.modifiers.some(
         (modifier) =>
           info.memberSpans.has(memberKey("modifier", modifier.name)) &&

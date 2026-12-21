@@ -399,10 +399,7 @@ export function missingProseDividerDiagnostic(
 /** Reports an explicitly empty prose body on tags whose grammar accepts prose. */
 function emptyProseDiagnostic(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
   if (!tag.canonicalName) return undefined;
-  const proseRequired =
-    tag.canonicalName === "remarks" ||
-    tag.canonicalName === "example" ||
-    tag.canonicalName === "annotation";
+  const proseRequired = ["remarks", "example", "annotation"].includes(tag.canonicalName);
   if (!proseRequired && !tag.hasDivider) return undefined;
   const prose =
     tag.canonicalName === "structure"

@@ -364,9 +364,7 @@ function authoredStateDiagnostic(
 
 /** Returns the canonical selector spelling for an authored state tag subject. */
 function authoredStateSubject(subject: string): string {
-  return subject.startsWith(COLON_CHAR) ||
-    subject.startsWith(BRACKET_OPEN_CHAR) ||
-    subject.startsWith(DOT_CHAR)
+  return [COLON_CHAR, BRACKET_OPEN_CHAR, DOT_CHAR].includes(subject.charAt(0))
     ? subject
     : `:state(${subject})`;
 }
