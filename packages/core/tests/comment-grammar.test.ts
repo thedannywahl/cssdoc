@@ -1421,16 +1421,10 @@ test.each(["", "--foo!", "--foo\\", "  --foo", "12"])(
   },
 );
 
-test("part parsing handles a long whitespace run without a description separator", () => {
-  const selector = `.part${" ".repeat(100_000)}!`;
-  const start = performance.now();
-
-  expect(splitPartArg(selector).selector).toBe(selector);
-  expect(performance.now() - start).toBeLessThan(1000);
-});
-
-test("part parsing handles a long compound ending in a combinator without rescanning", () => {
-  const selector = `.part${"a".repeat(100_000)}>`;
+test.each([
+  ["whitespace without a description separator", `.part${" ".repeat(100_000)}!`],
+  ["a compound ending in a combinator", `.part${"a".repeat(100_000)}>`],
+])("part parsing handles long %s without rescanning", (_name, selector) => {
   const start = performance.now();
 
   expect(splitPartArg(selector).selector).toBe(selector);
