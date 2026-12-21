@@ -48,6 +48,40 @@ test("renaming only a linked capture changes its generated type without identifi
   expect(source).not.toContain('"CSSDOC_PART_NAME": "name";');
 });
 
+test("linked property suffixes follow a changed canonical identifier shape", () => {
+  const identifier = PATTERN_DEFINITIONS.CSS_IDENTIFIER.regex;
+  if (!identifier) throw new Error("Missing canonical identifier");
+  const fragment = identifier.source.slice("(?<identifier>".length, -1);
+  const definitions = Object.fromEntries(
+    Object.entries(PATTERN_DEFINITIONS).map(([name, definition]) => {
+      const { regex } = definition;
+      return [
+        name,
+        {
+          ...definition,
+          regex: regex
+            ? new RegExp(regex.source.replaceAll(fragment, "[a-z]"), regex.flags)
+            : undefined,
+        },
+      ];
+    }),
+  );
+
+  expect(generateCaptureNames(definitions)).toContain('"CSS_PROPERTY_NAME":');
+
+  const property = PATTERN_DEFINITIONS.CSS_PROPERTY_NAME.regex;
+  if (!property) throw new Error("Missing property identifier");
+  const mismatched = new RegExp(property.source.replace(fragment, "[a-z]"), property.flags);
+  const empty = new RegExp(property.source.replace(fragment, ""), property.flags);
+
+  expect(() =>
+    generateCaptureNames({ ...PATTERN_DEFINITIONS, CSS_PROPERTY_NAME: { regex: mismatched } }),
+  ).toThrow("CSS_PROPERTY_NAME: identifier fragment differs");
+  expect(() =>
+    generateCaptureNames({ ...PATTERN_DEFINITIONS, CSS_PROPERTY_NAME: { regex: empty } }),
+  ).toThrow("CSS_PROPERTY_NAME: expected an optional custom-property capture");
+});
+
 test("identifier drift fails regeneration before overwriting or creating the output", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-regex-sync-"));
   const target = join(directory, "capture-names.ts");

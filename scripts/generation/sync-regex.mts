@@ -113,9 +113,7 @@ function propertyFragment(name: string, selected: AST.CapturingGroup): string {
     prefix.element.type !== "CapturingGroup" ||
     prefix.element.alternatives.length !== 1 ||
     prefix.element.alternatives[0].raw !== "--" ||
-    identifier.length !== 2 ||
-    identifier[0].type !== "CharacterClass" ||
-    identifier[1].type !== "Quantifier"
+    identifier.length === 0
   ) {
     throw new Error(
       `${name}: expected an optional custom-property capture followed by an identifier`,
