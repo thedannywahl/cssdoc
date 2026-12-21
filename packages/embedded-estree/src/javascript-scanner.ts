@@ -7,6 +7,7 @@ import type {
 import {
   isEstreeNode,
   nodeRange,
+  templateElements,
   walkEstree,
   type EstreeNode,
   type EstreeProgram,
@@ -158,20 +159,21 @@ function templateScan(
   if (!name || !tags.has(name)) return undefined;
   if (!isEstreeNode(node.quasi)) throw new TypeError("Template scanner requires a template node.");
   const template = node.quasi;
-  if (!Array.isArray(template.quasis) || !Array.isArray(template.expressions)) {
+  const elements = templateElements(template);
+  if (!elements) {
     throw new TypeError("Template scanner requires quasis and expressions.");
   }
-  if (template.quasis.length !== template.expressions.length + 1) {
+  const { quasis, expressions } = elements;
+  if (quasis.length !== expressions.length + 1) {
     throw new TypeError("Template scanner requires one more quasi than expressions.");
   }
-  const { quasis } = template;
   const { start, end } = requiredRange(template);
   if (source[start] !== "`" || source[end - 1] !== "`") {
     throw new TypeError("ESTree template offsets do not match the JavaScript source.");
   }
   return {
     regions: [{ start: start + 1, end: end - 1, host: "js", dialect: "css" }],
-    masks: template.expressions.map((expression: unknown, index: number) =>
+    masks: expressions.map((expression, index) =>
       interpolationRange(source, quasis[index], quasis[index + 1], expression),
     ),
     comments: [],
