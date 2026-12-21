@@ -546,9 +546,8 @@ function relatedSection(
   fragments: Fragments,
   references: MarkdownReferenceContext,
 ): void {
-  if (entry.related.length === 0 && !entry.selectorContexts?.length) return;
-  const baseHref = options.baseHref ?? references.baseHref;
   if (entry.related.length > 0) {
+    const baseHref = options.baseHref ?? references.baseHref;
     fragments.related.push("## Related", "");
     for (const [index, rel] of entry.related.entries()) {
       const link = relatedLink(entry, rel, index, baseHref, references);
