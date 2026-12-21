@@ -39,16 +39,26 @@ function declarationStarts(program: EstreeProgram): Map<number, number> {
   walkEstree(program, (node, parent) => {
     if (!parent) return;
     parents.set(node, parent);
-    if (node.type !== "VariableDeclarator" || parent.type !== "VariableDeclaration") return;
-    if (!Array.isArray(parent.declarations) || parent.declarations.length !== 1) return;
-    const binding = nodeRange(node);
-    const declarationParent = parents.get(parent);
-    const declaration =
-      declarationParent?.type === "ExportNamedDeclaration" ? declarationParent : parent;
-    const declarationRange = nodeRange(declaration);
-    if (binding && declarationRange) starts.set(binding.start, declarationRange.start);
+    const declaration = singleDeclarationStart(node, parent, parents);
+    if (declaration) starts.set(declaration.binding, declaration.start);
   });
   return starts;
+}
+
+/** Locates a single binding's declaration, including an enclosing named export. */
+function singleDeclarationStart(
+  node: EstreeNode,
+  parent: EstreeNode,
+  parents: WeakMap<EstreeNode, EstreeNode>,
+): { binding: number; start: number } | undefined {
+  if (node.type !== "VariableDeclarator" || parent.type !== "VariableDeclaration") return undefined;
+  if (!Array.isArray(parent.declarations) || parent.declarations.length !== 1) return undefined;
+  const binding = nodeRange(node);
+  const declarationParent = parents.get(parent);
+  const declaration =
+    declarationParent?.type === "ExportNamedDeclaration" ? declarationParent : parent;
+  const range = nodeRange(declaration);
+  return binding && range ? { binding: binding.start, start: range.start } : undefined;
 }
 
 /** Requires only whitespace between the comment and the declaration. */
