@@ -9,6 +9,19 @@ import { createConfigLoader, CssDocConfigFile } from "../src/index.ts";
 const writeConfigFile = (path: string, value: object): void =>
   writeFileSync(path, JSON.stringify({ configVersion: 1, ...value }));
 
+function withConfigFiles(
+  prefix: string,
+  run: (dir: string, write: (name: string, value: object) => void) => void,
+): void {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
+  try {
+    run(dir, write);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 test("file lint policies merge in layer and override order with resets", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-file-policies-"));
   try {
@@ -189,9 +202,7 @@ test("requires configVersion 1 for every file in an extends chain", () => {
 });
 
 test("noStandardTags can be disabled or reset in a child config", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-standard-tags-reset-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-standard-tags-reset-", (dir, write) => {
     write("base.json", { noStandardTags: true });
     write("enabled.json", { extends: ["./base.json"], noStandardTags: false });
     write("reset.json", { extends: ["./base.json"], noStandardTags: null });
@@ -211,9 +222,7 @@ test("noStandardTags can be disabled or reset in a child config", () => {
     const configuration = inherited.toConfiguration();
 
     expect(configuration.isTagSupported(configuration.tryGetTagDefinition("part")!)).toBe(false);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("supportForTags reports unknown tags while accepting inherited and local definitions", () => {
@@ -246,9 +255,7 @@ test("supportForTags reports unknown tags while accepting inherited and local de
 });
 
 test("supportForTags null resets entries or the full inherited map to defaults", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-support-reset-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-support-reset-", (dir, write) => {
     write("base.json", { supportForTags: { part: false, remarks: false } });
     write("entry-reset.json", {
       extends: ["./base.json"],
@@ -271,15 +278,11 @@ test("supportForTags null resets entries or the full inherited map to defaults",
 
     expect(empty.isTagSupported(empty.tryGetTagDefinition("part")!)).toBe(false);
     expect(empty.isTagSupported(empty.tryGetTagDefinition("remarks")!)).toBe(false);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("custom inline metadata resolves parent aliases and validates parent capability", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-inline-metadata-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-inline-metadata-", (dir, write) => {
     write("base.json", {
       tagDefinitions: [{ tagName: "modifierAlias", syntaxKind: "modifier", aliasFor: "modifier" }],
     });
@@ -342,15 +345,11 @@ test("custom inline metadata resolves parent aliases and validates parent capabi
     expect(CssDocConfigFile.loadFile(join(dir, "unsupported.json")).getErrorSummary()).toContain(
       'Metadata parent "customBlock" for "@audience" doesn\'t support header metadata',
     );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("stages apply ordered vocabulary operations and reject conflicts", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-stages-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-stages-", (dir, write) => {
     write("base.json", { stages: { add: ["preview"], remove: ["experimental"] } });
     write("child.json", {
       extends: ["./base.json"],
@@ -394,9 +393,7 @@ test("stages apply ordered vocabulary operations and reject conflicts", () => {
     const invalid = CssDocConfigFile.loadFile(join(dir, "invalid.json"));
 
     expect(invalid.getErrorSummary()).toContain("/stages/add/0");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("cached loading rejects invalid configs without caching the failure", () => {
@@ -454,9 +451,7 @@ test("cached loading refreshes inherited files and discovers nearer configs", ()
 });
 
 test("diamond inheritance applies shared ancestors once before their descendants", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-diamond-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-diamond-", (dir, write) => {
     write("base.json", {
       rules: { "missing-summary": "warn" },
       overrides: [{ files: "*.css", rules: { "undocumented-surface": "warn" } }],
@@ -488,15 +483,11 @@ test("diamond inheritance applies shared ancestors once before their descendants
     expect(config.naming.component).toBe("pascalCase");
     expect(config.render.headingPrefix).toBe("Left");
     expect(config.extendsFiles[1].toConfiguration().proseModeFor("@part")).toBe("markdown");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("membership policies merge by field and reset to their defaults", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-membership-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-membership-", (dir, write) => {
     write("base.json", {
       membership: { conflicts: "prefer-child", reciprocity: "require" },
     });
@@ -527,17 +518,13 @@ test("membership policies merge by field and reset to their defaults", () => {
     expect(CssDocConfigFile.loadFile(join(dir, "invalid.json")).getErrorSummary()).toContain(
       "membership/conflicts",
     );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("render destinations merge by reference and validate portable slugs", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-destinations-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  const button = 'source("src/forms.css")::component:button';
-  const other = 'source("src/icons.css")::component:icon';
-  try {
+  withConfigFiles("cssdoc-config-destinations-", (dir, write) => {
+    const button = 'source("src/forms.css")::component:button';
+    const other = 'source("src/icons.css")::component:icon';
     write("base.json", {
       render: { destinations: { [button]: "forms/button", [other]: "icons/icon" } },
     });
@@ -571,15 +558,11 @@ test("render destinations merge by reference and validate portable slugs", () =>
 
     expect(invalid.getErrorSummary()).toContain("Invalid record reference in render.destinations");
     expect(invalid.getErrorSummary()).toContain("Invalid render destination");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("inheritance policies merge by key and reset to field-specific defaults", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-inheritance-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-inheritance-", (dir, write) => {
     write("base.json", {
       inheritance: {
         fields: { summary: "local-only", examples: "prepend" },
@@ -615,9 +598,7 @@ test("inheritance policies merge by key and reset to field-specific defaults", (
     expect(CssDocConfigFile.loadFile(join(dir, "invalid.json")).getErrorSummary()).toContain(
       "inheritance/remarkKinds/compat",
     );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("later inherited rule layers override earlier file matches", () => {
@@ -652,9 +633,7 @@ test("later inherited rule layers override earlier file matches", () => {
 });
 
 test("null clears inherited overrides without clearing global rule settings", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-override-reset-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-override-reset-", (dir, write) => {
     write("base.json", {
       rules: { "missing-summary": "warn" },
       overrides: [{ files: "*.css", rules: { "missing-summary": "off" } }],
@@ -691,15 +670,11 @@ test("null clears inherited overrides without clearing global rule settings", ()
       "missing-summary": "error",
       "undocumented-surface": "error",
     });
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("rule resets clear inherited explicit severities in layer and file order", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-reset-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-rule-reset-", (dir, write) => {
     write("base.json", {
       rules: { "missing-summary": "error", "undocumented-surface": "off" },
       overrides: [{ files: "*.css", rules: { "missing-summary": "warn" } }],
@@ -737,9 +712,7 @@ test("rule resets clear inherited explicit severities in layer and file order", 
     expect(reset.ruleSeveritiesForFile(join(dir, "ordinary.css"))).toEqual({
       "undocumented-surface": "error",
     });
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("file overrides accept config-relative globs prefixed with ./", () => {
@@ -763,9 +736,7 @@ test("file overrides accept config-relative globs prefixed with ./", () => {
 });
 
 test("tag-scoped severities resolve aliases and apply with layer and file precedence", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-tag-rules-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-tag-rules-", (dir, write) => {
     write("base.json", {
       tagDefinitions: [{ tagName: "modifierAlias", syntaxKind: "modifier", aliasFor: "modifier" }],
       rules: { "missing-prose-divider": "warn" },
@@ -809,9 +780,7 @@ test("tag-scoped severities resolve aliases and apply with layer and file preced
     expect(config.ruleSeveritiesByTagForFile()).toEqual({
       modifier: { "malformed-tag-header": "off", "missing-prose-divider": "warn" },
     });
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("file overrides can configure only tag-scoped severities", () => {
@@ -840,9 +809,7 @@ test("file overrides can configure only tag-scoped severities", () => {
 });
 
 test("tag-scoped severity maps validate canonical keys and preserve explicit resets", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-tag-rule-resets-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-tag-rule-resets-", (dir, write) => {
     write("base.json", {
       tagDefinitions: [{ tagName: "modifierAlias", syntaxKind: "modifier", aliasFor: "modifier" }],
       rules: { "missing-prose-divider": "warn" },
@@ -885,9 +852,7 @@ test("tag-scoped severity maps validate canonical keys and preserve explicit res
     expect(CssDocConfigFile.loadFile(join(dir, "duplicate.json")).getErrorSummary()).toContain(
       'Duplicate tag "modifier" in ruleSeveritiesByTag after alias resolution',
     );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("tag-scoped severities reject rules that cannot report for the selected tag", () => {
@@ -958,9 +923,7 @@ test("empty rule option families preserve inherited policy fields", () => {
 });
 
 test("ruleOptions null clears inherited families and fields", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-rule-option-reset-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-rule-option-reset-", (dir, write) => {
     write("base.json", {
       ruleOptions: {
         values: { allowInherit: true },
@@ -996,15 +959,11 @@ test("ruleOptions null clears inherited families and fields", () => {
 
     expect(allReset.getErrorSummary()).toBe("");
     expect(allReset.ruleOptions).toEqual({});
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("1.0 rule options replace arrays, reset fields, and validate since patterns", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-1-0-rule-options-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-1-0-rule-options-", (dir, write) => {
     write("base.json", {
       ruleOptions: {
         tagOrder: ["remarks.usage", "example.docs"],
@@ -1057,15 +1016,11 @@ test("1.0 rule options replace arrays, reset fields, and validate since patterns
 
     expect(duplicateOrder.getErrorSummary()).toContain('Duplicate tagOrder entry "example.docs"');
     expect(duplicateOrder.ruleOptions).toEqual({});
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("naming null resets inherited conventions by object or field", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-naming-reset-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-naming-reset-", (dir, write) => {
     write("base.json", { naming: { component: "lowercase", part: "camelCase" } });
     write("field-reset.json", {
       extends: ["./base.json"],
@@ -1087,15 +1042,11 @@ test("naming null resets inherited conventions by object or field", () => {
 
     expect(empty.getErrorSummary()).toBe("");
     expect(empty.naming).toEqual({ component: "lowercase", part: "camelCase" });
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("parser scalar nulls reset inherited settings to built-in defaults", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-parser-reset-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-parser-reset-", (dir, write) => {
     write("base.json", {
       modifierConvention: "bare",
       inlineComments: "ignore",
@@ -1121,15 +1072,11 @@ test("parser scalar nulls reset inherited settings to built-in defaults", () => 
     expect(inherited.getErrorSummary()).toBe("");
     expect(inherited.toConfiguration().modifierConvention.structure).toBe("chained");
     expect(inherited.toConfiguration().inlineComments).toBe("ignore");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("structureIgnore replaces inherited patterns and supports empty and null resets", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-structure-ignore-reset-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-structure-ignore-reset-", (dir, write) => {
     write("base.json", { ruleOptions: { structureIgnore: ["vendor-*", "utility"] } });
     write("reset.json", { extends: ["./base.json"], ruleOptions: { structureIgnore: null } });
     write("empty.json", { extends: ["./base.json"], ruleOptions: { structureIgnore: [] } });
@@ -1159,15 +1106,11 @@ test("structureIgnore replaces inherited patterns and supports empty and null re
     expect(replace.lintPolicyForFile(join(dir, "other.css")).ruleOptions.structureIgnore).toEqual([
       "other-*",
     ]);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("render resets clear inherited options and restore surface defaults", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-render-reset-"));
-  const write = (name: string, value: object): void => writeConfigFile(join(dir, name), value);
-  try {
+  withConfigFiles("cssdoc-config-render-reset-", (dir, write) => {
     write("base.json", {
       render: {
         includeInternal: true,
@@ -1227,9 +1170,7 @@ test("render resets clear inherited options and restore surface defaults", () =>
       headingPrefix: "Base: ",
       sectionOrder: ["examples"],
     });
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("whole render resets clear every inherited setting", () => {
