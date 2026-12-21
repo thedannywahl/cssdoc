@@ -180,11 +180,12 @@ function inspectLegacyModifierRelationship(
   }
   if (prose === "@deprecated") return migrateLegacyModifierFlag(source, tag, "@deprecated");
   const edit = legacyModifierLinkEdit(source, index, record, tag, prose);
-  if (edit && prose.startsWith("@alias ")) {
-    const range = (tag.span && sourceRangeForSpan(source, tag.span)) ?? {
-      start: 0,
-      end: source.length,
-    };
+  if (edit && !prose.startsWith("@alias ")) return { edits: [edit], issues: [] };
+  const range = (tag.span && sourceRangeForSpan(source, tag.span)) ?? {
+    start: 0,
+    end: source.length,
+  };
+  if (edit) {
     return {
       edits: [edit],
       issues: [
@@ -197,11 +198,6 @@ function inspectLegacyModifierRelationship(
       ],
     };
   }
-  if (edit) return { edits: [edit], issues: [] };
-  const range = (tag.span && sourceRangeForSpan(source, tag.span)) ?? {
-    start: 0,
-    end: source.length,
-  };
   return {
     edits: [],
     issues: [

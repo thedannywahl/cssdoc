@@ -243,7 +243,7 @@ function summaryInsertionPoint(
     subjectStart < tagNameEnd ||
     subjectEnd > headerEnd ||
     source.slice(tagNameEnd, subjectStart).trim() !== "" ||
-    (headerTail !== "" && headerTail !== "{@private}")
+    !["", "{@private}"].includes(headerTail)
   ) {
     return {
       reason:
