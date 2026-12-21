@@ -92,60 +92,59 @@ test("authoring definition resolves a custom property used in CSS", () => {
   });
 });
 
-test("qualified pseudo subjects navigate to the matching part's rule", () => {
-  const text = `/** @component card
+test.each([
+  {
+    title: "qualified pseudo subjects navigate to the matching part's rule",
+    text: `/** @component card
  * @part .card__body {@as body} - Body.
  * @pseudo body::before - Decoration.
  * @pseudo body::after - Missing.
  * @pseudo .card__body::after - Also missing.
  */
 .card {}
-.card__body::before { content: ""; }`;
-  const lookup = qualifiedSubjectLookup(text);
-
-  expect(lookup("body::before")).toMatchObject({
-    uri: "card.css",
-    range: { start: { line: 7 } },
-  });
-  expect(lookup("body::after")).toBeUndefined();
-  expect(lookup(".card__body::after")).toBeUndefined();
-  expect(lookup("Decoration")).toBeUndefined();
-});
-
-test("qualified state subjects navigate only to their own CSS-backed rule", () => {
-  const text = `/** @component card
+.card__body::before { content: ""; }`,
+    found: "body::before",
+    missing: ["body::after", ".card__body::after", "Decoration"],
+    line: 7,
+  },
+  {
+    title: "qualified state subjects navigate only to their own CSS-backed rule",
+    text: `/** @component card
  * @part .card__body {@as body} - Body.
  * @cssstate body:disabled - Disabled.
  * @cssstate body:checked - Missing.
  */
 .card:disabled {}
-.card__body:disabled {}`;
-  const lookup = qualifiedSubjectLookup(text);
-
-  expect(lookup("body:disabled")).toMatchObject({
-    uri: "card.css",
-    range: { start: { line: 6 } },
-  });
-  expect(lookup("body:checked")).toBeUndefined();
-  expect(lookup("Disabled")).toBeUndefined();
-});
-
-test("qualified modifier subjects navigate to their own CSS-backed rule", () => {
-  const text = `/** @component card
+.card__body:disabled {}`,
+    found: "body:disabled",
+    missing: ["body:checked", "Disabled"],
+    line: 6,
+  },
+  {
+    title: "qualified modifier subjects navigate to their own CSS-backed rule",
+    text: `/** @component card
  * @part .card__body {@as body} - Body.
  * @modifier body.card__body--compact - Compact.
  * @modifier body.card__body--missing - Missing.
  */
 .card {}
 .card__body {}
-.card__body--compact {}`;
+.card__body--compact {}`,
+    found: "body.card__body--compact",
+    missing: ["body.card__body--missing"],
+    line: 7,
+  },
+])("$title", ({ text, found, missing, line }) => {
   const lookup = qualifiedSubjectLookup(text);
 
-  expect(lookup("body.card__body--compact")).toMatchObject({
+  expect(lookup(found)).toMatchObject({
     uri: "card.css",
-    range: { start: { line: 7 } },
+    range: { start: { line } },
   });
-  expect(lookup("body.card__body--missing")).toBeUndefined();
+
+  for (const needle of missing) {
+    expect(lookup(needle)).toBeUndefined();
+  }
 });
 
 test("qualified pseudo navigation does not choose an ambiguous owner", () => {
