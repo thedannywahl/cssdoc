@@ -535,6 +535,14 @@ test("doesn't expose ambiguous or unavailable relationship targets", () => {
   expect(ambiguous.members).toEqual([]);
   expect(JSON.stringify(ambiguous)).not.toContain("duplicate");
 
+  const [publicAmbiguous] = projectPublicSnapshot([parent, publicTarget, { ...publicTarget }]);
+
+  expect(publicAmbiguous.related.map(({ name }) => name)).toEqual(["duplicate"]);
+
+  const [missing] = projectPublicSnapshot([parent]);
+
+  expect(missing.related.map(({ name }) => name)).toEqual(["duplicate"]);
+
   const [unavailable] = projectPublicModel([parent], {
     lookupFor: () => ({ workspace: { complete: false, sources: [] } }),
   });
