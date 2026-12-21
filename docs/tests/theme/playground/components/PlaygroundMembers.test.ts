@@ -63,3 +63,14 @@ test("groups populated member facets and presents modifier metadata", async () =
     "An icon",
   ]);
 });
+
+test("renders historical entries without shadow-part data", () => {
+  const entry = parseCssDocs("/** @component button */\n.button {}")[0];
+  if (entry === undefined) throw new Error("Expected a button entry");
+
+  const wrapper = mount(PlaygroundMembers, {
+    props: { entry: { ...entry, shadowParts: undefined, parts: [{ name: "label" }] } },
+  });
+
+  expect(wrapper.findAll(".pg__facet").map((facet) => facet.get("h5").text())).toEqual(["Parts"]);
+});
