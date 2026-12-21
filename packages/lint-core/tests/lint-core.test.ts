@@ -312,24 +312,17 @@ test("rule options control sealed value diagnostics", () => {
   ).toHaveLength(0);
 });
 
-test("flags an AST modifier without a @modifier description", () => {
-  const v = byRule(lintCssDocs(CSS), "undocumented-surface");
-
-  // -size-sm has no description; -color-secondary is documented; -variant-old is deprecated.
-  expect(v.map((x) => x.message)).toEqual([expect.stringContaining("-size-sm")]);
-  expect(v[0].fix?.edits[0]?.text).toBe(" * @modifier -size-sm — TODO.\n");
-});
-
-test("flags a deprecated modifier that lacks a canonical replacement or note", () => {
-  const v = byRule(lintCssDocs(CSS), "deprecated-requires-canonical");
-
-  expect(v).toHaveLength(1);
-  expect(v[0].message).toContain("-variant-old");
-});
-
-test("flags an undocumented part", () => {
-  // .ghost is documented but its description is present; add an AST part with none.
-  const css = `
+test.each([
+  {
+    // The other modifiers are documented or deprecated.
+    name: "modifier",
+    css: CSS,
+    surface: "-size-sm",
+    fix: " * @modifier -size-sm — TODO.\n",
+  },
+  {
+    name: "part",
+    css: `
 /**
  * @component menu - A menu.
  */
@@ -337,11 +330,22 @@ test("flags an undocumented part", () => {
 @scope (.menu) {
   :scope > .item { padding: 0.5rem; }
 }
-`;
+`,
+    surface: ".item",
+    fix: " * @part .item — TODO.\n",
+  },
+])("flags an undocumented $name", ({ css, surface, fix }) => {
   const v = byRule(lintCssDocs(css), "undocumented-surface");
 
-  expect(v.map((x) => x.message)).toEqual([expect.stringContaining(".item")]);
-  expect(v[0].fix?.edits[0]?.text).toBe(" * @part .item — TODO.\n");
+  expect(v.map((x) => x.message)).toEqual([expect.stringContaining(surface)]);
+  expect(v[0].fix?.edits[0]?.text).toBe(fix);
+});
+
+test("flags a deprecated modifier that lacks a canonical replacement or note", () => {
+  const v = byRule(lintCssDocs(CSS), "deprecated-requires-canonical");
+
+  expect(v).toHaveLength(1);
+  expect(v[0].message).toContain("-variant-old");
 });
 
 test("fix metadata is omitted for non-scaffold rules", () => {
