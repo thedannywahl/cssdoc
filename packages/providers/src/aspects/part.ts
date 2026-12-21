@@ -137,13 +137,16 @@ function authoredPartDiagnostic(
   const family = selectorPartFamilyName(selector);
   if (authoredPartFamilyIsRecorded(info, family)) return undefined;
   const subjectStatus = validateSelectorMemberSubject(selector, "part");
-  if (subjectStatus === "unsupported" && !family) return undefined;
   const location = span ?? info.authoredPartLines.get(name) ?? info.span;
-  if ((subjectStatus === "invalid" && !family) || isStandalonePartUnion(selector)) {
-    return invalidPartDiagnostic(info, selector, location);
-  }
-  if (!family && partSelectorDefined(info, selector)) {
-    return ambiguousPartDiagnostic(info, selector, location);
+  // A wildcard family is a single class selector, never a standalone :is() union.
+  if (!family) {
+    if (subjectStatus === "unsupported") return undefined;
+    if (subjectStatus === "invalid" || isStandalonePartUnion(selector)) {
+      return invalidPartDiagnostic(info, selector, location);
+    }
+    if (partSelectorDefined(info, selector)) {
+      return ambiguousPartDiagnostic(info, selector, location);
+    }
   }
   return warn({
     aspect: "part",
