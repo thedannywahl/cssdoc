@@ -592,8 +592,7 @@ function assembleEntry(
       ? { memberOfDeclarations: doc.memberOfDeclarations }
       : {}),
     ...(doc.memberOfInvalid ? { memberOfInvalid: true } : {}),
-    ...(members.length > 0 ? { members } : {}),
-    ...(memberDeclarations.length > 0 ? { memberDeclarations } : {}),
+    ...(members.length > 0 ? { members, memberDeclarations } : {}),
     elements,
     global: doc.global,
     ...(source ? { source } : {}),
