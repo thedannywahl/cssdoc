@@ -310,13 +310,19 @@ function validateBlockValue(
 ): { value?: CustomBlockValue; issues: CustomBlockIssue[] } {
   const issues: CustomBlockIssue[] = [];
   const { raw, placement, valueRange } = input;
-  if (raw && contract.placement !== "either" && contract.placement !== placement) {
+  if (!raw) {
+    if (!contract.optional) issues.push({ reason: "missing", range: valueRange });
+    return { issues };
+  }
+  if (contract.placement !== "either" && contract.placement !== placement) {
     issues.push({ reason: "placement", range: valueRange });
   }
-  const decoded = raw ? decodeCustomBlockValue(raw, contract.value) : undefined;
-  if (decoded && !decoded.ok) issues.push({ reason: decoded.reason, range: valueRange });
-  if (!decoded && !contract.optional) issues.push({ reason: "missing", range: valueRange });
-  return { ...(decoded?.ok ? { value: decoded.value } : {}), issues };
+  const decoded = decodeCustomBlockValue(raw, contract.value);
+  if (!decoded.ok) {
+    issues.push({ reason: decoded.reason, range: valueRange });
+    return { issues };
+  }
+  return { value: decoded.value, issues };
 }
 
 /** Parses a typed block's value and metadata while preserving authored ranges. */
