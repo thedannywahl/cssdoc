@@ -427,34 +427,34 @@ test("preflights obstructed nested paths before writing any pages", () => {
   }
 });
 
-test("rejects case-insensitive collisions before writing", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-case-"));
+test.each([
+  {
+    name: "rejects case-insensitive collisions before writing",
+    prefix: "cssdoc-md-case-",
+    css: "/** @component index */ .index {}",
+    record: "index",
+    destination: "INDEX",
+    error: /collision/u,
+  },
+  {
+    name: "rejects programmatic destinations outside the output directory",
+    prefix: "cssdoc-md-escape-",
+    css: "/** @component button */ .button {}",
+    record: "button",
+    destination: "../escape",
+    error: /escapes the output directory/u,
+  },
+])("$name", ({ prefix, css, record, destination, error }) => {
+  const outDir = mkdtempSync(join(tmpdir(), prefix));
   try {
     expect(() =>
       buildCssApi({
-        css: "/** @component index */ .index {}",
+        css,
         sourceKey: "fixture.css",
         outDir,
-        destinations: { index: "INDEX" },
+        destinations: { [record]: destination },
       }),
-    ).toThrow(/collision/u);
-    expect(readdirSync(outDir)).toEqual([]);
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
-});
-
-test("rejects programmatic destinations outside the output directory", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-escape-"));
-  try {
-    expect(() =>
-      buildCssApi({
-        css: "/** @component button */ .button {}",
-        sourceKey: "fixture.css",
-        outDir,
-        destinations: { button: "../escape" },
-      }),
-    ).toThrow(/escapes the output directory/u);
+    ).toThrow(error);
     expect(readdirSync(outDir)).toEqual([]);
   } finally {
     rmSync(outDir, { recursive: true, force: true });
