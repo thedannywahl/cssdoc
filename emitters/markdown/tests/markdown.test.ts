@@ -23,6 +23,7 @@ import {
   PART_PSEUDO_CSS,
   PART_STATE_CSS,
   PRIVATE_EXAMPLE_CSS,
+  TARGETED_REMARK_LINKS_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
 import { PROGRESS_VARIANTS_CSS } from "../../../fixtures/tests/structure-variant-fixtures.ts";
 import {
@@ -1277,16 +1278,7 @@ test.each(["markdown", "plain"] as const)(
   (mode) => {
     const configuration = new CssDocConfiguration();
     configuration.setProseSettings({ mode });
-    const [entry] = parseCssDocs(
-      `/** @component card
- * @modifier card--old {@deprecated}
- * @remarks deprecation {@for .card--old} - See {@link url("https://example.com/guide") | Guide}.
- * @remarks deprecation {@for .card--old} {@private} - {@link url("https://example.com/private") | Private}.
- */
-.card {}
-.card--old {}`,
-      { configuration },
-    );
+    const [entry] = parseCssDocs(TARGETED_REMARK_LINKS_CSS, { configuration });
     const md = renderEntry(entry);
 
     expect(md).toContain("[Guide](https://example.com/guide)");

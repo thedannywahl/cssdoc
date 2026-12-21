@@ -18,6 +18,7 @@ import {
   PART_STATE_CSS,
   PRIVATE_EXAMPLE_CSS,
   PRIVATE_LINK_LABEL_CSS,
+  TARGETED_REMARK_LINKS_CSS,
   TOKEN_GUIDANCE_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
 import {
@@ -635,16 +636,7 @@ test.each(["markdown", "plain"] as const)(
   (mode) => {
     const configuration = new CssDocConfiguration();
     configuration.setProseSettings({ mode });
-    const [entry] = parseCssDocs(
-      `/** @component card
- * @modifier card--old {@deprecated}
- * @remarks deprecation {@for .card--old} - See {@link url("https://example.com/guide") | Guide}.
- * @remarks deprecation {@for .card--old} {@private} - {@link url("https://example.com/private") | Private}.
- */
-.card {}
-.card--old {}`,
-      { configuration },
-    );
+    const [entry] = parseCssDocs(TARGETED_REMARK_LINKS_CSS, { configuration });
     const html = renderPage(entry);
 
     expect(html).toContain('<a href="https://example.com/guide">Guide</a>');

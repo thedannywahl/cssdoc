@@ -84,6 +84,14 @@ export const TOKEN_GUIDANCE_CSS = `/** @component card
 /** @component other */ .other {}
 /** @component secret {@private} */ .secret {}`;
 
+export const TARGETED_REMARK_LINKS_CSS = `/** @component card
+ * @modifier card--old {@deprecated}
+ * @remarks deprecation {@for .card--old} - See {@link url("https://example.com/guide") | Guide}.
+ * @remarks deprecation {@for .card--old} {@private} - {@link url("https://example.com/private") | Private}.
+ */
+.card {}
+.card--old {}`;
+
 export const MEMBER_NAMES_CSS = `/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.
  * @part .button__icon {@as glyph} - Icon.
