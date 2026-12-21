@@ -3,6 +3,7 @@ import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { findEstreeRecordOwners } from "../src/index.ts";
+import { createRecordFixture } from "./record-fixture.ts";
 
 test("associates outer and inner doc records with their template bindings", () => {
   const source = [
@@ -15,9 +16,7 @@ test("associates outer and inner doc records with their template bindings", () =
     "  /** @component shared */ .shared {}",
     "`;",
   ].join("\r\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   expect(
     findEstreeRecordOwners(source, projection, program, entries).map(({ entry, template }) => [
@@ -38,9 +37,7 @@ test("does not associate records from unrecognized or anonymous templates", () =
     "/** @component icon */",
     "const Icon = styled.div`.icon {}`;",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   expect(
     findEstreeRecordOwners(source, projection, program, entries).map(({ entry }) => entry.name),
@@ -57,9 +54,7 @@ test("does not attribute unrelated or ambiguous outer comments to a template", (
     "/** @component exported */",
     "export const Icon = styled.div`.icon {}`;",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   expect(
     findEstreeRecordOwners(source, projection, program, entries).map(({ entry, template }) => [

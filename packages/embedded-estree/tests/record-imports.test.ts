@@ -9,6 +9,7 @@ import {
   findEstreeRecordImports,
   findEstreeSelectorImports,
 } from "../src/index.ts";
+import { createRecordFixture } from "./record-fixture.ts";
 
 test("associates named and default imports with their containing records", () => {
   const source = [
@@ -47,9 +48,7 @@ test("omits references before the record or in a template with multiple records"
     "/** @component parent */",
     "const Parent = styled.div`/** @component child */ .child {} ${Button} {}`;",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   expect(findEstreeRecordImports(source, projection, program, entries)).toEqual([]);
 });
@@ -65,9 +64,7 @@ test("selects only complete selector nodes from imported interpolations", () => 
     "  :not(${Button}) {}",
     "`;",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   const references = findEstreeSelectorImports(source, projection, program, entries, {
     host: "js",

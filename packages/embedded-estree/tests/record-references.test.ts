@@ -11,6 +11,7 @@ import {
   findEstreeUndocumentedSelectorReferences,
 } from "../src/index.ts";
 import { createOxcEmbeddedOptions } from "../src/oxc.ts";
+import { createRecordFixture } from "./record-fixture.ts";
 
 test("connects unique records through direct same-file template uses", () => {
   const source = [
@@ -92,9 +93,7 @@ test("does not choose an owner when the containing template has multiple records
     "/** @component card */",
     "const Card = styled.div`/** @component icon */ .icon {} ${Button}:hover .card {}`;",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
 });
@@ -105,9 +104,7 @@ test("does not attribute a reference to a later record in the same template", ()
     "const Button = styled.button`.button {}`;",
     "const Card = styled.div`${Button}:hover .card {} /** @component card */ .card {}`;",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
 });
@@ -120,9 +117,7 @@ test("does not choose between multiple records or infer missing target records",
     "/** @component card */",
     "const Card = styled.div`${Button} ${undocumented} .card {}`;",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
 });
@@ -140,9 +135,7 @@ test("selects only complete selector nodes from linked interpolations", () => {
     "  :not(${Button}) {}",
     "`;",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   const references = findEstreeSelectorReferences(source, projection, program, entries, {
     host: "js",
@@ -200,9 +193,7 @@ test("does not diagnose shadowed or reassigned component bindings as undocumente
     "  return css`${Button}:hover .card {}`;",
     "}",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   expect(
     findEstreeUndocumentedSelectorReferences(source, projection, program, entries, { host: "js" }),

@@ -4,6 +4,7 @@ import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { findEstreeRecordExports } from "../src/index.ts";
+import { createRecordFixture } from "./record-fixture.ts";
 
 test("connects named and default exports to uniquely documented templates", () => {
   const source = [
@@ -51,9 +52,7 @@ test("omits reassigned, shadowed, undocumented, and multiply documented template
     "/** @component old */",
     "export var Old = css`.old {}`;",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   expect(findEstreeRecordExports(source, projection, program, entries)).toEqual([]);
 });
@@ -64,9 +63,7 @@ test("omits all exports when dynamic scope prevents reliable binding analysis", 
     "export const Button = styled.button`.button {}`;",
     "eval(code);",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   expect(findEstreeRecordExports(source, projection, program, entries)).toEqual([]);
 });
