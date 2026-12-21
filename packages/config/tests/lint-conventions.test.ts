@@ -317,6 +317,72 @@ test.each([
     rule: "unicorn(prefer-code-point)",
     lines: [1, 3],
   },
+  {
+    title: "lint prefers TypeError for a failed type check without changing operational errors",
+    prefix: "error-type-check-",
+    fileName: "errors.mjs",
+    source: [
+      "export function legacy(value) {",
+      '  if (typeof value !== "string") throw new Error("Expected text");',
+      "}",
+      "export function modern(value) {",
+      '  if (typeof value !== "string") throw new TypeError("Expected text");',
+      "}",
+      'export function operational() { throw new Error("Request failed"); }',
+    ],
+    rule: "unicorn(prefer-type-error)",
+    lines: [2],
+  },
+  {
+    title: "lint prefers at for end-relative access but leaves ordinary indices alone",
+    prefix: "array-at-check-",
+    fileName: "arrays.mjs",
+    source: [
+      "const values = [1, 2, 3];",
+      "console.error(values[values.length - 1]);",
+      "console.error(values.at(-1), values[0]);",
+    ],
+    rule: "unicorn(prefer-at)",
+    lines: [2],
+  },
+  {
+    title: "lint prefers structuredClone for copying but permits JSON serialization",
+    prefix: "clone-check-",
+    fileName: "clone.mjs",
+    source: [
+      "const original = { value: 1 };",
+      "console.error(JSON.parse(JSON.stringify(original)));",
+      "console.error(structuredClone(original));",
+      "const serialized = JSON.stringify(original);",
+      "console.error(JSON.parse(serialized));",
+    ],
+    rule: "unicorn(prefer-structured-clone)",
+    lines: [2],
+  },
+  {
+    title: "lint prefers Number for decimal coercion but permits explicit nondecimal parsing",
+    prefix: "number-coercion-check-",
+    fileName: "numbers.mjs",
+    source: [
+      'console.error(Number.parseInt("42", 10));',
+      'console.error(Number("42"));',
+      'console.error(Number.parseInt("ff", 16));',
+    ],
+    rule: "unicorn(prefer-number-coercion)",
+    lines: [1],
+  },
+  {
+    title: "lint checks search results against the documented minus-one sentinel",
+    prefix: "search-index-check-",
+    fileName: "search.mjs",
+    source: [
+      'const index = "example".indexOf("x");',
+      "console.error(index < 0);",
+      "console.error(index === -1, index !== -1);",
+    ],
+    rule: "unicorn(consistent-existence-index-check)",
+    lines: [2],
+  },
 ])("$title", ({ prefix, fileName, source, rule, lines }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = createRootFixture(root, prefix);
@@ -716,142 +782,6 @@ test("type-aware lint flags redundant assertions and distinguishes non-null from
           )
           .map(({ severity, labels }) => [severity, labels[0].span.line]),
       ).toEqual([["warning", 7]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint prefers TypeError for a failed type check without changing operational errors", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "error-type-check-");
-  try {
-    const file = join(directory, "errors.mjs");
-    writeFileSync(
-      file,
-      [
-        "export function legacy(value) {",
-        '  if (typeof value !== "string") throw new Error("Expected text");',
-        "}",
-        "export function modern(value) {",
-        '  if (typeof value !== "string") throw new TypeError("Expected text");',
-        "}",
-        'export function operational() { throw new Error("Request failed"); }',
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(prefer-type-error)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint prefers at for end-relative access but leaves ordinary indices alone", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "array-at-check-");
-  try {
-    const file = join(directory, "arrays.mjs");
-    writeFileSync(
-      file,
-      [
-        "const values = [1, 2, 3];",
-        "console.error(values[values.length - 1]);",
-        "console.error(values.at(-1), values[0]);",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(prefer-at)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint prefers structuredClone for copying but permits JSON serialization", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "clone-check-");
-  try {
-    const file = join(directory, "clone.mjs");
-    writeFileSync(
-      file,
-      [
-        "const original = { value: 1 };",
-        "console.error(JSON.parse(JSON.stringify(original)));",
-        "console.error(structuredClone(original));",
-        "const serialized = JSON.stringify(original);",
-        "console.error(JSON.parse(serialized));",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(prefer-structured-clone)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint prefers Number for decimal coercion but permits explicit nondecimal parsing", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "number-coercion-check-");
-  try {
-    const file = join(directory, "numbers.mjs");
-    writeFileSync(
-      file,
-      [
-        'console.error(Number.parseInt("42", 10));',
-        'console.error(Number("42"));',
-        'console.error(Number.parseInt("ff", 16));',
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(prefer-number-coercion)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint checks search results against the documented minus-one sentinel", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "search-index-check-");
-  try {
-    const file = join(directory, "search.mjs");
-    writeFileSync(
-      file,
-      [
-        'const index = "example".indexOf("x");',
-        "console.error(index < 0);",
-        "console.error(index === -1, index !== -1);",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(consistent-existence-index-check)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
