@@ -6,10 +6,12 @@ import { createBabelEmbeddedOptions, createBabelInterpolationResolver } from "..
 import { createEstreeInterpolationResolver } from "../src/index.ts";
 import { createOxcEmbeddedOptions, createOxcInterpolationResolver } from "../src/oxc.ts";
 
-test.each([
+const ADAPTERS = [
   ["Babel", createBabelInterpolationResolver],
   ["Oxc", createOxcInterpolationResolver],
-])(
+] as const;
+
+test.each(ADAPTERS)(
   "%s adapter resolves typed host source and preserves UTF-16 offsets",
   (_name, createResolver) => {
     const source = [
@@ -27,10 +29,7 @@ test.each([
   },
 );
 
-test.each([
-  ["Babel", createBabelInterpolationResolver],
-  ["Oxc", createOxcInterpolationResolver],
-])("%s adapter reports host parse errors", (_name, createResolver) => {
+test.each(ADAPTERS)("%s adapter reports host parse errors", (_name, createResolver) => {
   const source = "/** @component card */ const styles = css`.card {}`; const = ;";
 
   expect(() =>
@@ -41,23 +40,23 @@ test.each([
   ).toThrow("Unexpected token");
 });
 
-test.each([
-  ["Babel", createBabelInterpolationResolver],
-  ["Oxc", createOxcInterpolationResolver],
-])("%s adapter parses TSX and rejects a binding with a possible write", (_name, createResolver) => {
-  const source = [
-    'let size: string = "big";',
-    'size = "small";',
-    "/** @component card */ const styles = css`.card {} .card--${size} {}`;",
-    "const element = <div />;",
-  ].join("\n");
-  const [entry] = parseCssDocsFromSource(source, {
-    host: "js",
-    resolveInterpolations: createResolver("fixture.tsx"),
-  });
+test.each(ADAPTERS)(
+  "%s adapter parses TSX and rejects a binding with a possible write",
+  (_name, createResolver) => {
+    const source = [
+      'let size: string = "big";',
+      'size = "small";',
+      "/** @component card */ const styles = css`.card {} .card--${size} {}`;",
+      "const element = <div />;",
+    ].join("\n");
+    const [entry] = parseCssDocsFromSource(source, {
+      host: "js",
+      resolveInterpolations: createResolver("fixture.tsx"),
+    });
 
-  expect(entry.modifiers.map(({ name }) => name)).toEqual(["card--*"]);
-});
+    expect(entry.modifiers.map(({ name }) => name)).toEqual(["card--*"]);
+  },
+);
 
 test("the Babel adapter accepts JSX in JavaScript hosts", () => {
   const source = [
