@@ -14,6 +14,7 @@ import type {
 import { cssPart, elementUsage, part, partUsage, record, stateUsage } from "./aspects.ts";
 import { customProperty } from "./aspects/custom-property.ts";
 import { modifier } from "./aspects/modifier.ts";
+import { diagnosticSeverity } from "./diagnostic-severity.ts";
 import { customBlockDiagnostics } from "./diagnostics/custom-block.ts";
 import { elementNameDiagnostics } from "./diagnostics/element.ts";
 import {
@@ -71,7 +72,7 @@ function applySeverities(
     const severity =
       (tag && tagSeverities?.[tag]?.[d.rule]) ?? configuredSeverities[d.rule] ?? "warn";
     if (severity === "off") continue;
-    out.push({ ...d, severity: severity === "error" ? "error" : "warning" });
+    out.push({ ...d, severity: diagnosticSeverity(severity) });
   }
   return out;
 }
