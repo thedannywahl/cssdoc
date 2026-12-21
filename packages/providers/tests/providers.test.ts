@@ -864,29 +864,29 @@ test("a concrete instance of a documented `*` family is exempt from undocumented
   expect(rules.some((r) => r.includes("undocumented-surface"))).toBe(false);
 });
 
-test("an interaction modifier without a CSS selector is reported", () => {
-  const css = `
+test.each([
+  {
+    kind: "interaction",
+    css: `
 /**
  * @component progress-circle - A circular progress indicator.
  * @modifier -should-animate {@interaction} — Toggled by JS while the ring grows.
  */
 .progress-circle {}
-`;
-  const idx = createIndex(css, { modifierConvention: "rscss" });
-  const rules = lintModel(idx).map((d) => d.rule);
-
-  expect(rules).toContain("surface-not-found");
-});
-
-test("an aliased modifier without a CSS selector is reported", () => {
-  const css = `
+`,
+  },
+  {
+    kind: "aliased",
+    css: `
 /**
  * @component breadcrumb - Breadcrumb navigation.
  * @modifier -size-small {@alias -size-sm}
  */
 .breadcrumb {}
 .breadcrumb.-size-sm {}
-`;
+`,
+  },
+])("an $kind modifier without a CSS selector is reported", ({ css }) => {
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const rules = lintModel(idx).map((d) => d.rule);
 
@@ -1073,9 +1073,11 @@ test("surface-not-found points at the @modifier tag's own line, not the whole do
   expect(diag?.span?.end.line).toBe(4);
 });
 
-test("hover Structure section labels each @variant block when @variant is authored", () => {
-  const idx = createIndex(
-    [
+test.each([
+  {
+    title: "labels each @variant block when @variant is authored",
+    name: "progress",
+    css: [
       "/**",
       " * @component progress - An upload progress control.",
       " * @structure",
@@ -1088,17 +1090,13 @@ test("hover Structure section labels each @variant block when @variant is author
       " * }",
       " */",
       ".progress {}",
-    ].join("\n"),
-  );
-  const card = hoverForClass("progress", "progress", idx, "full")?.contents ?? "";
-
-  expect(card).toContain("/* Variant: wrapped */");
-  expect(card).toContain("/* Variant: labelled */");
-});
-
-test("hover Structure section re-serializes a nested @variant group as @variant blocks", () => {
-  const idx = createIndex(
-    [
+    ],
+    expected: ["/* Variant: wrapped */", "/* Variant: labelled */"],
+  },
+  {
+    title: "re-serializes a nested @variant group as @variant blocks",
+    name: "action-row",
+    css: [
       "/**",
       " * @component action-row - A single action, or a small group of them.",
       " * @structure",
@@ -1112,14 +1110,14 @@ test("hover Structure section re-serializes a nested @variant group as @variant 
       " * }",
       " */",
       ".action-row {}",
-    ].join("\n"),
-  );
-  const card = hoverForClass("action-row", "action-row", idx, "full")?.contents ?? "";
+    ],
+    expected: ["@variant single {", "@variant group {", ".action", ".action-group"],
+  },
+])("hover Structure section $title", ({ name, css, expected }) => {
+  const idx = createIndex(css.join("\n"));
+  const card = hoverForClass(name, name, idx, "full")?.contents ?? "";
 
-  expect(card).toContain("@variant single {");
-  expect(card).toContain("@variant group {");
-  expect(card).toContain(".action");
-  expect(card).toContain(".action-group");
+  for (const fragment of expected) expect(card).toContain(fragment);
 });
 
 test("the hover Structure block carries @wrapper prose as a trailing comment", () => {
