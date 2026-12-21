@@ -191,9 +191,9 @@ function supportedInlineDefinition(
   const isHeaderOnly =
     HEADER_ONLY_METADATA_TAGS.has(resolved.canonicalName) ||
     HEADER_METADATA_BLOCK_TAGS.has(resolved.canonicalName);
-  const isInline = definition.syntaxKind === "inline" && (headerMetadata || !isHeaderOnly);
-  const isHeaderMetadata = headerMetadata && isHeaderOnly;
-  return isInline || isHeaderMetadata ? resolved : undefined;
+  const isInline = definition.syntaxKind === "inline";
+  const allowed = headerMetadata ? isInline || isHeaderOnly : isInline && !isHeaderOnly;
+  return allowed ? resolved : undefined;
 }
 
 /** Recognizes a supported inline tag at one source offset. */
