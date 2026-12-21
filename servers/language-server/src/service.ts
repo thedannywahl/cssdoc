@@ -62,11 +62,11 @@ import {
 import { cssDiagnostics, severitiesForPath } from "./service/diagnostics.ts";
 import { DocumentIndexCache } from "./service/document-index.ts";
 import {
-  CSS_LANGUAGES,
   embeddedAuthoring,
   embeddedSourceOptions,
   generatedRootResolver,
   hostForLanguageId,
+  isCssLanguage,
   stylesheetDialect,
 } from "./service/embedded-authoring.ts";
 import {
@@ -363,7 +363,7 @@ export class CssDocLanguageService {
     const siblings = governing.siblingIndex ?? governing.index;
 
     // Authoring a stylesheet directly.
-    if (languageId && CSS_LANGUAGES.has(languageId)) {
+    if (isCssLanguage(languageId)) {
       return this.authoringHover(
         text,
         offset,
@@ -625,7 +625,7 @@ export class CssDocLanguageService {
   ): LspLocation | undefined {
     const offset = offsetAt(text, position);
 
-    if (languageId && CSS_LANGUAGES.has(languageId)) {
+    if (isCssLanguage(languageId)) {
       return authoringDefinition(
         text,
         offset,
@@ -679,7 +679,7 @@ export class CssDocLanguageService {
    * the configured index.
    */
   diagnostics(text: string, languageId?: string, path?: string): LspDiagnostic[] {
-    if (languageId && CSS_LANGUAGES.has(languageId)) {
+    if (isCssLanguage(languageId)) {
       // Direct stylesheet: pick the parser from the extension (`.scss`/`.less` → dialect parser).
       return cssDiagnostics(
         text,
