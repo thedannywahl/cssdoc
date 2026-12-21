@@ -15,6 +15,7 @@ import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { PRIVATE_CHILD_EXAMPLE_CSS } from "../../../fixtures/tests/render-fixtures.ts";
+import { inheritedRelatedFixture } from "../../../packages/index/tests/inherited-related-fixture.ts";
 import { buildCssApi } from "../src/build.ts";
 
 test("builds membership links from resolved and implied relationships", () => {
@@ -152,31 +153,9 @@ test("resolves related pages against configured destinations and the build base 
 
 test("resolves inherited related pages in their provider scope", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-related-provider-"));
-  const workspace = createIndex(
-    `/** @component card
- * @related other - An alternate component.
- */ .card {}`,
-    { file: "card.css" },
-  );
-  workspace.entries[0].related[0].inheritedFrom = { name: "base", providerId: "ui" };
-  const provider = createIndex("/** @component other */ .other {}", { file: "other.css" });
-  const providerScope = {
-    complete: true,
-    sources: [{ index: provider, sourceKey: "other.css" }],
-    baseHref: "https://example.test/ui/",
-  };
-  const lookup = {
-    workspace: { complete: true, sources: [{ index: workspace, sourceKey: "card.css" }] },
-    providers: new Map([["ui", providerScope]]),
-  };
   try {
     buildCssApi({
-      project: {
-        ...lookup,
-        messages: [],
-        lookupFor: ({ inheritedFromProvider }) =>
-          inheritedFromProvider ? { workspace: providerScope } : lookup,
-      },
+      project: inheritedRelatedFixture("An alternate component."),
       outDir,
       destinations: { 'provider(ui, "other.css")::component:other': "controls/other" },
     });

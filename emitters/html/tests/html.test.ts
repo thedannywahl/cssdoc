@@ -18,6 +18,7 @@ import {
   PRIVATE_LINK_LABEL_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
 import { inlineAliasFixture } from "../../../packages/core/tests/inline-alias-fixture.ts";
+import { inheritedRelatedFixture } from "../../../packages/index/tests/inherited-related-fixture.ts";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
 
@@ -333,31 +334,9 @@ test("HTML related records use safe relative links and omit private targets", ()
 
 test("HTML resolves inherited related records in their provider scope", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-related-provider-"));
-  const workspace = createIndex(
-    `/** @component card
- * @related other - Alternate.
- */ .card {}`,
-    { file: "card.css" },
-  );
-  workspace.entries[0].related[0].inheritedFrom = { name: "base", providerId: "ui" };
-  const provider = createIndex("/** @component other */ .other {}", { file: "other.css" });
-  const providerScope = {
-    complete: true,
-    sources: [{ index: provider, sourceKey: "other.css" }],
-    baseHref: "https://example.test/ui/",
-  };
-  const lookup = {
-    workspace: { complete: true, sources: [{ index: workspace, sourceKey: "card.css" }] },
-    providers: new Map([["ui", providerScope]]),
-  };
   try {
     buildHtml({
-      project: {
-        ...lookup,
-        messages: [],
-        lookupFor: ({ inheritedFromProvider }) =>
-          inheritedFromProvider ? { workspace: providerScope } : lookup,
-      },
+      project: inheritedRelatedFixture("Alternate."),
       outDir,
       destinations: { 'provider(ui, "other.css")::component:other': "controls/other" },
     });
