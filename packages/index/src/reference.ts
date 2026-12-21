@@ -388,7 +388,9 @@ export function validateSelectorMemberSubject(
 }
 
 /** Narrows member kinds to selector-backed surfaces. */
-function isSelectorMemberKind(kind: ReferenceMemberKind): kind is SelectorMemberOccurrence["kind"] {
+export function isSelectorMemberKind(
+  kind: ReferenceMemberKind,
+): kind is SelectorMemberOccurrence["kind"] {
   return (
     kind === "modifier" ||
     kind === "part" ||

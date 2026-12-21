@@ -842,6 +842,41 @@ test("selector members match CSS identities against complete original occurrence
   ).toMatchObject({ status: "unavailable" });
 });
 
+test("resolves prose links for each selector-backed member kind", () => {
+  const links = [
+    "button#modifier(.button--busy)",
+    "button#part(.icon)",
+    "button#wrapper(.shell)",
+    "button#state(:state(open))",
+    "button#pseudo-element(::before)",
+  ];
+  const index = createIndex(
+    `/** @component button - ${links.map((link) => `{@link ${link}}`).join(" ")} */ .button {}`,
+  );
+  const occurrences: SelectorMemberOccurrence[] = [
+    { kind: "modifier", selector: ".button--busy" },
+    { kind: "part", selector: ".icon" },
+    { kind: "wrapper", selector: ".shell" },
+    { kind: "state", selector: ":state(open)" },
+    { kind: "pseudo-element", selector: "::before" },
+  ];
+  const lookup = {
+    workspace: {
+      complete: true,
+      sources: [
+        {
+          index,
+          selectorMembersComplete: true,
+          selectorMemberOccurrences: new Map([[index.records[0], occurrences]]),
+        },
+      ],
+    },
+  };
+  const { entry } = resolveEntryProseLinks(index.entries[0], () => lookup);
+
+  expect(entry.prose?.[0]?.links?.map((link) => link.status)).toEqual(links.map(() => "resolved"));
+});
+
 test("reference resolution reflects changes to retained occurrence text", () => {
   const index = createIndex(`/** @component card */
 @media (width > 10px) { .card {} }
