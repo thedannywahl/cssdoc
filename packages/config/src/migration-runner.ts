@@ -447,10 +447,10 @@ function loadRunState(options: MigrateConfigFilesOptions, root: string): Migrati
   const hasJournal = existsSync(journalPath.absolute);
   const hasState = previousReport !== undefined || hasJournal;
   const resume = options.resume === true;
-  if (hasState && !resume) {
-    throw new Error("Migration state already exists; pass resume: true to continue safely.");
-  }
-  if (resume && !hasState) {
+  if (hasState !== resume) {
+    if (hasState) {
+      throw new Error("Migration state already exists; pass resume: true to continue safely.");
+    }
     throw new MigrationStateError(
       "report-missing",
       reportPath.relative,
