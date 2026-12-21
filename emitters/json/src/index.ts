@@ -64,8 +64,7 @@ function projectEntries(
   const entries = "workspace" in input ? entriesForProject(input) : input;
   return projectPublicSnapshot(entries, {
     ...options,
-    lookupFor: project?.lookupFor ?? options.lookupFor,
-    configuration: project?.configuration ?? options.configuration,
+    ...(project ? { lookupFor: project.lookupFor, configuration: project.configuration } : {}),
   }).filter((entry) => options.includeInternal || entry.visibility !== "internal");
 }
 

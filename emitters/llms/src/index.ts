@@ -228,8 +228,9 @@ function projectDigestEntries(
   return projectRenderSnapshot(input, {
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
-    lookupFor: project?.lookupFor ?? options.lookupFor,
-    configuration: project?.configuration ?? options.configuration,
+    ...(project
+      ? { lookupFor: project.lookupFor, configuration: project.configuration }
+      : { lookupFor: options.lookupFor, configuration: options.configuration }),
     literalText: (text) => literalMarkdownText(text),
   });
 }
