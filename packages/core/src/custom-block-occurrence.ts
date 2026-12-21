@@ -286,14 +286,10 @@ function blockValue(
     argumentStart + (candidates[0]?.start ?? header.length),
   );
   const placement = headerValue.start < headerValue.end ? "header" : "body";
+  const proseStart = block.header ? block.header.proseStart : line.end;
   const value =
-    placement === "header"
-      ? headerValue
-      : trimmedRange(block.text, block.header?.proseStart ?? line.end, line.end);
-  const firstProse =
-    placement === "header" && block.header
-      ? block.text.slice(block.header.proseStart, line.end).trim()
-      : "";
+    placement === "header" ? headerValue : trimmedRange(block.text, proseStart, line.end);
+  const firstProse = placement === "header" ? block.text.slice(proseStart, line.end).trim() : "";
   const prose = [firstProse, line.continuation].filter(Boolean).join("\n");
   return {
     raw: block.text.slice(value.start, value.end),
