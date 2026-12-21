@@ -689,33 +689,35 @@ test("--fix writes deterministic doc-comment scaffolds before reporting", () => 
   expect(result.exitCode).toBe(0);
 });
 
-test("--fix inserts record descriptions safely in single-line and multiline comments", () => {
+test.each([
+  {
+    description: "inserts descriptions safely in single-line and multiline comments",
+    css: "/** @component card */\n.card {}\n/**\n * @component button\n */\n.button {}\n",
+    fixed:
+      "/** @component card - TODO. */\n.card {}\n/**\n * @component button - TODO.\n */\n.button {}\n",
+    output: "",
+    exitCode: 0,
+  },
+  {
+    description: "leaves uncertain headers unchanged and reports missing descriptions",
+    css: "/** @component card {@private} */\n.card {}\n/** @component button - */\n.button {}\n",
+    fixed: "/** @component card {@private} */\n.card {}\n/** @component button - */\n.button {}\n",
+    output: "[missing-summary]",
+    exitCode: 1,
+  },
+])("--fix $description", ({ css, fixed, output, exitCode }) => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-summary-"));
   writeFileSync(join(dir, "cssdoc.jsonc"), configJson({ rules: { "missing-summary": "warn" } }));
-  const css = "/** @component card */\n.card {}\n/**\n * @component button\n */\n.button {}\n";
   writeFileSync(join(dir, "a.css"), css);
 
   const result = runLint({ globs: ["*.css"], cwd: dir, fix: true, maxWarnings: 0 });
 
-  expect(readFileSync(join(dir, "a.css"), "utf8")).toBe(
-    "/** @component card - TODO. */\n.card {}\n/**\n * @component button - TODO.\n */\n.button {}\n",
-  );
-  expect(result.output).toBe("");
-  expect(result.exitCode).toBe(0);
-});
+  expect(readFileSync(join(dir, "a.css"), "utf8")).toBe(fixed);
 
-test("--fix leaves uncertain record headers unchanged and reports their missing descriptions", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-summary-"));
-  writeFileSync(join(dir, "cssdoc.jsonc"), configJson({ rules: { "missing-summary": "warn" } }));
-  const css =
-    "/** @component card {@private} */\n.card {}\n/** @component button - */\n.button {}\n";
-  writeFileSync(join(dir, "a.css"), css);
+  expect(result.output).toContain(output);
+  expect(result.output.length === 0).toBe(output.length === 0);
 
-  const result = runLint({ globs: ["*.css"], cwd: dir, fix: true, maxWarnings: 0 });
-
-  expect(readFileSync(join(dir, "a.css"), "utf8")).toBe(css);
-  expect(result.output).toContain("[missing-summary]");
-  expect(result.exitCode).toBe(1);
+  expect(result.exitCode).toBe(exitCode);
 });
 
 test("formatResults: json includes the rule and file", () => {
