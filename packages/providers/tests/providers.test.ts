@@ -962,8 +962,10 @@ test("renamed modifiers remain addressable by their CSS class", () => {
   expect(lintModel(indexed).map(({ rule }) => rule)).not.toContain("surface-not-found");
 });
 
-test("reports each CSS-backed selector that shares a documentation name", () => {
-  const indexed = createIndex(`/** @component button - Button.
+test.each([
+  {
+    title: "reports each CSS-backed selector that shares a documentation name",
+    css: `/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.
  * @modifier .button--waiting {@as loading} - Waiting.
  * @part .button__icon {@as glyph} - Icon.
@@ -973,12 +975,56 @@ test("reports each CSS-backed selector that shares a documentation name", () => 
 .button--busy {}
 .button--waiting {}
 .button__icon {}
-.button__image {}`);
-  const collisions = lintModel(indexed).filter(
+.button__image {}`,
+    lines: [2, 3, 4, 5],
+  },
+  {
+    title: "reports a rename that collides with an existing derived surface name",
+    css: `/** @component button - Button.
+ * @modifier .button--busy {@as button--waiting} - Busy.
+ * @part .button__icon {@as button__image} - Icon.
+ */
+.button {}
+.button--busy {}
+.button--waiting {}
+.button__icon {}
+.button__image {}`,
+    lines: [2, 3],
+  },
+  {
+    title: "reports wrapper name collisions but coalesces equivalent selector spellings",
+    css: `/** @component card - Card.
+ * @wrapper .body {@as content} - Body.
+ * @wrapper .footer {@as content} - Footer.
+ * @part [data-slot=icon] {@as glyph} - First.
+ * @part [data-slot="icon"] {@as glyph} - Second.
+ * @structure
+ * .card { .body {} .footer {} }
+ */
+.card {}
+.card .body {}
+.card .footer {}
+.card [data-slot=icon] {}`,
+    lines: [2, 3],
+  },
+  {
+    title: "reports a wrapper rename that conflicts with a structure node's derived name",
+    css: `/** @component card - Card.
+ * @wrapper .body {@as footer} - Body.
+ * @structure
+ * .card { .body {} .footer {} }
+ */
+.card {}
+.card .body {}
+.card .footer {}`,
+    lines: [2],
+  },
+])("$title", ({ css, lines }) => {
+  const collisions = lintModel(createIndex(css)).filter(
     ({ rule, message }) => rule === "ambiguous-surface" && message.includes("documentation name"),
   );
 
-  expect(collisions.map(({ span }) => span?.start.line)).toEqual([2, 3, 4, 5]);
+  expect(collisions.map(({ span }) => span?.start.line)).toEqual(lines);
 });
 
 test("reports the unbacked tag when repeated documentation names include a backed selector", () => {
@@ -996,59 +1042,6 @@ test("reports the unbacked tag when repeated documentation names include a backe
   );
 
   expect(missing.map(({ span }) => span?.start.line)).toEqual([3, 5]);
-});
-
-test("reports a rename that collides with an existing derived surface name", () => {
-  const indexed = createIndex(`/** @component button - Button.
- * @modifier .button--busy {@as button--waiting} - Busy.
- * @part .button__icon {@as button__image} - Icon.
- */
-.button {}
-.button--busy {}
-.button--waiting {}
-.button__icon {}
-.button__image {}`);
-  const collisions = lintModel(indexed).filter(
-    ({ rule, message }) => rule === "ambiguous-surface" && message.includes("documentation name"),
-  );
-
-  expect(collisions.map(({ span }) => span?.start.line)).toEqual([2, 3]);
-});
-
-test("reports wrapper name collisions but coalesces equivalent selector spellings", () => {
-  const indexed = createIndex(`/** @component card - Card.
- * @wrapper .body {@as content} - Body.
- * @wrapper .footer {@as content} - Footer.
- * @part [data-slot=icon] {@as glyph} - First.
- * @part [data-slot="icon"] {@as glyph} - Second.
- * @structure
- * .card { .body {} .footer {} }
- */
-.card {}
-.card .body {}
-.card .footer {}
-.card [data-slot=icon] {}`);
-  const collisions = lintModel(indexed).filter(
-    ({ rule, message }) => rule === "ambiguous-surface" && message.includes("documentation name"),
-  );
-
-  expect(collisions.map(({ span }) => span?.start.line)).toEqual([2, 3]);
-});
-
-test("reports a wrapper rename that conflicts with a structure node's derived name", () => {
-  const indexed = createIndex(`/** @component card - Card.
- * @wrapper .body {@as footer} - Body.
- * @structure
- * .card { .body {} .footer {} }
- */
-.card {}
-.card .body {}
-.card .footer {}`);
-  const collisions = lintModel(indexed).filter(
-    ({ rule, message }) => rule === "ambiguous-surface" && message.includes("documentation name"),
-  );
-
-  expect(collisions.map(({ span }) => span?.start.line)).toEqual([2]);
 });
 
 test("a same-named class does not satisfy an authored attribute modifier", () => {
