@@ -9,6 +9,7 @@ import { afterAll, expect, test, vi } from "vite-plus/test";
 import { CSSDOC_TAG_NAMES } from "../../spec/src/index.ts";
 import {
   createRootFixture,
+  lintDiagnosticLines,
   lintInRootAndCli,
   parseLintOutput,
   writeConfigTestTsconfig,
@@ -453,11 +454,9 @@ test.each([
     writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === rule)
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual(lines.map((line) => ["warning", line]));
+      expect(lintDiagnosticLines(result.stdout, rule)).toEqual(
+        lines.map((line) => ["warning", line]),
+      );
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -627,11 +626,9 @@ test("import lint uses top-level type imports only when every import is a type",
     for (const result of lintInRootAndCli(root, file)) {
       // The type-only inline import also violates no-import-type-side-effects.
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "import(consistent-type-specifier-style)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
+      expect(lintDiagnosticLines(result.stdout, "import(consistent-type-specifier-style)")).toEqual(
+        [["warning", 1]],
+      );
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -702,18 +699,12 @@ test("type-aware lint flags redundant assertions and distinguishes non-null from
     );
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(no-unsafe-type-assertion)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([
+      expect(lintDiagnosticLines(result.stdout, "typescript(no-unsafe-type-assertion)")).toEqual([
         ["error", 2],
         ["error", 7],
       ]);
       expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(no-unnecessary-type-assertion)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
+        lintDiagnosticLines(result.stdout, "typescript(no-unnecessary-type-assertion)"),
       ).toEqual([
         ["warning", 1],
         ["warning", 5],
@@ -806,11 +797,7 @@ test.each([
     writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === rule)
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", line]]);
+      expect(lintDiagnosticLines(result.stdout, rule)).toEqual([["warning", line]]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });

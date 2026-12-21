@@ -11,6 +11,7 @@ import tsdocConfig from "../../../tsdoc.json" with { type: "json" };
 import { CSSDOC_TAGS } from "../../spec/src/index.ts";
 import {
   createRootFixture,
+  lintDiagnosticLines,
   lintInRootAndCli,
   lintInRootAndCore,
   isObject,
@@ -652,11 +653,9 @@ test("lint distinguishes redundant iterator arrays from explicit snapshots", () 
     );
     for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(no-useless-iterator-to-array)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
+      expect(lintDiagnosticLines(result.stdout, "unicorn(no-useless-iterator-to-array)")).toEqual([
+        ["warning", 2],
+      ]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -797,11 +796,9 @@ test.each([
     writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === rule)
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual(lines.map((line) => ["warning", line]));
+      expect(lintDiagnosticLines(result.stdout, rule)).toEqual(
+        lines.map((line) => ["warning", line]),
+      );
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -867,11 +864,7 @@ test("lint rejects broad empty-object types but permits objects, unknown, and no
       );
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(no-empty-object-type)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([
+      expect(lintDiagnosticLines(result.stdout, "typescript(no-empty-object-type)")).toEqual([
         ["error", 1],
         ["error", 2],
       ]);
@@ -926,9 +919,7 @@ test("workspace lint rejects unsafe assertions but accepts guarded narrowing", (
 
         expect(result.status, `${cwd}\n${result.stdout}\n${result.stderr}`).toBe(1);
         expect(
-          parseLintOutput(result.stdout)
-            .diagnostics.filter(({ code }) => code === "typescript(no-unsafe-type-assertion)")
-            .map(({ severity, labels }) => [severity, labels[0].span.line]),
+          lintDiagnosticLines(result.stdout, "typescript(no-unsafe-type-assertion)"),
           `${cwd}\n${result.stdout}\n${result.stderr}`,
         ).toEqual([["error", 2]]);
       }

@@ -7,6 +7,7 @@ import { afterAll, expect, test, vi } from "vite-plus/test";
 
 import {
   createRootFixture,
+  lintDiagnosticLines,
   lintInRootAndCli,
   parseLintOutput,
   writeConfigTestTsconfig,
@@ -32,11 +33,9 @@ test("lint prefers exec for single regex matches but preserves global match arra
     );
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(prefer-regexp-exec)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
+      expect(lintDiagnosticLines(result.stdout, "typescript(prefer-regexp-exec)")).toEqual([
+        ["warning", 1],
+      ]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -134,11 +133,7 @@ test.each([
     writeFileSync(file, source);
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === rule)
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual(expected);
+      expect(lintDiagnosticLines(result.stdout, rule)).toEqual(expected);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -267,11 +262,7 @@ test.each([
     writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === rule)
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["error", line]]);
+      expect(lintDiagnosticLines(result.stdout, rule)).toEqual([["error", line]]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -462,11 +453,9 @@ test("TypeScript lint rejects the unsafe Function type", () => {
     );
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(no-unsafe-function-type)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["error", 1]]);
+      expect(lintDiagnosticLines(result.stdout, "typescript(no-unsafe-function-type)")).toEqual([
+        ["error", 1],
+      ]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -496,16 +485,12 @@ test("type-aware lint rejects unsafe enum assignments and comparisons", () => {
     );
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(no-unsafe-enum-assignment)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["error", 2]]);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(no-unsafe-enum-comparison)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["error", 5]]);
+      expect(lintDiagnosticLines(result.stdout, "typescript(no-unsafe-enum-assignment)")).toEqual([
+        ["error", 2],
+      ]);
+      expect(lintDiagnosticLines(result.stdout, "typescript(no-unsafe-enum-comparison)")).toEqual([
+        ["error", 5],
+      ]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -594,11 +579,9 @@ test.each([
     writeFileSync(file, source.join("\n"));
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === rule)
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual(lines.map((line) => ["warning", line]));
+      expect(lintDiagnosticLines(result.stdout, rule)).toEqual(
+        lines.map((line) => ["warning", line]),
+      );
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -639,9 +622,7 @@ test("type-aware lint flags unsafe template interpolations", () => {
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(restrict-template-expressions)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
+        lintDiagnosticLines(result.stdout, "typescript(restrict-template-expressions)"),
       ).toEqual([
         ["error", 2],
         ["error", 2],

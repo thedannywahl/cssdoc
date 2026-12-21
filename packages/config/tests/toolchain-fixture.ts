@@ -79,3 +79,9 @@ export function parseLintOutput(json: string): { diagnostics: LintDiagnostic[] }
   }
   return { diagnostics: value.diagnostics };
 }
+
+export function lintDiagnosticLines(json: string, rule: string): Array<[string, number]> {
+  return parseLintOutput(json)
+    .diagnostics.filter(({ code }) => code === rule)
+    .map(({ severity, labels }) => [severity, labels[0].span.line]);
+}
