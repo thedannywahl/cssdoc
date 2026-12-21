@@ -17,25 +17,45 @@ const missingSummaryFixture = (): string => {
   return dir;
 };
 
-test("lintFiles reports opt-in undocumented template selectors", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-template-selector-"));
-  try {
-    writeFileSync(
-      join(dir, "cssdoc.json"),
-      configJson({ rules: { "undocumented-template-selector": "error" } }),
-    );
-    writeFileSync(
-      join(dir, "card.ts"),
+test.each([
+  {
+    name: "reports opt-in undocumented template selectors",
+    filename: "card.ts",
+    config: configJson({ rules: { "undocumented-template-selector": "error" } }),
+    source:
       "const Button = styled.button`color:red;`;\nconst Card = styled.div`${Button}:hover .card {}`;",
-    );
-    const [result] = lintFiles(["card.ts"], dir);
+    rule: "undocumented-template-selector",
+    line: 2,
+  },
+  {
+    name: "checks the first record in BOM-prefixed CSS with a BOM-prefixed config",
+    filename: "card.css",
+    config: `\uFEFF${configJson({ rules: { "missing-summary": "error" } })}`,
+    source: "\uFEFF/** @component card */\n.card {}",
+    rule: "missing-summary",
+    line: 1,
+  },
+  ...[
+    ["card.vue", '<template><div>Hi</div></template>\n<style lang="scss">\n', "\n</style>\n"],
+    ["card.scss", "", ""],
+    ["card.less", "", ""],
+  ].map(([filename, prefix, suffix]) => ({
+    name: `supports ${filename} and preserves source locations`,
+    filename,
+    config: configJson({ rules: { "missing-summary": "error" } }),
+    source: `${prefix}/** @component card */\n.card { & .title { color: red; } }${suffix}`,
+    rule: "missing-summary",
+    line: prefix ? 3 : 1,
+  })),
+])("lintFiles $name", ({ filename, config, source, rule, line }) => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-lint-"));
+  try {
+    writeFileSync(join(dir, "cssdoc.json"), config);
+    writeFileSync(join(dir, filename), source);
+    const [result] = lintFiles([filename], dir);
 
     expect(result.violations).toContainEqual(
-      expect.objectContaining({
-        rule: "undocumented-template-selector",
-        line: 2,
-        severity: "error",
-      }),
+      expect.objectContaining({ rule, line, severity: "error" }),
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -113,50 +133,6 @@ test("lintFiles honors the nearest cssdoc.jsonc's rule off-list", () => {
   const [result] = lintFiles(["clean/*.css"], FIXTURES);
 
   expect(result?.violations).toEqual([]);
-});
-
-test("lintFiles checks the first record in BOM-prefixed CSS with a BOM-prefixed config", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-bom-"));
-  try {
-    writeFileSync(
-      join(dir, "cssdoc.json"),
-      `\uFEFF${configJson({ rules: { "missing-summary": "error" } })}`,
-    );
-    writeFileSync(join(dir, "card.css"), "\uFEFF/** @component card */\n.card {}");
-    const [result] = lintFiles(["card.css"], dir);
-
-    expect(result.violations).toContainEqual(
-      expect.objectContaining({ rule: "missing-summary", line: 1, severity: "error" }),
-    );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test.each([
-  ["card.vue", '<template><div>Hi</div></template>\n<style lang="scss">\n', "\n</style>\n"],
-  ["card.scss", "", ""],
-  ["card.less", "", ""],
-])("lintFiles supports %s and preserves source locations", (filename, prefix, suffix) => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-host-"));
-  try {
-    writeFileSync(join(dir, "cssdoc.json"), configJson({ rules: { "missing-summary": "error" } }));
-    writeFileSync(
-      join(dir, filename),
-      `${prefix}/** @component card */\n.card { & .title { color: red; } }${suffix}`,
-    );
-    const [result] = lintFiles([filename], dir);
-
-    expect(result.violations).toContainEqual(
-      expect.objectContaining({
-        rule: "missing-summary",
-        line: prefix ? 3 : 1,
-        severity: "error",
-      }),
-    );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
 });
 
 test("lintFiles matches documented dynamic part families in embedded CSS", () => {
