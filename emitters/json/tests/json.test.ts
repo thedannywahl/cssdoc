@@ -819,29 +819,29 @@ test("record header privacy applies regardless of legacy visibility tags", () =>
   expect(renderJson(entries, { includeInternal: true })).toContain('"name": "secret"');
 });
 
+function renderValidEntry(css: string, name: string) {
+  const json = renderJson(parseCssDocs(`\n${css}\n`));
+
+  expect(isValidModel(JSON.parse(json))).toBe(true);
+
+  return parseModel(json).find((entry) => entry.name === name)!;
+}
+
 test("structureVariants (from @variant blocks) round-trips through JSON and validates against the schema", () => {
-  const entries = parseCssDocs(`\n${PROGRESS_VARIANTS_CSS}\n`);
-  const parsed = parseModel(renderJson(entries));
-  const progress = parsed.find((e) => e.name === "progress")!;
+  const progress = renderValidEntry(PROGRESS_VARIANTS_CSS, "progress");
 
   expect(progress.structureVariants).toHaveLength(2);
   expect(progress.structureVariants![0].name).toBe("wrapped");
   expect(progress.structureVariants![1].name).toBe("labelled");
-
-  expect(isValidModel(JSON.parse(renderJson(entries)))).toBe(true);
 });
 
 test("bounded max-N cardinality and a nested @variant group round-trip through JSON and validate against the schema", () => {
-  const entries = parseCssDocs(`\n${ACTION_ROW_COMPONENT_VARIANTS_CSS}\n`);
-  const parsed = parseModel(renderJson(entries));
-  const row = parsed.find((e) => e.name === "action-row")!;
+  const row = renderValidEntry(ACTION_ROW_COMPONENT_VARIANTS_CSS, "action-row");
   const variantGroup = row.structure![0].children[1];
 
   expect(variantGroup.selector).toBe("");
   expect(variantGroup.variants).toHaveLength(2);
   expect(variantGroup.variants![1].nodes[0].children[0].cardinality).toBe("one-or-more-max-2");
-
-  expect(isValidModel(JSON.parse(renderJson(entries)))).toBe(true);
 });
 
 test("writeJson writes the model, per-record files, an index, and the schema", () => {
