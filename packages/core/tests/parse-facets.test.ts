@@ -449,41 +449,45 @@ test("keeps prose links separate from modifier relationships", () => {
   ).toBeUndefined();
 });
 
-test("treats modifier flag names in prose as prose, not header metadata", () => {
-  const [entry] = parseCssDocs(`/** @component button - A button.
+test.each([
+  {
+    name: "treats modifier flag names in prose as prose, not header metadata",
+    css: `/** @component button - A button.
  * @modifier .button--busy - @interaction describes the event.
  * @modifier .button--wide - @global describes the context.
  */
 .button {}
 .button--busy {}
-.button--wide {}`);
-
-  const busy = entry.modifiers.find(({ name }) => name === "button--busy");
-  const wide = entry.modifiers.find(({ name }) => name === "button--wide");
-
-  expect(busy?.description).toBe("@interaction describes the event.");
-  expect(busy?.interaction).toBeUndefined();
-  expect(wide?.description).toBe("@global describes the context.");
-  expect(wide?.global).toBeUndefined();
-});
-
-test("does not turn legacy-looking prose links into modifier relationships", () => {
-  const [entry] = parseCssDocs(`/** @component button - A button.
+.button--wide {}`,
+    modifiers: [
+      ["button--busy", "@interaction describes the event.", "interaction"],
+      ["button--wide", "@global describes the context.", "global"],
+    ],
+  },
+  {
+    name: "does not turn legacy-looking prose links into modifier relationships",
+    css: `/** @component button - A button.
  * @modifier .button--old - @deprecated {@link .button--new} is prose.
  * @modifier .button--alt - @alias {@link .button--new} is prose.
  */
 .button {}
 .button--old {}
 .button--alt {}
-.button--new {}`);
+.button--new {}`,
+    modifiers: [
+      ["button--old", "@deprecated {@link .button--new} is prose.", "deprecated"],
+      ["button--alt", "@alias {@link .button--new} is prose.", "alias"],
+    ],
+  },
+] as const)("$name", ({ css, modifiers }) => {
+  const [entry] = parseCssDocs(css);
 
-  const old = entry.modifiers.find(({ name }) => name === "button--old");
-  const alt = entry.modifiers.find(({ name }) => name === "button--alt");
+  for (const [name, description, flag] of modifiers) {
+    const modifier = entry.modifiers.find((item) => item.name === name);
 
-  expect(old?.description).toBe("@deprecated {@link .button--new} is prose.");
-  expect(old?.deprecated).toBeUndefined();
-  expect(alt?.description).toBe("@alias {@link .button--new} is prose.");
-  expect(alt?.alias).toBeUndefined();
+    expect(modifier?.description).toBe(description);
+    expect(modifier?.[flag]).toBeUndefined();
+  }
 });
 
 test("keeps a CSS-derived replacement when header metadata conflicts", () => {
