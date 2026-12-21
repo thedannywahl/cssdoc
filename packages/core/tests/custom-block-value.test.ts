@@ -16,6 +16,14 @@ test("decodes strings and enum values without treating quoted commas as separato
     ok: false,
     reason: "syntax",
   });
+  expect(decodeCustomBlockValue(String.raw`"end\\"`, { kind: "string" })).toEqual({
+    ok: true,
+    value: "end\\",
+  });
+  expect(decodeCustomBlockValue(String.raw`"end\"`, { kind: "string" })).toEqual({
+    ok: false,
+    reason: "syntax",
+  });
 
   for (const raw of ['broken"quote', "broken'quote", "two\nlines", "two\rlines"]) {
     expect(decodeCustomBlockValue(raw, { kind: "string" })).toEqual({

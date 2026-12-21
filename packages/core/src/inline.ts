@@ -12,6 +12,7 @@ import {
 } from "@cssdoc/regex";
 import { CSSDOC_TAGS } from "@cssdoc/spec";
 
+import { isBackslashEscaped } from "./backslash-escape.ts";
 import { scanCodeFences } from "./code-boundaries.ts";
 import {
   CssDocConfiguration,
@@ -177,13 +178,6 @@ function inlineTagEnd(
   return { end, ...(state.separator === undefined ? {} : { separator: state.separator }) };
 }
 
-/** Checks whether an opening brace is escaped by an odd run of backslashes. */
-function isEscapedOpener(text: string, start: number): boolean {
-  let slashes = 0;
-  for (let i = start - 1; i >= 0 && text[i] === BACKSLASH_CHAR; i--) slashes++;
-  return slashes % 2 !== 0;
-}
-
 /** Resolves a tag definition accepted in the selected inline scope. */
 function supportedInlineDefinition(
   name: string,
@@ -210,7 +204,7 @@ function inlineTagAt(
   headerMetadata = false,
 ): { tag: InlineTag; end: number } | undefined {
   if (text[start] !== BRACE_OPEN_CHAR || text[start + 1] !== AT_CHAR) return undefined;
-  if (isEscapedOpener(text, start)) return undefined;
+  if (isBackslashEscaped(text, start)) return undefined;
   const name = NAME.exec(text.slice(start + 2))?.groups.name;
   if (!name) return undefined;
   const definition = supportedInlineDefinition(name, configuration, headerMetadata);
@@ -422,7 +416,7 @@ export function scanInlineTagCandidatesOutsideCode(
     const segment = text.slice(start, end);
     for (let offset = 0; offset + 1 < segment.length; offset++) {
       if (segment[offset] !== BRACE_OPEN_CHAR || segment[offset + 1] !== AT_CHAR) continue;
-      if (isEscapedOpener(segment, offset)) continue;
+      if (isBackslashEscaped(segment, offset)) continue;
       const name = NAME.exec(segment.slice(offset + 2))?.groups.name;
       if (!name) continue;
       const nameEnd = offset + 2 + name.length;
