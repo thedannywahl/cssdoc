@@ -2,6 +2,7 @@ import { type NamedRegExp, CSSDOC_STRUCTURE_RECORD_KIND } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import type { CssDocEntry, CssRecordKind, StructureNode } from "./model.ts";
+import { isCssRecordKind } from "./record-kind.ts";
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
 /** Matches a typed record reference to a custom-media profile in a structure selector. */
 const TYPED_STRUCTURE_MEDIA =
@@ -20,7 +21,7 @@ const STRUCTURE_RECORD_KIND: RegExp = CSSDOC_STRUCTURE_RECORD_KIND;
 /** Resolves the `@name` alias to the canonical component record kind. */
 function canonicalRecordKind(kind: string): CssRecordKind | undefined {
   if (kind === "name") return "component";
-  if (kind === "component" || kind === "utility" || kind === "declaration") {
+  if (isCssRecordKind(kind)) {
     return kind;
   }
   return undefined;

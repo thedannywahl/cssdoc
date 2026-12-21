@@ -15,6 +15,7 @@ import {
 
 import type { CssRecordKind } from "./model.ts";
 import { hasControlCharacters } from "./prose/url.ts";
+import { isCssRecordKind } from "./record-kind.ts";
 import {
   consumeCssLexical,
   startCssQuoteOrComment,
@@ -350,7 +351,7 @@ function recordIdentity(record: string, scope: ReferenceScope): RecordIdentity |
   const kind = colon === -1 ? undefined : record.slice(0, colon);
   if (
     !RECORD_NAME.test(name) ||
-    (kind !== undefined && kind !== "component" && kind !== "utility" && kind !== "declaration") ||
+    (kind !== undefined && !isCssRecordKind(kind)) ||
     (scope.kind !== "workspace" && kind === undefined)
   ) {
     return undefined;
