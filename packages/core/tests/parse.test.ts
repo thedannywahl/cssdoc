@@ -389,12 +389,15 @@ test("@modifier with alias stores alias as key and original selector on the modi
   expect(mod.selector).toBe('[data-size="compact"]');
 });
 
-test("@wrapper with non-class selector matches @structure node by derived name", () => {
+test.each([
+  ["#dismiss — The dismiss button wrapper.", "The dismiss button wrapper."],
+  ["#dismiss {@as close-area} — Aliased dismiss wrapper.", "Aliased dismiss wrapper."],
+])("@wrapper %s matches the @structure node", (wrapper, description) => {
   const [entry] = parseCssDocs(
     [
       "/**",
       " * @component x-banner",
-      " * @wrapper #dismiss — The dismiss button wrapper.",
+      ` * @wrapper ${wrapper}`,
       " * @structure",
       " * :host {}",
       " * #dismiss:optional {}",
@@ -405,26 +408,7 @@ test("@wrapper with non-class selector matches @structure node by derived name",
   );
   const dismissNode = entry.structure?.find((n) => n.selector === "#dismiss");
 
-  expect(dismissNode?.description).toBe("The dismiss button wrapper.");
-});
-
-test("@wrapper with alias matches @structure node via wrapperSelectors", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component x-banner",
-      " * @wrapper #dismiss {@as close-area} — Aliased dismiss wrapper.",
-      " * @structure",
-      " * :host {}",
-      " * #dismiss:optional {}",
-      " */",
-      ":host {}",
-    ].join("\n"),
-    { modifierConvention: "rscss" },
-  );
-  const dismissNode = entry.structure?.find((n) => n.selector === "#dismiss");
-
-  expect(dismissNode?.description).toBe("Aliased dismiss wrapper.");
+  expect(dismissNode?.description).toBe(description);
 });
 
 test("@structure parses @scope at-rules as scope-boundary StructureNodes", () => {
@@ -494,22 +478,22 @@ test("@structure without @variant leaves structureVariants undefined", () => {
   expect(entry.structure).toHaveLength(1);
 });
 
+const UNLABELED_VARIANTS_CSS = [
+  "/**",
+  " * @component progress - An upload progress control.",
+  " * @structure",
+  " * @variant {",
+  " *   .modern {}",
+  " * }",
+  " * @variant labelled {",
+  " *   .legacy {}",
+  " * }",
+  " */",
+  ".progress {}",
+].join("\n");
+
 test("@structure @variant: an unlabeled @variant block is a variant with no name", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component progress - An upload progress control.",
-      " * @structure",
-      " * @variant {",
-      " *   .modern {}",
-      " * }",
-      " * @variant labelled {",
-      " *   .legacy {}",
-      " * }",
-      " */",
-      ".progress {}",
-    ].join("\n"),
-  );
+  const [entry] = parseCssDocs(UNLABELED_VARIANTS_CSS);
 
   expect(entry.structureVariants).toHaveLength(2);
   expect(entry.structureVariants![0].name).toBeUndefined();
@@ -518,21 +502,7 @@ test("@structure @variant: an unlabeled @variant block is a variant with no name
 });
 
 test("toMermaidVariants renders each variant as a labelled subgraph, falling back to positional names", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component progress - An upload progress control.",
-      " * @structure",
-      " * @variant {",
-      " *   .modern {}",
-      " * }",
-      " * @variant labelled {",
-      " *   .legacy {}",
-      " * }",
-      " */",
-      ".progress {}",
-    ].join("\n"),
-  );
+  const [entry] = parseCssDocs(UNLABELED_VARIANTS_CSS);
 
   const mermaid = toMermaidVariants(entry.structureVariants!);
 
