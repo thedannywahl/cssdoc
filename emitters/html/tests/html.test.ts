@@ -363,10 +363,15 @@ test("single-record rendering hides unverified inline targets", () => {
   expect(output).not.toContain("unverified-target");
 });
 
-test("renders public structured links in record deprecation guidance", () => {
-  const index = createIndex(DEPRECATION_LINKS_CSS);
+function renderWorkspacePage(css: string) {
+  const index = createIndex(css);
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
-  const page = renderPage(index.entries[0], { lookupFor: () => lookup });
+
+  return renderPage(index.entries[0], { lookupFor: () => lookup });
+}
+
+test("renders public structured links in record deprecation guidance", () => {
+  const page = renderWorkspacePage(DEPRECATION_LINKS_CSS);
 
   expect(page).toContain('Use <a href="./other.html">Other</a>; ask Hidden.');
   expect(page).not.toContain("component:secret");
@@ -504,18 +509,14 @@ test("private example links project to plain legacy-example text", () => {
  * @example - See {@link component:card}.
  */ .visible {}
 /** @component card {@private} */ .card {}`;
-  const index = createIndex(css);
-  const lookup = { workspace: { complete: true, sources: [{ index }] } };
-  const html = renderPage(index.entries[0], { lookupFor: () => lookup });
+  const html = renderWorkspacePage(css);
 
   expect(html).toContain("See reference.");
   expect(html).not.toContain("component:card");
 });
 
 test("private-link labels stay escaped HTML text", () => {
-  const index = createIndex(PRIVATE_LINK_LABEL_CSS);
-  const lookup = { workspace: { complete: true, sources: [{ index }] } };
-  const html = renderPage(index.entries[0], { lookupFor: () => lookup });
+  const html = renderWorkspacePage(PRIVATE_LINK_LABEL_CSS);
 
   expect(html).not.toContain("{@link");
   expect(html).not.toContain("component:card");
