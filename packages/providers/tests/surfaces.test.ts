@@ -167,27 +167,18 @@ test("a compound part declaration covers its CSS-derived class without prose", (
   ).toEqual([]);
 });
 
-test("a compound part declaration identifies the CSS-derived class regardless of class order", () => {
+test.each([
+  ["", "card__icon"],
+  [" {@as glyph}", "glyph"],
+])("a compound part retains its identity and prose with alias %s", (alias, name) => {
   const indexed = createIndex(`/** @component card - A card.
- * @part .active.card__icon - The icon.
+ * @part .active.card__icon${alias} - The icon.
  */
 .card {}
 .active.card__icon {}`);
 
   expect(indexed.records[0].entry.parts).toEqual([
-    expect.objectContaining({ name: "card__icon", description: "The icon." }),
-  ]);
-});
-
-test("an explicit part alias retains its prose when another class precedes the CSS-derived part", () => {
-  const indexed = createIndex(`/** @component card - A card.
- * @part .active.card__icon {@as glyph} - The icon.
- */
-.card {}
-.active.card__icon {}`);
-
-  expect(indexed.records[0].entry.parts).toEqual([
-    expect.objectContaining({ name: "glyph", description: "The icon." }),
+    expect.objectContaining({ name, description: "The icon." }),
   ]);
 });
 
