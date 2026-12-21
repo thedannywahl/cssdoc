@@ -242,6 +242,8 @@
       "dup:c5f5b865:4",
       // Format-specific render tests cover unrelated features despite the common parse/render/assert shape.
       "dup:7b999f71:10",
+      // Independent HTML, Markdown, and theme tests share only the parse/render/assert shape.
+      "dup:ee81ea1a:8",
       // Variance, regex execution, and Boolean narrowing test distinct lint and compiler contracts.
       "dup:445c8774:3",
       // Structure boundaries and nested Markdown fences exercise separate comment grammar cases.
