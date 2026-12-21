@@ -1009,18 +1009,11 @@ test.each([
   expect(extractCssBlocks(source, { host: "js" }).map((block) => block.css)).toEqual([".real {}"]);
 });
 
-test("division operators do not consume later CSS templates as regular expressions", () => {
-  const source = "const quotient = left / right; const styles = css`.real {}`;";
-
-  expect(extractCssBlocks(source, { host: "js" }).map((block) => block.css)).toEqual([".real {}"]);
-});
-
-test("keyword-named properties do not make a division slash look like a regular expression", () => {
-  const source = "const quotient = object.return / css`.ignored {}` / right;";
-
-  expect(extractCssBlocks(source, { host: "js" }).map((block) => block.css)).toEqual([
-    ".ignored {}",
-  ]);
+test.each([
+  ["const quotient = left / right; const styles = css`.real {}`;", ".real {}"],
+  ["const quotient = object.return / css`.ignored {}` / right;", ".ignored {}"],
+])("division does not hide a CSS template: %s", (source, css) => {
+  expect(extractCssBlocks(source, { host: "js" }).map((block) => block.css)).toEqual([css]);
 });
 
 test("CSS-in-JS interpolation masking preserves nested strings and template offsets", () => {
