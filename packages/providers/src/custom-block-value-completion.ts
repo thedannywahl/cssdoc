@@ -57,10 +57,16 @@ function valueRange(
 ): { start: number; end: number } | undefined {
   if (offset > customBlockLineEnd(comment, block)) return undefined;
   const argumentStart = block.start + occurrence.tagName.length + 1;
-  const divider = block.header
-    ? blockSourceRange(block, block.header.dividerStart, block.header.dividerStart).start
-    : undefined;
-  const placement = divider !== undefined && offset > divider ? "body" : "header";
+  let divider: number | undefined;
+  let placement: "header" | "body" = "header";
+  let start = argumentStart;
+  if (block.header) {
+    divider = blockSourceRange(block, block.header.dividerStart, block.header.dividerStart).start;
+    if (offset > divider) {
+      placement = "body";
+      start = blockSourceRange(block, block.header.proseStart, block.header.proseStart).start;
+    }
+  }
   if (
     occurrence.declaration.placement !== "either" &&
     occurrence.declaration.placement !== placement
@@ -68,17 +74,17 @@ function valueRange(
     return undefined;
   }
   if (offset < argumentStart || offset === divider) return undefined;
-  return locatedValueRange(comment, offset, block, occurrence, placement, argumentStart);
+  return locatedValueRange(comment, offset, occurrence, placement, argumentStart, start);
 }
 
 /** Selects an existing value or a whitespace-only empty value position. */
 function locatedValueRange(
   comment: string,
   offset: number,
-  block: DocCommentBlock,
   occurrence: Occurrence,
   placement: "header" | "body",
   argumentStart: number,
+  start: number,
 ): { start: number; end: number } | undefined {
   const value = occurrence.valueRange;
   if (occurrence.raw) {
@@ -87,10 +93,6 @@ function locatedValueRange(
     }
     return value;
   }
-  const start =
-    placement === "body" && block.header
-      ? blockSourceRange(block, block.header.proseStart, block.header.proseStart).start
-      : argumentStart;
   if (offset < start || comment.slice(start, offset).trim()) return undefined;
   if (offset === argumentStart || comment[offset - 1]?.trim()) return undefined;
   return { start: offset, end: offset };
