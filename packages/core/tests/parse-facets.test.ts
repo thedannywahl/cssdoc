@@ -1024,25 +1024,18 @@ test("does not rename a wrapper to another structure node's derived name", () =>
   expect(children[0].description).toBeUndefined();
 });
 
-test("keeps an element declaration with invalid profile metadata in the default", () => {
-  const [entry] = parseCssDocs(`/** @component button - A button.
- * @element a {@profile compact mode} - Invalid profile.
+test.each(["a {@profile compact mode} - Invalid profile.", "a {@profile compact"])(
+  "keeps an element with malformed profile metadata in the default: %s",
+  (element) => {
+    const [entry] = parseCssDocs(`/** @component button - A button.
+ * @element ${element}
  */
 .button {}`);
 
-  expect(entry.elements?.default.allowed).toEqual(["a"]);
-  expect(entry.elements?.profiles).toEqual({});
-});
-
-test("keeps an element declaration with unclosed profile metadata in the default", () => {
-  const [entry] = parseCssDocs(`/** @component button - A button.
- * @element a {@profile compact
- */
-.button {}`);
-
-  expect(entry.elements?.default.allowed).toEqual(["a"]);
-  expect(entry.elements?.profiles).toEqual({});
-});
+    expect(entry.elements?.default.allowed).toEqual(["a"]);
+    expect(entry.elements?.profiles).toEqual({});
+  },
+);
 
 test("uses the first profile when duplicate profile metadata is authored", () => {
   const [entry] = parseCssDocs(`/** @component button - A button.
