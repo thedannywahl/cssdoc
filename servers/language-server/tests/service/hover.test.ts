@@ -113,23 +113,22 @@ test.each([
   expect(lookup(3, character)).toBeUndefined();
 });
 
-test("qualified modifier hover shows the owning part and its description", () => {
-  const text = `/** @component card
+test.each([
+  {
+    name: "qualified modifier hover shows the owning part and its description",
+    text: `/** @component card
  * @part .card__body {@as body} - Body.
  * @modifier body.card__body--compact - Compact body.
  */
 .card {}
 .card__body {}
-.card__body--compact {}`;
-  const hover = qualifiedHoverLookup(text)(2, 16);
-
-  expect(hover?.contents).toContain("body");
-  expect(hover?.contents).toContain("card__body--compact");
-  expect(hover?.contents).toContain("Compact body");
-});
-
-test("qualified modifier hover includes its replacement and targeted guidance", () => {
-  const text = `/** @component card
+.card__body--compact {}`,
+    character: 16,
+    expected: ["body", "card__body--compact", "Compact body"],
+  },
+  {
+    name: "qualified modifier hover includes its replacement and targeted guidance",
+    text: `/** @component card
  * @part .card__body {@as body} - Body.
  * @modifier body.card__body--old {@deprecated} {@replacement .card__body--new} - Old.
  * @remarks deprecation {@for body.card__body--old} - Use the new variant.
@@ -137,10 +136,12 @@ test("qualified modifier hover includes its replacement and targeted guidance", 
 .card {}
 .card__body {}
 .card__body--old {}
-.card__body--new {}`;
-  const hover = qualifiedHoverLookup(text)(2, 20);
+.card__body--new {}`,
+    character: 20,
+    expected: ["**Deprecated**", "`.card__body--new`", "Use the new variant."],
+  },
+])("$name", ({ text, character, expected }) => {
+  const hover = qualifiedHoverLookup(text)(2, character);
 
-  expect(hover?.contents).toContain("**Deprecated**");
-  expect(hover?.contents).toContain("`.card__body--new`");
-  expect(hover?.contents).toContain("Use the new variant.");
+  for (const fragment of expected) expect(hover?.contents).toContain(fragment);
 });
