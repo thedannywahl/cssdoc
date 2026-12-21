@@ -1002,9 +1002,11 @@ test("buildCssApi cross-links a provider component composed in a consumer @struc
   expect(panel).toContain("[widget](https://vendor.dev/widget.md)");
 });
 
-test("buildCssApi cross-links @memberOf into the parent's Subcomponents section", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-memberof-md-"));
-  buildCssApi({
+test.each([
+  {
+    title: "@memberOf",
+    prefix: "cssdoc-memberof-md-",
+    page: "table",
     css: [
       "/**",
       " * @component table - A data table.",
@@ -1015,20 +1017,13 @@ test("buildCssApi cross-links @memberOf into the parent's Subcomponents section"
       " * @memberOf table",
       " */",
       ".table-cell {}",
-    ].join("\n"),
-    sourceKey: "fixture.css",
-    outDir,
-    baseHref: "/api/",
-  });
-  const table = readFileSync(join(outDir, "table.md"), "utf8");
-
-  expect(table).toContain("## Subcomponents");
-  expect(table).toContain("- [table-cell](/api/table-cell.md)");
-});
-
-test("buildCssApi cross-links @member lists into the parent's Subcomponents section without child reciprocals", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-members-md-"));
-  buildCssApi({
+    ],
+    links: ["- [table-cell](/api/table-cell.md)"],
+  },
+  {
+    title: "@member lists without child reciprocals",
+    prefix: "cssdoc-members-md-",
+    page: "tabs",
     css: [
       "/**",
       " * @component tabs - Tabs.",
@@ -1043,17 +1038,26 @@ test("buildCssApi cross-links @member lists into the parent's Subcomponents sect
       " * @component panel - A panel.",
       " */",
       ".panel {}",
-    ].join("\n"),
-    sourceKey: "fixture.css",
-    outDir,
-    baseHref: "/api/",
-  });
-  const tabs = readFileSync(join(outDir, "tabs.md"), "utf8");
+    ],
+    links: ["- [tab](/api/tab.md)", "- [panel](/api/panel.md)"],
+  },
+])(
+  "buildCssApi cross-links $title into the parent's Subcomponents section",
+  ({ prefix, page, css, links }) => {
+    const outDir = mkdtempSync(join(tmpdir(), prefix));
+    buildCssApi({
+      css: css.join("\n"),
+      sourceKey: "fixture.css",
+      outDir,
+      baseHref: "/api/",
+    });
+    const output = readFileSync(join(outDir, `${page}.md`), "utf8");
 
-  expect(tabs).toContain("## Subcomponents");
-  expect(tabs).toContain("- [tab](/api/tab.md)");
-  expect(tabs).toContain("- [panel](/api/panel.md)");
-});
+    expect(output).toContain("## Subcomponents");
+
+    for (const link of links) expect(output).toContain(link);
+  },
+);
 
 test("buildCssApi writes per-record pages, an index, and a compatible sidebar", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-"));
