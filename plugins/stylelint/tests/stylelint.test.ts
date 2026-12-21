@@ -292,27 +292,31 @@ test("a fully documented stylesheet produces no warnings", async () => {
   await expect(lint(clean)).resolves.toEqual([]);
 });
 
-test("undocumented-surface points at the offending CSS rule, not the whole file", async () => {
-  const warnings = await lintRanged(CSS);
-  const w = warnings.find((x) => x.text.includes("undocumented-surface"));
-
-  expect(w?.line).toBe(7); // `.button.-size-sm { font-size: small; }`
-  expect(w?.endLine).toBe(7);
-});
-
-test("surface-not-found points at the @modifier tag's own line, not the whole doc-comment block", async () => {
-  const css = `
+test.each([
+  {
+    name: "undocumented-surface points at the offending CSS rule, not the whole file",
+    css: CSS,
+    rule: "undocumented-surface",
+    line: 7,
+  },
+  {
+    name: "surface-not-found points at the @modifier tag's own line, not the whole doc-comment block",
+    css: `
 /**
  * @component chip - A small labelled tag.
  * @modifier -color-nope — Doesn't exist in any selector.
  */
 .chip { color: green; }
-`;
+`,
+    rule: "surface-not-found",
+    line: 4,
+  },
+])("$name", async ({ css, rule, line }) => {
   const warnings = await lintRanged(css);
-  const w = warnings.find((x) => x.text.includes("surface-not-found"));
+  const w = warnings.find((x) => x.text.includes(rule));
 
-  expect(w?.line).toBe(4); // the `@modifier -color-nope` line
-  expect(w?.endLine).toBe(4);
+  expect(w?.line).toBe(line);
+  expect(w?.endLine).toBe(line);
 });
 
 const lintWith = async (code: string, customSyntax: string): Promise<string[]> => {
