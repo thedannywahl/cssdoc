@@ -31,7 +31,12 @@ import providersConfig from "../../providers/vite.config.ts";
 import regexConfig from "../../regex/vite.config.ts";
 import rulesConfig from "../../rules/vite.config.ts";
 import configConfig from "../vite.config.ts";
-import { createRootFixture, isObject, parseLintOutput } from "./toolchain-fixture.ts";
+import {
+  createRootFixture,
+  isObject,
+  parseLintOutput,
+  withRootFixture,
+} from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -125,8 +130,7 @@ test("published packages declare the root Node.js requirement", () => {
 
 test("root lint fixtures use a gitignored temporary directory", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "ignore-check-");
-  try {
+  withRootFixture(root, "ignore-check-", (directory) => {
     const result = spawnSync("git", ["check-ignore", "--no-index", directory], {
       cwd: root,
       encoding: "utf8",
@@ -134,23 +138,20 @@ test("root lint fixtures use a gitignored temporary directory", () => {
 
     expect(result.status).toBe(0);
     expect(dirname(directory)).toBe(join(root, ".test-tmp"));
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("Git checks out generated schemas and migration fixtures with LF on Windows", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "checkout-eol-");
-  const output = join(directory, "checkout");
-  const git = (...args: string[]) => {
-    const result = spawnSync("git", ["-c", "core.autocrlf=true", ...args], {
-      cwd: directory,
-      encoding: "utf8",
-    });
-    if (result.status !== 0) throw new Error(result.stderr);
-  };
-  try {
+  withRootFixture(root, "checkout-eol-", (directory) => {
+    const output = join(directory, "checkout");
+    const git = (...args: string[]) => {
+      const result = spawnSync("git", ["-c", "core.autocrlf=true", ...args], {
+        cwd: directory,
+        encoding: "utf8",
+      });
+      if (result.status !== 0) throw new Error(result.stderr);
+    };
     writeFileSync(join(directory, ".gitattributes"), readFileSync(join(root, ".gitattributes")));
     for (const file of ["schema.json", "migration.css", "snapshot.snap"]) {
       writeFileSync(join(directory, file), "first\nsecond\n");
@@ -162,9 +163,7 @@ test("Git checks out generated schemas and migration fixtures with LF on Windows
     for (const file of ["schema.json", "migration.css", "snapshot.snap"]) {
       expect(readFileSync(join(output, file), "utf8")).toBe("first\nsecond\n");
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 interface MarkdownlintSdk {
@@ -271,8 +270,7 @@ function runE18eLint(root: string, cwd: string, files: string[]) {
 
 test("e18e checks add root/package coverage while preserving semantic exceptions", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "e18e-check-");
-  try {
+  withRootFixture(root, "e18e-check-", (directory) => {
     const files = createE18eFixtures(directory);
     for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
       const { status, stdout, stderr, diagnostics } = runE18eLint(root, cwd, files);
@@ -295,9 +293,7 @@ test("e18e checks add root/package coverage while preserving semantic exceptions
         expect.objectContaining({ code: "oxc(no-accumulating-spread)" }),
       );
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("every installed JSON rule has an explicit evaluated disposition", async () => {
