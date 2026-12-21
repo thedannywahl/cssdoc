@@ -494,7 +494,9 @@ export class CssDocLanguageService {
     const scope = this.scopeForPath(path);
     const indexOptions = {
       configuration: scope.configuration,
-      modifierConvention: scope.configuration?.modifierConvention ?? scope.index.matcher.convention,
+      modifierConvention: scope.configuration
+        ? scope.configuration.modifierConvention
+        : scope.index.matcher.convention,
       parse: parse ?? resolveParser(dialectForFilename(path)),
       interpolations,
       recordEndOffsets,
