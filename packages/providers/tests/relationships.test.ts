@@ -183,32 +183,20 @@ test("reference-not-found flags a @memberOf naming a record that isn't documente
   );
 });
 
-test("reference-not-found flags a @member list naming a record that isn't documented", () => {
+test.each([
+  {
+    title: "reference-not-found flags a @member list naming a record that isn't documented",
+    members: [" * @member tab, ghost-panel"],
+  },
+  {
+    title: "reference-not-found also validates repeatable @member declarations",
+    members: [" * @member tab", " * @member ghost-panel {@restricted}"],
+  },
+])("$title", ({ members }) => {
   const css = [
     "/**",
     " * @component tabs - Tabs.",
-    " * @member tab, ghost-panel",
-    " */",
-    ".tabs {}",
-    "/**",
-    " * @component tab - A tab.",
-    " */",
-    ".tab {}",
-  ].join("\n");
-  const diagnostics = lintModel(createIndex(css));
-  const unknowns = diagnostics.filter((d) => d.rule === "reference-not-found");
-
-  expect(unknowns.map((d) => d.tag)).toEqual(["member"]);
-  expect(unknowns).toHaveLength(1);
-  expect(unknowns[0].message).toContain("ghost-panel");
-});
-
-test("reference-not-found also validates repeatable @member declarations", () => {
-  const css = [
-    "/**",
-    " * @component tabs - Tabs.",
-    " * @member tab",
-    " * @member ghost-panel {@restricted}",
+    ...members,
     " */",
     ".tabs {}",
     "/**",
@@ -321,10 +309,29 @@ test("@structure @member shorthand resolves to a component record reference", ()
   expect(structureUnknown).toHaveLength(0);
 });
 
-test("restricted-member-outside-structure flags a restricted member absent from its parent structure", () => {
+test.each([
+  {
+    title:
+      "restricted-member-outside-structure flags a restricted member absent from its parent structure",
+    structure: [],
+    expected: true,
+  },
+  {
+    title:
+      "restricted-member-outside-structure doesn't fire when the parent's structure references the member",
+    structure: [
+      " * @structure",
+      " * .side-nav-bar {",
+      " *   .side-nav-bar-item:one-or-more {}",
+      " * }",
+    ],
+    expected: false,
+  },
+])("$title", ({ structure, expected }) => {
   const css = [
     "/**",
     " * @component side-nav-bar - A side navigation rail.",
+    ...structure,
     " */",
     ".side-nav-bar {}",
     "/**",
@@ -335,28 +342,7 @@ test("restricted-member-outside-structure flags a restricted member absent from 
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
 
-  expect(diagnostics.map((d) => d.rule)).toContain("restricted-member-outside-structure");
-});
-
-test("restricted-member-outside-structure doesn't fire when the parent's structure references the member", () => {
-  const css = [
-    "/**",
-    " * @component side-nav-bar - A side navigation rail.",
-    " * @structure",
-    " * .side-nav-bar {",
-    " *   .side-nav-bar-item:one-or-more {}",
-    " * }",
-    " */",
-    ".side-nav-bar {}",
-    "/**",
-    " * @component side-nav-bar-item - A side nav item.",
-    " * @memberOf side-nav-bar {@restricted}",
-    " */",
-    ".side-nav-bar-item {}",
-  ].join("\n");
-  const diagnostics = lintModel(createIndex(css));
-
-  expect(diagnostics.map((d) => d.rule)).not.toContain("restricted-member-outside-structure");
+  expect(diagnostics.some((d) => d.rule === "restricted-member-outside-structure")).toBe(expected);
 });
 
 test("restricted-member-outside-structure doesn't fire for an unrestricted @memberOf", () => {
@@ -603,15 +589,29 @@ test("membership reciprocity infer suppresses missing reciprocal diagnostics", (
   expect(required.map((diagnostic) => diagnostic.rule)).toContain("missing-membership-reciprocity");
 });
 
-test("missing-membership-reciprocity reports a child-only claim when enabled", () => {
+test.each([
+  {
+    title: "missing-membership-reciprocity reports a child-only claim when enabled",
+    parentClaim: [],
+    childClaim: [" * @memberOf tabs"],
+    tag: "memberOf",
+  },
+  {
+    title: "missing-membership-reciprocity reports a parent-only claim when enabled",
+    parentClaim: [" * @member tab"],
+    childClaim: [],
+    tag: "member",
+  },
+])("$title", ({ parentClaim, childClaim, tag }) => {
   const css = [
     "/**",
     " * @component tabs",
+    ...parentClaim,
     " */",
     ".tabs {}",
     "/**",
     " * @component tab",
-    " * @memberOf tabs",
+    ...childClaim,
     " */",
     ".tab {}",
   ].join("\n");
@@ -625,33 +625,7 @@ test("missing-membership-reciprocity reports a child-only claim when enabled", (
   );
 
   expect(diagnostics).toContainEqual(
-    expect.objectContaining({ rule: "missing-membership-reciprocity", tag: "memberOf" }),
-  );
-});
-
-test("missing-membership-reciprocity reports a parent-only claim when enabled", () => {
-  const css = [
-    "/**",
-    " * @component tabs",
-    " * @member tab",
-    " */",
-    ".tabs {}",
-    "/**",
-    " * @component tab",
-    " */",
-    ".tab {}",
-  ].join("\n");
-  const diagnostics = lintModel(
-    createIndex(css),
-    resolveRuleSeverities({ "missing-membership-reciprocity": "error" }),
-    undefined,
-    undefined,
-    undefined,
-    { membership: { reciprocity: "require" } },
-  );
-
-  expect(diagnostics).toContainEqual(
-    expect.objectContaining({ rule: "missing-membership-reciprocity", tag: "member" }),
+    expect.objectContaining({ rule: "missing-membership-reciprocity", tag }),
   );
 });
 
