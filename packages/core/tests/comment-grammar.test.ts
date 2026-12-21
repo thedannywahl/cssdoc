@@ -733,6 +733,16 @@ test("structure lexical state ignores braces in selectors, strings, escapes, and
   expect(state.stack).toEqual([]);
 });
 
+test("structure nesting ignores mismatched closing delimiters", () => {
+  const state: StructureBoundaryState = { stack: [], comment: false, escaped: false };
+
+  expect(scanStructureLine("{[()}", state)).toBe(true);
+  expect(state.stack).toEqual(["{", "["]);
+
+  expect(scanStructureLine("]}", state)).toBe(false);
+  expect(state.stack).toEqual([]);
+});
+
 test("structure comments retain state across lines and recover after their closer", () => {
   const state: StructureBoundaryState = { stack: [], comment: false, escaped: false };
 

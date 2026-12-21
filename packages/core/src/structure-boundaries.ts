@@ -20,6 +20,12 @@ import type { FramedCommentLine } from "./framing.ts";
 const INLINE_TAG: RegExp = /^\{@\w+\b[^}]*\}?/u;
 /** Matches a 1.0 description divider. */
 const DESCRIPTION_SEPARATOR: RegExp = /^(?:—|-)(?=\s|$)/u;
+/** Closing delimiter for each nested CSS construct. */
+const STRUCTURE_DELIMITERS = new Map([
+  [BRACE_OPEN_CHAR, BRACE_CLOSE_CHAR],
+  [BRACKET_OPEN_CHAR, BRACKET_CLOSE_CHAR],
+  [PAREN_OPEN_CHAR, PAREN_CLOSE_CHAR],
+]);
 
 /** CSS string, comment, and escape state for source scanners. */
 export interface CssLexicalState {
@@ -219,15 +225,13 @@ export function startCssQuoteOrComment(
 
 /** Updates nested CSS delimiters and reports a newly opened top-level block. */
 function updateStructureNesting(char: string, state: StructureBoundaryState): boolean {
-  if (char === BRACE_OPEN_CHAR || char === BRACKET_OPEN_CHAR || char === PAREN_OPEN_CHAR) {
+  if (STRUCTURE_DELIMITERS.has(char)) {
     const opened = char === BRACE_OPEN_CHAR && state.stack.length === 0;
     state.stack.push(char);
     return opened;
-  } else if (
-    (char === BRACE_CLOSE_CHAR && state.stack.at(-1) === BRACE_OPEN_CHAR) ||
-    (char === BRACKET_CLOSE_CHAR && state.stack.at(-1) === BRACKET_OPEN_CHAR) ||
-    (char === PAREN_CLOSE_CHAR && state.stack.at(-1) === PAREN_OPEN_CHAR)
-  ) {
+  }
+  const top = state.stack.at(-1);
+  if (top !== undefined && STRUCTURE_DELIMITERS.get(top) === char) {
     state.stack.pop();
   }
   return false;
