@@ -18,7 +18,7 @@ afterEach(() => {
   for (const dir of temporary.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function metrics(covered: number, total: number) {
+function metrics(covered: unknown, total: number) {
   return Object.fromEntries(
     ["statements", "branches", "functions", "lines"].map((name) => [name, { covered, total }]),
   );
@@ -67,7 +67,7 @@ test("groups authored source paths, reconciles totals, and records inapplicable 
   );
 });
 
-test.each([
+test.each<[unknown, string]>([
   [{ total: metrics(0, 0) }, "no source files"],
   [
     { total: metrics(0, 0), [resolve("scripts/empty.mjs")]: metrics(0, 0) },
@@ -80,6 +80,18 @@ test.each([
   ],
   [
     { total: metrics(2, 1), [resolve("scripts/invalid.mjs")]: metrics(2, 1) },
+    "missing valid statements counts",
+  ],
+  ...[-1, 0.5, Number.MAX_SAFE_INTEGER + 1, "1"].map((count): [unknown, string] => [
+    { total: metrics(0, 1), [resolve("scripts/invalid.mjs")]: metrics(count, 1) },
+    "missing valid statements counts",
+  ]),
+  [
+    {
+      total: metrics(0, 1),
+      [resolve("packages/core/src/one.ts")]: metrics(0, Number.MAX_SAFE_INTEGER),
+      [resolve("packages/core/src/two.ts")]: metrics(0, 1),
+    },
     "missing valid statements counts",
   ],
   [

@@ -45,6 +45,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** Checks a nonnegative, precisely representable count. */
+function isCoverageCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+/** Checks the shared invariant for input and accumulated coverage metrics. */
+function isCoverageMetric(value: unknown): value is CoverageMetric {
+  return (
+    isRecord(value) &&
+    isCoverageCount(value.covered) &&
+    isCoverageCount(value.total) &&
+    value.covered <= value.total
+  );
+}
+
 /**
  * Parse validated coverage metrics from untrusted JSON.
  *
@@ -71,21 +86,10 @@ function parseCoverageMetric(
   context: string,
 ): CoverageMetric {
   const candidate = value[name];
-  if (!isRecord(candidate)) {
+  if (!isCoverageMetric(candidate)) {
     throw new Error(`Coverage report is missing valid ${name} counts for ${context}.`);
   }
   const { covered, total } = candidate;
-  if (
-    typeof covered !== "number" ||
-    typeof total !== "number" ||
-    !Number.isSafeInteger(covered) ||
-    !Number.isSafeInteger(total) ||
-    total < 0 ||
-    covered < 0 ||
-    covered > total
-  ) {
-    throw new Error(`Coverage report is missing valid ${name} counts for ${context}.`);
-  }
   return { covered, total };
 }
 
@@ -177,13 +181,7 @@ function addMetrics(target: CoverageMetrics, source: CoverageMetrics): void {
 
 /** Adds one validated coverage dimension to an accumulator. */
 function addMetric(target: CoverageMetric, metric: CoverageMetric, name: MetricName): void {
-  if (
-    !Number.isSafeInteger(metric?.covered) ||
-    !Number.isSafeInteger(metric?.total) ||
-    metric.total < 0 ||
-    metric.covered < 0 ||
-    metric.covered > metric.total
-  ) {
+  if (!isCoverageMetric(metric)) {
     throw new Error(`Coverage report is missing valid ${name} counts.`);
   }
   target.covered += metric.covered;
