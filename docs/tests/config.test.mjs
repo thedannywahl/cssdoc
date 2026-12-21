@@ -349,9 +349,11 @@ test("empty frontmatter metadata falls back to page and site metadata", async ()
 });
 
 test("archive pages point search engines to the current release", async () => {
-  for (const version of ["0.18", "0.19"]) {
-    const head = await headFor({ relativePath: `${version}/guide/getting-started.md` });
-
+  const heads = await Promise.all([
+    Promise.resolve(headFor({ relativePath: "0.18/guide/getting-started.md" })),
+    Promise.resolve(headFor({ relativePath: "0.19/guide/getting-started.md" })),
+  ]);
+  for (const head of heads) {
     expect(head).toContainEqual([
       "link",
       { rel: "canonical", href: `https://cssdoc.dev/${latest}/guide/getting-started` },
