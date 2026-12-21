@@ -92,10 +92,14 @@ class CaptureSource {
   private readonly parsed: ReturnType<typeof parseSync>;
   private readonly filename: string;
   private readonly options: CaptureOptions;
+  private readonly keyPrefix: string;
 
   constructor(source: string, filename: string, options: CaptureOptions) {
     this.filename = filename;
     this.options = options;
+    this.keyPrefix = options.shared
+      ? ""
+      : `${options.module ?? filename.replace(FILE_EXTENSION, "")}.`;
     this.parsed = parseSync(filename, source);
     if (this.parsed.errors.length > 0) {
       throw new Error(
@@ -215,9 +219,7 @@ class CaptureSource {
   private capture(node: VariableDeclarator): void {
     if (node.id.type !== "Identifier") return;
     const { name } = node.id;
-    const expected = this.options.shared
-      ? name
-      : `${this.options.module ?? this.filename.replace(FILE_EXTENSION, "")}.${name}`;
+    const expected = `${this.keyPrefix}${name}`;
     const { expression, assertions } = unwrapAssertions(node.init);
     if (expression?.type !== "Literal" || !("regex" in expression)) return;
     if (typeof expression.raw !== "string") {
