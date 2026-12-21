@@ -578,6 +578,20 @@ const incompleteProviderSource = `/**
  */
 .host {}`;
 
+async function openCssDocument(
+  client: ReturnType<typeof createMessageConnection>,
+  dir: string,
+  uri: string,
+  source: string,
+): Promise<void> {
+  client.listen();
+  await initializeTestWorkspace(client, dir);
+  await client.sendNotification("initialized", {});
+  await client.sendNotification("textDocument/didOpen", {
+    textDocument: { uri, languageId: "css", version: 1, text: source },
+  });
+}
+
 test("the source server treats failed provider lookups as incomplete", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-incomplete-provider-"));
   const providerPath = join(dir, "vendor.css");
@@ -611,13 +625,8 @@ test("the source server treats failed provider lookups as incomplete", async () 
       if (params.uri === uri) latest = params;
     },
   );
-  client.listen();
   try {
-    await initializeTestWorkspace(client, dir);
-    await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri, languageId: "css", version: 1, text: source },
-    });
+    await openCssDocument(client, dir, uri, source);
     await vi.waitFor(() => {
       expect(latest).toBeDefined();
       expect(messages.some((message) => message.includes("Cannot load provider"))).toBe(true);
@@ -659,13 +668,8 @@ test("the source server applies file-specific lint policy", async () => {
       if (params.uri === uri) latest = params.diagnostics;
     },
   );
-  client.listen();
   try {
-    await initializeTestWorkspace(client, dir);
-    await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri, languageId: "css", version: 1, text: source },
-    });
+    await openCssDocument(client, dir, uri, source);
     await vi.waitFor(() => {
       expect(
         latest?.find((diagnostic) => diagnostic.code === "component-name-case")?.severity,
