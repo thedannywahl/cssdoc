@@ -295,17 +295,33 @@ test("@csspart subjects resolve CSS identifier escapes against AST names", () =>
   expect(diagnostics).not.toContainEqual(expect.objectContaining({ rule: "surface-not-found" }));
 });
 
-test("reports ambiguous record references for documented shadow parts and pseudo-elements", () => {
-  const indexed = createIndex(`/** @component card
+test.each([
+  {
+    title: "documented shadow parts and pseudo-elements",
+    css: `/** @component card
  * @csspart thumb - The knob.
  * @pseudo before - Decoration.
  */
 .card::part(thumb), .card::before {}
 /** @component card */
-.other-card {}`);
+.other-card {}`,
+    tags: ["csspart", "pseudo"],
+  },
+  {
+    title: "qualified part surfaces",
+    css: `/** @component card
+ * @pseudo body::before - Decoration.
+ * @cssstate body:disabled - Disabled.
+ */ .card {}
+.card__body::before, .card__body:disabled {}
+/** @component card */ .other {}`,
+    tags: ["pseudo", "cssstate"],
+  },
+])("reports ambiguous record references for $title", ({ css, tags }) => {
+  const indexed = createIndex(css);
   const diagnostics = lintModel(indexed).filter(({ rule }) => rule === "ambiguous-reference");
 
-  expect(diagnostics.map(({ tag }) => tag)).toEqual(expect.arrayContaining(["csspart", "pseudo"]));
+  expect(diagnostics.map(({ tag }) => tag)).toEqual(expect.arrayContaining(tags));
 });
 
 test("surface-not-found flags documented pseudo-elements absent from CSS", () => {
@@ -372,18 +388,6 @@ test("qualified pseudo diagnostics leave root subjects to the root diagnostic", 
   const lookup = { workspace: { complete: true, sources: [{ index: indexed }] } };
 
   expect(authoredPartPseudoDiagnostic(info, tag, lookup)).toBeUndefined();
-});
-
-test("reports ambiguous record references for qualified part surfaces", () => {
-  const indexed = createIndex(`/** @component card
- * @pseudo body::before - Decoration.
- * @cssstate body:disabled - Disabled.
- */ .card {}
-.card__body::before, .card__body:disabled {}
-/** @component card */ .other {}`);
-  const diagnostics = lintModel(indexed).filter(({ rule }) => rule === "ambiguous-reference");
-
-  expect(diagnostics.map(({ tag }) => tag)).toEqual(expect.arrayContaining(["pseudo", "cssstate"]));
 });
 
 test("reports undocumented part pseudos at their own CSS rules with qualified scaffolds", () => {
