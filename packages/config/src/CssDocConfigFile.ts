@@ -325,32 +325,34 @@ function providerAndRenderSettings(
     tagConfiguration,
     messages,
   );
+  const overrides =
+    raw.overrides === null
+      ? null
+      : (raw.overrides ?? []).map((override) => ({
+          files: Array.isArray(override.files) ? override.files : [override.files],
+          rules: override.rules === undefined ? {} : override.rules,
+          ...(override.ruleSeveritiesByTag === undefined
+            ? {}
+            : {
+                ruleSeveritiesByTag: validatedTagRuleSeverities(
+                  override.ruleSeveritiesByTag,
+                  tagConfiguration,
+                  messages,
+                ),
+              }),
+          ...(override.ruleOptions === undefined
+            ? {}
+            : { ruleOptions: validatedRuleOptions(override.ruleOptions, messages) }),
+          ...(override.naming === undefined ? {} : { naming: override.naming }),
+          basePath: dirname(filePath),
+        }));
+  const ruleOptions = validatedRuleOptions(raw.ruleOptions, messages);
   return {
     providers,
     rules: raw.rules === undefined ? {} : raw.rules,
     ruleSeveritiesByTag: tagSeverities === undefined ? {} : tagSeverities,
-    overrides:
-      raw.overrides === null
-        ? null
-        : (raw.overrides ?? []).map((override) => ({
-            files: Array.isArray(override.files) ? override.files : [override.files],
-            rules: override.rules === undefined ? {} : override.rules,
-            ...(override.ruleSeveritiesByTag === undefined
-              ? {}
-              : {
-                  ruleSeveritiesByTag: validatedTagRuleSeverities(
-                    override.ruleSeveritiesByTag,
-                    tagConfiguration,
-                    messages,
-                  ),
-                }),
-            ...(override.ruleOptions === undefined
-              ? {}
-              : { ruleOptions: validatedRuleOptions(override.ruleOptions, messages) }),
-            ...(override.naming === undefined ? {} : { naming: override.naming }),
-            basePath: dirname(filePath),
-          })),
-    ruleOptions: raw.ruleOptions === undefined ? {} : raw.ruleOptions,
+    overrides,
+    ruleOptions: ruleOptions === undefined ? {} : ruleOptions,
     naming: raw.naming === undefined ? {} : raw.naming,
     globalPrecedence: raw.globalPrecedence,
     render: raw.render === undefined ? {} : raw.render,
@@ -705,8 +707,6 @@ export class CssDocConfigFile {
         ...validatedParserSettings(raw, extendsFiles, tagDefinitions, messages),
         ...authoredResolutionPolicies(raw),
         ...providerAndRenderSettings(raw, filePath, messages, extendsFiles, tagDefinitions),
-        ruleOptions:
-          validatedRuleOptions(raw.ruleOptions, messages) ?? (raw.ruleOptions === null ? null : {}),
       });
       if (!config.hasCircularExtends) cache.set(filePath, config);
       return config;
