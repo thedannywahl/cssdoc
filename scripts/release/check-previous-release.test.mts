@@ -82,21 +82,16 @@ console.log(JSON.stringify(value));
 
     expect(() => assertPreviousRelease(root, source)).toThrow("Command failed");
 
-    update({ ...data, ref: { object: { type: "tag", sha: "bad" } } });
+    for (const [object, message] of [
+      [{ type: "tag", sha: "bad" }, "invalid object"],
+      [{ type: "tag", sha: 42 }, "invalid object"],
+      [{ type: "tree", sha: released }, "doesn't resolve"],
+      [{ type: "commit", sha: "A".repeat(40) }, "doesn't resolve"],
+    ] as const) {
+      update({ ...data, ref: { object } });
 
-    expect(() => assertPreviousRelease(root, source)).toThrow("invalid object");
-
-    update({ ...data, ref: { object: { type: "tag", sha: 42 } } });
-
-    expect(() => assertPreviousRelease(root, source)).toThrow("invalid object");
-
-    update({ ...data, ref: { object: { type: "tree", sha: released } } });
-
-    expect(() => assertPreviousRelease(root, source)).toThrow("doesn't resolve");
-
-    update({ ...data, ref: { object: { type: "commit", sha: "A".repeat(40) } } });
-
-    expect(() => assertPreviousRelease(root, source)).toThrow("doesn't resolve");
+      expect(() => assertPreviousRelease(root, source)).toThrow(message);
+    }
 
     update({ ...data, annotated: { object: { type: "commit", sha: "b".repeat(40) } } });
 
