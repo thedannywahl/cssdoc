@@ -358,6 +358,11 @@ test("stages apply ordered vocabulary operations and reject conflicts", () => {
     });
     write("conflict.json", { stages: { add: ["preview"], remove: ["preview"] } });
     write("invalid.json", { stages: { add: ["Preview"] } });
+    write("add-only.json", { stages: { add: ["preview"] } });
+    write("remove-only.json", {
+      extends: ["./add-only.json"],
+      stages: { remove: ["preview"] },
+    });
 
     const base = CssDocConfigFile.loadFile(join(dir, "base.json"));
 
@@ -376,6 +381,11 @@ test("stages apply ordered vocabulary operations and reject conflicts", () => {
 
     expect(childConfiguration.isReleaseStage("preview")).toBe(false);
     expect(childConfiguration.isReleaseStage("experimental")).toBe(true);
+
+    const partial = CssDocConfigFile.loadFile(join(dir, "remove-only.json"));
+
+    expect(partial.getErrorSummary()).toBe("");
+    expect(partial.toConfiguration().isReleaseStage("preview")).toBe(false);
 
     const conflict = CssDocConfigFile.loadFile(join(dir, "conflict.json"));
 

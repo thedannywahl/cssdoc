@@ -266,8 +266,9 @@ function applyParserLayer(configuration: CssDocConfiguration, layer: CssDocConfi
   configuration.addTagDefinitions(layer.tagDefinitions, true);
   applyTagSupportLayer(configuration, layer.supportForTags);
   if (layer.stages !== undefined) {
-    configuration.addReleaseStages(layer.stages.add ?? []);
-    configuration.removeReleaseStages(layer.stages.remove ?? []);
+    const { add = [], remove = [] } = layer.stages;
+    configuration.addReleaseStages(add);
+    configuration.removeReleaseStages(remove);
   }
   if (layer.modifierConvention !== undefined) {
     configuration.setModifierConvention(layer.modifierConvention ?? "bem");
