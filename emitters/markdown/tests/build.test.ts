@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { expectObstructedDestination } from "../../../fixtures/tests/output-destination-assertions.ts";
 import { PRIVATE_CHILD_EXAMPLE_CSS } from "../../../fixtures/tests/render-fixtures.ts";
 import { inheritedRelatedFixture } from "../../../packages/index/tests/inherited-related-fixture.ts";
 import { buildCssApi } from "../src/build.ts";
@@ -439,16 +440,8 @@ test("refuses stale pages behind a symlink without deleting its target", () => {
 test("preflights obstructed nested paths before writing any pages", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-obstructed-"));
   try {
-    writeFileSync(join(outDir, "forms"), "keep");
+    expectObstructedDestination(outDir, buildCssApi);
 
-    expect(() =>
-      buildCssApi({
-        css: "/** @component alpha */ .alpha {}\n/** @component button */ .button {}",
-        sourceKey: "fixture.css",
-        outDir,
-        destinations: { button: "forms/button" },
-      }),
-    ).toThrow(/not a directory/u);
     expect(readdirSync(outDir)).toEqual(["forms"]);
     expect(readFileSync(join(outDir, "forms"), "utf8")).toBe("keep");
   } finally {

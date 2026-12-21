@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { expectObstructedDestination } from "../../../fixtures/tests/output-destination-assertions.ts";
 import { buildHtml } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
 
@@ -111,16 +112,8 @@ test("writes nested HTML destinations with a working index link", () => {
 test("rejects obstructed and case-colliding HTML destinations before writing", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-obstructed-"));
   try {
-    writeFileSync(join(outDir, "forms"), "keep");
+    expectObstructedDestination(outDir, buildHtml);
 
-    expect(() =>
-      buildHtml({
-        css: "/** @component alpha */ .alpha {}\n/** @component button */ .button {}",
-        sourceKey: "fixture.css",
-        outDir,
-        destinations: { button: "forms/button" },
-      }),
-    ).toThrow(/not a directory/u);
     expect(() =>
       buildHtml({
         css: "/** @component index */ .index {}",
