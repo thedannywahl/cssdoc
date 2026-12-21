@@ -413,6 +413,12 @@ class LanguageServer {
     );
   }
 
+  private invalidateCheckerInput(path: string): boolean {
+    if (!this.checker.active || !isCheckerInput(path)) return false;
+    this.invalidateChecker(isCheckerConfiguration(path));
+    return true;
+  }
+
   private discoverProjectFiles(): string[] {
     const configs = new Map<string, CssDocConfigFile>();
     const rememberConfig = (directory: string): void => {
@@ -686,8 +692,7 @@ class LanguageServer {
     void this.connection.sendDiagnostics({ uri, diagnostics: [] });
     const path = fsPathOf(uri);
     if (!path) return;
-    const checkerChanged = this.checker.active && isCheckerInput(path);
-    if (checkerChanged) this.invalidateChecker(isCheckerConfiguration(path));
+    const checkerChanged = this.invalidateCheckerInput(path);
     this.service.closeDocument(path);
     this.loadProject.forgetOverride(path);
     const openPaths = [...this.documentOverrides().keys()];
@@ -740,8 +745,7 @@ class LanguageServer {
     });
     this.documents.onDidChangeContent((e) => {
       const path = fsPathOf(e.document.uri);
-      if (path && isCheckerInput(path) && this.checker.active) {
-        this.invalidateChecker(isCheckerConfiguration(path));
+      if (path && this.invalidateCheckerInput(path)) {
         this.scheduleRefresh(false, undefined, false, true);
         return;
       }
