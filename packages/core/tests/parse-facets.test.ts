@@ -1259,23 +1259,47 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
   });
 });
 
-test("CSS property descriptors take precedence over conflicting authored descriptors", () => {
-  const [entry] = parseCssDocs(`/** @component token - Token.
+test.each([
+  {
+    name: "CSS property descriptors take precedence over conflicting authored descriptors",
+    css: `/** @component token - Token.
  * @property --value {@syntax "<length>"} - A documented value.
  */
 .token {}
-@property --value { syntax: "<number>"; inherits: false; initial-value: 4px; }`);
+@property --value { syntax: "<number>"; inherits: false; initial-value: 4px; }`,
+    expected: {
+      name: "--value",
+      syntax: "<number>",
+      syntaxSource: "css",
+      inherits: false,
+      inheritsSource: "css",
+      initialValue: "4px",
+      initialValueSource: "css",
+      description: "A documented value.",
+    },
+  },
+  {
+    name: "authored property descriptors fill gaps in CSS registrations and retain provenance",
+    css: `/** @component token - Token.
+ * @property --value {@syntax "<length>"} {@inherits false} {@initial 2px} - A documented value.
+ */
+.token {}
+@property --value {}`,
+    expected: {
+      name: "--value",
+      syntax: "<length>",
+      syntaxSource: "authored",
+      inherits: false,
+      inheritsSource: "authored",
+      initialValue: "2px",
+      initialValueSource: "authored",
+      description: "A documented value.",
+    },
+  },
+])("$name", ({ css, expected }) => {
+  const [entry] = parseCssDocs(css);
 
-  expect(entry.cssPropertiesDeclared).toContainEqual({
-    name: "--value",
-    syntax: "<number>",
-    syntaxSource: "css",
-    inherits: false,
-    inheritsSource: "css",
-    initialValue: "4px",
-    initialValueSource: "css",
-    description: "A documented value.",
-  });
+  expect(entry.cssPropertiesDeclared).toContainEqual(expected);
 });
 
 test("standalone parsing uses stylesheet registrations outside a record", () => {
@@ -1293,25 +1317,6 @@ test("standalone parsing uses stylesheet registrations outside a record", () => 
     { name: "--before", inherits: false, initialValue: "2px", initialValueSource: "css" },
     { name: "--escaped", inherits: true, initialValue: "4px", initialValueSource: "css" },
   ]);
-});
-
-test("authored property descriptors fill gaps in CSS registrations and retain provenance", () => {
-  const [entry] = parseCssDocs(`/** @component token - Token.
- * @property --value {@syntax "<length>"} {@inherits false} {@initial 2px} - A documented value.
- */
-.token {}
-@property --value {}`);
-
-  expect(entry.cssPropertiesDeclared).toContainEqual({
-    name: "--value",
-    syntax: "<length>",
-    syntaxSource: "authored",
-    inherits: false,
-    inheritsSource: "authored",
-    initialValue: "2px",
-    initialValueSource: "authored",
-    description: "A documented value.",
-  });
 });
 
 test.each([
