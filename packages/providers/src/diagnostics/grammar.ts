@@ -552,14 +552,14 @@ function invalidBuiltInPropertyMetadataArgument(
   if (metadata.tag === "for") return invalidRequiredForArgument(tag, metadata, recordName);
   if (
     tag.canonicalName !== "property" ||
-    (metadata.tag !== "syntax" && metadata.tag !== "initial" && metadata.tag !== "inherits")
+    !["syntax", "initial", "inherits"].includes(metadata.tag)
   ) {
     return undefined;
   }
   const argument = metadataArgument(tag, metadata);
   const valid =
     metadata.tag === "inherits"
-      ? !argument || argument.toLowerCase() === "true" || argument.toLowerCase() === "false"
+      ? ["", "true", "false"].includes(argument.toLowerCase())
       : Boolean(argument);
   if (valid) return undefined;
   const expectation = metadata.tag === "inherits" ? "must be true or false" : "requires a value";
