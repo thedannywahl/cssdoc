@@ -15,6 +15,7 @@ import {
   TOKEN_GUIDANCE_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
 import { dynamicPartFamilyFixture } from "../../../packages/core/tests/dynamic-part-family-fixture.ts";
+import { outputInterpolationFixture } from "../../../packages/embedded/tests/output-interpolation-fixture.ts";
 import { renderLlms, writeLlms } from "../src/index.ts";
 
 test("identifies family-covered modifiers without replacing concrete descriptions", () => {
@@ -121,12 +122,8 @@ test("resolves embedded interpolations before writing the digest", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-llms-interpolation-"));
   try {
     const result = writeLlms({
-      css: "/** @component card */ const style = css`.card {} .card--${size} {}`;",
-      sourceKey: "card.js",
-      lang: "js",
+      ...outputInterpolationFixture,
       outFile: join(outDir, "llms.txt"),
-      resolveInterpolations: (_source, projection) =>
-        projection.interpolations.map((range) => ({ ...range, kind: "literal", value: "big" })),
     });
 
     expect(readFileSync(result.outFile, "utf8")).toContain("card--big");

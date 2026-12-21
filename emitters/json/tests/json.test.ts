@@ -21,6 +21,8 @@ import {
   ACTION_ROW_COMPONENT_VARIANTS_CSS,
   PROGRESS_VARIANTS_CSS,
 } from "../../../fixtures/tests/structure-variant-fixtures.ts";
+import { dynamicPartFamilyFixture } from "../../../packages/core/tests/dynamic-part-family-fixture.ts";
+import { outputInterpolationFixture } from "../../../packages/embedded/tests/output-interpolation-fixture.ts";
 import { cssDocEntrySchema, cssDocSchema, renderJson, writeJson } from "../src/index.ts";
 
 const CSS = `
@@ -166,12 +168,7 @@ function snapshot(entries: readonly unknown[]): unknown {
 }
 
 test("serializes and validates dynamic part-family metadata", () => {
-  const css =
-    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
-  const start = css.indexOf("aaaa");
-  const entries = parseCssDocs(css, {
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const entries = dynamicPartFamilyFixture();
 
   expect(parseModel(renderJson(entries))[0].parts).toContainEqual(
     expect.objectContaining({ name: "card__item-*", pattern: true, description: "Dynamic items." }),
@@ -182,12 +179,8 @@ test("resolves embedded interpolations before writing the model", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-interpolation-"));
   try {
     const result = writeJson({
-      css: "/** @component card */ const style = css`.card {} .card--${size} {}`;",
-      sourceKey: "card.js",
-      lang: "js",
+      ...outputInterpolationFixture,
       outDir,
-      resolveInterpolations: (_source, projection) =>
-        projection.interpolations.map((range) => ({ ...range, kind: "literal", value: "big" })),
     });
 
     expect(parseModel(readFileSync(result.modelPath, "utf8"))[0].modifiers).toMatchObject([

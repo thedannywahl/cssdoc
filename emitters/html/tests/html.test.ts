@@ -28,6 +28,7 @@ import {
 } from "../../../fixtures/tests/structure-variant-fixtures.ts";
 import { dynamicPartFamilyFixture } from "../../../packages/core/tests/dynamic-part-family-fixture.ts";
 import { inlineAliasFixture } from "../../../packages/core/tests/inline-alias-fixture.ts";
+import { outputInterpolationFixture } from "../../../packages/embedded/tests/output-interpolation-fixture.ts";
 import { inheritedRelatedFixture } from "../../../packages/index/tests/inherited-related-fixture.ts";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
@@ -146,12 +147,8 @@ test("resolves embedded interpolations before building HTML", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-interpolation-"));
   try {
     const result = buildHtml({
-      css: "/** @component card */ const style = css`.card {} .card--${size} {}`;",
-      sourceKey: "card.js",
-      lang: "js",
+      ...outputInterpolationFixture,
       outDir,
-      resolveInterpolations: (_source, projection) =>
-        projection.interpolations.map((range) => ({ ...range, kind: "literal", value: "big" })),
     });
 
     expect(readFileSync(result.pages[0], "utf8")).toContain("card--big");
