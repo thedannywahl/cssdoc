@@ -560,42 +560,25 @@ test.each([
   expect(match?.[2]).toBe(`button:${cardinality}`);
 });
 
-test("@structure region highlights slot declarations", () => {
+test.each([
+  { name: "@structure region highlights slot declarations", serialized: "slot", match: "slot" },
+  { name: "@structure region highlights cardinality modifiers", serialized: ":[a-z]", match: ":" },
+])("$name", ({ serialized, match }) => {
   const g = buildInjectionGrammar();
   const structurePatterns = g.repository["structure-content"]?.patterns ?? [];
   const patternsStr = JSON.stringify(structurePatterns);
 
-  expect(patternsStr).toContain("slot");
+  expect(patternsStr).toContain(serialized);
 
-  // Should handle slot with optional attributes: slot[name="x"]
-  const slotPattern = structurePatterns.find(
+  const pattern = structurePatterns.find(
     (p: unknown) =>
       typeof p === "object" &&
       p !== null &&
       "match" in p &&
-      (p as Record<string, unknown>).match?.toString().includes("slot"),
+      (p as Record<string, unknown>).match?.toString().includes(match),
   );
 
-  expect(slotPattern).toBeDefined();
-});
-
-test("@structure region highlights cardinality modifiers", () => {
-  const g = buildInjectionGrammar();
-  const structurePatterns = g.repository["structure-content"]?.patterns ?? [];
-  const patternsStr = JSON.stringify(structurePatterns);
-
-  // Should have pattern for :optional, :max-N, etc.
-  expect(patternsStr).toContain(":[a-z]");
-
-  const cardinalityPattern = structurePatterns.find(
-    (p: unknown) =>
-      typeof p === "object" &&
-      p !== null &&
-      "match" in p &&
-      (p as Record<string, unknown>).match?.toString().includes(":"),
-  );
-
-  expect(cardinalityPattern).toBeDefined();
+  expect(pattern).toBeDefined();
 });
 
 /* oxlint-disable eslint/require-unicode-regexp -- TextMate patterns use Oniguruma syntax. */
