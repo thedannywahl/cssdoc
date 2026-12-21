@@ -415,6 +415,16 @@ test("JSON lint ignores transient workspace fixtures but retains committed fixtu
   await expect(eslint.isPathIgnored(join(root, "docs/.vue-check-probe/data.json"))).resolves.toBe(
     true,
   );
+
+  const generatedPaths = await Promise.all(
+    ["stable", "next"].flatMap((version) => [
+      eslint.isPathIgnored(join(root, `docs/${version}/api/packages/typedoc-sidebar.json`)),
+      eslint.isPathIgnored(join(root, `docs/${version}/tsconfig.json`)),
+    ]),
+  );
+
+  expect(generatedPaths).toEqual([true, false, true, false]);
+
   await expect(
     eslint.isPathIgnored(join(root, "packages/config/tests/fixtures/cssdoc.json")),
   ).resolves.toBe(false);
