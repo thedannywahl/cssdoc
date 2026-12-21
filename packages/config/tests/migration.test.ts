@@ -868,14 +868,32 @@ test("reports legacy element profile prefixes for review", () => {
   );
 });
 
-test("reports a legacy summary when the record already has a summary", () => {
-  const source = [
-    "/**",
-    " * @component card - Existing header summary.",
-    " * @summary Additional legacy summary.",
-    " */",
-    ".card {}",
-  ].join("\n");
+test.each([
+  {
+    title: "when the record already has a summary",
+    lines: [
+      "/**",
+      " * @component card - Existing header summary.",
+      " * @summary Additional legacy summary.",
+      " */",
+      ".card {}",
+    ],
+    reason: "already has a summary",
+  },
+  {
+    title: "when it spans multiple lines",
+    lines: [
+      "/**",
+      " * @component card",
+      " * @summary Tabs switch between panels.",
+      " *   The active panel follows the selected tab.",
+      " */",
+      ".card {}",
+    ],
+    reason: "spans multiple lines",
+  },
+])("reports a legacy summary $title without changing its prose", ({ lines, reason }) => {
+  const source = lines.join("\n");
   const result = migrateCssDocDirectivesText(source, {
     sourceVersion: "0.20.x",
     path: "src/card.css",
@@ -886,6 +904,8 @@ test("reports a legacy summary when the record already has a summary", () => {
   expect(
     result.report.files[0].issues.some((issue) => issue.code === "ambiguous-legacy-syntax"),
   ).toBe(true);
+
+  expect(result.report.files[0]?.issues[0]?.reason).toContain(reason);
 });
 
 test("reports legacy property syntax and defaults without conflating registered initial values", () => {
@@ -929,28 +949,6 @@ test("leaves ambiguous positional property descriptors for review", () => {
   expect(result.report.files[0]?.issues.map(({ reason }) => reason)).toContain(
     "Review the positional property syntax and migrate it to explicit header metadata.",
   );
-});
-
-test("reports multiline legacy summaries without moving or dropping their prose", () => {
-  const source = [
-    "/**",
-    " * @component card",
-    " * @summary Tabs switch between panels.",
-    " *   The active panel follows the selected tab.",
-    " */",
-    ".card {}",
-  ].join("\n");
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
-
-  expect(result.content).toBe(source);
-  expect(result.report.files[0].status).toBe("needs-review");
-  expect(
-    result.report.files[0].issues.some((issue) => issue.code === "ambiguous-legacy-syntax"),
-  ).toBe(true);
-  expect(result.report.files[0]?.issues[0]?.reason).toContain("spans multiple lines");
 });
 
 test("reports private summary metadata instead of changing it into record visibility", () => {
