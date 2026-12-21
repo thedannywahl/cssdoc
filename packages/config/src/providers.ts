@@ -325,7 +325,7 @@ export function resolveProviders(
   configFile: CssDocConfigFile,
   options?: ResolveProvidersOptions,
 ): ResolvedProviders {
-  return resolveProvidersWithLoader(configFile, options, (path) =>
+  return resolveProvidersWithLoader(configFile, options ?? {}, (path) =>
     path.endsWith(".json") ? loadModel(path) : loadStylesheet(path),
   );
 }
@@ -333,7 +333,7 @@ export function resolveProviders(
 /** Resolves providers using the supplied source loader. */
 function resolveProvidersWithLoader(
   configFile: CssDocConfigFile,
-  options: ResolveProvidersOptions | undefined,
+  options: ResolveProvidersOptions,
   load: (path: string) => CssDocEntry[],
 ): ResolvedProviders {
   const entries: CssDocEntry[] = [];
@@ -341,8 +341,8 @@ function resolveProvidersWithLoader(
   const hrefByClass = new Map<string, string>();
   const sourcePaths = new Set<string>();
   const context: ProviderResolutionContext = {
-    expandGlobs: options?.expandGlobs !== false,
-    circularReferenceMode: options?.circularReferenceMode ?? "warn",
+    expandGlobs: options.expandGlobs !== false,
+    circularReferenceMode: options.circularReferenceMode ?? "warn",
     requireFrom: createRequire(configFile.filePath),
     from: dirname(configFile.filePath),
     seen: new Map(),
@@ -410,7 +410,7 @@ export function createProviderResultLoader(): (config: CssDocConfigFile) => Reso
     cache.set(path, { version, config: cacheConfig, entries });
     return structuredClone(entries);
   };
-  return (config) => resolveProvidersWithLoader(config, undefined, load);
+  return (config) => resolveProvidersWithLoader(config, {}, load);
 }
 
 /**
