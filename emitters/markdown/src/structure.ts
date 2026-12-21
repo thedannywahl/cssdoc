@@ -50,6 +50,12 @@ const normalizedStructureRefSelector = (ref: {
   return `@${ref.name}${ref.private ? " restricted" : ""}`;
 };
 
+/** Parses shorthand or explicit component references, excluding other record kinds. */
+function componentStructureRef(selector: string): ReturnType<typeof parseStructureRecordRef> {
+  const ref = parseStructureRecordRef(selector);
+  return ref && (!ref.kind || ref.kind === "component") ? ref : undefined;
+}
+
 /** Adds cardinality metadata to record refs throughout a structure tree. */
 function normalizeStructureRefCardinality(nodes: readonly StructureNode[]): StructureNode[] {
   return nodes.map((node) => normalizeStructureRefCardinalityNode(node));
@@ -75,8 +81,8 @@ function normalizeStructureRefCardinalityNode(node: StructureNode): StructureNod
 function structureRefCardinality(
   node: StructureNode,
 ): { selector: string; cardinality: NonNullable<StructureNode["cardinality"]> } | undefined {
-  const ref = parseStructureRecordRef(node.selector);
-  if (!ref || (ref.kind && ref.kind !== "component") || node.cardinality) return undefined;
+  const ref = componentStructureRef(node.selector);
+  if (!ref || node.cardinality) return undefined;
   const cardinality = ref.profile ? CSSDOC_CARDINALITY_KEYWORDS[ref.profile] : undefined;
   if (!cardinality) return undefined;
   return { selector: normalizedStructureRefSelector(ref), cardinality };
@@ -124,8 +130,8 @@ function structureBase(
 ): { base: string; kind?: string } {
   const slot = SLOT_NODE.exec(node.selector);
   if (slot) return { base: slot[1] ? `‹content: ${slot[1]}›` : "‹content›" };
-  const ref = parseStructureRecordRef(node.selector);
-  if (ref && (!ref.kind || ref.kind === "component")) {
+  const ref = componentStructureRef(node.selector);
+  if (ref) {
     const target = resolveComponent?.(ref.name)?.name ?? ref.name;
     return { base: ref.profile ? `${target}:${ref.profile}` : target, kind: "component" };
   }

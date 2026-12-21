@@ -728,6 +728,20 @@ test("@structure @component refs carry cardinality and resolve links", () => {
   expect(md).toContain("- [close-button](./close-button.md)");
 });
 
+test("structure component references exclude other record kinds", () => {
+  const [entry] = parseCssDocs("/** @component layout */ .layout {}");
+  entry.structure = [
+    { selector: "@button:optional", children: [] },
+    { selector: "@component input:optional", children: [] },
+    { selector: "@utility spacing:optional", children: [] },
+  ];
+  const md = renderEntry(entry, { structureView: "text" });
+
+  expect(md).toContain("button (component, 0..1)");
+  expect(md).toContain("input (component, 0..1)");
+  expect(md).toContain("@utility spacing:optional");
+});
+
 test("@structure @member refs carry cardinality and resolve links", () => {
   const [layout] = parseCssDocs(
     [
