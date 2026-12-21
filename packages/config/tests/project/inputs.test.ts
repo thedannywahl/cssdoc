@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 
 import { parseReference } from "@cssdoc/core";
 import type { JavaScriptCssScanner } from "@cssdoc/embedded";
@@ -285,6 +286,38 @@ test("project loaders report host selector analysis that changes record identiti
     expect(project.messages).toEqual([
       expect.stringContaining("Host analysis must preserve record identities and order"),
     ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  [
+    "cross-realm error",
+    (): unknown => runInNewContext('new TypeError("analysis failed")'),
+    "analysis failed",
+  ],
+  ["native error", (): unknown => new TypeError("analysis failed"), "analysis failed"],
+  ["non-error", (): unknown => "analysis rejected", "analysis rejected"],
+  [
+    "error-like object",
+    (): unknown => Object.setPrototypeOf({ message: "analysis failed" }, Error.prototype),
+    "Error: analysis failed",
+  ],
+])("reports a project source %s from an embedded callback", (_kind, makeError, message) => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-callback-error-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["bad.js","good.css"]}');
+    writeFileSync(join(root, "bad.js"), "const Card = css`/** @component card */ .card {}`;");
+    writeFileSync(join(root, "good.css"), "/** @component good */ .good {}");
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const project = loadProjectInputs(config, config.toConfiguration(), () => {
+      throw makeError();
+    });
+
+    expect(project.workspace.complete).toBe(false);
+    expect(project.workspace.sources.map(({ sourceKey }) => sourceKey)).toEqual(["good.css"]);
+    expect(project.messages).toEqual([`Cannot load project source "bad.js": ${message}`]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

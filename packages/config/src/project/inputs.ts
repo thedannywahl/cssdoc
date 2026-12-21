@@ -221,7 +221,7 @@ function indexProjectSources(
     try {
       sources.push(load(path, root, configuration));
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = Error.isError(error) ? error.message : String(error);
       messages.push(`Cannot load project source "${relative(root, path)}": ${message}`);
     }
   }
