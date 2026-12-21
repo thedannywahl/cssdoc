@@ -86,7 +86,15 @@ console.log(JSON.stringify(value));
 
     expect(() => assertPreviousRelease(root, source)).toThrow("invalid object");
 
+    update({ ...data, ref: { object: { type: "tag", sha: 42 } } });
+
+    expect(() => assertPreviousRelease(root, source)).toThrow("invalid object");
+
     update({ ...data, ref: { object: { type: "tree", sha: released } } });
+
+    expect(() => assertPreviousRelease(root, source)).toThrow("doesn't resolve");
+
+    update({ ...data, ref: { object: { type: "commit", sha: "A".repeat(40) } } });
 
     expect(() => assertPreviousRelease(root, source)).toThrow("doesn't resolve");
 
