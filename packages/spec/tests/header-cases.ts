@@ -1,3 +1,5 @@
+import { CSSDOC_TAGS } from "../src/index.ts";
+
 interface HeaderCase {
   tag: string;
   header: string;
@@ -9,6 +11,22 @@ interface HeaderCase {
 interface HeaderMetadataCase extends HeaderCase {
   metadata: { tag: string; value?: string };
 }
+
+export const INCOMPLETE_HEADER_CASES: ReadonlyArray<{
+  name: string;
+  text: string;
+  next: number;
+  recovered: boolean;
+}> = CSSDOC_TAGS.filter((tag) => tag.kind !== "inline").map(({ name }) => {
+  const header = name === "structure" ? "@structure\n * .card { [data-open" : `@${name} {@`;
+  const text = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
+  return {
+    name,
+    text,
+    next: text.indexOf("@component sample"),
+    recovered: name !== "structure",
+  };
+});
 
 export const HEADER_CASES: readonly HeaderCase[] = [
   { tag: "component", header: "@component card", argument: "card" },

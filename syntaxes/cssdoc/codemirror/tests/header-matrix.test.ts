@@ -4,6 +4,7 @@ import { expect, test } from "vite-plus/test";
 import {
   HEADER_CASES,
   HEADER_METADATA_CASES,
+  INCOMPLETE_HEADER_CASES,
 } from "../../../../packages/spec/tests/header-cases.ts";
 import { tokenizeComment } from "../src/index.ts";
 
@@ -52,21 +53,17 @@ test.each(CSSDOC_TAGS.filter(({ kind }) => kind !== "inline"))(
   },
 );
 
-test("handles following tags after incomplete built-in headers", () => {
-  for (const { name } of CSSDOC_TAGS.filter((tag) => tag.kind !== "inline")) {
-    const header = name === "structure" ? "@structure\n * .card { [data-open" : `@${name} {@`;
-    const text = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
-    const next = text.indexOf("@component sample");
-
-    expect({
-      name,
-      recovered: tokenizeComment(text).some(
+test.each(INCOMPLETE_HEADER_CASES)(
+  "handles following tags after an incomplete @$name header",
+  ({ text, next, recovered }) => {
+    expect(
+      tokenizeComment(text).some(
         ({ type, from, to }) =>
           type === "tag" && from === next && text.slice(from, to) === "@component",
       ),
-    }).toEqual({ name, recovered: name !== "structure" });
-  }
-});
+    ).toBe(recovered);
+  },
+);
 
 test.each([
   ...HEADER_CASES.map((item) => ({ ...item, scenario: "built-in" })),

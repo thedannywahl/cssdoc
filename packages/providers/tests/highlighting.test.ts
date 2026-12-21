@@ -2,7 +2,7 @@ import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core/lite";
 import { CSSDOC_TAGS } from "@cssdoc/spec";
 import { expect, test } from "vite-plus/test";
 
-import { HEADER_METADATA_CASES } from "../../spec/tests/header-cases.ts";
+import { HEADER_METADATA_CASES, INCOMPLETE_HEADER_CASES } from "../../spec/tests/header-cases.ts";
 import { highlightDocComment, highlightDocComments } from "../src/highlighting.ts";
 
 test("classifies reported tag examples and leaves tag mentions in prose alone", () => {
@@ -209,21 +209,17 @@ test("does not invent a header argument for an incomplete @ref", () => {
   expect(spans.filter((span) => span.role === "argument")).toEqual([]);
 });
 
-test("handles following tags after incomplete built-in headers", () => {
-  for (const { name } of CSSDOC_TAGS.filter((tag) => tag.kind !== "inline")) {
-    const header = name === "structure" ? "@structure\n * .card { [data-open" : `@${name} {@`;
-    const source = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
-    const next = source.indexOf("@component sample");
-
-    expect({
-      name,
-      recovered: highlightDocComment(source).some(
+test.each(INCOMPLETE_HEADER_CASES)(
+  "handles following tags after an incomplete @$name header",
+  ({ text, next, recovered }) => {
+    expect(
+      highlightDocComment(text).some(
         ({ role, start, end }) =>
-          role === "blockTag" && start === next && source.slice(start, end) === "@component",
+          role === "blockTag" && start === next && text.slice(start, end) === "@component",
       ),
-    }).toEqual({ name, recovered: name !== "structure" });
-  }
-});
+    ).toBe(recovered);
+  },
+);
 
 test("highlights explicitly typed header values but not body-placed values", () => {
   const configuration = new CssDocConfiguration();
