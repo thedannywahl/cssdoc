@@ -18,7 +18,11 @@ import {
 import { computed } from "vue";
 
 import { usePlaygroundInputs } from "../model/playground-inputs.ts";
-import { assignedValues as readAssignedValues, safeModel } from "../model/playground-model.ts";
+import {
+  assignedValues as readAssignedValues,
+  collectClassUsages,
+  safeModel,
+} from "../model/playground-model.ts";
 import type { Preset } from "../model/presets.ts";
 import PlaygroundCssOutput from "./PlaygroundCssOutput.vue";
 import PlaygroundLayout from "./PlaygroundLayout.vue";
@@ -75,25 +79,6 @@ const assignedValues = computed(() =>
   readAssignedValues(() => cssValueSites(source.value.css, source.value.options).assignments),
 );
 
-/** Collects component- and modifier-owned class usages from playground markup. */
-function collectPlaygroundUsages(index: ReturnType<typeof createIndex>, markup: string) {
-  const { matcher } = index;
-  const bases = new Set<string>();
-  const usages: Array<{ base?: string; tokens: string[]; token: string }> = [];
-  for (const site of scanClassUsages(markup)) {
-    const tokens = site.tokens.map((token) => token.token);
-    const base = tokens.find((token) => index.componentForClass(token));
-    if (!base) continue;
-    bases.add(base);
-    for (const token of site.tokens) {
-      if (matcher.usageKind(token.token, base) !== undefined) {
-        usages.push({ base, tokens, token: token.token });
-      }
-    }
-  }
-  return { bases: [...bases], usages };
-}
-
 /** Consumer-side lint: scan the HTML's class attributes and check them against the component. */
 const usage = computed(() => {
   try {
@@ -101,9 +86,9 @@ const usage = computed(() => {
       ...source.value.options,
       modifierConvention: cfg.value.convention,
     });
-    const { bases, usages } = collectPlaygroundUsages(index, html.value);
+    const { bases, usages } = collectClassUsages(index, scanClassUsages(html.value));
     return {
-      bases: [...bases],
+      bases,
       diagnostics: checkClassUsage(usages, index, cfg.value.severities),
       error: undefined,
     };
