@@ -110,6 +110,16 @@ export async function initializeTestWorkspace(
   });
 }
 
+export async function openTestCssDocument(
+  client: MessageConnection,
+  uri: string,
+  text: string,
+): Promise<void> {
+  await client.sendNotification("textDocument/didOpen", {
+    textDocument: { uri, languageId: "css", version: 1, text },
+  });
+}
+
 export async function closeDocumentAndShutdown(
   client: MessageConnection,
   uri: string,
@@ -140,14 +150,7 @@ export async function checkMissingDocument(client: MessageConnection): Promise<v
 
 export async function checkCompletion(client: MessageConnection, dir: string): Promise<void> {
   const uri = pathToFileURL(join(dir, "completion.css")).href;
-  await client.sendNotification("textDocument/didOpen", {
-    textDocument: {
-      uri,
-      languageId: "css",
-      version: 1,
-      text: "/**\n * @pa\n */\n.button {}",
-    },
-  });
+  await openTestCssDocument(client, uri, "/**\n * @pa\n */\n.button {}");
   const completions = await client.sendRequest<Array<{ label: string }>>(
     "textDocument/completion",
     { textDocument: { uri }, position: { line: 1, character: 6 } },

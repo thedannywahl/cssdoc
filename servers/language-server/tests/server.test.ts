@@ -18,6 +18,7 @@ import {
   expectDiagnosticPresence,
   expectMatchingCliReference,
   initializeTestWorkspace,
+  openTestCssDocument,
 } from "./server-fixture.ts";
 
 const waitForPublications = (actual: string[], expected: string[]) =>
@@ -261,9 +262,7 @@ test("project diagnostics resolve source-qualified references against unsaved si
   try {
     await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri: childUri, languageId: "css", version: 1, text: childText },
-    });
+    await openTestCssDocument(client, childUri, childText);
     await vi.waitFor(() => expect(publications.length).toBeGreaterThan(0));
     expectDiagnosticPresence(publications.at(-1), "reference-not-found", false);
     await client.sendNotification("textDocument/didOpen", {
@@ -331,12 +330,8 @@ test("content refresh skips discovery while a queued watched change still discov
   try {
     await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri: childUri, languageId: "css", version: 1, text: childText },
-    });
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri: baseUri, languageId: "css", version: 1, text: baseText },
-    });
+    await openTestCssDocument(client, childUri, childText);
+    await openTestCssDocument(client, baseUri, baseText);
     await vi.waitFor(() => expect(publications.length).toBeGreaterThanOrEqual(1));
     discover.mockClear();
     await client.sendNotification("textDocument/didChange", {
@@ -416,9 +411,7 @@ test("saving unrelated documents skips discovery but sources and providers refre
 
     const text = "/** @component card */ .card {}";
     writeFileSync(newPath, text);
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri: newUri, languageId: "css", version: 1, text },
-    });
+    await openTestCssDocument(client, newUri, text);
     await delay(400);
     discover.mockClear();
     await client.sendNotification("textDocument/didSave", { textDocument: { uri: newUri } });
@@ -426,14 +419,7 @@ test("saving unrelated documents skips discovery but sources and providers refre
       expect(discover).toHaveBeenCalledWith(expect.objectContaining({ filePath: configPath })),
     );
 
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: {
-        uri: providerUri,
-        languageId: "css",
-        version: 1,
-        text: "/** @component widget */ .widget {}",
-      },
-    });
+    await openTestCssDocument(client, providerUri, "/** @component widget */ .widget {}");
     await delay(400);
     discover.mockClear();
     await client.sendNotification("textDocument/didSave", { textDocument: { uri: providerUri } });
@@ -530,12 +516,8 @@ test("content refresh rebuilds only the affected project scope", async () => {
   try {
     await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri: alphaUri, languageId: "css", version: 1, text: alphaText },
-    });
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri: betaUri, languageId: "css", version: 1, text: betaText },
-    });
+    await openTestCssDocument(client, alphaUri, alphaText);
+    await openTestCssDocument(client, betaUri, betaText);
     await waitForPublications(publications, [alphaUri, betaUri]);
 
     expect(resolve).toHaveBeenCalledWith(expect.anything(), expect.anything());
@@ -746,14 +728,11 @@ test("package provider changes refresh only consumers and register the resolved 
 
     expect(JSON.stringify(registrations)).toContain("model.css");
 
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: {
-        uri: pathToFileURL(provider).href,
-        languageId: "css",
-        version: 1,
-        text: "/** @component widget */ .widget {}",
-      },
-    });
+    await openTestCssDocument(
+      client,
+      pathToFileURL(provider).href,
+      "/** @component widget */ .widget {}",
+    );
     await delay(250);
     const expectRefresh = async (method: string, params: object): Promise<void> => {
       resolve.mockClear();
@@ -800,9 +779,7 @@ test("unselected documents use an incomplete reference scope", async () => {
   try {
     await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri, languageId: "css", version: 1, text },
-    });
+    await openTestCssDocument(client, uri, text);
     await vi.waitFor(() => expect(diagnostics).toBeDefined());
     expectDiagnosticPresence(diagnostics, "reference-not-found", false);
     await closeDocumentAndShutdown(client, uri);
@@ -1156,9 +1133,7 @@ test("debounces document diagnostics and cancels pending validation on close", a
   try {
     await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri, languageId: "css", version: 1, text: "/** @component a */ .a {}" },
-    });
+    await openTestCssDocument(client, uri, "/** @component a */ .a {}");
     await vi.waitFor(() => expect(published).toHaveLength(1));
     published.length = 0;
     await client.sendNotification("textDocument/didChange", {
