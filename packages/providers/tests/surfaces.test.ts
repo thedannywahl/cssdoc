@@ -104,34 +104,28 @@ test("authored @part selectors reject invalid CSS selector subjects", () => {
   expect(diagnostics[0]?.message).toContain("Invalid @part subject");
 });
 
-test("@part attribute selectors match CSS with equivalent spacing and quoting", () => {
+test.each([
+  [
+    "attribute selectors with equivalent spacing and quoting",
+    '[data-layout="x"] {@as container} - The layout container.',
+    ".card[data-layout = 'x']",
+  ],
+  [
+    "ID selectors with equivalent escapes",
+    String.raw`#\66 oo {@as icon} - The icon.`,
+    ".card #foo",
+  ],
+  [
+    "class selectors with equivalent escapes",
+    String.raw`.\69 con {@as icon} - The icon.`,
+    ".card .icon",
+  ],
+])("@part %s match CSS", (_description, subject, selector) => {
   const indexed = createIndex(`/** @component card - A card.
- * @part [data-layout="x"] {@as container} - The layout container.
+ * @part ${subject}
  */
 .card {}
-.card[data-layout = 'x'] {}`);
-  const diagnostics = lintModel(indexed);
-
-  expect(diagnostics.map(({ rule }) => rule)).not.toContain("surface-not-found");
-});
-
-test("@part ID selectors match CSS identifiers with equivalent escapes", () => {
-  const indexed = createIndex(`/** @component card - A card.
- * @part #\\66 oo {@as icon} - The icon.
- */
-.card {}
-.card #foo {}`);
-  const diagnostics = lintModel(indexed);
-
-  expect(diagnostics.map(({ rule }) => rule)).not.toContain("surface-not-found");
-});
-
-test("@part class selectors match CSS identifiers with equivalent escapes", () => {
-  const indexed = createIndex(`/** @component card - A card.
- * @part .\\69 con {@as icon} - The icon.
- */
-.card {}
-.card .icon {}`);
+${selector} {}`);
   const diagnostics = lintModel(indexed);
 
   expect(diagnostics.map(({ rule }) => rule)).not.toContain("surface-not-found");
