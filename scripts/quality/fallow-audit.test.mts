@@ -134,7 +134,7 @@ test("the index audit ignores dirty and untracked source but sees a staged last-
   expect(JSON.stringify(result.dead_code)).not.toContain("untracked.ts");
 }, 30_000);
 
-test.each(["health", "architecture", "duplication"])(
+test.each(["health", "architecture"])(
   "the required %s gate fails an intentional regression",
   (command) => {
     const dir = fixture();
@@ -163,24 +163,54 @@ test.each(["health", "architecture", "duplication"])(
         join(dir, "library.ts"),
         'import { input } from "./main.ts"; export const value = input;',
       );
-    } else {
-      const body = Array.from({ length: 8 }, (_, index) => `result += value * ${index + 1};`).join(
-        "\n",
-      );
-      writeFileSync(
-        join(dir, "library.ts"),
-        `export function value(input: number) {\nlet result = 0;\nconst value = input;\n${body}\nreturn result;\n}`,
-      );
-      writeFileSync(
-        join(dir, "main.ts"),
-        `function clone(input: number) {\nlet result = 0;\nconst value = input;\n${body}\nreturn result;\n}\nconsole.log(clone(1));`,
-      );
     }
     const failed = run(dir, command, ...flags);
 
     expect(failed.status).toBe(1);
   },
 );
+
+test("the workspace duplication threshold permits clones below 4% and rejects them above 4%", () => {
+  const dir = fixture();
+  const workspace = type({ duplication: { threshold: "number" } }).assert(
+    parse(readFileSync(resolve(".fallowrc.jsonc"), "utf8")),
+  );
+
+  expect(workspace.duplication.threshold).toBe(4);
+
+  writeFileSync(
+    join(dir, ".fallowrc.jsonc"),
+    JSON.stringify({ ...config, duplication: { ...config.duplication, ...workspace.duplication } }),
+  );
+  writeFileSync(
+    join(dir, "library.ts"),
+    `export function value(input: number) {\n${fourLineCloneBody}\n}`,
+  );
+
+  for (const [padding, expectedStatus] of [
+    [100, 1],
+    [1000, 0],
+  ]) {
+    const uniqueLines = Array.from(
+      { length: padding },
+      (_, index) => `const padding${index} = ${index};`,
+    ).join("\n");
+    writeFileSync(
+      join(dir, "main.ts"),
+      `function clone(input: number) {\n${fourLineCloneBody}\n}\n${uniqueLines}\nconsole.log(clone(1));`,
+    );
+    const result = run(dir, "duplication");
+    const { stats } = type({
+      stats: { clone_groups: "number", duplication_percentage: "number" },
+    }).assert(JSON.parse(result.stdout));
+
+    expect(stats.clone_groups).toBeGreaterThan(0);
+    expect(stats.duplication_percentage > workspace.duplication.threshold).toBe(
+      expectedStatus === 1,
+    );
+    expect(result.status).toBe(expectedStatus);
+  }
+});
 
 test("the duplication gate detects a four-line clone below the former line floor", () => {
   const dir = fixture();

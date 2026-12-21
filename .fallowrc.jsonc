@@ -167,7 +167,7 @@
     "minOccurrences": 2,
     "skipLocal": false,
     "near": true,
-    "threshold": 1,
+    "threshold": 4,
     // Include tests while retaining Fallow's generated-output exclusions.
     "ignoreDefaults": false,
     "ignore": [

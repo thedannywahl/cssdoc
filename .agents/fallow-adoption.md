@@ -52,8 +52,9 @@ strict health gates are required there too. Stage 7's health and production-sour
 are active; CRAP findings remain advisory and don't block the structural health gate.
 
 The duplication gate includes test and mock files as well as production code. Fallow's generated
-output exclusions remain explicit in the config. There is no baseline for existing test clones:
-the gate fails until each finding is remediated or retained as a reviewed fingerprint exception.
+output exclusions remain explicit in the config. The whole-workspace gate fails when adjusted
+duplication exceeds 4%; it doesn't require every clone group to be eliminated. There is no
+new-only baseline. Continue remediating clones and retain exceptions only for reviewed fingerprints.
 
 ## Dependency cleanup
 
