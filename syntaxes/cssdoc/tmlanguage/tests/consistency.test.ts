@@ -3,6 +3,7 @@ import { createHighlighter } from "shiki";
 import { expect, test } from "vite-plus/test";
 
 import cssdocGrammar from "../src/index.ts";
+import { cssdocTokenOptions } from "./token-options.ts";
 
 const TAG_SOURCES: Readonly<Record<string, string>> = {
   component: "/** @component sample */",
@@ -69,11 +70,7 @@ test("does not tokenize a block tag mentioned in prose", async () => {
   try {
     const tagTokens = (source: string) =>
       highlighter
-        .codeToTokensBase(source, {
-          lang: "css",
-          theme: "github-light",
-          includeExplanation: "scopeName",
-        })
+        .codeToTokensBase(source, cssdocTokenOptions)
         .flat()
         .filter((token) =>
           token.explanation?.some((part) =>
@@ -112,11 +109,7 @@ test("keeps the static grammar independent of custom and disabled tag configurat
       " */",
     ].join("\n");
     const tags = highlighter
-      .codeToTokensBase(source, {
-        lang: "css",
-        theme: "github-light",
-        includeExplanation: "scopeName",
-      })
+      .codeToTokensBase(source, cssdocTokenOptions)
       .flat()
       .filter((token) =>
         token.explanation?.some((part) =>
@@ -143,11 +136,7 @@ test("tokenizes every standard tag at a valid header position", async () => {
     for (const name of CSSDOC_TAG_NAMES) {
       const source = TAG_SOURCES[name];
       const tags = highlighter
-        .codeToTokensBase(source, {
-          lang: "css",
-          theme: "github-light",
-          includeExplanation: "scopeName",
-        })
+        .codeToTokensBase(source, cssdocTokenOptions)
         .flat()
         .filter((token) =>
           token.explanation?.some((part) =>
@@ -170,11 +159,7 @@ test("tokenizes modifier deprecation metadata as an inline tag", async () => {
   });
   try {
     const source = "/** @modifier -old {@deprecated} — Text. */";
-    const lines = highlighter.codeToTokensBase(source, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
+    const lines = highlighter.codeToTokensBase(source, cssdocTokenOptions);
     const deprecated = lines[0].filter((token) => token.content.includes("@deprecated"));
 
     expect(
@@ -196,13 +181,7 @@ test("tokenizes header-metadata values as arguments rather than links", async ()
   });
   try {
     const source = "/** @element button {@profile phrasing} — Elements. {@link docs} */";
-    const tokens = highlighter
-      .codeToTokensBase(source, {
-        lang: "css",
-        theme: "github-light",
-        includeExplanation: "scopeName",
-      })
-      .flat();
+    const tokens = highlighter.codeToTokensBase(source, cssdocTokenOptions).flat();
     const value = tokens.find((token) => token.content === "phrasing");
     const scopes = value?.explanation?.flatMap((part) =>
       part.scopes.map((scope) => scope.scopeName),
@@ -286,11 +265,7 @@ test("tokenizes simple header arguments and prose dividers with exact TextMate s
   try {
     const partsFor = (source: string) =>
       highlighter
-        .codeToTokensBase(source, {
-          lang: "css",
-          theme: "github-light",
-          includeExplanation: "scopeName",
-        })
+        .codeToTokensBase(source, cssdocTokenOptions)
         .flat()
         .flatMap((token) => token.explanation ?? [])
         .map((part) => ({

@@ -3,6 +3,7 @@ import { createHighlighter } from "shiki";
 import { expect, test } from "vite-plus/test";
 
 import cssdocGrammar from "../src/index.ts";
+import { cssdocTokenOptions } from "./token-options.ts";
 
 const SELECTOR_HEADER_CASES = [
   {
@@ -269,21 +270,15 @@ async function createTestHighlighter() {
 }
 
 function partsFor(highlighter: Awaited<ReturnType<typeof createTestHighlighter>>, source: string) {
-  return highlighter
-    .codeToTokensBase(source, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    })
-    .flatMap((line, index) => [
-      ...(index === 0 ? [] : [{ content: "\n", scopes: [] }]),
-      ...line
-        .flatMap((token) => token.explanation ?? [])
-        .map((part) => ({
-          content: part.content,
-          scopes: part.scopes.map((scope) => scope.scopeName),
-        })),
-    ]);
+  return highlighter.codeToTokensBase(source, cssdocTokenOptions).flatMap((line, index) => [
+    ...(index === 0 ? [] : [{ content: "\n", scopes: [] }]),
+    ...line
+      .flatMap((token) => token.explanation ?? [])
+      .map((part) => ({
+        content: part.content,
+        scopes: part.scopes.map((scope) => scope.scopeName),
+      })),
+  ]);
 }
 
 function textInScope(

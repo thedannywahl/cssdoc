@@ -9,6 +9,7 @@ import cssdocGrammar, {
   buildInjectionGrammar,
   cssdocAtRules,
 } from "../src/index.ts";
+import { cssdocTokenOptions } from "./token-options.ts";
 
 function addIncludeValue(
   key: string,
@@ -68,11 +69,7 @@ test.each([
       " * @remarks - visible",
       " */",
     ].join("\n");
-    const lines = highlighter.codeToTokensBase(code, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
+    const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
     const hasTag = (line: number) =>
       lines[line]?.some((token) =>
         token.explanation?.some((part) =>
@@ -110,7 +107,7 @@ test("resumes structure after a multiline at-rule and leaves following undivided
         " * @component actual",
         " */",
       ].join("\n"),
-      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+      cssdocTokenOptions,
     );
     const scopes = (line: number, text: string) =>
       lines[line]
@@ -148,7 +145,7 @@ test("indented code hides tags without hiding unindented comments", async () => 
         " *     code */",
         "/** @component visible */",
       ].join("\n"),
-      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+      cssdocTokenOptions,
     );
     const tagged = (line: number) =>
       lines[line]?.filter((token) =>
@@ -193,7 +190,7 @@ test.each([
         ` * ${following}`,
         " */",
       ].join("\n"),
-      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+      cssdocTokenOptions,
     );
     const scopes = (line: number, content: string) =>
       lines[line]
@@ -228,7 +225,7 @@ test("an undivided top-level CSS-named doc tag ends structure highlighting", asy
         " * Details.",
         " */",
       ].join("\n"),
-      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+      cssdocTokenOptions,
     );
     const scopes = lines[3]
       .filter((token) => token.content === "@media")
@@ -308,11 +305,7 @@ test.each([" * ```", " * ``` */"])(
         ...(fence.endsWith("*/") ? [] : [" * @component hidden", " */"]),
         "/** @component visible */",
       ].join("\n");
-      const lines = highlighter.codeToTokensBase(code, {
-        lang: "css",
-        theme: "github-light",
-        includeExplanation: "scopeName",
-      });
+      const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
       const scopes = (line: number) =>
         lines[line]?.flatMap((token) =>
           (token.explanation ?? []).flatMap((part) => part.scopes.map((scope) => scope.scopeName)),
@@ -340,11 +333,7 @@ test("inline code hides tags inside its span until a matching delimiter or comme
       " * @component visible",
       " */",
     ].join("\n");
-    const lines = highlighter.codeToTokensBase(code, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
+    const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
     const tagText = (line: number) =>
       lines[line]
         ?.filter((token) =>
@@ -376,11 +365,7 @@ test("inline code hides tags inside matched multiline backtick spans", async () 
       " * end` and {@link visible}",
       " */",
     ].join("\n");
-    const lines = highlighter.codeToTokensBase(code, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
+    const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
     const hasLinkTag = (line: number) =>
       lines[line]?.some(
         (token) =>
@@ -410,11 +395,7 @@ test("escaped inline-code openers do not hide tags, but even backslashes allow c
       " * \\\\\\`{@link visible}`",
       " */",
     ].join("\n");
-    const lines = highlighter.codeToTokensBase(code, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
+    const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
     const tagCount = (line: number) =>
       lines[line]?.filter((token) =>
         token.explanation?.some((part) =>
@@ -440,11 +421,7 @@ test.each([
     themes: ["github-light"],
   });
   try {
-    const lines = highlighter.codeToTokensBase(code, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
+    const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
     const tagged = lines
       .flat()
       .filter((token) =>
@@ -562,11 +539,10 @@ test("highlights a standalone custom property in a doc comment, not an identifie
     themes: ["github-light"],
   });
   try {
-    const lines = highlighter.codeToTokensBase("/** Use --theme and foo--suffix. */", {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
+    const lines = highlighter.codeToTokensBase(
+      "/** Use --theme and foo--suffix. */",
+      cssdocTokenOptions,
+    );
     const highlighted = lines[0]
       .filter((token) =>
         token.explanation?.some((part) =>
@@ -596,7 +572,7 @@ test("legacy @summary is not highlighted as a CSSDoc tag", async () => {
   try {
     const lines = highlighter.codeToTokensBase(
       "/**\n * @component button - Button.\n * @summary Legacy summary.\n */",
-      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+      cssdocTokenOptions,
     );
     const tags = (line: number) =>
       lines[line]?.filter((token) =>

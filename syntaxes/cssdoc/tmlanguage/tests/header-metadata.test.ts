@@ -3,6 +3,7 @@ import { expect, test } from "vite-plus/test";
 
 import { HEADER_METADATA_CASES } from "../../../../packages/spec/tests/header-cases.ts";
 import cssdocGrammar from "../src/index.ts";
+import { cssdocTokenOptions } from "./token-options.ts";
 
 async function createTestHighlighter() {
   const highlighter = await createHighlighter({
@@ -14,11 +15,7 @@ async function createTestHighlighter() {
 
 function partsFor(highlighter: Awaited<ReturnType<typeof createTestHighlighter>>, source: string) {
   return highlighter
-    .codeToTokensBase(source, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    })
+    .codeToTokensBase(source, cssdocTokenOptions)
     .flat()
     .flatMap((token) => token.explanation ?? [])
     .map((part) => ({
