@@ -97,6 +97,17 @@ export function createTestClient(
   );
 }
 
+export async function initializeTestWorkspace(
+  client: MessageConnection,
+  dir: string,
+): Promise<void> {
+  await client.sendRequest("initialize", {
+    processId: null,
+    rootUri: pathToFileURL(dir).href,
+    capabilities: {},
+  });
+}
+
 export async function checkMissingDocument(client: MessageConnection): Promise<void> {
   const missing = {
     textDocument: { uri: "file:///missing.css" },

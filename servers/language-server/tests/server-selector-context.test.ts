@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { createBabelEmbeddedOptions } from "@cssdoc/embedded-estree/babel";
 import { expect, test, vi } from "vite-plus/test";
 
-import { createTestClient, disposeServer } from "./server-fixture.ts";
+import { createTestClient, disposeServer, initializeTestWorkspace } from "./server-fixture.ts";
 
 test("language server publishes configured undocumented selector diagnostics", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-selector-diagnostic-"));
@@ -29,11 +29,7 @@ test("language server publishes configured undocumented selector diagnostics", a
   );
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "typescript", version: 1, text },

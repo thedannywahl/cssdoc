@@ -17,6 +17,7 @@ import {
   checkMissingDocument,
   checkCompletion,
   checkHintsAndActions,
+  initializeTestWorkspace,
 } from "./server-fixture.ts";
 
 const waitForDiagnostics = (uris: string[], previous: number) =>
@@ -50,11 +51,7 @@ test("refreshes checker-backed diagnostics when an imported type changes", async
   const diagnostics = () => publications.findLast((item) => item.uri === uri)?.diagnostics;
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "typescript", version: 1, text: source },
@@ -536,11 +533,7 @@ test("the source server reports invalid config and stylesheet indexing errors", 
   });
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await vi.waitFor(() => {
       expect(messages.some((message) => message.includes("cssdoc.json"))).toBe(true);
       expect(shown).toHaveLength(1);
@@ -626,11 +619,7 @@ test("the source server treats failed provider lookups as incomplete", async () 
   );
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "css", version: 1, text: source },
@@ -679,11 +668,7 @@ test("the source server applies file-specific lint policy", async () => {
   );
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "css", version: 1, text: source },

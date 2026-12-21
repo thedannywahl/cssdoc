@@ -16,6 +16,7 @@ import {
   disposeServer,
   expectDiagnosticPresence,
   expectMatchingCliReference,
+  initializeTestWorkspace,
 } from "./server-fixture.ts";
 
 const waitForPublications = (actual: string[], expected: string[]) =>
@@ -33,11 +34,7 @@ test("loads each governing config once per rebuild and reloads after a watched c
   const client = createTestClient();
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
 
     expect(loadFile).toHaveBeenCalledOnce();
 
@@ -280,11 +277,7 @@ test("project diagnostics resolve source-qualified references against unsaved si
   );
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri: childUri, languageId: "css", version: 1, text: childText },
@@ -354,11 +347,7 @@ test("content refresh skips discovery while a queued watched change still discov
   );
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri: childUri, languageId: "css", version: 1, text: childText },
@@ -425,11 +414,7 @@ test("saving unrelated documents skips discovery but sources and providers refre
   const client = createTestClient();
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri: unrelated, languageId: "javascript", version: 1, text: "const x = 1;" },
@@ -502,11 +487,7 @@ test("saving unrelated JSON skips discovery but saving an extended config reload
   const client = createTestClient();
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await Promise.all(
       [unrelatedUri, baseUri].map((uri) =>
@@ -565,11 +546,7 @@ test("content refresh rebuilds only the affected project scope", async () => {
   });
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri: alphaUri, languageId: "css", version: 1, text: alphaText },
@@ -637,11 +614,7 @@ test.each(["save", "watch"])(
     const client = createTestClient();
     client.listen();
     try {
-      await client.sendRequest("initialize", {
-        processId: null,
-        rootUri: pathToFileURL(dir).href,
-        capabilities: {},
-      });
+      await initializeTestWorkspace(client, dir);
       await client.sendNotification("initialized", {});
       await client.sendNotification("textDocument/didOpen", {
         textDocument: {
@@ -722,11 +695,7 @@ test.each(["css", "json"])(
     const client = createTestClient();
     client.listen();
     try {
-      await client.sendRequest("initialize", {
-        processId: null,
-        rootUri: pathToFileURL(dir).href,
-        capabilities: {},
-      });
+      await initializeTestWorkspace(client, dir);
       await client.sendNotification("initialized", {});
       await client.sendNotification("textDocument/didOpen", {
         textDocument: { uri: providerUri, languageId: extension, version: 1, text: providerText },
@@ -849,11 +818,7 @@ test("unselected documents use an incomplete reference scope", async () => {
   );
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "css", version: 1, text },
@@ -991,11 +956,7 @@ test("documents without a governing config do not acquire a workspace-wide index
   const client = createTestClient();
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "html", version: 1, text: '<div class="card"></div>' },
@@ -1229,11 +1190,7 @@ test("debounces document diagnostics and cancels pending validation on close", a
   );
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "css", version: 1, text: "/** @component a */ .a {}" },
