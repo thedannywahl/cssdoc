@@ -215,42 +215,49 @@ test("release-stage completion suggests configured values and replaces a partial
   });
 });
 
-test("qualified pseudo completions use CSS-backed part surfaces and replace the subject", () => {
-  const service = new CssDocLanguageService(createIndex(""));
-  const text = `/** @component card
+test.each([
+  {
+    kind: "pseudo",
+    text: `/** @component card
  * @part .card__body {@as body} - Body.
  * @pseudo body::
  */
 .card {}
 .card__body::before {}
-.card__body::after {}`;
-  const result = service.completions(text, { line: 2, character: 17 }, "card.css", "css");
-
-  expect(result.map((item) => item.label)).toEqual(["body::after", "body::before"]);
-  expect(result.find((item) => item.label === "body::before")?.textEdit).toEqual({
-    range: { start: { line: 2, character: 11 }, end: { line: 2, character: 17 } },
-    newText: "body::before",
-  });
-  expect(service.completions(text, { line: 4, character: 4 }, "card.css", "css")).toEqual([]);
-});
-
-test("qualified state completions use CSS-backed surfaces and replace the subject", () => {
-  const service = new CssDocLanguageService(createIndex(""));
-  const text = `/** @component card
+.card__body::after {}`,
+    labels: ["body::after", "body::before"],
+    selected: "body::before",
+    start: 11,
+    end: 17,
+  },
+  {
+    kind: "state",
+    text: `/** @component card
  * @part .card__body {@as body} - Body.
  * @cssstate body:
  */
 .card {}
 .card__body:disabled {}
-.card__body:checked {}`;
-  const result = service.completions(text, { line: 2, character: 18 }, "card.css", "css");
+.card__body:checked {}`,
+    labels: ["body:checked", "body:disabled"],
+    selected: "body:disabled",
+    start: 13,
+    end: 18,
+  },
+])(
+  "qualified $kind completions use CSS-backed surfaces and replace the subject",
+  ({ text, labels, selected, start, end }) => {
+    const service = new CssDocLanguageService(createIndex(""));
+    const result = service.completions(text, { line: 2, character: end }, "card.css", "css");
 
-  expect(result.map((item) => item.label)).toEqual(["body:checked", "body:disabled"]);
-  expect(result.find((item) => item.label === "body:disabled")?.textEdit).toEqual({
-    range: { start: { line: 2, character: 13 }, end: { line: 2, character: 18 } },
-    newText: "body:disabled",
-  });
-});
+    expect(result.map((item) => item.label)).toEqual(labels);
+    expect(result.find((item) => item.label === selected)?.textEdit).toEqual({
+      range: { start: { line: 2, character: start }, end: { line: 2, character: end } },
+      newText: selected,
+    });
+    expect(service.completions(text, { line: 4, character: 4 }, "card.css", "css")).toEqual([]);
+  },
+);
 
 test("qualified modifier completions replace only the authored subject", () => {
   const service = new CssDocLanguageService(createIndex(""));
