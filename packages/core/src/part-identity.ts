@@ -6,6 +6,7 @@ import type { CssDocConfiguration } from "./configuration.ts";
 import { deriveSelectorName, parsePartArg } from "./grammar/headers.ts";
 import type { ParsedDoc } from "./grammar/model.ts";
 import type { ModifierMatcher } from "./modifier.ts";
+import { onlyChild } from "./selector-children.ts";
 import { selectorBranches, selectorClassNames } from "./selector-classes.ts";
 import { finalSelectorCompound } from "./structure-boundaries.ts";
 
@@ -40,9 +41,9 @@ export function selectorPartFamilyName(selector: string): string | undefined {
   const prefix = selector.slice(0, -1);
   if (!prefix.startsWith(".") || prefix.trimEnd() !== prefix) return undefined;
   const branches = selectorBranches(prefix);
-  if (branches.length !== 1 || branches[0].children.size !== 1) return undefined;
-  const node = branches[0].children.first;
-  return node?.type === "ClassSelector" ? `${ident.decode(node.name)}*` : undefined;
+  if (branches.length !== 1) return undefined;
+  const node = onlyChild(branches[0].children, "ClassSelector");
+  return node ? `${ident.decode(node.name)}*` : undefined;
 }
 
 /** Finds BEM parts from class selector nodes, not text inside attribute values. */
@@ -86,9 +87,9 @@ export function isStandalonePartUnion(selector: string): boolean {
         throw error;
       },
     });
-    if (ast.type !== "Selector" || ast.children.size !== 1) return false;
-    const node = ast.children.first;
-    return node?.type === "PseudoClassSelector" && ident.decode(node.name).toLowerCase() === "is";
+    if (ast.type !== "Selector") return false;
+    const node = onlyChild(ast.children, "PseudoClassSelector");
+    return node !== undefined && ident.decode(node.name).toLowerCase() === "is";
   } catch (error) {
     if (error instanceof SyntaxError) return false;
     throw error;
