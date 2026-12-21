@@ -40,6 +40,8 @@ const HEADER_METADATA_BLOCK_TAGS: ReadonlySet<string> = new Set(
 const HEADER_ONLY_METADATA_TAGS: ReadonlySet<string> = new Set(
   CSSDOC_TAGS.filter(({ headerOnly }) => headerOnly).map(({ name }) => name),
 );
+/** Opening delimiter shared by inline-tag scanners. */
+const INLINE_OPENER = `${BRACE_OPEN_CHAR}${AT_CHAR}`;
 /** A recognized inline tag, with UTF-16 offsets relative to the scanned text. */
 export interface InlineTag {
   /** Inclusive offset of the opening brace. */
@@ -203,14 +205,14 @@ function inlineTagAt(
   configuration: CssDocConfiguration,
   headerMetadata = false,
 ): { tag: InlineTag; end: number } | undefined {
-  if (text[start] !== BRACE_OPEN_CHAR || text[start + 1] !== AT_CHAR) return undefined;
+  if (!text.startsWith(INLINE_OPENER, start)) return undefined;
   if (isBackslashEscaped(text, start)) return undefined;
-  const name = NAME.exec(text.slice(start + 2))?.groups.name;
+  const name = NAME.exec(text.slice(start + INLINE_OPENER.length))?.groups.name;
   if (!name) return undefined;
   const definition = supportedInlineDefinition(name, configuration, headerMetadata);
   if (!definition) return undefined;
   const metadata = headerMetadata ? definition.metadata : undefined;
-  const nameEnd = start + 2 + name.length;
+  const nameEnd = start + INLINE_OPENER.length + name.length;
   const { end, separator } = inlineTagEnd(text, nameEnd, definition.canonicalName === "link");
   const closed = end < text.length;
   return {
@@ -324,10 +326,10 @@ function selectorHeaderCandidate(
   configuration: CssDocConfiguration,
   includeMalformed: boolean,
 ): InlineTagCandidate | undefined {
-  if (text[start] !== BRACE_OPEN_CHAR || text[start + 1] !== AT_CHAR) return undefined;
-  const name = NAME.exec(text.slice(start + 2))?.groups.name ?? "";
+  if (!text.startsWith(INLINE_OPENER, start)) return undefined;
+  const name = NAME.exec(text.slice(start + INLINE_OPENER.length))?.groups.name ?? "";
   if (!name && !includeMalformed) return undefined;
-  const nameEnd = start + 2 + name.length;
+  const nameEnd = start + INLINE_OPENER.length + name.length;
   const definition = configuration.tryResolveTagDefinition(name);
   const { end } = inlineTagEnd(text, nameEnd, definition?.canonicalName === "link");
   const closed = end < text.length;
@@ -415,11 +417,11 @@ export function scanInlineTagCandidatesOutsideCode(
   const append = (start: number, end: number): void => {
     const segment = text.slice(start, end);
     for (let offset = 0; offset + 1 < segment.length; offset++) {
-      if (segment[offset] !== BRACE_OPEN_CHAR || segment[offset + 1] !== AT_CHAR) continue;
+      if (!segment.startsWith(INLINE_OPENER, offset)) continue;
       if (isBackslashEscaped(segment, offset)) continue;
-      const name = NAME.exec(segment.slice(offset + 2))?.groups.name;
+      const name = NAME.exec(segment.slice(offset + INLINE_OPENER.length))?.groups.name;
       if (!name) continue;
-      const nameEnd = offset + 2 + name.length;
+      const nameEnd = offset + INLINE_OPENER.length + name.length;
       const definition = configuration.tryResolveTagDefinition(name);
       const { end: tagEnd } = inlineTagEnd(segment, nameEnd, definition?.canonicalName === "link");
       const closed = tagEnd < segment.length;
