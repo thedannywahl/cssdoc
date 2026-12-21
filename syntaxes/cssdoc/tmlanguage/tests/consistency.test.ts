@@ -1,8 +1,7 @@
 import { CSSDOC_TAG_NAMES } from "@cssdoc/spec";
-import { createHighlighter } from "shiki";
 import { expect, test } from "vite-plus/test";
 
-import cssdocGrammar from "../src/index.ts";
+import { createCssdocHighlighter } from "./highlighter-fixture.ts";
 import { cssdocTokenOptions } from "./token-options.ts";
 
 const TAG_SOURCES: Readonly<Record<string, string>> = {
@@ -62,10 +61,7 @@ const TAG_SOURCES: Readonly<Record<string, string>> = {
 };
 
 test("does not tokenize a block tag mentioned in prose", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
 
   try {
     const tagTokens = (source: string) =>
@@ -97,10 +93,7 @@ test("does not tokenize a block tag mentioned in prose", async () => {
 });
 
 test("keeps the static grammar independent of custom and disabled tag configuration", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const source = [
       "/**",
@@ -127,10 +120,7 @@ test("keeps the static grammar independent of custom and disabled tag configurat
 test("tokenizes every standard tag at a valid header position", async () => {
   expect(Object.keys(TAG_SOURCES).toSorted()).toEqual([...CSSDOC_TAG_NAMES].toSorted());
 
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
 
   try {
     for (const name of CSSDOC_TAG_NAMES) {
@@ -153,10 +143,7 @@ test("tokenizes every standard tag at a valid header position", async () => {
 });
 
 test("tokenizes modifier deprecation metadata as an inline tag", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const source = "/** @modifier -old {@deprecated} — Text. */";
     const lines = highlighter.codeToTokensBase(source, cssdocTokenOptions);
@@ -175,10 +162,7 @@ test("tokenizes modifier deprecation metadata as an inline tag", async () => {
 });
 
 test("tokenizes header-metadata values as arguments rather than links", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const source = "/** @element button {@profile phrasing} — Elements. {@link docs} */";
     const tokens = highlighter.codeToTokensBase(source, cssdocTokenOptions).flat();
@@ -258,10 +242,7 @@ function textInScope(
 }
 
 test("tokenizes simple header arguments and prose dividers with exact TextMate scopes", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const partsFor = (source: string) =>
       highlighter

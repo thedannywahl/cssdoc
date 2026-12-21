@@ -1,8 +1,7 @@
 import { CSSDOC_TAGS } from "@cssdoc/spec";
-import { createHighlighter } from "shiki";
 import { expect, test } from "vite-plus/test";
 
-import cssdocGrammar from "../src/index.ts";
+import { createCssdocHighlighter } from "./highlighter-fixture.ts";
 import { cssdocTokenOptions } from "./token-options.ts";
 
 const SELECTOR_HEADER_CASES = [
@@ -262,10 +261,7 @@ const NO_ARGUMENT_HEADER_CASES = [
 const PROPERTY_HEADER = '/** @property --color {@syntax "<color>"} — Color. */';
 
 async function createTestHighlighter() {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   return highlighter;
 }
 

@@ -10,16 +10,14 @@ import cssdocGrammar, {
   buildInjectionGrammar,
   cssdocAtRules,
 } from "../src/index.ts";
+import { createCssdocHighlighter } from "./highlighter-fixture.ts";
 import { cssdocTokenOptions } from "./token-options.ts";
 
 test.each([
   ["```", "````"],
   ["~~~~", "~~~~~"],
 ])("fenced code suppresses cssdoc tags until a matching %s fence closes", async (open, close) => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const code = [
       "/**",
@@ -52,10 +50,7 @@ test.each([
 });
 
 test("resumes structure after a multiline at-rule and leaves following undivided tags as prose", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const lines = highlighter.codeToTokensBase(
       [
@@ -93,10 +88,7 @@ test("resumes structure after a multiline at-rule and leaves following undivided
 });
 
 test("indented code hides tags without hiding unindented comments", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const lines = highlighter.codeToTokensBase(
       [
@@ -133,10 +125,7 @@ test.each([
   ["@scope (.card) - Scope documentation.", "@scope"],
   ["@remarks - Documentation with {braces}.", "@remarks"],
 ])("structure highlighting ends before %s", async (following, tag) => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const lines = highlighter.codeToTokensBase(
       [
@@ -175,10 +164,7 @@ test.each([
 });
 
 test("an undivided top-level CSS-named doc tag ends structure highlighting", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const lines = highlighter.codeToTokensBase(
       [
@@ -257,10 +243,7 @@ test.each([
 test.each([" * ```", " * ``` */"])(
   "an unclosed fence stops at the comment boundary: %s",
   async (fence) => {
-    const highlighter = await createHighlighter({
-      langs: [cssdocGrammar, "css"],
-      themes: ["github-light"],
-    });
+    const highlighter = await createCssdocHighlighter();
     try {
       const code = [
         "/**",
@@ -284,10 +267,7 @@ test.each([" * ```", " * ``` */"])(
 );
 
 test("inline code hides tags inside its span until a matching delimiter or comment boundary", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const code = [
       "/**",
@@ -317,10 +297,7 @@ test("inline code hides tags inside its span until a matching delimiter or comme
 });
 
 test("inline code hides tags inside matched multiline backtick spans", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const code = [
       "/**",
@@ -347,10 +324,7 @@ test("inline code hides tags inside matched multiline backtick spans", async () 
 });
 
 test("escaped inline-code openers do not hide tags, but even backslashes allow code", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const code = [
       "/**",
@@ -380,10 +354,7 @@ test.each([
   "/* cssdoc-disable undocumented-surface(@modifier, part)\n- reason @component */",
   "/*\ncssdoc-disable undocumented-surface(@modifier, part) - reason @component */",
 ])("directives highlight scoped tags separately from reasons", async (code) => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
     const tagged = lines
@@ -498,10 +469,7 @@ test.each(["css", "scss", "less"] as const)(
 );
 
 test("highlights a standalone custom property in a doc comment, not an identifier suffix", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const lines = highlighter.codeToTokensBase(
       "/** Use --theme and foo--suffix. */",
@@ -529,10 +497,7 @@ test("every standard tag from @cssdoc/spec appears in a grammar rule", () => {
 });
 
 test("legacy @summary is not highlighted as a CSSDoc tag", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   try {
     const lines = highlighter.codeToTokensBase(
       "/**\n * @component button - Button.\n * @summary Legacy summary.\n */",

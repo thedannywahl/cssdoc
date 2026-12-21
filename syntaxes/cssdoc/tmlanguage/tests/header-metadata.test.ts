@@ -1,15 +1,11 @@
-import { createHighlighter } from "shiki";
 import { expect, test } from "vite-plus/test";
 
 import { HEADER_METADATA_CASES } from "../../../../packages/spec/tests/header-cases.ts";
-import cssdocGrammar from "../src/index.ts";
+import { createCssdocHighlighter } from "./highlighter-fixture.ts";
 import { cssdocTokenOptions } from "./token-options.ts";
 
 async function createTestHighlighter() {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
+  const highlighter = await createCssdocHighlighter();
   return highlighter;
 }
 
