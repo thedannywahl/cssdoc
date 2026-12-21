@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { HistoricalEntry } from "../../historical-runtime.ts";
+import type { PlaygroundEntry } from "../model/playground-entry.ts";
 import { inline } from "../model/playground-prose.ts";
 
 defineProps<{
   entry: Pick<
-    HistoricalEntry,
+    PlaygroundEntry,
     "className" | "kind" | "releaseStage" | "since" | "summary" | "deprecated"
   >;
 }>();

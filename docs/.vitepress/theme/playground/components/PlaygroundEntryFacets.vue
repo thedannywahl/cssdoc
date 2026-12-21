@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import type { HistoricalEntry, HistoricalRuntime } from "../../historical-runtime.ts";
+import type { HistoricalRuntime } from "../../historical-runtime.ts";
+import type { PlaygroundEntry } from "../model/playground-entry.ts";
 import { block, inline } from "../model/playground-prose.ts";
 import PlaygroundMembers from "./PlaygroundMembers.vue";
 import PlaygroundProperties from "./PlaygroundProperties.vue";
 
 const props = defineProps<{
-  entry: HistoricalEntry & {
+  entry: PlaygroundEntry & {
+    accessibility?: string;
     shadowParts?: Array<{ name: string; description?: string }>;
     prose?: ReadonlyArray<{ tag: string; remarkKind?: string; text: string; enabled?: boolean }>;
   };

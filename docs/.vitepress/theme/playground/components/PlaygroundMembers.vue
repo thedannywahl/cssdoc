@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import type { CssModifier } from "@cssdoc/core-020";
 import { computed } from "vue";
 
-import type { HistoricalEntry } from "../../historical-runtime.ts";
+import type { PlaygroundEntry } from "../model/playground-entry.ts";
 import PlaygroundMemberRows from "./PlaygroundMemberRows.vue";
 
 const props = defineProps<{
-  entry: Pick<HistoricalEntry, "modifiers" | "parts" | "states" | "slots"> & {
+  entry: Pick<PlaygroundEntry, "modifiers" | "parts" | "states" | "slots"> & {
     shadowParts?: Array<{ name: string; description?: string }>;
   };
 }>();
@@ -21,9 +20,9 @@ interface MemberFacet {
   items: MemberRow[];
 }
 
-const modifierValue = (modifier: CssModifier): string =>
+const modifierValue = (modifier: PlaygroundEntry["modifiers"][number]): string =>
   `${modifier.prop ?? ""}${modifier.value ? `=${modifier.value}` : ""}`;
-const deprecatedLabel = (modifier: CssModifier): string =>
+const deprecatedLabel = (modifier: PlaygroundEntry["modifiers"][number]): string =>
   modifier.deprecated?.canonical
     ? `deprecated \u2192 ${modifier.deprecated.canonical}`
     : "deprecated";

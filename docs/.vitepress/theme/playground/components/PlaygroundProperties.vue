@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { HistoricalEntry, HistoricalRuntime } from "../../historical-runtime.ts";
+import type { HistoricalRuntime } from "../../historical-runtime.ts";
+import type { PlaygroundEntry } from "../model/playground-entry.ts";
 import PlaygroundDeclaredProperty from "./PlaygroundDeclaredProperty.vue";
 
 defineProps<{
-  entry: Pick<HistoricalEntry, "cssPropertiesDeclared" | "cssPropertiesConsumed">;
+  entry: Pick<PlaygroundEntry, "cssPropertiesDeclared" | "cssPropertiesConsumed">;
   assignedValues: Record<string, string>;
   mdnUrlForType?: HistoricalRuntime["mdnUrlForType"];
 }>();
