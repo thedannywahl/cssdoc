@@ -7,7 +7,9 @@ import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vite-plus/test";
 
 import {
+  assertVsixTarget,
   currentVsixTarget,
+  readVsixTarget,
   typescriptRuntimePackage,
 } from "../../../scripts/release/vsix-targets.mts";
 import { checkVsix, readVsixManifest } from "./vsix/check-vsix.mts";
@@ -72,6 +74,34 @@ function fixture(missing?: string): { root: string; archive: string } {
 function zipFixture(root: string, archive: string, flags = "-qr"): void {
   execFileSync("zip", [flags, archive, "extension", "extension.vsixmanifest"], { cwd: root });
 }
+
+test("rejects unsupported VSIX host platforms", () => {
+  expect(() => currentVsixTarget("win32", "arm64")).toThrow(
+    "Unsupported VS Code extension target: win32-arm64",
+  );
+});
+
+test("rejects VSIX targets that are missing, ambiguous, or don't match the host", () => {
+  const { root, archive } = fixture();
+  zipFixture(root, archive);
+  const otherTarget = currentVsixTarget() === "win32-x64" ? "linux-x64" : "win32-x64";
+
+  expect(() => assertVsixTarget(archive, otherTarget)).toThrow("VSIX target doesn't match");
+
+  for (const identities of [
+    '<Identity TargetPlatform="unsupported"/>',
+    '<Identity TargetPlatform="linux-x64"/><Identity TargetPlatform="darwin-arm64"/>',
+  ]) {
+    rmSync(archive);
+    writeFileSync(
+      join(root, "extension.vsixmanifest"),
+      `<PackageManifest>${identities}</PackageManifest>`,
+    );
+    zipFixture(root, archive);
+
+    expect(() => readVsixTarget(archive)).toThrow("VSIX has an invalid target platform");
+  }
+});
 
 test("reads packaged metadata from regular extension members", () => {
   const { root, archive } = fixture();
