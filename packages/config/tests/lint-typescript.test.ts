@@ -334,31 +334,48 @@ test("selected nursery rules check control flow, imports, and Node ESM globals",
   });
 });
 
-test("type-aware lint rejects floating and misused promises", () =>
+test.each([
+  {
+    title: "type-aware lint rejects floating and misused promises",
+    fileName: "promises.ts",
+    source: [
+      "async function work() { return 1; }",
+      "work();",
+      "void work();",
+      "const handler: () => void = () => Promise.resolve(1);",
+      "handler();",
+    ],
+    diagnostics: [
+      ["typescript(no-floating-promises)", 2],
+      ["typescript(no-misused-promises)", 4],
+    ] as const,
+  },
+  {
+    title: "switch lint requires cases or an intentional fallback",
+    fileName: "switches.ts",
+    source: [
+      'type State = "open" | "closed";',
+      'function incomplete(state: State) { switch (state) { case "open": return 1; } }',
+      'function fallback(state: State) { switch (state) { case "open": return 1; default: return 0; } }',
+      'function complete(state: State) { switch (state) { case "open": return 1; case "closed": return 0; } }',
+      'console.error(incomplete("open"), fallback("open"), complete("open"));',
+    ],
+    diagnostics: [["typescript(switch-exhaustiveness-check)", 2]] as const,
+  },
+])("$title", ({ fileName, source, diagnostics }) =>
   withTypeAwareFixture((root, directory) => {
     writeConfigTestTsconfig(directory, root);
-    const file = join(directory, "promises.ts");
-    writeFileSync(
-      file,
-      [
-        "async function work() { return 1; }",
-        "work();",
-        "void work();",
-        "const handler: () => void = () => Promise.resolve(1);",
-        "handler();",
-      ].join("\n"),
-    );
+    const file = join(directory, fileName);
+    writeFileSync(file, source.join("\n"));
     const result = lintJson(root, file);
 
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
-    expect(lintDiagnosticLines(result.stdout, "typescript(no-floating-promises)")).toEqual([
-      ["error", 2],
-    ]);
-    expect(lintDiagnosticLines(result.stdout, "typescript(no-misused-promises)")).toEqual([
-      ["error", 4],
-    ]);
-  }));
+    for (const [rule, line] of diagnostics) {
+      expect(lintDiagnosticLines(result.stdout, rule)).toEqual([["error", line]]);
+    }
+  }),
+);
 
 test("type-aware lint detects unsafe boundaries", () =>
   withTypeAwareFixture((root, directory) => {
@@ -606,29 +623,6 @@ test("type import lint requires type-only imports", () =>
     expect(
       lintDiagnosticLines(result.stdout, "typescript(explicit-module-boundary-types)"),
     ).toEqual([["error", 5]]);
-  }));
-
-test("switch lint requires cases or an intentional fallback", () =>
-  withTypeAwareFixture((root, directory) => {
-    writeConfigTestTsconfig(directory, root);
-    const file = join(directory, "switches.ts");
-    writeFileSync(
-      file,
-      [
-        'type State = "open" | "closed";',
-        'function incomplete(state: State) { switch (state) { case "open": return 1; } }',
-        'function fallback(state: State) { switch (state) { case "open": return 1; default: return 0; } }',
-        'function complete(state: State) { switch (state) { case "open": return 1; case "closed": return 0; } }',
-        'console.error(incomplete("open"), fallback("open"), complete("open"));',
-      ].join("\n"),
-    );
-    const result = lintJson(root, file);
-
-    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
-
-    expect(lintDiagnosticLines(result.stdout, "typescript(switch-exhaustiveness-check)")).toEqual([
-      ["error", 2],
-    ]);
   }));
 
 test("TypeScript lint rejects require calls and explicit any", () =>
