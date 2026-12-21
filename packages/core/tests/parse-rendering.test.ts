@@ -76,27 +76,58 @@ test("buildCustomMediaDeclarations: uses resolveValue output", () => {
   ).toBe("@custom-media --top-nav (width >= 64rem);\n");
 });
 
-test("compileCustomMediaDeclarations: compiles declarations directly from CSS", () => {
-  const css = [
-    "/**",
-    " * @component app-shell",
-    " * @structure",
-    " * .app-shell {",
-    " *   @nav (--nav) {}",
-    " *   @component nav (--top-nav) {}",
-    " * }",
-    " */",
-    ".app-shell {}",
-    "",
-    "/**",
-    " * @component nav",
-    " */",
-    ".nav {}",
-  ].join("\n");
-
-  expect(compileCustomMediaDeclarations(css)).toBe(
-    "@custom-media --nav true;\n@custom-media --top-nav true;\n",
-  );
+test.each([
+  {
+    name: "compileCustomMediaDeclarations: compiles declarations directly from CSS",
+    css: [
+      "/**",
+      " * @component app-shell",
+      " * @structure",
+      " * .app-shell {",
+      " *   @nav (--nav) {}",
+      " *   @component nav (--top-nav) {}",
+      " * }",
+      " */",
+      ".app-shell {}",
+      "",
+      "/**",
+      " * @component nav",
+      " */",
+      ".nav {}",
+    ],
+    expected: "@custom-media --nav true;\n@custom-media --top-nav true;\n",
+  },
+  {
+    name: "compileCustomMediaDeclarations: absorbs inline @custom-media declarations",
+    css: [
+      "@custom-media --desktop-nav (width >= 64rem);",
+      "@custom-media --desktop-filters (width >= 64rem);",
+      "",
+      "/**",
+      " * @component app-shell",
+      " * @structure",
+      " * .app-shell {",
+      " *   @component top-nav (--desktop-nav) {}",
+      " *   @component filter-chip (--desktop-filters) {}",
+      " * }",
+      " */",
+      ".app-shell {}",
+      "",
+      "/**",
+      " * @component top-nav",
+      " */",
+      ".top-nav {}",
+      "",
+      "/**",
+      " * @component filter-chip",
+      " */",
+      ".filter-chip {}",
+    ],
+    expected:
+      "@custom-media --desktop-filters (width >= 64rem);\n@custom-media --desktop-nav (width >= 64rem);\n",
+  },
+])("$name", ({ css, expected }) => {
+  expect(compileCustomMediaDeclarations(css.join("\n"))).toBe(expected);
 });
 
 test("compileCustomMediaDeclarations: passes parse and resolver options", () => {
@@ -106,37 +137,6 @@ test("compileCustomMediaDeclarations: passes parse and resolver options", () => 
       modifierConvention: "rscss",
     }),
   ).toBe("@custom-media --top-nav (width >= 64rem);\n");
-});
-
-test("compileCustomMediaDeclarations: absorbs inline @custom-media declarations", () => {
-  const css = [
-    "@custom-media --desktop-nav (width >= 64rem);",
-    "@custom-media --desktop-filters (width >= 64rem);",
-    "",
-    "/**",
-    " * @component app-shell",
-    " * @structure",
-    " * .app-shell {",
-    " *   @component top-nav (--desktop-nav) {}",
-    " *   @component filter-chip (--desktop-filters) {}",
-    " * }",
-    " */",
-    ".app-shell {}",
-    "",
-    "/**",
-    " * @component top-nav",
-    " */",
-    ".top-nav {}",
-    "",
-    "/**",
-    " * @component filter-chip",
-    " */",
-    ".filter-chip {}",
-  ].join("\n");
-
-  expect(compileCustomMediaDeclarations(css)).toBe(
-    "@custom-media --desktop-filters (width >= 64rem);\n@custom-media --desktop-nav (width >= 64rem);\n",
-  );
 });
 
 test("compileCustomMediaDeclarations: resolver overrides absorbed inline declarations", () => {
