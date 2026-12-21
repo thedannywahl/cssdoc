@@ -12,6 +12,51 @@ import { renderEntry } from "../../../../emitters/markdown/src/index.ts";
 import { createOxcEmbeddedOptions } from "../../../embedded-estree/src/oxc.ts";
 import { CssDocConfigFile } from "../../src/CssDocConfigFile.ts";
 import { createProjectLoader } from "../../src/project/load.ts";
+import { createProjectTemplateLinker } from "../../src/project/template-linking.ts";
+
+test("clears cached links when project evidence is incomplete or unusable", () => {
+  const index = indexApi.createIndex("/** @component card */ .card {}");
+  const source = {
+    sourceKey: "card.ts",
+    index,
+    templateEvidenceAvailable: true,
+    templates: {
+      imports: [
+        {
+          importedName: "Button",
+          specifier: "./button",
+          owner: index.entries[0],
+          start: 0,
+          end: 1,
+        },
+      ],
+      exports: [],
+    },
+  };
+  const resolve = vi.spyOn(indexApi, "resolveTemplateImports");
+  const link = createProjectTemplateLinker();
+  try {
+    link([source], true);
+    link([source], true);
+
+    expect(resolve).toHaveBeenCalledOnce();
+
+    for (const [sources, complete] of [
+      [[source], false],
+      [[{ ...source, templateEvidenceAvailable: false }], true],
+      [[{ ...source, sourceKey: "../card.ts" }], true],
+      [[{ ...source, templates: undefined }], true],
+    ] as const) {
+      expect(link(sources, complete)).toEqual([{ sourceKey: sources[0].sourceKey, index }]);
+
+      link([source], true);
+    }
+
+    expect(resolve).toHaveBeenCalledTimes(5);
+  } finally {
+    resolve.mockRestore();
+  }
+});
 
 test("resolves standalone imported statements against documented composition templates", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-composition-link-"));
