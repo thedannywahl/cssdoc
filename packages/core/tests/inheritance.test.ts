@@ -509,9 +509,11 @@ test("public ancestor prose stays public when inherited through an internal reco
   expect(projected.examples.map(({ text }) => text)).toEqual(["Public example."]);
 });
 
-test("inheritance cycles retain only local documentation", () => {
-  const entries = parseCssDocs(
-    `/** @component a - A local.
+test.each([
+  {
+    title: "inheritance cycles",
+    status: "cycle",
+    css: `/** @component a - A local.
  * @extends b
  */
 .a {}
@@ -523,35 +525,35 @@ test("inheritance cycles retain only local documentation", () => {
  * @extends a
  */
 .c {}`,
-  );
-  const byName = new Map(entries.map((entry) => [entry.name, entry]));
-
-  expect(byName.get("a")?.summary).toBe("A local.");
-  expect(byName.get("b")?.summary).toBe("B local.");
-  expect(byName.get("c")?.summary).toBeUndefined();
-
-  for (const entry of entries) expect(entry.inheritedFrom).toBeUndefined();
-  for (const name of ["a", "b", "c"]) {
-    expect(byName.get(name)?.inheritance).toEqual({ status: "cycle" });
-  }
-});
-
-test("missing inheritance chains retain only local documentation", () => {
-  const entries = parseCssDocs(`/** @component parent - Parent local.
+    summaries: [
+      ["a", "A local."],
+      ["b", "B local."],
+      ["c", undefined],
+    ] as const,
+    names: ["a", "b", "c"],
+  },
+  {
+    title: "missing inheritance chains",
+    status: "missing",
+    css: `/** @component parent - Parent local.
  * @extends missing
  */
 .parent {}
 /** @component child
  * @extends parent
  */
-.child {}`);
+.child {}`,
+    summaries: [["child", undefined]] as const,
+    names: ["parent", "child"],
+  },
+])("$title retain only local documentation", ({ status, css, summaries, names }) => {
+  const entries = parseCssDocs(css);
   const byName = new Map(entries.map((entry) => [entry.name, entry]));
 
-  expect(byName.get("child")?.summary).toBeUndefined();
-
+  for (const [name, summary] of summaries) expect(byName.get(name)?.summary).toBe(summary);
   for (const entry of entries) expect(entry.inheritedFrom).toBeUndefined();
-  for (const name of ["parent", "child"]) {
-    expect(byName.get(name)?.inheritance).toEqual({ status: "missing" });
+  for (const name of names) {
+    expect(byName.get(name)?.inheritance).toEqual({ status });
   }
 });
 
