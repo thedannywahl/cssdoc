@@ -607,18 +607,10 @@ test("lint narrows unknown conditions while preserving known truthiness and retu
     for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
 
-      const { diagnostics } = parseLintOutput(result.stdout);
-
-      expect(
-        diagnostics
-          .filter(({ code }) => code === "typescript(strict-boolean-expressions)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
-      expect(
-        diagnostics
-          .filter(({ code }) => code === "typescript(prefer-optional-chain)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([]);
+      expect(lintDiagnosticLines(result.stdout, "typescript(strict-boolean-expressions)")).toEqual([
+        ["warning", 1],
+      ]);
+      expect(lintDiagnosticLines(result.stdout, "typescript(prefer-optional-chain)")).toEqual([]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });

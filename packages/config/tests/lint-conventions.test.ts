@@ -753,18 +753,10 @@ test("lint prefers function-property contracts and the compiler rejects narrower
     for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
-      const { diagnostics } = parseLintOutput(result.stdout);
-
-      expect(
-        diagnostics
-          .filter(({ code }) => code === "typescript(method-signature-style)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
-      expect(
-        diagnostics
-          .filter(({ code }) => code === "typescript(TS2322)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["error", 5]]);
+      expect(lintDiagnosticLines(result.stdout, "typescript(method-signature-style)")).toEqual([
+        ["warning", 1],
+      ]);
+      expect(lintDiagnosticLines(result.stdout, "typescript(TS2322)")).toEqual([["error", 5]]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });

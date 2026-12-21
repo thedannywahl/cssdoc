@@ -352,18 +352,12 @@ test("type-aware lint rejects floating and misused promises", () =>
 
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
-    const output = parseLintOutput(result.stdout);
-
-    expect(
-      output.diagnostics
-        .filter(({ code }) => code === "typescript(no-floating-promises)")
-        .map(({ severity, labels }) => [severity, labels[0].span.line]),
-    ).toEqual([["error", 2]]);
-    expect(
-      output.diagnostics
-        .filter(({ code }) => code === "typescript(no-misused-promises)")
-        .map(({ severity, labels }) => [severity, labels[0].span.line]),
-    ).toEqual([["error", 4]]);
+    expect(lintDiagnosticLines(result.stdout, "typescript(no-floating-promises)")).toEqual([
+      ["error", 2],
+    ]);
+    expect(lintDiagnosticLines(result.stdout, "typescript(no-misused-promises)")).toEqual([
+      ["error", 4],
+    ]);
   }));
 
 test("type-aware lint detects unsafe boundaries", () =>
@@ -606,15 +600,11 @@ test("type import lint requires type-only imports", () =>
     expect(output.diagnostics).toContainEqual(
       expect.objectContaining({ code: "typescript(consistent-type-imports)", severity: "error" }),
     );
+    expect(lintDiagnosticLines(result.stdout, "typescript(no-import-type-side-effects)")).toEqual([
+      ["error", 2],
+    ]);
     expect(
-      output.diagnostics
-        .filter(({ code }) => code === "typescript(no-import-type-side-effects)")
-        .map(({ severity, labels }) => [severity, labels[0].span.line]),
-    ).toEqual([["error", 2]]);
-    expect(
-      output.diagnostics
-        .filter(({ code }) => code === "typescript(explicit-module-boundary-types)")
-        .map(({ severity, labels }) => [severity, labels[0].span.line]),
+      lintDiagnosticLines(result.stdout, "typescript(explicit-module-boundary-types)"),
     ).toEqual([["error", 5]]);
   }));
 
@@ -636,13 +626,9 @@ test("switch lint requires cases or an intentional fallback", () =>
 
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
-    const output = parseLintOutput(result.stdout);
-
-    expect(
-      output.diagnostics
-        .filter(({ code }) => code === "typescript(switch-exhaustiveness-check)")
-        .map(({ severity, labels }) => [severity, labels[0].span.line]),
-    ).toEqual([["error", 2]]);
+    expect(lintDiagnosticLines(result.stdout, "typescript(switch-exhaustiveness-check)")).toEqual([
+      ["error", 2],
+    ]);
   }));
 
 test("TypeScript lint rejects require calls and explicit any", () =>
