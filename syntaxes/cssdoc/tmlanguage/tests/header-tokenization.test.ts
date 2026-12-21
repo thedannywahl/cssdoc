@@ -446,28 +446,18 @@ test("keeps repeated subject text in prose outside exact header scopes", async (
   });
 });
 
-test("keeps following tags active after an incomplete selector attribute", async () => {
+test.each([
+  {
+    name: "keeps following tags active after an incomplete selector attribute",
+    header: ' * @selector [data-label="unclosed',
+  },
+  {
+    name: "keeps following tags active after incomplete header metadata",
+    header: " * @modifier .button--busy {@interaction",
+  },
+])("$name", async ({ header }) => {
   await withCssdocHighlighter((highlighter) => {
-    const source = [
-      "/**",
-      ' * @selector [data-label="unclosed',
-      " * @component sample",
-      " */",
-    ].join("\n");
-    const parts = partsFor(highlighter, source);
-
-    expect(textInScope(parts, "storage.type.class.cssdoc")).toContain("@component");
-  });
-});
-
-test("keeps following tags active after incomplete header metadata", async () => {
-  await withCssdocHighlighter((highlighter) => {
-    const source = [
-      "/**",
-      " * @modifier .button--busy {@interaction",
-      " * @component sample",
-      " */",
-    ].join("\n");
+    const source = ["/**", header, " * @component sample", " */"].join("\n");
     const parts = partsFor(highlighter, source);
 
     expect(textInScope(parts, "storage.type.class.cssdoc")).toContain("@component");
