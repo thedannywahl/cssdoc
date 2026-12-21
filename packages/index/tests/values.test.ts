@@ -15,6 +15,23 @@ test("resolves declared values and nested fallbacks without losing cycle state",
   expect(resolveValue("var(--cycle)", values, new Set())).toBe("red");
   expect(resolveValue("var(--missing)", values, new Set())).toBe("var(--missing)");
   expect(resolveValue("var(--missing, )", values, new Set())).toBe("");
+  expect(resolveValue("var(invalid, var(--color))", values, new Set())).toBe(
+    "var(invalid, var(--color))",
+  );
+});
+
+test("records empty fallbacks and nested usages without treating invalid names as properties", () => {
+  const parsed = root({
+    nodes: [
+      decl({ prop: "color", value: "var(--missing, )" }),
+      decl({ prop: "border", value: "var(invalid, var(--color, blue))" }),
+    ],
+  });
+
+  expect(cssValueSites("", { parse: () => parsed }).usages).toEqual([
+    { name: "--missing", fallback: undefined },
+    { name: "--color", fallback: "blue" },
+  ]);
 });
 
 test("records without a source build retain their entry and empty source metadata", () => {
