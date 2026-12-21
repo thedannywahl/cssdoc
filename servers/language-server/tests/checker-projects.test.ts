@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { projectCssWithInterpolations } from "@cssdoc/embedded";
 import { createBabelEmbeddedOptions } from "@cssdoc/embedded-estree/babel";
-import { API } from "typescript/sync";
+import { API, Snapshot } from "typescript/sync";
 import { expect, test, vi } from "vite-plus/test";
 
 import { CheckerProjects } from "../src/server/checker-projects.ts";
@@ -117,3 +117,67 @@ test("refreshes project membership and reports invalid configuration", () => {
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test.each(["initial", "updated", "replaced"] as const)(
+  "disposes a %s snapshot when project creation throws",
+  (stage) => {
+    const directory = mkdtempSync(join(tmpdir(), "cssdoc-checker-failure-"));
+    const path = join(directory, "fixture.ts");
+    const dependency = join(directory, "dependency.ts");
+    const source = [
+      "declare const css: (parts: TemplateStringsArray, ...values: unknown[]) => unknown;",
+      "const sheet = css`.card--${(p: { size: 'wide' }) => p.size} {}`;",
+    ].join("\n");
+    const projection = projectCssWithInterpolations(source, {
+      ...createBabelEmbeddedOptions(path),
+      host: "js",
+    });
+    const api = new API({ cwd: directory });
+    const report = vi.fn<(message: string) => void>();
+    const projects = new CheckerProjects(
+      () => api,
+      () => directory,
+      report,
+    );
+    const failedSnapshots: Snapshot[] = [];
+    let restore: (() => void) | undefined;
+    try {
+      writeFileSync(join(directory, "tsconfig.json"), "{}");
+      writeFileSync(path, source);
+      writeFileSync(dependency, "export const value = 1;");
+      if (stage !== "initial") {
+        projects.resolve(path, source, projection, new Map());
+      }
+
+      expect(projects.active).toBe(stage !== "initial");
+
+      if (stage === "replaced") projects.invalidate();
+      const getProject = vi
+        .spyOn(Snapshot.prototype, "getConfiguredProject")
+        .mockImplementation(function failProject(this: Snapshot) {
+          failedSnapshots.push(this);
+          throw new Error("compiler project failed");
+        });
+      restore = () => getProject.mockRestore();
+      const overlays = new Map(
+        stage === "updated" ? [[dependency, "export const value = 2;"]] : [],
+      );
+
+      expect(() => projects.resolve(path, source, projection, overlays)).toThrow(
+        "compiler project failed",
+      );
+      expect(failedSnapshots.map((snapshot) => snapshot.isDisposed())).toEqual([true]);
+      expect(projects.active).toBe(stage !== "initial");
+
+      restore();
+
+      expect(projects.resolve(path, source, projection, overlays)).toContainEqual(
+        expect.objectContaining({ value: "wide" }),
+      );
+    } finally {
+      restore?.();
+      projects.dispose();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);

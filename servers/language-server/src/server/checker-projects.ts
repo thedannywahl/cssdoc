@@ -164,17 +164,19 @@ export class CheckerProjects {
     overlays: ReadonlyMap<string, string>,
   ): CheckerProject | undefined {
     const snapshot = createSnapshot(api, overlays);
-    const compilerProject = snapshot.getConfiguredProject(config);
-    if (!compilerProject) {
-      snapshot.dispose();
-      this.report(`Cannot load TypeScript project ${config}: no configured project was created.`);
-      return undefined;
+    let retained = false;
+    try {
+      const compilerProject = snapshot.getConfiguredProject(config);
+      if (!compilerProject) {
+        this.report(`Cannot load TypeScript project ${config}: no configured project was created.`);
+        return undefined;
+      }
+      if (reportProjectErrors(compilerProject, config, this.report)) return undefined;
+      retained = true;
+      return { snapshot, overlays, stale: false };
+    } finally {
+      if (!retained) snapshot.dispose();
     }
-    if (reportProjectErrors(compilerProject, config, this.report)) {
-      snapshot.dispose();
-      return undefined;
-    }
-    return { snapshot, overlays, stale: false };
   }
 
   private replaceProject(
@@ -206,24 +208,28 @@ export class CheckerProjects {
       ),
       openFiles: [...overlays.keys()],
     });
-    const compilerProject = snapshot.getConfiguredProject(config);
-    if (!compilerProject) {
-      snapshot.dispose();
+    let retained = false;
+    try {
+      const compilerProject = snapshot.getConfiguredProject(config);
+      if (!compilerProject) {
+        previous.snapshot.dispose();
+        this.projects.delete(config);
+        this.report(`Cannot load TypeScript project ${config}: no configured project was created.`);
+        return undefined;
+      }
+      if (reportProjectErrors(compilerProject, config, this.report)) {
+        previous.snapshot.dispose();
+        this.projects.delete(config);
+        return undefined;
+      }
       previous.snapshot.dispose();
-      this.projects.delete(config);
-      this.report(`Cannot load TypeScript project ${config}: no configured project was created.`);
-      return undefined;
+      const next = { snapshot, overlays, stale: false };
+      this.projects.set(config, next);
+      retained = true;
+      return next;
+    } finally {
+      if (!retained) snapshot.dispose();
     }
-    if (reportProjectErrors(compilerProject, config, this.report)) {
-      snapshot.dispose();
-      previous.snapshot.dispose();
-      this.projects.delete(config);
-      return undefined;
-    }
-    previous.snapshot.dispose();
-    const next = { snapshot, overlays, stale: false };
-    this.projects.set(config, next);
-    return next;
   }
 
   private hasRemovedOverlays(
