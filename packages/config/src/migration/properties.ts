@@ -54,11 +54,10 @@ function migratePropertySyntax(
 function migratePropertySyntaxMatch(
   source: string,
   tag: AuthoredDocTag,
-  property: ReturnType<typeof parseCssDocPropertyName>,
+  property: NonNullable<ReturnType<typeof parseCssDocPropertyName>>,
   tail: string,
   match: RegExpExecArray | null,
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
-  if (!property) return { edits: [], issues: [] };
   if (!match) {
     return {
       edits: [],
@@ -70,10 +69,9 @@ function migratePropertySyntaxMatch(
   const descriptorStart = argumentStart + property.authoredName.length + match[0].indexOf("<");
   const start =
     argumentStart === -1 ? undefined : sourceOffsetFromTagText(source, tag, descriptorStart);
-  const end = start === undefined ? undefined : start + syntax.length;
+  if (start === undefined) return { edits: [], issues: propertySyntaxReview(source, tag) };
+  const end = start + syntax.length;
   if (
-    start === undefined ||
-    end === undefined ||
     source.slice(start, end) !== syntax ||
     tag.headerMetadata.some((metadata) => metadata.tag === "syntax")
   ) {

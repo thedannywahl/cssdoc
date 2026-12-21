@@ -6,7 +6,12 @@ import { parse as parseJsonc, type ParseError } from "jsonc-parser";
 
 import { readUtf8File as readMigrationInput } from "../read-utf8.ts";
 import type { migrateConfigText } from "./config.ts";
-import { isStructureIgnoreList, sha256 as hash, type CssDocConfigMigrationFile } from "./report.ts";
+import {
+  isRecord,
+  isStructureIgnoreList,
+  sha256 as hash,
+  type CssDocConfigMigrationFile,
+} from "./report.ts";
 
 /** Text migration function used when reviewing inherited configuration. */
 type MigrationTextTransform = typeof migrateConfigText;
@@ -60,7 +65,7 @@ function inheritedStructureIgnore(
 export function parseInheritedConfig(text: string, file: string): object {
   const errors: ParseError[] = [];
   const value: unknown = parseJsonc(maskLeadingBom(text), errors, { allowTrailingComma: true });
-  if (errors.length > 0 || typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (errors.length > 0 || !isRecord(value)) {
     throw new Error(`Cannot parse config ${file}.`);
   }
   return value;
@@ -220,7 +225,7 @@ export function legacyStructureOperation(
 function parseLegacyOperationConfig(source: string): object | undefined {
   const errors: ParseError[] = [];
   const config: unknown = parseJsonc(maskLeadingBom(source), errors, { allowTrailingComma: true });
-  if (errors.length > 0 || typeof config !== "object" || config === null || Array.isArray(config)) {
+  if (errors.length > 0 || !isRecord(config)) {
     return undefined;
   }
   return config;
@@ -235,10 +240,7 @@ function legacyOperationFromConfig(
   if (isStructureIgnoreList(legacy)) return { kind: "add", patterns: legacy };
   if (Object.hasOwn(config, "structureIgnore")) return undefined;
   const ruleOptions: unknown = Reflect.get(config, "ruleOptions");
-  if (
-    ruleOptions !== undefined &&
-    (typeof ruleOptions !== "object" || ruleOptions === null || Array.isArray(ruleOptions))
-  ) {
+  if (ruleOptions !== undefined && !isRecord(ruleOptions)) {
     return undefined;
   }
   if (ruleOptions !== undefined && inheritedRuleOption(ruleOptions, "config") !== undefined) {
