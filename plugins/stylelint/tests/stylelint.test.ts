@@ -32,7 +32,7 @@ test.each([{ modifierConvention: "rscss" }, { structureIgnore: ["vendor-*"] }])(
 );
 
 // The fixtures use the rscss convention from their cssdoc configuration.
-const lint = async (code: string): Promise<Array<{ text: string; rule: string | undefined }>> => {
+const lintWarnings = async (code: string) => {
   const result = await stylelint.lint({
     code,
     codeFilename: rscssFile,
@@ -43,28 +43,20 @@ const lint = async (code: string): Promise<Array<{ text: string; rule: string | 
       },
     },
   });
-  return result.results[0].warnings.map((w) => ({ text: w.text, rule: w.rule }));
+  return result.results[0].warnings;
 };
+
+const lint = async (code: string): Promise<Array<{ text: string; rule: string | undefined }>> =>
+  (await lintWarnings(code)).map((w) => ({ text: w.text, rule: w.rule }));
 
 const lintRanged = async (
   code: string,
-): Promise<Array<{ text: string; line: number; endLine?: number }>> => {
-  const result = await stylelint.lint({
-    code,
-    codeFilename: rscssFile,
-    config: {
-      plugins: [plugin],
-      rules: {
-        [ruleName]: [true, { rules: { "missing-summary": "warn" } }],
-      },
-    },
-  });
-  return result.results[0].warnings.map((w) => ({
+): Promise<Array<{ text: string; line: number; endLine?: number }>> =>
+  (await lintWarnings(code)).map((w) => ({
     text: w.text,
     line: w.line,
     endLine: w.endLine,
   }));
-};
 
 test.each([
   [
