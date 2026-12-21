@@ -7,6 +7,7 @@ import { expect, test } from "vite-plus/test";
 
 import { internalRecordProjection } from "../../../fixtures/tests/internal-record-projection.ts";
 import {
+  expectDuplicateDestinations,
   expectObstructedDestination,
   rejectUnsafeManifest,
 } from "../../../fixtures/tests/output-destination-assertions.ts";
@@ -80,17 +81,8 @@ test("HTML single-source builds require a portable source key and reject arrays"
 test("preflights duplicate HTML output destinations before writing", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-collision-"));
 
-  expect(() =>
-    buildHtml({
-      css: "/** @component first */ .first {}\n/** @component second */ .second {}",
-      sourceKey: "fixture.css",
-      outDir,
-      destinations: {
-        first: "shared",
-        second: "shared",
-      },
-    }),
-  ).toThrow(/output destination collision/u);
+  expectDuplicateDestinations(outDir, buildHtml);
+
   expect(existsSync(outDir)).toBe(true);
   expect(readdirSync(outDir)).toEqual([]);
 });

@@ -14,7 +14,10 @@ import { join } from "node:path";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
-import { expectObstructedDestination } from "../../../fixtures/tests/output-destination-assertions.ts";
+import {
+  expectDuplicateDestinations,
+  expectObstructedDestination,
+} from "../../../fixtures/tests/output-destination-assertions.ts";
 import { privateExampleProjection } from "../../../fixtures/tests/private-example-projection.ts";
 import { MEMBER_LINKS_CSS } from "../../../fixtures/tests/render-fixtures.ts";
 import { inheritedRelatedFixture } from "../../../packages/index/tests/inherited-related-fixture.ts";
@@ -288,17 +291,8 @@ test("doesn't publish links to private related or member records", () => {
 test("preflights duplicate Markdown output destinations before writing", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-collision-"));
 
-  expect(() =>
-    buildCssApi({
-      css: "/** @component first */ .first {}\n/** @component second */ .second {}",
-      sourceKey: "fixture.css",
-      outDir,
-      destinations: {
-        first: "shared",
-        second: "shared",
-      },
-    }),
-  ).toThrow(/output destination collision/u);
+  expectDuplicateDestinations(outDir, buildCssApi);
+
   expect(existsSync(outDir)).toBe(true);
   expect(readdirSync(outDir)).toEqual([]);
 });

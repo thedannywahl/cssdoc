@@ -3,15 +3,14 @@ import { join } from "node:path";
 
 import { expect } from "vite-plus/test";
 
-export function expectObstructedDestination(
-  outDir: string,
-  build: (options: {
-    css: string;
-    sourceKey: string;
-    outDir: string;
-    destinations: Record<string, string>;
-  }) => unknown,
-): void {
+type BuildOutput = (options: {
+  css: string;
+  sourceKey: string;
+  outDir: string;
+  destinations: Record<string, string>;
+}) => unknown;
+
+export function expectObstructedDestination(outDir: string, build: BuildOutput): void {
   writeFileSync(join(outDir, "forms"), "keep");
 
   expect(() =>
@@ -22,6 +21,17 @@ export function expectObstructedDestination(
       destinations: { button: "forms/button" },
     }),
   ).toThrow(/not a directory/u);
+}
+
+export function expectDuplicateDestinations(outDir: string, build: BuildOutput): void {
+  expect(() =>
+    build({
+      css: "/** @component first */ .first {}\n/** @component second */ .second {}",
+      sourceKey: "fixture.css",
+      outDir,
+      destinations: { first: "shared", second: "shared" },
+    }),
+  ).toThrow(/output destination collision/u);
 }
 
 export function rejectUnsafeManifest(
