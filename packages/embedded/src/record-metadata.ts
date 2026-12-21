@@ -1,6 +1,6 @@
 import type { CssDocEntry, CssSource } from "@cssdoc/core";
 
-import { detectEmbeddedHost } from "./host-detection.ts";
+import { resolveEmbeddedHost } from "./host-detection.ts";
 import type { EmbeddedHost } from "./host-types.ts";
 import type { CssProjection } from "./interpolation-ranges.ts";
 import type { JavaScriptCssScanner } from "./javascript-scanner.ts";
@@ -96,8 +96,7 @@ function applyRecordMetadata(
   },
 ): CssDocEntry[] {
   if (!options.applyTemplateMetadata) return entries;
-  const host =
-    options.host && options.host !== "auto" ? options.host : detectEmbeddedHost(options.filename);
+  const host = resolveEmbeddedHost(options.host, options.filename);
   if (host !== "js" && (host !== undefined || !options.scanJavaScript)) {
     throw new TypeError("Template metadata requires a JavaScript source.");
   }

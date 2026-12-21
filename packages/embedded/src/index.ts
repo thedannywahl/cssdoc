@@ -45,7 +45,7 @@ import {
 } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
-import { detectEmbeddedHost } from "./host-detection.ts";
+import { resolveEmbeddedHost } from "./host-detection.ts";
 import type { EmbeddedOptions } from "./host-options.ts";
 import type { CssDialect, EmbeddedCssRegion, EmbeddedHost } from "./host-types.ts";
 import { blankStatements, statementInterpolations } from "./interpolation-context.ts";
@@ -560,7 +560,7 @@ function scan(
   source: string,
   opts: EmbeddedOptions,
 ): { regions: Region[]; masks: Mask[]; comments: Mask[]; blanks: Mask[] } {
-  const host = opts.host && opts.host !== "auto" ? opts.host : detectEmbeddedHost(opts.filename);
+  const host = resolveEmbeddedHost(opts.host, opts.filename);
   const tags = opts.tags ?? DEFAULT_TAGS;
   if (opts.scanJavaScript) {
     if (host && host !== "js") throw new TypeError("JavaScript scanners require a JS host.");
