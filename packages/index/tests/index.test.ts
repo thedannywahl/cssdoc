@@ -741,6 +741,17 @@ function conditionFixture<Result>(
   return { css, index, resolve };
 }
 
+function expectAmbiguousCondition(result: unknown): void {
+  expect(result).toMatchObject({
+    status: "ambiguous",
+    stage: "member",
+    candidates: [
+      { occurrence: { span: { start: { line: 2 } } }, record: { sourceKey: "cards.css" } },
+      { occurrence: { span: { start: { line: 6 } } } },
+    ],
+  });
+}
+
 function mediaFixture() {
   const css = `/** @component card */
 @media screen and (min-width: 40rem) {
@@ -772,14 +783,9 @@ test("media members preserve owned source occurrences and ambiguity", () => {
     "(width: 9007199254740992px)",
     "(width: 9007199254740993px)",
   ]);
-  expect(resolve(String.raw`card#media(scr\65 en and (min-width: 40rem))`)).toMatchObject({
-    status: "ambiguous",
-    stage: "member",
-    candidates: [
-      { occurrence: { span: { start: { line: 2 } } }, record: { sourceKey: "cards.css" } },
-      { occurrence: { span: { start: { line: 6 } } } },
-    ],
-  });
+
+  expectAmbiguousCondition(resolve(String.raw`card#media(scr\65 en and (min-width: 40rem))`));
+
   expect(resolve("card#media((orientation: LANDSCAPE))")).toMatchObject({ status: "resolved" });
   expect(resolve("card#media((width>30px))")).toMatchObject({ status: "resolved" });
   expect(resolve("card#media((color), (hover))")).toMatchObject({ status: "resolved" });
@@ -861,14 +867,9 @@ test("container members preserve owned occurrences and named query identity", ()
     "layout (width > 30px)",
     "(width: .50px)",
   ]);
-  expect(resolve(String.raw`card#container(Lay\6f ut (width>30px))`)).toMatchObject({
-    status: "ambiguous",
-    stage: "member",
-    candidates: [
-      { occurrence: { span: { start: { line: 2 } } }, record: { sourceKey: "cards.css" } },
-      { occurrence: { span: { start: { line: 6 } } } },
-    ],
-  });
+
+  expectAmbiguousCondition(resolve(String.raw`card#container(Lay\6f ut (width>30px))`));
+
   expect(resolve("card#container(layout (width > 30px))")).toMatchObject({
     status: "resolved",
     candidate: { occurrence: { span: { start: { line: 7 } } } },
@@ -1048,14 +1049,9 @@ test("supports members preserve occurrences and value case sensitivity", () => {
     "(DISPLAY:grid)",
     "(font-family: MyFont)",
   ]);
-  expect(resolve(String.raw`card#supports((d\69 splay: grid))`)).toMatchObject({
-    status: "ambiguous",
-    stage: "member",
-    candidates: [
-      { occurrence: { span: { start: { line: 2 } } }, record: { sourceKey: "cards.css" } },
-      { occurrence: { span: { start: { line: 6 } } } },
-    ],
-  });
+
+  expectAmbiguousCondition(resolve(String.raw`card#supports((d\69 splay: grid))`));
+
   expect(resolve("card#supports((width: 1px))")).toMatchObject({
     status: "resolved",
     candidate: { occurrence: { span: { start: { line: 4 } } } },
