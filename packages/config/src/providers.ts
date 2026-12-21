@@ -403,11 +403,10 @@ export function createProviderResultLoader(): (config: CssDocConfigFile) => Reso
       return structuredClone(cached.entries);
     }
     const entries = config ? loadStylesheet(path, config) : loadModel(path);
-    if (cache.size >= 256 && !cache.has(path)) {
-      const oldest = cache.keys().next().value;
-      if (oldest !== undefined) cache.delete(oldest);
-    }
     cache.set(path, { version, config: cacheConfig, entries });
+    if (cache.size > 256) {
+      cache.delete(cache.keys().next().value!);
+    }
     return structuredClone(entries);
   };
   return (config) => resolveProvidersWithLoader(config, {}, load);

@@ -322,6 +322,41 @@ test("cached provider files refresh on source, config-chain, and glob changes", 
   expect(load(config).entries[0].name).toBe("button");
 });
 
+test("updating a full provider cache preserves FIFO eviction order", () => {
+  const { dir, config } = fixture([{ path: "./vendor/*.css" }]);
+  const vendor = join(dir, "vendor");
+  mkdirSync(vendor);
+  const file = (index: number) => join(vendor, `${String(index).padStart(3, "0")}.css`);
+  for (let index = 0; index < 256; index++) {
+    writeFileSync(file(index), `/** @component c${index} */ .c${index} {}`);
+  }
+  const singleConfig = (index: number) => {
+    const path = join(dir, `single-${index}.json`);
+    const relative = `./vendor/${String(index).padStart(3, "0")}.css`;
+    writeFileSync(path, JSON.stringify({ configVersion: 1, providers: [{ path: relative }] }));
+    return CssDocConfigFile.loadFile(path);
+  };
+  const first = singleConfig(0);
+  const second = singleConfig(1);
+  const extra = singleConfig(256);
+  const load = createProviderLoader();
+  const reads = vi.spyOn(utf8, "readUtf8File");
+  load(config);
+
+  writeFileSync(file(0), "/** @component c0 - Updated. */ .c0 {}");
+
+  expect(load(first).entries[0].summary).toContain("Updated.");
+
+  writeFileSync(file(256), "/** @component c256 */ .c256 {}");
+  load(extra);
+  reads.mockClear();
+
+  expect(load(second).entries[0].name).toBe("c1");
+  expect(reads).not.toHaveBeenCalledWith(file(1));
+  expect(load(first).entries[0].name).toBe("c0");
+  expect(reads).toHaveBeenCalledWith(file(0));
+});
+
 test("cached provider files follow newly added and removed nearest configs", () => {
   const { dir, config } = fixture([{ path: "./vendor/button.css" }]);
   const vendor = join(dir, "vendor");
