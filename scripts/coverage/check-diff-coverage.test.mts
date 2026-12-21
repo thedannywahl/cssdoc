@@ -151,6 +151,13 @@ test("skips docs-only changes and refuses partially staged input", () => {
   expect(run(directory).stderr).toContain("working tree to match the index");
 }, 30_000);
 
+test("refuses PR coverage when the working tree differs from HEAD", () => {
+  const { directory, base } = fixture();
+  writeFileSync(join(directory, source), "export const changed = 1;\n");
+
+  expect(run(directory, ["--base", base]).stderr).toContain("working tree to match HEAD");
+});
+
 function mockVp(directory: string, covered: number, afterTest = "") {
   const bin = join(directory, ".coverage-reports");
   mkdirSync(bin);

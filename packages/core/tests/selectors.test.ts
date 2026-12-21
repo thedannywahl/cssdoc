@@ -5,6 +5,7 @@ import {
   isStandalonePartUnion,
   selectorPartCandidates,
   selectorPartClassNames,
+  selectorPartFamilyName,
   selectorPartName,
   splitAstPartArg,
 } from "../src/part-identity.ts";
@@ -32,6 +33,14 @@ test("derives part identities only from the final selector compound", () => {
     selector: ".card .icon",
     name: "glyph",
   });
+});
+
+test("wildcard part families require exactly one bare class", () => {
+  expect(selectorPartFamilyName(".icon*")).toBe("icon*");
+
+  for (const selector of [".icon", "icon*", ".icon *", ".icon,.label*", ".icon.large*"]) {
+    expect(selectorPartFamilyName(selector)).toBeUndefined();
+  }
 });
 
 test.each([

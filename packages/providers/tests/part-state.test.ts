@@ -125,6 +125,20 @@ test("reports malformed qualified state subjects as invalid", () => {
   });
 });
 
+test("suggests enabling a configurable pseudo-class for a missing part state", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:hover - Hover.
+ */
+.card {}
+.card__body:hover {}`);
+  const diagnostic = lintModel(index).find(
+    (item) => item.tag === "cssstate" && item.rule === "surface-not-found",
+  );
+
+  expect(diagnostic?.message).toContain("Add it to `statePseudoClasses`");
+});
+
 test("does not mistake a private root state for a part-state description", () => {
   const index = createIndex(`/** @component card
  * @cssstate :disabled {@private} - Root.

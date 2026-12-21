@@ -437,6 +437,15 @@ test("reports collisions between pseudo documentation aliases on one part", () =
   expect(diagnostics).toHaveLength(2);
 });
 
+test("checks pseudo aliases against undocumented sibling pseudos", () => {
+  const indexed = createIndex(`/** @component card
+ * @pseudo .card__body::before {@as decoration} - Before.
+ */ .card {}
+.card__body::before, .card__body::after {}`);
+
+  expect(lintModel(indexed).filter(({ rule }) => rule === "ambiguous-surface")).toEqual([]);
+});
+
 test("checks pseudo alias conflicts against the final valid name for each surface", () => {
   const indexed = createIndex(`/** @component card
  * @pseudo .card__body::before {@as decoration} - Earlier.

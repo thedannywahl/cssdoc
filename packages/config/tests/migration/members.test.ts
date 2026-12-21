@@ -3,7 +3,11 @@ import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { migrateCssDocDirectivesText } from "../../src/migrate.ts";
-import { inspectLegacyNames } from "../../src/migration/members.ts";
+import {
+  inspectLegacyMembers,
+  inspectLegacyNames,
+  inspectLegacyStructureRestrictions,
+} from "../../src/migration/members.ts";
 
 test("migrates legacy member lists to the canonical parent-side tag", () => {
   const source = ["/**", " * @component tabs", " * @members tab, panel", " */", ".tabs {}"].join(
@@ -36,6 +40,26 @@ test("reports malformed legacy member lists without changing their source", () =
 
   expect(result.content).toBe(source);
   expect(result.report.files[0]?.issues[0]?.reason).toContain('legacy "@members" list');
+});
+
+test("refuses member list edits without an isolated source line", () => {
+  const source = "/** @component tabs\n * @members tab, panel */\n.tabs {}";
+  const result = migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "tabs.css",
+  });
+
+  expect(result.content).toBe(source);
+  expect(result.report.files[0]?.issues[0]?.reason).toContain(
+    "isn't an isolated single-line block",
+  );
+});
+
+test("ignores member-list spans that no longer map to the source", () => {
+  const source = "/** @component tabs\n * @members tab, panel\n */\n.tabs {}";
+  const result = inspectLegacyMembers("", createIndex(source));
+
+  expect(result).toEqual({ edits: [], issues: [] });
 });
 
 test("migrates positional membership restrictions to explicit metadata", () => {
@@ -144,6 +168,23 @@ test("reports unsupported nested @structure restriction syntax without rewriting
     status: "needs-review",
     issues: [expect.objectContaining({ code: "unsupported-legacy-syntax" })],
   });
+});
+
+test("refuses nested restriction edits when the source has changed", () => {
+  const source = `/** @component tabs
+ * @structure
+ * .tabs {
+ *   @member tab private {}
+ * }
+ */
+.tabs {}`;
+  const result = inspectLegacyStructureRestrictions(
+    source.replace("private", "Private"),
+    createIndex(source),
+  );
+
+  expect(result.edits).toEqual([]);
+  expect(result.issues[0]?.reason).toContain("couldn't be mapped");
 });
 
 test("reports prose that could be mistaken for positional membership metadata", () => {
