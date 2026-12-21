@@ -74,6 +74,16 @@ export const MEMBER_LINKS_CSS = `/** @component card
 .card__badge {}
 /** @component other */ .other {}`;
 
+export const TOKEN_GUIDANCE_CSS = `/** @component card
+ * @token --card-radius - See {@link component:other | Guide}.
+ * @token --card-secret - See {@link component:secret | Hidden}.
+ * @token - General <img src="https://example.test/x"> guidance.
+ */
+.card { border-radius: var(--card-radius); padding: var(--card-owned); color: var(--card-secret); }
+@property --card-owned { syntax: "<length>"; inherits: false; initial-value: 0px; }
+/** @component other */ .other {}
+/** @component secret {@private} */ .secret {}`;
+
 export const MEMBER_NAMES_CSS = `/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.
  * @part .button__icon {@as glyph} - Icon.

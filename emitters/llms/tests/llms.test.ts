@@ -12,6 +12,7 @@ import {
   PART_PSEUDO_CSS,
   PART_STATE_CSS,
   PRIVATE_LINK_LABEL_CSS,
+  TOKEN_GUIDANCE_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
 import { renderLlms, writeLlms } from "../src/index.ts";
 
@@ -261,15 +262,7 @@ test("renders BEM modifier names without inventing a prefix", () => {
 });
 
 test("includes consumed tokens and guidance without duplicating declarations", () => {
-  const entries = parseCssDocs(`/** @component card
- * @token --card-radius - See {@link component:other | Guide}.
- * @token --card-secret - See {@link component:secret | Hidden}.
- * @token - General <img src="https://example.test/x"> guidance.
- */
-.card { border-radius: var(--card-radius); padding: var(--card-owned); color: var(--card-secret); }
-@property --card-owned { syntax: "<length>"; inherits: false; initial-value: 0px; }
-/** @component other */ .other {}
-/** @component secret {@private} */ .secret {}`);
+  const entries = parseCssDocs(TOKEN_GUIDANCE_CSS);
   const digest = renderLlms(entries);
 
   expect(digest).toContain("Tokens consumed: `--card-radius` (See [Guide](./other.md).)");
