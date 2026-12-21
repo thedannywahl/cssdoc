@@ -61,6 +61,13 @@ test("highlights undivided subjects and header-only metadata without overlap", (
   expect(spans.every((span, i) => i === 0 || spans[i - 1].end <= span.start)).toBe(true);
 });
 
+test("does not highlight empty structure content or prose as selectors", () => {
+  const source = "/** @remarks - .example { color: red }\n * @structure\n */";
+  const spans = highlightDocComment(source);
+
+  expect(spans.filter((span) => span.role === "structureSelector")).toEqual([]);
+});
+
 const HEADER_ARGUMENT_CASES: ReadonlyArray<{
   header: string;
   args: readonly string[];

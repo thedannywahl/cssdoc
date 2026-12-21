@@ -100,6 +100,7 @@ function addStructureHighlights(
   block: DocCommentBlock,
   start: number,
 ): void {
+  if (start === block.text.length) return;
   const text = block.text.slice(start);
   const state: StructureHighlightState = {
     text,
@@ -433,9 +434,7 @@ function highlightBlock(
     configuration,
     definition.canonicalName,
   );
-  if (definition.canonicalName === "structure") {
-    addStructureHighlights(result, block, structureStart);
-  }
+  addStructureHighlights(result, block, structureStart);
 }
 
 /** Highlights a block header with or without a prose divider. */
