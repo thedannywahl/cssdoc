@@ -35,6 +35,20 @@ function positionOf(text: string, snippet: string, token: string) {
   return { line: lines.length - 1, character: (lines.at(-1)?.length ?? 0) + 1 };
 }
 
+async function hoverAt(
+  client: Client,
+  name: string,
+  text: string,
+  snippet: string,
+  token: string,
+): Promise<string> {
+  const hover = await client.sendRequest<{ contents: { value: string } }>("textDocument/hover", {
+    textDocument: { uri: uri(name) },
+    position: positionOf(text, snippet, token),
+  });
+  return hover.contents.value;
+}
+
 async function change(
   client: Client,
   publications: Publications,
@@ -153,15 +167,15 @@ async function checkConsumerEdits(client: Client, publications: Publications): P
 
 async function checkEmbeddedExamples(client: Client, publications: Publications): Promise<void> {
   const rscss = source("rscss/rscss-convention.ts");
-  const rscssHover = await client.sendRequest<{ contents: { value: string } }>(
-    "textDocument/hover",
-    {
-      textDocument: { uri: uri("rscss/rscss-convention.ts") },
-      position: positionOf(rscss, "  .form-field.-size-large {", "-size-large"),
-    },
+  const rscssHover = await hoverAt(
+    client,
+    "rscss/rscss-convention.ts",
+    rscss,
+    "  .form-field.-size-large {",
+    "-size-large",
   );
 
-  expect(rscssHover.contents.value).toContain("Spacious form field");
+  expect(rscssHover).toContain("Spacious form field");
 
   await change(
     client,
@@ -176,15 +190,15 @@ async function checkEmbeddedExamples(client: Client, publications: Publications)
   );
 
   const interpolation = source("interpolation.ts");
-  const dynamicHover = await client.sendRequest<{ contents: { value: string } }>(
-    "textDocument/hover",
-    {
-      textDocument: { uri: uri("interpolation.ts") },
-      position: positionOf(interpolation, ".tile--size-${size} {", ".tile--size-"),
-    },
+  const dynamicHover = await hoverAt(
+    client,
+    "interpolation.ts",
+    interpolation,
+    ".tile--size-${size} {",
+    ".tile--size-",
   );
 
-  expect(dynamicHover.contents.value).toContain("runtime-selected tile size");
+  expect(dynamicHover).toContain("runtime-selected tile size");
 
   await change(
     client,
@@ -198,32 +212,29 @@ async function checkEmbeddedExamples(client: Client, publications: Publications)
 
 async function checkAuthoring(client: Client, publications: Publications): Promise<void> {
   const css = source("components.css");
-  const partHover = await client.sendRequest<{ contents: { value: string } }>(
-    "textDocument/hover",
-    {
-      textDocument: { uri: uri("components.css") },
-      position: positionOf(css, ".card__body--compact {", ".card__body--compact"),
-    },
+  const partHover = await hoverAt(
+    client,
+    "components.css",
+    css,
+    ".card__body--compact {",
+    ".card__body--compact",
   );
 
-  expect(partHover.contents.value).toContain("Reduces spacing in the card body");
+  expect(partHover).toContain("Reduces spacing in the card body");
 
-  const pseudoHover = await client.sendRequest<{ contents: { value: string } }>(
-    "textDocument/hover",
-    {
-      textDocument: { uri: uri("components.css") },
-      position: positionOf(css, "@pseudo .card__body::before - A decorative line", "::before"),
-    },
+  const pseudoHover = await hoverAt(
+    client,
+    "components.css",
+    css,
+    "@pseudo .card__body::before - A decorative line",
+    "::before",
   );
 
-  expect(pseudoHover.contents.value).toContain("decorative line above the body");
+  expect(pseudoHover).toContain("decorative line above the body");
 
-  const refHover = await client.sendRequest<{ contents: { value: string } }>("textDocument/hover", {
-    textDocument: { uri: uri("components.css") },
-    position: positionOf(css, " * @ref 2\n", "ref 2"),
-  });
+  const refHover = await hoverAt(client, "components.css", css, " * @ref 2\n", "ref 2");
 
-  expect(refHover.contents.value).toContain("Overflow must be hidden");
+  expect(refHover).toContain("Overflow must be hidden");
 
   await change(
     client,
