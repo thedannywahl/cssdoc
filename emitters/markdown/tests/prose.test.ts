@@ -34,44 +34,39 @@ test("normalizeProseMarkdown accepts only unindented markers followed by a liter
   );
 });
 
-test("multiline @remarks with bullet list renders list items as separate Markdown lines", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component wrapper - App-shell row.",
+test.each([
+  {
+    title: "multiline @remarks with bullet lists",
+    lines: [
       " * @remarks",
       " * ✅ Use when:",
       " * - Building a full product page",
       " * - The page uses GlobalNav",
       " * 🚫 Don't use when:",
       " * - Building a Modal",
-      " */",
-      ".wrapper {}",
-    ].join("\n"),
-  );
-  const md = renderEntry(entry);
-
-  // The blank line must precede each list block so CommonMark recognises the items as a list.
-  expect(md).toContain("✅ Use when:\n\n- Building a full product page");
-  expect(md).toContain("🚫 Don't use when:\n\n- Building a Modal");
-});
-
-test("multiline accessibility remarks render list items as separate Markdown lines", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component wrapper - App-shell row.",
+    ],
+    expected: [
+      "✅ Use when:\n\n- Building a full product page",
+      "🚫 Don't use when:\n\n- Building a Modal",
+    ],
+  },
+  {
+    title: "multiline accessibility remarks",
+    lines: [
       " * @remarks a11y -",
       " * Guidance:",
       " * - Map the main area to a landmark",
       " * - Give ContentTabList role=navigation",
-      " */",
-      ".wrapper {}",
-    ].join("\n"),
+    ],
+    expected: ["Guidance:\n\n- Map the main area to a landmark"],
+  },
+])("$title render list items as separate Markdown lines", ({ lines, expected }) => {
+  const [entry] = parseCssDocs(
+    ["/**", " * @component wrapper - App-shell row.", ...lines, " */", ".wrapper {}"].join("\n"),
   );
   const md = renderEntry(entry);
 
-  expect(md).toContain("Guidance:\n\n- Map the main area to a landmark");
+  for (const fragment of expected) expect(md).toContain(fragment);
 });
 
 test("escapes repeated Vue and table delimiters while preserving code spans", () => {
