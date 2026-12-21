@@ -12,6 +12,7 @@ import { CSSDOC_TAGS } from "../../spec/src/index.ts";
 import {
   createRootFixture,
   lintInRootAndCli,
+  lintInRootAndCore,
   isObject,
   parseLintOutput,
 } from "./toolchain-fixture.ts";
@@ -273,13 +274,7 @@ test("lint keeps declarations separate without splitting destructuring or loop i
         "}",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -315,13 +310,7 @@ test("lint permits regex contracts consistently across native and JavaScript che
       "regexp(prefer-named-capture-group)",
       "regexp(no-control-character)",
     ]);
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout).diagnostics.filter(({ code }) => incompatible.has(code)),
@@ -546,13 +535,7 @@ test("lint avoids redundant switch blocks while preserving lexical case scope", 
         "}",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
 
       const { diagnostics } = parseLintOutput(result.stdout);
@@ -604,13 +587,7 @@ test("lint checks Oxc correctness without rejecting valid numeric and ownership 
         "export function accumulating(items: readonly number[]): number[] { return items.reduce<number[]>((acc, item) => [...acc, item], []); }",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -654,13 +631,7 @@ test("lint narrows unknown conditions while preserving known truthiness and retu
         "export function explicit(value: unknown): boolean { return typeof value === 'string' && value.length > 0; }",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
 
       const { diagnostics } = parseLintOutput(result.stdout);
@@ -696,13 +667,7 @@ test("lint distinguishes redundant iterator arrays from explicit snapshots", () 
         "console.error(redundant, direct, snapshot.some((value) => value === 1));",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -735,13 +700,7 @@ test("lint validates statically resolved regex constructor patterns", () => {
         'console.error(new RegExp("(", "u"));',
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
       const { diagnostics } = parseLintOutput(result.stdout);
@@ -794,13 +753,7 @@ test("lint normalizes literal spelling, catch names, and DOM data attributes", (
         "export function modern(node) { delete node.dataset.ready; }",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -845,13 +798,7 @@ test("lint uses suffixes for simple array types and generics for complex array t
         "export type Tuple = Array<[number, string]>;",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -962,13 +909,7 @@ test("lint rejects unrelated generic parameters but preserves input-output relat
         "export function identity<T>(value: T): T { return value; }",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInRootAndCore(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)

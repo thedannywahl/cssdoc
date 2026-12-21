@@ -11,6 +11,19 @@ export function* lintInRootAndCli(root: string, file: string): Generator<SpawnSy
   }
 }
 
+export function* lintInRootAndCore(
+  root: string,
+  file: string,
+): Generator<SpawnSyncReturns<string>> {
+  for (const cwd of [root, join(root, "packages/core")]) {
+    yield spawnSync(
+      "vp",
+      ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
+      { cwd, encoding: "utf8" },
+    );
+  }
+}
+
 export function createRootFixture(root: string, prefix: string): string {
   const directory = join(root, ".test-tmp");
   mkdirSync(directory, { recursive: true });
