@@ -11,6 +11,10 @@ import { load } from "../src/index.ts";
 
 const tsconfig = fileURLToPath(new URL("../../../docs/tsconfig.typedoc.json", import.meta.url));
 
+function fixtureRenderEvent(out: string): RendererEvent {
+  return new RendererEvent(out, new ProjectReflection("fixture", new ValidatingFileRegistry()), []);
+}
+
 test("the render event discovers a config or skips CSS output when none exists", async () => {
   const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-discovery-"));
   const app = await Application.bootstrap({ plugin: [], tsconfig });
@@ -18,11 +22,7 @@ test("the render event discovers a config or skips CSS output when none exists",
   try {
     load(app);
     const error = vi.spyOn(app.logger, "error").mockReturnValue(undefined);
-    const event = new RendererEvent(
-      out,
-      new ProjectReflection("fixture", new ValidatingFileRegistry()),
-      [],
-    );
+    const event = fixtureRenderEvent(out);
     app.renderer.trigger(RendererEvent.END, event);
 
     expect(error).not.toHaveBeenCalled();
@@ -45,11 +45,7 @@ test("the render event emits configured CSS pages and sidebar entries", async ()
   try {
     const app = await Application.bootstrap({ plugin: [], tsconfig });
     load(app);
-    const event = new RendererEvent(
-      out,
-      new ProjectReflection("fixture", new ValidatingFileRegistry()),
-      [],
-    );
+    const event = fixtureRenderEvent(out);
     const css = join(out, "input.css");
     const config = join(out, "cssdoc.json");
     writeFileSync(
@@ -94,10 +90,7 @@ test("the render event reports incomplete project sources without writing pages"
     writeFileSync(config, '{"configVersion": 1, "sources": ["*.css"]}');
     writeFileSync(join(out, "broken.css"), ".broken {");
     app.options.setValue("cssdocConfig", config);
-    app.renderer.trigger(
-      RendererEvent.END,
-      new RendererEvent(out, new ProjectReflection("fixture", new ValidatingFileRegistry()), []),
-    );
+    app.renderer.trigger(RendererEvent.END, fixtureRenderEvent(out));
 
     expect(error).toHaveBeenCalledWith(expect.stringContaining("broken.css"));
     expect(existsSync(join(out, "css"))).toBe(false);
@@ -116,11 +109,7 @@ test("the render event forwards an explicitly set global precedence to the proje
     writeFileSync(configPath, '{"configVersion": 1}');
     writeFileSync(join(out, "input.css"), "/** @component button */ .button {}");
     app.options.setValue("cssdocConfig", configPath);
-    const event = new RendererEvent(
-      out,
-      new ProjectReflection("fixture", new ValidatingFileRegistry()),
-      [],
-    );
+    const event = fixtureRenderEvent(out);
     app.renderer.trigger(RendererEvent.END, event);
 
     expect(loadProject).toHaveBeenLastCalledWith(expect.anything(), {
@@ -148,11 +137,7 @@ test("the render event reports an invalid config instead of emitting pages", asy
     writeFileSync(css, "/** @component button */ .button {}");
     writeFileSync(config, "{ invalid");
     app.options.setValue("cssdocConfig", config);
-    const event = new RendererEvent(
-      out,
-      new ProjectReflection("fixture", new ValidatingFileRegistry()),
-      [],
-    );
+    const event = fixtureRenderEvent(out);
     app.renderer.trigger(RendererEvent.END, event);
 
     expect(error).toHaveBeenCalledWith(expect.stringContaining("Invalid JSON"));
@@ -188,11 +173,7 @@ test("the render event accepts configured custom remark sections", async () => {
       }),
     );
     app.options.setValue("cssdocConfig", config);
-    const event = new RendererEvent(
-      out,
-      new ProjectReflection("fixture", new ValidatingFileRegistry()),
-      [],
-    );
+    const event = fixtureRenderEvent(out);
     app.renderer.trigger(RendererEvent.END, event);
 
     const page = readFileSync(join(out, "css", "button.md"), "utf8");
