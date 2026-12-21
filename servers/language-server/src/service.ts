@@ -300,12 +300,7 @@ export class CssDocLanguageService {
     path: string | undefined,
   ): LspCompletion[] {
     const governing = this.scopeForPath(path);
-    const scope =
-      scopeForBase(tokens, scopes) ??
-      (tokens.some((token) => governing.siblingIndex?.componentForClass(token))
-        ? governing
-        : undefined) ??
-      governing;
+    const scope = scopeForBase(tokens, scopes) ?? governing;
     const index = scope.siblingIndex ?? scope.index;
     const base = tokens.find((token) => index.componentForClass(token));
     const references = completionReferences(scope, scopes);
