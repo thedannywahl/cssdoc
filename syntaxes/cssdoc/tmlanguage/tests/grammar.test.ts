@@ -10,15 +10,14 @@ import cssdocGrammar, {
   buildInjectionGrammar,
   cssdocAtRules,
 } from "../src/index.ts";
-import { createCssdocHighlighter } from "./highlighter-fixture.ts";
+import { withCssdocHighlighter } from "./highlighter-fixture.ts";
 import { cssdocTokenOptions } from "./token-options.ts";
 
 test.each([
   ["```", "````"],
   ["~~~~", "~~~~~"],
 ])("fenced code suppresses cssdoc tags until a matching %s fence closes", async (open, close) => {
-  const highlighter = await createCssdocHighlighter();
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const code = [
       "/**",
       " * @example",
@@ -44,14 +43,11 @@ test.each([
     expect(hasTag(4)).toBe(false);
     expect(hasTag(6)).toBe(false);
     expect(hasTag(8)).toBe(true);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("resumes structure after a multiline at-rule and leaves following undivided tags as prose", async () => {
-  const highlighter = await createCssdocHighlighter();
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const lines = highlighter.codeToTokensBase(
       [
         "/**",
@@ -82,14 +78,11 @@ test("resumes structure after a multiline at-rule and leaves following undivided
       "entity.other.attribute-name.part.cssdoc",
     );
     expect(scopes(9, "@component")).toContain("storage.type.class.cssdoc");
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("indented code hides tags without hiding unindented comments", async () => {
-  const highlighter = await createCssdocHighlighter();
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const lines = highlighter.codeToTokensBase(
       [
         "/**",
@@ -116,17 +109,14 @@ test("indented code hides tags without hiding unindented comments", async () => 
     expect(tagged(4)).toEqual([]);
     expect(tagged(5)?.map((token) => token.content)).toEqual(["@remarks"]);
     expect(tagged(7)?.map((token) => token.content)).toEqual(["@component"]);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test.each([
   ["@scope (.card) - Scope documentation.", "@scope"],
   ["@remarks - Documentation with {braces}.", "@remarks"],
 ])("structure highlighting ends before %s", async (following, tag) => {
-  const highlighter = await createCssdocHighlighter();
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const lines = highlighter.codeToTokensBase(
       [
         "/**",
@@ -158,14 +148,11 @@ test.each([
     expect(scopes(7, ".label")).toContain("entity.other.attribute-name.part.cssdoc");
     expect(scopes(11, tag)).toContain("storage.type.class.cssdoc");
     expect(scopes(11, tag)).not.toContain("meta.structure.cssdoc");
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("an undivided top-level CSS-named doc tag ends structure highlighting", async () => {
-  const highlighter = await createCssdocHighlighter();
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const lines = highlighter.codeToTokensBase(
       [
         "/**",
@@ -185,9 +172,7 @@ test("an undivided top-level CSS-named doc tag ends structure highlighting", asy
 
     expect(scopes).toContain("storage.type.class.cssdoc");
     expect(scopes).not.toContain("meta.structure.cssdoc");
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test.each([
@@ -243,8 +228,7 @@ test.each([
 test.each([" * ```", " * ``` */"])(
   "an unclosed fence stops at the comment boundary: %s",
   async (fence) => {
-    const highlighter = await createCssdocHighlighter();
-    try {
+    await withCssdocHighlighter((highlighter) => {
       const code = [
         "/**",
         " * @example",
@@ -260,15 +244,12 @@ test.each([" * ```", " * ``` */"])(
 
       expect(scopes(fence.endsWith("*/") ? 2 : 3)).not.toContain("storage.type.class.cssdoc");
       expect(scopes(lines.length - 1)).toContain("storage.type.class.cssdoc");
-    } finally {
-      highlighter.dispose();
-    }
+    });
   },
 );
 
 test("inline code hides tags inside its span until a matching delimiter or comment boundary", async () => {
-  const highlighter = await createCssdocHighlighter();
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const code = [
       "/**",
       " * `{@link hidden}` and {@link visible}",
@@ -291,14 +272,11 @@ test("inline code hides tags inside its span until a matching delimiter or comme
     expect(tagText(1)).toBe("@link");
     expect(tagText(2)).toBe("@link");
     expect(tagText(4)).toBe("");
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("inline code hides tags inside matched multiline backtick spans", async () => {
-  const highlighter = await createCssdocHighlighter();
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const code = [
       "/**",
       " * `start",
@@ -318,14 +296,11 @@ test("inline code hides tags inside matched multiline backtick spans", async () 
 
     expect(hasLinkTag(2)).toBe(false);
     expect(hasLinkTag(3)).toBe(true);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("escaped inline-code openers do not hide tags, but even backslashes allow code", async () => {
-  const highlighter = await createCssdocHighlighter();
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const code = [
       "/**",
       " * \\`{@link visible}`",
@@ -344,9 +319,7 @@ test("escaped inline-code openers do not hide tags, but even backslashes allow c
     expect(tagCount(1)).toBe(1);
     expect(tagCount(2)).toBe(1);
     expect(tagCount(3)).toBe(1);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test.each([
@@ -354,8 +327,7 @@ test.each([
   "/* cssdoc-disable undocumented-surface(@modifier, part)\n- reason @component */",
   "/*\ncssdoc-disable undocumented-surface(@modifier, part) - reason @component */",
 ])("directives highlight scoped tags separately from reasons", async (code) => {
-  const highlighter = await createCssdocHighlighter();
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
     const tagged = lines
       .flat()
@@ -367,9 +339,7 @@ test.each([
       .map((token) => token.content);
 
     expect(tagged).toEqual(["@modifier", "part"]);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test.each(["css", "scss", "less"] as const)(
@@ -469,8 +439,7 @@ test.each(["css", "scss", "less"] as const)(
 );
 
 test("highlights a standalone custom property in a doc comment, not an identifier suffix", async () => {
-  const highlighter = await createCssdocHighlighter();
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const lines = highlighter.codeToTokensBase(
       "/** Use --theme and foo--suffix. */",
       cssdocTokenOptions,
@@ -484,9 +453,7 @@ test("highlights a standalone custom property in a doc comment, not an identifie
       .map((token) => token.content);
 
     expect(highlighted).toEqual(["--theme"]);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("every standard tag from @cssdoc/spec appears in a grammar rule", () => {
@@ -497,8 +464,7 @@ test("every standard tag from @cssdoc/spec appears in a grammar rule", () => {
 });
 
 test("legacy @summary is not highlighted as a CSSDoc tag", async () => {
-  const highlighter = await createCssdocHighlighter();
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const lines = highlighter.codeToTokensBase(
       "/**\n * @component button - Button.\n * @summary Legacy summary.\n */",
       cssdocTokenOptions,
@@ -512,9 +478,7 @@ test("legacy @summary is not highlighted as a CSSDoc tag", async () => {
 
     expect(tags(1)?.map((token) => token.content)).toContain("@component");
     expect(tags(2)).toHaveLength(0);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("every #include resolves to a repository rule", () => {
