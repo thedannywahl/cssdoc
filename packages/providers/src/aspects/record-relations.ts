@@ -548,7 +548,11 @@ function wrapperBackingUnavailable(
 }
 
 /** Resolves a wrapper only when its structure and CSS evidence are sufficient. */
-function resolveWrapperEffect(reference: CssDocReference, lookup: ReferenceLookup) {
+function resolveWrapperEffect(
+  reference: CssDocReference,
+  subjectText: string,
+  lookup: ReferenceLookup,
+) {
   const resolution = resolveSelectorMemberReference(reference, lookup);
   if (resolution.status === "invalid-subject" || resolution.status === "unavailable") {
     return resolution;
@@ -557,10 +561,10 @@ function resolveWrapperEffect(reference: CssDocReference, lookup: ReferenceLooku
   if (record.status !== "resolved") return resolution;
   const info = record.candidate.record;
   const nodes = structureGroups(info).flat();
-  if (nodes.length === 0 || !info.selectorSources || !reference.member) {
+  if (nodes.length === 0 || !info.selectorSources) {
     return { status: "unavailable" as const };
   }
-  const subject = normalizeSelectorMemberSubject(reference.member.subject, "wrapper");
+  const subject = normalizeSelectorMemberSubject(subjectText, "wrapper");
   if (subject.status !== "valid") return { status: "unavailable" as const };
   if (
     resolution.status !== "ambiguous" &&
@@ -582,7 +586,9 @@ function resolveEffectTarget(reference: CssDocReference, lookup: ReferenceLookup
   if (isSelectorEffectKind(reference.member.kind)) {
     return resolveSelectorMemberReference(reference, lookup);
   }
-  if (reference.member.kind === "wrapper") return resolveWrapperEffect(reference, lookup);
+  if (reference.member.kind === "wrapper") {
+    return resolveWrapperEffect(reference, reference.member.subject, lookup);
+  }
   if (reference.member.kind === "scope") return resolveScopeMemberReference(reference, lookup);
   if (reference.member.kind === "media") return resolveMediaMemberReference(reference, lookup);
   if (reference.member.kind === "supports") {
