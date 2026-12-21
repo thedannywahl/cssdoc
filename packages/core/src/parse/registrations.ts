@@ -40,10 +40,8 @@ function propertyRegion(node: AtRule, ends: readonly number[] | undefined): numb
   }
   const region = registrationRegion(offset, ends);
   const end = ends?.[region];
-  if (
-    end !== undefined &&
-    (node.source?.end?.offset === undefined || node.source.end.offset > end)
-  ) {
+  const sourceEnd = node.source?.end?.offset;
+  if (end !== undefined && (sourceEnd === undefined || sourceEnd > end)) {
     throw new TypeError("A CSS property registration crosses a record end offset.");
   }
   return region;

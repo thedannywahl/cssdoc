@@ -68,10 +68,7 @@ function allZeros(digits: string): boolean {
 /** Decodes text and verifies an optional enum constraint. */
 function decodeText(raw: string, descriptor: CssDocCustomScalarDescriptor): ScalarResult {
   const quoted = raw.startsWith('"') || raw.startsWith("'");
-  if (
-    !quoted &&
-    (raw.includes('"') || raw.includes("'") || raw.includes("\n") || raw.includes("\r"))
-  ) {
+  if (!quoted && ['"', "'", "\n", "\r"].some((character) => raw.includes(character))) {
     return { ok: false, reason: "syntax" };
   }
   const value = quoted ? parseCssString(raw) : raw;
