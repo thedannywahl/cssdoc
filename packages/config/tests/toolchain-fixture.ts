@@ -9,6 +9,27 @@ export function lintJson(cwd: string, file: string): SpawnSyncReturns<string> {
   });
 }
 
+export function lintWithRootConfig(
+  root: string,
+  cwd: string,
+  files: string[],
+): SpawnSyncReturns<string> {
+  return spawnSync(
+    "vp",
+    ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", ...files],
+    { cwd, encoding: "utf8" },
+  );
+}
+
+export function lintWithRootConfigDiagnostics(
+  root: string,
+  cwd: string,
+  files: string[],
+): SpawnSyncReturns<string> & { diagnostics: LintDiagnostic[] } {
+  const result = lintWithRootConfig(root, cwd, files);
+  return { ...result, diagnostics: parseLintOutput(result.stdout).diagnostics };
+}
+
 export function* lintInRootAndCli(root: string, file: string): Generator<SpawnSyncReturns<string>> {
   for (const cwd of [root, join(root, "packages/cli")]) {
     yield lintJson(cwd, file);
@@ -20,11 +41,7 @@ export function* lintInRootAndCore(
   file: string,
 ): Generator<SpawnSyncReturns<string>> {
   for (const cwd of [root, join(root, "packages/core")]) {
-    yield spawnSync(
-      "vp",
-      ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-      { cwd, encoding: "utf8" },
-    );
+    yield lintWithRootConfig(root, cwd, [file]);
   }
 }
 

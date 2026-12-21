@@ -34,7 +34,7 @@ import configConfig from "../vite.config.ts";
 import {
   createRootFixture,
   isObject,
-  parseLintOutput,
+  lintWithRootConfigDiagnostics,
   withRootFixture,
 } from "./toolchain-fixture.ts";
 
@@ -259,21 +259,16 @@ function createE18eFixtures(directory: string): string[] {
   return [positive, safe, isolated];
 }
 
-function runE18eLint(root: string, cwd: string, files: string[]) {
-  const result = spawnSync(
-    "vp",
-    ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", ...files],
-    { cwd, encoding: "utf8" },
-  );
-  return { ...result, diagnostics: parseLintOutput(result.stdout).diagnostics };
-}
-
 test("e18e checks add root/package coverage while preserving semantic exceptions", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   withRootFixture(root, "e18e-check-", (directory) => {
     const files = createE18eFixtures(directory);
     for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const { status, stdout, stderr, diagnostics } = runE18eLint(root, cwd, files);
+      const { status, stdout, stderr, diagnostics } = lintWithRootConfigDiagnostics(
+        root,
+        cwd,
+        files,
+      );
 
       expect([0, 1], `${stdout}\n${stderr}`).toContain(status);
 

@@ -14,6 +14,8 @@ import {
   lintInRootAndCli,
   lintJson,
   lintInRootAndCore,
+  lintWithRootConfig,
+  lintWithRootConfigDiagnostics,
   isObject,
   parseLintOutput,
   withRootFixture,
@@ -448,22 +450,17 @@ function createSeverityFixtures(directory: string): string[] {
   return [templates, execution, exports];
 }
 
-function runSeverityLint(root: string, cwd: string, files: string[]) {
-  const result = spawnSync(
-    "vp",
-    ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", ...files],
-    { cwd, encoding: "utf8" },
-  );
-  return { ...result, diagnostics: parseLintOutput(result.stdout).diagnostics };
-}
-
 test("lint treats dynamic execution, lost exports, and invalid interpolation as errors", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/.severity-check-"));
   try {
     const files = createSeverityFixtures(directory);
     for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const { status, stdout, stderr, diagnostics } = runSeverityLint(root, cwd, files);
+      const { status, stdout, stderr, diagnostics } = lintWithRootConfigDiagnostics(
+        root,
+        cwd,
+        files,
+      );
 
       expect(status, `${stdout}\n${stderr}`).toBe(1);
 
@@ -801,11 +798,7 @@ test("lint simplifies strict Boolean comparisons but preserves nullable and unkn
       ].join("\n"),
     );
     for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
+      const result = lintWithRootConfig(root, cwd, [file]);
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
@@ -838,11 +831,7 @@ test("lint rejects broad empty-object types but permits objects, unknown, and no
       ].join("\n"),
     );
     for (const cwd of [root, fileURLToPath(new URL("../../../docs/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
+      const result = lintWithRootConfig(root, cwd, [file]);
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(lintDiagnosticLines(result.stdout, "typescript(no-empty-object-type)")).toEqual([
@@ -884,19 +873,7 @@ test("workspace lint rejects unsafe assertions but accepts guarded narrowing", (
         ].join("\n"),
       );
       for (const cwd of [root, workspace]) {
-        const result = spawnSync(
-          "vp",
-          [
-            "lint",
-            "--config",
-            join(root, "vite.config.ts"),
-            "--no-ignore",
-            "--format",
-            "json",
-            file,
-          ],
-          { cwd, encoding: "utf8" },
-        );
+        const result = lintWithRootConfig(root, cwd, [file]);
 
         expect(result.status, `${cwd}\n${result.stdout}\n${result.stderr}`).toBe(1);
         expect(
@@ -926,11 +903,7 @@ test("TSDoc lint recognizes cssdoc tags without accepting unknown tags", () => {
     ].join("\n");
     writeFileSync(file, `/**\n${tags}\n */\nexport const example = 1;\n`);
     for (const cwd of [root, join(root, "packages/core")]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
+      const result = lintWithRootConfig(root, cwd, [file]);
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
