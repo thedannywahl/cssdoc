@@ -154,6 +154,12 @@ own Bencher testbed. For a local comparison of repeated runs, pass at least two 
 side to `node scripts/benchmark/compare-benchmarks.mts` using repeated `--base <directory>` and
 `--head <directory>` arguments.
 
+Run the **TypeScript checker benchmark** workflow manually to compare the default checker count
+with one, two, and four checkers on a clean hosted runner. It retains interleaved timing, CPU,
+peak-memory, and diagnostic samples with runner metadata. It doesn't control the OS filesystem
+cache, so don't treat the first samples as cold-cache measurements. On Linux with GNU `time`,
+run `node benchmarks/typescript/checkers.mjs <empty-output-directory>` after building the workspace.
+
 #### Local Bencher dashboard
 
 Start the self-hosted API and dashboard with Docker Compose. The dashboard listens on
