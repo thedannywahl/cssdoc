@@ -242,8 +242,6 @@
       "dup:67e59c377b999f71:10",
       // Independent HTML, Markdown, and theme tests share only the parse/render/assert shape.
       "dup:d315a4f6ee81ea1a:8",
-      // Variance, regex execution, and Boolean narrowing test distinct lint and compiler contracts.
-      "dup:558fd105445c8774:3",
       // Structure boundaries and nested Markdown fences exercise separate comment grammar cases.
       "dup:955c117460bd795d:4",
     ],

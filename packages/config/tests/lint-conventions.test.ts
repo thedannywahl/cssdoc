@@ -12,6 +12,7 @@ import {
   lintDiagnosticLines,
   lintInDirectories,
   lintInRootAndCli,
+  expectLintInRootAndCli,
   lintJson,
   parseLintOutput,
   withConfigTsFixture,
@@ -436,8 +437,7 @@ test.each([
   withRootFixture(root, prefix, (directory) => {
     const file = join(directory, fileName);
     writeFileSync(file, source.join("\n"));
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    for (const result of expectLintInRootAndCli(root, file, 0)) {
       expect(lintDiagnosticLines(result.stdout, rule)).toEqual(
         lines.map((line) => ["warning", line]),
       );
@@ -549,9 +549,8 @@ test("import lint uses top-level type imports only when every import is a type",
         "console.error(items, value);",
       ].join("\n"),
     );
-    for (const result of lintInRootAndCli(root, file)) {
-      // The type-only inline import also violates no-import-type-side-effects.
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+    // The type-only inline import also violates no-import-type-side-effects.
+    for (const result of expectLintInRootAndCli(root, file, 1)) {
       expect(lintDiagnosticLines(result.stdout, "import(consistent-type-specifier-style)")).toEqual(
         [["warning", 1]],
       );
@@ -619,8 +618,7 @@ test("type-aware lint flags redundant assertions and distinguishes non-null from
         "export function nonNull(value: string | undefined): string { return value!; }",
       ].join("\n"),
     );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+    for (const result of expectLintInRootAndCli(root, file, 1)) {
       expect(lintDiagnosticLines(result.stdout, "typescript(no-unsafe-type-assertion)")).toEqual([
         ["error", 2],
         ["error", 7],
@@ -699,8 +697,7 @@ test.each([
   withConfigTsFixture(root, prefix, (directory) => {
     const file = join(directory, fileName);
     writeFileSync(file, source.join("\n"));
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    for (const result of expectLintInRootAndCli(root, file, 0)) {
       expect(lintDiagnosticLines(result.stdout, rule)).toEqual([["warning", line]]);
     }
   });
@@ -720,9 +717,7 @@ test("lint prefers function-property contracts and the compiler rejects narrower
         "export const checked: Property = { read: narrow };",
       ].join("\n"),
     );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
-
+    for (const result of expectLintInRootAndCli(root, file, 1)) {
       expect(lintDiagnosticLines(result.stdout, "typescript(method-signature-style)")).toEqual([
         ["warning", 1],
       ]);

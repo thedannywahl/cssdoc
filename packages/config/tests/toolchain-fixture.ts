@@ -2,6 +2,8 @@ import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { expect } from "vite-plus/test";
+
 export function lintJson(
   cwd: string,
   file: string,
@@ -50,6 +52,18 @@ export function lintInRootAndCli(
   ...otherFiles: string[]
 ): Generator<SpawnSyncReturns<string>> {
   return lintInDirectories([root, join(root, "packages/cli")], file, ...otherFiles);
+}
+
+export function* expectLintInRootAndCli(
+  root: string,
+  file: string,
+  status: 0 | 1,
+): Generator<SpawnSyncReturns<string>> {
+  for (const result of lintInRootAndCli(root, file)) {
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(status);
+
+    yield result;
+  }
 }
 
 export function* lintInRootAndCore(

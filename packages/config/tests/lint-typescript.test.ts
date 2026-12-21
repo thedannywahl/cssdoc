@@ -8,6 +8,7 @@ import {
   lintDiagnosticLines,
   lintInDirectories,
   lintInRootAndCli,
+  expectLintInRootAndCli,
   lintJson,
   parseLintOutput,
   withConfigTsFixture,
@@ -41,8 +42,7 @@ test("lint prefers exec for single regex matches but preserves global match arra
         'console.error("xx".match(new RegExp("x", "gu")));',
       ].join("\n"),
     );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    for (const result of expectLintInRootAndCli(root, file, 0)) {
       expect(lintDiagnosticLines(result.stdout, "typescript(prefer-regexp-exec)")).toEqual([
         ["warning", 1],
       ]);
@@ -138,8 +138,7 @@ test.each([
   withRootFixture(root, prefix, (directory) => {
     const file = join(directory, fileName);
     writeFileSync(file, source);
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    for (const result of expectLintInRootAndCli(root, file, 0)) {
       expect(lintDiagnosticLines(result.stdout, rule)).toEqual(expected);
     }
   });
@@ -164,8 +163,7 @@ test("lint combines lonely guards but preserves blocks with intervening side eff
         "nested(true, false); combined(true, false); sideEffects(true, false);",
       ].join("\n"),
     );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    for (const result of expectLintInRootAndCli(root, file, 0)) {
       expect(
         parseLintOutput(result.stdout)
           .diagnostics.filter(({ code }) => code === "unicorn(no-lonely-if)")
@@ -252,8 +250,7 @@ test.each([
   withRootFixture(root, prefix, (directory) => {
     const file = join(directory, fileName);
     writeFileSync(file, source.join("\n"));
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+    for (const result of expectLintInRootAndCli(root, file, 1)) {
       expect(lintDiagnosticLines(result.stdout, rule)).toEqual([["error", line]]);
     }
   });
@@ -418,8 +415,7 @@ test("TypeScript lint rejects the unsafe Function type", () =>
         "console.error(unsafe, safe);",
       ].join("\n"),
     );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+    for (const result of expectLintInRootAndCli(root, file, 1)) {
       expect(lintDiagnosticLines(result.stdout, "typescript(no-unsafe-function-type)")).toEqual([
         ["error", 1],
       ]);
@@ -442,8 +438,7 @@ test("type-aware lint rejects unsafe enum assignments and comparisons", () =>
         'console.error(unsafe(0), safe(), unsafeComparison(Mode.Ready, "ready"), safeComparison(Mode.Ready));',
       ].join("\n"),
     );
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+    for (const result of expectLintInRootAndCli(root, file, 1)) {
       expect(lintDiagnosticLines(result.stdout, "typescript(no-unsafe-enum-assignment)")).toEqual([
         ["error", 2],
       ]);
@@ -528,8 +523,7 @@ test.each([
     writeConfigTestTsconfig(directory, root);
     const file = join(directory, fileName);
     writeFileSync(file, source.join("\n"));
-    for (const result of lintInRootAndCli(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    for (const result of expectLintInRootAndCli(root, file, 0)) {
       expect(lintDiagnosticLines(result.stdout, rule)).toEqual(
         lines.map((line) => ["warning", line]),
       );
