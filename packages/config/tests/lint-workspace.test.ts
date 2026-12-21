@@ -10,12 +10,12 @@ import { afterAll, expect, test, vi } from "vite-plus/test";
 import tsdocConfig from "../../../tsdoc.json" with { type: "json" };
 import { CSSDOC_TAGS } from "../../spec/src/index.ts";
 import {
-  createRootFixture,
   lintDiagnosticLines,
   lintInRootAndCli,
   lintInRootAndCore,
   isObject,
   parseLintOutput,
+  withRootFixture,
   writeConfigTestTsconfig,
 } from "./toolchain-fixture.ts";
 
@@ -92,8 +92,7 @@ test("Vue lint runs only for the documentation site in root and package runs", (
 
 test("Node imports use the node: protocol in root and package lint runs", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "node-protocol-check-");
-  try {
+  withRootFixture(root, "node-protocol-check-", (directory) => {
     const file = join(directory, "imports.mjs");
     writeFileSync(
       file,
@@ -110,15 +109,12 @@ test("Node imports use the node: protocol in root and package lint runs", () => 
         ["error", 1],
       ]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("regexp lint detects dangerous native patterns in root and package runs", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "regexp-check-");
-  try {
+  withRootFixture(root, "regexp-check-", (directory) => {
     const file = join(directory, "patterns.mjs");
     writeFileSync(
       file,
@@ -173,9 +169,7 @@ test("regexp lint detects dangerous native patterns in root and package runs", (
         ),
       ).toEqual([]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("TSDoc definitions follow the cssdoc vocabulary", () => {
@@ -975,8 +969,7 @@ test("TSDoc lint recognizes cssdoc tags without accepting unknown tags", () => {
 
 test("documentation lint accepts TSDoc return descriptions and rejects empty ones", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "tsdoc-check-");
-  try {
+  withRootFixture(root, "tsdoc-check-", (directory) => {
     const file = join(directory, "returns.ts");
     const lint = () =>
       spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
@@ -1004,15 +997,12 @@ test("documentation lint accepts TSDoc return descriptions and rejects empty one
     );
 
     expect(lint().status).toBe(0);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("documentation lint checks parameter tags without requiring them on every function", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "tsdoc-check-");
-  try {
+  withRootFixture(root, "tsdoc-check-", (directory) => {
     const file = join(directory, "params.ts");
     const lint = (source: string) => {
       writeFileSync(file, source);
@@ -1052,9 +1042,7 @@ test("documentation lint checks parameter tags without requiring them on every f
         "/** Combines values.\n * @param first - First value.\n * @param second - Second value.\n * @throws If the inputs cannot be combined.\n */\nexport function combine(first: number, second: number): number { return first + second; }\n",
       ),
     ).toEqual([]);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("the package type check fails on missing declarations and cleans its tarball", () => {
