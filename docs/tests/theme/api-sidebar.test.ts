@@ -160,7 +160,18 @@ test("development loads the current version's frozen API when a preview is activ
   }
 });
 
-test("does not apply an older request after navigating to a guide", async () => {
+test.each([
+  {
+    name: "does not apply an older request after navigating to a guide",
+    path: "1.0/guide/getting-started.md",
+    version: "1.0",
+  },
+  {
+    name: "does not apply an older request after navigating to an unregistered version",
+    path: "unknown/api/packages/@cssdoc/core/index.md",
+    version: "unknown",
+  },
+])("$name", async ({ path, version }) => {
   const site = fixture();
   const original = site.value;
   const pending = Promise.withResolvers<Item[]>();
@@ -168,22 +179,7 @@ test("does not apply an older request after navigating to a guide", async () => 
     "../../current/api/packages/typedoc-sidebar.json": () => pending.promise,
   });
   const first = load("1.0/api/packages/@cssdoc/core/index.md", "1.0");
-  await load("1.0/guide/getting-started.md", "1.0");
-  pending.resolve(generated);
-  await first;
-
-  expect(site.value).toBe(original);
-});
-
-test("does not apply an older request after navigating to an unregistered version", async () => {
-  const site = fixture();
-  const original = site.value;
-  const pending = Promise.withResolvers<Item[]>();
-  const load = createApiSidebarLoader(site, {
-    "../../current/api/packages/typedoc-sidebar.json": () => pending.promise,
-  });
-  const first = load("1.0/api/packages/@cssdoc/core/index.md", "1.0");
-  await load("unknown/api/packages/@cssdoc/core/index.md", "unknown");
+  await load(path, version);
   pending.resolve(generated);
   await first;
 
