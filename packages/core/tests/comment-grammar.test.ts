@@ -108,32 +108,26 @@ test("auto ignores recognized inline metadata but detects real Markdown", () => 
   expect(parsed.prose.map((body) => body.mode)).toEqual(["plain", "plain", "markdown", "markdown"]);
 });
 
-test("auto detects resolved reference and image-reference Markdown", () => {
-  const config = new CssDocConfiguration();
-  config.setProseSettings({ mode: "auto" });
-  const resolvedLink = parseFullDocComment(
+test.each([
+  [
+    "detects resolved reference links",
     "@remarks - [Guide][ref]\n\n[ref]: https://example.test/guide",
-    config,
-  );
-  const missingLink = parseFullDocComment("@remarks - [Guide][missing]", config);
-  const resolvedImage = parseFullDocComment(
+    "markdown",
+  ],
+  ["leaves unresolved reference links plain", "@remarks - [Guide][missing]", "plain"],
+  [
+    "detects resolved image references",
     "@remarks - ![Guide][image]\n\n[image]: https://example.test/image.png",
-    config,
-  );
-  const missingImage = parseFullDocComment("@remarks - ![Guide][missing]", config);
-
-  expect(resolvedLink.prose[0].mode).toBe("markdown");
-  expect(missingLink.prose[0].mode).toBe("plain");
-  expect(resolvedImage.prose[0].mode).toBe("markdown");
-  expect(missingImage.prose[0].mode).toBe("plain");
-});
-
-test("auto mode preserves code spans when an apparent inline tag crosses their boundary", () => {
+    "markdown",
+  ],
+  ["leaves unresolved image references plain", "@remarks - ![Guide][missing]", "plain"],
+  ["preserves code spans across inline tags", "@remarks - `{@link button` }", "markdown"],
+])("auto mode %s", (_name, raw, mode) => {
   const config = new CssDocConfiguration();
   config.setProseSettings({ mode: "auto" });
-  const parsed = parseFullDocComment("@remarks - `{@link button` }", config);
+  const parsed = parseFullDocComment(raw, config);
 
-  expect(parsed.prose[0].mode).toBe("markdown");
+  expect(parsed.prose[0].mode).toBe(mode);
 });
 
 test("inline scanner preserves UTF-16 ranges, escapes, nested targets, and incomplete tags", () => {
