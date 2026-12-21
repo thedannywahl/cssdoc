@@ -873,25 +873,53 @@ function containerFixture() {
   return conditionFixture(css, resolveContainerMemberReference);
 }
 
-test("container members preserve owned occurrences and named query identity", () => {
-  const { index, resolve } = containerFixture();
+test.each([
+  {
+    name: "container members preserve owned occurrences and named query identity",
+    fixture: containerFixture,
+    occurrences: "containerOccurrences" as const,
+    preludes: [
+      "Layout (width > 30px)",
+      "(orientation: landscape)",
+      "Layout (WIDTH>30PX)",
+      "layout (width > 30px)",
+      "(width: .50px)",
+    ],
+    ambiguous: String.raw`card#container(Lay\6f ut (width>30px))`,
+    located: "card#container(layout (width > 30px))",
+    line: 7,
+    cases: [
+      ["card#container((orientation: LANDSCAPE))", "resolved"],
+      ["card#container((width: 5e-1px))", "resolved"],
+    ],
+  },
+  {
+    name: "supports members preserve occurrences and value case sensitivity",
+    fixture: supportsFixture,
+    occurrences: "supportsOccurrences" as const,
+    preludes: ["(display: grid)", "(width: 1.0PX)", "(DISPLAY:grid)", "(font-family: MyFont)"],
+    ambiguous: String.raw`card#supports((d\69 splay: grid))`,
+    located: "card#supports((width: 1px))",
+    line: 4,
+    cases: [
+      ["card#supports((font-family: MyFont))", "resolved"],
+      ["card#supports((font-family: myfont))", "unavailable"],
+      ["card#supports((display: GRID))", "unavailable"],
+    ],
+  },
+])("$name", ({ fixture, occurrences, preludes, ambiguous, located, line, cases }) => {
+  const { index, resolve } = fixture();
 
-  expect(index.records[0].containerOccurrences?.map((item) => item.prelude)).toEqual([
-    "Layout (width > 30px)",
-    "(orientation: landscape)",
-    "Layout (WIDTH>30PX)",
-    "layout (width > 30px)",
-    "(width: .50px)",
-  ]);
+  expect(index.records[0][occurrences]?.map((item) => item.prelude)).toEqual(preludes);
 
-  expectAmbiguousCondition(resolve(String.raw`card#container(Lay\6f ut (width>30px))`));
+  expectAmbiguousCondition(resolve(ambiguous));
 
-  expect(resolve("card#container(layout (width > 30px))")).toMatchObject({
+  expect(resolve(located)).toMatchObject({
     status: "resolved",
-    candidate: { occurrence: { span: { start: { line: 7 } } } },
+    candidate: { occurrence: { span: { start: { line } } } },
   });
-  expect(resolve("card#container((orientation: LANDSCAPE))")).toMatchObject({ status: "resolved" });
-  expect(resolve("card#container((width: 5e-1px))")).toMatchObject({ status: "resolved" });
+
+  for (const [query, status] of cases) expect(resolve(query)).toMatchObject({ status });
 });
 
 test("container member lookup distinguishes missing, invalid, and unsupported queries", () => {
@@ -1040,27 +1068,6 @@ function supportsFixture() {
 @supports (display: flex) { .other {} }`;
   return conditionFixture(css, resolveSupportsMemberReference);
 }
-
-test("supports members preserve occurrences and value case sensitivity", () => {
-  const { index, resolve } = supportsFixture();
-
-  expect(index.records[0].supportsOccurrences?.map((item) => item.prelude)).toEqual([
-    "(display: grid)",
-    "(width: 1.0PX)",
-    "(DISPLAY:grid)",
-    "(font-family: MyFont)",
-  ]);
-
-  expectAmbiguousCondition(resolve(String.raw`card#supports((d\69 splay: grid))`));
-
-  expect(resolve("card#supports((width: 1px))")).toMatchObject({
-    status: "resolved",
-    candidate: { occurrence: { span: { start: { line: 4 } } } },
-  });
-  expect(resolve("card#supports((font-family: MyFont))")).toMatchObject({ status: "resolved" });
-  expect(resolve("card#supports((font-family: myfont))")).toMatchObject({ status: "unavailable" });
-  expect(resolve("card#supports((display: GRID))")).toMatchObject({ status: "unavailable" });
-});
 
 test("supports member lookup distinguishes missing, invalid, and unsupported subjects", () => {
   const { resolve } = supportsFixture();
