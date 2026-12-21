@@ -40,6 +40,12 @@ const CSS = `
 
 const validateModel = new Ajv({ allErrors: true }).compile<CssDocModelSnapshot>(cssDocSchema);
 
+function isValidModel(value: unknown): boolean {
+  const valid = validateModel(value);
+  if (!valid) console.error(validateModel.errors);
+  return valid;
+}
+
 test("serializes typed custom blocks with their portable contracts and private content removed", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
@@ -500,13 +506,9 @@ const Button = styled.button\`color: red;\`;`;
 });
 
 test("the shipped JSON Schema validates the model output (schema stays in step with the model)", () => {
-  const ajv = new Ajv({ allErrors: true });
-  const validate = ajv.compile(cssDocSchema);
   const entries = parseCssDocs(CSS);
-  const ok = validate(JSON.parse(renderJson(entries)));
-  if (!ok) console.error(validate.errors);
 
-  expect(ok).toBe(true);
+  expect(isValidModel(JSON.parse(renderJson(entries)))).toBe(true);
 });
 
 test("model validation preserves parsed models with explicit optional undefined values", () => {
@@ -699,12 +701,7 @@ test("@member lists round-trip through JSON and validate against the schema", ()
 
   expect(parsed[0].members).toEqual(["tab", "panel"]);
 
-  const ajv = new Ajv({ allErrors: true });
-  const validate = ajv.compile(cssDocSchema);
-  const ok = validate(snapshot(parseModel(renderJson(entries))));
-  if (!ok) console.error(validate.errors);
-
-  expect(ok).toBe(true);
+  expect(isValidModel(snapshot(parseModel(renderJson(entries))))).toBe(true);
 });
 
 test("example labels round-trip with their example items", () => {
@@ -852,12 +849,7 @@ test("structureVariants (from @variant blocks) round-trips through JSON and vali
   expect(progress.structureVariants![0].name).toBe("wrapped");
   expect(progress.structureVariants![1].name).toBe("labelled");
 
-  const ajv = new Ajv({ allErrors: true });
-  const validate = ajv.compile(cssDocSchema);
-  const ok = validate(JSON.parse(renderJson(entries)));
-  if (!ok) console.error(validate.errors);
-
-  expect(ok).toBe(true);
+  expect(isValidModel(JSON.parse(renderJson(entries)))).toBe(true);
 });
 
 test("bounded max-N cardinality and a nested @variant group round-trip through JSON and validate against the schema", () => {
@@ -888,12 +880,7 @@ test("bounded max-N cardinality and a nested @variant group round-trip through J
   expect(variantGroup.variants).toHaveLength(2);
   expect(variantGroup.variants![1].nodes[0].children[0].cardinality).toBe("one-or-more-max-2");
 
-  const ajv = new Ajv({ allErrors: true });
-  const validate = ajv.compile(cssDocSchema);
-  const ok = validate(JSON.parse(renderJson(entries)));
-  if (!ok) console.error(validate.errors);
-
-  expect(ok).toBe(true);
+  expect(isValidModel(JSON.parse(renderJson(entries)))).toBe(true);
 });
 
 test("writeJson writes the model, per-record files, an index, and the schema", () => {
