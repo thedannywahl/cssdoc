@@ -417,7 +417,9 @@ export class CssDocConfigFile {
    * Merged across the `extends` chain (this file wins). Passed to `@cssdoc/index` for validation.
    */
   readonly globalPrecedence: "base" | "global";
+  /* oxlint-disable eslint/no-unused-private-class-members -- Read through other config instances when merging layers. */
   private readonly authoredSettings: ConfigFileInit;
+  /* oxlint-enable eslint/no-unused-private-class-members */
   private readonly hasCircularExtends: boolean;
   private readonly orderedLayers: CssDocConfigFile[];
   /**
