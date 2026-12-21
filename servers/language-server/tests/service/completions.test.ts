@@ -5,6 +5,21 @@ import { expect, test } from "vite-plus/test";
 
 import { CssDocLanguageService } from "../../src/service.ts";
 
+function configuredService(configuration: CssDocConfiguration): CssDocLanguageService {
+  const service = new CssDocLanguageService(createIndex("", { configuration }));
+  service.setScopes([
+    {
+      dir: "",
+      index: createIndex("", { configuration }),
+      configuration,
+      severities: DEFAULT_RULE_SEVERITIES,
+      naming: {},
+      ruleOptions: undefined,
+    },
+  ]);
+  return service;
+}
+
 test("doc-tag completion: `@` inside a /** */ comment in a stylesheet suggests cssdoc tags", () => {
   const svc = new CssDocLanguageService(createIndex(""));
   const completions = svc.completions(
@@ -70,17 +85,7 @@ test("custom block headers offer only their permitted metadata", () => {
       },
     }),
   );
-  const service = new CssDocLanguageService(createIndex("", { configuration }));
-  service.setScopes([
-    {
-      dir: "",
-      index: createIndex("", { configuration }),
-      configuration,
-      severities: DEFAULT_RULE_SEVERITIES,
-      naming: {},
-      ruleOptions: undefined,
-    },
-  ]);
+  const service = configuredService(configuration);
   const text = "/** @priority high {@priva} - prose */";
   const start = text.indexOf("@priva");
   const completions = service.completions(text, { line: 0, character: start + 3 }, "a.css", "css");
@@ -109,17 +114,7 @@ test("custom block values replace the complete authored value", () => {
       },
     }),
   );
-  const service = new CssDocLanguageService(createIndex("", { configuration }));
-  service.setScopes([
-    {
-      dir: "",
-      index: createIndex("", { configuration }),
-      configuration,
-      severities: DEFAULT_RULE_SEVERITIES,
-      naming: {},
-      ruleOptions: undefined,
-    },
-  ]);
+  const service = configuredService(configuration);
   const text = "/** @priority - hig */";
   const start = text.indexOf("hig");
   const completions = service.completions(text, { line: 0, character: start + 2 }, "a.css", "css");
@@ -190,17 +185,7 @@ test("release-stage completion suggests configured values and replaces a partial
   const configuration = new CssDocConfiguration();
   configuration.addReleaseStages(["preview"]);
   configuration.removeReleaseStages(["experimental"]);
-  const service = new CssDocLanguageService(createIndex("", { configuration }));
-  service.setScopes([
-    {
-      dir: "",
-      index: createIndex("", { configuration }),
-      configuration,
-      severities: DEFAULT_RULE_SEVERITIES,
-      naming: {},
-      ruleOptions: undefined,
-    },
-  ]);
+  const service = configuredService(configuration);
   const stageText = "/**\n * @stage pre\n */";
   const stagePosition = { line: 1, character: 13 };
   const completions = service.completions(stageText, stagePosition, "components.css", "css");
