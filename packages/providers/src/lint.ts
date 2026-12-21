@@ -255,17 +255,33 @@ function exampleOrderPosition(
   };
 }
 
-/** Resolves the configured tag-order position for one authored occurrence. */
+/** Resolves the configured tag-order position and label for one authored occurrence. */
 function tagOrderPosition(
   tag: AuthoredTag,
   positions: ReadonlyMap<string, number>,
-): { position?: number; ambiguous?: readonly string[]; span?: Diagnostic["span"] } {
-  if (!tag.known || !tag.enabled) return {};
+): {
+  description: string;
+  position?: number;
+  ambiguous?: readonly string[];
+  span?: Diagnostic["span"];
+} {
+  const description = `@${tag.name}`;
+  if (!tag.known || !tag.enabled) return { description };
   if (tag.canonicalName === "remarks") {
-    return { position: remarkOrderPosition(tag, positions) };
+    return {
+      position: remarkOrderPosition(tag, positions),
+      description: tag.remarkKind === undefined ? description : `@remarks ${tag.remarkKind}`,
+    };
   }
-  if (tag.canonicalName === "example") return exampleOrderPosition(tag, positions);
-  return {};
+  if (tag.canonicalName === "example") {
+    return {
+      ...exampleOrderPosition(tag, positions),
+      description: tag.exampleLabels?.length
+        ? `@example ${tag.exampleLabels.join(", ")}`
+        : description,
+    };
+  }
+  return { description };
 }
 
 /** Whether malformed grammar prevents reliable tag-order classification. */
@@ -303,24 +319,18 @@ function appendTagOrderDiagnostics(
     return;
   }
   if (current.position === undefined) return;
-  const description =
-    tag.canonicalName === "remarks" && tag.remarkKind !== undefined
-      ? `@remarks ${tag.remarkKind}`
-      : tag.canonicalName === "example" && tag.exampleLabels?.length
-        ? `@example ${tag.exampleLabels.join(", ")}`
-        : `@${tag.name}`;
   if (state.previous !== undefined && current.position < state.previous.position) {
     state.diagnostics.push(
       grammarDiagnostic(
         "tag-order",
-        `Block tag "${description}" is out of the configured order after "${state.previous.description}".`,
+        `Block tag "${current.description}" is out of the configured order after "${state.previous.description}".`,
         recordName,
         tag.span,
         tag.canonicalName,
       ),
     );
   }
-  state.previous = { position: current.position, description };
+  state.previous = { position: current.position, description: current.description };
 }
 
 /** Checks ordering across configured remark kinds and example labels. */
