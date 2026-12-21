@@ -110,6 +110,29 @@ test("reads packaged metadata from regular extension members", () => {
   expect(readVsixManifest(archive)).toEqual(metadata);
 });
 
+test.each([
+  null,
+  { name: "wrong", version: "7.1.2" },
+  { version: "7.1.2" },
+  { name: typescriptRuntimePackage(currentVsixTarget()) },
+  { name: typescriptRuntimePackage(currentVsixTarget()), version: 7 },
+])("rejects invalid TypeScript runtime metadata: %j", (runtimeMetadata) => {
+  const { root, archive } = fixture();
+  const runtimePackage = typescriptRuntimePackage(currentVsixTarget());
+  writeFileSync(
+    join(
+      root,
+      "extension/dist/node_modules/@typescript",
+      runtimePackage.slice("@typescript/".length),
+      "package.json",
+    ),
+    JSON.stringify(runtimeMetadata),
+  );
+  zipFixture(root, archive);
+
+  expect(() => readVsixManifest(archive)).toThrow("runtime metadata doesn't match its target");
+});
+
 test("rejects another publisher's extension metadata", () => {
   const { root, archive } = fixture();
   writeFileSync(

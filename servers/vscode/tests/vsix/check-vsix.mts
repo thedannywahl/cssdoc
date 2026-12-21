@@ -36,6 +36,9 @@ const root = fileURLToPath(new URL("../../../../", import.meta.url));
 /** Required installed-host evidence, written only after activation and hover succeed. */
 const HostReport = VsixEvidence.omit("sha256");
 
+/** Metadata identifying the packaged native TypeScript runtime. */
+const RuntimeMetadata = type({ name: "string", version: "string" });
+
 /** Limit installer members to safe extension paths and VSIX metadata. */
 function unsafeZipPath(name: string): boolean {
   for (const character of name) {
@@ -95,14 +98,7 @@ export function readVsixManifest(path: string): typeof VsixManifest.infer {
       },
     ),
   );
-  if (
-    typeof runtimeMetadata !== "object" ||
-    runtimeMetadata === null ||
-    !("name" in runtimeMetadata) ||
-    !("version" in runtimeMetadata) ||
-    runtimeMetadata.name !== runtimePackage ||
-    typeof runtimeMetadata.version !== "string"
-  ) {
+  if (!RuntimeMetadata.allows(runtimeMetadata) || runtimeMetadata.name !== runtimePackage) {
     throw new Error("VSIX TypeScript runtime metadata doesn't match its target.");
   }
   if (!target.startsWith("win32-")) {
