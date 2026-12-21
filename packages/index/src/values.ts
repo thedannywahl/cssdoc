@@ -39,16 +39,12 @@ export function resolveValue(
     const fallback =
       comma === -1 ? undefined : valueParser.stringify(node.nodes.slice(comma + 1)).trim();
     const declared = seen.has(ref) ? undefined : values.get(ref);
-    const replacement =
-      declared === undefined
-        ? fallback === undefined
-          ? undefined
-          : resolveValue(fallback, values, seen)
-        : resolveValue(declared, values, new Set([...seen, ref]));
-    if (replacement !== undefined) {
+    const target = declared ?? fallback;
+    if (target !== undefined) {
+      const visited = declared === undefined ? seen : new Set([...seen, ref]);
       nodes[index] = {
         type: "word",
-        value: replacement,
+        value: resolveValue(target, values, visited),
         sourceIndex: node.sourceIndex,
         sourceEndIndex: node.sourceEndIndex,
       };

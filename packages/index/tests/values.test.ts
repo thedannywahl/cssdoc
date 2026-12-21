@@ -3,6 +3,19 @@ import { expect, test } from "vite-plus/test";
 
 import { recordFromBuild } from "../src/build.ts";
 import { createIndex, cssValueSites } from "../src/index.ts";
+import { resolveValue } from "../src/values.ts";
+
+test("resolves declared values and nested fallbacks without losing cycle state", () => {
+  const values = new Map([
+    ["--color", "blue"],
+    ["--cycle", "var(--cycle, red)"],
+  ]);
+
+  expect(resolveValue("var(--missing, var(--color))", values, new Set())).toBe("blue");
+  expect(resolveValue("var(--cycle)", values, new Set())).toBe("red");
+  expect(resolveValue("var(--missing)", values, new Set())).toBe("var(--missing)");
+  expect(resolveValue("var(--missing, )", values, new Set())).toBe("");
+});
 
 test("records without a source build retain their entry and empty source metadata", () => {
   const entry = createIndex("/** @component card */ .card {}").entries[0];
