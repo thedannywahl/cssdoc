@@ -79,37 +79,38 @@ test("custom block hover uses the configured declaration in CSS but not host tex
   expect(service.hover(text, position, "a.ts", "typescript")).toBeUndefined();
 });
 
-test("qualified pseudo hover shows the CSS surface and its own description", () => {
-  const text = `/** @component card
+test.each([
+  {
+    name: "qualified pseudo hover shows the CSS surface and its own description",
+    text: `/** @component card
  * @part .card__body {@as body} - Body.
  * @pseudo body::before {@as decoration} - Background.
  * @pseudo body::after - Missing.
  */
 .card {}
-.card__body::before {}`;
-  const lookup = qualifiedHoverLookup(text);
-  const hover = lookup(2, 15);
-
-  expect(hover?.contents).toContain(".card__body::before");
-  expect(hover?.contents).toContain("decoration");
-  expect(hover?.contents).toContain("Background");
-  expect(lookup(3, 15)).toBeUndefined();
-});
-
-test("qualified state hover shows its CSS surface and description", () => {
-  const text = `/** @component card
+.card__body::before {}`,
+    character: 15,
+    expected: [".card__body::before", "decoration", "Background"],
+  },
+  {
+    name: "qualified state hover shows its CSS surface and description",
+    text: `/** @component card
  * @part .card__body {@as body} - Body.
  * @cssstate body:disabled - Body disabled.
  * @cssstate body:checked - Missing.
  */
 .card {}
-.card__body:disabled {}`;
+.card__body:disabled {}`,
+    character: 16,
+    expected: [".card__body:disabled", "Body disabled"],
+  },
+])("$name", ({ text, character, expected }) => {
   const lookup = qualifiedHoverLookup(text);
-  const hover = lookup(2, 16);
+  const hover = lookup(2, character);
 
-  expect(hover?.contents).toContain(".card__body:disabled");
-  expect(hover?.contents).toContain("Body disabled");
-  expect(lookup(3, 16)).toBeUndefined();
+  for (const fragment of expected) expect(hover?.contents).toContain(fragment);
+
+  expect(lookup(3, character)).toBeUndefined();
 });
 
 test("qualified modifier hover shows the owning part and its description", () => {
