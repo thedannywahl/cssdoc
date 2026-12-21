@@ -69,12 +69,24 @@ test("enforces raw and transfer limits even for a recognized vendor payload", ()
   ).toThrow("gzip bytes");
 });
 
-test("the configuration specification retains the schema budget without covering ordinary code", () => {
-  const chunk = {
+test.each([
+  {
+    title: "the configuration specification retains the schema budget",
     fileName: "config-format.js",
     moduleIds: ["/docs/current/reference/specification/config-format.md"],
-    code: "x".repeat(737_176),
-  };
+    size: 737_176,
+  },
+  {
+    title: "frozen pattern references retain the existing payload cap",
+    fileName: "frozen-patterns.js",
+    moduleIds: [
+      "/docs/releases/1.0.0/docs/guide/patterns.md",
+      "/docs/releases/1.0.0/docs/snapshot/pattern-reference.ts",
+    ],
+    size: 700_000,
+  },
+])("$title without covering ordinary code", ({ fileName, moduleIds, size }) => {
+  const chunk = { fileName, moduleIds, code: "x".repeat(size) };
 
   expect(() => assertDocsChunkBudget(chunk)).not.toThrow();
   expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(750_001) })).toThrow(
@@ -98,28 +110,6 @@ test("enforces the local search index's raw budget at its boundary", () => {
   expect(() =>
     assertDocsChunkBudget({ ...chunk, code: randomBytes(400_000).toString("hex") }),
   ).toThrow("gzip bytes");
-});
-
-test("frozen pattern references retain the existing payload cap without covering ordinary code", () => {
-  const chunk = {
-    fileName: "frozen-patterns.js",
-    moduleIds: [
-      "/docs/releases/1.0.0/docs/guide/patterns.md",
-      "/docs/releases/1.0.0/docs/snapshot/pattern-reference.ts",
-    ],
-    code: "x".repeat(700_000),
-  };
-
-  expect(() => assertDocsChunkBudget(chunk)).not.toThrow();
-  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(750_001) })).toThrow(
-    "750001/750000 bytes",
-  );
-  expect(() =>
-    assertDocsChunkBudget({
-      ...chunk,
-      moduleIds: [...chunk.moduleIds, "/docs/.vitepress/theme/index.ts"],
-    }),
-  ).toThrow("ordinary code");
 });
 
 test("the client build plugin rejects oversized generated chunks", async () => {
