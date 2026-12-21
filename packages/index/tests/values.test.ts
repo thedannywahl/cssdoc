@@ -43,9 +43,16 @@ test("records without a source build retain their entry and empty source metadat
   expect(info.selectorText).toBe("");
   expect(info.memberSpans.size).toBe(0);
   expect(info.authoredParts.size).toBe(0);
+  expect(info.authoredShadowParts.size).toBe(0);
+  expect(info.authoredModifierLines.size).toBe(0);
+  expect(info.authoredPartLines.size).toBe(0);
   expect(info.propertyValues.size).toBe(0);
   expect(info.resetValueUsages).toEqual([]);
   expect(info.scopeOccurrences).toBeUndefined();
+
+  info.authoredModifiers.add("temporary");
+
+  expect(recordFromBuild(entry, undefined, false).authoredModifiers.size).toBe(0);
 });
 
 test("custom parsers can return declarations without source locations", () => {
