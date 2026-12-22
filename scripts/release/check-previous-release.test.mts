@@ -45,6 +45,33 @@ console.log(JSON.stringify(value));
   chmodSync(executable, 0o755);
 }
 
+const releases = [
+  {
+    tagName: "unrelated",
+    publishedAt: "2025-03-02",
+    isDraft: false,
+    isPrerelease: false,
+  },
+  {
+    tagName: "v9.0.0-",
+    publishedAt: "2025-03-01",
+    isDraft: false,
+    isPrerelease: true,
+  },
+  {
+    tagName: "v1.0.0",
+    publishedAt: "2025-01-01",
+    isDraft: false,
+    isPrerelease: false,
+  },
+  {
+    tagName: "v1.1.0-rc.2",
+    publishedAt: "2025-02-01",
+    isDraft: false,
+    isPrerelease: true,
+  },
+];
+
 test("requires a complete previous release and authoritative tag in source ancestry", () => {
   const root = resolve(".test-tmp", `previous-release-${randomUUID()}`);
   const bin = join(root, "bin");
@@ -70,26 +97,7 @@ test("requires a complete previous release and authoritative tag in source ances
     process.env.PATH = `${bin}:${originalPath ?? ""}`;
     process.env.PREVIOUS_RELEASE_FIXTURE = response;
     const data = {
-      releases: [
-        {
-          tagName: "v9.0.0-",
-          publishedAt: "2025-03-01",
-          isDraft: false,
-          isPrerelease: true,
-        },
-        {
-          tagName: "v1.0.0",
-          publishedAt: "2025-01-01",
-          isDraft: false,
-          isPrerelease: false,
-        },
-        {
-          tagName: "v1.1.0-rc.2",
-          publishedAt: "2025-02-01",
-          isDraft: false,
-          isPrerelease: true,
-        },
-      ],
+      releases,
       ref: { object: { type: "tag", sha: "a".repeat(40) } },
       annotated: { object: { type: "commit", sha: released } },
     };
