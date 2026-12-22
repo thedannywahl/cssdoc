@@ -24,6 +24,8 @@ const managedWorkspaceFile =
 /** Specific generated version fields outside workspace manifests. */
 const managedFiles = new Set([
   "package.json",
+  "docs/package.json",
+  "docs/CHANGELOG.md",
   "pnpm-lock.yaml",
   "CHANGELOG.md",
   "release-channel.json",
