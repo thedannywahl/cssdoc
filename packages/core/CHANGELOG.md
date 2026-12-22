@@ -1,5 +1,15 @@
 # @cssdoc/core
 
+## 2.0.0-rc.1
+
+### Patch Changes
+
+- [#195](https://github.com/thedannywahl/cssdoc/pull/195) [`15bdd86`](https://github.com/thedannywahl/cssdoc/commit/15bdd8653176f7bbeed12330e90805a3b5ebe2df) - Advance the 2.0 prerelease to RC1 after successful downstream migrations. This candidate introduces no package API or runtime behavior changes relative to beta.1.
+- Updated dependencies []:
+  - @cssdoc/regex@2.0.0-rc.1
+  - @cssdoc/rules@2.0.0-rc.1
+  - @cssdoc/spec@2.0.0-rc.1
+
 ## 2.0.0-beta.1
 
 ### Major Changes

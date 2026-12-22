@@ -49,7 +49,7 @@ dependencies = [
 
 [[package]]
 name = "cssdoc-zed"
-version = "2.0.0-beta.1"
+version = "2.0.0-rc.1"
 dependencies = [
  "zed_extension_api",
 ]

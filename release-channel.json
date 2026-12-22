@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0-beta.1",
-  "npmTag": "beta",
-  "nextVersion": "2.0.0-beta.1"
+  "version": "2.0.0-rc.1",
+  "npmTag": "rc",
+  "nextVersion": "2.0.0-rc.1"
 }
