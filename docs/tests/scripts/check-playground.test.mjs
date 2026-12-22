@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   presets: [],
   pageError: undefined,
   responseOk: true,
+  blocked: [],
   closeContext: vi.fn(),
   closeBrowser: vi.fn(),
   closeServer: vi.fn((callback) => callback()),
@@ -34,6 +35,10 @@ vi.mock(import("playwright"), () => {
             waitFor: vi.fn(),
           };
           return {
+            route: (_, listener) =>
+              listener({
+                abort: () => state.blocked.push(engineName),
+              }),
             on: (_, listener) => {
               if (state.pageError) listener(new Error(state.pageError));
             },
@@ -41,7 +46,10 @@ vi.mock(import("playwright"), () => {
               state.urls.push(url);
               return { ok: () => state.responseOk };
             },
-            getByRole: (_, { name }) => ({ click: () => state.presets.push(name) }),
+            getByRole: (role, options) =>
+              role === "alert"
+                ? { getByText: () => ({ waitFor: vi.fn() }) }
+                : { click: () => state.presets.push(options.name) },
             locator: () => locator,
           };
         },
@@ -62,6 +70,7 @@ afterEach(() => {
   state.presets = [];
   state.pageError = undefined;
   state.responseOk = true;
+  state.blocked = [];
   vi.clearAllMocks();
 });
 
@@ -72,6 +81,7 @@ test("checks active versions in each engine and closes resources", async () => {
     Array.from({ length: 3 }, () => [
       "http://127.0.0.1:4321/1.0/playground",
       "http://127.0.0.1:4321/next/playground",
+      "http://127.0.0.1:4321/1.0/playground",
     ]).flat(),
   );
   expect(state.presets).toEqual([
@@ -82,7 +92,8 @@ test("checks active versions in each engine and closes resources", async () => {
     "bare",
     "Interpolation",
   ]);
-  expect(state.closeContext).toHaveBeenCalledTimes(6);
+  expect(state.blocked).toEqual(["chromium", "firefox", "webkit"]);
+  expect(state.closeContext).toHaveBeenCalledTimes(9);
   expect(state.closeBrowser).toHaveBeenCalledTimes(3);
   expect(state.closeServer).toHaveBeenCalledOnce();
 });
@@ -92,7 +103,7 @@ test("checks the latest version when no preview exists", async () => {
 
   await checkPlayground();
 
-  expect(state.urls).toHaveLength(3);
+  expect(state.urls).toHaveLength(6);
   expect(state.presets).toEqual(["bare", "bare", "bare"]);
 });
 

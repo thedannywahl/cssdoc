@@ -32,6 +32,28 @@ async function checkVersion(browser: Browser, origin: string, base: string, vers
   }
 }
 
+/** Verify a failed polyfill request is reported to the visitor. */
+async function checkLoadFailure(browser: Browser, origin: string, base: string, version: string) {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    let blocked = false;
+    await page.route("**/assets/chunks/playground-polyfills.*.js", (route) => {
+      blocked = true;
+      return route.abort();
+    });
+    const response = await page.goto(`${origin}${base}${version}/playground`);
+    assert.ok(response?.ok(), `Could not load the ${version} playground page`);
+    await page
+      .getByRole("alert")
+      .getByText("The playground couldn't load.", { exact: false })
+      .waitFor();
+    assert.ok(blocked, "The playground polyfill request was not intercepted");
+  } finally {
+    await context.close();
+  }
+}
+
 /** Exercise the built playground in each browser engine and active documentation version. */
 export async function checkPlayground(): Promise<void> {
   await withDocsPreview(async (origin, base) => {
@@ -45,6 +67,7 @@ export async function checkPlayground(): Promise<void> {
       const browser = await engine.launch();
       try {
         for (const version of versions) await checkVersion(browser, origin, base, version);
+        await checkLoadFailure(browser, origin, base, docsVersions.latest);
         console.log(`${engine.name()} ${browser.version()}: playground verified`);
       } finally {
         await browser.close();

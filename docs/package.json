@@ -55,6 +55,7 @@
     "ajv": "catalog:",
     "arktype": "catalog:",
     "codemirror": "catalog:docs",
+    "core-js": "catalog:docs",
     "jsonc-parser": "catalog:",
     "markdown-exit": "catalog:",
     "markdownlint-cli2": "catalog:docs",

@@ -137,6 +137,7 @@ catalogs:
     vitepress-plugin-banner: ^1.1.1
     vitepress-plugin-llms: ^1.15.0
     playwright: ^1.65.2
+    core-js: ^3.52.0
 
 overrides:
   vite@*: "catalog:"

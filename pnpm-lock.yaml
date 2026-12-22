@@ -391,6 +391,9 @@ catalogs:
     codemirror:
       specifier: ^6.0.2
       version: 6.0.2
+    core-js:
+      specifier: ^3.52.0
+      version: 3.52.0
     markdownlint-cli2:
       specifier: ^0.24.2
       version: 0.24.2
@@ -793,6 +796,9 @@ importers:
       codemirror:
         specifier: catalog:docs
         version: 6.0.2
+      core-js:
+        specifier: catalog:docs
+        version: 3.52.0
       jsonc-parser:
         specifier: 'catalog:'
         version: 3.3.1
@@ -5199,6 +5205,9 @@ packages:
 
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
+
+  core-js@3.52.0:
+    resolution: {integrity: sha512-mlIMGqd1XxzbdIJzEYnhj5V/z4ciyZ4V4xsw13z2ZINqviuET66XPGcqsUIWd4pcu7DIc9Ar/p9iwZV6PNDviA==}
 
   core-util-is@1.0.3:
     resolution: {integrity: sha512-ZQBvi1DcpJ4GDqanjucZ2Hj3wEO5pZDS89BWbkcrvdxksJorwUDDZamX9ldFkp9aw2lmBDLgkObEA4DWNJ9FYQ==}
@@ -10512,6 +10521,8 @@ snapshots:
       argue-cli: 3.2.1
 
   convert-source-map@2.0.0: {}
+
+  core-js@3.52.0: {}
 
   core-util-is@1.0.3: {}
 

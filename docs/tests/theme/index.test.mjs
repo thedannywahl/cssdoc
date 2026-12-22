@@ -9,6 +9,7 @@ import { createApp, nextTick, ref } from "vue";
 import { apiSidebarKey } from "../../.vitepress/theme/api-sidebar.ts";
 import theme from "../../.vitepress/theme/index.ts";
 import VersionBanner from "../../.vitepress/theme/layouts/VersionBanner.vue";
+import PlaygroundLoader from "../../.vitepress/theme/PlaygroundLoader.vue";
 import { siteDocsVersions } from "../../.vitepress/versions/versions.ts";
 
 import customCss from "../../.vitepress/theme/styles/custom.css?raw";
@@ -36,7 +37,6 @@ vi.mock(import("vitepress/dist/client/theme-default/components/VPLink.vue"), () 
 }));
 vi.mock(import("vitepress"), async (importOriginal) => ({
   ...(await importOriginal()),
-  defineClientComponent: (loader) => ({ loader }),
   useData: mockUseData,
   useRoute: mockUseRoute,
   withBase: (path) => `/custom-base${path}`,
@@ -62,16 +62,13 @@ function layoutData(relativePath = "1.0/index.md", path = "/custom-base/1.0/") {
   return data;
 }
 
-test("the site theme registers Mermaid and lazily loads the client-only playground", async () => {
+test("the site theme registers Mermaid and the client-only playground loader", () => {
   const app = createApp({});
   theme.enhanceApp?.({ app, router: undefined, siteData: undefined });
 
   expect(app.component("vitepress-mermaid")).toBeDefined();
 
-  const playground = app.component("CssdocPlayground");
-
-  expect(playground).toBeDefined();
-  expect((await playground.loader()).default).toBeDefined();
+  expect(app.component("CssdocPlayground")).toBe(PlaygroundLoader);
 });
 
 test("installs the version fallback only when router and site data are available", () => {

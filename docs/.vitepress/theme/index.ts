@@ -1,7 +1,7 @@
 import type { VersioningPluginInterface } from "@viteplus/versions/components/version-switcher.component.ts";
 import VersionSwitcher from "@viteplus/versions/components/version-switcher.component.vue";
 import { installVersionFallback } from "@viteplus/versions/fallback";
-import { defineClientComponent, useData, useRoute, withBase } from "vitepress";
+import { useData, useRoute, withBase } from "vitepress";
 import type { DefaultTheme as ThemeConfig, EnhanceAppContext, SiteData, Theme } from "vitepress";
 import type { BannerThemeConfig } from "vitepress-plugin-banner";
 import DefaultTheme from "vitepress/theme";
@@ -12,6 +12,7 @@ import { siteDocsVersions as docsVersions } from "../versions/versions.ts";
 import { apiSidebarKey, createApiSidebarLoader } from "./api-sidebar.ts";
 import PreviewNotFound from "./layouts/PreviewNotFound.vue";
 import VersionBanner from "./layouts/VersionBanner.vue";
+import PlaygroundLoader from "./PlaygroundLoader.vue";
 import { versionBannerKind } from "./version-layout.ts";
 
 import "./styles/custom.css";
@@ -79,12 +80,7 @@ const theme: Theme = {
     // Renders ```mermaid fences (rewritten to <vitepress-mermaid> by the markdown-it plugin).
     app.component("vitepress-mermaid", VitePressMermaid);
 
-    // Client-only: the playground imports the browser-native parser/linter; keep it out of SSR so
-    // css-tree never loads on the server and the editable textarea can't cause hydration mismatches.
-    app.component(
-      "CssdocPlayground",
-      defineClientComponent(() => import("./VersionedPlayground.vue")),
-    );
+    app.component("CssdocPlayground", PlaygroundLoader);
   },
 };
 
