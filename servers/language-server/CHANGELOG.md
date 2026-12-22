@@ -1,5 +1,31 @@
 # @cssdoc/language-server
 
+## 2.0.0-beta.1
+
+### Major Changes
+
+- [#188](https://github.com/thedannywahl/cssdoc/pull/188) [`f492fb6`](https://github.com/thedannywahl/cssdoc/commit/f492fb67c56407a07fde58a235fac6cf61c243fe) - Require Node.js 26.15.1 or later. Upgrade existing Node 26 installations to a patched release
+  before updating cssdoc to address the Node.js JSON.parse security vulnerability CVE-2026-143945.
+
+### Patch Changes
+
+- [#188](https://github.com/thedannywahl/cssdoc/pull/188) [`72ff36b`](https://github.com/thedannywahl/cssdoc/commit/72ff36b1cf15b917beaae81ae62f963de350d05a) - Move the language-server checker to TypeScript 7's project and compiler APIs.
+
+- [#188](https://github.com/thedannywahl/cssdoc/pull/188) [`d5bff63`](https://github.com/thedannywahl/cssdoc/commit/d5bff63dc5c7afb3c3017778086f3b23a4a49cc2) - Dispose TypeScript compiler snapshots when project creation fails unexpectedly.
+
+- [#188](https://github.com/thedannywahl/cssdoc/pull/188) [`f4e3c74`](https://github.com/thedannywahl/cssdoc/commit/f4e3c7413d3adc82cf4226a4c9b04560af233b4d) - Simplify scoped document refresh selection without changing language-server behavior.
+- Updated dependencies [[`b618bab`](https://github.com/thedannywahl/cssdoc/commit/b618bab644176291625e06a1db1c094ca5dbc851), [`83ef5dc`](https://github.com/thedannywahl/cssdoc/commit/83ef5dc82744a7e7f5d5d86525280a2ea1c437ce), [`dcb94a9`](https://github.com/thedannywahl/cssdoc/commit/dcb94a9c9e58ffd7fcbb5155fa663b2aff33ebb0), [`90be4ff`](https://github.com/thedannywahl/cssdoc/commit/90be4ff608ef0e87ce1fc77f6fe1013794f44d47), [`f492fb6`](https://github.com/thedannywahl/cssdoc/commit/f492fb67c56407a07fde58a235fac6cf61c243fe), [`9b4eda8`](https://github.com/thedannywahl/cssdoc/commit/9b4eda8243e38baa39286dc234cd49b6dd563897)]:
+  - @cssdoc/config@2.0.0-beta.1
+  - @cssdoc/core@2.0.0-beta.1
+  - @cssdoc/providers@2.0.0-beta.1
+  - @cssdoc/embedded-estree@2.0.0-beta.1
+  - @cssdoc/dialects@2.0.0-beta.1
+  - @cssdoc/embedded@2.0.0-beta.1
+  - @cssdoc/index@2.0.0-beta.1
+  - @cssdoc/lint-core@2.0.0-beta.1
+  - @cssdoc/regex@2.0.0-beta.1
+  - @cssdoc/rules@2.0.0-beta.1
+
 ## 1.1.0-rc.3
 
 ### Patch Changes

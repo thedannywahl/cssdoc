@@ -4,6 +4,36 @@ All notable changes to the cssdoc packages are recorded here. New entries are ge
 [Changesets](https://github.com/changesets/changesets) at release time (`vp run release`).
 Public npm packages share one version; historical entries retain their original format.
 
+## v2.0.0-beta.1
+
+### Breaking changes
+
+- Require Node.js 26.15.1 or later. Upgrade existing Node 26 installations to a patched release
+  before updating cssdoc to address the Node.js JSON.parse security vulnerability CVE-2026-143945.
+
+### Fixes
+
+- Move the language-server checker to TypeScript 7's project and compiler APIs.
+
+- Report cross-realm errors from project-source callbacks consistently with provider errors.
+
+- Report cross-realm provider errors using their message, consistent with errors from the current realm.
+
+- Dispose TypeScript compiler snapshots when project creation fails unexpectedly.
+
+- Handle absolute lint inputs on Windows when they are on a different drive than the working directory.
+
+- Simplify Markdown decorator metadata rendering without changing output.
+
+- Clarify CSS-backed modifier validation and legacy relationship migration without changing their behavior.
+
+- Simplify declaration ownership detection while preserving exported and ambiguous binding handling.
+
+- Simplify scoped document refresh selection without changing language-server behavior.
+
+- Require the active tag configuration when projecting inline tags in custom blocks, so custom aliases
+  cannot bypass private-link projection.
+
 ## v1.1.0-rc.3
 
 ### Fixes
