@@ -22,25 +22,30 @@ test("publishes stable and preview VSIX files with trusted identities", () => {
 
   expect(stable).toContain("if: ${{ needs.publish.outputs.prerelease != 'true' }}");
   expect(stable).toContain("continue-on-error: true");
-  expect(stable).toContain("targets=(darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64)");
-  expect(stable).toContain('--target "${targets[@]}" --packagePath "${packages[@]}" --oidc');
+  expect(stable).toContain('--packagePath "${packages[@]}" --oidc');
+  expect(stable).not.toContain("--target");
 
   const preview = step("Publish preview to VS Code Marketplace (best-effort)");
 
   expect(preview).toContain("if: ${{ needs.publish.outputs.prerelease == 'true' }}");
   expect(preview).toContain("continue-on-error: true");
-  expect(preview).toContain(
-    '--pre-release --target "${targets[@]}" --packagePath "${packages[@]}" --oidc',
-  );
+  expect(preview).toContain('--pre-release --packagePath "${packages[@]}" --oidc');
 
   const openVsx = step("Publish to Open VSX");
 
-  expect(openVsx).not.toContain("if:");
+  expect(openVsx).toContain("if: ${{ needs.publish.outputs.prerelease != 'true' }}");
   expect(openVsx).toContain("continue-on-error: true");
-  expect(openVsx).toContain(
-    '--target "${targets[@]}" --packagePath "${packages[@]}" --trusted-publishing',
+  expect(openVsx).toContain('--packagePath "${packages[@]}" --trusted-publishing');
+  expect(openVsx).not.toContain("--target");
+
+  const openVsxPreview = step("Publish preview to Open VSX");
+
+  expect(openVsxPreview).toContain("if: ${{ needs.publish.outputs.prerelease == 'true' }}");
+  expect(openVsxPreview).toContain(
+    '--pre-release --packagePath "${packages[@]}" --trusted-publishing',
   );
-  expect(step("Report Marketplace failure")).toContain("steps.ovsx.outcome == 'failure'");
+  expect(openVsxPreview).not.toContain("--target");
+  expect(step("Report Marketplace failure")).toContain("steps.ovsx-preview.outcome == 'failure'");
   expect(workflow).toContain(".release-artifacts/verified/cssdoc-*.vsix");
   expect(workflow).toContain(".release-artifacts/verified/cssdoc-zed-*.tar.gz");
 });
@@ -49,9 +54,34 @@ test.each([
   "Publish to VS Code Marketplace (best-effort)",
   "Publish preview to VS Code Marketplace (best-effort)",
   "Publish to Open VSX",
+  "Publish preview to Open VSX",
 ])("%s uses OIDC-based publisher calls for every target", (name) => {
   const section = step(name);
 
   expect(section).toContain("vp exec -F cssdoc-vscode");
-  expect(section).toContain(name === "Publish to Open VSX" ? "--trusted-publishing" : "--oidc");
+  expect(section).toContain(name.includes("Open VSX") ? "--trusted-publishing" : "--oidc");
+});
+
+test("retries only a published preview using its exact CI assets and release proof", () => {
+  const retry =
+    workflow
+      .split("\n  retry-extension-publication:\n")[1]
+      ?.split("\n  update-zed-registry:\n")[0] ?? "";
+
+  expect(workflow).toContain("retry-extension:");
+  expect(workflow).toContain("publication-run-id:");
+  expect(workflow).toContain("publication-run-attempt:");
+  expect(retry).toContain("if: ${{ inputs.retry-extension == true }}");
+  expect(retry).toContain("environment: release");
+  expect(retry).toContain("id-token: write");
+  expect(retry).toContain("retry-extension-assets.mts");
+  expect(retry).toContain("release-work/.release-artifacts/verified/cssdoc-*.vsix");
+  expect(retry).toContain(
+    'vsce publish --no-dependencies --pre-release --packagePath "${packages[@]}" --oidc',
+  );
+  expect(retry).toContain(
+    'ovsx publish --pre-release --packagePath "${packages[@]}" --trusted-publishing',
+  );
+  expect(retry).not.toContain("--target");
+  expect(retry).toContain("steps.ovsx-preview.outcome == 'failure'");
 });
