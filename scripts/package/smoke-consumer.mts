@@ -154,6 +154,18 @@ function toolVersion(from: string, name: string): string {
   }
 }
 
+/** Pin consumer peers to public packages, not unpublished workspace aliases. */
+function consumerPeerDependencies(candidates: Candidate[]): Record<string, string> {
+  const peers: Record<string, string> = {};
+  for (const candidate of candidates) {
+    for (const [name, range] of Object.entries(candidate.manifest.peerDependencies ?? {})) {
+      if (name.startsWith("@cssdoc/")) continue;
+      peers[name] = name === "typedoc" ? range : toolVersion(candidate.path, name);
+    }
+  }
+  return peers;
+}
+
 /** Finds package metadata when its exports hide package.json. */
 function findToolVersion(start: string, name: string): string {
   let directory = start;
@@ -292,14 +304,7 @@ function prepareArtifacts({ out, report, peers, execute, run }: Harness, prepack
     .map(({ manifest }) => manifest.name);
   const names = candidateClosure(workspaces, roots);
   const candidates = workspaces.filter(({ manifest }) => names.includes(manifest.name));
-  for (const candidate of candidates) {
-    for (const [name, range] of Object.entries(candidate.manifest.peerDependencies ?? {})) {
-      if (!name.startsWith("@cssdoc/")) {
-        // The workspace TypeDoc alias is an unpublished TypeScript 7 fork.
-        peers[name] = name === "typedoc" ? range : toolVersion(candidate.path, name);
-      }
-    }
-  }
+  Object.assign(peers, consumerPeerDependencies(candidates));
   if (!prepacked) {
     run("build", () => {
       execute("build", root, "vp", [
