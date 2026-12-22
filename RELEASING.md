@@ -226,8 +226,9 @@ vp run release stable
 Preparation requires a clean, complete checkout of `release/<major>.<minor>` or its generated
 `changeset-release/release-<major>.<minor>` branch (including run/attempt-suffixed PR branches).
 The source must descend from the most recently published release tag. The previous-release guard
-checks this before preparing; if a release line was cut earlier, reconcile the published ancestry
-through a reviewed merge before preparing. Don't bypass the guard.
+checks this before preparing, independently of the workspace version; an unpublished prepared
+version can be abandoned without publishing it first. If a release line was cut earlier, reconcile
+the published ancestry through a reviewed merge before preparing. Don't bypass the guard.
 It uses Changesets' native prerelease/version commands,
 formats authored release notes with the official GitHub changelog plugin, and synchronizes schemas,
 Zed, VS Code, the docs registry and snapshots, README links, rule URLs, and the lockfile.
