@@ -17,6 +17,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  vsix-platforms:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: darwin-arm64
+            runner: macos-latest
+          - target: darwin-x64
+            runner: macos-15-intel
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+          - target: win32-x64
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          cache: true
+      - name: Install unzip for VSIX inspection
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install unzip --yes --no-progress
+          "$env:ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
+      - name: Package host-native VSIX
+        run: vp run ext:package
+      - name: Verify installed VSIX on Linux arm64
+        if: matrix.target == 'linux-arm64'
+        run: dbus-run-session -- xvfb-run -a vp run ext:test:vsix
+      - name: Verify installed VSIX on macOS and Windows
+        if: matrix.target != 'linux-arm64'
+        run: vp run ext:test:vsix
+      - name: Retain verified platform VSIX
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vsix-${{ matrix.target }}-${{ github.run_attempt }}
+          path: |
+            servers/vscode/cssdoc-${{ matrix.target }}.vsix
+            .release-artifacts/vsix-${{ matrix.target }}-*.json
+          include-hidden-files: true
+          if-no-files-found: error
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -40,8 +86,8 @@ jobs:
           mkdir -p .fallow-reports
           vp exec fallow --version
           vp exec fallow doctor
-          vp exec fallow workspaces --format json --quiet > .fallow-reports/workspaces.json
-          vp exec fallow list --entry-points --format json --quiet > .fallow-reports/entries.json
+          vp exec fallow project workspaces --format json --quiet > .fallow-reports/workspaces.json
+          vp exec fallow project info --format json --quiet > .fallow-reports/entries.json
       - run: vp run build
       - name: Collect advisory Fallow baseline
         continue-on-error: true
@@ -65,6 +111,8 @@ jobs:
         env:
           DOCS_SNAPSHOT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           DOCS_SNAPSHOT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Smoke-test benchmark workloads
+        run: vp run bench
       - name: Run coverage and measured Fallow health
         run: vp run fallow:health:measured
       - name: Check PR changed-line coverage
@@ -94,14 +142,16 @@ jobs:
       - name: Package preview VSIX candidate
         if: steps.candidate.outputs.prerelease == 'true'
         run: vp run ext:package:preview
-      - name: Install browser for search checks
-        run: cd docs && vp exec playwright install --with-deps chromium
+      - name: Install browsers for documentation checks
+        run: cd docs && vp exec playwright install --with-deps chromium firefox webkit
       - name: Verify installed VSIX candidate
         run: dbus-run-session -- xvfb-run -a vp run ext:test:vsix
       - name: Build deployable documentation
         run: vp run docs:build
       - name: Verify versioned search
         run: vp run @cssdoc/docs#test:search
+      - name: Verify playground browser compatibility
+        run: vp run @cssdoc/docs#test:playground
       - name: Pack verified documentation without rebuilding
         run: vp run artifacts:docs
       - name: Retain verified editor and documentation candidates
@@ -109,7 +159,7 @@ jobs:
         with:
           name: editor-docs-candidates-${{ github.run_attempt }}
           path: |
-            servers/vscode/cssdoc.vsix
+            servers/vscode/cssdoc-*.vsix
             .release-artifacts/vsix-*.json
             .release-artifacts/docs-candidate/docs.tar.gz
           include-hidden-files: true
@@ -156,7 +206,7 @@ jobs:
           if-no-files-found: error
 
   release-assets:
-    needs: [verify, zed-candidate]
+    needs: [verify, vsix-platforms, zed-candidate]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -231,7 +281,7 @@ jobs:
           fi
 
   ci-gate:
-    needs: [verify, zed-candidate, release-assets, windows-migration, commitlint]
+    needs: [verify, vsix-platforms, zed-candidate, release-assets, windows-migration, commitlint]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -239,6 +289,7 @@ jobs:
       - name: Reject failed, cancelled, or unexpectedly skipped validation
         if: >-
           needs.verify.result != 'success' ||
+          needs.vsix-platforms.result != 'success' ||
           needs.zed-candidate.result != 'success' ||
           (github.event_name != 'pull_request' && needs.release-assets.result != 'success') ||
           needs.windows-migration.result != 'success' ||

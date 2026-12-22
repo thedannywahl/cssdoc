@@ -14,6 +14,13 @@ import { join } from "node:path";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import {
+  expectDuplicateDestinations,
+  expectObstructedDestination,
+} from "../../../fixtures/tests/output-destination-assertions.ts";
+import { privateExampleProjection } from "../../../fixtures/tests/private-example-projection.ts";
+import { MEMBER_LINKS_CSS } from "../../../fixtures/tests/render-fixtures.ts";
+import { inheritedRelatedFixture } from "../../../packages/index/tests/inherited-related-fixture.ts";
 import { buildCssApi } from "../src/build.ts";
 
 test("builds membership links from resolved and implied relationships", () => {
@@ -151,31 +158,9 @@ test("resolves related pages against configured destinations and the build base 
 
 test("resolves inherited related pages in their provider scope", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-related-provider-"));
-  const workspace = createIndex(
-    `/** @component card
- * @related other - An alternate component.
- */ .card {}`,
-    { file: "card.css" },
-  );
-  workspace.entries[0].related[0].inheritedFrom = { name: "base", providerId: "ui" };
-  const provider = createIndex("/** @component other */ .other {}", { file: "other.css" });
-  const providerScope = {
-    complete: true,
-    sources: [{ index: provider, sourceKey: "other.css" }],
-    baseHref: "https://example.test/ui/",
-  };
-  const lookup = {
-    workspace: { complete: true, sources: [{ index: workspace, sourceKey: "card.css" }] },
-    providers: new Map([["ui", providerScope]]),
-  };
   try {
     buildCssApi({
-      project: {
-        ...lookup,
-        messages: [],
-        lookupFor: ({ inheritedFromProvider }) =>
-          inheritedFromProvider ? { workspace: providerScope } : lookup,
-      },
+      project: inheritedRelatedFixture("An alternate component."),
       outDir,
       destinations: { 'provider(ui, "other.css")::component:other': "controls/other" },
     });
@@ -267,17 +252,8 @@ test("renders provider references with the consumer's provider prefix", () => {
 
 test("renders structured links in member table descriptions", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-member-links-"));
-  const css = `/** @component card
- * @modifier .card--busy - See {@link component:other | Other}.
- * @part .card__icon - Use {@link component:other | Icon guide}.
- * @part .card__badge - See {@link component:other | Other}.
- */ .card {}
-.card--busy {}
-.card__icon {}
-.card__badge {}
-/** @component other */ .other {}`;
   try {
-    buildCssApi({ css, sourceKey: "card.css", outDir });
+    buildCssApi({ css: MEMBER_LINKS_CSS, sourceKey: "card.css", outDir });
     const page = readFileSync(join(outDir, "card.md"), "utf8");
 
     expect(page).toContain("[Other](/other.md)");
@@ -289,27 +265,10 @@ test("renders structured links in member table descriptions", () => {
 });
 
 test("Markdown builds preserve public projection and explicitly included private examples", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-private-"));
-  const css = `/** @component child
- * @example docs - Visible example.
- * @example docs {@private} - Secret example.
- */ .child {}`;
-  try {
-    const publicBuild = buildCssApi({ css, sourceKey: "fixture.css", outDir });
+  const { publicPage, privatePage } = privateExampleProjection("cssdoc-md-private-", buildCssApi);
 
-    expect(readFileSync(publicBuild.pages[0], "utf8")).not.toContain("Secret example.");
-
-    const privateBuild = buildCssApi({
-      css,
-      sourceKey: "fixture.css",
-      outDir,
-      includePrivate: true,
-    });
-
-    expect(readFileSync(privateBuild.pages[0], "utf8")).toContain("Secret example.");
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expect(publicPage).not.toContain("Secret example.");
+  expect(privatePage).toContain("Secret example.");
 });
 
 test("doesn't publish links to private related or member records", () => {
@@ -332,17 +291,8 @@ test("doesn't publish links to private related or member records", () => {
 test("preflights duplicate Markdown output destinations before writing", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-collision-"));
 
-  expect(() =>
-    buildCssApi({
-      css: "/** @component first */ .first {}\n/** @component second */ .second {}",
-      sourceKey: "fixture.css",
-      outDir,
-      destinations: {
-        first: "shared",
-        second: "shared",
-      },
-    }),
-  ).toThrow(/output destination collision/u);
+  expectDuplicateDestinations(outDir, buildCssApi);
+
   expect(existsSync(outDir)).toBe(true);
   expect(readdirSync(outDir)).toEqual([]);
 });
@@ -462,16 +412,8 @@ test("refuses stale pages behind a symlink without deleting its target", () => {
 test("preflights obstructed nested paths before writing any pages", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-obstructed-"));
   try {
-    writeFileSync(join(outDir, "forms"), "keep");
+    expectObstructedDestination(outDir, buildCssApi);
 
-    expect(() =>
-      buildCssApi({
-        css: "/** @component alpha */ .alpha {}\n/** @component button */ .button {}",
-        sourceKey: "fixture.css",
-        outDir,
-        destinations: { button: "forms/button" },
-      }),
-    ).toThrow(/not a directory/u);
     expect(readdirSync(outDir)).toEqual(["forms"]);
     expect(readFileSync(join(outDir, "forms"), "utf8")).toBe("keep");
   } finally {
@@ -479,34 +421,34 @@ test("preflights obstructed nested paths before writing any pages", () => {
   }
 });
 
-test("rejects case-insensitive collisions before writing", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-case-"));
+test.each([
+  {
+    name: "rejects case-insensitive collisions before writing",
+    prefix: "cssdoc-md-case-",
+    css: "/** @component index */ .index {}",
+    record: "index",
+    destination: "INDEX",
+    error: /collision/u,
+  },
+  {
+    name: "rejects programmatic destinations outside the output directory",
+    prefix: "cssdoc-md-escape-",
+    css: "/** @component button */ .button {}",
+    record: "button",
+    destination: "../escape",
+    error: /escapes the output directory/u,
+  },
+])("$name", ({ prefix, css, record, destination, error }) => {
+  const outDir = mkdtempSync(join(tmpdir(), prefix));
   try {
     expect(() =>
       buildCssApi({
-        css: "/** @component index */ .index {}",
+        css,
         sourceKey: "fixture.css",
         outDir,
-        destinations: { index: "INDEX" },
+        destinations: { [record]: destination },
       }),
-    ).toThrow(/collision/u);
-    expect(readdirSync(outDir)).toEqual([]);
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
-});
-
-test("rejects programmatic destinations outside the output directory", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-md-escape-"));
-  try {
-    expect(() =>
-      buildCssApi({
-        css: "/** @component button */ .button {}",
-        sourceKey: "fixture.css",
-        outDir,
-        destinations: { button: "../escape" },
-      }),
-    ).toThrow(/escapes the output directory/u);
+    ).toThrow(error);
     expect(readdirSync(outDir)).toEqual([]);
   } finally {
     rmSync(outDir, { recursive: true, force: true });

@@ -64,8 +64,7 @@ function projectEntries(
   const entries = "workspace" in input ? entriesForProject(input) : input;
   return projectPublicSnapshot(entries, {
     ...options,
-    lookupFor: project?.lookupFor ?? options.lookupFor,
-    configuration: project?.configuration ?? options.configuration,
+    ...(project ? { lookupFor: project.lookupFor, configuration: project.configuration } : {}),
   }).filter((entry) => options.includeInternal || entry.visibility !== "internal");
 }
 
@@ -143,7 +142,7 @@ export interface WriteJsonResult {
  */
 export function writeJson(options: WriteJsonOptions): WriteJsonResult {
   const entries = projectEntries(resolveProjectModelInput(options), options).toSorted((a, b) =>
-    a.name.localeCompare(b.name),
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
   );
   preflightOutputDestinations(
     options.perRecord ? entries : [],

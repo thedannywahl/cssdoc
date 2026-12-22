@@ -92,10 +92,14 @@ class CaptureSource {
   private readonly parsed: ReturnType<typeof parseSync>;
   private readonly filename: string;
   private readonly options: CaptureOptions;
+  private readonly keyPrefix: string;
 
   constructor(source: string, filename: string, options: CaptureOptions) {
     this.filename = filename;
     this.options = options;
+    this.keyPrefix = options.shared
+      ? ""
+      : `${options.module ?? filename.replace(FILE_EXTENSION, "")}.`;
     this.parsed = parseSync(filename, source);
     if (this.parsed.errors.length > 0) {
       throw new Error(
@@ -105,23 +109,23 @@ class CaptureSource {
     collectTypeImports(this.parsed, this.imports);
   }
   private reference(type: CaptureType): TypeImport | undefined {
-    if (type.type === "TSTypeReference" && type.typeName.type === "Identifier") {
-      return this.imports.get(type.typeName.name);
-    }
-    if (
-      type.type === "TSTypeReference" &&
-      type.typeName.type === "TSQualifiedName" &&
-      type.typeName.left.type === "Identifier"
-    ) {
-      const namespace = this.imports.get(type.typeName.left.name);
-      if (namespace?.name === "*") {
-        return { name: type.typeName.right.name, source: namespace.source };
-      }
-    }
     if (type.type === "TSImportType" && type.qualifier?.type === "Identifier") {
       return { name: type.qualifier.name, source: type.source.value };
     }
-    return undefined;
+    if (type.type !== "TSTypeReference") return undefined;
+    return this.typeReference(type.typeName);
+  }
+
+  /** Resolves direct imports and namespace-qualified type names. */
+  private typeReference(
+    name: Extract<CaptureType, { type: "TSTypeReference" }>["typeName"],
+  ): TypeImport | undefined {
+    if (name.type === "Identifier") return this.imports.get(name.name);
+    if (name.type !== "TSQualifiedName" || name.left.type !== "Identifier") return undefined;
+    const namespace = this.imports.get(name.left.name);
+    return namespace?.name === "*"
+      ? { name: name.right.name, source: namespace.source }
+      : undefined;
   }
 
   private contracts(type: CaptureType): CaptureType[] {
@@ -215,9 +219,7 @@ class CaptureSource {
   private capture(node: VariableDeclarator): void {
     if (node.id.type !== "Identifier") return;
     const { name } = node.id;
-    const expected = this.options.shared
-      ? name
-      : `${this.options.module ?? this.filename.replace(FILE_EXTENSION, "")}.${name}`;
+    const expected = `${this.keyPrefix}${name}`;
     const { expression, assertions } = unwrapAssertions(node.init);
     if (expression?.type !== "Literal" || !("regex" in expression)) return;
     if (typeof expression.raw !== "string") {

@@ -5,14 +5,14 @@
     { "repo": "thedannywahl/cssdoc", "disableThanks": true }
   ],
   "commit": false,
-  "fixed": [["@cssdoc/*", "!@cssdoc/docs"]],
+  "fixed": [["@cssdoc/*"]],
   "linked": [],
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": ["@cssdoc/docs"],
+  "ignore": ["cssdoc-vscode"],
   "privatePackages": {
-    "version": false,
+    "version": true,
     "tag": false
   }
 }

@@ -63,6 +63,16 @@ test("completes enum and boolean values only in their declared value positions",
     end: insertAt,
   });
 
+  const nonList = "/** @flags other */";
+  const nestedList = "/** @flags [[a], other] */";
+
+  expect(
+    completeCustomBlockValue(nonList, nonList.indexOf("other") + 2, configuration),
+  ).toBeUndefined();
+  expect(
+    completeCustomBlockValue(nestedList, nestedList.indexOf("other") + 2, configuration),
+  ).toBeUndefined();
+
   const empty = "/** @priority  */";
 
   expect(

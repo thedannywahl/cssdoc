@@ -18,6 +18,16 @@ export { grammarDiagnostic } from "./diagnostic.ts";
 /** The source-preserved representation of one authored block tag. */
 export type AuthoredTag = NonNullable<CssDocIndex["records"][number]["authoredDocTags"]>[number];
 
+/** Identifies a known, enabled authored tag by its canonical name. */
+export function isEnabledAuthoredTag(tag: AuthoredTag, name: string): boolean {
+  return tag.canonicalName === name && tag.known && tag.enabled;
+}
+
+/** Identifies an enabled authored tag with a completed subject/prose divider. */
+export function isDividedAuthoredTag(tag: AuthoredTag, name: string): boolean {
+  return isEnabledAuthoredTag(tag, name) && tag.hasDivider;
+}
+
 /** SemVer 2.0.0, including valid prerelease and build identifiers. */
 const SEMVER_VERSION: RegExp =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
@@ -399,10 +409,7 @@ export function missingProseDividerDiagnostic(
 /** Reports an explicitly empty prose body on tags whose grammar accepts prose. */
 function emptyProseDiagnostic(tag: AuthoredTag, recordName: string): Diagnostic | undefined {
   if (!tag.canonicalName) return undefined;
-  const proseRequired =
-    tag.canonicalName === "remarks" ||
-    tag.canonicalName === "example" ||
-    tag.canonicalName === "annotation";
+  const proseRequired = ["remarks", "example", "annotation"].includes(tag.canonicalName);
   if (!proseRequired && !tag.hasDivider) return undefined;
   const prose =
     tag.canonicalName === "structure"
@@ -535,6 +542,14 @@ function invalidHeaderMetadataDiagnostic(
   );
 }
 
+/** Reads the authored argument from either a closed or unfinished metadata tag. */
+function metadataArgument(
+  tag: AuthoredTag,
+  metadata: AuthoredTag["headerMetadata"][number],
+): string {
+  return tag.headerText.slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0)).trim();
+}
+
 /** Checks a custom metadata argument rule and returns its diagnostic when invalid. */
 function invalidBuiltInPropertyMetadataArgument(
   tag: AuthoredTag,
@@ -544,16 +559,14 @@ function invalidBuiltInPropertyMetadataArgument(
   if (metadata.tag === "for") return invalidRequiredForArgument(tag, metadata, recordName);
   if (
     tag.canonicalName !== "property" ||
-    (metadata.tag !== "syntax" && metadata.tag !== "initial" && metadata.tag !== "inherits")
+    !["syntax", "initial", "inherits"].includes(metadata.tag)
   ) {
     return undefined;
   }
-  const argument = tag.headerText
-    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
-    .trim();
+  const argument = metadataArgument(tag, metadata);
   const valid =
     metadata.tag === "inherits"
-      ? !argument || argument.toLowerCase() === "true" || argument.toLowerCase() === "false"
+      ? ["", "true", "false"].includes(argument.toLowerCase())
       : Boolean(argument);
   if (valid) return undefined;
   const expectation = metadata.tag === "inherits" ? "must be true or false" : "requires a value";
@@ -571,9 +584,7 @@ export function invalidRequiredForArgument(
   metadata: AuthoredTag["headerMetadata"][number],
   recordName: string,
 ): Diagnostic | undefined {
-  const argument = tag.headerText
-    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
-    .trim();
+  const argument = metadataArgument(tag, metadata);
   if (argument) return undefined;
   return grammarDiagnostic(
     "invalid-inline-tag",
@@ -621,9 +632,7 @@ function invalidCustomMetadataArgument(
 ): Diagnostic | undefined {
   const rule = metadata.metadata?.argument;
   if (rule === undefined || rule === "optional") return undefined;
-  const argument = tag.headerText
-    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
-    .trim();
+  const argument = metadataArgument(tag, metadata);
   if ((rule === "none" && !argument) || (rule === "required" && argument)) return undefined;
   const detail = rule === "none" ? "doesn't accept an argument" : "requires an argument";
   return grammarDiagnostic(
@@ -642,9 +651,7 @@ function invalidIdentifierMetadataArgument(
 ): Diagnostic | undefined {
   if (metadata.tag !== "as" && metadata.tag !== "profile") return undefined;
   if (metadata.tag === "profile" && !metadata.closed) return undefined;
-  const value = tag.headerText
-    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
-    .trim();
+  const value = metadataArgument(tag, metadata);
   if (isCssIdentifier(value)) return undefined;
   return grammarDiagnostic(
     "invalid-inline-tag",
@@ -661,9 +668,7 @@ function invalidModifierMetadataArgument(
   recordName: string,
 ): Diagnostic | undefined {
   if (tag.canonicalName !== "modifier") return undefined;
-  const value = tag.headerText
-    .slice(metadata.nameEnd, metadata.end - (metadata.closed ? 1 : 0))
-    .trim();
+  const value = metadataArgument(tag, metadata);
   const flag = ["interaction", "global", "deprecated"].includes(metadata.tag);
   const target = ["alias", "replacement"].includes(metadata.tag);
   let detail: string | undefined;

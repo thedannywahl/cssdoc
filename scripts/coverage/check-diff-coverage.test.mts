@@ -5,6 +5,8 @@ import { delimiter, dirname, join, resolve } from "node:path";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
+import { validateCoverageMetadata } from "./check-diff-coverage.mts";
+
 const script = resolve("scripts/coverage/check-diff-coverage.mts");
 const collector = resolve("scripts/coverage/collect-coverage.mts");
 const source = "packages/core/src/coverage-probe.ts";
@@ -73,6 +75,22 @@ function run(directory: string, args: string[] = [], env: NodeJS.ProcessEnv = pr
   return spawnSync(process.execPath, [script, ...args], { cwd: directory, env, encoding: "utf8" });
 }
 
+test("requires metadata for the exact clean commit", () => {
+  expect(() => validateCoverageMetadata({ commit: "head", dirty: false }, "head")).not.toThrow();
+
+  for (const metadata of [
+    null,
+    [],
+    {},
+    { commit: "other", dirty: false },
+    { commit: "head" },
+    { commit: "head", dirty: true },
+    { commit: "head", dirty: "false" },
+  ]) {
+    expect(() => validateCoverageMetadata(metadata, "head")).toThrow("current clean commit");
+  }
+});
+
 test.each([
   [17, 0, "85%"],
   [16, 1, "80%"],
@@ -132,6 +150,13 @@ test("skips docs-only changes and refuses partially staged input", () => {
 
   expect(run(directory).stderr).toContain("working tree to match the index");
 }, 30_000);
+
+test("refuses PR coverage when the working tree differs from HEAD", () => {
+  const { directory, base } = fixture();
+  writeFileSync(join(directory, source), "export const changed = 1;\n");
+
+  expect(run(directory, ["--base", base]).stderr).toContain("working tree to match HEAD");
+});
 
 function mockVp(directory: string, covered: number, afterTest = "") {
   const bin = join(directory, ".coverage-reports");

@@ -187,6 +187,17 @@ function resolveElementConstraints(
 /** Sorts named model entries alphabetically by name. */
 const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name);
 
+/** Reports when an explicit base-class rule exists for the record name. */
+function hasExplicitBaseRule(name: string, nodes: readonly ChildNode[]): boolean {
+  return nodes.some(
+    (node) =>
+      node.type === "rule" &&
+      node.selectors?.some((selector) =>
+        selector.split(",").some((branch) => branch.trim() === `.${name}`),
+      ),
+  );
+}
+
 /** Build one entry from its record name, doc comment, and nodes. */
 function buildEntry(
   name: string,
@@ -199,7 +210,8 @@ function buildEntry(
   interpolations?: ParseOptions["interpolations"],
   generatedRootEvidence = false,
 ): { entry: CssDocEntry; partNames: readonly string[] } {
-  const generatedRoot = generatedRootEvidence && !doc.className;
+  const generatedRoot =
+    generatedRootEvidence && !doc.className && !hasExplicitBaseRule(name, nodes);
   const className = generatedRoot ? "&" : inferEntryClass(name, doc, nodes, interpolations);
   const acc = createCollected(className);
   const baseNoDot = className.replace(LEADING_DOT, "");
@@ -217,11 +229,12 @@ function buildEntry(
     matcher,
     baseNoDot,
     typeRoot: !className.startsWith("."),
-    rootSelector: generatedRoot ? "&" : doc.fullSelector,
+    ...(generatedRoot
+      ? { rootSelector: "&", ampBase: className, surfaceAmpBase: className }
+      : { rootSelector: doc.fullSelector }),
     prefixNoDot,
     inScope: generatedRoot,
     inStyleRule: false,
-    ...(generatedRoot ? { ampBase: className, surfaceAmpBase: className } : {}),
     inlineMode,
     ownScopeEligible,
     globalUtility: doc.kind === "utility" && doc.global === true,
@@ -579,8 +592,7 @@ function assembleEntry(
       ? { memberOfDeclarations: doc.memberOfDeclarations }
       : {}),
     ...(doc.memberOfInvalid ? { memberOfInvalid: true } : {}),
-    ...(members.length > 0 ? { members } : {}),
-    ...(memberDeclarations.length > 0 ? { memberDeclarations } : {}),
+    ...(members.length > 0 ? { members, memberDeclarations } : {}),
     elements,
     global: doc.global,
     ...(source ? { source } : {}),
@@ -676,16 +688,10 @@ function recordFromComment(
   const blocks = collectDocCommentBlocks(comment, configuration);
   const name = options.isRecordBoundary ? customName : recordNameOfBlocks(blocks, configuration);
   if (!name) return undefined;
-  const start = node.source?.start;
-  const source: CssSource | undefined =
-    options.fileName || start
-      ? { file: options.fileName, line: start?.line, column: start?.column }
-      : undefined;
   return {
     name,
     doc: parseDocCommentBlocks(comment, blocks, configuration, parse),
     nodes: [],
-    source,
   };
 }
 
@@ -706,11 +712,14 @@ function collectDocRecords(
       return record?.name;
     },
     options.recordEndOffsets,
-  ).map(({ comment, nodes }) => ({
-    ...records.get(comment)!,
-    nodes,
-    offset: comment.source?.start?.offset,
-  }));
+  ).map(({ comment, nodes }) => {
+    const start = comment.source?.start;
+    const source: CssSource | undefined =
+      options.fileName || start
+        ? { file: options.fileName, line: start?.line, column: start?.column }
+        : undefined;
+    return { ...records.get(comment)!, nodes, source, offset: start?.offset };
+  });
 }
 
 /**

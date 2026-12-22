@@ -1,5 +1,15 @@
 # @cssdoc/index
 
+## 1.1.0-rc.3
+
+### Patch Changes
+
+- Fix RC3 release findings for interpolation ranges, custom-block projection, composition merges,
+  deterministic emitter sorting, TextMate boundaries, CLI invalidation, and portable output paths.
+- Updated dependencies [[`b88e44f`](https://github.com/thedannywahl/cssdoc/commit/b88e44f0ba69bc6dc75c93349e41e29646b3caec), `2541dfe`]:
+  - @cssdoc/core@1.1.0-rc.3
+  - @cssdoc/regex@1.1.0-rc.3
+
 ## 1.1.0-rc.2
 
 ### Patch Changes

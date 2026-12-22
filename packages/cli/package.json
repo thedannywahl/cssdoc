@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/cli",
-  "version": "1.1.0-rc.2",
+  "version": "1.1.0-rc.3",
   "description": "A host-agnostic `cssdoc lint` command line — the @cssdoc/lint-core rules with no ESLint or Stylelint required.",
   "keywords": [
     "cli",
@@ -50,6 +50,7 @@
     "@cssdoc/embedded-estree": "workspace:*",
     "@cssdoc/lint-core": "workspace:*",
     "commander": "catalog:",
+    "ignore": "catalog:",
     "oxc-parser": "catalog:root"
   },
   "devDependencies": {
@@ -60,6 +61,6 @@
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=26.0.0"
+    "node": ">=26.15.1"
   }
 }

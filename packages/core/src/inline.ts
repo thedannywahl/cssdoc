@@ -12,6 +12,7 @@ import {
 } from "@cssdoc/regex";
 import { CSSDOC_TAGS } from "@cssdoc/spec";
 
+import { isBackslashEscaped } from "./backslash-escape.ts";
 import { scanCodeFences } from "./code-boundaries.ts";
 import {
   CssDocConfiguration,
@@ -39,6 +40,8 @@ const HEADER_METADATA_BLOCK_TAGS: ReadonlySet<string> = new Set(
 const HEADER_ONLY_METADATA_TAGS: ReadonlySet<string> = new Set(
   CSSDOC_TAGS.filter(({ headerOnly }) => headerOnly).map(({ name }) => name),
 );
+/** Opening delimiter shared by inline-tag scanners. */
+const INLINE_OPENER = `${BRACE_OPEN_CHAR}${AT_CHAR}`;
 /** A recognized inline tag, with UTF-16 offsets relative to the scanned text. */
 export interface InlineTag {
   /** Inclusive offset of the opening brace. */
@@ -177,13 +180,6 @@ function inlineTagEnd(
   return { end, ...(state.separator === undefined ? {} : { separator: state.separator }) };
 }
 
-/** Checks whether an opening brace is escaped by an odd run of backslashes. */
-function isEscapedOpener(text: string, start: number): boolean {
-  let slashes = 0;
-  for (let i = start - 1; i >= 0 && text[i] === BACKSLASH_CHAR; i--) slashes++;
-  return slashes % 2 !== 0;
-}
-
 /** Resolves a tag definition accepted in the selected inline scope. */
 function supportedInlineDefinition(
   name: string,
@@ -197,9 +193,9 @@ function supportedInlineDefinition(
   const isHeaderOnly =
     HEADER_ONLY_METADATA_TAGS.has(resolved.canonicalName) ||
     HEADER_METADATA_BLOCK_TAGS.has(resolved.canonicalName);
-  const isInline = definition.syntaxKind === "inline" && (headerMetadata || !isHeaderOnly);
-  const isHeaderMetadata = headerMetadata && isHeaderOnly;
-  return isInline || isHeaderMetadata ? resolved : undefined;
+  const isInline = definition.syntaxKind === "inline";
+  const allowed = headerMetadata ? isInline || isHeaderOnly : isInline && !isHeaderOnly;
+  return allowed ? resolved : undefined;
 }
 
 /** Recognizes a supported inline tag at one source offset. */
@@ -209,14 +205,14 @@ function inlineTagAt(
   configuration: CssDocConfiguration,
   headerMetadata = false,
 ): { tag: InlineTag; end: number } | undefined {
-  if (text[start] !== BRACE_OPEN_CHAR || text[start + 1] !== AT_CHAR) return undefined;
-  if (isEscapedOpener(text, start)) return undefined;
-  const name = NAME.exec(text.slice(start + 2))?.groups.name;
+  if (!text.startsWith(INLINE_OPENER, start)) return undefined;
+  if (isBackslashEscaped(text, start)) return undefined;
+  const name = NAME.exec(text.slice(start + INLINE_OPENER.length))?.groups.name;
   if (!name) return undefined;
   const definition = supportedInlineDefinition(name, configuration, headerMetadata);
   if (!definition) return undefined;
   const metadata = headerMetadata ? definition.metadata : undefined;
-  const nameEnd = start + 2 + name.length;
+  const nameEnd = start + INLINE_OPENER.length + name.length;
   const { end, separator } = inlineTagEnd(text, nameEnd, definition.canonicalName === "link");
   const closed = end < text.length;
   return {
@@ -330,10 +326,10 @@ function selectorHeaderCandidate(
   configuration: CssDocConfiguration,
   includeMalformed: boolean,
 ): InlineTagCandidate | undefined {
-  if (text[start] !== BRACE_OPEN_CHAR || text[start + 1] !== AT_CHAR) return undefined;
-  const name = NAME.exec(text.slice(start + 2))?.groups.name ?? "";
+  if (!text.startsWith(INLINE_OPENER, start)) return undefined;
+  const name = NAME.exec(text.slice(start + INLINE_OPENER.length))?.groups.name ?? "";
   if (!name && !includeMalformed) return undefined;
-  const nameEnd = start + 2 + name.length;
+  const nameEnd = start + INLINE_OPENER.length + name.length;
   const definition = configuration.tryResolveTagDefinition(name);
   const { end } = inlineTagEnd(text, nameEnd, definition?.canonicalName === "link");
   const closed = end < text.length;
@@ -421,11 +417,11 @@ export function scanInlineTagCandidatesOutsideCode(
   const append = (start: number, end: number): void => {
     const segment = text.slice(start, end);
     for (let offset = 0; offset + 1 < segment.length; offset++) {
-      if (segment[offset] !== BRACE_OPEN_CHAR || segment[offset + 1] !== AT_CHAR) continue;
-      if (isEscapedOpener(segment, offset)) continue;
-      const name = NAME.exec(segment.slice(offset + 2))?.groups.name;
+      if (!segment.startsWith(INLINE_OPENER, offset)) continue;
+      if (isBackslashEscaped(segment, offset)) continue;
+      const name = NAME.exec(segment.slice(offset + INLINE_OPENER.length))?.groups.name;
       if (!name) continue;
-      const nameEnd = offset + 2 + name.length;
+      const nameEnd = offset + INLINE_OPENER.length + name.length;
       const definition = configuration.tryResolveTagDefinition(name);
       const { end: tagEnd } = inlineTagEnd(segment, nameEnd, definition?.canonicalName === "link");
       const closed = tagEnd < segment.length;

@@ -49,3 +49,15 @@ test("renders structured workspace examples alongside historical string examples
 
   expect(wrapper.get(".pg__example strong").text()).toBe("Workspace example");
 });
+
+test("renders accessibility remarks from the current model", () => {
+  const [entry] = parseCssDocs(`/** @component button
+ * @remarks a11y - Use **keyboard** controls.
+ */ .button {}`);
+  const wrapper = mount(PlaygroundEntryFacets, {
+    props: { entry, assignedValues: {} },
+    global: { stubs: { PlaygroundMembers: true, PlaygroundProperties: true } },
+  });
+
+  expect(wrapper.get(".pg__a11y strong").text()).toBe("keyboard");
+});

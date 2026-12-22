@@ -538,12 +538,25 @@ function recordDataFromBuild(build: Build | undefined) {
 
 /** Returns authored member metadata or empty collections when unavailable. */
 function authoredFromBuild(build: Build | undefined) {
+  const {
+    authoredModifiers,
+    authoredParts,
+    authoredShadowParts,
+    authoredModifierLines,
+    authoredPartLines,
+  } = build ?? {
+    authoredModifiers: new Set<string>(),
+    authoredParts: new Map<string, string>(),
+    authoredShadowParts: new Set<string>(),
+    authoredModifierLines: new Map<string, SourceSpan>(),
+    authoredPartLines: new Map<string, SourceSpan>(),
+  };
   return {
-    authoredModifiers: build?.authoredModifiers ?? new Set<string>(),
-    authoredParts: build?.authoredParts ?? new Map<string, string>(),
-    authoredShadowParts: build?.authoredShadowParts ?? new Set<string>(),
-    authoredModifierLines: build?.authoredModifierLines ?? new Map<string, SourceSpan>(),
-    authoredPartLines: build?.authoredPartLines ?? new Map<string, SourceSpan>(),
+    authoredModifiers,
+    authoredParts,
+    authoredShadowParts,
+    authoredModifierLines,
+    authoredPartLines,
   };
 }
 

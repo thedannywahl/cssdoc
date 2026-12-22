@@ -5,6 +5,7 @@ import {
   isStandalonePartUnion,
   selectorPartCandidates,
   selectorPartClassNames,
+  selectorPartFamilyName,
   selectorPartName,
   splitAstPartArg,
 } from "../src/part-identity.ts";
@@ -32,6 +33,14 @@ test("derives part identities only from the final selector compound", () => {
     selector: ".card .icon",
     name: "glyph",
   });
+});
+
+test("wildcard part families require exactly one bare class", () => {
+  expect(selectorPartFamilyName(".icon*")).toBe("icon*");
+
+  for (const selector of [".icon", "icon*", ".icon *", ".icon,.label*", ".icon.large*"]) {
+    expect(selectorPartFamilyName(selector)).toBeUndefined();
+  }
 });
 
 test.each([
@@ -85,6 +94,17 @@ test("cached selector identities retain kind and aren't changed by callers", () 
   expect(selectorKey(".button .icon", "modifier")).toEqual({ status: "invalid" });
 });
 
+test.each([
+  [".active", "valid", "valid"],
+  ["[aria-expanded]", "valid", "valid"],
+  [":hover", "valid", "valid"],
+  ["#active", "valid", "invalid"],
+  [":is(.active)", "invalid", "valid"],
+] as const)("validates %s for modifier and state identities", (selector, modifier, state) => {
+  expect(selectorKey(selector, "modifier").status).toBe(modifier);
+  expect(selectorKey(selector, "state").status).toBe(state);
+});
+
 test("cached identifiers retain their parsing options and are isolated from callers", () => {
   const first = identifierKey("theme.dark", true, false);
 
@@ -124,6 +144,14 @@ test("query normalization rejects excessively long numeric exponents", () => {
 
   expect(queryKey(`(width > ${number}px)`, "media")).toEqual({ status: "unsupported" });
   expect(supportsKey(`(width: ${number}px)`)).toEqual({ status: "unsupported" });
+});
+
+test("query normalization preserves signed decimal and exponent identity", () => {
+  expect(queryKey("(width > +.05E+2px)", "media")).toEqual(queryKey("(width > 5px)", "media"));
+  expect(queryKey("(width > -001.20E+2px)", "media")).toEqual(
+    queryKey("(width > -120px)", "media"),
+  );
+  expect(queryKey("(width > -.05px)", "media")).not.toEqual(queryKey("(width > .05px)", "media"));
 });
 
 test("normalization caches failures and evicts the oldest entry at capacity", () => {

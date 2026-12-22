@@ -31,7 +31,7 @@ import {
 } from "vscode-languageserver/node";
 
 import { SERVER_CAPABILITIES } from "./server/capabilities.ts";
-import { loadTypeScriptChecker } from "./server/checker-loader.ts";
+import { loadTypeScriptApi } from "./server/checker-loader.ts";
 import { invalidateCheckerOptions, withCheckerOptions } from "./server/checker-options.ts";
 import { CheckerProjects } from "./server/checker-projects.ts";
 import { isCheckerConfiguration, isCheckerInput } from "./server/checker-watch.ts";
@@ -146,7 +146,7 @@ class LanguageServer {
   constructor(embedded?: EmbeddedOptionsProvider) {
     this.checkerEnabled = embedded !== undefined;
     this.checker = new CheckerProjects(
-      loadTypeScriptChecker,
+      loadTypeScriptApi,
       (path) => this.rootFor(path),
       (message) => this.connection.console.warn(message),
       () => {
@@ -413,6 +413,12 @@ class LanguageServer {
     );
   }
 
+  private invalidateCheckerInput(path: string): boolean {
+    if (!this.checker.active || !isCheckerInput(path)) return false;
+    this.invalidateChecker(isCheckerConfiguration(path));
+    return true;
+  }
+
   private discoverProjectFiles(): string[] {
     const configs = new Map<string, CssDocConfigFile>();
     const rememberConfig = (directory: string): void => {
@@ -499,17 +505,18 @@ class LanguageServer {
         pathsToRefresh.every((path) => !mayBeProvider(this.watchChangeContext(), path));
       const affectedScopes = this.rebuild(pathsToRefresh, reuseInputs);
       if (needsWatcherRegistration) void this.registerWatchers();
-      let refreshedDocument = false;
-      for (const doc of this.documents.all()) {
+      const affectedDocuments = this.documents.all().filter((doc) => {
         const path = fsPathOf(doc.uri);
-        if (refreshAll || (path && affectedScopes.has(this.scopeKeyForPath(path)))) {
-          refreshedDocument = true;
-          this.hoverFilters.delete(doc.uri);
-          this.cancelValidation(doc.uri);
-          this.validate(doc);
-        }
+        return refreshAll || Boolean(path && affectedScopes.has(this.scopeKeyForPath(path)));
+      });
+      for (const doc of affectedDocuments) {
+        this.hoverFilters.delete(doc.uri);
+        this.cancelValidation(doc.uri);
+        this.validate(doc);
       }
-      if (refreshedDocument) refreshClientFeatures(this.connection, this.refreshSupport);
+      if (affectedDocuments.length > 0) {
+        refreshClientFeatures(this.connection, this.refreshSupport);
+      }
     }, 200);
   };
 
@@ -686,21 +693,18 @@ class LanguageServer {
     void this.connection.sendDiagnostics({ uri, diagnostics: [] });
     const path = fsPathOf(uri);
     if (!path) return;
-    const checkerChanged = this.checker.active && isCheckerInput(path);
-    if (checkerChanged) this.invalidateChecker(isCheckerConfiguration(path));
+    const checkerChanged = this.invalidateCheckerInput(path);
     this.service.closeDocument(path);
     this.loadProject.forgetOverride(path);
-    this.checker.retain([...this.documentOverrides().keys()]);
+    const openPaths = [...this.documentOverrides().keys()];
+    this.checker.retain(openPaths);
     if (checkerChanged) this.scheduleRefresh(false);
     const lastExternalDocument =
       !this.rootFor(path) &&
       !this.configForFolder(dirname(path)).fileNotFound &&
-      !this.documents.all().some((document) => {
-        const otherPath = fsPathOf(document.uri);
-        return (
-          otherPath !== undefined && this.scopeKeyForPath(otherPath) === this.scopeKeyForPath(path)
-        );
-      });
+      !openPaths.some(
+        (otherPath) => this.scopeKeyForPath(otherPath) === this.scopeKeyForPath(path),
+      );
     if (
       this.cssPaths.includes(path) ||
       mayBeProvider(this.watchChangeContext(), path) ||
@@ -709,6 +713,23 @@ class LanguageServer {
       this.scheduleRefresh(true, [path]);
     }
   };
+
+  private documentSaved(uri: string): void {
+    const path = fsPathOf(uri);
+    if (!path) return;
+    const context = this.watchChangeContext();
+    if (mayBeConfig(context, path)) {
+      const scoped = canRefreshConfigScope(context, path);
+      this.configFiles.clear();
+      this.scheduleRefresh(true, scoped ? [path] : undefined, true);
+    } else if (mayBeProvider(context, path)) {
+      this.scheduleRefresh(true, [path]);
+    } else if (this.cssPaths.includes(path)) {
+      this.scheduleRefresh(false, [path]);
+    } else if (mayBeProjectSource(context, path)) {
+      this.scheduleRefresh(true, [path]);
+    }
+  }
 
   private registerDocuments(): void {
     this.documents.onDidOpen((e) => {
@@ -725,8 +746,7 @@ class LanguageServer {
     });
     this.documents.onDidChangeContent((e) => {
       const path = fsPathOf(e.document.uri);
-      if (path && isCheckerInput(path) && this.checker.active) {
-        this.invalidateChecker(isCheckerConfiguration(path));
+      if (path && this.invalidateCheckerInput(path)) {
         this.scheduleRefresh(false, undefined, false, true);
         return;
       }
@@ -737,20 +757,7 @@ class LanguageServer {
         this.scheduleValidation(e.document.uri);
       }
     });
-    this.documents.onDidSave((event) => {
-      const path = fsPathOf(event.document.uri);
-      if (path && mayBeConfig(this.watchChangeContext(), path)) {
-        const scoped = canRefreshConfigScope(this.watchChangeContext(), path);
-        this.configFiles.clear();
-        this.scheduleRefresh(true, scoped ? [path] : undefined, true);
-      } else if (path && mayBeProvider(this.watchChangeContext(), path)) {
-        this.scheduleRefresh(true, [path]);
-      } else if (path && this.cssPaths.includes(path)) {
-        this.scheduleRefresh(false, [path]);
-      } else if (path && mayBeProjectSource(this.watchChangeContext(), path)) {
-        this.scheduleRefresh(true, [path]);
-      }
-    });
+    this.documents.onDidSave((event) => this.documentSaved(event.document.uri));
     this.documents.onDidClose((e) => this.documentClosed(e.document.uri));
     this.connection.onDidChangeWatchedFiles(this.watchedFilesChanged);
     this.connection.onShutdown(() => {

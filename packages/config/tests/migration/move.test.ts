@@ -18,6 +18,22 @@ import {
 } from "../../src/migrate.ts";
 import { withProject } from "./project.ts";
 
+function writeMoveResolution(root: string, path: string, movedFrom: string): void {
+  writeFileSync(
+    join(root, "resolution.json"),
+    JSON.stringify({ path, movedFrom, resolvedIssueIds: [], issueRanges: {} }),
+  );
+}
+
+function recordSourceResolution(root: string): ReturnType<typeof recordMigrationResolution> {
+  return recordMigrationResolution({
+    root,
+    resolutionPath: "resolution.json",
+    reportPath: ".cssdoc-source-migration-report.json",
+    journalPath: ".cssdoc-source-migration-journal.json",
+  });
+}
+
 test("explicitly remaps a missing report entry while retaining unresolved issues", () => {
   withProject((root) => {
     mkdirSync(join(root, "old"));
@@ -34,22 +50,8 @@ test("explicitly remaps a missing report entry while retaining unresolved issues
     rmdirSync(join(root, "old"));
     const missing = migrateCssDocDirectiveFiles({ ...options, resume: true }).report.files[0];
     const resolutionPath = join(root, "resolution.json");
-    const resolutionOptions = {
-      root,
-      resolutionPath: "resolution.json",
-      reportPath: ".cssdoc-source-migration-report.json",
-      journalPath: ".cssdoc-source-migration-journal.json",
-    };
-    writeFileSync(
-      resolutionPath,
-      JSON.stringify({
-        path: "source.css",
-        movedFrom: "old/source.css",
-        resolvedIssueIds: [],
-        issueRanges: {},
-      }),
-    );
-    const report = recordMigrationResolution(resolutionOptions);
+    writeMoveResolution(root, "source.css", "old/source.css");
+    const report = recordSourceResolution(root);
     const file = report.files[0];
 
     expect(file?.path).toBe("source.css");
@@ -68,7 +70,7 @@ test("explicitly remaps a missing report entry while retaining unresolved issues
         issueRanges: {},
       }),
     );
-    recordMigrationResolution(resolutionOptions);
+    recordSourceResolution(root);
     const resumed = migrateCssDocDirectiveFiles({ root, sourceVersion: "0.18.x", resume: true });
 
     expect(resumed.changedFiles).toEqual([]);
@@ -86,26 +88,11 @@ test("rejects a move when the destination differs from the saved fingerprint", (
     renameSync(old, join(root, "new.css"));
     migrateCssDocDirectiveFiles({ ...options, resume: true });
     writeFileSync(join(root, "new.css"), "different content");
-    writeFileSync(
-      join(root, "resolution.json"),
-      JSON.stringify({
-        path: "new.css",
-        movedFrom: "old.css",
-        resolvedIssueIds: [],
-        issueRanges: {},
-      }),
-    );
+    writeMoveResolution(root, "new.css", "old.css");
     const reportPath = join(root, ".cssdoc-source-migration-report.json");
     const report = readFileSync(reportPath, "utf8");
 
-    expect(() =>
-      recordMigrationResolution({
-        root,
-        resolutionPath: "resolution.json",
-        reportPath: ".cssdoc-source-migration-report.json",
-        journalPath: ".cssdoc-source-migration-journal.json",
-      }),
-    ).toThrow("fingerprint");
+    expect(() => recordSourceResolution(root)).toThrow("fingerprint");
     expect(readFileSync(reportPath, "utf8")).toBe(report);
     expect(readFileSync(join(root, "new.css"), "utf8")).toBe("different content");
   });
@@ -125,13 +112,7 @@ test("refuses conflicting state and unsafe previous paths without changing the r
     const report = readFileSync(reportPath, "utf8");
     const resolutionPath = join(root, "resolution.json");
     const input = { path: "new.css", movedFrom: "old.css", resolvedIssueIds: [], issueRanges: {} };
-    const resolveMove = () =>
-      recordMigrationResolution({
-        root,
-        resolutionPath: "resolution.json",
-        reportPath: ".cssdoc-source-migration-report.json",
-        journalPath: ".cssdoc-source-migration-journal.json",
-      });
+    const resolveMove = () => recordSourceResolution(root);
     writeFileSync(resolutionPath, JSON.stringify(input));
     writeFileSync(old, readFileSync(destination));
 
@@ -173,26 +154,11 @@ test("refuses a destination already tracked in the report", () => {
     migrateCssDocDirectiveFiles(options);
     unlinkSync(join(root, "old.css"));
     migrateCssDocDirectiveFiles({ ...options, resume: true });
-    writeFileSync(
-      join(root, "resolution.json"),
-      JSON.stringify({
-        path: "new.css",
-        movedFrom: "old.css",
-        resolvedIssueIds: [],
-        issueRanges: {},
-      }),
-    );
+    writeMoveResolution(root, "new.css", "old.css");
     const reportPath = join(root, ".cssdoc-source-migration-report.json");
     const report = readFileSync(reportPath, "utf8");
 
-    expect(() =>
-      recordMigrationResolution({
-        root,
-        resolutionPath: "resolution.json",
-        reportPath: ".cssdoc-source-migration-report.json",
-        journalPath: ".cssdoc-source-migration-journal.json",
-      }),
-    ).toThrow("already contains");
+    expect(() => recordSourceResolution(root)).toThrow("already contains");
     expect(readFileSync(reportPath, "utf8")).toBe(report);
     expect(readFileSync(join(root, "new.css"), "utf8")).toBe(".old {}");
   });
@@ -203,26 +169,11 @@ test("refuses a move without a trusted nonempty migrated fingerprint", () => {
     const options = { root, files: ["old.css"], sourceVersion: "0.18.x" as const };
     migrateCssDocDirectiveFiles(options);
     writeFileSync(join(root, "new.css"), "");
-    writeFileSync(
-      join(root, "resolution.json"),
-      JSON.stringify({
-        path: "new.css",
-        movedFrom: "old.css",
-        resolvedIssueIds: [],
-        issueRanges: {},
-      }),
-    );
+    writeMoveResolution(root, "new.css", "old.css");
     const reportPath = join(root, ".cssdoc-source-migration-report.json");
     const report = readFileSync(reportPath, "utf8");
 
-    expect(() =>
-      recordMigrationResolution({
-        root,
-        resolutionPath: "resolution.json",
-        reportPath: ".cssdoc-source-migration-report.json",
-        journalPath: ".cssdoc-source-migration-journal.json",
-      }),
-    ).toThrow("fingerprint");
+    expect(() => recordSourceResolution(root)).toThrow("fingerprint");
     expect(readFileSync(reportPath, "utf8")).toBe(report);
     expect(readFileSync(join(root, "new.css"), "utf8")).toBe("");
   });
@@ -240,15 +191,7 @@ test("refuses to remap configuration entries with structure-policy provenance", 
 
     renameSync(old, destination);
     migrateConfigFiles({ ...options, resume: true });
-    writeFileSync(
-      join(root, "resolution.json"),
-      JSON.stringify({
-        path: "new.json",
-        movedFrom: "old.json",
-        resolvedIssueIds: [],
-        issueRanges: {},
-      }),
-    );
+    writeMoveResolution(root, "new.json", "old.json");
     const reportPath = join(root, ".cssdoc-migration-report.json");
     const report = readFileSync(reportPath, "utf8");
 

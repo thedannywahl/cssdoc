@@ -16,6 +16,13 @@ import { createIndex } from "@cssdoc/index";
 import { Ajv } from "ajv";
 import { expect, test } from "vite-plus/test";
 
+import { rejectUnsafeManifest } from "../../../fixtures/tests/output-destination-assertions.ts";
+import {
+  ACTION_ROW_COMPONENT_VARIANTS_CSS,
+  PROGRESS_VARIANTS_CSS,
+} from "../../../fixtures/tests/structure-variant-fixtures.ts";
+import { dynamicPartFamilyFixture } from "../../../packages/core/tests/dynamic-part-family-fixture.ts";
+import { outputInterpolationFixture } from "../../../packages/embedded/tests/output-interpolation-fixture.ts";
 import { cssDocEntrySchema, cssDocSchema, renderJson, writeJson } from "../src/index.ts";
 
 const CSS = `
@@ -39,6 +46,12 @@ const CSS = `
 `;
 
 const validateModel = new Ajv({ allErrors: true }).compile<CssDocModelSnapshot>(cssDocSchema);
+
+function isValidModel(value: unknown): boolean {
+  const valid = validateModel(value);
+  if (!valid) console.error(validateModel.errors);
+  return valid;
+}
 
 test("serializes typed custom blocks with their portable contracts and private content removed", () => {
   const configuration = new CssDocConfiguration();
@@ -132,16 +145,11 @@ test("removes stale generated record files and optional indexes without touching
 test("rejects unsafe JSON manifests before modifying output", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-manifest-"));
   try {
-    writeFileSync(join(outDir, "model.json"), "keep");
-    writeFileSync(
-      join(outDir, ".cssdoc-json-pages.json"),
-      JSON.stringify({ version: 1, pages: ["model.json"] }),
-    );
-
-    expect(() => writeJson({ css: "", sourceKey: "card.css", outDir })).toThrow(
-      /Invalid CSS page manifest/u,
-    );
-    expect(readFileSync(join(outDir, "model.json"), "utf8")).toBe("keep");
+    expect(
+      rejectUnsafeManifest(outDir, "model.json", ".cssdoc-json-pages.json", ["model.json"], () =>
+        writeJson({ css: "", sourceKey: "card.css", outDir }),
+      ),
+    ).toBe("keep");
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
@@ -160,12 +168,7 @@ function snapshot(entries: readonly unknown[]): unknown {
 }
 
 test("serializes and validates dynamic part-family metadata", () => {
-  const css =
-    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
-  const start = css.indexOf("aaaa");
-  const entries = parseCssDocs(css, {
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const entries = dynamicPartFamilyFixture();
 
   expect(parseModel(renderJson(entries))[0].parts).toContainEqual(
     expect.objectContaining({ name: "card__item-*", pattern: true, description: "Dynamic items." }),
@@ -176,12 +179,8 @@ test("resolves embedded interpolations before writing the model", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-interpolation-"));
   try {
     const result = writeJson({
-      css: "/** @component card */ const style = css`.card {} .card--${size} {}`;",
-      sourceKey: "card.js",
-      lang: "js",
+      ...outputInterpolationFixture,
       outDir,
-      resolveInterpolations: (_source, projection) =>
-        projection.interpolations.map((range) => ({ ...range, kind: "literal", value: "big" })),
     });
 
     expect(parseModel(readFileSync(result.modelPath, "utf8"))[0].modifiers).toMatchObject([
@@ -500,13 +499,9 @@ const Button = styled.button\`color: red;\`;`;
 });
 
 test("the shipped JSON Schema validates the model output (schema stays in step with the model)", () => {
-  const ajv = new Ajv({ allErrors: true });
-  const validate = ajv.compile(cssDocSchema);
   const entries = parseCssDocs(CSS);
-  const ok = validate(JSON.parse(renderJson(entries)));
-  if (!ok) console.error(validate.errors);
 
-  expect(ok).toBe(true);
+  expect(isValidModel(JSON.parse(renderJson(entries)))).toBe(true);
 });
 
 test("model validation preserves parsed models with explicit optional undefined values", () => {
@@ -699,12 +694,7 @@ test("@member lists round-trip through JSON and validate against the schema", ()
 
   expect(parsed[0].members).toEqual(["tab", "panel"]);
 
-  const ajv = new Ajv({ allErrors: true });
-  const validate = ajv.compile(cssDocSchema);
-  const ok = validate(snapshot(parseModel(renderJson(entries))));
-  if (!ok) console.error(validate.errors);
-
-  expect(ok).toBe(true);
+  expect(isValidModel(snapshot(parseModel(renderJson(entries))))).toBe(true);
 });
 
 test("example labels round-trip with their example items", () => {
@@ -829,71 +819,29 @@ test("record header privacy applies regardless of legacy visibility tags", () =>
   expect(renderJson(entries, { includeInternal: true })).toContain('"name": "secret"');
 });
 
+function renderValidEntry(css: string, name: string) {
+  const json = renderJson(parseCssDocs(`\n${css}\n`));
+
+  expect(isValidModel(JSON.parse(json))).toBe(true);
+
+  return parseModel(json).find((entry) => entry.name === name)!;
+}
+
 test("structureVariants (from @variant blocks) round-trips through JSON and validates against the schema", () => {
-  const VARIANT_CSS = `
-/**
- * @component progress - An upload progress control.
- * @structure
- * @variant wrapped {
- *   label { progress {} }
- * }
- * @variant labelled {
- *   label {}
- *   progress {}
- * }
- */
-.progress {}
-`;
-  const entries = parseCssDocs(VARIANT_CSS);
-  const parsed = parseModel(renderJson(entries));
-  const progress = parsed.find((e) => e.name === "progress")!;
+  const progress = renderValidEntry(PROGRESS_VARIANTS_CSS, "progress");
 
   expect(progress.structureVariants).toHaveLength(2);
   expect(progress.structureVariants![0].name).toBe("wrapped");
   expect(progress.structureVariants![1].name).toBe("labelled");
-
-  const ajv = new Ajv({ allErrors: true });
-  const validate = ajv.compile(cssDocSchema);
-  const ok = validate(JSON.parse(renderJson(entries)));
-  if (!ok) console.error(validate.errors);
-
-  expect(ok).toBe(true);
 });
 
 test("bounded max-N cardinality and a nested @variant group round-trip through JSON and validate against the schema", () => {
-  const ACTION_ROW_CSS = `
-/**
- * @component action-row - A single action, or a small group of them.
- * @structure
- * .action-row {
- *   slot {}
- *   @variant single {
- *     @component button:optional {}
- *   }
- *   @variant group {
- *     .button-group:optional {
- *       @component button:one-or-more:max-2 {}
- *     }
- *   }
- * }
- */
-.action-row {}
-`;
-  const entries = parseCssDocs(ACTION_ROW_CSS);
-  const parsed = parseModel(renderJson(entries));
-  const row = parsed.find((e) => e.name === "action-row")!;
+  const row = renderValidEntry(ACTION_ROW_COMPONENT_VARIANTS_CSS, "action-row");
   const variantGroup = row.structure![0].children[1];
 
   expect(variantGroup.selector).toBe("");
   expect(variantGroup.variants).toHaveLength(2);
   expect(variantGroup.variants![1].nodes[0].children[0].cardinality).toBe("one-or-more-max-2");
-
-  const ajv = new Ajv({ allErrors: true });
-  const validate = ajv.compile(cssDocSchema);
-  const ok = validate(JSON.parse(renderJson(entries)));
-  if (!ok) console.error(validate.errors);
-
-  expect(ok).toBe(true);
 });
 
 test("writeJson writes the model, per-record files, an index, and the schema", () => {

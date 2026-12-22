@@ -4,6 +4,7 @@ export interface Preset {
   css: string;
   config: string;
   html: string;
+  source?: "embedded";
 }
 
 /** Commented examples for experimenting with the CSS. */

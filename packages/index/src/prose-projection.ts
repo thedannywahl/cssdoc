@@ -20,6 +20,7 @@ import {
 
 import type { PublicProseContext } from "./public-model.ts";
 import {
+  isSelectorMemberKind,
   resolveContainerMemberReference,
   resolveNamedMemberReference,
   resolveMediaMemberReference,
@@ -33,6 +34,9 @@ import {
 
 /** Dispatches member visibility lookups to the resolver for their reference kind. */
 function resolveVisibilityMember(reference: CssDocReference, lookup: ReferenceLookup) {
+  if (reference.member && isSelectorMemberKind(reference.member.kind)) {
+    return resolveSelectorMemberReference(reference, lookup);
+  }
   switch (reference.member?.kind) {
     case "scope":
       return resolveScopeMemberReference(reference, lookup);
@@ -42,12 +46,6 @@ function resolveVisibilityMember(reference: CssDocReference, lookup: ReferenceLo
       return resolveContainerMemberReference(reference, lookup);
     case "supports":
       return resolveSupportsMemberReference(reference, lookup);
-    case "modifier":
-    case "part":
-    case "wrapper":
-    case "state":
-    case "pseudo-element":
-      return resolveSelectorMemberReference(reference, lookup);
     default:
       return resolveNamedMemberReference(reference, lookup);
   }

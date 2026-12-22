@@ -32,18 +32,17 @@ export function registrationRegion(
 
 /** Ensures a registration is wholly contained in its source region. */
 function propertyRegion(node: AtRule, ends: readonly number[] | undefined): number {
+  if (!ends?.length) return 0;
   const offset = node.source?.start?.offset;
-  if (ends?.length && offset === undefined) {
+  if (offset === undefined) {
     throw new TypeError(
       "Record end offsets require source offsets for CSS property registrations.",
     );
   }
   const region = registrationRegion(offset, ends);
-  const end = ends?.[region];
-  if (
-    end !== undefined &&
-    (node.source?.end?.offset === undefined || node.source.end.offset > end)
-  ) {
+  const end = ends[region];
+  const sourceEnd = node.source?.end?.offset;
+  if (end !== undefined && (sourceEnd === undefined || sourceEnd > end)) {
     throw new TypeError("A CSS property registration crosses a record end offset.");
   }
   return region;

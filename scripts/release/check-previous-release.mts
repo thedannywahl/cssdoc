@@ -10,6 +10,11 @@ const oid = /^[a-f0-9]{40}$/;
 /** Canonical repository whose previous published release is verified. */
 const repository = "thedannywahl/cssdoc";
 
+/** Require a full lowercase Git object identifier. */
+function isObjectId(value: unknown): value is string {
+  return typeof value === "string" && oid.test(value);
+}
+
 /** Require a GitHub JSON object at a trust boundary. */
 function record(value: unknown): Record<string, unknown> {
   if (!isRecord(value)) {
@@ -37,8 +42,7 @@ function currentVersion(root: string, source: string | undefined): string {
   const manifest: unknown = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   const version = isRecord(manifest) ? manifest.version : undefined;
   if (
-    !source ||
-    !oid.test(source) ||
+    !isObjectId(source) ||
     typeof version !== "string" ||
     !versionPattern.test(version) ||
     execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim() !== source
@@ -70,21 +74,16 @@ function publishedTag(version: string): string {
 function taggedCommit(tag: string): string {
   const { object: refObject } = record(api(`repos/${repository}/git/ref/tags/${tag}`));
   let object = refObject;
-  for (let depth = 0; depth < 8 && optionalRecord(object)?.type === "tag"; depth++) {
+  for (let depth = 0; depth < 8; depth++) {
     const tagObject = optionalRecord(object);
-    if (!tagObject) break;
-    if (typeof tagObject.sha !== "string" || !oid.test(tagObject.sha)) {
+    if (tagObject?.type !== "tag") break;
+    if (!isObjectId(tagObject.sha)) {
       throw new Error("Previous release tag has an invalid object.");
     }
     object = record(api(`repos/${repository}/git/tags/${tagObject.sha}`)).object;
   }
   const finalObject = optionalRecord(object);
-  if (
-    !finalObject ||
-    finalObject.type !== "commit" ||
-    typeof finalObject.sha !== "string" ||
-    !oid.test(finalObject.sha)
-  ) {
+  if (!finalObject || finalObject.type !== "commit" || !isObjectId(finalObject.sha)) {
     throw new Error("Previous release tag doesn't resolve to a commit.");
   }
   return finalObject.sha;

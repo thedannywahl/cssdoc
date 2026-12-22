@@ -66,6 +66,11 @@ export class ScopeBuilder {
         configuration.releaseStageNames,
       );
     }
+    return this.fallbackGroupIndex(group, configuration);
+  }
+
+  /** Indexes local files when the group has no usable project configuration. */
+  private fallbackGroupIndex(group: ScopeGroup, configuration: CssDocConfiguration) {
     const parse = resolveParser(
       group.files.some((file) => dialectForFilename(file) === "scss")
         ? "scss"

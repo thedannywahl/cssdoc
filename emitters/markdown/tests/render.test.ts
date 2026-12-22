@@ -3,29 +3,27 @@ import { expect, test } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
 import { compileTemplate } from "vue/compiler-sfc";
 
+import { MEMBER_NAMES_CSS } from "../../../fixtures/tests/render-fixtures.ts";
+import { dynamicPartFamilyFixture } from "../../../packages/core/tests/dynamic-part-family-fixture.ts";
+import { inlineAliasFixture } from "../../../packages/core/tests/inline-alias-fixture.ts";
 import { renderEntry, renderIndex } from "../src/render.ts";
 
-test("uses the supplied inline vocabulary when projecting custom block prose", () => {
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({ tagName: "refalias", syntaxKind: "inline", aliasFor: "link" }),
+test("renders decorator metadata only when requested and nonempty", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.decorators = ["readonly", "sealed"];
+
+  expect(renderEntry(entry)).not.toContain("**Decorators:**");
+  expect(renderEntry(entry, { includeDecorators: true })).toContain(
+    "**Decorators:** `@readonly` `@sealed`",
   );
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "boolean" },
-      },
-    }),
-  );
-  const [entry] = parseCssDocs(
-    "/** @component card\n * @priority true - See {@refalias secret | detail}.\n */ .card {}",
-    { configuration },
-  );
+
+  entry.decorators = [];
+
+  expect(renderEntry(entry, { includeDecorators: true })).not.toContain("**Decorators:**");
+});
+
+test.each(["refalias", "related", "as"])("uses the supplied inline vocabulary for @%s", (alias) => {
+  const { configuration, entry } = inlineAliasFixture(alias);
 
   expect(() => renderEntry(entry)).toThrow("supply its active configuration");
 
@@ -110,12 +108,7 @@ test("renders projected selector contexts separately from authored related recor
 });
 
 test("renders dynamic part families and their descriptions", () => {
-  const css =
-    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
-  const start = css.indexOf("aaaa");
-  const [entry] = parseCssDocs(css, {
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const [entry] = dynamicPartFamilyFixture();
 
   expect(renderEntry(entry)).toContain("| `.card__item-*` | Dynamic items. |");
 });
@@ -207,17 +200,7 @@ test("escapes authored group headings on the index page", () => {
 });
 
 test("renders documentation names with their CSS selectors", () => {
-  const [entry] = parseCssDocs(`/** @component button - Button.
- * @modifier .button--busy {@as loading} - Busy.
- * @part .button__icon {@as glyph} - Icon.
- * @wrapper .frame {@as shell} - Frame.
- * @structure
- * .button { .frame {} }
- */
-.button {}
-.button--busy {}
-.button__icon {}
-.frame {}`);
+  const [entry] = parseCssDocs(MEMBER_NAMES_CSS);
   const page = renderEntry(entry);
 
   expect(page).toContain("`loading` (`.button--busy`)");

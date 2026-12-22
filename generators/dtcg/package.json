@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/dtcg",
-  "version": "1.1.0-rc.2",
+  "version": "1.1.0-rc.3",
   "description": "Export cssdoc custom properties as W3C Design Tokens (DTCG): $value, $type, $description.",
   "keywords": [
     "css",
@@ -43,6 +43,6 @@
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=26.0.0"
+    "node": ">=26.15.1"
   }
 }

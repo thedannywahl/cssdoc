@@ -3,6 +3,10 @@ import { createIndex, memberKey } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import {
+  ACTION_ROW_VARIANTS_CSS,
+  PROGRESS_VARIANTS_CSS,
+} from "../../../fixtures/tests/structure-variant-fixtures.ts";
+import {
   applyDirectives,
   checkClassUsage,
   completeClasses,
@@ -864,29 +868,29 @@ test("a concrete instance of a documented `*` family is exempt from undocumented
   expect(rules.some((r) => r.includes("undocumented-surface"))).toBe(false);
 });
 
-test("an interaction modifier without a CSS selector is reported", () => {
-  const css = `
+test.each([
+  {
+    kind: "interaction",
+    css: `
 /**
  * @component progress-circle - A circular progress indicator.
  * @modifier -should-animate {@interaction} — Toggled by JS while the ring grows.
  */
 .progress-circle {}
-`;
-  const idx = createIndex(css, { modifierConvention: "rscss" });
-  const rules = lintModel(idx).map((d) => d.rule);
-
-  expect(rules).toContain("surface-not-found");
-});
-
-test("an aliased modifier without a CSS selector is reported", () => {
-  const css = `
+`,
+  },
+  {
+    kind: "aliased",
+    css: `
 /**
  * @component breadcrumb - Breadcrumb navigation.
  * @modifier -size-small {@alias -size-sm}
  */
 .breadcrumb {}
 .breadcrumb.-size-sm {}
-`;
+`,
+  },
+])("an $kind modifier without a CSS selector is reported", ({ css }) => {
   const idx = createIndex(css, { modifierConvention: "rscss" });
   const rules = lintModel(idx).map((d) => d.rule);
 
@@ -962,8 +966,10 @@ test("renamed modifiers remain addressable by their CSS class", () => {
   expect(lintModel(indexed).map(({ rule }) => rule)).not.toContain("surface-not-found");
 });
 
-test("reports each CSS-backed selector that shares a documentation name", () => {
-  const indexed = createIndex(`/** @component button - Button.
+test.each([
+  {
+    title: "reports each CSS-backed selector that shares a documentation name",
+    css: `/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.
  * @modifier .button--waiting {@as loading} - Waiting.
  * @part .button__icon {@as glyph} - Icon.
@@ -973,12 +979,56 @@ test("reports each CSS-backed selector that shares a documentation name", () => 
 .button--busy {}
 .button--waiting {}
 .button__icon {}
-.button__image {}`);
-  const collisions = lintModel(indexed).filter(
+.button__image {}`,
+    lines: [2, 3, 4, 5],
+  },
+  {
+    title: "reports a rename that collides with an existing derived surface name",
+    css: `/** @component button - Button.
+ * @modifier .button--busy {@as button--waiting} - Busy.
+ * @part .button__icon {@as button__image} - Icon.
+ */
+.button {}
+.button--busy {}
+.button--waiting {}
+.button__icon {}
+.button__image {}`,
+    lines: [2, 3],
+  },
+  {
+    title: "reports wrapper name collisions but coalesces equivalent selector spellings",
+    css: `/** @component card - Card.
+ * @wrapper .body {@as content} - Body.
+ * @wrapper .footer {@as content} - Footer.
+ * @part [data-slot=icon] {@as glyph} - First.
+ * @part [data-slot="icon"] {@as glyph} - Second.
+ * @structure
+ * .card { .body {} .footer {} }
+ */
+.card {}
+.card .body {}
+.card .footer {}
+.card [data-slot=icon] {}`,
+    lines: [2, 3],
+  },
+  {
+    title: "reports a wrapper rename that conflicts with a structure node's derived name",
+    css: `/** @component card - Card.
+ * @wrapper .body {@as footer} - Body.
+ * @structure
+ * .card { .body {} .footer {} }
+ */
+.card {}
+.card .body {}
+.card .footer {}`,
+    lines: [2],
+  },
+])("$title", ({ css, lines }) => {
+  const collisions = lintModel(createIndex(css)).filter(
     ({ rule, message }) => rule === "ambiguous-surface" && message.includes("documentation name"),
   );
 
-  expect(collisions.map(({ span }) => span?.start.line)).toEqual([2, 3, 4, 5]);
+  expect(collisions.map(({ span }) => span?.start.line)).toEqual(lines);
 });
 
 test("reports the unbacked tag when repeated documentation names include a backed selector", () => {
@@ -996,59 +1046,6 @@ test("reports the unbacked tag when repeated documentation names include a backe
   );
 
   expect(missing.map(({ span }) => span?.start.line)).toEqual([3, 5]);
-});
-
-test("reports a rename that collides with an existing derived surface name", () => {
-  const indexed = createIndex(`/** @component button - Button.
- * @modifier .button--busy {@as button--waiting} - Busy.
- * @part .button__icon {@as button__image} - Icon.
- */
-.button {}
-.button--busy {}
-.button--waiting {}
-.button__icon {}
-.button__image {}`);
-  const collisions = lintModel(indexed).filter(
-    ({ rule, message }) => rule === "ambiguous-surface" && message.includes("documentation name"),
-  );
-
-  expect(collisions.map(({ span }) => span?.start.line)).toEqual([2, 3]);
-});
-
-test("reports wrapper name collisions but coalesces equivalent selector spellings", () => {
-  const indexed = createIndex(`/** @component card - Card.
- * @wrapper .body {@as content} - Body.
- * @wrapper .footer {@as content} - Footer.
- * @part [data-slot=icon] {@as glyph} - First.
- * @part [data-slot="icon"] {@as glyph} - Second.
- * @structure
- * .card { .body {} .footer {} }
- */
-.card {}
-.card .body {}
-.card .footer {}
-.card [data-slot=icon] {}`);
-  const collisions = lintModel(indexed).filter(
-    ({ rule, message }) => rule === "ambiguous-surface" && message.includes("documentation name"),
-  );
-
-  expect(collisions.map(({ span }) => span?.start.line)).toEqual([2, 3]);
-});
-
-test("reports a wrapper rename that conflicts with a structure node's derived name", () => {
-  const indexed = createIndex(`/** @component card - Card.
- * @wrapper .body {@as footer} - Body.
- * @structure
- * .card { .body {} .footer {} }
- */
-.card {}
-.card .body {}
-.card .footer {}`);
-  const collisions = lintModel(indexed).filter(
-    ({ rule, message }) => rule === "ambiguous-surface" && message.includes("documentation name"),
-  );
-
-  expect(collisions.map(({ span }) => span?.start.line)).toEqual([2]);
 });
 
 test("a same-named class does not satisfy an authored attribute modifier", () => {
@@ -1080,53 +1077,24 @@ test("surface-not-found points at the @modifier tag's own line, not the whole do
   expect(diag?.span?.end.line).toBe(4);
 });
 
-test("hover Structure section labels each @variant block when @variant is authored", () => {
-  const idx = createIndex(
-    [
-      "/**",
-      " * @component progress - An upload progress control.",
-      " * @structure",
-      " * @variant wrapped {",
-      " *   label { progress {} }",
-      " * }",
-      " * @variant labelled {",
-      " *   label {}",
-      " *   progress {}",
-      " * }",
-      " */",
-      ".progress {}",
-    ].join("\n"),
-  );
-  const card = hoverForClass("progress", "progress", idx, "full")?.contents ?? "";
+test.each([
+  {
+    title: "labels each @variant block when @variant is authored",
+    name: "progress",
+    css: PROGRESS_VARIANTS_CSS,
+    expected: ["/* Variant: wrapped */", "/* Variant: labelled */"],
+  },
+  {
+    title: "re-serializes a nested @variant group as @variant blocks",
+    name: "action-row",
+    css: ACTION_ROW_VARIANTS_CSS,
+    expected: ["@variant single {", "@variant group {", ".action", ".action-group"],
+  },
+])("hover Structure section $title", ({ name, css, expected }) => {
+  const idx = createIndex(css);
+  const card = hoverForClass(name, name, idx, "full")?.contents ?? "";
 
-  expect(card).toContain("/* Variant: wrapped */");
-  expect(card).toContain("/* Variant: labelled */");
-});
-
-test("hover Structure section re-serializes a nested @variant group as @variant blocks", () => {
-  const idx = createIndex(
-    [
-      "/**",
-      " * @component action-row - A single action, or a small group of them.",
-      " * @structure",
-      " * .action-row {",
-      " *   @variant single {",
-      " *     .action:optional {}",
-      " *   }",
-      " *   @variant group {",
-      " *     .action-group:optional {}",
-      " *   }",
-      " * }",
-      " */",
-      ".action-row {}",
-    ].join("\n"),
-  );
-  const card = hoverForClass("action-row", "action-row", idx, "full")?.contents ?? "";
-
-  expect(card).toContain("@variant single {");
-  expect(card).toContain("@variant group {");
-  expect(card).toContain(".action");
-  expect(card).toContain(".action-group");
+  for (const fragment of expected) expect(card).toContain(fragment);
 });
 
 test("the hover Structure block carries @wrapper prose as a trailing comment", () => {

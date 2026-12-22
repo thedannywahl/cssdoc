@@ -286,8 +286,10 @@ test("keeps legacy rule migration and directive scopes aligned with the catalog"
   }
 });
 
-test("migrates CSS-backed positional part names and preserves ambiguous descendants for review", () => {
-  const source = `/** @component card
+test.each([
+  {
+    title: "CSS-backed positional part names and ambiguous descendants",
+    source: `/** @component card
  * @part .content body - Body.
  * @wrapper #dismiss close - Dismiss.
  * @modifier [data-mode] busy - Busy.
@@ -297,18 +299,46 @@ test("migrates CSS-backed positional part names and preserves ambiguous descenda
 .content {}
 #dismiss {}
 [data-mode] {}
-.card span {}`;
+.card span {}`,
+    expected: [
+      "@part .content {@as body} - Body.",
+      "@wrapper #dismiss {@as close} - Dismiss.",
+      "@modifier [data-mode] {@as busy} - Busy.",
+      "@part .card span - Label.",
+    ],
+    issueCode: "ambiguous-legacy-syntax",
+    issueReason: "descendant selector",
+  },
+  {
+    title: "positional aliases alongside existing header metadata",
+    source: `/** @component card
+ * @modifier .card--busy busy {@interaction} - Busy.
+ * @part .content body {@private} - Body.
+ * @part .card span {@profile compact} - Label.
+ * @part .content name {@private} extra - Review.
+ */
+.card {}
+.card--busy {}
+.content {}
+.card span {}`,
+    expected: [
+      "@modifier .card--busy {@as busy} {@interaction} - Busy.",
+      "@part .content {@as body} {@private} - Body.",
+      "@part .card span {@profile compact} - Label.",
+      "@part .content name {@private} extra - Review.",
+    ],
+    issueCode: undefined,
+    issueReason: "interleaved",
+  },
+])("migrates $title", ({ source, expected, issueCode, issueReason }) => {
   const options = { sourceVersion: "0.20.x", path: "card.css" } as const;
   const result = migrateCssDocDirectivesText(source, options);
 
-  expect(result.content).toContain("@part .content {@as body} - Body.");
-  expect(result.content).toContain("@wrapper #dismiss {@as close} - Dismiss.");
-  expect(result.content).toContain("@modifier [data-mode] {@as busy} - Busy.");
-  expect(result.content).toContain("@part .card span - Label.");
+  for (const text of expected) expect(result.content).toContain(text);
+
   expect(
     result.report.files[0]?.issues.some(
-      (issue) =>
-        issue.code === "ambiguous-legacy-syntax" && issue.reason.includes("descendant selector"),
+      (issue) => (!issueCode || issue.code === issueCode) && issue.reason.includes(issueReason),
     ),
   ).toBe(true);
 
@@ -334,37 +364,6 @@ test("migrates positional aliases from the frozen 0.20 banner", () => {
   expect(result.content).toContain("@part .content {@as body} —");
   expect(result.content).toContain('@part [data-slot="action"] {@as action} —');
   expect(result.content).toContain("@part #dismiss {@as close} —");
-});
-
-test("migrates positional aliases alongside existing header metadata", () => {
-  const source = `/** @component card
- * @modifier .card--busy busy {@interaction} - Busy.
- * @part .content body {@private} - Body.
- * @part .card span {@profile compact} - Label.
- * @part .content name {@private} extra - Review.
- */
-.card {}
-.card--busy {}
-.content {}
-.card span {}`;
-  const options = { sourceVersion: "0.20.x", path: "card.css" } as const;
-  const result = migrateCssDocDirectivesText(source, options);
-
-  expect(result.content).toContain("@modifier .card--busy {@as busy} {@interaction} - Busy.");
-  expect(result.content).toContain("@part .content {@as body} {@private} - Body.");
-  expect(result.content).toContain("@part .card span {@profile compact} - Label.");
-  expect(result.content).toContain("@part .content name {@private} extra - Review.");
-  expect(result.report.files[0]?.issues.some((issue) => issue.reason.includes("interleaved"))).toBe(
-    true,
-  );
-
-  const rerun = migrateCssDocDirectivesText(result.content, {
-    ...options,
-    previousFile: result.report.files[0],
-  });
-
-  expect(rerun.content).toBe(result.content);
-  expect(rerun.report).toEqual(result.report);
 });
 
 test("migrates legacy parser tag settings and alias targets", () => {
@@ -573,12 +572,17 @@ test("reports legacy modifier relationship prose for review", () => {
 });
 
 test.each([
-  [".button--old {}", "missing replacement"],
-  [".button--new {}", "missing source"],
-  ["", "missing both endpoints"],
-])("preserves a legacy relationship with %s", (rules) => {
+  ["missing replacement", ".button--new", ".button--old {}"],
+  ["missing source", ".button--new", ".button--new {}"],
+  ["missing both endpoints", ".button--new", ""],
+  [
+    "a conflicting canonical modifier",
+    ".button--alternative",
+    ".button--new {}\n.button--alternative {}\n/* @deprecated use .button--new */\n.button--old {}",
+  ],
+])("preserves a legacy relationship with %s", (_description, replacement, rules) => {
   const source = `/** @component button - Button.
- * @modifier .button--old - @deprecated {@link .button--new}
+ * @modifier .button--old - @deprecated {@link ${replacement}}
  */
 .button {}
 ${rules}`;
@@ -610,27 +614,6 @@ test("reports doc-only legacy modifiers that disappear from the 1.0 CSS surface"
   expect(result.report.files[0]?.status).toBe("needs-review");
   expect(issue?.range && source.slice(issue.range.start, issue.range.end)).toContain(
     "@modifier .button--busy",
-  );
-});
-
-test("preserves a legacy replacement when the CSS names a different canonical modifier", () => {
-  const source = `/** @component button - Button.
- * @modifier .button--old - @deprecated {@link .button--alternative}
- */
-.button {}
-.button--new {}
-.button--alternative {}
-/* @deprecated use .button--new */
-.button--old {}`;
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/button.css",
-  });
-
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]?.status).toBe("needs-review");
-  expect(result.report.files[0]?.issues.map(({ code }) => code)).toContain(
-    "ambiguous-legacy-syntax",
   );
 });
 
@@ -868,14 +851,32 @@ test("reports legacy element profile prefixes for review", () => {
   );
 });
 
-test("reports a legacy summary when the record already has a summary", () => {
-  const source = [
-    "/**",
-    " * @component card - Existing header summary.",
-    " * @summary Additional legacy summary.",
-    " */",
-    ".card {}",
-  ].join("\n");
+test.each([
+  {
+    title: "when the record already has a summary",
+    lines: [
+      "/**",
+      " * @component card - Existing header summary.",
+      " * @summary Additional legacy summary.",
+      " */",
+      ".card {}",
+    ],
+    reason: "already has a summary",
+  },
+  {
+    title: "when it spans multiple lines",
+    lines: [
+      "/**",
+      " * @component card",
+      " * @summary Tabs switch between panels.",
+      " *   The active panel follows the selected tab.",
+      " */",
+      ".card {}",
+    ],
+    reason: "spans multiple lines",
+  },
+])("reports a legacy summary $title without changing its prose", ({ lines, reason }) => {
+  const source = lines.join("\n");
   const result = migrateCssDocDirectivesText(source, {
     sourceVersion: "0.20.x",
     path: "src/card.css",
@@ -886,6 +887,8 @@ test("reports a legacy summary when the record already has a summary", () => {
   expect(
     result.report.files[0].issues.some((issue) => issue.code === "ambiguous-legacy-syntax"),
   ).toBe(true);
+
+  expect(result.report.files[0]?.issues[0]?.reason).toContain(reason);
 });
 
 test("reports legacy property syntax and defaults without conflating registered initial values", () => {
@@ -929,28 +932,6 @@ test("leaves ambiguous positional property descriptors for review", () => {
   expect(result.report.files[0]?.issues.map(({ reason }) => reason)).toContain(
     "Review the positional property syntax and migrate it to explicit header metadata.",
   );
-});
-
-test("reports multiline legacy summaries without moving or dropping their prose", () => {
-  const source = [
-    "/**",
-    " * @component card",
-    " * @summary Tabs switch between panels.",
-    " *   The active panel follows the selected tab.",
-    " */",
-    ".card {}",
-  ].join("\n");
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
-
-  expect(result.content).toBe(source);
-  expect(result.report.files[0].status).toBe("needs-review");
-  expect(
-    result.report.files[0].issues.some((issue) => issue.code === "ambiguous-legacy-syntax"),
-  ).toBe(true);
-  expect(result.report.files[0]?.issues[0]?.reason).toContain("spans multiple lines");
 });
 
 test("reports private summary metadata instead of changing it into record visibility", () => {
@@ -1025,14 +1006,23 @@ test.each(["internal", "public"] as const)(
   },
 );
 
-test("reports visibility explanations without discarding them", () => {
-  const source = [
-    "/**",
-    " * @component button",
-    " * @visibility internal - Only for internal use.",
-    " */",
-    ".button {}",
-  ].join("\n");
+test.each([
+  {
+    name: "reports visibility explanations without discarding them",
+    component: "@component button",
+    visibility: "@visibility internal - Only for internal use.",
+    code: "ambiguous-legacy-syntax",
+    reason: "has an explanation",
+  },
+  {
+    name: "reports conflicting public visibility and a private record marker",
+    component: "@component button {@private}",
+    visibility: "@visibility public",
+    code: "conflicting-declarations",
+    reason: "resolve its visibility manually",
+  },
+])("$name", ({ component, visibility, code, reason }) => {
+  const source = ["/**", ` * ${component}`, ` * ${visibility}`, " */", ".button {}"].join("\n");
   const result = migrateCssDocDirectivesText(source, {
     sourceVersion: "0.20.x",
     path: "src/button.css",
@@ -1041,9 +1031,9 @@ test("reports visibility explanations without discarding them", () => {
   expect(result.content).toBe(source);
   expect(result.report.files[0]).toMatchObject({
     status: "needs-review",
-    issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
+    issues: [expect.objectContaining({ code })],
   });
-  expect(result.report.files[0]?.issues[0]?.reason).toContain("has an explanation");
+  expect(result.report.files[0]?.issues[0]?.reason).toContain(reason);
 });
 
 test("migrates visibility tags with an empty prose divider", () => {
@@ -1062,24 +1052,4 @@ test("migrates visibility tags with an empty prose divider", () => {
   expect(result.content).not.toContain("@visibility");
   expect(result.content).toContain("@component button {@private}");
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-});
-
-test("reports conflicting public visibility and a private record marker", () => {
-  const source = [
-    "/**",
-    " * @component button {@private}",
-    " * @visibility public",
-    " */",
-    ".button {}",
-  ].join("\n");
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/button.css",
-  });
-
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]).toMatchObject({
-    status: "needs-review",
-    issues: [expect.objectContaining({ code: "conflicting-declarations" })],
-  });
 });

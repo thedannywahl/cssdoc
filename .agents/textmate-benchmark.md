@@ -18,6 +18,8 @@ measurement of a tokenizer swap. Container and native results aren't interchange
 baseline with normal CI's coverage-suite duration before deciding whether an adapter merits further
 investigation.
 
+New runs use Node 26.15.1; don't compare them directly with the older Node 26.14.0 results below.
+
 The expanded corpus supplies a pinned SassDoc grammar to both workers; ordinary Shiki's bundled
 grammars omit it. See [the grammar notice](../benchmarks/textmate/grammars/README.md) for attribution
 and provenance.

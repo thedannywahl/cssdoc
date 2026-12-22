@@ -5,7 +5,7 @@ import { copyCustomBlockContract } from "../src/custom-block-contract.ts";
 const contract = {
   identity: "example/priority",
   revision: 1,
-  placement: "header",
+  placement: "header" as const,
   value: { kind: "string" },
 };
 
@@ -18,6 +18,7 @@ test.each([
   [{ inlineTags: [1] }, "unique strings"],
   [{ value: {} }, "scalar kind"],
   [{ value: { kind: "object" } }, "Unsupported"],
+  [{ value: { kind: "string", extra: true } }, "Unsupported"],
   [{ value: { kind: "enum", values: [] } }, "unique strings"],
   [{ value: { kind: "enum", values: [1] } }, "unique strings"],
   [{ value: { kind: "enum", values: ["x"], extra: true } }, "enum values"],
@@ -28,3 +29,15 @@ test.each([
   // @ts-expect-error Exercise runtime validation of untrusted JavaScript input.
   expect(() => copyCustomBlockContract(invalid)).toThrow(message);
 });
+
+test.each(["string", "boolean", "number", "integer"] as const)(
+  "copies and freezes the %s scalar descriptor",
+  (kind) => {
+    const value = { kind };
+    const copy = copyCustomBlockContract({ ...contract, value });
+
+    expect(copy.value).toEqual(value);
+    expect(copy.value).not.toBe(value);
+    expect(Object.isFrozen(copy.value)).toBe(true);
+  },
+);

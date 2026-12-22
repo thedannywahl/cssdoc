@@ -33,13 +33,23 @@ function fixtureRoot(name: string): string {
   return root;
 }
 
-test("Changesets versions the fixed public group without bumping private editor or docs packages", () => {
+test("Changesets versions the fixed group including docs without bumping the editor", () => {
   const root = fixtureRoot("cssdoc-changesets");
   const packages = [
     { name: "@cssdoc/core", version: "1.0.0-beta.2" },
     { name: "@cssdoc/html", version: "1.0.0-beta.2" },
-    { name: "@cssdoc/docs", version: "1.0.0-beta.2", private: true },
-    { name: "cssdoc-vscode", version: "0.20.1001", private: true },
+    {
+      name: "@cssdoc/docs",
+      version: "1.0.0-beta.2",
+      private: true,
+      dependencies: { "@cssdoc/core": "workspace:*" },
+    },
+    {
+      name: "cssdoc-vscode",
+      version: "0.20.1001",
+      private: true,
+      dependencies: { "@cssdoc/core": "workspace:*" },
+    },
   ];
   try {
     mkdirSync(join(root, ".changeset"));
@@ -74,10 +84,11 @@ test("Changesets versions the fixed public group without bumping private editor 
       packageVersion(join(root, "packages", String(index), "package.json")),
     );
 
-    expect(versions).toEqual(["1.0.0", "1.0.0", "1.0.0-beta.2", "0.20.1001"]);
+    expect(versions).toEqual(["1.0.0", "1.0.0", "1.0.0", "0.20.1001"]);
     expect(readFileSync(join(root, "packages/0/CHANGELOG.md"), "utf8")).toContain(
       "Fix parser behavior.",
     );
+    expect(readFileSync(join(root, "packages/2/CHANGELOG.md"), "utf8")).toContain("@cssdoc/core");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -127,6 +138,8 @@ test("adopts beta.2 as rc.1, advances rc.2, and promotes 1.0 without rewriting b
         plan.releases[0].newVersion = "9.9.9";
       }),
     ).resolves.toBe("1.0.0-rc.1");
+    expect(packageVersion(join(root, "packages/2/package.json"))).toBe("1.0.0-rc.1");
+    expect(packageVersion(join(root, "package.json"))).toBe("1.0.0-rc.1");
     expect(readFileSync(join(root, "packages/0/CHANGELOG.md"), "utf8")).toContain(
       history.slice(history.indexOf("##")),
     );
@@ -134,6 +147,7 @@ test("adopts beta.2 as rc.1, advances rc.2, and promotes 1.0 without rewriting b
     writeNote("second", "Second rc improvement.");
 
     await expect(versionWithChangesets(root, "rc")).resolves.toBe("1.0.0-rc.2");
+    expect(packageVersion(join(root, "packages/2/package.json"))).toBe("1.0.0-rc.2");
     await expect(
       versionWithChangesets(root, "stable", (plan) => {
         expect(plan.changesets.map((note) => note.summary).sort()).toEqual([
@@ -153,7 +167,7 @@ test("adopts beta.2 as rc.1, advances rc.2, and promotes 1.0 without rewriting b
       manifests.map((_, index) =>
         packageVersion(join(root, "packages", String(index), "package.json")),
       ),
-    ).toEqual(["1.0.0", "1.0.0", "1.0.0-beta.2", "0.20.1001"]);
+    ).toEqual(["1.0.0", "1.0.0", "1.0.0", "0.20.1001"]);
     await expect(versionWithChangesets(root, "rc")).rejects.toThrow("No pending Changesets");
     await expect(versionWithChangesets(root, "stable")).rejects.toThrow("No pending Changesets");
   } finally {
@@ -206,13 +220,13 @@ test("starts a new beta channel at beta.1 and advances it with the native counte
       manifests.map((_, index) =>
         packageVersion(join(root, "packages", String(index), "package.json")),
       ),
-    ).toEqual(["1.1.0-beta.2", "1.1.0-beta.2", "1.0.0", "0.20.1001"]);
+    ).toEqual(["1.1.0-beta.2", "1.1.0-beta.2", "1.1.0-beta.2", "0.20.1001"]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("rejects unsynchronized, invalid, or incomplete public release plans before applying versions", async () => {
+test("rejects unsynchronized, invalid, or incomplete release plans before applying versions", async () => {
   const root = fixtureRoot("cssdoc-invalid-release-plan");
   const writePackage = (name: string, value: unknown) => {
     mkdirSync(join(root, "packages", name), { recursive: true });
@@ -240,6 +254,11 @@ test("rejects unsynchronized, invalid, or incomplete public release plans before
     await expect(versionWithChangesets(root, "rc")).rejects.toThrow("synchronized nonempty");
 
     writePackage("html", { name: "@cssdoc/html", version: "1.0.0-beta.2" });
+    writePackage("docs", { name: "@cssdoc/docs", version: "1.0.0-beta.1", private: true });
+
+    await expect(versionWithChangesets(root, "rc")).rejects.toThrow("synchronized nonempty");
+
+    writePackage("docs", { name: "@cssdoc/docs", version: "1.0.0-beta.2", private: true });
     writeFileSync(
       join(root, ".changeset/config.json"),
       JSON.stringify({ ...JSON.parse(config), access: "private" }),
@@ -258,7 +277,7 @@ test("rejects unsynchronized, invalid, or incomplete public release plans before
       '---\n"@cssdoc/core": patch\n---\n\nFix the parser.\n',
     );
 
-    await expect(versionWithChangesets(root, "rc")).rejects.toThrow("exactly one fixed public");
+    await expect(versionWithChangesets(root, "rc")).rejects.toThrow("exactly one fixed workspace");
     expect(packageVersion(join(root, "packages/core/package.json"))).toBe("1.0.0-beta.2");
   } finally {
     rmSync(root, { recursive: true, force: true });

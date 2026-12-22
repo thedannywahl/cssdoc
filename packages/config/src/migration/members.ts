@@ -188,6 +188,23 @@ function legacySurfaceAliasEdit(
   return { start, end: start + match[0].length, text: ` {@as ${match[0].trim()}}` };
 }
 
+/** Reports interleaved legacy surface metadata. */
+function legacySurfaceAliasMetadataIssue(range: CssDocConfigMigrationRange): {
+  edits: SourceMigrationEdit[];
+  issues: SourceMigrationIssue[];
+} {
+  return {
+    edits: [],
+    issues: [
+      {
+        code: "ambiguous-legacy-syntax",
+        reason: "Surface metadata is interleaved with the subject; review the positional name.",
+        ...range,
+      },
+    ],
+  };
+}
+
 /** Checks CSS evidence and reports ambiguous positional surface names. */
 function legacySurfaceFullMatch(
   candidate: NonNullable<ReturnType<typeof legacySurfaceAliasArgument>>,
@@ -212,29 +229,20 @@ function inspectLegacySurfaceAlias(
   const candidate = legacySurfaceAliasArgument(tag);
   if (!candidate) return empty;
   const { kind, argument, selector, match } = candidate;
-  const range = tag.span && sourceRangeForSpan(source, tag.span);
+  const range = sourceRangeForSpan(source, tag.span);
   if (!range) return empty;
   if (!candidate.metadataSuffixValid) {
-    return {
-      edits: [],
-      issues: [
-        {
-          code: "ambiguous-legacy-syntax",
-          reason: "Surface metadata is interleaved with the subject; review the positional name.",
-          ...range,
-        },
-      ],
-    };
+    return legacySurfaceAliasMetadataIssue(range);
   }
   const selectors = record.selectorSources ?? [];
   const full = legacySurfaceFullMatch(candidate, selectors);
   const prefix = matchSelectorSubject(selector, selectors, kind);
-  const edit =
-    full === "missing" && prefix === "found"
-      ? legacySurfaceAliasEdit(source, tag, argument, match)
-      : undefined;
-  if (edit) return { edits: [edit], issues: [] };
-  if (full === "found" && prefix !== "found") return empty;
+  if (prefix !== "found") {
+    if (full === "found") return empty;
+  } else if (full === "missing") {
+    const edit = legacySurfaceAliasEdit(source, tag, argument, match);
+    if (edit) return { edits: [edit], issues: [] };
+  }
   return {
     edits: [],
     issues: [
@@ -325,10 +333,7 @@ function legacyStructureRestrictionEdit(
   const paramsStart = start + 1 + rule.name.length + (rule.raws.afterName?.length ?? 0);
   const rawParams = tag.text.slice(paramsStart, paramsStart + rule.params.length);
   const markerStart = params.lastIndexOf("private");
-  if (
-    rawParams !== rule.params ||
-    tag.text.slice(paramsStart + markerStart, paramsStart + markerStart + 7) !== "private"
-  ) {
+  if (rawParams !== rule.params) {
     return {
       issue: structureRestrictionIssue(
         range,

@@ -1,5 +1,13 @@
 # @cssdoc/grammarkdown-codemirror
 
+## 1.1.0-rc.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cssdoc/regex@1.1.0-rc.3
+  - @cssdoc/grammarkdown-tmlanguage@1.1.0-rc.3
+
 ## 1.1.0-rc.2
 
 ### Patch Changes

@@ -3,6 +3,46 @@ import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { createEstreeInterpolationResolver } from "../src/index.ts";
+import { literalBindings } from "../src/literal-bindings.ts";
+
+test("ignores incomplete and dynamic template initializers", () => {
+  const initializers = [
+    { type: "TemplateLiteral", expressions: [] },
+    { type: "TemplateLiteral", expressions: [], quasis: [] },
+    { type: "TemplateLiteral", expressions: [{ type: "Identifier" }], quasis: [null, null] },
+    {
+      type: "TemplateLiteral",
+      expressions: [],
+      quasis: [{ type: "TemplateElement", value: null }],
+    },
+    {
+      type: "TemplateLiteral",
+      expressions: [],
+      quasis: [{ type: "TemplateElement", value: { cooked: "valid" } }],
+    },
+  ];
+  const program = {
+    type: "Program" as const,
+    start: 0,
+    end: 100,
+    sourceType: "module",
+    body: initializers.map((initializer, index) => ({
+      type: "VariableDeclaration",
+      kind: "const",
+      declarations: [
+        {
+          type: "VariableDeclarator",
+          id: { type: "Identifier", name: `binding${index}` },
+          init: { ...initializer, start: index * 10, end: index * 10 + 5 },
+        },
+      ],
+    })),
+  };
+
+  expect(literalBindings(program).map(({ name, value }) => ({ name, value }))).toEqual([
+    { name: "binding4", value: "valid" },
+  ]);
+});
 
 function modifiers(source: string): string[] {
   const parsed = parseSync("fixture.ts", source, { sourceType: "module" });

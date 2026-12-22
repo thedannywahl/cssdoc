@@ -28,14 +28,6 @@ test("dialectForFilename maps extensions", () => {
   expect(dialectForFilename(undefined)).toBe("css");
 });
 
-test("the css parser reads a plain CSS component", () => {
-  const [entry] = parseCssDocs("/**\n * @component button\n */\n.button {}", {
-    parse: resolveParser("css"),
-  });
-
-  expect(entry?.name).toBe("button");
-});
-
 test("the scss parser lets parseCssDocs read a component past $vars and @mixin", () => {
   const parse = resolveParser("scss");
   const [card] = parseCssDocs(SCSS, { parse });
@@ -45,27 +37,38 @@ test("the scss parser lets parseCssDocs read a component past $vars and @mixin",
   expect(card?.modifiers.map((m) => m.name)).toContain("card--featured");
 });
 
-test("the scss parser reads a component past a // line comment", () => {
-  const withLineComment = `// a SCSS line comment
+test.each([
+  {
+    name: "plain CSS",
+    dialect: "css",
+    source: "/**\n * @component button\n */\n.button {}",
+    expected: "button",
+  },
+  {
+    name: "SCSS after a line comment",
+    dialect: "scss",
+    source: `// a SCSS line comment
 /**
  * @component x - s
  */
-.x { color: red; }`;
-  const [x] = parseCssDocs(withLineComment, { parse: resolveParser("scss") });
-
-  expect(x?.name).toBe("x");
-});
-
-test("the less parser reads a component with less syntax", () => {
-  const less = `@brand: #06c;
+.x { color: red; }`,
+    expected: "x",
+  },
+  {
+    name: "Less syntax",
+    dialect: "less",
+    source: `@brand: #06c;
 /**
  * @component box - A container.
  */
 .box { color: @brand; }
-`;
-  const [box] = parseCssDocs(less, { parse: resolveParser("less") });
+`,
+    expected: "box",
+  },
+] as const)("reads a component from $name", ({ dialect, source, expected }) => {
+  const [entry] = parseCssDocs(source, { parse: resolveParser(dialect) });
 
-  expect(box?.name).toBe("box");
+  expect(entry?.name).toBe(expected);
 });
 
 test("Less selector comments and escapes preserve component members and source positions", () => {

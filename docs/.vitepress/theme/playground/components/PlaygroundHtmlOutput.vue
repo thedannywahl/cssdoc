@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PlaygroundDiagnostic } from "../model/playground-types.ts";
 
-defineProps<{ bases: string[]; diagnostics: PlaygroundDiagnostic[] }>();
+defineProps<{ bases: string[]; diagnostics: PlaygroundDiagnostic[]; error?: string }>();
 </script>
 
 <template>
@@ -10,7 +10,8 @@ defineProps<{ bases: string[]; diagnostics: PlaygroundDiagnostic[] }>();
       References <code v-for="base in bases" :key="base">.{{ base }}</code>
     </p>
     <div class="pg__findings">
-      <p v-if="!diagnostics.length" class="pg__ok">✓ No usage findings</p>
+      <p v-if="error" class="pg__error">⚠ {{ error }}</p>
+      <p v-else-if="!diagnostics.length" class="pg__ok">✓ No usage findings</p>
       <p
         v-for="(diagnostic, index) in diagnostics"
         :key="index"

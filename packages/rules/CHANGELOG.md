@@ -1,5 +1,9 @@
 # @cssdoc/rules
 
+## 1.1.0-rc.3
+
+No changes in this release.
+
 ## 1.1.0-rc.2
 
 No changes in this release.

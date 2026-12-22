@@ -3,7 +3,11 @@ import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
 import { migrateCssDocDirectivesText } from "../../src/migrate.ts";
-import { inspectLegacyNames } from "../../src/migration/members.ts";
+import {
+  inspectLegacyMembers,
+  inspectLegacyNames,
+  inspectLegacyStructureRestrictions,
+} from "../../src/migration/members.ts";
 
 test("migrates legacy member lists to the canonical parent-side tag", () => {
   const source = ["/**", " * @component tabs", " * @members tab, panel", " */", ".tabs {}"].join(
@@ -25,17 +29,46 @@ test("migrates legacy member lists to the canonical parent-side tag", () => {
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 });
 
-test("reports malformed legacy member lists without changing their source", () => {
-  const source = ["/**", " * @component tabs", " * @members tab,,panel", " */", ".tabs {}"].join(
-    "\n",
-  );
+test.each([
+  {
+    name: "reports malformed legacy member lists without changing their source",
+    source: "/**\n * @component tabs\n * @members tab,,panel\n */\n.tabs {}",
+    path: "src/tabs.css",
+    reason: 'legacy "@members" list',
+  },
+  {
+    name: "refuses member list edits without an isolated source line",
+    source: "/** @component tabs\n * @members tab, panel */\n.tabs {}",
+    path: "tabs.css",
+    reason: "isn't an isolated single-line block",
+  },
+  {
+    name: "reports prose that could be mistaken for positional membership metadata",
+    source: "/**\n * @component tabs\n * @member panel - description private\n */\n.tabs {}",
+    path: "src/tabs.css",
+    reason: "trailing `private` in membership prose is ambiguous",
+  },
+  {
+    name: "reports positional membership restrictions combined with prose",
+    source: "/** @component tabs\n * @member panel private - Explanation.\n */\n.tabs {}",
+    path: "tabs.css",
+    reason: "combined with unsupported syntax",
+  },
+])("$name", ({ source, path, reason }) => {
   const result = migrateCssDocDirectivesText(source, {
     sourceVersion: "0.20.x",
-    path: "src/tabs.css",
+    path,
   });
 
   expect(result.content).toBe(source);
-  expect(result.report.files[0]?.issues[0]?.reason).toContain('legacy "@members" list');
+  expect(result.report.files[0]?.issues[0]?.reason).toContain(reason);
+});
+
+test("ignores member-list spans that no longer map to the source", () => {
+  const source = "/** @component tabs\n * @members tab, panel\n */\n.tabs {}";
+  const result = inspectLegacyMembers("", createIndex(source));
+
+  expect(result).toEqual({ edits: [], issues: [] });
 });
 
 test("migrates positional membership restrictions to explicit metadata", () => {
@@ -146,23 +179,21 @@ test("reports unsupported nested @structure restriction syntax without rewriting
   });
 });
 
-test("reports prose that could be mistaken for positional membership metadata", () => {
-  const source = [
-    "/**",
-    " * @component tabs",
-    " * @member panel - description private",
-    " */",
-    ".tabs {}",
-  ].join("\n");
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/tabs.css",
-  });
-
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]?.issues[0]?.reason).toContain(
-    "trailing `private` in membership prose is ambiguous",
+test("refuses nested restriction edits when the source has changed", () => {
+  const source = `/** @component tabs
+ * @structure
+ * .tabs {
+ *   @member tab private {}
+ * }
+ */
+.tabs {}`;
+  const result = inspectLegacyStructureRestrictions(
+    source.replace("private", "Private"),
+    createIndex(source),
   );
+
+  expect(result.edits).toEqual([]);
+  expect(result.issues[0]?.reason).toContain("couldn't be mapped");
 });
 
 test("refuses to rewrite membership restrictions against stale source", () => {
@@ -172,17 +203,6 @@ test("refuses to rewrite membership restrictions against stale source", () => {
 
   expect(result.edits).toEqual([]);
   expect(result.issues[0]?.reason).toContain("couldn't be mapped");
-});
-
-test("reports positional membership restrictions combined with prose", () => {
-  const source = "/** @component tabs\n * @member panel private - Explanation.\n */\n.tabs {}";
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "tabs.css",
-  });
-
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]?.issues[0]?.reason).toContain("combined with unsupported syntax");
 });
 
 test("refuses a positional surface alias when the indexed source has changed", () => {

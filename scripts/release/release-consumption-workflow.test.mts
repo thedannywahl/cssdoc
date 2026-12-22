@@ -171,7 +171,10 @@ test("disables lifecycle scripts throughout privileged consumers and reports ind
 
   expect(ovsx.if).toBeUndefined();
   expect(ovsx["continue-on-error"]).toBe(true);
-  expect(ovsx.run).toBe("vp exec -F cssdoc-vscode ovsx publish cssdoc.vsix --trusted-publishing");
+  expect(ovsx.run).toContain("targets=(darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64)");
+  expect(ovsx.run).toContain(
+    '--target "${targets[@]}" --packagePath "${packages[@]}" --trusted-publishing',
+  );
 
   const preview = requiredStep(
     ci.jobs.verify.steps,

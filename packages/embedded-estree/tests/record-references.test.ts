@@ -1,6 +1,4 @@
-import { parse } from "@babel/parser";
 import { parseCssDocsFromSource, projectCssWithInterpolations } from "@cssdoc/embedded";
-import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { createBabelEmbeddedOptions } from "../src/babel.ts";
@@ -11,6 +9,8 @@ import {
   findEstreeUndocumentedSelectorReferences,
 } from "../src/index.ts";
 import { createOxcEmbeddedOptions } from "../src/oxc.ts";
+import { parsePrograms } from "./parser-fixture.ts";
+import { createRecordFixture } from "./record-fixture.ts";
 
 test("connects unique records through direct same-file template uses", () => {
   const source = [
@@ -24,12 +24,8 @@ test("connects unique records through direct same-file template uses", () => {
   ].join("\r\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
   const entries = parseCssDocsFromSource(source, { host: "js" });
-  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
-  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
 
-  expect(oxc.errors).toEqual([]);
-
-  for (const program of [oxc.program, babel]) {
+  for (const program of parsePrograms(source)) {
     const references = findEstreeRecordReferences(source, projection, program, entries);
 
     expect(
@@ -65,12 +61,8 @@ test("selects only documented composition templates in standalone statements", (
   ].join("\r\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
   const entries = parseCssDocsFromSource(source, { host: "js" });
-  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
-  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
 
-  expect(oxc.errors).toEqual([]);
-
-  for (const program of [oxc.program, babel]) {
+  for (const program of parsePrograms(source)) {
     const references = findEstreeCompositionReferences(source, projection, program, entries);
 
     expect(references).toMatchObject([
@@ -85,44 +77,37 @@ test("selects only documented composition templates in standalone statements", (
   }
 });
 
-test("does not choose an owner when the containing template has multiple records", () => {
-  const source = [
-    "/** @component button */",
-    "const Button = styled.button`.button {}`;",
-    "/** @component card */",
-    "const Card = styled.div`/** @component icon */ .icon {} ${Button}:hover .card {}`;",
-  ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
-
-  expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
-});
-
-test("does not attribute a reference to a later record in the same template", () => {
-  const source = [
-    "/** @component button */",
-    "const Button = styled.button`.button {}`;",
-    "const Card = styled.div`${Button}:hover .card {} /** @component card */ .card {}`;",
-  ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
-
-  expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
-});
-
-test("does not choose between multiple records or infer missing target records", () => {
-  const source = [
-    "/** @component button */",
-    "const Button = styled.button`/** @component icon */ .icon {}`;",
-    "const undocumented = css`.undocumented {}`;",
-    "/** @component card */",
-    "const Card = styled.div`${Button} ${undocumented} .card {}`;",
-  ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+test.each([
+  {
+    title: "does not choose an owner when the containing template has multiple records",
+    lines: [
+      "/** @component button */",
+      "const Button = styled.button`.button {}`;",
+      "/** @component card */",
+      "const Card = styled.div`/** @component icon */ .icon {} ${Button}:hover .card {}`;",
+    ],
+  },
+  {
+    title: "does not attribute a reference to a later record in the same template",
+    lines: [
+      "/** @component button */",
+      "const Button = styled.button`.button {}`;",
+      "const Card = styled.div`${Button}:hover .card {} /** @component card */ .card {}`;",
+    ],
+  },
+  {
+    title: "does not choose between multiple records or infer missing target records",
+    lines: [
+      "/** @component button */",
+      "const Button = styled.button`/** @component icon */ .icon {}`;",
+      "const undocumented = css`.undocumented {}`;",
+      "/** @component card */",
+      "const Card = styled.div`${Button} ${undocumented} .card {}`;",
+    ],
+  },
+])("$title", ({ lines }) => {
+  const source = lines.join("\n");
+  const { projection, entries, program } = createRecordFixture(source);
 
   expect(findEstreeRecordReferences(source, projection, program, entries)).toEqual([]);
 });
@@ -140,9 +125,7 @@ test("selects only complete selector nodes from linked interpolations", () => {
     "  :not(${Button}) {}",
     "`;",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   const references = findEstreeSelectorReferences(source, projection, program, entries, {
     host: "js",
@@ -170,12 +153,8 @@ test("identifies only unambiguously undocumented component selectors", () => {
   ].join("\r\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
   const entries = parseCssDocsFromSource(source, { host: "js" });
-  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
-  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
 
-  expect(oxc.errors).toEqual([]);
-
-  for (const program of [oxc.program, babel]) {
+  for (const program of parsePrograms(source)) {
     const references = findEstreeUndocumentedSelectorReferences(
       source,
       projection,
@@ -200,9 +179,7 @@ test("does not diagnose shadowed or reassigned component bindings as undocumente
     "  return css`${Button}:hover .card {}`;",
     "}",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   expect(
     findEstreeUndocumentedSelectorReferences(source, projection, program, entries, { host: "js" }),

@@ -726,6 +726,51 @@ test("ordinary comments cannot steal a record's source scope occurrences", () =>
   expect(index.records[1].docCommentSpan?.start.line).toBe(7);
 });
 
+function conditionFixture<Result>(
+  css: string,
+  resolveReference: (...args: Parameters<typeof resolveMediaMemberReference>) => Result,
+) {
+  const index = createIndex(css, { file: "cards.css" });
+  const reference = (text: string) => {
+    const parsed = parseReference(text);
+    if (!parsed.ok) throw new Error(parsed.error);
+    return parsed.reference;
+  };
+  const resolve = (text: string, scopeIndex = index, complete = true): Result =>
+    resolveReference(reference(text), {
+      workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
+    });
+  const visibility = (text: string) =>
+    referenceVisibility(reference(text), {
+      workspace: { complete: true, sources: [{ index, sourceKey: "cards.css" }] },
+    });
+  return { css, index, resolve, visibility };
+}
+
+function expectIncompleteCondition(
+  { css, index, resolve }: ReturnType<typeof conditionFixture>,
+  reference: string,
+): void {
+  expect(resolve(reference, index, false)).toMatchObject({ status: "unavailable" });
+  expect(resolve(reference, indexFromEntries(index.entries))).toMatchObject({
+    status: "unavailable",
+  });
+  expect(resolve(reference, createIndex(css, { parse: parsePostcss }))).toMatchObject({
+    status: "unavailable",
+  });
+}
+
+function expectAmbiguousCondition(result: unknown): void {
+  expect(result).toMatchObject({
+    status: "ambiguous",
+    stage: "member",
+    candidates: [
+      { occurrence: { span: { start: { line: 2 } } }, record: { sourceKey: "cards.css" } },
+      { occurrence: { span: { start: { line: 6 } } } },
+    ],
+  });
+}
+
 function mediaFixture() {
   const css = `/** @component card */
 @media screen and (min-width: 40rem) {
@@ -741,15 +786,7 @@ function mediaFixture() {
 @media (width: 9007199254740993px) { .card {} }
 /** @component other */
 @media (color) { .other {} }`;
-  const index = createIndex(css, { file: "cards.css" });
-  const resolve = (text: string, scopeIndex = index, complete = true) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return resolveMediaMemberReference(parsed.reference, {
-      workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
-    });
-  };
-  return { css, index, resolve };
+  return conditionFixture(css, resolveMediaMemberReference);
 }
 
 test("media members preserve owned source occurrences and ambiguity", () => {
@@ -765,14 +802,9 @@ test("media members preserve owned source occurrences and ambiguity", () => {
     "(width: 9007199254740992px)",
     "(width: 9007199254740993px)",
   ]);
-  expect(resolve(String.raw`card#media(scr\65 en and (min-width: 40rem))`)).toMatchObject({
-    status: "ambiguous",
-    stage: "member",
-    candidates: [
-      { occurrence: { span: { start: { line: 2 } } }, record: { sourceKey: "cards.css" } },
-      { occurrence: { span: { start: { line: 6 } } } },
-    ],
-  });
+
+  expectAmbiguousCondition(resolve(String.raw`card#media(scr\65 en and (min-width: 40rem))`));
+
   expect(resolve("card#media((orientation: LANDSCAPE))")).toMatchObject({ status: "resolved" });
   expect(resolve("card#media((width>30px))")).toMatchObject({ status: "resolved" });
   expect(resolve("card#media((color), (hover))")).toMatchObject({ status: "resolved" });
@@ -808,16 +840,13 @@ test("media member lookup distinguishes missing, invalid, and equivalent queries
 });
 
 test("media member lookup preserves incompleteness and source identity", () => {
-  const { css, index, resolve } = mediaFixture();
+  const fixture = mediaFixture();
+  const { resolve } = fixture;
 
   expect(resolve("card#media((width:calc(30px + 1px)))")).toMatchObject({ status: "unavailable" });
-  expect(resolve("card#media((color))", index, false)).toMatchObject({ status: "unavailable" });
-  expect(resolve("card#media((color))", indexFromEntries(index.entries))).toMatchObject({
-    status: "unavailable",
-  });
-  expect(resolve("card#media((color))", createIndex(css, { parse: parsePostcss }))).toMatchObject({
-    status: "unavailable",
-  });
+
+  expectIncompleteCondition(fixture, "card#media((color))");
+
   expect(resolve("other#media((color))")).toMatchObject({ status: "resolved" });
 
   const equivalent = createIndex("/** @component card */ @media (width: 1.0px) { .card {} }");
@@ -841,41 +870,56 @@ function containerFixture() {
 @container (height > 1px) { @keyframes fade { from { opacity: 0 } } }
 /** @component other */
 @container (width > 10px) { .other {} }`;
-  const index = createIndex(css, { file: "cards.css" });
-  const resolve = (text: string, scopeIndex = index, complete = true) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return resolveContainerMemberReference(parsed.reference, {
-      workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
-    });
-  };
-  return { css, index, resolve };
+  return conditionFixture(css, resolveContainerMemberReference);
 }
 
-test("container members preserve owned occurrences and named query identity", () => {
-  const { index, resolve } = containerFixture();
-
-  expect(index.records[0].containerOccurrences?.map((item) => item.prelude)).toEqual([
-    "Layout (width > 30px)",
-    "(orientation: landscape)",
-    "Layout (WIDTH>30PX)",
-    "layout (width > 30px)",
-    "(width: .50px)",
-  ]);
-  expect(resolve(String.raw`card#container(Lay\6f ut (width>30px))`)).toMatchObject({
-    status: "ambiguous",
-    stage: "member",
-    candidates: [
-      { occurrence: { span: { start: { line: 2 } } }, record: { sourceKey: "cards.css" } },
-      { occurrence: { span: { start: { line: 6 } } } },
+test.each([
+  {
+    name: "container members preserve owned occurrences and named query identity",
+    fixture: containerFixture,
+    occurrences: "containerOccurrences" as const,
+    preludes: [
+      "Layout (width > 30px)",
+      "(orientation: landscape)",
+      "Layout (WIDTH>30PX)",
+      "layout (width > 30px)",
+      "(width: .50px)",
     ],
-  });
-  expect(resolve("card#container(layout (width > 30px))")).toMatchObject({
+    ambiguous: String.raw`card#container(Lay\6f ut (width>30px))`,
+    located: "card#container(layout (width > 30px))",
+    line: 7,
+    cases: [
+      ["card#container((orientation: LANDSCAPE))", "resolved"],
+      ["card#container((width: 5e-1px))", "resolved"],
+    ],
+  },
+  {
+    name: "supports members preserve occurrences and value case sensitivity",
+    fixture: supportsFixture,
+    occurrences: "supportsOccurrences" as const,
+    preludes: ["(display: grid)", "(width: 1.0PX)", "(DISPLAY:grid)", "(font-family: MyFont)"],
+    ambiguous: String.raw`card#supports((d\69 splay: grid))`,
+    located: "card#supports((width: 1px))",
+    line: 4,
+    cases: [
+      ["card#supports((font-family: MyFont))", "resolved"],
+      ["card#supports((font-family: myfont))", "unavailable"],
+      ["card#supports((display: GRID))", "unavailable"],
+    ],
+  },
+])("$name", ({ fixture, occurrences, preludes, ambiguous, located, line, cases }) => {
+  const { index, resolve } = fixture();
+
+  expect(index.records[0][occurrences]?.map((item) => item.prelude)).toEqual(preludes);
+
+  expectAmbiguousCondition(resolve(ambiguous));
+
+  expect(resolve(located)).toMatchObject({
     status: "resolved",
-    candidate: { occurrence: { span: { start: { line: 7 } } } },
+    candidate: { occurrence: { span: { start: { line } } } },
   });
-  expect(resolve("card#container((orientation: LANDSCAPE))")).toMatchObject({ status: "resolved" });
-  expect(resolve("card#container((width: 5e-1px))")).toMatchObject({ status: "resolved" });
+
+  for (const [query, status] of cases) expect(resolve(query)).toMatchObject({ status });
 });
 
 test("container member lookup distinguishes missing, invalid, and unsupported queries", () => {
@@ -908,29 +952,14 @@ test("container member lookup distinguishes missing, invalid, and unsupported qu
 });
 
 test("container member lookup preserves source completeness and privacy", () => {
-  const { css, index, resolve } = containerFixture();
+  const fixture = containerFixture();
+  const { resolve, visibility } = fixture;
 
-  expect(resolve("card#container((width: .5px))", index, false)).toMatchObject({
-    status: "unavailable",
-  });
-  expect(resolve("card#container((width: .5px))", indexFromEntries(index.entries))).toMatchObject({
-    status: "unavailable",
-  });
-  expect(
-    resolve("card#container((width: .5px))", createIndex(css, { parse: parsePostcss })),
-  ).toMatchObject({
-    status: "unavailable",
-  });
+  expectIncompleteCondition(fixture, "card#container((width: .5px))");
+
   expect(resolve("other#container((width > 10px))")).toMatchObject({ status: "resolved" });
 
-  const parsed = parseReference("card#container(layout (width > 30px))");
-  if (!parsed.ok) throw new Error(parsed.error);
-
-  expect(
-    referenceVisibility(parsed.reference, {
-      workspace: { complete: true, sources: [{ index, sourceKey: "cards.css" }] },
-    }),
-  ).toBe("private");
+  expect(visibility("card#container(layout (width > 30px))")).toBe("private");
 });
 
 test("container style queries retain case-sensitive custom-property values", () => {
@@ -1037,42 +1066,8 @@ function supportsFixture() {
 @supports (color: red) { @keyframes fade { from { opacity: 0 } } }
 /** @component other */
 @supports (display: flex) { .other {} }`;
-  const index = createIndex(css, { file: "cards.css" });
-  const resolve = (text: string, scopeIndex = index, complete = true) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return resolveSupportsMemberReference(parsed.reference, {
-      workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
-    });
-  };
-  return { css, index, resolve };
+  return conditionFixture(css, resolveSupportsMemberReference);
 }
-
-test("supports members preserve occurrences and value case sensitivity", () => {
-  const { index, resolve } = supportsFixture();
-
-  expect(index.records[0].supportsOccurrences?.map((item) => item.prelude)).toEqual([
-    "(display: grid)",
-    "(width: 1.0PX)",
-    "(DISPLAY:grid)",
-    "(font-family: MyFont)",
-  ]);
-  expect(resolve(String.raw`card#supports((d\69 splay: grid))`)).toMatchObject({
-    status: "ambiguous",
-    stage: "member",
-    candidates: [
-      { occurrence: { span: { start: { line: 2 } } }, record: { sourceKey: "cards.css" } },
-      { occurrence: { span: { start: { line: 6 } } } },
-    ],
-  });
-  expect(resolve("card#supports((width: 1px))")).toMatchObject({
-    status: "resolved",
-    candidate: { occurrence: { span: { start: { line: 4 } } } },
-  });
-  expect(resolve("card#supports((font-family: MyFont))")).toMatchObject({ status: "resolved" });
-  expect(resolve("card#supports((font-family: myfont))")).toMatchObject({ status: "unavailable" });
-  expect(resolve("card#supports((display: GRID))")).toMatchObject({ status: "unavailable" });
-});
 
 test("supports member lookup distinguishes missing, invalid, and unsupported subjects", () => {
   const { resolve } = supportsFixture();
@@ -1095,17 +1090,11 @@ test("supports member lookup distinguishes missing, invalid, and unsupported sub
 });
 
 test("supports member lookup preserves source completeness and privacy", () => {
-  const { css, index, resolve } = supportsFixture();
+  const fixture = supportsFixture();
+  const { resolve, visibility } = fixture;
 
-  expect(resolve("card#supports((display: grid))", index, false)).toMatchObject({
-    status: "unavailable",
-  });
-  expect(resolve("card#supports((display: grid))", indexFromEntries(index.entries))).toMatchObject({
-    status: "unavailable",
-  });
-  expect(
-    resolve("card#supports((display: grid))", createIndex(css, { parse: parsePostcss })),
-  ).toMatchObject({ status: "unavailable" });
+  expectIncompleteCondition(fixture, "card#supports((display: grid))");
+
   expect(resolve("other#supports((display: flex))")).toMatchObject({ status: "resolved" });
 
   const numeric = createIndex("/** @component card */ @supports (z-index: 1) { .card {} }");
@@ -1138,14 +1127,7 @@ test("supports member lookup preserves source completeness and privacy", () => {
     status: "unavailable",
   });
 
-  const parsed = parseReference("card#supports((font-family: MyFont))");
-  if (!parsed.ok) throw new Error(parsed.error);
-
-  expect(
-    referenceVisibility(parsed.reference, {
-      workspace: { complete: true, sources: [{ index, sourceKey: "cards.css" }] },
-    }),
-  ).toBe("private");
+  expect(visibility("card#supports((font-family: MyFont))")).toBe("private");
 });
 
 test("supports and media retain distinct dimension-unit uncertainty", () => {

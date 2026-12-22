@@ -1,4 +1,3 @@
-import { parse } from "@babel/parser";
 import { parseCssDocsFromSource, projectCssWithInterpolations } from "@cssdoc/embedded";
 import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
@@ -9,6 +8,8 @@ import {
   findEstreeRecordImports,
   findEstreeSelectorImports,
 } from "../src/index.ts";
+import { parsePrograms } from "./parser-fixture.ts";
+import { createRecordFixture } from "./record-fixture.ts";
 
 test("associates named and default imports with their containing records", () => {
   const source = [
@@ -18,12 +19,8 @@ test("associates named and default imports with their containing records", () =>
   ].join("\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
   const entries = parseCssDocsFromSource(source, { host: "js" });
-  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
-  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
 
-  expect(oxc.errors).toEqual([]);
-
-  for (const program of [oxc.program, babel]) {
+  for (const program of parsePrograms(source)) {
     const imports = findEstreeRecordImports(source, projection, program, entries);
 
     expect(
@@ -47,9 +44,7 @@ test("omits references before the record or in a template with multiple records"
     "/** @component parent */",
     "const Parent = styled.div`/** @component child */ .child {} ${Button} {}`;",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   expect(findEstreeRecordImports(source, projection, program, entries)).toEqual([]);
 });
@@ -65,9 +60,7 @@ test("selects only complete selector nodes from imported interpolations", () => 
     "  :not(${Button}) {}",
     "`;",
   ].join("\n");
-  const projection = projectCssWithInterpolations(source, { host: "js" });
-  const entries = parseCssDocsFromSource(source, { host: "js" });
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source);
 
   const references = findEstreeSelectorImports(source, projection, program, entries, {
     host: "js",

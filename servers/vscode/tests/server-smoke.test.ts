@@ -1,4 +1,10 @@
-import { type ChildProcessWithoutNullStreams, execFileSync, fork, spawn } from "node:child_process";
+import {
+  type ChildProcessWithoutNullStreams,
+  execFileSync,
+  fork,
+  spawn,
+  spawnSync,
+} from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -108,7 +114,15 @@ function consumeFrames(buffer: Buffer, receive: (message: unknown) => void): Buf
 test("the bundled server.mjs starts and answers LSP diagnostics", async () => {
   // Always rebuild so we test the current source, not a stale artifact: a broken esbuild config throws
   // here (build failure), and a bundle that builds but crashes on load is caught by the process below.
-  execFileSync("node", ["scripts/build.mts", "--sourcemap"], { cwd: root });
+  const build = spawnSync("node", ["scripts/build.mts", "--sourcemap"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (build.error) throw build.error;
+  if (build.status !== 0) throw new Error(`Extension build failed: ${build.stderr}`);
+
+  expect(build.stderr).not.toContain('Unrecognized target environment "es2026"');
+
   const bundle = readFileSync(serverBundle, "utf8");
 
   expect(bundle).toContain(
@@ -131,6 +145,11 @@ test("the bundled server.mjs starts and answers LSP diagnostics", async () => {
   expect(map.sources.some((source) => source.includes("jsonc-parser/lib/esm/"))).toBe(true);
 
   const server: ChildProcessWithoutNullStreams = spawn("node", [serverBundle, "--stdio"]);
+  let stderr = "";
+  server.stderr.setEncoding("utf8");
+  server.stderr.on("data", (chunk: string) => {
+    stderr += chunk;
+  });
   const send = (msg: unknown): void => {
     server.stdin.write(frame(msg));
   };
@@ -139,7 +158,10 @@ test("the bundled server.mjs starts and answers LSP diagnostics", async () => {
   const stopped = Promise.withResolvers<undefined>();
   const deadline = Promise.withResolvers<never>();
   const timer = setTimeout(
-    () => deadline.reject(new Error("server diagnostics or shutdown didn't finish within 10s")),
+    () =>
+      deadline.reject(
+        new Error(`server diagnostics or shutdown didn't finish within 10s:\n${stderr}`),
+      ),
     10_000,
   );
   server.on("error", reject);
@@ -188,40 +210,53 @@ function hoverText(value: unknown): string | undefined {
   return value.contents.value;
 }
 
+/** Checks a workspace/configuration request item array. */
+function configurationItems(
+  value: unknown,
+): Array<{ scopeUri?: string; section: string }> | undefined {
+  if (!isRecord(value) || !Array.isArray(value.items)) return undefined;
+  const items = value.items.filter(
+    (item: unknown): item is { scopeUri?: string; section: string } =>
+      isRecord(item) &&
+      typeof item.section === "string" &&
+      (item.scopeUri === undefined || typeof item.scopeUri === "string"),
+  );
+  return items.length === value.items.length ? items : undefined;
+}
+
+function respondToServerRequest(
+  server: ReturnType<typeof fork>,
+  message: Record<string, unknown>,
+  configuration?: (items: Array<{ scopeUri?: string; section: string }>) => unknown[],
+): boolean {
+  if (message.method === "workspace/configuration" && configuration) {
+    const items = configurationItems(message.params);
+    if (!items) throw new TypeError("Expected workspace configuration request items");
+    server.send({ jsonrpc: "2.0", id: message.id, result: configuration(items) });
+    return true;
+  }
+  if (
+    message.method === "client/registerCapability" ||
+    message.method === "client/unregisterCapability"
+  ) {
+    server.send({ jsonrpc: "2.0", id: message.id, result: null });
+    return true;
+  }
+  return false;
+}
+
 function ipcServer(
   configuration?: (items: Array<{ scopeUri?: string; section: string }>) => unknown[],
   entry = serverBundle,
 ) {
   const server = fork(entry, ["--node-ipc"], { silent: true });
+  server.stderr?.pipe(process.stderr);
   type Reply = { id: number; result?: unknown; method?: string; params?: unknown };
   const pending = new Map<number, (reply: Reply) => void>();
   let id = 0;
   server.on("message", (message: unknown) => {
     if (!isRecord(message)) throw new TypeError("Expected an LSP message object");
-    if (message.method === "workspace/configuration" && configuration) {
-      const { params } = message;
-      if (
-        !isRecord(params) ||
-        !Array.isArray(params.items) ||
-        !params.items.every(
-          (item: unknown): item is { scopeUri?: string; section: string } =>
-            isRecord(item) &&
-            typeof item.section === "string" &&
-            (item.scopeUri === undefined || typeof item.scopeUri === "string"),
-        )
-      ) {
-        throw new TypeError("Expected workspace configuration request items");
-      }
-      server.send({ jsonrpc: "2.0", id: message.id, result: configuration(params.items) });
-      return;
-    }
-    if (
-      message.method === "client/registerCapability" ||
-      message.method === "client/unregisterCapability"
-    ) {
-      server.send({ jsonrpc: "2.0", id: message.id, result: null });
-      return;
-    }
+    if (respondToServerRequest(server, message, configuration)) return;
     if (typeof message.id !== "number") return;
     const reply: Reply = {
       id: message.id,
@@ -249,6 +284,18 @@ function ipcServer(
 type Diagnostic = { code: string; severity: number };
 type IpcServer = ReturnType<typeof ipcServer>["server"];
 
+async function initializeIpcWorkspace(
+  { server, request }: ReturnType<typeof ipcServer>,
+  directory: string | null,
+): Promise<void> {
+  await request("initialize", {
+    processId: process.pid,
+    rootUri: directory === null ? null : pathToFileURL(directory).href,
+    capabilities: {},
+  });
+  server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+}
+
 async function nextDiagnostics(server: IpcServer, uri: string): Promise<Diagnostic[]> {
   const { promise, resolve, reject } = Promise.withResolvers<Diagnostic[]>();
   const timer = setTimeout(() => {
@@ -256,8 +303,13 @@ async function nextDiagnostics(server: IpcServer, uri: string): Promise<Diagnost
     reject(new Error(`No diagnostics for ${uri}`));
   }, 10_000);
   function onMessage(message: unknown): void {
-    if (typeof message !== "object" || message === null || !("method" in message)) return;
-    if (message.method !== "textDocument/publishDiagnostics" || !("params" in message)) return;
+    if (
+      !isRecord(message) ||
+      message.method !== "textDocument/publishDiagnostics" ||
+      !("params" in message)
+    ) {
+      return;
+    }
     const { params } = message;
     if (!isRecord(params)) {
       reject(new TypeError("Expected diagnostic parameters"));
@@ -438,12 +490,7 @@ test("the bundled ESM server handles IPC, CSS syntax, and JSONC workspace config
 `;
   const { server, request } = ipcServer();
   try {
-    await request("initialize", {
-      processId: process.pid,
-      rootUri: pathToFileURL(fixture).href,
-      capabilities: {},
-    });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    await initializeIpcWorkspace({ server, request }, fixture);
     const defaultDiagnostics = await diagnosticsForDocument(
       server,
       pathToFileURL(join(fixture, "default.css")).href,
@@ -511,7 +558,10 @@ test.each([
 ])(
   "the %s server resolves imported TypeScript literal types",
   async (_kind, entry) => {
-    if (entry === serverBundle) execFileSync("node", ["scripts/build.mts"], { cwd: root });
+    if (entry === serverBundle) {
+      execFileSync("node", ["scripts/build.mts"], { cwd: root });
+      execFileSync("node", ["scripts/package.mts"], { cwd: root });
+    }
     const fixture = mkdtempSync(join(tmpdir(), "cssdoc-checker-bundle-"));
     const host = join(fixture, "card.ts");
     const uri = pathToFileURL(host).href;
@@ -527,12 +577,7 @@ test.each([
     writeFileSync(host, source);
     const { server, request } = ipcServer(undefined, entry);
     try {
-      await request("initialize", {
-        processId: process.pid,
-        rootUri: pathToFileURL(fixture).href,
-        capabilities: {},
-      });
-      server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+      await initializeIpcWorkspace({ server, request }, fixture);
       const diagnostics = await diagnosticsForDocument(server, uri, "typescript", source);
 
       expect(diagnostics.map(({ code }) => code)).not.toContain("surface-not-found");
@@ -655,12 +700,7 @@ test("the bundled server returns an explicit replacement for doc-tag completions
   const { server, request } = ipcServer();
   const uri = "file:///completion.css";
   try {
-    await request("initialize", {
-      processId: process.pid,
-      rootUri: null,
-      capabilities: {},
-    });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    await initializeIpcWorkspace({ server, request }, null);
     server.send({
       jsonrpc: "2.0",
       method: "textDocument/didOpen",
@@ -910,12 +950,7 @@ test("the server refreshes discovered files and unsaved stylesheet changes", asy
       ).result,
     );
   try {
-    await request("initialize", {
-      processId: process.pid,
-      rootUri: pathToFileURL(fixture).href,
-      capabilities: {},
-    });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    await initializeIpcWorkspace({ server, request }, fixture);
     server.send({
       jsonrpc: "2.0",
       method: "textDocument/didOpen",
@@ -1077,12 +1112,7 @@ test("inlay hint requests return only hints within the requested range", async (
   const uri = pathToFileURL(join(fixture, "page.html")).href;
   const { server, request } = ipcServer();
   try {
-    await request("initialize", {
-      processId: process.pid,
-      rootUri: pathToFileURL(fixture).href,
-      capabilities: {},
-    });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    await initializeIpcWorkspace({ server, request }, fixture);
     server.send({
       jsonrpc: "2.0",
       method: "textDocument/didOpen",
@@ -1120,12 +1150,7 @@ test("definitions from a multi-file index retain their source URI and local line
   writeFileSync(beta, "/**\n * @component beta - Second component.\n */\n.beta { color: blue; }\n");
   const { server, request } = ipcServer();
   try {
-    await request("initialize", {
-      processId: process.pid,
-      rootUri: pathToFileURL(fixture).href,
-      capabilities: {},
-    });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    await initializeIpcWorkspace({ server, request }, fixture);
     for (const [name, file] of [
       ["alpha", alpha],
       ["beta", beta],

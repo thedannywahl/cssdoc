@@ -13,6 +13,24 @@ import {
 import { parseJournal, resolveProjectPath } from "../../src/migration/state-io.ts";
 import { withProject } from "./project.ts";
 
+interface MigrationFileResult {
+  legacyStructureIgnore?: unknown;
+  structureIgnoreContext?: unknown;
+  changes?: readonly unknown[];
+  issues?: ReadonlyArray<{ code: string; id: string }>;
+}
+
+/** Asserts structure-policy provenance remains stable across missing and restored files. */
+function expectRetainedStructurePolicy(
+  first: MigrationFileResult | undefined,
+  missing: MigrationFileResult | undefined,
+): void {
+  expect(missing?.legacyStructureIgnore).toEqual(first?.legacyStructureIgnore);
+  expect(missing?.structureIgnoreContext).toEqual(first?.structureIgnoreContext);
+  expect(missing?.changes).toEqual(first?.changes);
+  expect(missing?.issues?.map(({ code }) => code)).toContain("file-missing");
+}
+
 test("reports invalid or missing migration state with stable codes without modifying files", () => {
   withProject((root) => {
     const config = join(root, "cssdoc.json");
@@ -99,10 +117,7 @@ test("retains structure-policy provenance when a migrated config is missing", ()
 
     const missing = migrateConfigFiles({ ...options, resume: true }).report.files[0];
 
-    expect(missing?.legacyStructureIgnore).toEqual(first?.legacyStructureIgnore);
-    expect(missing?.structureIgnoreContext).toEqual(first?.structureIgnoreContext);
-    expect(missing?.changes).toEqual(first?.changes);
-    expect(missing?.issues.map(({ code }) => code)).toContain("file-missing");
+    expectRetainedStructurePolicy(first, missing);
 
     writeFileSync(config, migratedContent);
     writeFileSync(

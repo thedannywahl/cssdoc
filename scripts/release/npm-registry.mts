@@ -11,6 +11,11 @@ const parseMissingPackageError = type("string.json.parse").to({
   error: { code: "'ERR_PNPM_FETCH_404' | 'E404'" },
 });
 
+/** Recognizes process errors whose captured output is available as text. */
+export function hasStringStdout(error: unknown): error is Error & { stdout: string } {
+  return error instanceof Error && "stdout" in error && typeof error.stdout === "string";
+}
+
 /** Allow bounded registry propagation without hiding read failures or repeating writes. */
 export function verifyRegistryWrite(
   description: string,
@@ -46,9 +51,7 @@ function registryField(root: string, name: string, field: string, allowMissing: 
   } catch (error) {
     if (
       allowMissing &&
-      error instanceof Error &&
-      "stdout" in error &&
-      typeof error.stdout === "string" &&
+      hasStringStdout(error) &&
       !(parseMissingPackageError(error.stdout) instanceof type.errors)
     ) {
       console.error(`Registry entry ${name} is absent; treating it as a first publication.`);

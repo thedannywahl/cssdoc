@@ -14,3 +14,11 @@ export const detectEmbeddedHost = (filename?: string): EmbeddedHost | undefined 
   if (["md", "mdx", "markdown"].includes(ext)) return "markdown";
   return undefined;
 };
+
+/** Uses an explicit host unless automatic detection was requested. */
+export function resolveEmbeddedHost(
+  host: EmbeddedHost | "auto" | undefined,
+  filename?: string,
+): EmbeddedHost | undefined {
+  return host && host !== "auto" ? host : detectEmbeddedHost(filename);
+}

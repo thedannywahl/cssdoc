@@ -36,19 +36,18 @@ function applyPropertyMetadata(
   metadata: ParsedPropertyMetadata,
   values: { syntax?: string; inherits?: boolean; initialValue?: string },
 ): void {
-  if (metadata.tag === "syntax" && metadata.value) {
+  if (metadata.tag === "inherits") {
+    const value = metadata.value.toLowerCase();
+    if (value === "" || value === "true") values.inherits = true;
+    else if (value === "false") values.inherits = false;
+    return;
+  }
+  if (!metadata.value) return;
+  if (metadata.tag === "initial") values.initialValue = metadata.value;
+  else {
     const quoted = QUOTED_PROPERTY_SYNTAX.exec(metadata.value);
     values.syntax = quoted?.groups?.value ?? metadata.value;
-    return;
   }
-  if (metadata.tag === "initial" && metadata.value) {
-    values.initialValue = metadata.value;
-    return;
-  }
-  if (metadata.tag !== "inherits") return;
-  const value = metadata.value.toLowerCase();
-  if (!value || value === "true") values.inherits = true;
-  else if (value === "false") values.inherits = false;
 }
 
 /** Reads property descriptor metadata from a `@property` header. */

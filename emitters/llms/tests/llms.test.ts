@@ -6,18 +6,20 @@ import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import {
+  MODIFIER_FAMILY_CSS,
+  PART_MODIFIER_CSS,
+  PART_PSEUDO_CSS,
+  PART_STATE_CSS,
+  PRIVATE_LINK_LABEL_CSS,
+  TOKEN_GUIDANCE_CSS,
+} from "../../../fixtures/tests/render-fixtures.ts";
+import { dynamicPartFamilyFixture } from "../../../packages/core/tests/dynamic-part-family-fixture.ts";
+import { outputInterpolationFixture } from "../../../packages/embedded/tests/output-interpolation-fixture.ts";
 import { renderLlms, writeLlms } from "../src/index.ts";
 
 test("identifies family-covered modifiers without replacing concrete descriptions", () => {
-  const entries = parseCssDocs(
-    `/** @utility layout - Layout.
- * @selector .--display-flex
- * @global
- * @modifier --display-* - Display variants.
- * @modifier --display-flex - Flex layout.
- */ .--display-flex {} .--display-block {} .--position-fixed {}`,
-    { modifierConvention: "rscss" },
-  );
+  const entries = parseCssDocs(MODIFIER_FAMILY_CSS, { modifierConvention: "rscss" });
   const output = renderLlms(entries);
 
   expect(output).toContain("`--display-block` (family: `--display-*`)");
@@ -26,52 +28,44 @@ test("identifies family-covered modifiers without replacing concrete description
   expect(output).not.toContain("`--position-fixed` (family:");
 });
 
-test("includes part pseudo selectors and aliases without exposing private prose", () => {
-  const entries = parseCssDocs(`/** @component card
- * @part .card__body {@as body} - Body.
- * @pseudo body::before {@as decoration} - Public decoration.
- * @pseudo body::after {@private} - Secret decoration.
- */ .card {}
-.card__body::before, .card__body::after {}`);
-  const output = renderLlms(entries);
+test.each([
+  {
+    title: "includes part pseudo selectors and aliases without exposing private prose",
+    css: PART_PSEUDO_CSS,
+    present: [
+      "`.card__body::before` (part: `body`; as `decoration`)",
+      "Public decoration.",
+      "`.card__body::after` (part: `body`)",
+    ],
+    absent: "Secret decoration.",
+  },
+  {
+    title: "includes part states with their owners and keeps private state prose out",
+    css: PART_STATE_CSS,
+    present: [
+      "`:disabled`",
+      "`.card__body:disabled` (part: `body`) (Body disabled.)",
+      "`.card__footer:disabled` (part: `card__footer`)",
+    ],
+    absent: "Secret state.",
+  },
+  {
+    title: "includes part modifiers with ownership and public prose",
+    css: PART_MODIFIER_CSS,
+    present: [
+      "`condensed` (`.card__body--compact`) (part: `body`)",
+      "Compact body.",
+      "interaction",
+      "`.card__body--secret` (part: `body`)",
+    ],
+    absent: "Secret modifier.",
+  },
+])("$title", ({ css, present, absent }) => {
+  const output = renderLlms(parseCssDocs(css));
 
-  expect(output).toContain("`.card__body::before` (part: `body`; as `decoration`)");
-  expect(output).toContain("Public decoration.");
-  expect(output).toContain("`.card__body::after` (part: `body`)");
-  expect(output).not.toContain("Secret decoration.");
-});
+  for (const expected of present) expect(output).toContain(expected);
 
-test("includes part states with their owners and keeps private state prose out", () => {
-  const entries = parseCssDocs(`/** @component card
- * @part .card__body {@as body} - Body.
- * @cssstate body:disabled - Body disabled.
- * @cssstate .card__footer:disabled {@private} - Secret state.
- */ .card:disabled {}
-.card__body:disabled, .card__footer:disabled {}`);
-  const output = renderLlms(entries);
-
-  expect(output).toContain("`:disabled`");
-  expect(output).toContain("`.card__body:disabled` (part: `body`) (Body disabled.)");
-  expect(output).toContain("`.card__footer:disabled` (part: `card__footer`)");
-  expect(output).not.toContain("Secret state.");
-});
-
-test("includes part modifiers with ownership and public prose", () => {
-  const entries = parseCssDocs(`/** @component card
- * @part .card__body {@as body} - Body.
- * @modifier .card__body--compact {@as condensed} {@interaction} - Compact body.
- * @modifier .card__body--secret {@private} - Secret modifier.
- */ .card {}
-.card__body {}
-.card__body--compact {}
-.card__body--secret {}`);
-  const output = renderLlms(entries);
-
-  expect(output).toContain("`condensed` (`.card__body--compact`) (part: `body`)");
-  expect(output).toContain("Compact body.");
-  expect(output).toContain("interaction");
-  expect(output).toContain("`.card__body--secret` (part: `body`)");
-  expect(output).not.toContain("Secret modifier.");
+  expect(output).not.toContain(absent);
 });
 
 test("includes public typed and declared-untyped custom blocks in the digest", () => {
@@ -128,12 +122,8 @@ test("resolves embedded interpolations before writing the digest", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-llms-interpolation-"));
   try {
     const result = writeLlms({
-      css: "/** @component card */ const style = css`.card {} .card--${size} {}`;",
-      sourceKey: "card.js",
-      lang: "js",
+      ...outputInterpolationFixture,
       outFile: join(outDir, "llms.txt"),
-      resolveInterpolations: (_source, projection) =>
-        projection.interpolations.map((range) => ({ ...range, kind: "literal", value: "big" })),
     });
 
     expect(readFileSync(result.outFile, "utf8")).toContain("card--big");
@@ -143,12 +133,7 @@ test("resolves embedded interpolations before writing the digest", () => {
 });
 
 test("renders dynamic part families and their descriptions", () => {
-  const css =
-    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
-  const start = css.indexOf("aaaa");
-  const entries = parseCssDocs(css, {
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const entries = dynamicPartFamilyFixture();
 
   expect(renderLlms(entries)).toContain("`.card__item-*` (Dynamic items.)");
 });
@@ -270,15 +255,7 @@ test("renders BEM modifier names without inventing a prefix", () => {
 });
 
 test("includes consumed tokens and guidance without duplicating declarations", () => {
-  const entries = parseCssDocs(`/** @component card
- * @token --card-radius - See {@link component:other | Guide}.
- * @token --card-secret - See {@link component:secret | Hidden}.
- * @token - General <img src="https://example.test/x"> guidance.
- */
-.card { border-radius: var(--card-radius); padding: var(--card-owned); color: var(--card-secret); }
-@property --card-owned { syntax: "<length>"; inherits: false; initial-value: 0px; }
-/** @component other */ .other {}
-/** @component secret {@private} */ .secret {}`);
+  const entries = parseCssDocs(TOKEN_GUIDANCE_CSS);
   const digest = renderLlms(entries);
 
   expect(digest).toContain("Tokens consumed: `--card-radius` (See [Guide](./other.md).)");
@@ -398,10 +375,7 @@ test("projects private links in llms output", () => {
 });
 
 test("private-link labels stay plain and escaped in llms Markdown", () => {
-  const css = `/** @component visible - Read {@link component:card | <tag>{{secret}}}.
- */ .visible {}
-/** @component card {@private} */ .card {}`;
-  const index = createIndex(css);
+  const index = createIndex(PRIVATE_LINK_LABEL_CSS);
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
   const digest = renderLlms(index.entries, { lookupFor: () => lookup });
 

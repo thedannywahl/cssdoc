@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import type * as ChildProcess from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterEach, expect, test, vi } from "vite-plus/test";
@@ -9,6 +9,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import { downloadVerifiedNpmCandidates } from "./download-npm-candidates.mts";
 import { downloadVerifiedReleaseAssets } from "./download-release-assets.mts";
 import { sealedCheckout } from "./fixtures/sealed-checkout.mts";
+import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 
 vi.mock(import("node:child_process"), async (original) => ({
   ...(await original()),
@@ -20,9 +21,7 @@ const directories: string[] = [];
 
 afterEach(() => {
   vi.mocked(execFileSync).mockReset();
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  removeFixtureDirectories(directories);
 });
 
 type FixtureChange = {
@@ -129,13 +128,13 @@ test("returns the full authorized release manifest and removes extracted files o
   const { directory } = assets;
 
   expect(assets.manifest.npm).toEqual(manifest);
-  expect(readFileSync(join(directory, "cssdoc.vsix"))).toEqual(
-    readFileSync(join(output, "cssdoc.vsix")),
+  expect(readFileSync(join(directory, "cssdoc-linux-x64.vsix"))).toEqual(
+    readFileSync(join(output, "cssdoc-linux-x64.vsix")),
   );
 
   assets.remove();
 
-  expect(() => readFileSync(join(directory, "cssdoc.vsix"))).toThrow("ENOENT");
+  expect(() => readFileSync(join(directory, "cssdoc-linux-x64.vsix"))).toThrow("ENOENT");
 });
 
 test.each([

@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/providers",
-  "version": "1.1.0-rc.2",
+  "version": "1.1.0-rc.3",
   "description": "Host-agnostic aspect providers over the @cssdoc/index — diagnostics, completions, hover, and definitions for modifiers, custom properties, structure, functions, states, and conditions.",
   "keywords": [
     "css",
@@ -49,6 +49,6 @@
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=26.0.0"
+    "node": ">=26.15.1"
   }
 }

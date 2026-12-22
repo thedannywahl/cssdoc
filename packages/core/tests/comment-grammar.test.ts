@@ -108,32 +108,26 @@ test("auto ignores recognized inline metadata but detects real Markdown", () => 
   expect(parsed.prose.map((body) => body.mode)).toEqual(["plain", "plain", "markdown", "markdown"]);
 });
 
-test("auto detects resolved reference and image-reference Markdown", () => {
-  const config = new CssDocConfiguration();
-  config.setProseSettings({ mode: "auto" });
-  const resolvedLink = parseFullDocComment(
+test.each([
+  [
+    "detects resolved reference links",
     "@remarks - [Guide][ref]\n\n[ref]: https://example.test/guide",
-    config,
-  );
-  const missingLink = parseFullDocComment("@remarks - [Guide][missing]", config);
-  const resolvedImage = parseFullDocComment(
+    "markdown",
+  ],
+  ["leaves unresolved reference links plain", "@remarks - [Guide][missing]", "plain"],
+  [
+    "detects resolved image references",
     "@remarks - ![Guide][image]\n\n[image]: https://example.test/image.png",
-    config,
-  );
-  const missingImage = parseFullDocComment("@remarks - ![Guide][missing]", config);
-
-  expect(resolvedLink.prose[0].mode).toBe("markdown");
-  expect(missingLink.prose[0].mode).toBe("plain");
-  expect(resolvedImage.prose[0].mode).toBe("markdown");
-  expect(missingImage.prose[0].mode).toBe("plain");
-});
-
-test("auto mode preserves code spans when an apparent inline tag crosses their boundary", () => {
+    "markdown",
+  ],
+  ["leaves unresolved image references plain", "@remarks - ![Guide][missing]", "plain"],
+  ["preserves code spans across inline tags", "@remarks - `{@link button` }", "markdown"],
+])("auto mode %s", (_name, raw, mode) => {
   const config = new CssDocConfiguration();
   config.setProseSettings({ mode: "auto" });
-  const parsed = parseFullDocComment("@remarks - `{@link button` }", config);
+  const parsed = parseFullDocComment(raw, config);
 
-  expect(parsed.prose[0].mode).toBe("markdown");
+  expect(parsed.prose[0].mode).toBe(mode);
 });
 
 test("inline scanner preserves UTF-16 ranges, escapes, nested targets, and incomplete tags", () => {
@@ -730,6 +724,16 @@ test("structure lexical state ignores braces in selectors, strings, escapes, and
   scanStructureLine("  }", state);
   scanStructureLine("}", state);
 
+  expect(state.stack).toEqual([]);
+});
+
+test("structure nesting ignores mismatched closing delimiters", () => {
+  const state: StructureBoundaryState = { stack: [], comment: false, escaped: false };
+
+  expect(scanStructureLine("{[()}", state)).toBe(true);
+  expect(state.stack).toEqual(["{", "["]);
+
+  expect(scanStructureLine("]}", state)).toBe(false);
   expect(state.stack).toEqual([]);
 });
 
@@ -1417,16 +1421,10 @@ test.each(["", "--foo!", "--foo\\", "  --foo", "12"])(
   },
 );
 
-test("part parsing handles a long whitespace run without a description separator", () => {
-  const selector = `.part${" ".repeat(100_000)}!`;
-  const start = performance.now();
-
-  expect(splitPartArg(selector).selector).toBe(selector);
-  expect(performance.now() - start).toBeLessThan(1000);
-});
-
-test("part parsing handles a long compound ending in a combinator without rescanning", () => {
-  const selector = `.part${"a".repeat(100_000)}>`;
+test.each([
+  ["whitespace without a description separator", `.part${" ".repeat(100_000)}!`],
+  ["a compound ending in a combinator", `.part${"a".repeat(100_000)}>`],
+])("part parsing handles long %s without rescanning", (_name, selector) => {
   const start = performance.now();
 
   expect(splitPartArg(selector).selector).toBe(selector);

@@ -46,20 +46,26 @@ export function indexContextSources(
   return result;
 }
 
+/** Narrows a resolution to a same-source component selector import. */
+function isResolvedSelectorContext(
+  resolution: TemplateImportResolution,
+  origin: IndexedContextSource,
+): resolution is Extract<TemplateImportResolution, { status: "resolved" }> {
+  return (
+    resolution.status === "resolved" &&
+    resolution.sourceKey === origin.source.sourceKey &&
+    resolution.reference.context === "selector" &&
+    resolution.target.kind === "component"
+  );
+}
+
 /** Converts one proven selector import to an owning record and context. */
 function resolvedContext(
   resolution: TemplateImportResolution,
   origin: IndexedContextSource,
   sources: ReadonlyMap<string, IndexedContextSource>,
 ): { owner: CssDocEntry; context: CssSelectorContext } | undefined {
-  if (
-    resolution.status !== "resolved" ||
-    resolution.sourceKey !== origin.source.sourceKey ||
-    resolution.reference.context !== "selector" ||
-    resolution.target.kind !== "component"
-  ) {
-    return undefined;
-  }
+  if (!isResolvedSelectorContext(resolution, origin)) return undefined;
   const target = sources.get(resolution.targetSourceKey);
   if (
     !target ||

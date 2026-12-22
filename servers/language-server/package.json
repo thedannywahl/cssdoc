@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/language-server",
-  "version": "1.1.0-rc.2",
+  "version": "1.1.0-rc.3",
   "description": "An editor-agnostic language server (LSP) for cssdoc: completion, hover, definition, and deprecation quick-fixes over the documented CSS surface.",
   "keywords": [
     "css",
@@ -53,18 +53,17 @@
     "@cssdoc/rules": "workspace:*",
     "markdown-exit": "catalog:",
     "oxc-parser": "catalog:root",
-    "typescript-checker": "npm:typescript@^6.0.3",
+    "typescript": "catalog:",
     "vscode-languageserver": "catalog:",
     "vscode-languageserver-textdocument": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "publint": "catalog:",
-    "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=26.0.0"
+    "node": ">=26.15.1"
   }
 }

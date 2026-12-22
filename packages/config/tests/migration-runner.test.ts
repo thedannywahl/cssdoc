@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseCssDocs } from "@cssdoc/core";
+import type { CssDocIndex } from "@cssdoc/index";
 import { applyDirectives, lintModel, type Diagnostic } from "@cssdoc/providers";
 import { expect, test } from "vite-plus/test";
 
@@ -205,9 +206,9 @@ test.each([
   });
 });
 
-test("the authoring example loads as a project and documents its CSS surface", () => {
-  const corpus = fileURLToPath(new URL("../../../examples/button/", import.meta.url));
-  const project = loadProject(CssDocConfigFile.loadFile(join(corpus, "cssdoc.json")));
+function loadDocumentedExample(name: string, config: string): CssDocIndex {
+  const corpus = fileURLToPath(new URL(`../../../examples/${name}/`, import.meta.url));
+  const project = loadProject(CssDocConfigFile.loadFile(join(corpus, config)));
 
   expect(project.messages).toEqual([]);
   expect(project.workspace.sources).toHaveLength(1);
@@ -215,6 +216,13 @@ test("the authoring example loads as a project and documents its CSS surface", (
   const [{ index }] = project.workspace.sources;
 
   expect(lintModel(index)).toEqual([]);
+
+  return index;
+}
+
+test("the authoring example loads as a project and documents its CSS surface", () => {
+  const index = loadDocumentedExample("button", "cssdoc.json");
+
   expect(index.entries[0]?.modifiers.map((item) => item.name)).toContain("button--quiet");
   expect(index.entries[0]?.cssPropertiesConsumed.map((item) => item.name)).toContain(
     "--button-radius",
@@ -228,15 +236,8 @@ test.each([
 ] as const)(
   "the %s playground preset uses its configured 1.0 grammar",
   (scenario, config, old, replacement) => {
-    const corpus = fileURLToPath(new URL(`../../../examples/${scenario}/`, import.meta.url));
-    const project = loadProject(CssDocConfigFile.loadFile(join(corpus, config)));
+    const index = loadDocumentedExample(scenario, config);
 
-    expect(project.messages).toEqual([]);
-    expect(project.workspace.sources).toHaveLength(1);
-
-    const [{ index }] = project.workspace.sources;
-
-    expect(lintModel(index)).toEqual([]);
     expect(
       index.entries[0]?.modifiers.find((modifier) => modifier.name === old)?.deprecated,
     ).toMatchObject({
@@ -246,15 +247,8 @@ test.each([
 );
 
 test("the banner example documents CSS-backed parts and consumed tokens", () => {
-  const corpus = fileURLToPath(new URL("../../../examples/x-banner/", import.meta.url));
-  const project = loadProject(CssDocConfigFile.loadFile(join(corpus, "cssdoc.jsonc")));
+  const index = loadDocumentedExample("x-banner", "cssdoc.jsonc");
 
-  expect(project.messages).toEqual([]);
-  expect(project.workspace.sources).toHaveLength(1);
-
-  const [{ index }] = project.workspace.sources;
-
-  expect(lintModel(index)).toEqual([]);
   expect(index.entries[0]?.parts.map((part) => part.name)).toEqual(["action", "body", "close"]);
   expect(index.entries[0]?.cssPropertiesConsumed.map((token) => token.name)).toEqual([
     "--banner-bg",
@@ -596,12 +590,32 @@ test("migrates inherited and file-scoped rule settings with equivalent effective
   });
 });
 
-test("migrates CSS directives atomically and preserves the report on rerun", () => {
-  withProject((root) => {
-    const source = [
+test.each([
+  {
+    name: "CSS directives",
+    source: [
       "/* cssdoc-disable private-member-orphaned, undocumented-modifier - generated */",
       ".card {}",
-    ].join("\n");
+    ].join("\n"),
+    migrated: "restricted-member-outside-structure, undocumented-surface(modifier) - generated",
+  },
+  {
+    name: "legacy example labels",
+    source: [
+      "/**",
+      " * @component card",
+      " * @example labels=[docs, demo]",
+      " * labels=[literal] remains example body text.",
+      " * ```html",
+      " * <button>Save</button>",
+      " * ```",
+      " */",
+      ".card {}",
+    ].join("\n"),
+    migrated: "@example docs, demo -\n * labels=[literal] remains example body text.",
+  },
+])("migrates $name and preserves the report on rerun", ({ source, migrated }) => {
+  withProject((root) => {
     writeFileSync(join(root, "card.css"), source);
 
     const result = migrateCssDocDirectiveFiles({
@@ -611,9 +625,7 @@ test("migrates CSS directives atomically and preserves the report on rerun", () 
     });
 
     expect(result.changedFiles).toEqual(["card.css"]);
-    expect(readFileSync(join(root, "card.css"), "utf8")).toContain(
-      "restricted-member-outside-structure, undocumented-surface(modifier) - generated",
-    );
+    expect(readFileSync(join(root, "card.css"), "utf8")).toContain(migrated);
     expect(result.report.files[0]).toMatchObject({
       path: "card.css",
       status: "migrated",
@@ -624,6 +636,9 @@ test("migrates CSS directives atomically and preserves the report on rerun", () 
       join(root, ".cssdoc-source-migration-report.json"),
       "utf8",
     );
+
+    expect(parseCssDocConfigMigrationReport(reportBeforeRerun)).toEqual(result.report);
+
     const rerun = migrateCssDocDirectiveFiles({
       root,
       sourceVersion: "0.20.x",
@@ -636,54 +651,6 @@ test("migrates CSS directives atomically and preserves the report on rerun", () 
       reportBeforeRerun,
     );
     expect(existsSync(join(root, ".cssdoc-source-migration-journal.json"))).toBe(false);
-  });
-});
-
-test("migrates legacy example labels and preserves the source migration report on rerun", () => {
-  withProject((root) => {
-    const source = [
-      "/**",
-      " * @component card",
-      " * @example labels=[docs, demo]",
-      " * labels=[literal] remains example body text.",
-      " * ```html",
-      " * <button>Save</button>",
-      " * ```",
-      " */",
-      ".card {}",
-    ].join("\n");
-    writeFileSync(join(root, "card.css"), source);
-
-    const result = migrateCssDocDirectiveFiles({
-      root,
-      files: ["card.css"],
-      sourceVersion: "0.20.x",
-    });
-
-    expect(result.changedFiles).toEqual(["card.css"]);
-    expect(readFileSync(join(root, "card.css"), "utf8")).toContain(
-      "@example docs, demo -\n * labels=[literal] remains example body text.",
-    );
-    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-
-    const persistedReport = readFileSync(
-      join(root, ".cssdoc-source-migration-report.json"),
-      "utf8",
-    );
-
-    expect(parseCssDocConfigMigrationReport(persistedReport)).toEqual(result.report);
-
-    const rerun = migrateCssDocDirectiveFiles({
-      root,
-      sourceVersion: "0.20.x",
-      resume: true,
-    });
-
-    expect(rerun.changedFiles).toEqual([]);
-    expect(rerun.report).toEqual(result.report);
-    expect(readFileSync(join(root, ".cssdoc-source-migration-report.json"), "utf8")).toBe(
-      persistedReport,
-    );
   });
 });
 

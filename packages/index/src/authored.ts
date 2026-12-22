@@ -14,7 +14,7 @@ import {
   splitModifierArg,
   splitAstPartArg,
 } from "@cssdoc/core";
-import { COMMENT_LINE_PREFIX, LINE_ENDING, type NamedRegExp } from "@cssdoc/regex";
+import { ALPHANUMERIC, COMMENT_LINE_PREFIX, LINE_ENDING, type NamedRegExp } from "@cssdoc/regex";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import type { AuthoredDocTag, Position, SourceSpan } from "./model-types.ts";
@@ -51,19 +51,8 @@ function recordAuthoredTagLine(
 /** Reads the first tag token from a scanner-owned block without reinterpreting its boundaries. */
 function authoredDocTagName(text: string): { name: string; tagEnd: number } {
   let tagEnd = text.startsWith("@") ? 1 : 0;
-  while (tagEnd < text.length) {
-    const code = text.codePointAt(tagEnd);
-    if (code === undefined) break;
-    if (
-      (code >= 65 && code <= 90) ||
-      (code >= 97 && code <= 122) ||
-      (code >= 48 && code <= 57) ||
-      code === 45
-    ) {
-      tagEnd++;
-      continue;
-    }
-    break;
+  while (tagEnd < text.length && (ALPHANUMERIC.test(text[tagEnd]) || text[tagEnd] === "-")) {
+    tagEnd++;
   }
   return { name: text.slice(1, tagEnd), tagEnd };
 }

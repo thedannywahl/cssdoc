@@ -9,6 +9,7 @@ const evidence = {
   installed: true,
   hover: true,
   semanticTokens: true,
+  target: "linux-x64",
   sha256: "a".repeat(64),
 };
 
@@ -16,13 +17,14 @@ test("accepts evidence for a successful installed host, hover, and semantic-toke
   expect(VsixEvidence.assert(evidence)).toEqual(evidence);
 });
 
-test("keeps accepting historical installed-host evidence without semantic-token proof", () => {
+test("requires a target for installed-host evidence", () => {
   const legacyEvidence = {
     vscodeVersion: evidence.vscodeVersion,
     version: evidence.version,
     serverVersion: evidence.serverVersion,
     installed: evidence.installed,
     hover: evidence.hover,
+    target: evidence.target,
     sha256: evidence.sha256,
   };
 
@@ -37,6 +39,7 @@ test.each([
   { sha256: "g".repeat(64) },
   { serverVersion: "not-a-version" },
   { vscodeVersion: "" },
+  { target: "unsupported-platform" },
 ])("rejects incomplete or malformed installed-host evidence: %j", (change) => {
   expect(VsixEvidence.allows({ ...evidence, ...change })).toBe(false);
 });

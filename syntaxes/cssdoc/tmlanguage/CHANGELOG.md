@@ -1,5 +1,15 @@
 # @cssdoc/tmlanguage
 
+## 1.1.0-rc.3
+
+### Patch Changes
+
+- Fix RC3 release findings for interpolation ranges, custom-block projection, composition merges,
+  deterministic emitter sorting, TextMate boundaries, CLI invalidation, and portable output paths.
+- Updated dependencies []:
+  - @cssdoc/regex@1.1.0-rc.3
+  - @cssdoc/spec@1.1.0-rc.3
+
 ## 1.1.0-rc.2
 
 ### Patch Changes

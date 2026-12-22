@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +8,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { dispatchKind, planDispatch, sourceDispatchKind } from "./dispatch-plan.mts";
 import { installGhResponses } from "./fixtures/sealed-checkout.mts";
+import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 import { checkMergedVersionPr } from "./merged-version-pr.mts";
 
 vi.mock(import("./merged-version-pr.mts"), () => ({
@@ -19,9 +20,7 @@ const directories: string[] = [];
 afterEach(() => {
   vi.mocked(checkMergedVersionPr).mockReset();
   vi.unstubAllEnvs();
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  removeFixtureDirectories(directories);
 });
 
 function checkout(prefix: string): { root: string; git: (...args: string[]) => string } {

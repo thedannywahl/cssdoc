@@ -18,14 +18,41 @@ import { downloadAndUnzipVSCode } from "@vscode/test-electron";
 import { type } from "arktype";
 import { build } from "esbuild";
 
+import { esbuildTsconfig } from "../../../../scripts/esbuild-tsconfig.mts";
 import { VsixEvidence } from "../../../../scripts/release/vsix-evidence.mts";
+import {
+  assertVsixTarget,
+  currentVsixTarget,
+  readVsixTarget,
+  typescriptRuntimePackage,
+  vsixFilename,
+  type VsixTarget,
+} from "../../../../scripts/release/vsix-targets.mts";
 import { VsixManifest, VSIX_PROBE_CSS } from "./contract.mts";
 
 /** Repository-owned report and download-cache location. */
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 
+/** Windows archives may omit Unix file-type bits, but known special types remain unsafe. */
+export function isSafeVsixMode(mode: string, target: VsixTarget): boolean {
+  return (
+    mode.length === 10 &&
+    (mode.startsWith("-") ||
+      mode.startsWith("d") ||
+      (target.startsWith("win32-") && mode.startsWith("?")))
+  );
+}
+
+/** Splits archive listings without treating Windows line endings as filename characters. */
+export function parseVsixEntries(listing: string): string[] {
+  return listing.replace(/\r?\n$/u, "").split(/\r?\n/u);
+}
+
 /** Required installed-host evidence, written only after activation and hover succeed. */
 const HostReport = VsixEvidence.omit("sha256");
+
+/** Metadata identifying the packaged native TypeScript runtime. */
+const RuntimeMetadata = type({ name: "string", version: "string" });
 
 /** Limit installer members to safe extension paths and VSIX metadata. */
 function unsafeZipPath(name: string): boolean {
@@ -43,27 +70,77 @@ function unsafeZipPath(name: string): boolean {
   );
 }
 
+/** Checks the archive's names and file types before its metadata is trusted. */
+function vsixInventoryIssues(
+  entries: string[],
+  modes: string[],
+  required: string[],
+  target: VsixTarget,
+): string[] {
+  const issues: string[] = [];
+  if (new Set(entries).size !== entries.length) issues.push("duplicate archive entries");
+  if (modes.length !== entries.length) {
+    issues.push(`found ${modes.length} mode records for ${entries.length} entries`);
+  }
+  const unsafeModes = modes.filter((mode) => !isSafeVsixMode(mode, target));
+  if (unsafeModes.length > 0) issues.push(`unsafe archive file types: ${unsafeModes.join(", ")}`);
+  const missing = required.filter((name) => !entries.includes(name));
+  if (missing.length > 0) issues.push(`missing required entries: ${missing.join(", ")}`);
+  if (entries.includes("extension/dist/server.cjs")) issues.push("legacy CommonJS server bundle");
+  const unsafeEntries = entries.filter((name) => unsafeZipPath(name));
+  if (unsafeEntries.length > 0) {
+    issues.push(`unsafe archive paths: ${unsafeEntries.slice(0, 5).join(", ")}`);
+  }
+  return issues;
+}
+
 /** Reject unsafe paths, special files, and missing bundles before the installer sees the archive. */
 export function readVsixManifest(path: string): typeof VsixManifest.infer {
-  const entries = execFileSync("unzip", ["-Z1", path], { encoding: "utf8" }).trimEnd().split("\n");
+  const target = readVsixTarget(path);
+  const runtimePackage = typescriptRuntimePackage(target);
+  const executable = target.startsWith("win32-") ? "tsc.exe" : "tsc";
+  const runtime = `extension/dist/node_modules/@typescript/${runtimePackage.slice("@typescript/".length)}/lib`;
+  const entries = parseVsixEntries(execFileSync("unzip", ["-Z1", path], { encoding: "utf8" }));
   const modes = execFileSync("unzip", ["-Z", "-l", path], { encoding: "utf8" })
     .split("\n")
     .map((line) => line.trim().split(" ")[0])
-    .filter((mode) => mode.length === 10 && "-dlbcps".includes(mode[0]));
+    .filter((mode) => mode.length === 10 && "-dlbcps?".includes(mode[0]));
   const required = [
     "extension/package.json",
     "extension/dist/extension.cjs",
     "extension/dist/server.mjs",
+    "extension/dist/node_modules/typescript/package.json",
+    "extension/dist/node_modules/typescript/lib/getExePath.js",
+    `${runtime}/${executable}`,
+    `${runtime}/lib.d.ts`,
   ];
-  if (
-    new Set(entries).size !== entries.length ||
-    modes.length !== entries.length ||
-    modes.some((mode) => !"-d".includes(mode[0])) ||
-    required.some((name) => !entries.includes(name)) ||
-    entries.includes("extension/dist/server.cjs") ||
-    entries.some((name) => unsafeZipPath(name))
-  ) {
-    throw new Error("Unsafe or incomplete VSIX inventory.");
+  const issues = vsixInventoryIssues(entries, modes, required, target);
+  if (issues.length > 0) {
+    throw new Error(`Unsafe or incomplete VSIX inventory: ${issues.join("; ")}`);
+  }
+  const runtimeMetadata: unknown = JSON.parse(
+    execFileSync(
+      "unzip",
+      [
+        "-p",
+        path,
+        `extension/dist/node_modules/@typescript/${runtimePackage.slice("@typescript/".length)}/package.json`,
+      ],
+      {
+        encoding: "utf8",
+      },
+    ),
+  );
+  if (!RuntimeMetadata.allows(runtimeMetadata) || runtimeMetadata.name !== runtimePackage) {
+    throw new Error("VSIX TypeScript runtime metadata doesn't match its target.");
+  }
+  if (!target.startsWith("win32-")) {
+    const executableLine = execFileSync("unzip", ["-Z", "-l", path], { encoding: "utf8" })
+      .split("\n")
+      .find((line) => line.endsWith(`${runtime}/${executable}`));
+    if (!executableLine?.startsWith("-rwx")) {
+      throw new Error("VSIX TypeScript runtime isn't executable.");
+    }
   }
   return VsixManifest.assert(
     JSON.parse(execFileSync("unzip", ["-p", path, "extension/package.json"], { encoding: "utf8" })),
@@ -135,6 +212,7 @@ async function installedEvidence(
   candidate: string,
   expected: typeof VsixManifest.infer,
   cachePath: string,
+  target: VsixTarget,
 ): Promise<typeof HostReport.infer> {
   const directory = dirname(candidate);
   if (!expected.engines.vscode.startsWith("^")) {
@@ -157,6 +235,7 @@ async function installedEvidence(
     platform: "node",
     format: "cjs",
     target: "node24",
+    tsconfigRaw: esbuildTsconfig,
     external: ["vscode"],
   });
   const report = join(directory, "report.json");
@@ -188,6 +267,7 @@ async function installedEvidence(
         CSSDOC_VSCODE_VERSION: version,
         CSSDOC_VSIX_VERSION: expected.version,
         CSSDOC_SERVER_VERSION: expected.cssdoc.serverVersion,
+        CSSDOC_VSIX_TARGET: target,
         CSSDOC_VSIX_EXTENSIONS: extensions,
         CSSDOC_VSIX_REPORT: report,
         CSSDOC_VSIX_DOCUMENT: document,
@@ -209,7 +289,10 @@ async function installedEvidence(
 }
 
 /** Install and activate one immutable copy of the candidate in a separate VS Code profile. */
-export async function checkVsix(path: string): Promise<void> {
+export async function checkVsix(
+  path: string,
+  target: VsixTarget = currentVsixTarget(),
+): Promise<void> {
   if (!lstatSync(path).isFile()) throw new Error("VSIX candidate isn't a regular file.");
   const bytes = readFileSync(path);
   using temporary = mkdtempDisposableSync(join(tmpdir(), "cssdoc-vsix-"));
@@ -219,6 +302,10 @@ export async function checkVsix(path: string): Promise<void> {
     JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")),
   );
   const manifest = readVsixManifest(candidate);
+  assertVsixTarget(candidate, target);
+  if (target !== currentVsixTarget()) {
+    throw new Error(`Cannot install ${target} VSIX on ${currentVsixTarget()}.`);
+  }
   if (manifest.engines.vscode !== expected.engines.vscode) {
     throw new Error("VSIX engine doesn't match the source checkout.");
   }
@@ -240,9 +327,9 @@ export async function checkVsix(path: string): Promise<void> {
   const cache = join(output, "vscode-test");
   mkdirSync(cache, { recursive: true });
   if (!lstatSync(cache).isDirectory()) throw new Error("Unsafe VS Code download cache.");
-  const evidence = await installedEvidence(candidate, expected, cache);
+  const evidence = await installedEvidence(candidate, expected, cache, target);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
-  const destination = join(output, `vsix-${sha256}.json`);
+  const destination = join(output, `vsix-${target}-${sha256}.json`);
   using reportDirectory = mkdtempDisposableSync(join(output, "vsix-report-"));
   const report = join(reportDirectory.path, "report.json");
   writeFileSync(
@@ -254,5 +341,5 @@ export async function checkVsix(path: string): Promise<void> {
     { flag: "wx" },
   );
   renameSync(report, destination);
-  stdout.write(`Verified installed candidate VSIX: ${destination}\n`);
+  stdout.write(`Verified installed candidate VSIX ${vsixFilename(target)}: ${destination}\n`);
 }

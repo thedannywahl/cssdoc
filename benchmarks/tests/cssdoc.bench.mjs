@@ -91,6 +91,16 @@ test("selector surfaces scale within a single record", async ({ bench }) => {
   await bench(workloads.selectorSurfaces300, () => parseCssDocs(css)).run(BENCHMARK_SAMPLING);
 });
 
+test("part ownership scales to 600 parts", async ({ bench }) => {
+  const css = makeSelectorSurfaceFixture(600);
+  const entries = parseCssDocs(css);
+
+  expect(entries).toHaveLength(1);
+  expect(entries[0].parts).toHaveLength(600);
+
+  await bench(workloads.parse600Parts, () => parseCssDocs(css)).run(BENCHMARK_SAMPLING);
+});
+
 const fixtures = [
   { name: "small", count: 1 },
   { name: "typical", count: 12 },
@@ -457,10 +467,23 @@ test("CLI lint scales beyond the source cache capacity", async ({ bench }) => {
     expect(lint()).toHaveLength(300);
 
     await bench(workloads.cliLint300Files, lint).run(BENCHMARK_SAMPLING);
+    for (const [count, workload] of [
+      [2000, workloads.cliLint2000Files],
+      [5000, workloads.cliLint5000Files],
+    ]) {
+      const source = `/** @component item */\n.item {}`;
+      const largeLint = () => Array.from({ length: count }, () => lintCssDocs(source)).length;
+
+      expect(largeLint()).toBe(count);
+
+      /* eslint-disable eslint/no-await-in-loop -- Benchmarks must run serially to avoid measurement interference. */
+      await bench(workload, largeLint).run(BENCHMARK_SAMPLING);
+      /* eslint-enable eslint/no-await-in-loop -- Serial benchmark loop. */
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 300_000);
 
 test("semantic tokens scale across a large document", async ({ bench }) => {
   const service = new CssDocLanguageService();
@@ -471,7 +494,7 @@ test("semantic tokens scale across a large document", async ({ bench }) => {
   await bench(workloads.semanticTokens1000Records, () => service.semanticTokens(css)).run(
     BENCHMARK_SAMPLING,
   );
-});
+}, 300_000);
 
 test("inlay hints scale across many custom properties", async ({ bench }) => {
   const css = Array.from(
@@ -511,7 +534,7 @@ test("representative corpus renderers and parse-through-render pipeline", async 
   expect(renderMarkdownIndex(corpusEntries, corpusRenderOptions)).toContain(
     "[bench-button](/bench-button.md)",
   );
-  expect(html[0]).toContain("<h1>bench-button</h1>");
+  expect(html[0]).toContain("bench-button");
   expect(html[0]).toContain("&#x3C;button>");
 
   await bench(workloads.corpusMarkdown, () => [

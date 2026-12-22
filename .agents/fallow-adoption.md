@@ -49,7 +49,13 @@ Existing build, check, test, and publish checks remain required.
 Full and production dead-code/dependency gates and the architecture gate now run through
 `vp run check:fallow` as part of the existing check and readiness paths. The duplication and
 strict health gates are required there too. Stage 7's health and production-source Oxlint budgets
-are active; CRAP findings remain advisory and don't block the structural health gate.
+are active; moderate-or-higher complexity and CRAP findings block the health gate. Without runtime
+coverage, Fallow's CRAP scores are estimates based on static test reachability.
+
+The duplication gate includes test and mock files as well as production code. Fallow's generated
+output exclusions remain explicit in the config. The whole-workspace gate fails when adjusted
+duplication exceeds 4%; it doesn't require every clone group to be eliminated. There is no
+new-only baseline. Continue remediating clones and retain exceptions only for reviewed fingerprints.
 
 ## Dependency cleanup
 
@@ -849,3 +855,28 @@ The shared Vite and ESLint definitions now live in `vite.shared.ts` and `eslint.
 outside Fallow's built-in `*.config.*` production exclusion. Actual configuration entry files
 retain their normal names. The full and production dead-code scans pass without the former
 excluded-import warning, and the shared files are explicitly owned by the tools boundary.
+
+### Reviewed test-shape exceptions
+
+These exact fingerprints retain independent assertions rather than merging unrelated scenarios.
+Re-review each group if its fingerprint or occurrence count changes.
+
+| Key               | Reason                                                                                                                              |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `dup:c5f5b865:4`  | Parser cases cover part selector kinds, descendant aliases, modifier selector kinds, and modifier aliases.                          |
+| `dup:7b999f71:10` | HTML and Markdown tests render different features and assert format-specific output; their parse/render/assert shape is incidental. |
+| `dup:ee81ea1a:8`  | HTML, Markdown, and theme cases independently check member names, private examples, variants, and format-specific presentation.     |
+| `dup:445c8774:3`  | Variance, regex execution, and Boolean narrowing use shared setup but exercise different lint and compiler contracts.               |
+| `dup:60bd795d:4`  | Comment grammar cases independently cover structure dividers, CSS at-rules, unfinished fences, and nested indented code.            |
+
+### Fallow 3.59 migration
+
+The v4 migrator converted the reviewed keys to longer fingerprints and preserved the v3 rule
+severities and detection scope. The active keys and reasons live in `.fallowrc.jsonc`; the tables
+above describe historical checkpoints. Regex-aware hashing no longer reports the modifier scanner
+clone, so its obsolete exception was removed. The migrated `exact` mode preserves the previous
+`mild` scan: both reported 642 groups at 4.7534% in the same worktree.
+
+Clone reports classify groups as `source`, `test`, or `mixed`. This is a review aid, not a separate
+test threshold: the same four-line, 40-token gate applies to all locations. The 1% cap and the
+zero-unreviewed-group gate remain unchanged.

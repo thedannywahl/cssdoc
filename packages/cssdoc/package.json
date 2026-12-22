@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/cssdoc",
-  "version": "1.1.0-rc.2",
+  "version": "1.1.0-rc.3",
   "description": "The cssdoc programmatic API in one install — re-exports @cssdoc/core, @cssdoc/index, and @cssdoc/providers. TSDoc, for CSS.",
   "keywords": [
     "css",
@@ -47,6 +47,6 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=26.0.0"
+    "node": ">=26.15.1"
   }
 }

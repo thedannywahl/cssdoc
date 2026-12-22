@@ -75,6 +75,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Checks a finite numeric setting from untrusted benchmark data. */
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/** Checks a positive integer setting from untrusted benchmark data. */
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
 /** Reads a required non-empty string field from benchmark metadata. */
 function requiredString(metadata: Record<string, unknown>, key: string): string {
   const value = metadata[key];
@@ -84,9 +94,66 @@ function requiredString(metadata: Record<string, unknown>, key: string): string 
   return value;
 }
 
+/** Reads a positive benchmark numeric setting. */
+function requiredPositiveNumber(metadata: Record<string, unknown>, key: string): number {
+  const value = metadata[key];
+  if (!isPositiveInteger(value)) {
+    throw new Error(`Invalid benchmark ${key}.`);
+  }
+  return value;
+}
+
+/** Reads benchmark workload names after validation. */
+function benchmarkWorkloads(metadata: Record<string, unknown>): string[] {
+  if (!Array.isArray(metadata.workloads)) return [];
+  return metadata.workloads.filter((workload): workload is string => typeof workload === "string");
+}
+
+/** Reads a finite benchmark timing setting. */
+function requiredFiniteNumber(metadata: Record<string, unknown>): {
+  time: number;
+  warmupTime: number;
+} {
+  if (!isRecord(metadata.sampling)) throw new Error("Invalid benchmark settings.");
+  const { time, warmupTime } = metadata.sampling;
+  if (!isFiniteNumber(time) || !isFiniteNumber(warmupTime)) {
+    throw new TypeError("Invalid benchmark settings.");
+  }
+  return { time, warmupTime };
+}
+
 /** Reads validated metadata from one benchmark run directory. */
 function readMetadata(directory: string): BenchmarkMetadata {
   const metadata: unknown = JSON.parse(readFileSync(resolve(directory, "metadata.json"), "utf8"));
+  validateBenchmarkMetadata(metadata, directory);
+  if (!isRecord(metadata)) throw new Error(`Unsupported benchmark metadata in ${directory}.`);
+  return {
+    schemaVersion: 2,
+    commit: requiredString(metadata, "commit"),
+    runtime: requiredString(metadata, "runtime"),
+    platform: requiredString(metadata, "platform"),
+    architecture: requiredString(metadata, "architecture"),
+    cpu: requiredString(metadata, "cpu"),
+    runner: requiredString(metadata, "runner"),
+    vitePlus: requiredString(metadata, "vitePlus"),
+    vitest: requiredString(metadata, "vitest"),
+    fixtureRevision: requiredString(metadata, "fixtureRevision"),
+    fingerprint: requiredString(metadata, "fingerprint"),
+    units: requiredString(metadata, "units"),
+    workloads: benchmarkWorkloads(metadata),
+    lookupsPerBatch: requiredPositiveNumber(metadata, "lookupsPerBatch"),
+    sampling: requiredFiniteNumber(metadata),
+  };
+}
+
+/** Validates the benchmark metadata envelope and required settings. */
+function validateBenchmarkMetadata(metadata: unknown, directory: string): void {
+  validateBenchmarkEnvelope(metadata, directory);
+  validateBenchmarkSettings(metadata, directory);
+}
+
+/** Validates benchmark metadata envelope and required environment fields. */
+function validateBenchmarkEnvelope(metadata: unknown, directory: string): void {
   if (
     !isRecord(metadata) ||
     metadata.schemaVersion !== 2 ||
@@ -103,36 +170,20 @@ function readMetadata(directory: string): BenchmarkMetadata {
       `Benchmark metadata in ${directory} is missing: ${missingMetadata.join(", ")}.`,
     );
   }
+}
+
+/** Validates benchmark sampling and lookup settings. */
+function validateBenchmarkSettings(metadata: unknown, directory: string): void {
+  if (!isRecord(metadata)) throw new Error(`Invalid benchmark settings in ${directory}.`);
   const { sampling } = metadata;
   if (
-    typeof metadata.lookupsPerBatch !== "number" ||
-    !Number.isInteger(metadata.lookupsPerBatch) ||
-    metadata.lookupsPerBatch <= 0 ||
+    !isPositiveInteger(metadata.lookupsPerBatch) ||
     !isRecord(sampling) ||
-    typeof sampling.time !== "number" ||
-    !Number.isFinite(sampling.time) ||
-    typeof sampling.warmupTime !== "number" ||
-    !Number.isFinite(sampling.warmupTime)
+    !isFiniteNumber(sampling.time) ||
+    !isFiniteNumber(sampling.warmupTime)
   ) {
     throw new Error(`Invalid benchmark settings in ${directory}.`);
   }
-  return {
-    schemaVersion: 2,
-    commit: requiredString(metadata, "commit"),
-    runtime: requiredString(metadata, "runtime"),
-    platform: requiredString(metadata, "platform"),
-    architecture: requiredString(metadata, "architecture"),
-    cpu: requiredString(metadata, "cpu"),
-    runner: requiredString(metadata, "runner"),
-    vitePlus: requiredString(metadata, "vitePlus"),
-    vitest: requiredString(metadata, "vitest"),
-    fixtureRevision: requiredString(metadata, "fixtureRevision"),
-    fingerprint: requiredString(metadata, "fingerprint"),
-    units: requiredString(metadata, "units"),
-    lookupsPerBatch: metadata.lookupsPerBatch,
-    sampling: { time: sampling.time, warmupTime: sampling.warmupTime },
-    workloads: metadata.workloads,
-  };
 }
 
 /** Validates one task's latency metrics for comparison. */

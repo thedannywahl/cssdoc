@@ -10,7 +10,7 @@ import type {
   RawConfig,
 } from "./types.ts";
 
-/** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
+/** Preserves same-realm `instanceof Error` semantics for configuration diagnostics. */
 export const isErrorInstance = (error: unknown): error is Error => error instanceof Error;
 
 /** Reports invalid custom naming patterns in one authored config layer. */

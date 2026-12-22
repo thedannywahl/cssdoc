@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/json",
-  "version": "1.1.0-rc.2",
+  "version": "1.1.0-rc.3",
   "description": "Emit the cssdoc model as JSON — a whole-model file, optional per-record files, and a JSON Schema of the model.",
   "keywords": [
     "css",
@@ -47,6 +47,6 @@
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=26.0.0"
+    "node": ">=26.15.1"
   }
 }

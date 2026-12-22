@@ -1,4 +1,4 @@
-import { isEstreeNode, type EstreeProgram } from "./estree.ts";
+import { isEstreeNode, templateElements, type EstreeProgram } from "./estree.ts";
 import { lexicalBindings, type LexicalBinding } from "./lexical-bindings.ts";
 
 /** A lexical string binding and its containing scope. */
@@ -25,16 +25,12 @@ function cookedText(quasi: unknown): string | undefined {
 function literalValue(node: unknown): string | undefined {
   if (!isEstreeNode(node)) return undefined;
   if (node.type === "Literal" && typeof node.value === "string") return node.value;
-  if (
-    node.type !== "TemplateLiteral" ||
-    !Array.isArray(node.expressions) ||
-    node.expressions.length > 0 ||
-    !Array.isArray(node.quasis) ||
-    node.quasis.length !== 1
-  ) {
+  if (node.type !== "TemplateLiteral") return undefined;
+  const elements = templateElements(node);
+  if (!elements || elements.expressions.length > 0 || elements.quasis.length !== 1) {
     return undefined;
   }
-  return cookedText(node.quasis[0]);
+  return cookedText(elements.quasis[0]);
 }
 
 /** Finds lexical string bindings without interpreting expressions. */

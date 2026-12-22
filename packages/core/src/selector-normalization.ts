@@ -1,6 +1,7 @@
 import { generate, ident, parse, tokenTypes, tokenize, walk, type CssNode } from "css-tree";
 
 import { cachedNormalization } from "./normalization-cache.ts";
+import { onlyChild } from "./selector-children.ts";
 import { selectorKey, type SelectorKey, type SelectorMemberKind } from "./selector-identity.ts";
 
 export { asciiLower, selectorKey } from "./selector-identity.ts";
@@ -47,13 +48,11 @@ function identifierParts(input: string, layer: boolean): string[] | undefined {
 /** Checks that a parsed AST has the expected identifier or layer shape. */
 function validIdentifierAst(ast: CssNode, layer: boolean): boolean {
   if (layer) {
-    if (ast.type !== "AtrulePrelude" || ast.children.size !== 1) return false;
-    const list = ast.children.first;
-    return list?.type === "LayerList" && list.children.size === 1;
+    if (ast.type !== "AtrulePrelude") return false;
+    const list = onlyChild(ast.children, "LayerList");
+    return list !== undefined && list.children.size === 1;
   }
-  return (
-    ast.type === "Value" && ast.children.size === 1 && ast.children.first?.type === "Identifier"
-  );
+  return ast.type === "Value" && onlyChild(ast.children, "Identifier") !== undefined;
 }
 
 /** Parses and canonicalizes a member identifier for exact comparison. */

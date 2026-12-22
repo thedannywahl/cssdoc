@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/index",
-  "version": "1.1.0-rc.2",
+  "version": "1.1.0-rc.3",
   "description": "A queryable semantic index over the @cssdoc/core model, plus a host-agnostic Usage abstraction and source spans — the shared data layer for cssdoc's linters and language server.",
   "keywords": [
     "css",
@@ -47,6 +47,6 @@
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=26.0.0"
+    "node": ">=26.15.1"
   }
 }

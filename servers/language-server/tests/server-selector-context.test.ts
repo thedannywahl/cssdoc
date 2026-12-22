@@ -1,18 +1,12 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";
 
 import { createBabelEmbeddedOptions } from "@cssdoc/embedded-estree/babel";
 import { expect, test, vi } from "vite-plus/test";
-import {
-  createMessageConnection,
-  StreamMessageReader,
-  StreamMessageWriter,
-} from "vscode-languageserver/node";
 
-import { disposeServer, startLanguageServer, transport } from "./server-fixture.ts";
+import { createTestClient, disposeServer, initializeTestWorkspace } from "./server-fixture.ts";
 
 test("language server publishes configured undocumented selector diagnostics", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-selector-diagnostic-"));
@@ -24,12 +18,7 @@ test("language server publishes configured undocumented selector diagnostics", a
     join(dir, "cssdoc.json"),
     JSON.stringify({ configVersion: 1, rules: { "undocumented-template-selector": "error" } }),
   );
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer(createBabelEmbeddedOptions);
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient(createBabelEmbeddedOptions);
   const uri = pathToFileURL(file).href;
   let diagnostics: Array<{ code?: string; severity: number }> | undefined;
   client.onNotification(
@@ -40,11 +29,7 @@ test("language server publishes configured undocumented selector diagnostics", a
   );
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "typescript", version: 1, text },
@@ -70,12 +55,7 @@ test("standalone language server navigates local selector interpolations", async
     "const Card = styled.div`${Button}:hover .card {}`;",
   ].join("\n");
   writeFileSync(file, text);
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer(createBabelEmbeddedOptions);
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient(createBabelEmbeddedOptions);
   client.listen();
   const uri = pathToFileURL(file).href;
   const position = { line: 3, character: text.split("\n")[3].indexOf("${Button}") + 3 };

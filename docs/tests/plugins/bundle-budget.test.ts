@@ -69,12 +69,24 @@ test("enforces raw and transfer limits even for a recognized vendor payload", ()
   ).toThrow("gzip bytes");
 });
 
-test("the configuration specification retains the schema budget without covering ordinary code", () => {
-  const chunk = {
+test.each([
+  {
+    title: "the configuration specification retains the schema budget",
     fileName: "config-format.js",
     moduleIds: ["/docs/current/reference/specification/config-format.md"],
-    code: "x".repeat(737_176),
-  };
+    size: 737_176,
+  },
+  {
+    title: "frozen pattern references retain the existing payload cap",
+    fileName: "frozen-patterns.js",
+    moduleIds: [
+      "/docs/releases/1.0.0/docs/guide/patterns.md",
+      "/docs/releases/1.0.0/docs/snapshot/pattern-reference.ts",
+    ],
+    size: 700_000,
+  },
+])("$title without covering ordinary code", ({ fileName, moduleIds, size }) => {
+  const chunk = { fileName, moduleIds, code: "x".repeat(size) };
 
   expect(() => assertDocsChunkBudget(chunk)).not.toThrow();
   expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(750_001) })).toThrow(
@@ -98,28 +110,6 @@ test("enforces the local search index's raw budget at its boundary", () => {
   expect(() =>
     assertDocsChunkBudget({ ...chunk, code: randomBytes(400_000).toString("hex") }),
   ).toThrow("gzip bytes");
-});
-
-test("frozen pattern references retain the existing payload cap without covering ordinary code", () => {
-  const chunk = {
-    fileName: "frozen-patterns.js",
-    moduleIds: [
-      "/docs/releases/1.0.0/docs/guide/patterns.md",
-      "/docs/releases/1.0.0/docs/snapshot/pattern-reference.ts",
-    ],
-    code: "x".repeat(700_000),
-  };
-
-  expect(() => assertDocsChunkBudget(chunk)).not.toThrow();
-  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(750_001) })).toThrow(
-    "750001/750000 bytes",
-  );
-  expect(() =>
-    assertDocsChunkBudget({
-      ...chunk,
-      moduleIds: [...chunk.moduleIds, "/docs/.vitepress/theme/index.ts"],
-    }),
-  ).toThrow("ordinary code");
 });
 
 test("the client build plugin rejects oversized generated chunks", async () => {
@@ -149,37 +139,24 @@ test("the bundle budget leaves server builds untouched", async () => {
   ).resolves.toBeDefined();
 });
 
-test("the client keeps frozen runtime chunks separate instead of recombining them over budget", async () => {
-  const prefix = "/docs/releases/1.0.0/playground/dist/";
-  const frozen: Plugin = {
+test.each([
+  {
+    title: "frozen runtime chunks separate instead of recombining them over budget",
+    prefix: "/docs/releases/1.0.0/playground/dist/",
     name: "test-frozen-runtime",
-    resolveId: (id) => (id.startsWith(prefix) ? id : undefined),
-    load: (id) =>
-      id.startsWith(prefix)
-        ? `export default function value() { return "${"x".repeat(310_000)}"; }`
-        : undefined,
-  };
-
-  await expect(
-    build({
-      configFile: false,
-      logLevel: "silent",
-      plugins: [
-        virtualEntry(
-          `import a from "${prefix}a.js"; import b from "${prefix}b.js"; console.log(a(), b());`,
-        ),
-        frozen,
-        docsBundleBudget(),
-      ],
-      build: { write: false, minify: false, rolldownOptions: { input: "virtual:entry" } },
-    }),
-  ).resolves.toBeDefined();
-});
-
-test("the client keeps workspace package chunks under the ordinary budget", async () => {
-  const prefix = "/workspace/packages/";
-  const packages: Plugin = {
+    first: "a.js",
+    second: "b.js",
+  },
+  {
+    title: "workspace package chunks under the ordinary budget",
+    prefix: "/workspace/packages/",
     name: "test-workspace-packages",
+    first: "a/dist/index.js",
+    second: "b/dist/index.js",
+  },
+])("the client keeps $title", async ({ prefix, name, first, second }) => {
+  const modules: Plugin = {
+    name,
     resolveId: (id) => (id.startsWith(prefix) ? id : undefined),
     load: (id) =>
       id.startsWith(prefix)
@@ -193,9 +170,9 @@ test("the client keeps workspace package chunks under the ordinary budget", asyn
       logLevel: "silent",
       plugins: [
         virtualEntry(
-          `import a from "${prefix}a/dist/index.js"; import b from "${prefix}b/dist/index.js"; console.log(a(), b());`,
+          `import a from "${prefix}${first}"; import b from "${prefix}${second}"; console.log(a(), b());`,
         ),
-        packages,
+        modules,
         docsBundleBudget(),
       ],
       build: { write: false, minify: false, rolldownOptions: { input: "virtual:entry" } },

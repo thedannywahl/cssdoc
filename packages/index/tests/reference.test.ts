@@ -20,20 +20,14 @@ import {
   resolveSelectorMemberReference,
 } from "../src/index.ts";
 
-test("resolves part-qualified pseudo references without conflating root and other parts", () => {
-  const index = createIndex(`/** @component card
- * @part .card__body {@as body} - Body.
- * @pseudo body::before {@as decoration} - Decoration.
- */ .card {}
-.card::before {}
-.card__body::before {}
-.card__footer::before {}`);
+function selectorMemberFixture(
+  index: CssDocIndex,
+  occurrences: SelectorMemberOccurrence[],
+): {
+  record: CssDocIndex["records"][number];
+  resolve: (text: string) => ReturnType<typeof resolveSelectorMemberReference>;
+} {
   const record = index.records[0];
-  const occurrences: SelectorMemberOccurrence[] = [
-    { kind: "pseudo-element", selector: "::before" },
-    { kind: "pseudo-element", selector: ".card__body::before" },
-    { kind: "pseudo-element", selector: ".card__footer::before" },
-  ];
   const lookup = {
     workspace: {
       complete: true,
@@ -51,6 +45,23 @@ test("resolves part-qualified pseudo references without conflating root and othe
     if (!parsed.ok) throw new Error("Invalid test reference");
     return resolveSelectorMemberReference(parsed.reference, lookup);
   };
+  return { record, resolve };
+}
+
+test("resolves part-qualified pseudo references without conflating root and other parts", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @pseudo body::before {@as decoration} - Decoration.
+ */ .card {}
+.card::before {}
+.card__body::before {}
+.card__footer::before {}`);
+  const occurrences: SelectorMemberOccurrence[] = [
+    { kind: "pseudo-element", selector: "::before" },
+    { kind: "pseudo-element", selector: ".card__body::before" },
+    { kind: "pseudo-element", selector: ".card__footer::before" },
+  ];
+  const { record, resolve } = selectorMemberFixture(index, occurrences);
 
   expect(resolve("card#pseudo-element(body::before)")).toMatchObject({
     status: "resolved",
@@ -100,29 +111,12 @@ test("resolves part-qualified states without conflating root and other parts", (
  */ .card:disabled {}
 .card__body:disabled {}
 .card__footer:disabled {}`);
-  const record = index.records[0];
   const occurrences: SelectorMemberOccurrence[] = [
     { kind: "state", selector: ":disabled" },
     { kind: "state", selector: ".card__body:disabled" },
     { kind: "state", selector: ".card__footer:disabled" },
   ];
-  const lookup = {
-    workspace: {
-      complete: true,
-      sources: [
-        {
-          index,
-          selectorMembersComplete: true,
-          selectorMemberOccurrences: new Map([[record, occurrences]]),
-        },
-      ],
-    },
-  };
-  const resolve = (text: string) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error("Invalid test reference");
-    return resolveSelectorMemberReference(parsed.reference, lookup);
-  };
+  const { record, resolve } = selectorMemberFixture(index, occurrences);
 
   expect(resolve("card#state(body:disabled)")).toMatchObject({
     status: "resolved",
@@ -158,29 +152,12 @@ test("resolves part-qualified modifiers without conflating root and sibling owne
 .card .label.-compact {}`,
     { modifierConvention: "rscss" },
   );
-  const record = index.records[0];
   const occurrences: SelectorMemberOccurrence[] = [
     { kind: "modifier", selector: ".-compact" },
     { kind: "modifier", selector: ".body.-compact" },
     { kind: "modifier", selector: ".label.-compact" },
   ];
-  const lookup = {
-    workspace: {
-      complete: true,
-      sources: [
-        {
-          index,
-          selectorMembersComplete: true,
-          selectorMemberOccurrences: new Map([[record, occurrences]]),
-        },
-      ],
-    },
-  };
-  const resolve = (text: string) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error("Invalid test reference");
-    return resolveSelectorMemberReference(parsed.reference, lookup);
-  };
+  const { record, resolve } = selectorMemberFixture(index, occurrences);
 
   expect(resolve("card#modifier(body.-compact)")).toMatchObject({
     status: "resolved",
@@ -840,6 +817,41 @@ test("selector members match CSS identities against complete original occurrence
       new Map([[record, [{ kind: "part", selector: ":foo(bar)" }]]]),
     ),
   ).toMatchObject({ status: "unavailable" });
+});
+
+test("resolves prose links for each selector-backed member kind", () => {
+  const links = [
+    "button#modifier(.button--busy)",
+    "button#part(.icon)",
+    "button#wrapper(.shell)",
+    "button#state(:state(open))",
+    "button#pseudo-element(::before)",
+  ];
+  const index = createIndex(
+    `/** @component button - ${links.map((link) => `{@link ${link}}`).join(" ")} */ .button {}`,
+  );
+  const occurrences: SelectorMemberOccurrence[] = [
+    { kind: "modifier", selector: ".button--busy" },
+    { kind: "part", selector: ".icon" },
+    { kind: "wrapper", selector: ".shell" },
+    { kind: "state", selector: ":state(open)" },
+    { kind: "pseudo-element", selector: "::before" },
+  ];
+  const lookup = {
+    workspace: {
+      complete: true,
+      sources: [
+        {
+          index,
+          selectorMembersComplete: true,
+          selectorMemberOccurrences: new Map([[index.records[0], occurrences]]),
+        },
+      ],
+    },
+  };
+  const { entry } = resolveEntryProseLinks(index.entries[0], () => lookup);
+
+  expect(entry.prose?.[0]?.links?.map((link) => link.status)).toEqual(links.map(() => "resolved"));
 });
 
 test("reference resolution reflects changes to retained occurrence text", () => {

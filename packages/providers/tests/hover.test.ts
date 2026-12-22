@@ -2,6 +2,7 @@ import { CssDocConfiguration } from "@cssdoc/core";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { PRIVATE_EXAMPLE_CSS } from "../../../fixtures/tests/render-fixtures.ts";
 import {
   completeClasses,
   completeCustomProperties,
@@ -12,11 +13,7 @@ import {
 } from "../src/index.ts";
 
 test("private examples don't appear in hover cards", () => {
-  const idx = createIndex(`/** @component button
- * @example docs - Visible example.
- * @example docs {@private} - Private example.
- */
-.button {}`);
+  const idx = createIndex(PRIVATE_EXAMPLE_CSS);
   const hover = hoverForClass("button", "button", idx, "full")?.contents ?? "";
 
   expect(hover).toContain("Visible example.");

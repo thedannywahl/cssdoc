@@ -1,6 +1,6 @@
 # Getting started
 
-Parse one CSS component and see which selector and modifier cssdoc discovers. You'll need Node.js 26
+Parse one CSS component and see which selector and modifier cssdoc discovers. You'll need Node.js 26.15.1
 or later and a project with a `package.json`. In an empty directory, run `npm init -y` to create one.
 
 ## Install

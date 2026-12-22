@@ -389,12 +389,15 @@ test("@modifier with alias stores alias as key and original selector on the modi
   expect(mod.selector).toBe('[data-size="compact"]');
 });
 
-test("@wrapper with non-class selector matches @structure node by derived name", () => {
+test.each([
+  ["#dismiss — The dismiss button wrapper.", "The dismiss button wrapper."],
+  ["#dismiss {@as close-area} — Aliased dismiss wrapper.", "Aliased dismiss wrapper."],
+])("@wrapper %s matches the @structure node", (wrapper, description) => {
   const [entry] = parseCssDocs(
     [
       "/**",
       " * @component x-banner",
-      " * @wrapper #dismiss — The dismiss button wrapper.",
+      ` * @wrapper ${wrapper}`,
       " * @structure",
       " * :host {}",
       " * #dismiss:optional {}",
@@ -405,26 +408,7 @@ test("@wrapper with non-class selector matches @structure node by derived name",
   );
   const dismissNode = entry.structure?.find((n) => n.selector === "#dismiss");
 
-  expect(dismissNode?.description).toBe("The dismiss button wrapper.");
-});
-
-test("@wrapper with alias matches @structure node via wrapperSelectors", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component x-banner",
-      " * @wrapper #dismiss {@as close-area} — Aliased dismiss wrapper.",
-      " * @structure",
-      " * :host {}",
-      " * #dismiss:optional {}",
-      " */",
-      ":host {}",
-    ].join("\n"),
-    { modifierConvention: "rscss" },
-  );
-  const dismissNode = entry.structure?.find((n) => n.selector === "#dismiss");
-
-  expect(dismissNode?.description).toBe("Aliased dismiss wrapper.");
+  expect(dismissNode?.description).toBe(description);
 });
 
 test("@structure parses @scope at-rules as scope-boundary StructureNodes", () => {
@@ -494,22 +478,22 @@ test("@structure without @variant leaves structureVariants undefined", () => {
   expect(entry.structure).toHaveLength(1);
 });
 
+const UNLABELED_VARIANTS_CSS = [
+  "/**",
+  " * @component progress - An upload progress control.",
+  " * @structure",
+  " * @variant {",
+  " *   .modern {}",
+  " * }",
+  " * @variant labelled {",
+  " *   .legacy {}",
+  " * }",
+  " */",
+  ".progress {}",
+].join("\n");
+
 test("@structure @variant: an unlabeled @variant block is a variant with no name", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component progress - An upload progress control.",
-      " * @structure",
-      " * @variant {",
-      " *   .modern {}",
-      " * }",
-      " * @variant labelled {",
-      " *   .legacy {}",
-      " * }",
-      " */",
-      ".progress {}",
-    ].join("\n"),
-  );
+  const [entry] = parseCssDocs(UNLABELED_VARIANTS_CSS);
 
   expect(entry.structureVariants).toHaveLength(2);
   expect(entry.structureVariants![0].name).toBeUndefined();
@@ -518,21 +502,7 @@ test("@structure @variant: an unlabeled @variant block is a variant with no name
 });
 
 test("toMermaidVariants renders each variant as a labelled subgraph, falling back to positional names", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component progress - An upload progress control.",
-      " * @structure",
-      " * @variant {",
-      " *   .modern {}",
-      " * }",
-      " * @variant labelled {",
-      " *   .legacy {}",
-      " * }",
-      " */",
-      ".progress {}",
-    ].join("\n"),
-  );
+  const [entry] = parseCssDocs(UNLABELED_VARIANTS_CSS);
 
   const mermaid = toMermaidVariants(entry.structureVariants!);
 
@@ -732,47 +702,47 @@ test("`&` is NOT recognized for BEM suffix concatenation (`&--mod` isn't valid C
   expect(card.modifiers.map((m) => m.name)).not.toContain("card--mod");
 });
 
-test("`&` inside a PARENT's @scope is NOT attributed to a child member record", () => {
+test.each([
   // A member record's own file/doc-comment can carry a rule block that reaches UP into a parent's
   // @scope to restyle the member (e.g. `modal.body`'s file styling `.body` from inside
   // `@scope (.pfx-modal)`) — a real-world pattern. `&` there means the PARENT's base
   // (`.pfx-modal`), not this record's own base (`.body`), so it must not be picked up as this record's
   // modifier — even though it's a direct child of @scope, same as the positive case above.
-  const [body] = parseCssDocs(
-    `/**\n * @component modal.body\n * @memberOf modal\n * @selector .body\n */\n` +
+  {
+    title: "`&` inside a PARENT's @scope is NOT attributed to a child member record",
+    css:
+      `/**\n * @component modal.body\n * @memberOf modal\n * @selector .body\n */\n` +
       `@scope (.pfx-modal) {\n  :scope {\n    &.-density-compact > .body {}\n  }\n}`,
-    { modifierConvention: "rscss" },
-  );
-
-  expect(body.modifiers.map((m) => m.name)).not.toContain("-density-compact");
-});
-
-test("`&` stops meaning the scope root once a combinator introduces a new compound (nested part)", () => {
+    unexpected: "-density-compact",
+  },
   // Real-world tooltip pattern: `@scope (.pfx-tooltip) { :scope { > .tip { &.-placement-bottom {} } } }`.
   // The outer `@scope` DOES match this record's own base, but `&.-placement-bottom` is nested inside
   // `> .tip` — a combinator that moves `&`'s meaning to the `.tip` part, not the tooltip's own base —
   // so it must not be picked up as a tooltip modifier.
-  const [tooltip] = parseCssDocs(
-    `/**\n * @component tooltip\n * @selector .pfx-tooltip\n */\n` +
+  {
+    title:
+      "`&` stops meaning the scope root once a combinator introduces a new compound (nested part)",
+    css:
+      `/**\n * @component tooltip\n * @selector .pfx-tooltip\n */\n` +
       `@scope (.pfx-tooltip) {\n  :scope {\n    > .tip {\n      &.-placement-bottom {}\n    }\n  }\n}`,
-    { modifierConvention: "rscss" },
-  );
-
-  expect(tooltip.modifiers.map((m) => m.name)).not.toContain("-placement-bottom");
-});
-
-test("`&` stops meaning the scope root inside a bare nested class selector, not just after a combinator", () => {
+    unexpected: "-placement-bottom",
+  },
   // Real-world range-input pattern: `.pfx-range-input-value { & {} &.-size-sm {} }`, nested
   // directly inside `@scope (.pfx-range-input)` — no `&`/`:scope` prefix (and so no combinator either)
   // on the `.pfx-range-input-value` rule itself, just a bare class selector. `&`/`:scope` inside IT
   // mean that nested part, not the outer `range-input` scope root.
-  const [rangeInput] = parseCssDocs(
-    `/**\n * @component range-input\n * @selector .pfx-range-input\n */\n` +
+  {
+    title:
+      "`&` stops meaning the scope root inside a bare nested class selector, not just after a combinator",
+    css:
+      `/**\n * @component range-input\n * @selector .pfx-range-input\n */\n` +
       `@scope (.pfx-range-input) {\n  & {}\n  .pfx-range-input-value {\n    & {}\n    &.-size-sm {}\n  }\n}`,
-    { modifierConvention: "rscss" },
-  );
+    unexpected: "-size-sm",
+  },
+])("$title", ({ css, unexpected }) => {
+  const [entry] = parseCssDocs(css, { modifierConvention: "rscss" });
 
-  expect(rangeInput.modifiers.map((m) => m.name)).not.toContain("-size-sm");
+  expect(entry.modifiers.map((modifier) => modifier.name)).not.toContain(unexpected);
 });
 
 test("`&` is not attributed when an `@selector` descendant compound truncates to the parent's own base", () => {
@@ -1333,46 +1303,37 @@ test("@structure record refs do not redefine the record", () => {
   ]);
 });
 
-test("@structure resolves @member against the immediate parent scope", () => {
+test.each([
+  {
+    name: "@structure resolves @member against the immediate parent scope",
+    root: "foo",
+    reference: "@member bar:optional",
+    expected: "@component foo.bar",
+  },
+  {
+    name: "@structure parses cardinality pseudos on @component refs",
+    root: "tray",
+    reference: "@component close-button:optional",
+    expected: "@component close-button",
+  },
+])("$name", ({ root, reference, expected }) => {
   const [entry] = parseCssDocs(
     [
       "/**",
-      " * @component foo",
+      ` * @component ${root}`,
       " * @structure",
-      " * .foo {",
-      " *   @member bar:optional {}",
+      ` * .${root} {`,
+      ` *   ${reference} {}`,
       " * }",
       " */",
-      ".foo {}",
+      `.${root} {}`,
     ].join("\n"),
   );
 
   expect(entry.structure).toEqual([
     {
-      selector: ".foo",
-      children: [{ selector: "@component foo.bar", cardinality: "optional", children: [] }],
-    },
-  ]);
-});
-
-test("@structure parses cardinality pseudos on @component refs", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component tray",
-      " * @structure",
-      " * .tray {",
-      " *   @component close-button:optional {}",
-      " * }",
-      " */",
-      ".tray {}",
-    ].join("\n"),
-  );
-
-  expect(entry.structure).toEqual([
-    {
-      selector: ".tray",
-      children: [{ selector: "@component close-button", cardinality: "optional", children: [] }],
+      selector: `.${root}`,
+      children: [{ selector: expected, cardinality: "optional", children: [] }],
     },
   ]);
 });

@@ -1,6 +1,6 @@
 {
   "name": "@cssdoc/grammarkdown-tmlanguage",
-  "version": "1.1.0-rc.2",
+  "version": "1.1.0-rc.3",
   "description": "A TextMate grammar for grammarkdown (the ECMAScript-style grammar notation), shipped as a Shiki language.",
   "keywords": [
     "grammar",
@@ -47,6 +47,6 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=26.0.0"
+    "node": ">=26.15.1"
   }
 }

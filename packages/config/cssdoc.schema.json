@@ -89,7 +89,8 @@
             ],
             "properties": {
               "identity": {
-                "type": "string"
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
               },
               "revision": {
                 "type": "integer",
@@ -244,7 +245,42 @@
               }
             }
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "customBlock"
+              ]
+            },
+            "then": {
+              "properties": {
+                "syntaxKind": {
+                  "const": "block"
+                }
+              },
+              "required": [
+                "syntaxKind"
+              ]
+            }
+          },
+          {
+            "not": {
+              "required": [
+                "customBlock",
+                "aliasFor"
+              ]
+            }
+          },
+          {
+            "not": {
+              "required": [
+                "customBlock",
+                "metadata"
+              ]
+            }
+          }
+        ]
       }
     },
     "supportForTags": {

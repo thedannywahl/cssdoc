@@ -48,6 +48,10 @@ import {
   containsStyleRule,
 } from "./scope.ts";
 
+/** Form-control elements that give `:optional` an explicit state meaning. */
+const OPTIONAL_FORM_CONTROL_SELECTOR =
+  /(?:input|select|textarea|button|option|optgroup|fieldset|output|progress)\b/iu;
+
 export { containsStyleRule } from "./scope.ts";
 
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Capture contracts are generated from native sources. */
@@ -376,6 +380,41 @@ function collectContainer(params: string, acc: Collected): void {
   addCondition(acc, { type: "container", query, containerName });
 }
 
+/** Collects properties, functions, animations, and named at-rule facts. */
+function collectNamedAtRule(
+  node: Extract<ChildNode, { type: "atrule" }>,
+  acc: Collected,
+  interpolations?: ParseOptions["interpolations"],
+): void {
+  if (node.name === "property") {
+    collectProperty(node, acc, interpolations);
+  } else if (node.name === "function") {
+    collectFunction(node, acc, interpolations);
+  } else if (node.name === "keyframes") {
+    const name = node.params.trim();
+    if (name) acc.animations.set(name, { name });
+  } else {
+    collectNamedAtRuleTail(node, acc);
+  }
+}
+
+/** Collects layer, container, and condition at-rules after identity at-rules. */
+function collectNamedAtRuleTail(
+  node: Extract<ChildNode, { type: "atrule" }>,
+  acc: Collected,
+): void {
+  if (node.name === "layer") {
+    for (const raw of node.params.split(",")) {
+      const name = raw.trim();
+      if (name) acc.layers.set(name, { name });
+    }
+  } else if (node.name === "container") {
+    collectContainer(node.params.trim(), acc);
+  } else if (node.name === "supports" || node.name === "media") {
+    addCondition(acc, { type: node.name, query: node.params.trim() });
+  }
+}
+
 /** Collects model facts represented by supported CSS at-rules. */
 function collectAtRule(
   node: Extract<ChildNode, { type: "atrule" }>,
@@ -390,34 +429,7 @@ function collectAtRule(
   ) {
     acc.scopes.push({ prelude: node.params.trim() });
   }
-  switch (node.name) {
-    case "property":
-      collectProperty(node, acc, interpolations);
-      break;
-    case "function":
-      collectFunction(node, acc, interpolations);
-      break;
-    case "keyframes": {
-      const name = node.params.trim();
-      if (name) acc.animations.set(name, { name });
-      break;
-    }
-    case "layer":
-      for (const raw of node.params.split(",")) {
-        const name = raw.trim();
-        if (name) acc.layers.set(name, { name });
-      }
-      break;
-    case "container":
-      collectContainer(node.params.trim(), acc);
-      break;
-    case "supports":
-    case "media":
-      addCondition(acc, { type: node.name, query: node.params.trim() });
-      break;
-    default:
-      break;
-  }
+  collectNamedAtRule(node, acc, interpolations);
 }
 
 /** Collects CSS-backed parts from explicit scope roots. */
@@ -474,6 +486,9 @@ function collectPseudoClassStates(
   matcher: ModifierMatcher,
 ): void {
   for (const state of matcher.pseudoStatesIn(selector)) {
+    if (state.name === "optional" && !OPTIONAL_FORM_CONTROL_SELECTOR.test(selector)) {
+      continue;
+    }
     if (!acc.states.has(state.name)) {
       acc.states.set(state.name, { name: state.name, kind: "pseudo-class" });
     }

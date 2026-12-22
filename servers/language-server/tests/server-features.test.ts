@@ -1,7 +1,6 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";
 
 import { CssDocConfigFile } from "@cssdoc/config";
@@ -9,20 +8,17 @@ import { createBabelEmbeddedOptions } from "@cssdoc/embedded-estree/babel";
 import { createOxcEmbeddedOptions } from "@cssdoc/embedded-estree/oxc";
 import { ruleDocsUrl } from "@cssdoc/rules/docs";
 import { expect, test, vi } from "vite-plus/test";
-import {
-  createMessageConnection,
-  StreamMessageReader,
-  StreamMessageWriter,
-} from "vscode-languageserver/node";
+import type { createMessageConnection } from "vscode-languageserver/node";
 
 import {
-  startLanguageServer,
-  transport,
+  closeDocumentAndShutdown,
+  createTestClient,
   disposeServer,
   expectProviderDiagnosticState,
   checkMissingDocument,
   checkCompletion,
   checkHintsAndActions,
+  initializeTestWorkspace,
 } from "./server-fixture.ts";
 
 const waitForDiagnostics = (uris: string[], previous: number) =>
@@ -43,12 +39,7 @@ test("refreshes checker-backed diagnostics when an imported type changes", async
   writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
   writeFileSync(host, source);
   writeFileSync(types, "export type Size = 'wide';");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer(createBabelEmbeddedOptions);
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient(createBabelEmbeddedOptions);
   const uri = pathToFileURL(host).href;
   const typeUri = pathToFileURL(types).href;
   const publications: Array<{ uri: string; diagnostics: Array<{ code?: string }> }> = [];
@@ -61,11 +52,7 @@ test("refreshes checker-backed diagnostics when an imported type changes", async
   const diagnostics = () => publications.findLast((item) => item.uri === uri)?.diagnostics;
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "typescript", version: 1, text: source },
@@ -143,12 +130,7 @@ test.each([
     writeFileSync(join(dir, "cssdoc.json"), '{"configVersion":1,"sources":["*.ts"]}');
     writeFileSync(button, buttonText);
     writeFileSync(card, cardText);
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer(adapter);
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    const client = createTestClient(adapter);
     const diagnosticUris: string[] = [];
     client.onNotification("textDocument/publishDiagnostics", (params: { uri: string }) => {
       diagnosticUris.push(params.uri);
@@ -157,9 +139,7 @@ test.each([
     const uri = pathToFileURL(card).href;
     const buttonUri = pathToFileURL(button).href;
     try {
-      await client.sendRequest("initialize", {
-        processId: null,
-        rootUri: pathToFileURL(dir).href,
+      await initializeTestWorkspace(client, dir, {
         capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
       });
       await client.sendNotification("initialized", {});
@@ -257,12 +237,7 @@ test("the source server handles LSP requests and document lifecycle over streams
     "/** @component button - Primary action.\n * @property --button-color - Color.\n */\n.button { color: var(--button-color); }";
   writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "sources": ["*.css"]}');
   writeFileSync(file, css);
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const diagnosticUris: string[] = [];
   client.onNotification("textDocument/publishDiagnostics", (params: { uri: string }) => {
     diagnosticUris.push(params.uri);
@@ -337,8 +312,7 @@ test("the source server handles LSP requests and document lifecycle over streams
 
     await checkCompletion(client, dir);
     await checkMissingDocument(client);
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -351,12 +325,7 @@ test("the source server applies workspace settings and registers watchers", asyn
     '{"configVersion": 1, "sources": ["components/**/*.vue"]}',
   );
   const uri = pathToFileURL(dir).href;
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const configurations: unknown[] = [];
   const registrations: unknown[] = [];
   const watcherRegistrations: string[] = [];
@@ -426,12 +395,7 @@ test("the source server applies workspace settings and registers watchers", asyn
 }, 15_000);
 
 test("the source server warns about invalid pushed settings", async () => {
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const messages: string[] = [];
   client.onNotification("window/logMessage", (params: { message: string }) => {
     messages.push(params.message);
@@ -460,12 +424,7 @@ test.each(["untitled:card.css", "vscode-remote://ssh-remote+host/project/card.cs
     const file = join(dir, "card.css");
     const css = "/** @component card - A card.\n * @remarks - Full-only remarks.\n */\n.card {}";
     writeFileSync(file, css);
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer();
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    const client = createTestClient();
     client.listen();
     try {
       await client.sendRequest("initialize", {
@@ -490,8 +449,7 @@ test.each(["untitled:card.css", "vscode-remote://ssh-remote+host/project/card.cs
       expect(hover.contents.value).toContain("A card.");
       expect(hover.contents.value).toContain("Full-only remarks.");
 
-      await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-      await client.sendRequest("shutdown");
+      await closeDocumentAndShutdown(client, uri);
     } finally {
       disposeServer(client, dir);
     }
@@ -519,18 +477,11 @@ test.each([
   const file = join(dir, name);
   writeFileSync(file, css);
   writeFileSync(join(dir, "cssdoc.json"), JSON.stringify({ configVersion: 1, sources: [name] }));
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   const uri = pathToFileURL(join(dir, "host.html")).href;
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
+    await initializeTestWorkspace(client, dir, {
       capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
     });
     await client.sendNotification("initialized", {});
@@ -552,8 +503,7 @@ test.each([
 
     expect(definition.uri).toBe(pathToFileURL(file).href);
 
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -566,12 +516,7 @@ test("the source server reports invalid config and stylesheet indexing errors", 
   writeFileSync(config, "{ invalid json");
   writeFileSync(file, "/** @component card */\n.card {");
   const loadFile = vi.spyOn(CssDocConfigFile, "loadFile");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const messages: string[] = [];
   const shown: Array<{ type: number; message: string }> = [];
   client.onNotification("window/logMessage", (params: { message: string }) => {
@@ -582,11 +527,7 @@ test("the source server reports invalid config and stylesheet indexing errors", 
   });
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
     await vi.waitFor(() => {
       expect(messages.some((message) => message.includes("cssdoc.json"))).toBe(true);
       expect(shown).toHaveLength(1);
@@ -637,6 +578,20 @@ const incompleteProviderSource = `/**
  */
 .host {}`;
 
+async function openCssDocument(
+  client: ReturnType<typeof createMessageConnection>,
+  dir: string,
+  uri: string,
+  source: string,
+): Promise<void> {
+  client.listen();
+  await initializeTestWorkspace(client, dir);
+  await client.sendNotification("initialized", {});
+  await client.sendNotification("textDocument/didOpen", {
+    textDocument: { uri, languageId: "css", version: 1, text: source },
+  });
+}
+
 test("the source server treats failed provider lookups as incomplete", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-incomplete-provider-"));
   const providerPath = join(dir, "vendor.css");
@@ -658,12 +613,7 @@ test("the source server treats failed provider lookups as incomplete", async () 
   );
   const source = incompleteProviderSource;
   writeFileSync(file, source);
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const messages: string[] = [];
   let latest: { uri: string; diagnostics: Array<{ code?: string }> } | undefined;
   client.onNotification("window/logMessage", (params: { message: string }) => {
@@ -675,17 +625,8 @@ test("the source server treats failed provider lookups as incomplete", async () 
       if (params.uri === uri) latest = params;
     },
   );
-  client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
-    await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri, languageId: "css", version: 1, text: source },
-    });
+    await openCssDocument(client, dir, uri, source);
     await vi.waitFor(() => {
       expect(latest).toBeDefined();
       expect(messages.some((message) => message.includes("Cannot load provider"))).toBe(true);
@@ -699,8 +640,7 @@ test("the source server treats failed provider lookups as incomplete", async () 
     await vi.waitFor(() => {
       expectProviderDiagnosticState(latest?.diagnostics, true);
     });
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -720,12 +660,7 @@ test("the source server applies file-specific lint policy", async () => {
     }),
   );
   writeFileSync(file, source);
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   let latest: Array<{ code?: string; severity: number }> | undefined;
   client.onNotification(
     "textDocument/publishDiagnostics",
@@ -733,24 +668,14 @@ test("the source server applies file-specific lint policy", async () => {
       if (params.uri === uri) latest = params.diagnostics;
     },
   );
-  client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
-    await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri, languageId: "css", version: 1, text: source },
-    });
+    await openCssDocument(client, dir, uri, source);
     await vi.waitFor(() => {
       expect(
         latest?.find((diagnostic) => diagnostic.code === "component-name-case")?.severity,
       ).toBe(1);
     });
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -794,12 +719,7 @@ test.each([true, false])(
       JSON.stringify({ configVersion: 1, rules: { "missing-summary": severity } });
     writeFileSync(configPath, config("off"));
     writeFileSync(file, "/** @component card */\n.card {}");
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer();
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    const client = createTestClient();
     let latest:
       | { uri: string; diagnostics: Array<{ code?: string; severity: number }> }
       | undefined;
@@ -856,8 +776,7 @@ test.each([true, false])(
       await vi.waitFor(() => {
         expect(latest?.diagnostics.some(({ code }) => code === "missing-summary")).toBe(false);
       });
-      await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-      await client.sendRequest("shutdown");
+      await closeDocumentAndShutdown(client, uri);
     } finally {
       disposeServer(client, dir);
     }

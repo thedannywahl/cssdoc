@@ -1,9 +1,9 @@
-import { parse } from "@babel/parser";
 import { projectCssWithInterpolations } from "@cssdoc/embedded";
 import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { findEstreeLocalReferences } from "../src/index.ts";
+import { parsePrograms } from "./parser-fixture.ts";
 
 test("finds direct component and composition references with UTF-16 offsets", () => {
   const source = [
@@ -13,12 +13,8 @@ test("finds direct component and composition references with UTF-16 offsets", ()
     "const sheet = css`${shared} ${Button}:hover .card {}`;",
   ].join("\n");
   const projection = projectCssWithInterpolations(source, { host: "js" });
-  const oxc = parseSync("fixture.ts", source, { sourceType: "module" });
-  const babel = parse(source, { sourceType: "module", plugins: ["estree", "typescript"] }).program;
 
-  expect(oxc.errors).toEqual([]);
-
-  for (const program of [oxc.program, babel]) {
+  for (const program of parsePrograms(source)) {
     const references = findEstreeLocalReferences(program, projection);
 
     expect(

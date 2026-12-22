@@ -124,16 +124,30 @@ test(":is() co-location is accepted when the class resolves to a sibling compone
   expect(rules).not.toContain("reference-not-found");
 });
 
-test(":is() co-location emits reference-not-found when the class has no matching component", () => {
+test.each([
+  {
+    title: "the class has no matching component",
+    selector: ".tabs-list:optional:is(.unknown-card)",
+    extra: [],
+    message: "unknown-card",
+  },
+  {
+    title: "the class is a utility, not a component",
+    selector: ".tabs-list:is(.pfx-layout)",
+    extra: ["/**", " * @utility pfx-layout - A utility.", " */", ".pfx-layout {}"],
+    message: "isn't documented as a component",
+  },
+])(":is() co-location emits reference-not-found when $title", ({ selector, extra, message }) => {
   const css = [
     "/**",
     " * @component shell - A shell.",
     " * @structure",
     " * .shell {",
-    " *   .tabs-list:optional:is(.unknown-card) {}",
+    ` *   ${selector} {}`,
     " * }",
     " */",
     ".shell {}",
+    ...extra,
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
   const unknowns = diagnostics.filter(
@@ -141,31 +155,7 @@ test(":is() co-location emits reference-not-found when the class has no matching
   );
 
   expect(unknowns).toHaveLength(1);
-  expect(unknowns[0].message).toContain("unknown-card");
-});
-
-test(":is() co-location emits reference-not-found when the class is a utility, not a component", () => {
-  const css = [
-    "/**",
-    " * @component shell - A shell.",
-    " * @structure",
-    " * .shell {",
-    " *   .tabs-list:is(.pfx-layout) {}",
-    " * }",
-    " */",
-    ".shell {}",
-    "/**",
-    " * @utility pfx-layout - A utility.",
-    " */",
-    ".pfx-layout {}",
-  ].join("\n");
-  const diagnostics = lintModel(createIndex(css));
-  const unknowns = diagnostics.filter(
-    (d) => d.rule === "reference-not-found" && d.tag === "structure",
-  );
-
-  expect(unknowns).toHaveLength(1);
-  expect(unknowns[0].message).toContain("isn't documented as a component");
+  expect(unknowns[0].message).toContain(message);
 });
 
 test("reference-not-found flags a @memberOf naming a record that isn't documented", () => {
@@ -183,32 +173,20 @@ test("reference-not-found flags a @memberOf naming a record that isn't documente
   );
 });
 
-test("reference-not-found flags a @member list naming a record that isn't documented", () => {
+test.each([
+  {
+    title: "reference-not-found flags a @member list naming a record that isn't documented",
+    members: [" * @member tab, ghost-panel"],
+  },
+  {
+    title: "reference-not-found also validates repeatable @member declarations",
+    members: [" * @member tab", " * @member ghost-panel {@restricted}"],
+  },
+])("$title", ({ members }) => {
   const css = [
     "/**",
     " * @component tabs - Tabs.",
-    " * @member tab, ghost-panel",
-    " */",
-    ".tabs {}",
-    "/**",
-    " * @component tab - A tab.",
-    " */",
-    ".tab {}",
-  ].join("\n");
-  const diagnostics = lintModel(createIndex(css));
-  const unknowns = diagnostics.filter((d) => d.rule === "reference-not-found");
-
-  expect(unknowns.map((d) => d.tag)).toEqual(["member"]);
-  expect(unknowns).toHaveLength(1);
-  expect(unknowns[0].message).toContain("ghost-panel");
-});
-
-test("reference-not-found also validates repeatable @member declarations", () => {
-  const css = [
-    "/**",
-    " * @component tabs - Tabs.",
-    " * @member tab",
-    " * @member ghost-panel {@restricted}",
+    ...members,
     " */",
     ".tabs {}",
     "/**",
@@ -280,7 +258,10 @@ test("ambiguous-reference flags unqualified relationships with duplicate record 
   ).toBe(true);
 });
 
-test("reference-not-found doesn't fire when the @memberOf parent is documented", () => {
+test.each([
+  ["reference-not-found", "the @memberOf parent is documented"],
+  ["restricted-member-outside-structure", "the @memberOf is unrestricted"],
+])("%s doesn't fire when %s", (rule) => {
   const css = [
     "/**",
     " * @component table - A data table.",
@@ -294,7 +275,7 @@ test("reference-not-found doesn't fire when the @memberOf parent is documented",
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
 
-  expect(diagnostics.map((d) => d.rule)).not.toContain("reference-not-found");
+  expect(diagnostics.map((d) => d.rule)).not.toContain(rule);
 });
 
 test("@structure @member shorthand resolves to a component record reference", () => {
@@ -321,10 +302,29 @@ test("@structure @member shorthand resolves to a component record reference", ()
   expect(structureUnknown).toHaveLength(0);
 });
 
-test("restricted-member-outside-structure flags a restricted member absent from its parent structure", () => {
+test.each([
+  {
+    title:
+      "restricted-member-outside-structure flags a restricted member absent from its parent structure",
+    structure: [],
+    expected: true,
+  },
+  {
+    title:
+      "restricted-member-outside-structure doesn't fire when the parent's structure references the member",
+    structure: [
+      " * @structure",
+      " * .side-nav-bar {",
+      " *   .side-nav-bar-item:one-or-more {}",
+      " * }",
+    ],
+    expected: false,
+  },
+])("$title", ({ structure, expected }) => {
   const css = [
     "/**",
     " * @component side-nav-bar - A side navigation rail.",
+    ...structure,
     " */",
     ".side-nav-bar {}",
     "/**",
@@ -335,45 +335,7 @@ test("restricted-member-outside-structure flags a restricted member absent from 
   ].join("\n");
   const diagnostics = lintModel(createIndex(css));
 
-  expect(diagnostics.map((d) => d.rule)).toContain("restricted-member-outside-structure");
-});
-
-test("restricted-member-outside-structure doesn't fire when the parent's structure references the member", () => {
-  const css = [
-    "/**",
-    " * @component side-nav-bar - A side navigation rail.",
-    " * @structure",
-    " * .side-nav-bar {",
-    " *   .side-nav-bar-item:one-or-more {}",
-    " * }",
-    " */",
-    ".side-nav-bar {}",
-    "/**",
-    " * @component side-nav-bar-item - A side nav item.",
-    " * @memberOf side-nav-bar {@restricted}",
-    " */",
-    ".side-nav-bar-item {}",
-  ].join("\n");
-  const diagnostics = lintModel(createIndex(css));
-
-  expect(diagnostics.map((d) => d.rule)).not.toContain("restricted-member-outside-structure");
-});
-
-test("restricted-member-outside-structure doesn't fire for an unrestricted @memberOf", () => {
-  const css = [
-    "/**",
-    " * @component table - A data table.",
-    " */",
-    ".table {}",
-    "/**",
-    " * @component table-cell - A table cell.",
-    " * @memberOf table",
-    " */",
-    ".table-cell {}",
-  ].join("\n");
-  const diagnostics = lintModel(createIndex(css));
-
-  expect(diagnostics.map((d) => d.rule)).not.toContain("restricted-member-outside-structure");
+  expect(diagnostics.some((d) => d.rule === "restricted-member-outside-structure")).toBe(expected);
 });
 
 test("conflicting child claims do not appear as a missing reciprocal claim", () => {
@@ -603,15 +565,29 @@ test("membership reciprocity infer suppresses missing reciprocal diagnostics", (
   expect(required.map((diagnostic) => diagnostic.rule)).toContain("missing-membership-reciprocity");
 });
 
-test("missing-membership-reciprocity reports a child-only claim when enabled", () => {
+test.each([
+  {
+    title: "missing-membership-reciprocity reports a child-only claim when enabled",
+    parentClaim: [],
+    childClaim: [" * @memberOf tabs"],
+    tag: "memberOf",
+  },
+  {
+    title: "missing-membership-reciprocity reports a parent-only claim when enabled",
+    parentClaim: [" * @member tab"],
+    childClaim: [],
+    tag: "member",
+  },
+])("$title", ({ parentClaim, childClaim, tag }) => {
   const css = [
     "/**",
     " * @component tabs",
+    ...parentClaim,
     " */",
     ".tabs {}",
     "/**",
     " * @component tab",
-    " * @memberOf tabs",
+    ...childClaim,
     " */",
     ".tab {}",
   ].join("\n");
@@ -625,33 +601,7 @@ test("missing-membership-reciprocity reports a child-only claim when enabled", (
   );
 
   expect(diagnostics).toContainEqual(
-    expect.objectContaining({ rule: "missing-membership-reciprocity", tag: "memberOf" }),
-  );
-});
-
-test("missing-membership-reciprocity reports a parent-only claim when enabled", () => {
-  const css = [
-    "/**",
-    " * @component tabs",
-    " * @member tab",
-    " */",
-    ".tabs {}",
-    "/**",
-    " * @component tab",
-    " */",
-    ".tab {}",
-  ].join("\n");
-  const diagnostics = lintModel(
-    createIndex(css),
-    resolveRuleSeverities({ "missing-membership-reciprocity": "error" }),
-    undefined,
-    undefined,
-    undefined,
-    { membership: { reciprocity: "require" } },
-  );
-
-  expect(diagnostics).toContainEqual(
-    expect.objectContaining({ rule: "missing-membership-reciprocity", tag: "member" }),
+    expect.objectContaining({ rule: "missing-membership-reciprocity", tag }),
   );
 });
 
@@ -708,8 +658,10 @@ test("reference-not-found doesn't fire when the @affects target is documented", 
   expect(diagnostics.map((d) => d.rule)).not.toContain("reference-not-found");
 });
 
-test("@affects resolves part-owned pseudo targets by owner and CSS selector", () => {
-  const index = createIndex(`/** @component table
+test.each([
+  {
+    kind: "pseudo",
+    css: `/** @component table
  * @affects modifier(.table--wide) -> cell#pseudo-element(body::before) - Effect.
  * @affects modifier(.table--wide) -> cell#pseudo-element(.cell__body::after) - Missing.
  */
@@ -719,16 +671,11 @@ test("@affects resolves part-owned pseudo targets by owner and CSS selector", ()
  * @part .cell__body {@as body} - Body.
  */
 .cell {}
-.cell__body::before {}`);
-  const diagnostics = lintModel(index).filter((diagnostic) => diagnostic.tag === "affects");
-
-  expect(diagnostics).toHaveLength(1);
-  expect(diagnostics[0]).toMatchObject({ rule: "reference-not-found" });
-  expect(diagnostics[0].span?.start.line).toBe(3);
-});
-
-test("@affects resolves part-owned state targets by owner and CSS selector", () => {
-  const index = createIndex(`/** @component table
+.cell__body::before {}`,
+  },
+  {
+    kind: "state",
+    css: `/** @component table
  * @affects modifier(.table--wide) -> cell#state(body:disabled) - Effect.
  * @affects modifier(.table--wide) -> cell#state(.cell__body:checked) - Missing.
  */
@@ -738,8 +685,12 @@ test("@affects resolves part-owned state targets by owner and CSS selector", () 
  * @part .cell__body {@as body} - Body.
  */
 .cell:disabled {}
-.cell__body:disabled {}`);
-  const diagnostics = lintModel(index).filter((diagnostic) => diagnostic.tag === "affects");
+.cell__body:disabled {}`,
+  },
+])("@affects resolves part-owned $kind targets by owner and CSS selector", ({ css }) => {
+  const diagnostics = lintModel(createIndex(css)).filter(
+    (diagnostic) => diagnostic.tag === "affects",
+  );
 
   expect(diagnostics).toHaveLength(1);
   expect(diagnostics[0]).toMatchObject({ rule: "reference-not-found" });
@@ -911,8 +862,10 @@ test("@affects defers member diagnostics when supplied occurrence completeness i
   expect(diagnostics).toEqual([]);
 });
 
-test("@affects resolves CSS-backed wrapper targets and reports missing ones", () => {
-  const css = `/** @component card
+test.each([
+  {
+    name: "resolves CSS-backed wrapper targets and reports missing ones",
+    css: `/** @component card
  * @affects modifier(.card--wide) -> card#wrapper([data-slot=body]), card#wrapper(.missing) - Changes layout.
  * @wrapper [data-slot="body"] {@as content} - Body.
  * @structure
@@ -920,15 +873,13 @@ test("@affects resolves CSS-backed wrapper targets and reports missing ones", ()
  */
 .card {}
 .card--wide {}
-.card [data-slot=body] {}`;
-  const diagnostics = lintModel(createIndex(css)).filter((item) => item.tag === "affects");
-
-  expect(diagnostics.map(({ rule }) => rule)).toEqual(["reference-not-found"]);
-  expect(diagnostics[0].message).toContain("wrapper(.missing)");
-});
-
-test("@affects validates wrapper subjects, reports ambiguity, and defers unavailable structures", () => {
-  const css = `/** @component card
+.card [data-slot=body] {}`,
+    rules: ["reference-not-found"],
+    message: "wrapper(.missing)",
+  },
+  {
+    name: "validates wrapper subjects, reports ambiguity, and defers unavailable structures",
+    css: `/** @component card
  * @affects modifier(.card--wide) -> card#wrapper(.body), other#wrapper(.missing), other#wrapper(.a, .b) - Changes layout.
  * @structure
  * .card { .body {} .body {} }
@@ -937,14 +888,15 @@ test("@affects validates wrapper subjects, reports ambiguity, and defers unavail
 .card--wide {}
 .card .body {}
 /** @component other */
-.other {}`;
+.other {}`,
+    rules: ["ambiguous-surface", "invalid-surface-subject"],
+    message: "wrapper(.body)",
+  },
+])("@affects $name", ({ css, rules, message }) => {
   const diagnostics = lintModel(createIndex(css)).filter((item) => item.tag === "affects");
 
-  expect(diagnostics.map(({ rule }) => rule)).toEqual([
-    "ambiguous-surface",
-    "invalid-surface-subject",
-  ]);
-  expect(diagnostics[0].message).toContain("wrapper(.body)");
+  expect(diagnostics.map(({ rule }) => rule)).toEqual(rules);
+  expect(diagnostics[0].message).toContain(message);
 });
 
 test("@affects defers wrapper lookup when CSS selector evidence is unavailable", () => {
@@ -963,43 +915,33 @@ test("@affects defers wrapper lookup when CSS selector evidence is unavailable",
   expect(diagnostics).toEqual([]);
 });
 
-test("surface-not-found: an @affects modifier needs CSS backing in its own record", () => {
-  const css = [
-    "/**",
-    " * @component table - A data table.",
-    " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
-    " */",
-    ".table {}",
-    "/**",
-    " * @component table-row - A table row.",
-    " */",
-    ".table-row.-hover { background: var(--highlight); }",
-  ].join("\n");
-  const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
+test.each([
+  {
+    title: "the target record defines it",
+    target: ".table-row.-hover { background: var(--highlight); }",
+  },
+  { title: "neither record defines it", target: ".table-row {}" },
+])(
+  "surface-not-found: an @affects modifier needs CSS backing in its own record when $title",
+  ({ target }) => {
+    const css = [
+      "/**",
+      " * @component table - A data table.",
+      " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
+      " */",
+      ".table {}",
+      "/**",
+      " * @component table-row - A table row.",
+      " */",
+      target,
+    ].join("\n");
+    const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
 
-  expect(diagnostics).toContainEqual(
-    expect.objectContaining({ rule: "surface-not-found", tag: "affects" }),
-  );
-});
-
-test("surface-not-found: an @affects modifier still warns when neither record defines it", () => {
-  const css = [
-    "/**",
-    " * @component table - A data table.",
-    " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
-    " */",
-    ".table {}",
-    "/**",
-    " * @component table-row - A table row.",
-    " */",
-    ".table-row {}",
-  ].join("\n");
-  const diagnostics = lintModel(createIndex(css, { modifierConvention: "rscss" }));
-
-  expect(diagnostics).toContainEqual(
-    expect.objectContaining({ rule: "surface-not-found", tag: "affects" }),
-  );
-});
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({ rule: "surface-not-found", tag: "affects" }),
+    );
+  },
+);
 
 test("duplicate record ids flag same-kind as error and cross-kind as warning", () => {
   const css = [
@@ -1027,14 +969,24 @@ test("duplicate record ids flag same-kind as error and cross-kind as warning", (
   expect(crossKind.every((d) => d.severity === "warning")).toBe(true);
 });
 
-test("structure record refs flag unknown and ambiguous records", () => {
+test.each([
+  {
+    name: "structure record refs flag unknown and ambiguous records",
+    references: [" *   @ghost {}", " *   @badge {}"],
+    reportsErrors: true,
+  },
+  {
+    name: "typed structure record refs resolve by kind",
+    references: [" *   @component badge {}"],
+    reportsErrors: false,
+  },
+])("$name", ({ references, reportsErrors }) => {
   const css = [
     "/**",
     " * @component shell - Container.",
     " * @structure",
     " * .shell {",
-    " *   @ghost {}",
-    " *   @badge {}",
+    ...references,
     " * }",
     " */",
     ".shell {}",
@@ -1048,43 +1000,15 @@ test("structure record refs flag unknown and ambiguous records", () => {
     ".badge-layout {}",
   ].join("\n");
 
-  const diagnostics = lintModel(
-    createIndex(css),
-    resolveRuleSeverities({ "duplicate-record-id-cross-kind": "off" }),
+  const diagnostics = new Set(
+    lintModel(
+      createIndex(css),
+      resolveRuleSeverities({ "duplicate-record-id-cross-kind": "off" }),
+    ).map((d) => d.rule),
   );
 
-  expect(diagnostics.map((d) => d.rule)).toContain("reference-not-found");
-  expect(diagnostics.map((d) => d.rule)).toContain("ambiguous-reference");
-});
-
-test("typed structure record refs resolve by kind", () => {
-  const css = [
-    "/**",
-    " * @component shell - Container.",
-    " * @structure",
-    " * .shell {",
-    " *   @component badge {}",
-    " * }",
-    " */",
-    ".shell {}",
-    "/**",
-    " * @component badge - A badge.",
-    " */",
-    ".badge {}",
-    "/**",
-    " * @utility badge - Badge utility.",
-    " */",
-    ".badge-layout {}",
-  ].join("\n");
-  const diagnostics = lintModel(
-    createIndex(css),
-    resolveRuleSeverities({
-      "duplicate-record-id-cross-kind": "off",
-    }),
-  ).map((d) => d.rule);
-
-  expect(diagnostics).not.toContain("reference-not-found");
-  expect(diagnostics).not.toContain("ambiguous-reference");
+  expect(diagnostics.has("reference-not-found")).toBe(reportsErrors);
+  expect(diagnostics.has("ambiguous-reference")).toBe(reportsErrors);
 });
 
 test("typed structure refs flag mismatched kinds", () => {

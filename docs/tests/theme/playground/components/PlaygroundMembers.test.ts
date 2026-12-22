@@ -23,6 +23,7 @@ test("groups populated member facets and presents modifier metadata", async () =
         { name: "button--old", prop: "old", deprecated: { canonical: "button--new" } },
       ],
       parts: [{ name: "label", description: "The label" }],
+      shadowParts: [{ name: "indicator", description: "The indicator" }],
       states: [{ name: "open", kind: "custom", description: "Open state" }],
       slots: [{ name: "icon", description: "An icon" }],
     },
@@ -33,6 +34,7 @@ test("groups populated member facets and presents modifier metadata", async () =
   expect(facets.map((facet) => facet.get("h5").text())).toEqual([
     "Modifiers",
     "Parts",
+    "Shadow parts",
     "States",
     "Slots",
   ]);
@@ -50,12 +52,25 @@ test("groups populated member facets and presents modifier metadata", async () =
   expect(modifiers?.[2]?.get(".pg__badge").text()).toBe("deprecated → button--new");
   expect(facets.slice(1).map((facet) => facet.get(".pg__member code").text())).toEqual([
     "label",
+    "indicator",
     "open",
     "icon",
   ]);
   expect(facets.slice(1).map((facet) => facet.get(".pg__desc").text())).toEqual([
     "The label",
+    "The indicator",
     "Open state",
     "An icon",
   ]);
+});
+
+test("renders historical entries without shadow-part data", () => {
+  const entry = parseCssDocs("/** @component button */\n.button {}")[0];
+  if (entry === undefined) throw new Error("Expected a button entry");
+
+  const wrapper = mount(PlaygroundMembers, {
+    props: { entry: { ...entry, shadowParts: undefined, parts: [{ name: "label" }] } },
+  });
+
+  expect(wrapper.findAll(".pg__facet").map((facet) => facet.get("h5").text())).toEqual(["Parts"]);
 });

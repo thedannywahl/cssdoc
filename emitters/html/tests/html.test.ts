@@ -6,19 +6,35 @@ import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { privateExampleProjection } from "../../../fixtures/tests/private-example-projection.ts";
+import {
+  DEPRECATION_LINKS_CSS,
+  INHERITED_PRIVATE_EXAMPLE_CSS,
+  MEMBER_LINKS_CSS,
+  MEMBER_NAMES_CSS,
+  MODIFIER_FAMILY_CSS,
+  PART_MODIFIER_CSS,
+  PART_PSEUDO_CSS,
+  PART_STATE_CSS,
+  PRIVATE_EXAMPLE_CSS,
+  PRIVATE_LINK_LABEL_CSS,
+  PRIVATE_TARGETED_REMARK_CSS,
+  TARGETED_REMARK_LINKS_CSS,
+  TOKEN_GUIDANCE_CSS,
+} from "../../../fixtures/tests/render-fixtures.ts";
+import {
+  ACTION_ROW_VARIANTS_CSS,
+  PROGRESS_VARIANTS_CSS,
+} from "../../../fixtures/tests/structure-variant-fixtures.ts";
+import { dynamicPartFamilyFixture } from "../../../packages/core/tests/dynamic-part-family-fixture.ts";
+import { inlineAliasFixture } from "../../../packages/core/tests/inline-alias-fixture.ts";
+import { outputInterpolationFixture } from "../../../packages/embedded/tests/output-interpolation-fixture.ts";
+import { inheritedRelatedFixture } from "../../../packages/index/tests/inherited-related-fixture.ts";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
 
 test("identifies family-covered modifiers without replacing concrete descriptions", () => {
-  const [entry] = parseCssDocs(
-    `/** @utility layout - Layout.
- * @selector .--display-flex
- * @global
- * @modifier --display-* - Display variants.
- * @modifier --display-flex - Flex layout.
- */ .--display-flex {} .--display-block {} .--position-fixed {}`,
-    { modifierConvention: "rscss" },
-  );
+  const [entry] = parseCssDocs(MODIFIER_FAMILY_CSS, { modifierConvention: "rscss" });
   const html = renderPage(entry);
 
   expect(html).toContain("<code>.--display-block</code></td><td>Family: <code>.--display-*</code>");
@@ -26,88 +42,61 @@ test("identifies family-covered modifiers without replacing concrete description
   expect(html).toContain("<code>.--position-fixed</code></td><td>—");
 });
 
-test("renders part pseudo selectors and aliases without exposing private prose", () => {
-  const [entry] = parseCssDocs(`/** @component card
- * @part .card__body {@as body} - Body.
- * @pseudo body::before {@as decoration} - Public decoration.
- * @pseudo body::after {@private} - Secret decoration.
- */ .card {}
-.card__body::before, .card__body::after {}`);
+test.each([
+  {
+    title: "renders part pseudo selectors and aliases without exposing private prose",
+    css: PART_PSEUDO_CSS,
+    present: [
+      "<code>.card__body::before</code> (part: <code>body</code>; as <code>decoration</code>)",
+      "Public decoration.",
+      "<code>.card__body::after</code> (part: <code>body</code>)",
+    ],
+    absent: "Secret decoration.",
+  },
+  {
+    title: "renders part states with their owners and keeps private state prose out",
+    css: PART_STATE_CSS,
+    present: [
+      "<code>:disabled</code>",
+      "<code>.card__body:disabled</code> (part: <code>body</code>)",
+      "Body disabled.",
+      "<code>.card__footer:disabled</code> (part: <code>card__footer</code>)",
+    ],
+    absent: "Secret state.",
+  },
+  {
+    title: "renders part modifiers with ownership, status, and public prose",
+    css: PART_MODIFIER_CSS,
+    present: [
+      "<code>condensed</code> (<code>.card__body--compact</code>) (part: <code>body</code>)",
+      "Interaction",
+      "Compact body.",
+      "<code>.card__body--secret</code> (part: <code>body</code>)",
+    ],
+    absent: "Secret modifier.",
+  },
+])("$title", ({ css, present, absent }) => {
+  const [entry] = parseCssDocs(css);
   const html = renderPage(entry);
 
-  expect(html).toContain(
-    "<code>.card__body::before</code> (part: <code>body</code>; as <code>decoration</code>)",
-  );
-  expect(html).toContain("Public decoration.");
-  expect(html).toContain("<code>.card__body::after</code> (part: <code>body</code>)");
-  expect(html).not.toContain("Secret decoration.");
+  for (const expected of present) expect(html).toContain(expected);
+
+  expect(html).not.toContain(absent);
 });
 
-test("renders part states with their owners and keeps private state prose out", () => {
-  const [entry] = parseCssDocs(`/** @component card
- * @part .card__body {@as body} - Body.
- * @cssstate body:disabled - Body disabled.
- * @cssstate .card__footer:disabled {@private} - Secret state.
- */ .card:disabled {}
-.card__body:disabled, .card__footer:disabled {}`);
-  const html = renderPage(entry);
+test.each(["refalias", "related", "as"])(
+  "uses configured @%s aliases for custom block links",
+  (alias) => {
+    const { configuration, entry } = inlineAliasFixture(alias);
 
-  expect(html).toContain("<code>:disabled</code>");
-  expect(html).toContain("<code>.card__body:disabled</code> (part: <code>body</code>)");
-  expect(html).toContain("Body disabled.");
-  expect(html).toContain("<code>.card__footer:disabled</code> (part: <code>card__footer</code>)");
-  expect(html).not.toContain("Secret state.");
-});
+    expect(() => renderPage(entry)).toThrow("supply its active configuration");
 
-test("renders part modifiers with ownership, status, and public prose", () => {
-  const [entry] = parseCssDocs(`/** @component card
- * @part .card__body {@as body} - Body.
- * @modifier .card__body--compact {@as condensed} {@interaction} - Compact body.
- * @modifier .card__body--secret {@private} - Secret modifier.
- */ .card {}
-.card__body {}
-.card__body--compact {}
-.card__body--secret {}`);
-  const html = renderPage(entry);
+    const html = renderPage(entry, { configuration });
 
-  expect(html).toContain(
-    "<code>condensed</code> (<code>.card__body--compact</code>) (part: <code>body</code>)",
-  );
-  expect(html).toContain("Interaction");
-  expect(html).toContain("Compact body.");
-  expect(html).toContain("<code>.card__body--secret</code> (part: <code>body</code>)");
-  expect(html).not.toContain("Secret modifier.");
-});
-
-test("uses configured inline aliases to project custom block links", () => {
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({ tagName: "refalias", syntaxKind: "inline", aliasFor: "link" }),
-  );
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "boolean" },
-      },
-    }),
-  );
-  const [entry] = parseCssDocs(
-    "/** @component card\n * @priority true - See {@refalias secret | detail}.\n */ .card {}",
-    { configuration },
-  );
-
-  expect(() => renderPage(entry)).toThrow("supply its active configuration");
-
-  const html = renderPage(entry, { configuration });
-
-  expect(html).toContain("detail");
-  expect(html).not.toContain("secret");
-});
+    expect(html).toContain("detail");
+    expect(html).not.toContain("secret");
+  },
+);
 
 test("renders custom-block states and escapes values without exposing private occurrences", () => {
   const configuration = new CssDocConfiguration();
@@ -158,12 +147,8 @@ test("resolves embedded interpolations before building HTML", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-interpolation-"));
   try {
     const result = buildHtml({
-      css: "/** @component card */ const style = css`.card {} .card--${size} {}`;",
-      sourceKey: "card.js",
-      lang: "js",
+      ...outputInterpolationFixture,
       outDir,
-      resolveInterpolations: (_source, projection) =>
-        projection.interpolations.map((range) => ({ ...range, kind: "literal", value: "big" })),
     });
 
     expect(readFileSync(result.pages[0], "utf8")).toContain("card--big");
@@ -173,12 +158,7 @@ test("resolves embedded interpolations before building HTML", () => {
 });
 
 test("renders dynamic part families and their descriptions", () => {
-  const css =
-    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
-  const start = css.indexOf("aaaa");
-  const [entry] = parseCssDocs(css, {
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const [entry] = dynamicPartFamilyFixture();
   const html = renderPage(entry);
 
   expect(html).toContain("<code>.card__item-*</code>");
@@ -356,31 +336,9 @@ test("HTML related records use safe relative links and omit private targets", ()
 
 test("HTML resolves inherited related records in their provider scope", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-related-provider-"));
-  const workspace = createIndex(
-    `/** @component card
- * @related other - Alternate.
- */ .card {}`,
-    { file: "card.css" },
-  );
-  workspace.entries[0].related[0].inheritedFrom = { name: "base", providerId: "ui" };
-  const provider = createIndex("/** @component other */ .other {}", { file: "other.css" });
-  const providerScope = {
-    complete: true,
-    sources: [{ index: provider, sourceKey: "other.css" }],
-    baseHref: "https://example.test/ui/",
-  };
-  const lookup = {
-    workspace: { complete: true, sources: [{ index: workspace, sourceKey: "card.css" }] },
-    providers: new Map([["ui", providerScope]]),
-  };
   try {
     buildHtml({
-      project: {
-        ...lookup,
-        messages: [],
-        lookupFor: ({ inheritedFromProvider }) =>
-          inheritedFromProvider ? { workspace: providerScope } : lookup,
-      },
+      project: inheritedRelatedFixture("Alternate."),
       outDir,
       destinations: { 'provider(ui, "other.css")::component:other': "controls/other" },
     });
@@ -405,14 +363,15 @@ test("single-record rendering hides unverified inline targets", () => {
   expect(output).not.toContain("unverified-target");
 });
 
-test("renders public structured links in record deprecation guidance", () => {
-  const index = createIndex(`/** @component card
- * @deprecated - Use {@link component:other | Other}; ask {@link component:secret | Hidden}.
- */ .card {}
-/** @component other */ .other {}
-/** @component secret {@private} */ .secret {}`);
+function renderWorkspacePage(css: string) {
+  const index = createIndex(css);
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
-  const page = renderPage(index.entries[0], { lookupFor: () => lookup });
+
+  return renderPage(index.entries[0], { lookupFor: () => lookup });
+}
+
+test("renders public structured links in record deprecation guidance", () => {
+  const page = renderWorkspacePage(DEPRECATION_LINKS_CSS);
 
   expect(page).toContain('Use <a href="./other.html">Other</a>; ask Hidden.');
   expect(page).not.toContain("component:secret");
@@ -452,15 +411,8 @@ test.each(["plain", "markdown"] as const)(
 
 test("renders structured links in HTML member descriptions", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-member-links-"));
-  const css = `/** @component card
- * @modifier .card--busy - See {@link component:other | Other}.
- * @part .card__icon - Use {@link component:other | Icon guide}.
- */ .card {}
-.card--busy {}
-.card__icon {}
-/** @component other */ .other {}`;
   try {
-    buildHtml({ css, sourceKey: "card.css", outDir });
+    buildHtml({ css: MEMBER_LINKS_CSS, sourceKey: "card.css", outDir });
     const page = readFileSync(join(outDir, "card.html"), "utf8");
 
     expect(page).toContain('<a href="./other.html">Other</a>');
@@ -472,17 +424,8 @@ test("renders structured links in HTML member descriptions", () => {
 
 test("renders consumed tokens and their guidance without duplicating declarations", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-tokens-"));
-  const css = `/** @component card
- * @token --card-radius - See {@link component:other | Guide}.
- * @token --card-secret - See {@link component:secret | Hidden}.
- * @token - General <img src="https://example.test/x"> guidance.
- */
-.card { border-radius: var(--card-radius); padding: var(--card-owned); color: var(--card-secret); }
-@property --card-owned { syntax: "<length>"; inherits: false; initial-value: 0px; }
-/** @component other */ .other {}
-/** @component secret {@private} */ .secret {}`;
   try {
-    buildHtml({ css, sourceKey: "card.css", outDir });
+    buildHtml({ css: TOKEN_GUIDANCE_CSS, sourceKey: "card.css", outDir });
     const page = readFileSync(join(outDir, "card.html"), "utf8");
 
     expect(page).toContain("Tokens consumed</h2>");
@@ -506,17 +449,7 @@ test("keeps private token prose out of public HTML", () => {
 });
 
 test("renders documentation names alongside CSS selectors", () => {
-  const [entry] = parseCssDocs(`/** @component button - Button.
- * @modifier .button--busy {@as loading} - Busy.
- * @part .button__icon {@as glyph} - Icon.
- * @wrapper .frame {@as shell} - Frame.
- * @structure
- * .button { .frame {} }
- */
-.button {}
-.button--busy {}
-.button__icon {}
-.frame {}`);
+  const [entry] = parseCssDocs(MEMBER_NAMES_CSS);
   const html = renderPage(entry);
 
   expect(html).toContain("<code>loading</code> (<code>.button--busy</code>)");
@@ -576,21 +509,14 @@ test("private example links project to plain legacy-example text", () => {
  * @example - See {@link component:card}.
  */ .visible {}
 /** @component card {@private} */ .card {}`;
-  const index = createIndex(css);
-  const lookup = { workspace: { complete: true, sources: [{ index }] } };
-  const html = renderPage(index.entries[0], { lookupFor: () => lookup });
+  const html = renderWorkspacePage(css);
 
   expect(html).toContain("See reference.");
   expect(html).not.toContain("component:card");
 });
 
 test("private-link labels stay escaped HTML text", () => {
-  const css = `/** @component visible - Read {@link component:card | <tag>{{secret}}}.
- */ .visible {}
-/** @component card {@private} */ .card {}`;
-  const index = createIndex(css);
-  const lookup = { workspace: { complete: true, sources: [{ index }] } };
-  const html = renderPage(index.entries[0], { lookupFor: () => lookup });
+  const html = renderWorkspacePage(PRIVATE_LINK_LABEL_CSS);
 
   expect(html).not.toContain("{@link");
   expect(html).not.toContain("component:card");
@@ -599,11 +525,7 @@ test("private-link labels stay escaped HTML text", () => {
 });
 
 test("private examples never appear in HTML output", () => {
-  const [entry] = parseCssDocs(`/** @component button
- * @example docs - Visible example.
- * @example docs {@private} - Private example.
- */
-.button {}`);
+  const [entry] = parseCssDocs(PRIVATE_EXAMPLE_CSS);
   const html = renderPage(entry);
 
   expect(html).toContain("Visible example.");
@@ -611,12 +533,7 @@ test("private examples never appear in HTML output", () => {
 });
 
 test("inherited internal-base documentation appears only in explicitly private HTML", () => {
-  const entries = parseCssDocs(`/** @component base {@private} - Secret summary.
- * @example - Secret example.
- */ .base {}
-/** @component child
- * @extends base
- */ .child {}`);
+  const entries = parseCssDocs(INHERITED_PRIVATE_EXAMPLE_CSS);
   const child = entries.find(({ name }) => name === "child")!;
 
   expect(renderPage(child)).not.toContain("Secret");
@@ -628,22 +545,10 @@ test("inherited internal-base documentation appears only in explicitly private H
 });
 
 test("HTML builds preserve public projection and explicitly included private examples", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-private-"));
-  const css = `/** @component child
- * @example docs - Visible example.
- * @example docs {@private} - Secret example.
- */ .child {}`;
-  try {
-    const publicBuild = buildHtml({ css, sourceKey: "fixture.css", outDir });
+  const { publicPage, privatePage } = privateExampleProjection("cssdoc-html-private-", buildHtml);
 
-    expect(readFileSync(publicBuild.pages[0], "utf8")).not.toContain("Secret example.");
-
-    const privateBuild = buildHtml({ css, sourceKey: "fixture.css", outDir, includePrivate: true });
-
-    expect(readFileSync(privateBuild.pages[0], "utf8")).toContain("Secret example.");
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expect(publicPage).not.toContain("Secret example.");
+  expect(privatePage).toContain("Secret example.");
 });
 
 test("HTML respects prose modes for remarks and filtered examples", () => {
@@ -673,13 +578,7 @@ test("HTML respects prose modes for remarks and filtered examples", () => {
 });
 
 test("targeted remarks render beside their modifier without duplication or private leakage", () => {
-  const [entry] = parseCssDocs(`/** @component card
- * @modifier card--old {@deprecated}
- * @remarks deprecation {@for .card--old} - Replace old variant.
- * @remarks deprecation {@for .card--old} {@private} - Private migration detail.
- */
-.card {}
-.card--old {}`);
+  const [entry] = parseCssDocs(PRIVATE_TARGETED_REMARK_CSS);
   const html = renderPage(entry);
 
   expect(html).toContain("<em>Deprecated</em> — Replace old variant.");
@@ -726,16 +625,7 @@ test.each(["markdown", "plain"] as const)(
   (mode) => {
     const configuration = new CssDocConfiguration();
     configuration.setProseSettings({ mode });
-    const [entry] = parseCssDocs(
-      `/** @component card
- * @modifier card--old {@deprecated}
- * @remarks deprecation {@for .card--old} - See {@link url("https://example.com/guide") | Guide}.
- * @remarks deprecation {@for .card--old} {@private} - {@link url("https://example.com/private") | Private}.
- */
-.card {}
-.card--old {}`,
-      { configuration },
-    );
+    const [entry] = parseCssDocs(TARGETED_REMARK_LINKS_CSS, { configuration });
     const html = renderPage(entry);
 
     expect(html).toContain('<a href="https://example.com/guide">Guide</a>');
@@ -869,22 +759,7 @@ test("renders declaration, state, and member facets with missing and supplied de
 });
 
 test("renderPage renders each @variant block under its own labelled heading", () => {
-  const [progress] = parseCssDocs(
-    [
-      "/**",
-      " * @component progress - An upload progress control.",
-      " * @structure",
-      " * @variant wrapped {",
-      " *   label { progress {} }",
-      " * }",
-      " * @variant labelled {",
-      " *   label {}",
-      " *   progress {}",
-      " * }",
-      " */",
-      ".progress {}",
-    ].join("\n"),
-  );
+  const [progress] = parseCssDocs(PROGRESS_VARIANTS_CSS);
   const html = renderPage(progress);
 
   expect(html).toContain("<h4>Variant: wrapped</h4>");
@@ -892,23 +767,7 @@ test("renderPage renders each @variant block under its own labelled heading", ()
 });
 
 test("renderPage lists a nested @variant group's alternatives under a '(choose one)' item", () => {
-  const [row] = parseCssDocs(
-    [
-      "/**",
-      " * @component action-row - A single action, or a small group of them.",
-      " * @structure",
-      " * .action-row {",
-      " *   @variant single {",
-      " *     .action:optional {}",
-      " *   }",
-      " *   @variant group {",
-      " *     .action-group:optional {}",
-      " *   }",
-      " * }",
-      " */",
-      ".action-row {}",
-    ].join("\n"),
-  );
+  const [row] = parseCssDocs(ACTION_ROW_VARIANTS_CSS);
   const html = renderPage(row);
 
   expect(html).toContain("(choose one)");

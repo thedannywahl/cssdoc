@@ -16,6 +16,7 @@ const environmentDefinition = {
   CSSDOC_VSCODE_VERSION: "string.semver",
   CSSDOC_VSIX_VERSION: "string.semver",
   CSSDOC_SERVER_VERSION: "string.semver",
+  CSSDOC_VSIX_TARGET: "string",
   CSSDOC_VSIX_EXTENSIONS: "string",
   CSSDOC_VSIX_REPORT: "string",
   CSSDOC_VSIX_DOCUMENT: "string",
