@@ -30,7 +30,7 @@ function fixture() {
   git("init", "-q", "-b", "main");
   git("config", "user.name", "Fixture");
   git("config", "user.email", "fixture@example.invalid");
-  write("package.json", '{"version":"1.0.0-rc.2"}\n');
+  write("package.json", '{"name":"cssdoc","version":"1.0.0-rc.2"}\n');
   write("packages/core/src/index.ts", "one\ntwo\nthree\nfour\nfive\nsix\nseven\n");
   write(".changeset/old.md", "old note\n");
   write(".changeset/pre/consumed.md", "consumed earlier\n");
@@ -41,7 +41,7 @@ function fixture() {
   write("docs/releases/1.0.0-rc.2/snapshot/schema.json", "released snapshot\n");
   write(".changeset/pre/prior.md", "prior note\n");
   const base = commit("release source");
-  write("package.json", '{"version":"1.0.0"}\n');
+  write("package.json", '{"name":"cssdoc","version":"1.0.0"}\n');
   rmSync(join(root, ".changeset/old.md"));
   rmSync(join(root, ".changeset/pre/consumed.md"));
   write(".changeset/pre/old.md", "old note\n");

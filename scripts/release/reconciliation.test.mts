@@ -76,6 +76,33 @@ function versionRegistry(
   });
 }
 
+function writeVersionMetadata(
+  write: (path: string, contents: string | Uint8Array) => void,
+  version: string,
+  npmTag: "beta" | "rc",
+  changelogs: { root: string; docs: string },
+  rootMetadata: Record<string, unknown> = {},
+): void {
+  write(
+    "package.json",
+    `${JSON.stringify({ name: "cssdoc", version, ...rootMetadata }, null, 2)}\n`,
+  );
+  write("docs/package.json", `${JSON.stringify({ name: "@cssdoc/docs", version }, null, 2)}\n`);
+  write("CHANGELOG.md", changelogs.root);
+  write("docs/CHANGELOG.md", changelogs.docs);
+  write(
+    "release-channel.json",
+    `${JSON.stringify({ version, npmTag, nextVersion: version }, null, 2)}\n`,
+  );
+  write("servers/zed/Cargo.toml", `[package]\nname = "cssdoc-zed"\nversion = "${version}"\n`);
+  write("servers/zed/extension.toml", `id = "cssdoc"\nversion = "${version}"\n`);
+  write(
+    "servers/zed/Cargo.lock",
+    `version = 4\n\n[[package]]\nname = "cssdoc-zed"\nversion = "${version}"\n`,
+  );
+  write("servers/zed/src/lib.rs", `const VERSION: &str = "${version}";\n`);
+}
+
 function fixture() {
   const root = resolve(".test-tmp", `reconcile-${randomUUID()}`);
   mkdirSync(root, { recursive: true });
@@ -95,8 +122,10 @@ function fixture() {
   git("config", "user.name", "Fixture");
   git("config", "user.email", "fixture@example.invalid");
   write("packages/core/src/index.ts", "export const value = 1;\n");
-  write("package.json", '{\n  "version": "1.0.0-beta.2"\n}\n');
-  write("docs/package.json", '{\n  "version": "1.0.0-beta.2"\n}\n');
+  writeVersionMetadata(write, "1.0.0-beta.2", "beta", {
+    root: "# Changelog\n\n## v1.0.0-beta.2\n\nBase release.\n",
+    docs: "# @cssdoc/docs\n\n## 1.0.0-beta.2\n\nBase release.\n",
+  });
   write(".changeset/old.md", "old\n");
   write(".changeset/changed.md", "old summary\n");
   write(".changeset/pre/changed.md", "old archived summary\n");
@@ -106,9 +135,10 @@ function fixture() {
   git("switch", "-qc", "release");
   write("packages/core/src/index.ts", "export const value = 2;\n");
   const hotfix = commit("hotfix");
-  write("package.json", '{\n  "version": "1.0.0-rc.1"\n}\n');
-  write("docs/package.json", '{\n  "version": "1.0.0-rc.1"\n}\n');
-  write("docs/CHANGELOG.md", "# @cssdoc/docs\n\n## 1.0.0-rc.1\n");
+  writeVersionMetadata(write, "1.0.0-rc.1", "rc", {
+    root: "# Changelog\n\n## v1.0.0-rc.1\n\nRelease branch changes.\n\n## v1.0.0-beta.2\n\nBase release.\n",
+    docs: "# @cssdoc/docs\n\n## 1.0.0-rc.1\n\nRelease branch changes.\n",
+  });
   rmSync(join(root, ".changeset/old.md"));
   rmSync(join(root, ".changeset/changed.md"));
   write(".changeset/pre/old.md", "old\n");
@@ -121,6 +151,16 @@ function fixture() {
   );
   const release = commit("version");
   git("switch", "-q", "main");
+  writeVersionMetadata(
+    write,
+    "1.0.0-rc.2",
+    "rc",
+    {
+      root: "# Changelog\n\n## v1.0.0-rc.2\n\nMain release.\n\n## v1.0.0-beta.2\n\nBase release.\n",
+      docs: "# @cssdoc/docs\n\n## 1.0.0-rc.2\n\nMain release.\n",
+    },
+    { mainOnly: true },
+  );
   write(".changeset/new.md", "new note\n");
   write(".changeset/changed.md", "new summary\n");
   write(".changeset/pre/changed.md", "newer archived summary\n");
@@ -167,8 +207,26 @@ test("reconciles release bookkeeping and selected hotfix while preserving new no
 
     expect(staged("packages/core/src/index.ts")).toContain("value = 2");
     expect(staged("package.json")).toContain("1.0.0-rc.1");
+
+    expect(JSON.parse(staged("package.json"))).toMatchObject({ mainOnly: true });
     expect(staged("docs/package.json")).toContain("1.0.0-rc.1");
     expect(staged("docs/CHANGELOG.md")).toContain("1.0.0-rc.1");
+    expect(staged("docs/CHANGELOG.md")).toContain("1.0.0-rc.2");
+
+    const rootChangelog = staged("CHANGELOG.md");
+
+    expect(rootChangelog).toContain("1.0.0-rc.1");
+    expect(rootChangelog).toContain("1.0.0-rc.2");
+    expect(rootChangelog.indexOf("1.0.0-rc.2")).toBeLessThan(rootChangelog.indexOf("1.0.0-rc.1"));
+    expect(JSON.parse(staged("release-channel.json"))).toEqual({
+      version: "1.0.0-rc.1",
+      npmTag: "rc",
+      nextVersion: "1.0.0-rc.1",
+    });
+    expect(staged("servers/zed/Cargo.toml")).toContain('version = "1.0.0-rc.1"');
+    expect(staged("servers/zed/extension.toml")).toContain('version = "1.0.0-rc.1"');
+    expect(staged("servers/zed/Cargo.lock")).toContain('version = "1.0.0-rc.1"');
+    expect(staged("servers/zed/src/lib.rs")).toContain('VERSION: &str = "1.0.0-rc.1"');
     expect(staged(".changeset/changed.md")).toBe("new summary");
     expect(staged(".changeset/new.md")).toBe("new note");
     expect(staged(".changeset/pre/old.md")).toBe("old");
@@ -233,7 +291,7 @@ test.each(["unchanged", "edited", "newer"] as const)(
     const f = fixture();
     try {
       f.git("switch", "-q", "release");
-      f.write("package.json", '{\n  "version": "1.0.0"\n}\n');
+      f.write("package.json", '{\n  "name": "cssdoc",\n  "version": "1.0.0"\n}\n');
       f.write("docs/stable/guide.md", "reusable stable sources\n");
       rmSync(join(f.root, "docs/next/guide.md"));
       f.write(
@@ -285,11 +343,11 @@ test.each(["unchanged", "edited", "newer"] as const)(
   },
 );
 
-test("fails closed on overlapping main bookkeeping instead of discarding changes", () => {
+test("fails closed on overlapping versioned docs output instead of discarding main changes", () => {
   const f = fixture();
   try {
-    f.write("package.json", '{\n  "version": "1.0.0-rc.3"\n}\n');
-    const main = f.commit("new version on main");
+    f.write("docs/releases/1.0.0-rc.1/index.md", "independent main release notes\n");
+    const main = f.commit("edit versioned docs on main");
 
     expect(() =>
       prepareReconciliation(f.root, main, f.hotfix, f.release, [], join(f.root, ".artifact")),
@@ -332,6 +390,61 @@ test("rejects unrelated source changes disguised as version bookkeeping", () => 
     expect(() =>
       prepareReconciliation(f.root, f.main, f.hotfix, release, [], join(f.root, ".artifact")),
     ).toThrow("Unexpected version output");
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test("rejects non-version changes to Zed metadata", () => {
+  const f = fixture();
+  try {
+    f.git("switch", "-q", "release");
+    f.write(
+      "servers/zed/Cargo.toml",
+      `${readFileSync(join(f.root, "servers/zed/Cargo.toml"), "utf8")}description = "authored"\n`,
+    );
+    const release = f.commit("change Zed metadata");
+    f.git("switch", "-q", "main");
+
+    expect(() =>
+      prepareReconciliation(f.root, f.main, f.hotfix, release, [], join(f.root, ".artifact")),
+    ).toThrow("Unexpected non-version Zed metadata");
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test("rejects non-version changes to release-channel metadata", () => {
+  const f = fixture();
+  try {
+    f.git("switch", "-q", "release");
+    f.write(
+      "release-channel.json",
+      `${JSON.stringify({ ...JSON.parse(readFileSync(join(f.root, "release-channel.json"), "utf8")), description: "authored" }, null, 2)}\n`,
+    );
+    const release = f.commit("change release channel metadata");
+    f.git("switch", "-q", "main");
+
+    expect(() =>
+      prepareReconciliation(f.root, f.main, f.hotfix, release, [], join(f.root, ".artifact")),
+    ).toThrow("Unexpected non-version release channel change");
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test("requires the exact clean main checkout", () => {
+  const f = fixture();
+  try {
+    expect(() =>
+      prepareReconciliation(f.root, f.hotfix, f.hotfix, f.release, [], join(f.root, ".artifact")),
+    ).toThrow("clean exact-main checkout");
+
+    f.write("dirty.txt", "uncommitted\n");
+
+    expect(() =>
+      prepareReconciliation(f.root, f.main, f.hotfix, f.release, [], join(f.root, ".artifact")),
+    ).toThrow("clean exact-main checkout");
   } finally {
     rmSync(f.root, { recursive: true, force: true });
   }
