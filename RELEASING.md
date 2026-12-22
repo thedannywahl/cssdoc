@@ -444,6 +444,10 @@ The verified-source Release dispatch:
   error and summary. Each attached VSIX can also be downloaded and sideloaded. Build the current
   host's stable package with `vp run ext:package`, or its preview package with
   `vp run ext:package:preview`.
+- If an extension marketplace fails after the npm/GitHub publication succeeds, dispatch `Release`
+  on the same release branch with the original source SHA, CI run ID/attempt, and CI event; set
+  `retry-extension` and provide the original Release run ID/attempt. The retry verifies the
+  published prerelease proof and republishes only the exact VSIX files from that CI run.
 - `vp run publish:dry` does a full dry-run publish without touching the registry.
 - `vp run zed:package` builds the Zed archive locally with Rust and the `wasm32-wasip2` target.
   Extract it to a permanent directory and use **zed: install dev extension** to select that directory.

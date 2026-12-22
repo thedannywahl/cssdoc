@@ -25,6 +25,19 @@ on:
         description: Reviewed release-line hotfix PR numbers to reconcile into main (comma-separated)
         required: false
         type: string
+      retry-extension:
+        description: Republish preview VSIX files from an already-published release
+        required: false
+        type: boolean
+        default: false
+      publication-run-id:
+        description: Original Release run ID, required for an extension-only retry
+        required: false
+        type: string
+      publication-run-attempt:
+        description: Original Release run attempt, required for an extension-only retry
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -42,6 +55,7 @@ env:
 
 jobs:
   verify-assets:
+    if: ${{ inputs.retry-extension != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -75,6 +89,7 @@ jobs:
         run: vp run artifacts:check-tag
 
   publish:
+    if: ${{ inputs.retry-extension != true }}
     needs: verify-assets
     environment: release
     runs-on: ubuntu-latest
@@ -192,30 +207,92 @@ jobs:
         if: ${{ needs.publish.outputs.prerelease != 'true' }}
         continue-on-error: true
         run: |
-          targets=(darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64)
           packages=(cssdoc-darwin-arm64.vsix cssdoc-darwin-x64.vsix cssdoc-linux-arm64.vsix cssdoc-linux-x64.vsix cssdoc-win32-x64.vsix)
-          vp exec -F cssdoc-vscode vsce publish --no-dependencies --target "${targets[@]}" --packagePath "${packages[@]}" --oidc
+          vp exec -F cssdoc-vscode vsce publish --no-dependencies --packagePath "${packages[@]}" --oidc
       - name: Publish preview to VS Code Marketplace (best-effort)
         id: vsce-preview
         if: ${{ needs.publish.outputs.prerelease == 'true' }}
         continue-on-error: true
         run: |
-          targets=(darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64)
           packages=(cssdoc-darwin-arm64.vsix cssdoc-darwin-x64.vsix cssdoc-linux-arm64.vsix cssdoc-linux-x64.vsix cssdoc-win32-x64.vsix)
-          vp exec -F cssdoc-vscode vsce publish --no-dependencies --pre-release --target "${targets[@]}" --packagePath "${packages[@]}" --oidc
+          vp exec -F cssdoc-vscode vsce publish --no-dependencies --pre-release --packagePath "${packages[@]}" --oidc
       - name: Publish to Open VSX
         id: ovsx
+        if: ${{ needs.publish.outputs.prerelease != 'true' }}
         continue-on-error: true
         run: |
-          targets=(darwin-arm64 darwin-x64 linux-arm64 linux-x64 win32-x64)
           packages=(cssdoc-darwin-arm64.vsix cssdoc-darwin-x64.vsix cssdoc-linux-arm64.vsix cssdoc-linux-x64.vsix cssdoc-win32-x64.vsix)
-          vp exec -F cssdoc-vscode ovsx publish --target "${targets[@]}" --packagePath "${packages[@]}" --trusted-publishing
+          vp exec -F cssdoc-vscode ovsx publish --packagePath "${packages[@]}" --trusted-publishing
+      - name: Publish preview to Open VSX
+        id: ovsx-preview
+        if: ${{ needs.publish.outputs.prerelease == 'true' }}
+        continue-on-error: true
+        run: |
+          packages=(cssdoc-darwin-arm64.vsix cssdoc-darwin-x64.vsix cssdoc-linux-arm64.vsix cssdoc-linux-x64.vsix cssdoc-win32-x64.vsix)
+          vp exec -F cssdoc-vscode ovsx publish --pre-release --packagePath "${packages[@]}" --trusted-publishing
       - name: Report Marketplace failure
-        if: ${{ always() && (steps.vsce.outcome == 'failure' || steps.vsce-preview.outcome == 'failure' || steps.ovsx.outcome == 'failure') }}
+        if: ${{ always() && (steps.vsce.outcome == 'failure' || steps.vsce-preview.outcome == 'failure' || steps.ovsx.outcome == 'failure' || steps.ovsx-preview.outcome == 'failure') }}
         run: |
           echo "::error::An extension marketplace failed; exact VSIX bytes are attached for a verified retry."
           echo "### Extension marketplace publication failed" >> "$GITHUB_STEP_SUMMARY"
           echo "Check the failed publisher. npm and docs publication are independent." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+  retry-extension-publication:
+    if: ${{ inputs.retry-extension == true }}
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          cache: true
+          run-install: |
+            args: [--ignore-scripts]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.source-sha }}
+          path: release-work
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Authorize the published preview and consume exact CI VSIX files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CSSDOC_RELEASE_SHA: ${{ inputs.source-sha }}
+          CSSDOC_CI_RUN_ID: ${{ inputs.run-id }}
+          CSSDOC_CI_RUN_ATTEMPT: ${{ inputs.run-attempt }}
+          CSSDOC_CI_EVENT: ${{ inputs.ci-event }}
+          CSSDOC_CI_BRANCH: ${{ github.ref_name }}
+          PUBLICATION_RUN_ID: ${{ inputs.publication-run-id }}
+          PUBLICATION_RUN_ATTEMPT: ${{ inputs.publication-run-attempt }}
+        run: |
+          node scripts/release/retry-extension-assets.mts
+          cp release-work/.release-artifacts/verified/cssdoc-*.vsix servers/vscode/
+      - name: Publish preview to VS Code Marketplace (best-effort)
+        id: vsce-preview
+        continue-on-error: true
+        run: |
+          packages=(cssdoc-darwin-arm64.vsix cssdoc-darwin-x64.vsix cssdoc-linux-arm64.vsix cssdoc-linux-x64.vsix cssdoc-win32-x64.vsix)
+          vp exec -F cssdoc-vscode vsce publish --no-dependencies --pre-release --packagePath "${packages[@]}" --oidc
+      - name: Publish preview to Open VSX (best-effort)
+        id: ovsx-preview
+        continue-on-error: true
+        run: |
+          packages=(cssdoc-darwin-arm64.vsix cssdoc-darwin-x64.vsix cssdoc-linux-arm64.vsix cssdoc-linux-x64.vsix cssdoc-win32-x64.vsix)
+          vp exec -F cssdoc-vscode ovsx publish --pre-release --packagePath "${packages[@]}" --trusted-publishing
+      - name: Report Marketplace retry failure
+        if: ${{ always() && (steps.vsce-preview.outcome == 'failure' || steps.ovsx-preview.outcome == 'failure') }}
+        run: |
+          echo "::error::A preview extension marketplace retry failed."
+          echo "### Preview extension marketplace retry failed" >> "$GITHUB_STEP_SUMMARY"
           exit 1
 
   update-zed-registry:
