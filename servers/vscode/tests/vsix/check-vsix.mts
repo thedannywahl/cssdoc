@@ -85,15 +85,22 @@ export function readVsixManifest(path: string): typeof VsixManifest.infer {
     `${runtime}/${executable}`,
     `${runtime}/lib.d.ts`,
   ];
-  if (
-    new Set(entries).size !== entries.length ||
-    modes.length !== entries.length ||
-    modes.some((mode) => !isSafeVsixMode(mode, target)) ||
-    required.some((name) => !entries.includes(name)) ||
-    entries.includes("extension/dist/server.cjs") ||
-    entries.some((name) => unsafeZipPath(name))
-  ) {
-    throw new Error("Unsafe or incomplete VSIX inventory.");
+  const issues: string[] = [];
+  if (new Set(entries).size !== entries.length) issues.push("duplicate archive entries");
+  if (modes.length !== entries.length) {
+    issues.push(`found ${modes.length} mode records for ${entries.length} entries`);
+  }
+  const unsafeModes = modes.filter((mode) => !isSafeVsixMode(mode, target));
+  if (unsafeModes.length > 0) issues.push(`unsafe archive file types: ${unsafeModes.join(", ")}`);
+  const missing = required.filter((name) => !entries.includes(name));
+  if (missing.length > 0) issues.push(`missing required entries: ${missing.join(", ")}`);
+  if (entries.includes("extension/dist/server.cjs")) issues.push("legacy CommonJS server bundle");
+  const unsafeEntries = entries.filter((name) => unsafeZipPath(name));
+  if (unsafeEntries.length > 0) {
+    issues.push(`unsafe archive paths: ${unsafeEntries.slice(0, 5).join(", ")}`);
+  }
+  if (issues.length > 0) {
+    throw new Error(`Unsafe or incomplete VSIX inventory: ${issues.join("; ")}`);
   }
   const runtimeMetadata: unknown = JSON.parse(
     execFileSync(
