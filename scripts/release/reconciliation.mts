@@ -2,6 +2,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+
+import { type } from "arktype";
 
 import { parseDocsVersions } from "../../docs/.vitepress/versions/version-registry.ts";
 import type { PublicationIdentity } from "./publication-proof.mts";
@@ -9,10 +12,43 @@ import { compareReleases } from "./release-version.mts";
 
 /** Git tree entries needed for safe Changeset reconciliation. */
 type Entry = { mode: string; oid: string };
+/** Workspace manifests carry arbitrary package metadata around a generated version field. */
+type JsonRecord = Record<string, unknown>;
 /** Documentation version state including author-maintained extra fields. */
 type Registry = ReturnType<typeof parseDocsVersions>;
 /** The registry is merged separately from generated text patches. */
 const registryPath = "docs/.vitepress/versions/versions.jsonc";
+/** Version preparation owns only the release channel fields in this generated manifest. */
+const releaseChannelPath = "release-channel.json";
+/** These Zed files contain a single generated package version alongside authored data. */
+const zedVersionPaths = new Set([
+  "servers/zed/Cargo.lock",
+  "servers/zed/Cargo.toml",
+  "servers/zed/extension.toml",
+  "servers/zed/src/lib.rs",
+]);
+/** Release output files whose generated version fields are merged separately. */
+const versionOutputPaths = new Set([registryPath, releaseChannelPath, ...zedVersionPaths]);
+/** Version section headings in generated package changelogs. */
+const changelogHeading = /^## v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
+/** CRLF line ending, removed only while recognizing generated headings. */
+const carriageReturn = /\r$/;
+/** TOML version assignments in generated Zed metadata. */
+const tomlVersion = /^\s*version\s*=\s*"([^"]+)"\s*$/;
+/** Rust extension version constant. */
+const rustVersion = /^const VERSION: &str = "([^"]+)";$/;
+/** TOML section heading. */
+const tomlSection = /^\[[^\]]+\]$/;
+/** Package identity and version fields are validated before reconciliation. */
+const PackageManifest = type({ name: "string", version: "string.semver" });
+/** Published release channel fields copied from the exact version commit. */
+const ReleaseChannel = type({
+  version: "string.semver",
+  npmTag: "string",
+  nextVersion: "string.semver",
+});
+/** SemVer schema shared by generated text version fields. */
+const ReleaseVersion = type("string.semver");
 /** Only explicitly selected, merged hotfix PRs may contribute these source trees. */
 const hotfixPath =
   /^(?:packages|emitters|generators|plugins|servers)\/[^/]+\/(?:src|test|tests)\/|^syntaxes\/[^/]+\/[^/]+\/(?:src|test|tests)\//;
@@ -119,6 +155,11 @@ function entries(root: string, ref: string): Map<string, Entry> {
   );
 }
 
+/** Look up a path in an immutable tree. */
+function entryAt(root: string, ref: string, path: string): Entry | undefined {
+  return entries(root, ref).get(path);
+}
+
 /** Stage a blob without executing or checking out its contents. */
 function stage(root: string, path: string, entry: Entry | undefined): void {
   if (!entry) {
@@ -127,6 +168,272 @@ function stage(root: string, path: string, entry: Entry | undefined): void {
   }
   if (!["100644", "100755"].includes(entry.mode)) throw new Error(`Unsafe release file: ${path}`);
   git(root, "update-index", "--add", "--cacheinfo", `${entry.mode},${entry.oid},${path}`);
+}
+
+/** Narrow parsed JSON before editing generated version fields. */
+function isJsonRecord(value: unknown): value is JsonRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Read a JSON object from an immutable commit. */
+function jsonRecord(root: string, ref: string, path: string): JsonRecord {
+  const contents: unknown = JSON.parse(
+    execFileSync("git", ["show", `${ref}:${path}`], { cwd: root, encoding: "utf8" }),
+  );
+  if (!isJsonRecord(contents)) throw new Error(`Expected a JSON object in ${ref}:${path}.`);
+  return contents;
+}
+
+/** Store generated text as a regular file while preserving the target tree's mode. */
+function stageContents(root: string, path: string, entry: Entry, contents: string): void {
+  const oid = execFileSync("git", ["hash-object", "-w", "--stdin"], {
+    cwd: root,
+    input: contents,
+    encoding: "utf8",
+  }).trim();
+  stage(root, path, { mode: entry.mode, oid });
+}
+
+/** Compare package manifests without their generated version fields. */
+function withoutVersion(record: JsonRecord): JsonRecord {
+  return Object.fromEntries(Object.entries(record).filter(([key]) => key !== "version"));
+}
+
+/** Merge only the generated version field into main's package manifest. */
+function mergePackageManifest(
+  root: string,
+  main: string,
+  base: string,
+  version: string,
+  path: string,
+): void {
+  const mainEntry = entryAt(root, main, path);
+  if (!mainEntry) return;
+  const baseManifest = jsonRecord(root, base, path);
+  const releaseManifest = jsonRecord(root, version, path);
+  const baseIdentity = PackageManifest.assert(baseManifest);
+  const releaseIdentity = PackageManifest.assert(releaseManifest);
+  if (
+    baseIdentity.name !== releaseIdentity.name ||
+    !isDeepStrictEqual(withoutVersion(baseManifest), withoutVersion(releaseManifest))
+  ) {
+    throw new Error(`Unexpected non-version package manifest change: ${path}`);
+  }
+  const currentManifest = jsonRecord(root, main, path);
+  const currentIdentity = PackageManifest.assert(currentManifest);
+  if (currentIdentity.name !== releaseIdentity.name) {
+    throw new Error(`Package identity changed on main: ${path}`);
+  }
+  currentManifest.version = releaseIdentity.version;
+  stageContents(root, path, mainEntry, `${JSON.stringify(currentManifest, null, 2)}\n`);
+}
+
+/** Parse generated version headings while preserving each complete release section. */
+function changelogSections(contents: string): { prefix: string; sections: Map<string, string> } {
+  const prefix: string[] = [];
+  const sections = new Map<string, string>();
+  let version: string | undefined;
+  let section: string[] = [];
+  for (const line of contents.split("\n")) {
+    const heading = changelogHeading.exec(line.replace(carriageReturn, ""));
+    if (heading) {
+      if (version) sections.set(version, section.join("\n").trimEnd());
+      version = heading[1];
+      section = [line];
+    } else if (version) {
+      section.push(line);
+    } else {
+      prefix.push(line);
+    }
+  }
+  if (version) sections.set(version, section.join("\n").trimEnd());
+  return { prefix: prefix.join("\n").trimEnd(), sections };
+}
+
+/** Combine authored main history with every release section from the published line. */
+function mergeChangelog(main: string, release: string, path: string): string {
+  const current = changelogSections(main);
+  const incoming = changelogSections(release);
+  const sections = new Map(current.sections);
+  for (const [version, contents] of incoming.sections) {
+    const existing = sections.get(version);
+    if (existing !== undefined && existing !== contents) {
+      throw new Error(
+        `Conflicting ${version} changelog sections require manual resolution: ${path}`,
+      );
+    }
+    sections.set(version, contents);
+  }
+  if (sections.size === 0) throw new Error(`No version sections found in changelog: ${path}`);
+  const prefix = current.prefix || incoming.prefix;
+  const ordered = [...sections].sort(([left], [right]) => compareReleases(right, left));
+  return `${prefix ? `${prefix}\n\n` : ""}${ordered.map(([, contents]) => contents).join("\n\n")}\n`;
+}
+
+/** Restrict a TOML file to the requested table, or its root fields. */
+function tomlRange(lines: string[], section: string | undefined): { start: number; end: number } {
+  if (section === undefined) {
+    const end = lines.findIndex((line) => tomlSection.test(line));
+    return { start: 0, end: end === -1 ? lines.length : end };
+  }
+  const start = lines.indexOf(section);
+  if (start === -1) return { start: 0, end: 0 };
+  const next = lines.findIndex((line, index) => index > start && tomlSection.test(line));
+  return { start, end: next === -1 ? lines.length : next };
+}
+
+/** Find the one Cargo.lock package record owned by the extension. */
+function cargoLockRange(lines: string[]): { start: number; end: number } {
+  const nameIndex = lines.indexOf('name = "cssdoc-zed"');
+  if (nameIndex === -1) return { start: 0, end: 0 };
+  const start = lines.lastIndexOf("[[package]]", nameIndex);
+  if (start === -1) return { start: 0, end: 0 };
+  const next = lines.indexOf("[[package]]", nameIndex + 1);
+  return { start, end: next === -1 ? lines.length : next };
+}
+
+/** Select only the lines that can contain the generated version field. */
+function zedVersionRange(lines: string[], path: string): { start: number; end: number } {
+  switch (path) {
+    case "servers/zed/Cargo.toml":
+      return tomlRange(lines, "[package]");
+    case "servers/zed/extension.toml":
+      return tomlRange(lines, undefined);
+    case "servers/zed/Cargo.lock":
+      return cargoLockRange(lines);
+    default:
+      return { start: 0, end: lines.length };
+  }
+}
+
+/** Reconcile one generated version field in the Zed extension metadata. */
+function zedVersionField(
+  contents: string,
+  path: string,
+): { version: string; replace: (value: string) => string } {
+  const lines = contents.split("\n");
+  const { start, end } = zedVersionRange(lines, path);
+  const pattern = path === "servers/zed/src/lib.rs" ? rustVersion : tomlVersion;
+  const matches: Array<{ index: number; value: string; start: number; end: number }> = [];
+  for (let index = start; index < end; index++) {
+    const match = pattern.exec(lines[index]);
+    if (!match) continue;
+    const line = lines[index];
+    matches.push({
+      index,
+      value: match[1],
+      start: line.indexOf('"') + 1,
+      end: line.lastIndexOf('"'),
+    });
+  }
+  if (matches.length !== 1) throw new Error(`Expected one generated version field in ${path}.`);
+  const field = matches[0];
+  return {
+    version: ReleaseVersion.assert(field.value),
+    replace: (value) =>
+      lines
+        .map((line, index) =>
+          index === field.index
+            ? `${line.slice(0, field.start)}${value}${line.slice(field.end)}`
+            : line,
+        )
+        .join("\n"),
+  };
+}
+
+/** Stage a Zed version change without replacing unrelated main-branch edits. */
+function mergeZedVersion(
+  root: string,
+  main: string,
+  base: string,
+  version: string,
+  path: string,
+): void {
+  const mainEntry = entryAt(root, main, path);
+  if (!mainEntry) return;
+  const baseField = zedVersionField(
+    execFileSync("git", ["show", `${base}:${path}`], { cwd: root, encoding: "utf8" }),
+    path,
+  );
+  const releaseField = zedVersionField(
+    execFileSync("git", ["show", `${version}:${path}`], { cwd: root, encoding: "utf8" }),
+    path,
+  );
+  const currentField = zedVersionField(
+    execFileSync("git", ["show", `${main}:${path}`], { cwd: root, encoding: "utf8" }),
+    path,
+  );
+  if (baseField.replace("__version__") !== releaseField.replace("__version__")) {
+    throw new Error(`Unexpected non-version Zed metadata change: ${path}`);
+  }
+  stageContents(root, path, mainEntry, currentField.replace(releaseField.version));
+}
+
+/** Reconcile the release channel fields without replacing other main metadata. */
+function mergeReleaseChannel(root: string, main: string, base: string, version: string): void {
+  const mainEntry = entryAt(root, main, releaseChannelPath);
+  if (!mainEntry) return;
+  const baseChannel = jsonRecord(root, base, releaseChannelPath);
+  const releaseChannel = jsonRecord(root, version, releaseChannelPath);
+  ReleaseChannel.assert(baseChannel);
+  const releaseIdentity = ReleaseChannel.assert(releaseChannel);
+  const versionFields = new Set(["version", "npmTag", "nextVersion"]);
+  const withoutVersionFields = (record: JsonRecord) =>
+    Object.fromEntries(Object.entries(record).filter(([key]) => !versionFields.has(key)));
+  if (!isDeepStrictEqual(withoutVersionFields(baseChannel), withoutVersionFields(releaseChannel))) {
+    throw new Error("Unexpected non-version release channel change.");
+  }
+  const currentChannel = jsonRecord(root, main, releaseChannelPath);
+  ReleaseChannel.assert(currentChannel);
+  currentChannel.version = releaseIdentity.version;
+  currentChannel.npmTag = releaseIdentity.npmTag;
+  currentChannel.nextVersion = releaseIdentity.nextVersion;
+  stageContents(
+    root,
+    releaseChannelPath,
+    mainEntry,
+    `${JSON.stringify(currentChannel, null, 2)}\n`,
+  );
+}
+
+/** Identify package manifests whose generated version is reconciled separately. */
+function isPackageManifest(path: string): boolean {
+  return path === "package.json" || path.endsWith("/package.json");
+}
+
+/** Identify changelogs whose release sections are merged separately. */
+function isChangelog(path: string): boolean {
+  return path === "CHANGELOG.md" || path.endsWith("/CHANGELOG.md");
+}
+
+/** Apply only release-owned generated fields, leaving the rest of main's files intact. */
+function mergeChangelogFile(root: string, main: string, version: string, path: string): void {
+  const mainEntry = entryAt(root, main, path);
+  const releaseEntry = entryAt(root, version, path);
+  if (!releaseEntry) throw new Error(`Published release removed a changelog: ${path}`);
+  const mainContents = mainEntry
+    ? execFileSync("git", ["show", `${main}:${path}`], { cwd: root, encoding: "utf8" })
+    : "";
+  const releaseContents = execFileSync("git", ["show", `${version}:${path}`], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  stageContents(
+    root,
+    path,
+    mainEntry ?? releaseEntry,
+    mergeChangelog(mainContents, releaseContents, path),
+  );
+}
+
+/** Select release paths handled by the ordinary three-way patch. */
+function patchableReleasePaths(paths: string[], includePreview: boolean): string[] {
+  return paths
+    .filter((path) => !versionOutputPaths.has(path))
+    .filter((path) => !isPackageManifest(path))
+    .filter((path) => !isChangelog(path))
+    .filter((path) => !changesetPath.test(path))
+    .filter((path) => includePreview || !path.startsWith("docs/next/"));
 }
 
 /** Apply a three-way patch to the owned index; any unresolved conflict aborts preparation. */
@@ -146,6 +453,7 @@ function applyPatch(root: string, patch: Buffer): void {
 
 /** Produce a patch for selected paths, never executing release or generated files. */
 function diff(root: string, before: string, after: string, paths: string[]): Buffer {
+  if (paths.length === 0) return Buffer.alloc(0);
   return execFileSync(
     "git",
     ["diff", "--binary", "--full-index", "--no-renames", before, after, "--", ...paths],
@@ -299,7 +607,13 @@ function integratePublishedSource(
 }
 
 /** Apply generated release files while preserving independent main previews. */
-function applyReleaseOutput(root: string, main: string, base: string, version: string): Registry {
+function applyReleaseOutput(
+  root: string,
+  main: string,
+  base: string,
+  version: string,
+  releasePaths: string[],
+): Registry {
   const registry = (ref: string): Registry =>
     parseDocsVersions(
       execFileSync("git", ["show", `${ref}:${registryPath}`], { cwd: root, encoding: "utf8" }),
@@ -310,14 +624,20 @@ function applyReleaseOutput(root: string, main: string, base: string, version: s
   const retirePreview =
     merged.next === undefined && consumedPreviewSources(root, main, base, version);
   const seedPreview = seedPreviewSources(root, main, base, mainRegistry, releaseRegistry);
-  const excluded = [
-    ".",
-    ":(exclude).changeset/*.md",
-    ":(exclude).changeset/pre/*.md",
-    `:(exclude)${registryPath}`,
-    ...(retirePreview || seedPreview ? [] : [":(exclude)docs/next/**"]),
-  ];
-  applyPatch(root, diff(root, base, version, excluded));
+  const patchPaths = patchableReleasePaths(releasePaths, retirePreview || seedPreview);
+  applyPatch(root, diff(root, base, version, patchPaths));
+  for (const manifestPath of releasePaths.filter((path) => isPackageManifest(path))) {
+    mergePackageManifest(root, main, base, version, manifestPath);
+  }
+  for (const changelogPath of releasePaths.filter((path) => isChangelog(path))) {
+    mergeChangelogFile(root, main, version, changelogPath);
+  }
+  if (releasePaths.includes(releaseChannelPath)) {
+    mergeReleaseChannel(root, main, base, version);
+  }
+  for (const releasePath of releasePaths.filter((path) => zedVersionPaths.has(path))) {
+    mergeZedVersion(root, main, base, version, releasePath);
+  }
   return merged;
 }
 
@@ -348,7 +668,7 @@ export function prepareReconciliation(
     .filter(Boolean);
   const unexpected = releasePaths.filter((path) => !managedReleasePath(path));
   if (unexpected.length > 0) throw new Error(`Unexpected version output: ${unexpected.join(", ")}`);
-  const merged = applyReleaseOutput(root, main, base, version);
+  const merged = applyReleaseOutput(root, main, base, version, releasePaths);
   reconcileNotes(root, base, version, source.notesCurrent);
   const contents = formatRegistry(merged);
   const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], {
