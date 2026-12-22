@@ -103,6 +103,26 @@ function writeVersionMetadata(
   write("servers/zed/src/lib.rs", `const VERSION: &str = "${version}";\n`);
 }
 
+function writeVscodeMetadata(
+  write: (path: string, contents: string | Uint8Array) => void,
+  extensionVersion: string,
+  serverVersion: string,
+  metadata: Record<string, unknown> = {},
+): void {
+  write(
+    "servers/vscode/package.json",
+    `${JSON.stringify(
+      {
+        name: "cssdoc-vscode",
+        version: extensionVersion,
+        cssdoc: { ...metadata, serverVersion },
+      },
+      null,
+      2,
+    )}\n`,
+  );
+}
+
 function fixture() {
   const root = resolve(".test-tmp", `reconcile-${randomUUID()}`);
   mkdirSync(root, { recursive: true });
@@ -126,6 +146,7 @@ function fixture() {
     root: "# Changelog\n\n## v1.0.0-beta.2\n\nBase release.\n",
     docs: "# @cssdoc/docs\n\n## 1.0.0-beta.2\n\nBase release.\n",
   });
+  writeVscodeMetadata(write, "1.0.1005", "1.0.0-beta.2");
   write(".changeset/old.md", "old\n");
   write(".changeset/changed.md", "old summary\n");
   write(".changeset/pre/changed.md", "old archived summary\n");
@@ -139,6 +160,7 @@ function fixture() {
     root: "# Changelog\n\n## v1.0.0-rc.1\n\nRelease branch changes.\n\n## v1.0.0-beta.2\n\nBase release.\n",
     docs: "# @cssdoc/docs\n\n## 1.0.0-rc.1\n\nRelease branch changes.\n",
   });
+  writeVscodeMetadata(write, "1.0.1006", "1.0.0-rc.1");
   rmSync(join(root, ".changeset/old.md"));
   rmSync(join(root, ".changeset/changed.md"));
   write(".changeset/pre/old.md", "old\n");
@@ -161,6 +183,7 @@ function fixture() {
     },
     { mainOnly: true },
   );
+  writeVscodeMetadata(write, "1.0.1007", "1.0.0-rc.2", { mainOnly: true });
   write(".changeset/new.md", "new note\n");
   write(".changeset/changed.md", "new summary\n");
   write(".changeset/pre/changed.md", "newer archived summary\n");
@@ -210,6 +233,10 @@ test("reconciles release bookkeeping and selected hotfix while preserving new no
 
     expect(JSON.parse(staged("package.json"))).toMatchObject({ mainOnly: true });
     expect(staged("docs/package.json")).toContain("1.0.0-rc.1");
+    expect(JSON.parse(staged("servers/vscode/package.json"))).toMatchObject({
+      version: "1.0.1006",
+      cssdoc: { serverVersion: "1.0.0-rc.1", mainOnly: true },
+    });
     expect(staged("docs/CHANGELOG.md")).toContain("1.0.0-rc.1");
     expect(staged("docs/CHANGELOG.md")).toContain("1.0.0-rc.2");
 
