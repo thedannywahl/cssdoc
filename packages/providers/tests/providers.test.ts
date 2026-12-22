@@ -22,6 +22,38 @@ import {
 } from "../src/index.ts";
 import { index } from "./provider-fixture.ts";
 
+const priorityConfiguration = (
+  value: { kind: "enum"; values: string[] } | { kind: "boolean" } | { kind: "string" },
+  options: { placement?: "either" | "header"; inlineTags?: string[] } = {},
+) => {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({
+      tagName: "priority",
+      syntaxKind: "block",
+      customBlock: {
+        identity: "example/priority",
+        revision: 1,
+        placement: options.placement ?? "header",
+        value,
+        ...(options.inlineTags ? { inlineTags: options.inlineTags } : {}),
+      },
+    }),
+  );
+  return configuration;
+};
+
+const highlightedText = (
+  text: string,
+  tokens: ReturnType<typeof highlightDocComment>,
+  role: (typeof tokens)[number]["role"],
+) =>
+  tokens.filter((token) => token.role === role).map((token) => text.slice(token.start, token.end));
+
+const expectOrderedTokens = (tokens: ReturnType<typeof highlightDocComment>) => {
+  expect(tokens.every((token, i) => i === 0 || tokens[i - 1].end <= token.start)).toBe(true);
+};
+
 test("reports unsupported functional modifier subjects instead of a missing selector", () => {
   const sourceIndex = createIndex(`/** @component card
  * @modifier :is(.card--x, .card--y) - Either.
@@ -133,18 +165,9 @@ test.each([
 });
 
 test("reports typed custom-block value problems at their authored ranges", () => {
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "either",
-        value: { kind: "enum", values: ["low", "high"] },
-      },
-    }),
+  const configuration = priorityConfiguration(
+    { kind: "enum", values: ["low", "high"] },
+    { placement: "either" },
   );
   const source = `/** @component button - A button.
  * @priority high - Main.
@@ -169,19 +192,7 @@ test("reports typed custom-block value problems at their authored ranges", () =>
 });
 
 test("does not invent a diagnostic location for a typed occurrence without a source range", () => {
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "boolean" },
-      },
-    }),
-  );
+  const configuration = priorityConfiguration({ kind: "boolean" });
   const sourceIndex = createIndex("/** @component button\n * @priority invalid\n */ .button {}", {
     configuration,
   });
@@ -194,20 +205,7 @@ test("does not invent a diagnostic location for a typed occurrence without a sou
 });
 
 test("checks custom-block inline metadata against its declared permissions", () => {
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "string" },
-        inlineTags: ["private"],
-      },
-    }),
-  );
+  const configuration = priorityConfiguration({ kind: "string" }, { inlineTags: ["private"] });
   const sourceIndex = createIndex(
     `/** @component button - A button.
  * @priority high {@private} - Secret.
@@ -221,18 +219,8 @@ test("checks custom-block inline metadata against its declared permissions", () 
 });
 
 test("resolves chained custom-tag aliases in diagnostics", () => {
-  const configuration = new CssDocConfiguration();
+  const configuration = priorityConfiguration({ kind: "enum", values: ["high"] });
   configuration.addTagDefinitions([
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "enum", values: ["high"] },
-      },
-    }),
     new CssDocTagDefinition({ tagName: "rank", syntaxKind: "block", aliasFor: "priority" }),
     new CssDocTagDefinition({ tagName: "order", syntaxKind: "block", aliasFor: "rank" }),
   ]);
@@ -253,19 +241,7 @@ test("resolves chained custom-tag aliases in diagnostics", () => {
 });
 
 test("accepts an undivided typed header value without a prose-divider diagnostic", () => {
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "enum", values: ["high"] },
-      },
-    }),
-  );
+  const configuration = priorityConfiguration({ kind: "enum", values: ["high"] });
   const sourceIndex = createIndex(
     "/** @component button - Button.\n * @priority high\n */ .button {}",
     { configuration },
@@ -279,19 +255,8 @@ test("accepts an undivided typed header value without a prose-divider diagnostic
 });
 
 test("accepts chained aliases for permitted private metadata", () => {
-  const configuration = new CssDocConfiguration();
+  const configuration = priorityConfiguration({ kind: "string" }, { inlineTags: ["hidden"] });
   configuration.addTagDefinitions([
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "string" },
-        inlineTags: ["hidden"],
-      },
-    }),
     new CssDocTagDefinition({ tagName: "hidden", syntaxKind: "inline", aliasFor: "concealed" }),
     new CssDocTagDefinition({ tagName: "concealed", syntaxKind: "inline", aliasFor: "private" }),
   ]);
@@ -554,9 +519,8 @@ test("block highlighting follows scanner ownership and configuration", () => {
     ["@example", "example"],
     ["@custom", "custom"],
   ]);
-  expect(
-    tokens.every((token, position) => position === 0 || tokens[position - 1].end <= token.start),
-  ).toBe(true);
+
+  expectOrderedTokens(tokens);
 });
 
 test("block highlighting retains incomplete fences and nested CSS scope ownership", () => {
@@ -597,18 +561,16 @@ test("inline highlighting shares configured vocabulary and Markdown code boundar
   config.addTagDefinition(new CssDocTagDefinition({ tagName: "note", syntaxKind: "inline" }));
   const tokens = highlightDocComment(text, config);
 
-  expect(
-    tokens
-      .filter((token) => token.role === "inlineTag")
-      .map((token) => text.slice(token.start, token.end)),
-  ).toEqual(["@link", "@note", "@link"]);
+  expect(highlightedText(text, tokens, "inlineTag")).toEqual(["@link", "@note", "@link"]);
   expect(
     tokens.some(
       (token) =>
         token.role === "inlineContent" && text.slice(token.start, token.end) === "button | Action",
     ),
   ).toBe(true);
-  expect(tokens.every((token, i) => i === 0 || tokens[i - 1].end <= token.start)).toBe(true);
+
+  expectOrderedTokens(tokens);
+
   expect(tokens.every((token) => !text.slice(token.start, token.end).includes("\n"))).toBe(true);
 
   config.setSupportForTag(config.tryGetTagDefinition("link")!, false);
@@ -625,27 +587,15 @@ test("plain prose highlights inline tags in backticks but not fences", () => {
   const config = new CssDocConfiguration();
   config.setProseSettings({ mode: "plain" });
 
-  expect(
-    highlightDocComment(text, config)
-      .filter((token) => token.role === "inlineTag")
-      .map((token) => text.slice(token.start, token.end)),
-  ).toEqual(["@link"]);
+  expect(highlightedText(text, highlightDocComment(text, config), "inlineTag")).toEqual(["@link"]);
 });
 
 test("Markdown syntax inside inline labels doesn't override the inline tag", () => {
   const text = "/** @remarks - {@link button | `plain` label} `{@link hidden}` */";
   const tokens = highlightDocComment(text);
 
-  expect(
-    tokens
-      .filter((token) => token.role === "inlineContent")
-      .map((token) => text.slice(token.start, token.end)),
-  ).toEqual(["button | `plain` label"]);
-  expect(
-    tokens
-      .filter((token) => token.role === "inlineTag")
-      .map((token) => text.slice(token.start, token.end)),
-  ).toEqual(["@link"]);
+  expect(highlightedText(text, tokens, "inlineContent")).toEqual(["button | `plain` label"]);
+  expect(highlightedText(text, tokens, "inlineTag")).toEqual(["@link"]);
 });
 
 test("shared highlighting separates header arguments, metadata, and the prose divider", () => {
@@ -658,18 +608,11 @@ test("shared highlighting separates header arguments, metadata, and the prose di
   ].join("\r\n");
   const tokens = highlightDocComment(text);
 
-  expect(
-    tokens
-      .filter((token) => token.role === "argument")
-      .map((token) => text.slice(token.start, token.end)),
-  ).toEqual(["button", '[data-slot="action"]']);
-  expect(
-    tokens
-      .filter((token) => token.role === "divider")
-      .map((token) => text.slice(token.start, token.end)),
-  ).toEqual(["-", "-", "-"]);
+  expect(highlightedText(text, tokens, "argument")).toEqual(["button", '[data-slot="action"]']);
+  expect(highlightedText(text, tokens, "divider")).toEqual(["-", "-", "-"]);
   expect(tokens.some((token) => token.tag === "private" && token.role === "inlineTag")).toBe(true);
-  expect(tokens.every((token, i) => i === 0 || tokens[i - 1].end <= token.start)).toBe(true);
+
+  expectOrderedTokens(tokens);
 });
 
 test("shared Markdown highlighting respects modes, nested syntax, inline tags, and code", () => {
@@ -684,7 +627,8 @@ test("shared Markdown highlighting respects modes, nested syntax, inline tags, a
   expect(tokens.filter((token) => token.role === "inlineTag").map((token) => token.tag)).toEqual([
     "link",
   ]);
-  expect(tokens.every((token, i) => i === 0 || tokens[i - 1].end <= token.start)).toBe(true);
+
+  expectOrderedTokens(tokens);
 
   config.setProseSettings({ mode: "plain" });
 
@@ -719,7 +663,8 @@ test("structure highlights CSS tokens without coloring quoted or commented selec
     ["structurePunctuation", "}"],
     ["structurePunctuation", "}"],
   ]);
-  expect(tokens.every((token, i) => i === 0 || tokens[i - 1].end <= token.start)).toBe(true);
+
+  expectOrderedTokens(tokens);
 });
 
 test("directive separators retain whitespace and comma handling", () => {
@@ -1097,9 +1042,11 @@ test.each([
   for (const fragment of expected) expect(card).toContain(fragment);
 });
 
-test("the hover Structure block carries @wrapper prose as a trailing comment", () => {
-  const idx = createIndex(
-    [
+test.each([
+  {
+    title: "the hover Structure block carries @wrapper prose as a trailing comment",
+    name: "badge",
+    css: [
       "/**",
       " * @component badge - A badge.",
       " * @slot — target",
@@ -1109,11 +1056,32 @@ test("the hover Structure block carries @wrapper prose as a trailing comment", (
       " */",
       ".badge {}",
     ].join("\n"),
-    { modifierConvention: "rscss" },
-  );
-  const card = hoverForClass("badge", "badge", idx, "full")?.contents ?? "";
+    contains: [".badge-wrapper { /* Optional; anchors the badge over a target. */"],
+    excludes: [],
+  },
+  {
+    title: "hoverForClass: a fenced @example renders as Markdown verbatim (prose + code)",
+    name: "alert",
+    css: [
+      "/**",
+      " * @component alert - An alert.",
+      " * @example -",
+      " * Prose before.",
+      " * ```html",
+      ' * <div class="alert"></div>',
+      " * ```",
+      " */",
+      ".alert {}",
+    ].join("\n"),
+    contains: ["Prose before.", "```html"],
+    excludes: ["```html\nProse before."],
+  },
+])("$title", ({ name, css, contains, excludes }) => {
+  const idx = createIndex(css, { modifierConvention: "rscss" });
+  const card = hoverForClass(name, name, idx, "full")?.contents ?? "";
 
-  expect(card).toContain(".badge-wrapper { /* Optional; anchors the badge over a target. */");
+  for (const fragment of contains) expect(card).toContain(fragment);
+  for (const fragment of excludes) expect(card).not.toContain(fragment);
 });
 
 test("structure-unknown-selector accepts an optional-ancestor wrapper root (self below it), else flags", () => {
@@ -1190,28 +1158,6 @@ test("hoverForCustomProperty resolves the var() chain and shows the terminal val
 
   expect(h).toContain("`var(--stroke-info)`"); // the declared value
   expect(h).toContain("Resolves to: `#0770a3`"); // followed through to a literal
-});
-
-test("hoverForClass: a fenced @example renders as Markdown verbatim (prose + code)", () => {
-  const idx = createIndex(
-    [
-      "/**",
-      " * @component alert - An alert.",
-      " * @example -",
-      " * Prose before.",
-      " * ```html",
-      ' * <div class="alert"></div>',
-      " * ```",
-      " */",
-      ".alert {}",
-    ].join("\n"),
-    { modifierConvention: "rscss" },
-  );
-  const h = hoverForClass("alert", "alert", idx, "full")?.contents ?? "";
-
-  expect(h).toContain("Prose before.");
-  expect(h).toContain("```html");
-  expect(h).not.toContain("```html\nProse before."); // prose isn't swallowed into a code fence
 });
 
 test("hoverForClass: an empty sectionOrder falls back to the default order (not a blank card)", () => {

@@ -9,6 +9,14 @@ import { createConfigLoader, CssDocConfigFile } from "../src/index.ts";
 const writeConfigFile = (path: string, value: object): void =>
   writeFileSync(path, JSON.stringify({ configVersion: 1, ...value }));
 
+function loadValidConfigFile(dir: string, name: string) {
+  const config = CssDocConfigFile.loadFile(join(dir, name));
+
+  expect(config.getErrorSummary()).toBe("");
+
+  return config;
+}
+
 function withConfigFiles(
   prefix: string,
   run: (dir: string, write: (name: string, value: object) => void) => void,
@@ -49,9 +57,8 @@ test("file lint policies merge in layer and override order with resets", () => {
         { files: "src/reset.css", naming: null, ruleOptions: null },
       ],
     });
-    const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    const config = loadValidConfigFile(dir, "cssdoc.json");
 
-    expect(config.getErrorSummary()).toBe("");
     expect(config.lintPolicyForFile(join(dir, "src/card.css"))).toEqual({
       naming: { component: "pascalCase", part: "camelCase" },
       ruleOptions: {
@@ -471,9 +478,8 @@ test("diamond inheritance applies shared ancestors once before their descendants
     });
     write("right.json", { extends: ["./base.json"] });
     write("cssdoc.json", { extends: ["./left.json", "./right.json", "./base.json"] });
-    const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    const config = loadValidConfigFile(dir, "cssdoc.json");
 
-    expect(config.getErrorSummary()).toBe("");
     expect(config.ruleSeverities["missing-summary"]).toBe("error");
     expect(config.ruleOverrides).toHaveLength(2);
     expect(config.ruleSeveritiesForFile(join(dir, "a.css"))["undocumented-surface"]).toBe("error");
@@ -688,9 +694,8 @@ test("rule resets clear inherited explicit severities in layer and file order", 
         { files: "all.css", rules: { "missing-summary": "error" } },
       ],
     });
-    const config = CssDocConfigFile.loadFile(join(dir, "child.json"));
+    const config = loadValidConfigFile(dir, "child.json");
 
-    expect(config.getErrorSummary()).toBe("");
     expect(config.ruleSeverities).toEqual({ "undocumented-surface": "off" });
     expect(config.ruleSeveritiesForFile(join(dir, "ordinary.css"))).toEqual({
       "undocumented-surface": "off",
@@ -766,9 +771,8 @@ test("tag-scoped severities resolve aliases and apply with layer and file preced
       ],
     });
 
-    const config = CssDocConfigFile.loadFile(join(dir, "child.json"));
+    const config = loadValidConfigFile(dir, "child.json");
 
-    expect(config.getErrorSummary()).toBe("");
     expect(config.ruleSeveritiesByTagForFile(join(dir, "ordinary.css"))).toEqual({
       modifier: { "malformed-tag-header": "off", "missing-prose-divider": "warn" },
       part: { "malformed-tag-header": "error" },
@@ -900,9 +904,8 @@ test("empty rule option families preserve inherited policy fields", () => {
       extends: ["./base.json"],
       ruleOptions: { values: {}, sealed: {} },
     });
-    const config = CssDocConfigFile.loadFile(join(dir, "cssdoc.json"));
+    const config = loadValidConfigFile(dir, "cssdoc.json");
 
-    expect(config.getErrorSummary()).toBe("");
     expect(config.ruleOptions).toEqual({
       values: { allowInherit: true },
       sealed: { mode: "compat" },

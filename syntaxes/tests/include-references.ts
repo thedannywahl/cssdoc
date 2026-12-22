@@ -26,11 +26,18 @@ function visitIncludeNode(node: unknown, references: Set<string>, pending: unkno
   }
 }
 
-export function includeReferences(...roots: unknown[]): Set<string> {
+function includeReferences(...roots: unknown[]): Set<string> {
   const references = new Set<string>();
   const pending = [...roots];
   while (pending.length > 0) {
     visitIncludeNode(pending.pop(), references, pending);
   }
   return references;
+}
+
+export function missingIncludeReferences(
+  roots: unknown[],
+  repository: Record<string, unknown>,
+): string[] {
+  return [...includeReferences(...roots)].filter((reference) => !(reference in repository));
 }

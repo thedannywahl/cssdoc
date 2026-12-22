@@ -20,6 +20,7 @@ import {
 } from "../../../fixtures/tests/output-destination-assertions.ts";
 import { privateExampleProjection } from "../../../fixtures/tests/private-example-projection.ts";
 import { MEMBER_LINKS_CSS } from "../../../fixtures/tests/render-fixtures.ts";
+import { withTemporaryDirectory } from "../../../fixtures/tests/temporary-directories.ts";
 import { inheritedRelatedFixture } from "../../../packages/index/tests/inherited-related-fixture.ts";
 import { buildCssApi } from "../src/build.ts";
 
@@ -439,8 +440,7 @@ test.each([
     error: /escapes the output directory/u,
   },
 ])("$name", ({ prefix, css, record, destination, error }) => {
-  const outDir = mkdtempSync(join(tmpdir(), prefix));
-  try {
+  withTemporaryDirectory(prefix, (outDir) => {
     expect(() =>
       buildCssApi({
         css,
@@ -450,9 +450,7 @@ test.each([
       }),
     ).toThrow(error);
     expect(readdirSync(outDir)).toEqual([]);
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("rejects nonportable programmatic destinations before writing", () => {

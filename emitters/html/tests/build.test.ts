@@ -9,7 +9,7 @@ import { internalRecordProjection } from "../../../fixtures/tests/internal-recor
 import {
   expectDuplicateDestinations,
   expectObstructedDestination,
-  rejectUnsafeManifest,
+  expectUnsafeManifestRejection,
 } from "../../../fixtures/tests/output-destination-assertions.ts";
 import { buildHtml } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
@@ -30,20 +30,14 @@ test("removes stale generated HTML pages without touching authored files", () =>
 });
 
 test("rejects unsafe HTML manifests before modifying output", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-manifest-"));
-  try {
-    expect(
-      rejectUnsafeManifest(
-        outDir,
-        "index.html",
-        ".cssdoc-html-pages.json",
-        ["../secret.html"],
-        () => buildHtml({ css: "", sourceKey: "card.css", outDir }),
-      ),
-    ).toBe("keep");
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expect.hasAssertions();
+
+  expectUnsafeManifestRejection(
+    "index.html",
+    ".cssdoc-html-pages.json",
+    ["../secret.html"],
+    (outDir) => buildHtml({ css: "", sourceKey: "card.css", outDir }),
+  );
 });
 
 test("HTML single-source builds require a portable source key and reject arrays", () => {

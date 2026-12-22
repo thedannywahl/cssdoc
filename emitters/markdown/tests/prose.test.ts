@@ -1,15 +1,15 @@
 import { CssDocConfiguration, parseCssDocs } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
-import { compileTemplate } from "vue/compiler-sfc";
 
 import { normalizeProseMarkdown, renderEntry, renderIndex } from "../src/index.ts";
 import { plainProse, safeMarkdownBlock } from "../src/prose.ts";
 import { cell, escProse } from "../src/render.ts";
+import { compileMarkdownTemplate } from "./template-compiler.ts";
 
 async function renderVue(markdown: string) {
   const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
-  const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+  const compiled = compileMarkdownTemplate(html);
   return { html, compiled };
 }
 
@@ -101,7 +101,6 @@ test("Vue-safe inline code stays literal inside prose and tables", async () => {
   expect(html).toContain("{{table}}");
   expect(html).toContain("&#124;");
   expect(html).toContain("&#x26;");
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("_ctx.code");
   expect(compiled.code).not.toContain("_ctx.table");
 });
@@ -115,7 +114,6 @@ test.each([
   const { html, compiled } = await renderVue(markdown);
 
   expect(html).toContain('<pre v-pre=""><code>{{code}}&#10;&#x3C;tag>&#10;</code></pre>');
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("_ctx.code");
   expect(compiled.code).toContain(JSON.stringify("{{code}}\n<tag>\n"));
 });
@@ -154,7 +152,6 @@ test("inline-shaped prose can't become VitePress attributes or Vue directives", 
 
   expect(html).toContain("&#123;@click=alert(1)}");
   expect(html).not.toContain("<p @click");
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("onClick");
 });
 
@@ -207,7 +204,6 @@ test("preserves blockquotes and protects their fenced code and surrounding Vue-s
   expect(html).toContain('v-pre=""');
   expect(html).not.toContain("{{danger}}");
   expect(html).not.toContain("<img");
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("_ctx.code");
   expect(compiled.code).not.toContain("_ctx.danger");
 });
@@ -244,7 +240,6 @@ test("unclosed example fences cannot consume or bypass safety in later generated
   expect(html).toContain("Usage");
   expect(html).toContain('v-pre=""');
   expect(html).toContain("{{example}}");
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("_ctx.example");
   expect(compiled.code).not.toContain("_ctx.danger");
   expect(html).not.toContain('href="javascript:');
@@ -277,9 +272,8 @@ test("unclosed remarks and index introductions leave generated sections outside 
   expect(indexHtml).toContain("<table");
 
   for (const html of [pageHtml, indexHtml]) {
-    const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+    const compiled = compileMarkdownTemplate(html);
 
-    expect(compiled.errors).toEqual([]);
     expect(compiled.code).not.toContain("_ctx.example");
   }
 });
@@ -347,7 +341,6 @@ test("structure descriptions are safe before their generated diagrams", async ()
   expect(html).not.toContain("<img");
   expect(html).not.toContain("{{danger}}");
   expect(html).not.toContain('href="javascript:');
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("_ctx.danger");
 });
 
@@ -361,6 +354,5 @@ test("generated fences keep backticks and Vue-sensitive snippet content inside c
   expect(markdown).toContain(`\`\`\`\`\`css\n${snippet}\n\`\`\`\`\``);
   expect(html).toContain('v-pre=""');
   expect(html).not.toContain("<img");
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("_ctx.danger");
 });

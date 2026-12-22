@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, vi } from "vite-plus/test";
 
-import { expectPngDimensions } from "../../../fixtures/tests/png-assertions.ts";
+import { expectGeneratedPngsAfter } from "../../../fixtures/tests/png-assertions.ts";
 
 vi.mock(import("node:fs"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -11,15 +11,13 @@ vi.mock(import("node:fs"), async (importOriginal) => ({
 }));
 
 test("renders both marketplace icons as 128-pixel PNGs", async () => {
-  await import("../scripts/gen-icon.mts");
+  expect.hasAssertions();
 
-  expect(writeFileSync).toHaveBeenCalledTimes(2);
-
-  for (const [index, name] of ["icon", "icon-dark"].entries()) {
-    const [path, png] = writeFileSync.mock.calls[index];
-
-    expect(path).toBe(fileURLToPath(new URL(`../${name}.png`, import.meta.url)));
-
-    expectPngDimensions(png, 128, 128);
-  }
+  await expectGeneratedPngsAfter(
+    () => import("../scripts/gen-icon.mts"),
+    () => writeFileSync.mock.calls,
+    ["icon", "icon-dark"].map((name) => fileURLToPath(new URL(`../${name}.png`, import.meta.url))),
+    128,
+    128,
+  );
 });

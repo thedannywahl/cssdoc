@@ -2,6 +2,7 @@ import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core/lite";
 import { CSSDOC_TAGS } from "@cssdoc/spec";
 import { expect, test } from "vite-plus/test";
 
+import { priorityTagDefinitionOptions } from "../../../fixtures/tests/priority-tag-definition.ts";
 import { HEADER_METADATA_CASES, INCOMPLETE_HEADER_CASES } from "../../spec/tests/header-cases.ts";
 import { highlightDocComment, highlightDocComments } from "../src/highlighting.ts";
 
@@ -224,16 +225,7 @@ test.each(INCOMPLETE_HEADER_CASES)(
 test("highlights explicitly typed header values but not body-placed values", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "enum", values: ["low", "high"] },
-      },
-    }),
+    new CssDocTagDefinition(priorityTagDefinitionOptions(["low", "high"], {})),
   );
   configuration.addTagDefinition(
     new CssDocTagDefinition({

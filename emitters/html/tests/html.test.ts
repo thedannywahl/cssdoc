@@ -6,10 +6,16 @@ import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { expectPrivateInlineAlias } from "../../../fixtures/tests/inline-alias-assertions.ts";
+import { priorityTagDefinitionOptions } from "../../../fixtures/tests/priority-tag-definition.ts";
 import { privateExampleProjection } from "../../../fixtures/tests/private-example-projection.ts";
 import {
+  testInheritedPrivateExample,
+  testPrivateTargetedRemark,
+} from "../../../fixtures/tests/private-output-assertions.ts";
+import { expectQualifiedPartModifierTarget } from "../../../fixtures/tests/qualified-part-modifier-assertions.ts";
+import {
   DEPRECATION_LINKS_CSS,
-  INHERITED_PRIVATE_EXAMPLE_CSS,
   MEMBER_LINKS_CSS,
   MEMBER_NAMES_CSS,
   MODIFIER_FAMILY_CSS,
@@ -18,20 +24,28 @@ import {
   PART_STATE_CSS,
   PRIVATE_EXAMPLE_CSS,
   PRIVATE_LINK_LABEL_CSS,
-  PRIVATE_TARGETED_REMARK_CSS,
-  TARGETED_REMARK_LINKS_CSS,
   TOKEN_GUIDANCE_CSS,
 } from "../../../fixtures/tests/render-fixtures.ts";
 import {
   ACTION_ROW_VARIANTS_CSS,
   PROGRESS_VARIANTS_CSS,
 } from "../../../fixtures/tests/structure-variant-fixtures.ts";
+import { testTargetedRemarksLinks } from "../../../fixtures/tests/targeted-remarks-tests.ts";
 import { dynamicPartFamilyFixture } from "../../../packages/core/tests/dynamic-part-family-fixture.ts";
 import { inlineAliasFixture } from "../../../packages/core/tests/inline-alias-fixture.ts";
 import { outputInterpolationFixture } from "../../../packages/embedded/tests/output-interpolation-fixture.ts";
 import { inheritedRelatedFixture } from "../../../packages/index/tests/inherited-related-fixture.ts";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
+
+function withTempOutDir<T>(prefix: string, action: (outDir: string) => T): T {
+  const outDir = mkdtempSync(join(tmpdir(), prefix));
+  try {
+    return action(outDir);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+}
 
 test("identifies family-covered modifiers without replacing concrete descriptions", () => {
   const [entry] = parseCssDocs(MODIFIER_FAMILY_CSS, { modifierConvention: "rscss" });
@@ -87,33 +101,20 @@ test.each([
 test.each(["refalias", "related", "as"])(
   "uses configured @%s aliases for custom block links",
   (alias) => {
+    expect.hasAssertions();
+
     const { configuration, entry } = inlineAliasFixture(alias);
 
-    expect(() => renderPage(entry)).toThrow("supply its active configuration");
-
-    const html = renderPage(entry, { configuration });
-
-    expect(html).toContain("detail");
-    expect(html).not.toContain("secret");
+    expectPrivateInlineAlias(
+      () => renderPage(entry),
+      () => renderPage(entry, { configuration }),
+    );
   },
 );
 
 test("renders custom-block states and escapes values without exposing private occurrences", () => {
   const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      allowMultiple: true,
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "enum", values: ["good"] },
-        inlineTags: ["private"],
-      },
-    }),
-  );
+  configuration.addTagDefinition(new CssDocTagDefinition(priorityTagDefinitionOptions(["good"])));
   const [entry] = parseCssDocs(
     `/** @component card
  * @priority good - Public note.
@@ -144,17 +145,16 @@ test("renders selector contexts only from the selected projection", () => {
 });
 
 test("resolves embedded interpolations before building HTML", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-interpolation-"));
-  try {
+  const html = withTempOutDir("cssdoc-html-interpolation-", (outDir) => {
     const result = buildHtml({
       ...outputInterpolationFixture,
       outDir,
     });
 
-    expect(readFileSync(result.pages[0], "utf8")).toContain("card--big");
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+    return readFileSync(result.pages[0], "utf8");
+  });
+
+  expect(html).toContain("card--big");
 });
 
 test("renders dynamic part families and their descriptions", () => {
@@ -215,26 +215,22 @@ test("orders remark kinds and sections like Markdown, including explicit aliases
 });
 
 test("buildHtml forwards sectionOrder to generated pages", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-order-"));
-  try {
+  const page = withTempOutDir("cssdoc-html-order-", (outDir) => {
     buildHtml({
       css: "/** @component card\n * @remarks usage - Use it.\n * @example - Example.\n */ .card {}",
       sourceKey: "card.css",
       outDir,
       sectionOrder: ["usage"],
     });
-    const page = readFileSync(join(outDir, "card.html"), "utf8");
+    return readFileSync(join(outDir, "card.html"), "utf8");
+  });
 
-    expect(page).toContain("Usage</h2>");
-    expect(page).not.toContain("Examples</h2>");
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expect(page).toContain("Usage</h2>");
+  expect(page).not.toContain("Examples</h2>");
 });
 
 test("HTML combines structural and resolved members in the requested section order", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-subcomponents-"));
-  try {
+  const page = withTempOutDir("cssdoc-html-subcomponents-", (outDir) => {
     buildHtml({
       css: `/** @component parent
  * @member child {@restricted}
@@ -255,20 +251,17 @@ test("HTML combines structural and resolved members in the requested section ord
       destinations: { parent: "nested/parent" },
       sectionOrder: ["subcomponents", "remarks", "structure"],
     });
-    const page = readFileSync(join(outDir, "nested", "parent.html"), "utf8");
+    return readFileSync(join(outDir, "nested", "parent.html"), "utf8");
+  });
 
-    expect(page).toContain('<a href="../child.html">child</a>');
-    expect(page).toContain('<a href="../structural.html">structural</a>');
-    expect(page).not.toContain('href="../disputed.html"');
-    expect(page.indexOf("Subcomponents</h2>")).toBeLessThan(page.indexOf("Remarks</h2>"));
-    expect(page.indexOf("Remarks</h2>")).toBeLessThan(page.indexOf("Structure</h2>"));
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expect(page).toContain('<a href="../child.html">child</a>');
+  expect(page).toContain('<a href="../structural.html">structural</a>');
+  expect(page).not.toContain('href="../disputed.html"');
+  expect(page.indexOf("Subcomponents</h2>")).toBeLessThan(page.indexOf("Remarks</h2>"));
+  expect(page.indexOf("Remarks</h2>")).toBeLessThan(page.indexOf("Structure</h2>"));
 });
 
 test("HTML structure resolves public provider components to their configured pages", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-subcomponents-provider-"));
   const workspace = createIndex(
     `/** @component card
  * @structure
@@ -293,24 +286,21 @@ test("HTML structure resolves public provider components to their configured pag
       ],
     ]),
   };
-  try {
+  const page = withTempOutDir("cssdoc-html-subcomponents-provider-", (outDir) => {
     buildHtml({
       project: { ...lookup, messages: [], lookupFor: () => lookup },
       outDir,
       destinations: { 'provider(ui, "other.css")::component:widget': "controls/widget" },
     });
-    const page = readFileSync(join(outDir, "card.html"), "utf8");
+    return readFileSync(join(outDir, "card.html"), "utf8");
+  });
 
-    expect(page).toContain('<a href="https://example.test/ui/controls/widget.html">widget</a>');
-    expect(page).not.toContain('href="https://example.test/ui/secret.html"');
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expect(page).toContain('<a href="https://example.test/ui/controls/widget.html">widget</a>');
+  expect(page).not.toContain('href="https://example.test/ui/secret.html"');
 });
 
 test("HTML related records use safe relative links and omit private targets", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-related-"));
-  try {
+  const page = withTempOutDir("cssdoc-html-related-", (outDir) => {
     buildHtml({
       css: `/** @component card
  * @related other - Read the guide.
@@ -322,33 +312,27 @@ test("HTML related records use safe relative links and omit private targets", ()
       outDir,
       destinations: { card: "nested/card" },
     });
-    const page = readFileSync(join(outDir, "nested", "card.html"), "utf8");
+    return readFileSync(join(outDir, "nested", "card.html"), "utf8");
+  });
 
-    expect(page).toContain("Related</h2>");
-    expect(page).toContain('<a href="../other.html">other</a>');
-    expect(page).toContain("Read the guide.");
-    expect(page).not.toContain("secret");
-    expect(page).not.toContain("Internal.");
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expect(page).toContain("Related</h2>");
+  expect(page).toContain('<a href="../other.html">other</a>');
+  expect(page).toContain("Read the guide.");
+  expect(page).not.toContain("secret");
+  expect(page).not.toContain("Internal.");
 });
 
 test("HTML resolves inherited related records in their provider scope", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-related-provider-"));
-  try {
+  const page = withTempOutDir("cssdoc-html-related-provider-", (outDir) => {
     buildHtml({
       project: inheritedRelatedFixture("Alternate."),
       outDir,
       destinations: { 'provider(ui, "other.css")::component:other': "controls/other" },
     });
+    return readFileSync(join(outDir, "card.html"), "utf8");
+  });
 
-    expect(readFileSync(join(outDir, "card.html"), "utf8")).toContain(
-      '<a href="https://example.test/ui/controls/other.html">other</a>',
-    );
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expect(page).toContain('<a href="https://example.test/ui/controls/other.html">other</a>');
 });
 
 test("single-record rendering hides unverified inline targets", () => {
@@ -380,7 +364,6 @@ test("renders public structured links in record deprecation guidance", () => {
 test.each(["plain", "markdown"] as const)(
   "renders structured HTML links in %s prose with nested output paths",
   (mode) => {
-    const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-links-"));
     const configuration = new CssDocConfiguration();
     configuration.setProseSettings({ mode });
     const css = `/** @component card - 😀 See {@link component:other | <tag>}.
@@ -388,7 +371,7 @@ test.each(["plain", "markdown"] as const)(
  * @example docs - Try {@link component:other | Example}.
  */ .card {}
 /** @component other */ .other {}`;
-    try {
+    const pages = withTempOutDir("cssdoc-html-links-", (outDir) => {
       buildHtml({
         css,
         sourceKey: "card.css",
@@ -396,49 +379,44 @@ test.each(["plain", "markdown"] as const)(
         configuration,
         destinations: { card: "nested/card", other: "other" },
       });
-      const page = readFileSync(join(outDir, "nested", "card.html"), "utf8");
+      return {
+        card: readFileSync(join(outDir, "nested", "card.html"), "utf8"),
+        index: readFileSync(join(outDir, "index.html"), "utf8"),
+      };
+    });
 
-      expect(page).toContain('href="../other.html"');
-      expect(page).toContain(">Details</a>");
-      expect(page).toContain(">Example</a>");
-      expect(page).not.toContain("<tag>");
-      expect(readFileSync(join(outDir, "index.html"), "utf8")).toContain('href="./other.html"');
-    } finally {
-      rmSync(outDir, { recursive: true, force: true });
-    }
+    expect(pages.card).toContain('href="../other.html"');
+    expect(pages.card).toContain(">Details</a>");
+    expect(pages.card).toContain(">Example</a>");
+    expect(pages.card).not.toContain("<tag>");
+    expect(pages.index).toContain('href="./other.html"');
   },
 );
 
 test("renders structured links in HTML member descriptions", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-member-links-"));
-  try {
+  const page = withTempOutDir("cssdoc-html-member-links-", (outDir) => {
     buildHtml({ css: MEMBER_LINKS_CSS, sourceKey: "card.css", outDir });
-    const page = readFileSync(join(outDir, "card.html"), "utf8");
+    return readFileSync(join(outDir, "card.html"), "utf8");
+  });
 
-    expect(page).toContain('<a href="./other.html">Other</a>');
-    expect(page).toContain('<a href="./other.html">Icon guide</a>');
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expect(page).toContain('<a href="./other.html">Other</a>');
+  expect(page).toContain('<a href="./other.html">Icon guide</a>');
 });
 
 test("renders consumed tokens and their guidance without duplicating declarations", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-tokens-"));
-  try {
+  const page = withTempOutDir("cssdoc-html-tokens-", (outDir) => {
     buildHtml({ css: TOKEN_GUIDANCE_CSS, sourceKey: "card.css", outDir });
-    const page = readFileSync(join(outDir, "card.html"), "utf8");
+    return readFileSync(join(outDir, "card.html"), "utf8");
+  });
 
-    expect(page).toContain("Tokens consumed</h2>");
-    expect(page).toContain("<code>--card-radius</code>");
-    expect(page).toContain('<a href="./other.html">Guide</a>');
-    expect(page).toContain("See Hidden.");
-    expect(page).not.toContain("secret.html");
-    expect(page).toContain("&#x3C;img");
-    expect(page).not.toContain('<img src="https://example.test/x">');
-    expect(page.split("--card-owned")).toHaveLength(2);
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expect(page).toContain("Tokens consumed</h2>");
+  expect(page).toContain("<code>--card-radius</code>");
+  expect(page).toContain('<a href="./other.html">Guide</a>');
+  expect(page).toContain("See Hidden.");
+  expect(page).not.toContain("secret.html");
+  expect(page).toContain("&#x3C;img");
+  expect(page).not.toContain('<img src="https://example.test/x">');
+  expect(page.split("--card-owned")).toHaveLength(2);
 });
 
 test("keeps private token prose out of public HTML", () => {
@@ -532,17 +510,7 @@ test("private examples never appear in HTML output", () => {
   expect(html).not.toContain("Private example.");
 });
 
-test("inherited internal-base documentation appears only in explicitly private HTML", () => {
-  const entries = parseCssDocs(INHERITED_PRIVATE_EXAMPLE_CSS);
-  const child = entries.find(({ name }) => name === "child")!;
-
-  expect(renderPage(child)).not.toContain("Secret");
-
-  const internal = renderPage(child, { includePrivate: true });
-
-  expect(internal).toContain("Secret summary.");
-  expect(internal).toContain("Secret example.");
-});
+testInheritedPrivateExample((entry, includePrivate) => renderPage(entry, { includePrivate }));
 
 test("HTML builds preserve public projection and explicitly included private examples", () => {
   const { publicPage, privatePage } = privateExampleProjection("cssdoc-html-private-", buildHtml);
@@ -577,18 +545,10 @@ test("HTML respects prose modes for remarks and filtered examples", () => {
   expect(html).not.toContain("<script>");
 });
 
-test("targeted remarks render beside their modifier without duplication or private leakage", () => {
-  const [entry] = parseCssDocs(PRIVATE_TARGETED_REMARK_CSS);
-  const html = renderPage(entry);
-
-  expect(html).toContain("<em>Deprecated</em> — Replace old variant.");
-  expect(html).not.toContain("Private migration detail.");
-  expect(html.match(/Replace old variant\./gu)).toHaveLength(1);
-
-  const privateHtml = renderPage(entry, { includePrivate: true });
-
-  expect(privateHtml).toContain("Private migration detail.");
-});
+testPrivateTargetedRemark(
+  (entry, includePrivate) => renderPage(entry, { includePrivate }),
+  "<em>Deprecated</em> — Replace old variant.",
+);
 
 test("targeted part modifier remarks render beside their owner", () => {
   const [entry] = parseCssDocs(`/** @component card
@@ -608,32 +568,20 @@ test("targeted part modifier remarks render beside their owner", () => {
 });
 
 test("preserves qualified part modifier relationship targets", () => {
-  const [entry] = parseCssDocs(`/** @component card
- * @part .card__body {@as content} - Body.
- * @modifier content.card__body--old {@deprecated} {@replacement content.card__body--new}
- */ .card {}
-.card__body {}
-.card__body--old {}
-.card__body--new {}`);
+  expect.hasAssertions();
 
-  expect(renderPage(entry)).toContain("content.card__body--new");
-  expect(renderPage(entry)).not.toContain(".content.card__body--new");
+  expectQualifiedPartModifierTarget(
+    renderPage,
+    "content.card__body--new",
+    ".content.card__body--new",
+  );
 });
 
-test.each(["markdown", "plain"] as const)(
-  "targeted remarks render resolved links in %s mode",
-  (mode) => {
-    const configuration = new CssDocConfiguration();
-    configuration.setProseSettings({ mode });
-    const [entry] = parseCssDocs(TARGETED_REMARK_LINKS_CSS, { configuration });
-    const html = renderPage(entry);
-
-    expect(html).toContain('<a href="https://example.com/guide">Guide</a>');
-    expect(html).not.toContain("example.com/private");
-    expect(renderPage(entry, { includePrivate: true })).toContain(
-      '<a href="https://example.com/private">Private</a>',
-    );
-  },
+testTargetedRemarksLinks(
+  (entry, includePrivate) => renderPage(entry, { includePrivate }),
+  '<a href="https://example.com/guide">Guide</a>',
+  "example.com/private",
+  '<a href="https://example.com/private">Private</a>',
 );
 
 test("repeated remarks retain each occurrence's mode", () => {
@@ -669,7 +617,6 @@ test("HTML renders all public remarks after accessibility tag migration", () => 
 });
 
 test("buildHtml selects examples without filtering the returned model", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-examples-"));
   const css = `
 /** @component button
  * @example docs, demo -
@@ -679,18 +626,22 @@ test("buildHtml selects examples without filtering the returned model", () => {
  */
 .button {}
 `;
-  const { entries, pages } = buildHtml({
-    css,
-    sourceKey: "fixture.css",
-    outDir,
-    exampleFilter: { labels: ["demo"] },
+  const { entries: modelEntries, html } = withTempOutDir("cssdoc-html-examples-", (outDir) => {
+    const { entries, pages } = buildHtml({
+      css,
+      sourceKey: "fixture.css",
+      outDir,
+      exampleFilter: { labels: ["demo"] },
+    });
+    return { entries, html: readFileSync(pages[0], "utf8") };
   });
-  const html = readFileSync(pages[0], "utf8");
 
   expect(html).toContain("&#x3C;button>Shared&#x3C;/button>");
   expect(html).not.toContain("Audit fixture");
-  expect(entries[0].examples).toHaveLength(2);
-  expect(renderPage(entries[0], { exampleFilter: { labels: [] } })).not.toContain("<h2>Examples");
+  expect(modelEntries[0].examples).toHaveLength(2);
+  expect(renderPage(modelEntries[0], { exampleFilter: { labels: [] } })).not.toContain(
+    "<h2>Examples",
+  );
 });
 
 test("renders declaration, state, and member facets with missing and supplied descriptions", () => {

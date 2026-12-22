@@ -1,6 +1,7 @@
-import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/core";
+import { parseCssDocs } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
+import { optionalBooleanPriorityEntry } from "../../../fixtures/tests/priority-tag-definition.ts";
 import { customBlockDisplay } from "../src/custom-block-display.ts";
 
 test("displays legacy blocks and typed optional values without inventing content", () => {
@@ -11,23 +12,7 @@ test("displays legacy blocks and typed optional values without inventing content
     { tag: "@boilerplate", state: "untyped", value: "Reusable text." },
   ]);
 
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "boolean" },
-        optional: true,
-      },
-    }),
-  );
-  const [entry] = parseCssDocs("/** @component card\n * @priority\n */ .card {}", {
-    configuration,
-  });
+  const entry = optionalBooleanPriorityEntry();
 
   expect(customBlockDisplay(entry)).toEqual([
     { tag: "@priority", state: "valid", value: undefined, prose: undefined },

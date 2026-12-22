@@ -46,7 +46,13 @@ jobs:
           choco install unzip --yes --no-progress
           "$env:ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
       - name: Package host-native VSIX
-        run: vp run ext:package
+        shell: bash
+        run: |
+          if node -e "process.exit(require('./package.json').version.includes('-') ? 0 : 1)"; then
+            vp run ext:package:preview
+          else
+            vp run ext:package
+          fi
       - name: Verify installed VSIX on Linux arm64
         if: matrix.target == 'linux-arm64'
         run: dbus-run-session -- xvfb-run -a vp run ext:test:vsix

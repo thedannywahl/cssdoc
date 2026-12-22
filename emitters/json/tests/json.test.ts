@@ -16,7 +16,8 @@ import { createIndex } from "@cssdoc/index";
 import { Ajv } from "ajv";
 import { expect, test } from "vite-plus/test";
 
-import { rejectUnsafeManifest } from "../../../fixtures/tests/output-destination-assertions.ts";
+import { expectUnsafeManifestRejection } from "../../../fixtures/tests/output-destination-assertions.ts";
+import { priorityTagDefinitionOptions } from "../../../fixtures/tests/priority-tag-definition.ts";
 import {
   ACTION_ROW_COMPONENT_VARIANTS_CSS,
   PROGRESS_VARIANTS_CSS,
@@ -56,18 +57,7 @@ function isValidModel(value: unknown): boolean {
 test("serializes typed custom blocks with their portable contracts and private content removed", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      allowMultiple: true,
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "enum", values: ["low", "high"] },
-        inlineTags: ["private"],
-      },
-    }),
+    new CssDocTagDefinition(priorityTagDefinitionOptions(["low", "high"])),
   );
   configuration.addTagDefinition(
     new CssDocTagDefinition({ tagName: "boilerplate", syntaxKind: "block" }),
@@ -143,16 +133,11 @@ test("removes stale generated record files and optional indexes without touching
 });
 
 test("rejects unsafe JSON manifests before modifying output", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-json-manifest-"));
-  try {
-    expect(
-      rejectUnsafeManifest(outDir, "model.json", ".cssdoc-json-pages.json", ["model.json"], () =>
-        writeJson({ css: "", sourceKey: "card.css", outDir }),
-      ),
-    ).toBe("keep");
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expect.hasAssertions();
+
+  expectUnsafeManifestRejection("model.json", ".cssdoc-json-pages.json", ["model.json"], (outDir) =>
+    writeJson({ css: "", sourceKey: "card.css", outDir }),
+  );
 });
 
 function parseModel(json: string): CssDocEntry[] {

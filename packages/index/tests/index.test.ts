@@ -1,4 +1,4 @@
-import { CssDocConfiguration, parseReference } from "@cssdoc/core";
+import { CssDocConfiguration } from "@cssdoc/core";
 import { parse as parsePostcss } from "postcss";
 import { expect, test } from "vite-plus/test";
 
@@ -23,6 +23,7 @@ import {
   resolveTargetedModifierRemarks,
 } from "../src/index.ts";
 import { preflightOutputDestinations } from "../src/output.ts";
+import { parseReferenceOrThrow } from "./reference-helpers.ts";
 
 test("member keys distinguish unnamed members from named members, including colons in IDs", () => {
   expect(memberKey("condition")).toBe("condition");
@@ -598,13 +599,10 @@ test("scope member resolution retains nested CSS occurrences and source spans", 
 @scope (.other) { .other {} }
 `;
   const index = createIndex(css, { file: "cards.css" });
-  const resolve = (text: string, scopeIndex = index, complete = true) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return resolveScopeMemberReference(parsed.reference, {
+  const resolve = (text: string, scopeIndex = index, complete = true) =>
+    resolveScopeMemberReference(parseReferenceOrThrow(text), {
       workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
     });
-  };
 
   expect(index.records[0].scopeOccurrences?.map((scope) => scope.prelude)).toEqual([
     "(.card) to (.end)",
@@ -731,17 +729,12 @@ function conditionFixture<Result>(
   resolveReference: (...args: Parameters<typeof resolveMediaMemberReference>) => Result,
 ) {
   const index = createIndex(css, { file: "cards.css" });
-  const reference = (text: string) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return parsed.reference;
-  };
   const resolve = (text: string, scopeIndex = index, complete = true): Result =>
-    resolveReference(reference(text), {
+    resolveReference(parseReferenceOrThrow(text), {
       workspace: { complete, sources: [{ index: scopeIndex, sourceKey: "cards.css" }] },
     });
   const visibility = (text: string) =>
-    referenceVisibility(reference(text), {
+    referenceVisibility(parseReferenceOrThrow(text), {
       workspace: { complete: true, sources: [{ index, sourceKey: "cards.css" }] },
     });
   return { css, index, resolve, visibility };
@@ -966,13 +959,10 @@ test("container style queries retain case-sensitive custom-property values", () 
   const index = createIndex(`/** @component card */
 @container style(--Theme: Dark) { .card {} }
 @container STYLE(--Theme: Dark) { .card {} }`);
-  const resolve = (text: string) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return resolveContainerMemberReference(parsed.reference, {
+  const resolve = (text: string) =>
+    resolveContainerMemberReference(parseReferenceOrThrow(text), {
       workspace: { complete: true, sources: [{ index }] },
     });
-  };
 
   expect(resolve("card#container(style(--Theme: Dark))")).toMatchObject({
     status: "ambiguous",
@@ -991,15 +981,10 @@ test("nested query conditions resolve structurally without accepting malformed o
 @container layout ((width > 1px) or (height > 2px)) { .card {} }
 @supports not ((display: grid) and (width: 1px)) { .card {} }`);
   const lookup = { workspace: { complete: true, sources: [{ index, sourceKey: "card.css" }] } };
-  const reference = (text: string) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return parsed.reference;
-  };
 
   expect(
     resolveMediaMemberReference(
-      reference("card#media(not ((width>1px) and (height>2px)))"),
+      parseReferenceOrThrow("card#media(not ((width>1px) and (height>2px)))"),
       lookup,
     ),
   ).toMatchObject({
@@ -1011,37 +996,43 @@ test("nested query conditions resolve structurally without accepting malformed o
     ],
   });
   expect(
-    resolveMediaMemberReference(reference("card#media(screen and ((COLOR) OR (hover)))"), lookup),
+    resolveMediaMemberReference(
+      parseReferenceOrThrow("card#media(screen and ((COLOR) OR (hover)))"),
+      lookup,
+    ),
   ).toMatchObject({
     status: "resolved",
     candidate: { occurrence: { span: { start: { line: 4 } } } },
   });
   expect(
     resolveContainerMemberReference(
-      reference("card#container(layout ((WIDTH>1PX) OR (height>2px)))"),
+      parseReferenceOrThrow("card#container(layout ((WIDTH>1PX) OR (height>2px)))"),
       lookup,
     ),
   ).toMatchObject({ status: "resolved" });
   expect(
     resolveSupportsMemberReference(
-      reference("card#supports(not ((DISPLAY:grid) AND (width:1.0PX)))"),
+      parseReferenceOrThrow("card#supports(not ((DISPLAY:grid) AND (width:1.0PX)))"),
       lookup,
     ),
   ).toMatchObject({ status: "resolved" });
   expect(
     resolveSupportsMemberReference(
-      reference("card#supports(not ((display:grid) and (width:1px) or (color:red)))"),
+      parseReferenceOrThrow("card#supports(not ((display:grid) and (width:1px) or (color:red)))"),
       lookup,
     ),
   ).toEqual({ status: "invalid-subject" });
-  expect(resolveMediaMemberReference(reference("card#media(((width:1px) and))"), lookup)).toEqual({
-    status: "invalid-subject",
-  });
-  expect(resolveContainerMemberReference(reference("card#container(((??)))"), lookup)).toEqual({
-    status: "invalid-subject",
-  });
   expect(
-    resolveSupportsMemberReference(reference("card#supports((unknown future syntax))"), lookup),
+    resolveMediaMemberReference(parseReferenceOrThrow("card#media(((width:1px) and))"), lookup),
+  ).toEqual({ status: "invalid-subject" });
+  expect(
+    resolveContainerMemberReference(parseReferenceOrThrow("card#container(((??)))"), lookup),
+  ).toEqual({ status: "invalid-subject" });
+  expect(
+    resolveSupportsMemberReference(
+      parseReferenceOrThrow("card#supports((unknown future syntax))"),
+      lookup,
+    ),
   ).toMatchObject({ status: "unavailable" });
 
   const unknown = createIndex(`/** @component card */
@@ -1049,7 +1040,7 @@ test("nested query conditions resolve structurally without accepting malformed o
 @media (color) { .card {} }`);
 
   expect(
-    resolveMediaMemberReference(reference("card#media((color))"), {
+    resolveMediaMemberReference(parseReferenceOrThrow("card#media((color))"), {
       workspace: { complete: true, sources: [{ index: unknown }] },
     }),
   ).toMatchObject({ status: "unavailable" });
@@ -1135,17 +1126,12 @@ test("supports and media retain distinct dimension-unit uncertainty", () => {
 @supports (width: 1--Unit) { .card {} }
 @media (width: 1--Unit) { .card {} }`);
   const lookup = { workspace: { complete: true, sources: [{ index }] } };
-  const reference = (text: string) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return parsed.reference;
-  };
 
   expect(
-    resolveSupportsMemberReference(reference("card#supports((width:1--unit))"), lookup),
+    resolveSupportsMemberReference(parseReferenceOrThrow("card#supports((width:1--unit))"), lookup),
   ).toMatchObject({ status: "resolved" });
   expect(
-    resolveMediaMemberReference(reference("card#media((width:1--unit))"), lookup),
+    resolveMediaMemberReference(parseReferenceOrThrow("card#media((width:1--unit))"), lookup),
   ).toMatchObject({ status: "unavailable" });
 });
 
@@ -1154,13 +1140,10 @@ test("supports selector functions use selector identity and preserve duplicates"
 @supports selector(:has(.card > [data-kind=main])) { .card {} }
 @supports SELECTOR(:HAS(.card>[data-kind="main"])) { .card {} }
 @supports selector(.CARD) { .card {} }`);
-  const resolve = (text: string) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return resolveSupportsMemberReference(parsed.reference, {
+  const resolve = (text: string) =>
+    resolveSupportsMemberReference(parseReferenceOrThrow(text), {
       workspace: { complete: true, sources: [{ index }] },
     });
-  };
 
   expect(resolve("card#supports(selector(:has(.card > [data-kind=main])))")).toMatchObject({
     status: "ambiguous",

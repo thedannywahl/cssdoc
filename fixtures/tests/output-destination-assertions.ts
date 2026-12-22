@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 import { expect } from "vite-plus/test";
 
+import { withTemporaryDirectory } from "./temporary-directories.ts";
+
 type BuildOutput = (options: {
   css: string;
   sourceKey: string;
@@ -34,7 +36,7 @@ export function expectDuplicateDestinations(outDir: string, build: BuildOutput):
   ).toThrow(/output destination collision/u);
 }
 
-export function rejectUnsafeManifest(
+function rejectUnsafeManifest(
   outDir: string,
   outputName: string,
   manifestName: string,
@@ -47,4 +49,17 @@ export function rejectUnsafeManifest(
   expect(build).toThrow(/Invalid CSS page manifest/u);
 
   return readFileSync(join(outDir, outputName), "utf8");
+}
+
+export function expectUnsafeManifestRejection(
+  outputName: string,
+  manifestName: string,
+  pages: string[],
+  build: (outDir: string) => unknown,
+): void {
+  withTemporaryDirectory("cssdoc-unsafe-output-manifest-", (outDir) => {
+    expect(rejectUnsafeManifest(outDir, outputName, manifestName, pages, () => build(outDir))).toBe(
+      "keep",
+    );
+  });
 }

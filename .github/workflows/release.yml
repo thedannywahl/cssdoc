@@ -281,13 +281,13 @@ jobs:
         continue-on-error: true
         run: |
           packages=(cssdoc-darwin-arm64.vsix cssdoc-darwin-x64.vsix cssdoc-linux-arm64.vsix cssdoc-linux-x64.vsix cssdoc-win32-x64.vsix)
-          vp exec -F cssdoc-vscode vsce publish --no-dependencies --pre-release --packagePath "${packages[@]}" --oidc
+          vp exec -F cssdoc-vscode vsce publish --no-dependencies --pre-release --packagePath "${packages[@]}" --oidc --skip-duplicate
       - name: Publish preview to Open VSX (best-effort)
         id: ovsx-preview
         continue-on-error: true
         run: |
           packages=(cssdoc-darwin-arm64.vsix cssdoc-darwin-x64.vsix cssdoc-linux-arm64.vsix cssdoc-linux-x64.vsix cssdoc-win32-x64.vsix)
-          vp exec -F cssdoc-vscode ovsx publish --pre-release --packagePath "${packages[@]}" --trusted-publishing
+          vp exec -F cssdoc-vscode ovsx publish --pre-release --packagePath "${packages[@]}" --trusted-publishing --skip-duplicate
       - name: Report Marketplace retry failure
         if: ${{ always() && (steps.vsce-preview.outcome == 'failure' || steps.ovsx-preview.outcome == 'failure') }}
         run: |

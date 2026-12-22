@@ -170,13 +170,13 @@ test.each(["health", "architecture"])(
   },
 );
 
-test("the workspace duplication threshold permits clones below 4% and rejects them above 4%", () => {
+test("the workspace duplication threshold permits clones below 2.5% and rejects them above 2.5%", () => {
   const dir = fixture();
   const workspace = type({ duplication: { threshold: "number" } }).assert(
     parse(readFileSync(resolve(".fallowrc.jsonc"), "utf8")),
   );
 
-  expect(workspace.duplication.threshold).toBe(4);
+  expect(workspace.duplication.threshold).toBe(2.5);
 
   writeFileSync(
     join(dir, ".fallowrc.jsonc"),

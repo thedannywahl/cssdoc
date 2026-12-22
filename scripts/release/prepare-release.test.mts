@@ -107,6 +107,17 @@ function fixture(branch = "release/1.0", version = "1.0.0-rc.1") {
   return root;
 }
 
+function mockGitOutput(
+  argument: string,
+  output: string,
+  clean = vi.mocked(execFileSync).getMockImplementation(),
+): void {
+  if (!clean) throw new Error("Missing clean checkout fixture.");
+  vi.mocked(execFileSync).mockImplementation((command, args = [], options = {}) =>
+    args[0] === argument ? output : clean(command, args, options),
+  );
+}
+
 test("synchronizes versioned schemas before snapshots without redundant build, test, tag, or publish", async () => {
   const root = fixture();
 
@@ -181,15 +192,11 @@ test("rejects unrelated branches and dirty checkouts before versioning", async (
   const root = fixture();
   const clean = vi.mocked(execFileSync).getMockImplementation();
   if (!clean) throw new Error("Missing clean checkout fixture.");
-  vi.mocked(execFileSync).mockImplementation((command, args = [], options = {}) =>
-    args[0] === "branch" ? "main" : clean(command, args, options),
-  );
+  mockGitOutput("branch", "main", clean);
 
   await expect(prepareRelease(root, "rc")).rejects.toThrow("release/<major>.<minor>");
 
-  vi.mocked(execFileSync).mockImplementation((command, args = [], options = {}) =>
-    args[0] === "status" ? " M package.json" : clean(command, args, options),
-  );
+  mockGitOutput("status", " M package.json", clean);
 
   await expect(prepareRelease(root, "rc")).rejects.toThrow("clean checkout");
   expect(versionWithChangesets).not.toHaveBeenCalled();
@@ -198,11 +205,7 @@ test("rejects unrelated branches and dirty checkouts before versioning", async (
 test("refuses to reuse a completed preparation after output changes", async () => {
   const root = fixture();
   await prepareRelease(root, "rc");
-  const clean = vi.mocked(execFileSync).getMockImplementation();
-  if (!clean) throw new Error("Missing clean checkout fixture.");
-  vi.mocked(execFileSync).mockImplementation((command, args = [], options = {}) =>
-    args[0] === "diff" ? "changed output" : clean(command, args, options),
-  );
+  mockGitOutput("diff", "changed output");
 
   await expect(prepareRelease(root, "rc")).rejects.toThrow("Prepared output changed");
   expect(versionWithChangesets).toHaveBeenCalledOnce();
@@ -244,11 +247,7 @@ test("fingerprints newly generated snapshots and rejects changed or symlinked ou
     writeFileSync(snapshot, '{"version":1}');
     return Promise.resolve();
   });
-  const clean = vi.mocked(execFileSync).getMockImplementation();
-  if (!clean) throw new Error("Missing clean checkout fixture.");
-  vi.mocked(execFileSync).mockImplementation((command, args = [], options = {}) =>
-    args[0] === "ls-files" ? "schema.json\0" : clean(command, args, options),
-  );
+  mockGitOutput("ls-files", "schema.json\0");
   await prepareRelease(root, "rc");
 
   await expect(prepareRelease(root, "rc")).resolves.toBe("1.0.0-rc.1");
@@ -258,9 +257,7 @@ test("fingerprints newly generated snapshots and rejects changed or symlinked ou
   await expect(prepareRelease(root, "rc")).rejects.toThrow("Prepared output changed");
 
   symlinkSync(snapshot, join(root, "linked.json"));
-  vi.mocked(execFileSync).mockImplementation((command, args = [], options = {}) =>
-    args[0] === "ls-files" ? "linked.json\0" : clean(command, args, options),
-  );
+  mockGitOutput("ls-files", "linked.json\0");
 
   await expect(prepareRelease(root, "rc")).rejects.toThrow("isn't a regular file");
 });

@@ -6,8 +6,25 @@ import { parse } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { migrateCssDocDirectivesText, migrateConfigText } from "../src/migrate.ts";
+import { expectMigratedCss } from "./migration/expect-migrated-css.ts";
+import { expectUnchangedNeedsReview } from "./migration/expect-unchanged-needs-review.ts";
 
 const migrationOptions = { sourceVersion: "0.20.x", path: "cssdoc.json" } as const;
+
+function expectSameMigration(
+  result: { content: string; report: unknown },
+  rerun: { content: string; report: unknown },
+) {
+  expect(rerun.content).toBe(result.content);
+  expect(rerun.report).toEqual(result.report);
+}
+
+function migrateCard(source: string) {
+  return migrateCssDocDirectivesText(source, {
+    sourceVersion: "0.20.x",
+    path: "src/card.css",
+  });
+}
 
 test.each(["card--size-*", ".card--size-*"])(
   "does not rewrite an authored BEM modifier family: %s",
@@ -85,8 +102,8 @@ test("reports legacy syntax under unconfigured record-looking tags instead of cl
   const source = "/** @boilerplate base\n * @summary Reset styles.\n */\n.base {}";
   const result = migrateCssDocDirectivesText(source, { sourceVersion: "0.18.x", path: "base.css" });
 
-  expect(result.content).toBe(source);
-  expect(result.report.files[0].status).toBe("needs-review");
+  expectUnchangedNeedsReview(result, source);
+
   expect(result.report.files[0].issues).toContainEqual(
     expect.objectContaining({
       range: {
@@ -347,8 +364,7 @@ test.each([
     previousFile: result.report.files[0],
   });
 
-  expect(rerun.content).toBe(result.content);
-  expect(rerun.report).toEqual(result.report);
+  expectSameMigration(result, rerun);
 });
 
 test("migrates positional aliases from the frozen 0.20 banner", () => {
@@ -384,8 +400,7 @@ test("migrates legacy parser tag settings and alias targets", () => {
     previousFile: result.report.files[0],
   });
 
-  expect(rerun.content).toBe(result.content);
-  expect(rerun.report).toEqual(result.report);
+  expectSameMigration(result, rerun);
 });
 
 test("reports parser tag collisions and removed alias targets without guessing", () => {
@@ -562,8 +577,8 @@ test("reports legacy modifier relationship prose for review", () => {
     path: "src/button.css",
   });
 
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]?.status).toBe("needs-review");
+  expectUnchangedNeedsReview(result, source);
+
   expect(result.report.files[0]?.issues).toHaveLength(2);
   expect(result.report.files[0]?.issues.map(({ code }) => code)).toEqual([
     "ambiguous-legacy-syntax",
@@ -591,8 +606,8 @@ ${rules}`;
     path: "src/button.css",
   });
 
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]?.status).toBe("needs-review");
+  expectUnchangedNeedsReview(result, source);
+
   expect(result.report.files[0]?.issues.map(({ code }) => code)).toContain(
     "ambiguous-legacy-syntax",
   );
@@ -665,10 +680,7 @@ test.each([
   },
 ])("migrates legacy prose tag $tag without changing its body", ({ tag, body, expected }) => {
   const source = `/**\n * @component card\n * ${tag} ${body}\n */\n.card {}`;
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
+  const result = migrateCard(source);
 
   expect(result.content).toContain(expected);
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
@@ -676,10 +688,7 @@ test.each([
 
 test("migrated to-do remarks retain private provenance", () => {
   const source = "/** @component card\n * @todo Internal work.\n */\n.card {}";
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
+  const result = migrateCard(source);
 
   expect(parseCssDocs(result.content)[0].prose).toContainEqual(
     expect.objectContaining({ remarkKind: "todo", text: "Internal work.", private: true }),
@@ -695,17 +704,11 @@ test.each([
   ["@responsive screen - Screen.", "@media screen - Screen."],
 ])("renames legacy tag %s without changing its body", (legacy, expected) => {
   const source = `/**\r\n * @component card\r\n * ${legacy}\r\n */\r\n.card {}`;
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
+  const result = migrateCard(source);
 
   expect(result.content).toBe(source.replace(legacy, expected));
 
-  const repeated = migrateCssDocDirectivesText(result.content, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
+  const repeated = migrateCard(result.content);
 
   expect(repeated.content).toBe(result.content);
 });
@@ -722,10 +725,7 @@ test("does not rename legacy tag examples inside fenced prose", () => {
     " */",
     ".card {}",
   ].join("\n");
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
+  const result = migrateCard(source);
 
   expect(result.content).toBe(source.replace("@category", "@group"));
 });
@@ -736,15 +736,11 @@ test.each(["Tabs switch between panels.", "- Tabs switch between panels."])(
     const source = ["/**", " * @component card", ` * @summary ${body}`, " */", ".card {}"].join(
       "\n",
     );
-    const result = migrateCssDocDirectivesText(source, {
-      sourceVersion: "0.20.x",
-      path: "src/card.css",
-    });
+    const result = migrateCard(source);
 
     expect(result.content).toContain("@component card - Tabs switch between panels.");
     expect(result.content).not.toContain("@summary");
-    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-    expect(parseCssDocs(result.content)[0]?.summary).toBe("Tabs switch between panels.");
+    expect(expectMigratedCss(result).summary).toBe("Tabs switch between panels.");
   },
 );
 
@@ -767,8 +763,7 @@ test.each([
     expect(result.content).toContain("@component card {@private} - A private card.");
     expect(result.content).not.toContain("@summary");
     expect(result.content).not.toContain(visibility);
-    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-    expect(parseCssDocs(result.content)[0]).toMatchObject({
+    expect(expectMigratedCss(result)).toMatchObject({
       visibility: "internal",
       summary: "A private card.",
     });
@@ -793,10 +788,9 @@ test.each(["\n", "\r\n"])(
     expect(result.content).toContain(
       "@component tabs - A tabbed interface — a labelled list of panels.",
     );
-    expect(parseCssDocs(result.content)[0]?.summary).toBe(
+    expect(expectMigratedCss(result).summary).toBe(
       "A tabbed interface — a labelled list of panels.",
     );
-    expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
   },
 );
 
@@ -818,8 +812,7 @@ test("preserves links and text on both sides of a legacy summary divider", () =>
       .replace("@component tabs", "@component tabs - 😀 See {@link panel} - now.")
       .replace(" * @summary 😀 See {@link panel} - now.\r\n", ""),
   );
-  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-  expect(parseCssDocs(result.content)[0]?.summary).toBe("😀 See {@link panel} - now.");
+  expect(expectMigratedCss(result).summary).toBe("😀 See {@link panel} - now.");
 });
 
 test("reports legacy element profile prefixes for review", () => {
@@ -877,13 +870,10 @@ test.each([
   },
 ])("reports a legacy summary $title without changing its prose", ({ lines, reason }) => {
   const source = lines.join("\n");
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
+  const result = migrateCard(source);
 
-  expect(result.content).toBe(source);
-  expect(result.report.files[0].status).toBe("needs-review");
+  expectUnchangedNeedsReview(result, source);
+
   expect(
     result.report.files[0].issues.some((issue) => issue.code === "ambiguous-legacy-syntax"),
   ).toBe(true);
@@ -942,10 +932,7 @@ test("reports private summary metadata instead of changing it into record visibi
     " */",
     ".card {}",
   ].join("\n");
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
+  const result = migrateCard(source);
 
   expect(result.content).toBe(source);
   expect(result.report.files[0]?.issues[0]?.reason).toContain("contains a private marker");
@@ -960,10 +947,7 @@ test("migrates private remarks with an existing divider and preserves continuati
     " */",
     ".card {}",
   ].join("\n");
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "src/card.css",
-  });
+  const result = migrateCard(source);
 
   expect(result.content).toContain(
     "@remarks {@private} - Keep this implementation detail internal.\n *   It applies to the legacy renderer.",
@@ -1028,11 +1012,8 @@ test.each([
     path: "src/button.css",
   });
 
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]).toMatchObject({
-    status: "needs-review",
-    issues: [expect.objectContaining({ code })],
-  });
+  expectUnchangedNeedsReview(result, source, code);
+
   expect(result.report.files[0]?.issues[0]?.reason).toContain(reason);
 });
 

@@ -18,6 +18,24 @@ const fixtureDirectory = (name: string): string => {
   mkdirSync(directory, { recursive: true });
   return directory;
 };
+function initializeProducer(
+  producer: string,
+  branch: string,
+  fileName: string,
+  contents: string,
+): { source: string; git: (root: string, ...args: string[]) => string } {
+  const git = (root: string, ...args: string[]) =>
+    execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  mkdirSync(producer);
+  git(producer, "init", "-q", "-b", branch);
+  git(producer, "config", "user.name", "Fixture");
+  git(producer, "config", "user.email", "fixture@example.invalid");
+  writeFileSync(join(producer, fileName), contents);
+  git(producer, "add", ".");
+  git(producer, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "base");
+
+  return { source: git(producer, "rev-parse", "HEAD"), git };
+}
 const event = (branch = "release/1.0") => ({
   repository: { full_name: "thedannywahl/cssdoc" },
   pull_request: {
@@ -225,17 +243,10 @@ test.each(["release/1.0", "release/2.3"])(
     const candidate = join(fixture, "candidate");
     const artifact = join(fixture, "artifact");
     const originalPath = process.env.PATH;
-    const git = (root: string, ...args: string[]) =>
-      execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+    let source: string;
+    let git: ReturnType<typeof initializeProducer>["git"];
     try {
-      mkdirSync(producer);
-      git(producer, "init", "-q", "-b", branch);
-      git(producer, "config", "user.name", "Fixture");
-      git(producer, "config", "user.email", "fixture@example.invalid");
-      writeFileSync(join(producer, "package.json"), '{"version":"1"}\n');
-      git(producer, "add", ".");
-      git(producer, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "base");
-      const source = git(producer, "rev-parse", "HEAD");
+      ({ source, git } = initializeProducer(producer, branch, "package.json", '{"version":"1"}\n'));
       git(fixture, "clone", "-q", producer, trusted);
       writeFileSync(join(producer, "package.json"), '{"version":"2"}\n');
       const metadata = createCandidate(producer, source, "rc", artifact);
@@ -318,17 +329,10 @@ test.each(["release/1.0", "release/2.3"])(
     const origin = join(fixture, "origin.git");
     const artifact = join(fixture, "artifact");
     const originalPath = process.env.PATH;
-    const git = (root: string, ...args: string[]) =>
-      execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+    let source: string;
+    let git: ReturnType<typeof initializeProducer>["git"];
     try {
-      mkdirSync(producer);
-      git(producer, "init", "-q", "-b", branch);
-      git(producer, "config", "user.name", "Fixture");
-      git(producer, "config", "user.email", "fixture@example.invalid");
-      writeFileSync(join(producer, "file"), "before");
-      git(producer, "add", ".");
-      git(producer, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "base");
-      const source = git(producer, "rev-parse", "HEAD");
+      ({ source, git } = initializeProducer(producer, branch, "file", "before"));
       git(fixture, "clone", "-q", "--bare", producer, origin);
       git(fixture, "clone", "-q", origin, writer);
       writeFileSync(join(producer, "file"), "after");

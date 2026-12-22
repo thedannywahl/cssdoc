@@ -69,24 +69,32 @@ test.each([
   },
 );
 
-function historical018(css: string, modifierConvention: "bem" | "bare" | "rscss") {
-  const index = index018.createIndex(css, { modifierConvention });
+function historicalResult<TEntry, TIndex extends { entries: TEntry[] }>(
+  css: string,
+  modifierConvention: "bem" | "bare" | "rscss",
+  create: (css: string, options: { modifierConvention: "bem" | "bare" | "rscss" }) => TIndex,
+  render: (entry: TEntry) => string,
+  lint: (index: TIndex) => Array<{ rule: string; message: string }>,
+) {
+  const index = create(css, { modifierConvention });
   const entry = index.entries.at(0);
-  if (!entry) throw new Error("Missing historical 0.18 entry");
+  if (entry === undefined) throw new Error("Missing historical entry");
+
   return {
     entry,
-    markdown: render018(entry),
-    diagnostics: providers018.lintModel(index).map(({ rule, message }) => ({ rule, message })),
+    markdown: render(entry),
+    diagnostics: lint(index),
   };
 }
 
+function historical018(css: string, modifierConvention: "bem" | "bare" | "rscss") {
+  return historicalResult(css, modifierConvention, index018.createIndex, render018, (index) =>
+    providers018.lintModel(index).map(({ rule, message }) => ({ rule, message })),
+  );
+}
+
 function historical020(css: string, modifierConvention: "bem" | "bare" | "rscss") {
-  const index = index020.createIndex(css, { modifierConvention });
-  const entry = index.entries.at(0);
-  if (!entry) throw new Error("Missing historical 0.20 entry");
-  return {
-    entry,
-    markdown: render020(entry),
-    diagnostics: providers020.lintModel(index).map(({ rule, message }) => ({ rule, message })),
-  };
+  return historicalResult(css, modifierConvention, index020.createIndex, render020, (index) =>
+    providers020.lintModel(index).map(({ rule, message }) => ({ rule, message })),
+  );
 }

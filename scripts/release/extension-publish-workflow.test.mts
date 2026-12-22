@@ -6,13 +6,24 @@ const workflow = readFileSync(
   new URL("../../.github/workflows/release.yml", import.meta.url),
   "utf8",
 );
+const ciWorkflow = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
 const job = workflow.split("\n  publish-extension:\n")[1]?.split("\n  package-zed:\n")[0];
+const packageStep =
+  ciWorkflow.split("\n      - name: Package host-native VSIX\n")[1]?.split("\n      - name: ")[0] ??
+  "";
 
 function step(name: string): string {
   const section = job?.split(`      - name: ${name}\n`)[1]?.split("\n      - name: ")[0];
   if (!section) throw new Error(`Missing extension release step: ${name}`);
   return section;
 }
+
+test("packages prerelease VSIX candidates with prerelease metadata", () => {
+  expect(packageStep).toContain("shell: bash");
+  expect(packageStep).toContain("version.includes('-')");
+  expect(packageStep).toContain("vp run ext:package:preview");
+  expect(packageStep).toContain("vp run ext:package");
+});
 
 test("publishes stable and preview VSIX files with trusted identities", () => {
   expect(job).toContain("      id-token: write");
@@ -77,10 +88,10 @@ test("retries only a published preview using its exact CI assets and release pro
   expect(retry).toContain("retry-extension-assets.mts");
   expect(retry).toContain("release-work/.release-artifacts/verified/cssdoc-*.vsix");
   expect(retry).toContain(
-    'vsce publish --no-dependencies --pre-release --packagePath "${packages[@]}" --oidc',
+    'vsce publish --no-dependencies --pre-release --packagePath "${packages[@]}" --oidc --skip-duplicate',
   );
   expect(retry).toContain(
-    'ovsx publish --pre-release --packagePath "${packages[@]}" --trusted-publishing',
+    'ovsx publish --pre-release --packagePath "${packages[@]}" --trusted-publishing --skip-duplicate',
   );
   expect(retry).not.toContain("--target");
   expect(retry).toContain("steps.ovsx-preview.outcome == 'failure'");

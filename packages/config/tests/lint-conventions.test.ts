@@ -12,11 +12,15 @@ import {
   lintDiagnosticLines,
   lintInDirectories,
   lintInRootAndCli,
+  expectLintWarnings,
   expectLintInRootAndCli,
   lintJson,
   parseLintOutput,
   withConfigTsFixture,
+  withConfigTsLintResults,
   withRootFixture,
+  withRootLintFiles,
+  withRootLintResults,
 } from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -433,34 +437,34 @@ test.each([
     lines: [1],
   },
 ])("$title", ({ prefix, fileName, source, rule, lines }) => {
+  expect.hasAssertions();
+
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  withRootFixture(root, prefix, (directory) => {
-    const file = join(directory, fileName);
-    writeFileSync(file, source.join("\n"));
-    for (const result of expectLintInRootAndCli(root, file, 0)) {
-      expect(lintDiagnosticLines(result.stdout, rule)).toEqual(
-        lines.map((line) => ["warning", line]),
-      );
-    }
-  });
+  withRootLintResults(root, prefix, fileName, source, 0, (result) =>
+    expectLintWarnings(result.stdout, rule, lines),
+  );
 });
 
 test("import lint flags anonymous default exports", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  withRootFixture(root, "default-export-check-", (directory) => {
-    const unsafe = join(directory, "unsafe.mjs");
-    const safe = join(directory, "safe.mjs");
-    writeFileSync(unsafe, "export default { name: 'card' };\n");
-    writeFileSync(safe, "const card = { name: 'card' };\nexport default card;\n");
-    for (const result of lintInRootAndCli(root, unsafe, safe)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+  withRootLintFiles(
+    root,
+    "default-export-check-",
+    [
+      { fileName: "unsafe.mjs", source: "export default { name: 'card' };\n" },
+      { fileName: "safe.mjs", source: "const card = { name: 'card' };\nexport default card;\n" },
+    ],
+    [root, join(root, "packages/cli")],
+    0,
+    (result) =>
       expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "import(no-anonymous-default-export)")
-          .map(({ severity, filename }) => [severity, filename.endsWith("unsafe.mjs")]),
-      ).toEqual([["warning", true]]);
-    }
-  });
+        lintDiagnosticFileLines(
+          result.stdout,
+          "import(no-anonymous-default-export)",
+          "unsafe.mjs",
+        ).map(([severity, isUnsafe]) => [severity, isUnsafe]),
+      ).toEqual([["warning", true]]),
+  );
 });
 
 test("promise lint checks rejection handlers and prefers await, including for VS Code", () => {
@@ -693,35 +697,28 @@ test.each([
     line: 1,
   },
 ])("$title", ({ prefix, fileName, source, rule, line }) => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  withConfigTsFixture(root, prefix, (directory) => {
-    const file = join(directory, fileName);
-    writeFileSync(file, source.join("\n"));
-    for (const result of expectLintInRootAndCli(root, file, 0)) {
-      expect(lintDiagnosticLines(result.stdout, rule)).toEqual([["warning", line]]);
-    }
-  });
+  withConfigTsLintResults(prefix, fileName, source, 0, (result) =>
+    expect(lintDiagnosticLines(result.stdout, rule)).toEqual([["warning", line]]),
+  );
 });
 
 test("lint prefers function-property contracts and the compiler rejects narrower callbacks", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  withConfigTsFixture(root, "variance-", (directory) => {
-    const file = join(directory, "contracts.ts");
-    writeFileSync(
-      file,
-      [
-        "type Method = { read(value: string | number): void };",
-        "type Property = { read: (value: string | number) => void };",
-        "function narrow(value: string): void { console.error(value); }",
-        "export const permissive: Method = { read: narrow };",
-        "export const checked: Property = { read: narrow };",
-      ].join("\n"),
-    );
-    for (const result of expectLintInRootAndCli(root, file, 1)) {
+  withConfigTsLintResults(
+    "variance-",
+    "contracts.ts",
+    [
+      "type Method = { read(value: string | number): void };",
+      "type Property = { read: (value: string | number) => void };",
+      "function narrow(value: string): void { console.error(value); }",
+      "export const permissive: Method = { read: narrow };",
+      "export const checked: Property = { read: narrow };",
+    ],
+    1,
+    (result) => {
       expect(lintDiagnosticLines(result.stdout, "typescript(method-signature-style)")).toEqual([
         ["warning", 1],
       ]);
       expect(lintDiagnosticLines(result.stdout, "typescript(TS2322)")).toEqual([["error", 5]]);
-    }
-  });
+    },
+  );
 });

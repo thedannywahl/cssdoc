@@ -167,18 +167,9 @@ test("the separator pattern matches the grammar's terminal alternatives", async 
 });
 
 test("tag descriptions include the whitespace used by the parser around separators", async () => {
-  const grammar = new Grammar([SPEC]);
-  await grammar.parse();
-  const source = grammar.rootFiles[0];
-  const production = source.elements.find(
-    (element): element is Production =>
-      element instanceof Production && element.name.text === "PartTag",
-  );
-  if (!production?.body) throw new Error("Missing PartTag body");
+  const body = await grammarBodyReader();
 
-  expect(production.body.getText(source)).toContain(
-    "PartSelector WhiteSpace Separator WhiteSpace Description",
-  );
+  expect(body("PartTag")).toContain("PartSelector WhiteSpace Separator WhiteSpace Description");
 });
 
 test("the grammar describes scoped surface metadata and block effects", async () => {
@@ -244,16 +235,7 @@ test("the structure grammar retains nodes, scope boundaries, variants, and refer
 });
 
 test("the state grammar includes functional custom-state selectors", async () => {
-  const grammar = new Grammar([SPEC]);
-  await grammar.parse();
-  const source = grammar.rootFiles[0];
-  const production = source.elements.find(
-    (element): element is Production =>
-      element instanceof Production && element.name.text === "StateName",
-  );
-  if (!production?.body) throw new Error("Missing StateName body");
+  const body = await grammarBodyReader();
 
-  expect(production.body.getText(source)).toContain(
-    "`:state` `(` WhiteSpace? StateArgument WhiteSpace? `)`",
-  );
+  expect(body("StateName")).toContain("`:state` `(` WhiteSpace? StateArgument WhiteSpace? `)`");
 });

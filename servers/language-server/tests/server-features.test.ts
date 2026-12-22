@@ -19,10 +19,29 @@ import {
   checkCompletion,
   checkHintsAndActions,
   initializeTestWorkspace,
+  watchedFileChange,
 } from "./server-fixture.ts";
 
 const waitForDiagnostics = (uris: string[], previous: number) =>
   vi.waitFor(() => expect(uris.length).toBeGreaterThan(previous), { timeout: 10_000 });
+
+function collectDiagnosticUris(client: ReturnType<typeof createTestClient>): string[] {
+  const uris: string[] = [];
+  client.onNotification("textDocument/publishDiagnostics", (params: { uri: string }) => {
+    uris.push(params.uri);
+  });
+  return uris;
+}
+
+async function initializeMarkdownWorkspace(
+  client: ReturnType<typeof createTestClient>,
+  directory: string,
+): Promise<void> {
+  await initializeTestWorkspace(client, directory, {
+    capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
+  });
+  await client.sendNotification("initialized", {});
+}
 
 test("refreshes checker-backed diagnostics when an imported type changes", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-checker-server-"));
@@ -131,18 +150,12 @@ test.each([
     writeFileSync(button, buttonText);
     writeFileSync(card, cardText);
     const client = createTestClient(adapter);
-    const diagnosticUris: string[] = [];
-    client.onNotification("textDocument/publishDiagnostics", (params: { uri: string }) => {
-      diagnosticUris.push(params.uri);
-    });
+    const diagnosticUris = collectDiagnosticUris(client);
     client.listen();
     const uri = pathToFileURL(card).href;
     const buttonUri = pathToFileURL(button).href;
     try {
-      await initializeTestWorkspace(client, dir, {
-        capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
-      });
-      await client.sendNotification("initialized", {});
+      await initializeMarkdownWorkspace(client, dir);
       await client.sendNotification("textDocument/didOpen", {
         textDocument: { uri, languageId: "typescript", version: 1, text: cardText },
       });
@@ -238,10 +251,7 @@ test("the source server handles LSP requests and document lifecycle over streams
   writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "sources": ["*.css"]}');
   writeFileSync(file, css);
   const client = createTestClient();
-  const diagnosticUris: string[] = [];
-  client.onNotification("textDocument/publishDiagnostics", (params: { uri: string }) => {
-    diagnosticUris.push(params.uri);
-  });
+  const diagnosticUris = collectDiagnosticUris(client);
   client.listen();
   const uri = pathToFileURL(file).href;
   try {
@@ -481,9 +491,7 @@ test.each([
   client.listen();
   const uri = pathToFileURL(join(dir, "host.html")).href;
   try {
-    await initializeTestWorkspace(client, dir, {
-      capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
-    });
+    await initializeMarkdownWorkspace(client, dir);
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "html", version: 1, text: '<div class="card"></div>' },
@@ -537,25 +545,19 @@ test("the source server reports invalid config and stylesheet indexing errors", 
     expect(shown[0].message).toContain("partial settings");
     expect(shown[0].message).toContain("cssdoc.json");
 
-    await client.sendNotification("workspace/didChangeWatchedFiles", {
-      changes: [{ uri: pathToFileURL(config).href, type: 2 }],
-    });
+    await client.sendNotification("workspace/didChangeWatchedFiles", watchedFileChange(config));
     await vi.waitFor(() => expect(loadFile).toHaveBeenCalledTimes(2));
 
     expect(shown).toHaveLength(1);
 
     writeFileSync(config, '{"configVersion": 1}');
-    await client.sendNotification("workspace/didChangeWatchedFiles", {
-      changes: [{ uri: pathToFileURL(config).href, type: 2 }],
-    });
+    await client.sendNotification("workspace/didChangeWatchedFiles", watchedFileChange(config));
     await vi.waitFor(() => expect(loadFile).toHaveBeenCalledTimes(3));
     await vi.waitFor(() =>
       expect(messages.some((message) => message.includes("Cannot load project source"))).toBe(true),
     );
     writeFileSync(config, "{ invalid json");
-    await client.sendNotification("workspace/didChangeWatchedFiles", {
-      changes: [{ uri: pathToFileURL(config).href, type: 2 }],
-    });
+    await client.sendNotification("workspace/didChangeWatchedFiles", watchedFileChange(config));
     await vi.waitFor(() => expect(shown).toHaveLength(2));
     await client.sendRequest("shutdown");
   } finally {

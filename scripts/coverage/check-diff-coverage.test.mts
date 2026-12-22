@@ -186,6 +186,10 @@ esac
   return { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
 }
 
+function expectTemporaryFilesRemoved(directory: string): void {
+  expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
+}
+
 test.runIf(process.platform !== "win32")(
   "collects fresh staged coverage and removes temporary reports",
   () => {
@@ -206,7 +210,8 @@ test.runIf(process.platform !== "win32")(
 
     expect(calls.split("--reporter=dot\n--reporter=blob\n")).toHaveLength(3);
     expect(calls.split("--outputFile.blob=")).toHaveLength(3);
-    expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
+
+    expectTemporaryFilesRemoved(directory);
   },
 );
 
@@ -217,7 +222,8 @@ test.runIf(process.platform !== "win32")("stops if the staged test run fails", (
 
   expect(result.status).toBe(9);
   expect(result.stdout).not.toContain("Overall diff coverage");
-  expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
+
+  expectTemporaryFilesRemoved(directory);
 });
 
 test.runIf(process.platform !== "win32")("stops if root-config coverage fails", () => {
@@ -234,7 +240,8 @@ test.runIf(process.platform !== "win32")("stops if root-config coverage fails", 
   expect(readFileSync(join(directory, ".coverage-reports/args"), "utf8")).not.toContain(
     "--mergeReports=",
   );
-  expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
+
+  expectTemporaryFilesRemoved(directory);
 });
 
 test.runIf(process.platform !== "win32")(
@@ -252,7 +259,8 @@ test.runIf(process.platform !== "win32")(
     expect(result.status).toBe(0);
     expect(merge).toContain("--coverage.reportsDirectory=");
     expect(merge).not.toContain("--coverage.thresholds.");
-    expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
+
+    expectTemporaryFilesRemoved(directory);
   },
 );
 

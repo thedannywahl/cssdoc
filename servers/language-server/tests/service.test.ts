@@ -28,6 +28,17 @@ const sharedService = new CssDocLanguageService(
 );
 const summaryWarnSeverities = resolveRuleSeverities({ "missing-summary": "warn" });
 
+function summaryDiagnostics(
+  source: string,
+  language: Parameters<CssDocLanguageService["diagnostics"]>[1],
+  fileName: string,
+): ReturnType<CssDocLanguageService["diagnostics"]> {
+  const service = new CssDocLanguageService(createIndex(""));
+  service.setRuleSeverities(summaryWarnSeverities);
+
+  return service.diagnostics(source, language, fileName);
+}
+
 function serviceWithSiblingEntries(
   own: ReturnType<typeof createIndex>,
   siblings: ReturnType<typeof parseCssDocs>,
@@ -890,9 +901,7 @@ test("diagnostics see a doc comment authored above a styled-component const (via
 const Button = styled.button\`
   color: red;
 \`;`;
-  const service = new CssDocLanguageService(createIndex(""));
-  service.setRuleSeverities(summaryWarnSeverities);
-  const diags = service.diagnostics(ts, "typescript", "Button.ts");
+  const diags = summaryDiagnostics(ts, "typescript", "Button.ts");
 
   // stylelint can't see this comment; the LSP can, because the projection keeps it in place.
   expect(diags.some((d) => d.code === "missing-summary")).toBe(true);
@@ -1079,9 +1088,7 @@ test("diagnostics parse a .scss document through the SCSS dialect", () => {
  * @component card
  */
 .card { color: $brand; }`;
-  const service = new CssDocLanguageService(createIndex(""));
-  service.setRuleSeverities(summaryWarnSeverities);
-  const diags = service.diagnostics(scss, "scss", "card.scss");
+  const diags = summaryDiagnostics(scss, "scss", "card.scss");
 
   // Parses past $vars and // without throwing; card has no summary.
   expect(diags.some((d) => d.code === "missing-summary")).toBe(true);

@@ -9,6 +9,7 @@ import { expect, test, vi } from "vite-plus/test";
 
 import { CheckerProjects } from "../src/server/checker-projects.ts";
 import { watcherPatterns } from "../src/server/watch-patterns.ts";
+import { createCheckerProjectsFixture } from "./checker-project-fixture.ts";
 
 test("tracks external extended configs and imported types for live watching", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-checker-external-"));
@@ -92,13 +93,8 @@ test("keeps projects independent, releases closed projects, and reports invalid 
     "declare const css: (parts: TemplateStringsArray, ...values: unknown[]) => unknown;",
     "const sheet = css`.card--${(p: { size: 'wide' }) => p.size} {}`;",
   ].join("\n");
-  const api = new API({ cwd: directory });
   const report = vi.fn<(message: string) => void>();
-  const projects = new CheckerProjects(
-    () => api,
-    () => directory,
-    report,
-  );
+  const projects = createCheckerProjectsFixture(directory, report);
   const resolve = (root: string) => {
     const path = join(root, "fixture.ts");
     const projection = projectCssWithInterpolations(source, {

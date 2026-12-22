@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
+import { withTemporaryDirectory } from "../../../fixtures/tests/temporary-directories.ts";
 import {
   buildHtml,
   HtmlRenderHookError,
@@ -445,11 +446,10 @@ test("retained hook data cannot change another page, the index, or the input", (
 });
 
 test("hook failures identify the page and happen before build writes", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-hook-error-"));
-  const cause = new Error("index callback failed");
-  let caught: unknown;
+  withTemporaryDirectory("cssdoc-html-hook-error-", (outDir) => {
+    const cause = new Error("index callback failed");
+    let caught: unknown;
 
-  try {
     try {
       buildHtml({
         css,
@@ -473,9 +473,7 @@ test("hook failures identify the page and happen before build writes", () => {
     expect(hookError?.cause).toBe(cause);
 
     expect(readdirSync(outDir)).toEqual([]);
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("rejects duplicate canonical section hooks before build writes", () => {

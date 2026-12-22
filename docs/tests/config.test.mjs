@@ -52,6 +52,7 @@ const headFor = (page) =>
 
 test("the site disables live announcements for version banners", () => {
   expect(config.themeConfig.banner.role).toBe(false);
+  expect(config.themeConfig.banner.position).toBe("page-top");
 });
 
 test("the docs build checks dead links", () => {

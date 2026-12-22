@@ -5,14 +5,17 @@ import { fileURLToPath } from "node:url";
 import { afterAll, expect, test, vi } from "vite-plus/test";
 
 import {
+  expectLintWarnings,
+  lintDiagnosticFileLines,
   lintDiagnosticLines,
-  lintInDirectories,
   lintInRootAndCli,
   expectLintInRootAndCli,
   lintJson,
   parseLintOutput,
-  withConfigTsFixture,
+  withConfigTsLintResults,
   withRootFixture,
+  withRootLintFiles,
+  withRootLintResults,
   writeConfigTestTsconfig,
 } from "./toolchain-fixture.ts";
 
@@ -31,23 +34,21 @@ function withTypeAwareFixture(run: (root: string, directory: string) => void): v
 }
 
 test("lint prefers exec for single regex matches but preserves global match arrays", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  withConfigTsFixture(root, "regex-execution-", (directory) => {
-    const file = join(directory, "execution.ts");
-    writeFileSync(
-      file,
-      [
-        'console.error("x".match(new RegExp("(x)", "u")));',
-        'console.error(new RegExp("(x)", "u").exec("x"));',
-        'console.error("xx".match(new RegExp("x", "gu")));',
-      ].join("\n"),
-    );
-    for (const result of expectLintInRootAndCli(root, file, 0)) {
+  withConfigTsLintResults(
+    "regex-execution-",
+    "execution.ts",
+    [
+      'console.error("x".match(new RegExp("(x)", "u")));',
+      'console.error(new RegExp("(x)", "u").exec("x"));',
+      'console.error("xx".match(new RegExp("x", "gu")));',
+    ],
+    0,
+    (result) => {
       expect(lintDiagnosticLines(result.stdout, "typescript(prefer-regexp-exec)")).toEqual([
         ["warning", 1],
       ]);
-    }
-  });
+    },
+  );
 });
 
 test.each([
@@ -176,22 +177,27 @@ test("lint combines lonely guards but preserves blocks with intervening side eff
 test("lint prefers ESM while preserving the extension CommonJS parser shim", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const vscode = fileURLToPath(new URL("../../../servers/vscode/", import.meta.url));
-  withRootFixture(root, "module-check-", (directory) => {
-    const legacy = join(directory, "legacy.mjs");
-    const modern = join(directory, "modern.mjs");
-    const shim = join(vscode, "src/shims/css-tree.ts");
-    writeFileSync(legacy, 'const fs = require("node:fs");\nconsole.error(fs);\n');
-    writeFileSync(modern, 'import { readFile } from "node:fs";\nconsole.error(readFile);\n');
-    for (const result of lintInDirectories([root, vscode], legacy, modern, shim)) {
-      // The ESM fixture also correctly rejects the undefined CommonJS require global.
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+  const shim = join(vscode, "src/shims/css-tree.ts");
+  withRootLintFiles(
+    root,
+    "module-check-",
+    [
+      { fileName: "legacy.mjs", source: 'const fs = require("node:fs");\nconsole.error(fs);\n' },
+      {
+        fileName: "modern.mjs",
+        source: 'import { readFile } from "node:fs";\nconsole.error(readFile);\n',
+      },
+    ],
+    [root, vscode],
+    1,
+    (result) =>
       expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(prefer-module)")
-          .map(({ severity, filename }) => [severity, filename.endsWith("legacy.mjs")]),
-      ).toEqual([["warning", true]]);
-    }
-  });
+        lintDiagnosticFileLines(result.stdout, "unicorn(prefer-module)", "legacy.mjs").map(
+          ([severity, isLegacy]) => [severity, isLegacy],
+        ),
+      ).toEqual([["warning", true]]),
+    [shim],
+  );
 });
 
 test.each([
@@ -247,13 +253,9 @@ test.each([
   },
 ])("$title", ({ prefix, fileName, source, rule, line }) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  withRootFixture(root, prefix, (directory) => {
-    const file = join(directory, fileName);
-    writeFileSync(file, source.join("\n"));
-    for (const result of expectLintInRootAndCli(root, file, 1)) {
-      expect(lintDiagnosticLines(result.stdout, rule)).toEqual([["error", line]]);
-    }
-  });
+  withRootLintResults(root, prefix, fileName, source, 1, (result) =>
+    expect(lintDiagnosticLines(result.stdout, rule)).toEqual([["error", line]]),
+  );
 });
 
 test("selected nursery rules check control flow, imports, and Node ESM globals", () => {
@@ -520,13 +522,13 @@ test.each([
   },
 ])("$title", ({ fileName, source, rule, lines }) =>
   withTypeAwareFixture((root, directory) => {
+    expect.hasAssertions();
+
     writeConfigTestTsconfig(directory, root);
     const file = join(directory, fileName);
     writeFileSync(file, source.join("\n"));
     for (const result of expectLintInRootAndCli(root, file, 0)) {
-      expect(lintDiagnosticLines(result.stdout, rule)).toEqual(
-        lines.map((line) => ["warning", line]),
-      );
+      expectLintWarnings(result.stdout, rule, lines);
     }
   }),
 );

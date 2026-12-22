@@ -54,7 +54,7 @@ coverage, Fallow's CRAP scores are estimates based on static test reachability.
 
 The duplication gate includes test and mock files as well as production code. Fallow's generated
 output exclusions remain explicit in the config. The whole-workspace gate fails when adjusted
-duplication exceeds 4%; it doesn't require every clone group to be eliminated. There is no
+duplication exceeds 2.5%; it doesn't require every clone group to be eliminated. There is no
 new-only baseline. Continue remediating clones and retain exceptions only for reviewed fingerprints.
 
 ## Dependency cleanup

@@ -2,7 +2,7 @@ import { CSSDOC_TAG_NAMES } from "@cssdoc/spec";
 import { createHighlighter, type ThemedToken } from "shiki";
 import { expect, test } from "vite-plus/test";
 
-import { includeReferences } from "../../../tests/include-references.ts";
+import { missingIncludeReferences } from "../../../tests/include-references.ts";
 import atRuleGrammar from "../cssdoc.atrules.injection.tmLanguage.json" with { type: "json" };
 import grammar from "../cssdoc.injection.tmLanguage.json" with { type: "json" };
 import cssdocGrammar, {
@@ -444,10 +444,8 @@ test("legacy @summary is not highlighted as a CSSDoc tag", async () => {
 
 test("every #include resolves to a repository rule", () => {
   const repo: Record<string, unknown> = grammar.repository ?? {};
-  const refs = includeReferences(grammar.patterns, repo);
-  const missing = [...refs].filter((ref) => !(ref in repo));
 
-  expect(missing).toEqual([]);
+  expect(missingIncludeReferences(grammar.patterns, repo)).toEqual([]);
 });
 
 test("member names get semantic scopes: record name, modifier like part, cssstate like property", () => {

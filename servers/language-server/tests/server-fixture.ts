@@ -110,6 +110,10 @@ export async function initializeTestWorkspace(
   });
 }
 
+export function watchedFileChange(path: string): { changes: [{ uri: string; type: 2 }] } {
+  return { changes: [{ uri: pathToFileURL(path).href, type: 2 }] };
+}
+
 export async function openTestCssDocument(
   client: MessageConnection,
   uri: string,
