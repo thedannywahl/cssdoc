@@ -26,6 +26,25 @@ function expectInvalidTagObjects(
   }
 }
 
+function writeGhStub(executable: string): void {
+  writeFileSync(
+    executable,
+    `#!/usr/bin/env node
+import { readFileSync } from "node:fs";
+const data = JSON.parse(readFileSync(process.env.PREVIOUS_RELEASE_FIXTURE, "utf8"));
+if (process.argv[2] === "release") {
+  console.log(JSON.stringify(data.releases));
+  process.exit(0);
+}
+const endpoint = process.argv[3];
+const value = endpoint.includes("/git/ref/tags/") ? data.ref : data.annotated;
+if (value === null) process.exit(1);
+console.log(JSON.stringify(value));
+`,
+  );
+  chmodSync(executable, 0o755);
+}
+
 test("requires a complete previous release and authoritative tag in source ancestry", () => {
   const root = resolve(".test-tmp", `previous-release-${randomUUID()}`);
   const bin = join(root, "bin");
@@ -39,7 +58,7 @@ test("requires a complete previous release and authoritative tag in source ances
     git("init", "-q");
     git("config", "user.name", "Fixture");
     git("config", "user.email", "fixture@example.invalid");
-    writeFileSync(join(root, "package.json"), '{"version":"1.0.0-beta.2"}');
+    writeFileSync(join(root, "package.json"), '{"version":"2.0.0-beta.1"}');
     git("add", "package.json");
     git("-c", "core.hooksPath=/dev/null", "commit", "-qm", "released");
     const released = git("rev-parse", "HEAD");
@@ -47,29 +66,30 @@ test("requires a complete previous release and authoritative tag in source ances
     git("add", "hotfix");
     git("-c", "core.hooksPath=/dev/null", "commit", "-qm", "promotion");
     const source = git("rev-parse", "HEAD");
-    const executable = join(bin, "gh");
-    writeFileSync(
-      executable,
-      `#!/usr/bin/env node
-import { readFileSync } from "node:fs";
-const data = JSON.parse(readFileSync(process.env.PREVIOUS_RELEASE_FIXTURE, "utf8"));
-const endpoint = process.argv[3];
-const value = endpoint.includes("/releases/tags/") ? data.release :
-  endpoint.includes("/git/ref/tags/") ? data.ref : data.annotated;
-if (value === null) process.exit(1);
-console.log(JSON.stringify(value));
-`,
-    );
-    chmodSync(executable, 0o755);
+    writeGhStub(join(bin, "gh"));
     process.env.PATH = `${bin}:${originalPath ?? ""}`;
     process.env.PREVIOUS_RELEASE_FIXTURE = response;
     const data = {
-      release: {
-        tag_name: "v1.0.0-beta.2",
-        draft: false,
-        prerelease: true,
-        published_at: "2026-01-01",
-      },
+      releases: [
+        {
+          tagName: "v9.0.0-",
+          publishedAt: "2025-03-01",
+          isDraft: false,
+          isPrerelease: true,
+        },
+        {
+          tagName: "v1.0.0",
+          publishedAt: "2025-01-01",
+          isDraft: false,
+          isPrerelease: false,
+        },
+        {
+          tagName: "v1.1.0-rc.2",
+          publishedAt: "2025-02-01",
+          isDraft: false,
+          isPrerelease: true,
+        },
+      ],
       ref: { object: { type: "tag", sha: "a".repeat(40) } },
       annotated: { object: { type: "commit", sha: released } },
     };
@@ -89,13 +109,16 @@ console.log(JSON.stringify(value));
     expect(() => assertPreviousRelease(root, "bad")).toThrow("exact source");
     expect(() => assertPreviousRelease(root, released)).toThrow("exact source");
 
-    update({ ...data, release: null });
+    update({ ...data, releases: [] });
 
-    expect(() => assertPreviousRelease(root, source)).toThrow("Command failed");
+    expect(() => assertPreviousRelease(root, source)).toThrow("No complete published");
 
-    update({ ...data, release: { ...data.release, draft: true } });
+    update({
+      ...data,
+      releases: [{ tagName: "v2.0.0-beta.1", isDraft: true }],
+    });
 
-    expect(() => assertPreviousRelease(root, source)).toThrow("no complete published");
+    expect(() => assertPreviousRelease(root, source)).toThrow("No complete published");
 
     update({ ...data, ref: null });
 
