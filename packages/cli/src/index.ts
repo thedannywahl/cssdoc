@@ -6,7 +6,7 @@
  * @module \@cssdoc/cli
  */
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, parse as parsePath, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, parse as parsePath, relative, resolve, sep } from "node:path";
 
 import { createConfigLoader, createProjectLoader, projectLintContext } from "@cssdoc/config";
 import { dialectForFilename, resolveParser } from "@cssdoc/dialects";
@@ -128,6 +128,7 @@ function isIgnored(file: string, ignoreRoot: string, respectIgnore: boolean): bo
   if (relativeFile === "node_modules" || relativeFile.startsWith("node_modules/")) return true;
   if (relativeFile.includes("/node_modules/")) return true;
   if (!respectIgnore) return false;
+  if (isAbsolute(relativeFile)) return false;
   if (relativeFile.startsWith("../") || relativeFile === "..") return false;
   const matcher = ignore();
   addGitignorePatterns(matcher, ignoreRoot, file);

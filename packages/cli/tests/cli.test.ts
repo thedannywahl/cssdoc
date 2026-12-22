@@ -68,6 +68,18 @@ test("resolveFiles expands a glob relative to cwd", () => {
   expect(files).toEqual([resolve(FIXTURES, "dirty/a.css")]);
 });
 
+test("resolveFiles includes absolute files outside the ignore root", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-external-"));
+  try {
+    const file = join(dir, "external.css");
+    writeFileSync(file, "");
+
+    expect(resolveFiles([file], process.cwd())).toEqual([file]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("resolveFiles honors root .gitignore patterns and negations", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-ignore-"));
   mkdirSync(join(dir, ".git"));
