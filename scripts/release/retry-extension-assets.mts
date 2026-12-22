@@ -79,7 +79,7 @@ export function assertExtensionRetryPublication(
 }
 
 /** Verify the retry workflow and preserve only artifacts from the exact published source. */
-function retryExtensionAssets(root: string, input: unknown): string {
+export function retryExtensionAssets(root: string, input: unknown): string {
   const context = RetryContext.assert(input);
   const sourceRoot = join(root, "release-work");
   if (
