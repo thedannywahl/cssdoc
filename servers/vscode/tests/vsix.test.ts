@@ -12,7 +12,7 @@ import {
   readVsixTarget,
   typescriptRuntimePackage,
 } from "../../../scripts/release/vsix-targets.mts";
-import { checkVsix, readVsixManifest } from "./vsix/check-vsix.mts";
+import { checkVsix, isSafeVsixMode, readVsixManifest } from "./vsix/check-vsix.mts";
 
 const directories: string[] = [];
 const metadata = {
@@ -79,6 +79,12 @@ test("rejects unsupported VSIX host platforms", () => {
   expect(() => currentVsixTarget("win32", "arm64")).toThrow(
     "Unsupported VS Code extension target: win32-arm64",
   );
+});
+
+test("accepts unknown archive modes only for Windows files while rejecting special files", () => {
+  expect(isSafeVsixMode("?rw-rw-rw-", "win32-x64")).toBe(true);
+  expect(isSafeVsixMode("?rw-rw-rw-", "linux-x64")).toBe(false);
+  expect(isSafeVsixMode("lrwxrwxrwx", "win32-x64")).toBe(false);
 });
 
 test("rejects VSIX targets that are missing, ambiguous, or don't match the host", () => {

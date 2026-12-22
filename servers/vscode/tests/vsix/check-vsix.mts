@@ -33,6 +33,16 @@ import { VsixManifest, VSIX_PROBE_CSS } from "./contract.mts";
 /** Repository-owned report and download-cache location. */
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 
+/** Windows archives may omit Unix file-type bits, but known special types remain unsafe. */
+export function isSafeVsixMode(mode: string, target: VsixTarget): boolean {
+  return (
+    mode.length === 10 &&
+    (mode.startsWith("-") ||
+      mode.startsWith("d") ||
+      (target.startsWith("win32-") && mode.startsWith("?")))
+  );
+}
+
 /** Required installed-host evidence, written only after activation and hover succeed. */
 const HostReport = VsixEvidence.omit("sha256");
 
@@ -65,7 +75,7 @@ export function readVsixManifest(path: string): typeof VsixManifest.infer {
   const modes = execFileSync("unzip", ["-Z", "-l", path], { encoding: "utf8" })
     .split("\n")
     .map((line) => line.trim().split(" ")[0])
-    .filter((mode) => mode.length === 10 && "-dlbcps".includes(mode[0]));
+    .filter((mode) => mode.length === 10 && "-dlbcps?".includes(mode[0]));
   const required = [
     "extension/package.json",
     "extension/dist/extension.cjs",
@@ -78,7 +88,7 @@ export function readVsixManifest(path: string): typeof VsixManifest.infer {
   if (
     new Set(entries).size !== entries.length ||
     modes.length !== entries.length ||
-    modes.some((mode) => !"-d".includes(mode[0])) ||
+    modes.some((mode) => !isSafeVsixMode(mode, target)) ||
     required.some((name) => !entries.includes(name)) ||
     entries.includes("extension/dist/server.cjs") ||
     entries.some((name) => unsafeZipPath(name))
