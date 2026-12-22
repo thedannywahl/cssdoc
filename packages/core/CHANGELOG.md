@@ -1,5 +1,44 @@
 # @cssdoc/core
 
+## 2.0.0-rc.1
+
+### Patch Changes
+
+- [#195](https://github.com/thedannywahl/cssdoc/pull/195) [`15bdd86`](https://github.com/thedannywahl/cssdoc/commit/15bdd8653176f7bbeed12330e90805a3b5ebe2df) - Advance the 2.0 prerelease to RC1 after successful downstream migrations. This candidate introduces no package API or runtime behavior changes relative to beta.1.
+- Updated dependencies []:
+  - @cssdoc/regex@2.0.0-rc.1
+  - @cssdoc/rules@2.0.0-rc.1
+  - @cssdoc/spec@2.0.0-rc.1
+
+## 2.0.0-beta.1
+
+### Major Changes
+
+- [#188](https://github.com/thedannywahl/cssdoc/pull/188) [`f492fb6`](https://github.com/thedannywahl/cssdoc/commit/f492fb67c56407a07fde58a235fac6cf61c243fe) - Require Node.js 26.15.1 or later. Upgrade existing Node 26 installations to a patched release
+  before updating cssdoc to address the Node.js JSON.parse security vulnerability CVE-2026-143945.
+
+### Patch Changes
+
+- [#188](https://github.com/thedannywahl/cssdoc/pull/188) [`dcb94a9`](https://github.com/thedannywahl/cssdoc/commit/dcb94a9c9e58ffd7fcbb5155fa663b2aff33ebb0) - Clarify CSS-backed modifier validation and legacy relationship migration without changing their behavior.
+- Updated dependencies [[`f492fb6`](https://github.com/thedannywahl/cssdoc/commit/f492fb67c56407a07fde58a235fac6cf61c243fe)]:
+  - @cssdoc/regex@2.0.0-beta.1
+  - @cssdoc/rules@2.0.0-beta.1
+  - @cssdoc/spec@2.0.0-beta.1
+
+## 1.1.0-rc.3
+
+### Patch Changes
+
+- [#168](https://github.com/thedannywahl/cssdoc/pull/168) [`b88e44f`](https://github.com/thedannywahl/cssdoc/commit/b88e44f0ba69bc6dc75c93349e41e29646b3caec) - Identify concrete modifiers covered by documented wildcard families in generated references, and
+  recognize part-owned families when checking their concrete modifiers.
+
+- Fix RC3 release findings for interpolation ranges, custom-block projection, composition merges,
+  deterministic emitter sorting, TextMate boundaries, CLI invalidation, and portable output paths.
+- Updated dependencies []:
+  - @cssdoc/regex@1.1.0-rc.3
+  - @cssdoc/rules@1.1.0-rc.3
+  - @cssdoc/spec@1.1.0-rc.3
+
 ## 1.1.0-rc.2
 
 ### Patch Changes

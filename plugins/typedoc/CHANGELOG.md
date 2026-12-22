@@ -1,5 +1,37 @@
 # @cssdoc/typedoc
 
+## 2.0.0-rc.1
+
+### Patch Changes
+
+- Updated dependencies [[`15bdd86`](https://github.com/thedannywahl/cssdoc/commit/15bdd8653176f7bbeed12330e90805a3b5ebe2df)]:
+  - @cssdoc/core@2.0.0-rc.1
+  - @cssdoc/markdown@2.0.0-rc.1
+  - @cssdoc/config@2.0.0-rc.1
+
+## 2.0.0-beta.1
+
+### Major Changes
+
+- [#188](https://github.com/thedannywahl/cssdoc/pull/188) [`f492fb6`](https://github.com/thedannywahl/cssdoc/commit/f492fb67c56407a07fde58a235fac6cf61c243fe) - Require Node.js 26.15.1 or later. Upgrade existing Node 26 installations to a patched release
+  before updating cssdoc to address the Node.js JSON.parse security vulnerability CVE-2026-143945.
+
+### Patch Changes
+
+- Updated dependencies [[`b618bab`](https://github.com/thedannywahl/cssdoc/commit/b618bab644176291625e06a1db1c094ca5dbc851), [`83ef5dc`](https://github.com/thedannywahl/cssdoc/commit/83ef5dc82744a7e7f5d5d86525280a2ea1c437ce), [`3acb3c6`](https://github.com/thedannywahl/cssdoc/commit/3acb3c63fbfd8944b5305efe6d1d3b5d8b86e657), [`dcb94a9`](https://github.com/thedannywahl/cssdoc/commit/dcb94a9c9e58ffd7fcbb5155fa663b2aff33ebb0), [`f492fb6`](https://github.com/thedannywahl/cssdoc/commit/f492fb67c56407a07fde58a235fac6cf61c243fe), [`9b4eda8`](https://github.com/thedannywahl/cssdoc/commit/9b4eda8243e38baa39286dc234cd49b6dd563897)]:
+  - @cssdoc/config@2.0.0-beta.1
+  - @cssdoc/markdown@2.0.0-beta.1
+  - @cssdoc/core@2.0.0-beta.1
+
+## 1.1.0-rc.3
+
+### Patch Changes
+
+- Updated dependencies [[`b88e44f`](https://github.com/thedannywahl/cssdoc/commit/b88e44f0ba69bc6dc75c93349e41e29646b3caec), `2541dfe`]:
+  - @cssdoc/core@1.1.0-rc.3
+  - @cssdoc/markdown@1.1.0-rc.3
+  - @cssdoc/config@1.1.0-rc.3
+
 ## 1.1.0-rc.2
 
 ### Patch Changes
