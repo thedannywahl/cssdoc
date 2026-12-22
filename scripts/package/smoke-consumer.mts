@@ -154,13 +154,14 @@ function toolVersion(from: string, name: string): string {
   }
 }
 
-/** Pin consumer peers to public packages, not unpublished workspace aliases. */
+/** Pin consumer peers to public packages, using the TS 7-compatible TypeDoc fork. */
 function consumerPeerDependencies(candidates: Candidate[]): Record<string, string> {
   const peers: Record<string, string> = {};
   for (const candidate of candidates) {
     for (const [name, range] of Object.entries(candidate.manifest.peerDependencies ?? {})) {
       if (name.startsWith("@cssdoc/")) continue;
-      peers[name] = name === "typedoc" ? range : toolVersion(candidate.path, name);
+      peers[name] =
+        name === "typedoc" ? `npm:typedoc-ts7@${range}` : toolVersion(candidate.path, name);
     }
   }
   return peers;

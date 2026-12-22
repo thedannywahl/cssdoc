@@ -448,7 +448,7 @@ test("consumer orchestration persists evidence, runs both controls, and removes 
     expect(report.status).toBe("passed");
     expect(report.artifacts).toHaveLength(7);
     expect(state.dependencies["hidden-tool"]).toBe("2.3.4");
-    expect(state.dependencies.typedoc).toBe("^0.28.20");
+    expect(state.dependencies.typedoc).toBe("npm:typedoc-ts7@^0.28.20");
     expect(state.exports).toContain("@cssdoc/html");
     expect(report.checks.map(({ name }) => name)).toEqual([
       "build",
