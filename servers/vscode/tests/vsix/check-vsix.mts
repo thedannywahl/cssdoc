@@ -70,6 +70,30 @@ function unsafeZipPath(name: string): boolean {
   );
 }
 
+/** Checks the archive's names and file types before its metadata is trusted. */
+function vsixInventoryIssues(
+  entries: string[],
+  modes: string[],
+  required: string[],
+  target: VsixTarget,
+): string[] {
+  const issues: string[] = [];
+  if (new Set(entries).size !== entries.length) issues.push("duplicate archive entries");
+  if (modes.length !== entries.length) {
+    issues.push(`found ${modes.length} mode records for ${entries.length} entries`);
+  }
+  const unsafeModes = modes.filter((mode) => !isSafeVsixMode(mode, target));
+  if (unsafeModes.length > 0) issues.push(`unsafe archive file types: ${unsafeModes.join(", ")}`);
+  const missing = required.filter((name) => !entries.includes(name));
+  if (missing.length > 0) issues.push(`missing required entries: ${missing.join(", ")}`);
+  if (entries.includes("extension/dist/server.cjs")) issues.push("legacy CommonJS server bundle");
+  const unsafeEntries = entries.filter((name) => unsafeZipPath(name));
+  if (unsafeEntries.length > 0) {
+    issues.push(`unsafe archive paths: ${unsafeEntries.slice(0, 5).join(", ")}`);
+  }
+  return issues;
+}
+
 /** Reject unsafe paths, special files, and missing bundles before the installer sees the archive. */
 export function readVsixManifest(path: string): typeof VsixManifest.infer {
   const target = readVsixTarget(path);
@@ -90,20 +114,7 @@ export function readVsixManifest(path: string): typeof VsixManifest.infer {
     `${runtime}/${executable}`,
     `${runtime}/lib.d.ts`,
   ];
-  const issues: string[] = [];
-  if (new Set(entries).size !== entries.length) issues.push("duplicate archive entries");
-  if (modes.length !== entries.length) {
-    issues.push(`found ${modes.length} mode records for ${entries.length} entries`);
-  }
-  const unsafeModes = modes.filter((mode) => !isSafeVsixMode(mode, target));
-  if (unsafeModes.length > 0) issues.push(`unsafe archive file types: ${unsafeModes.join(", ")}`);
-  const missing = required.filter((name) => !entries.includes(name));
-  if (missing.length > 0) issues.push(`missing required entries: ${missing.join(", ")}`);
-  if (entries.includes("extension/dist/server.cjs")) issues.push("legacy CommonJS server bundle");
-  const unsafeEntries = entries.filter((name) => unsafeZipPath(name));
-  if (unsafeEntries.length > 0) {
-    issues.push(`unsafe archive paths: ${unsafeEntries.slice(0, 5).join(", ")}`);
-  }
+  const issues = vsixInventoryIssues(entries, modes, required, target);
   if (issues.length > 0) {
     throw new Error(`Unsafe or incomplete VSIX inventory: ${issues.join("; ")}`);
   }
