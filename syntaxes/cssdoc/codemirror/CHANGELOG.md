@@ -1,5 +1,19 @@
 # @cssdoc/codemirror
 
+## 2.0.0-beta.1
+
+### Major Changes
+
+- [#188](https://github.com/thedannywahl/cssdoc/pull/188) [`f492fb6`](https://github.com/thedannywahl/cssdoc/commit/f492fb67c56407a07fde58a235fac6cf61c243fe) - Require Node.js 26.15.1 or later. Upgrade existing Node 26 installations to a patched release
+  before updating cssdoc to address the Node.js JSON.parse security vulnerability CVE-2026-143945.
+
+### Patch Changes
+
+- Updated dependencies [[`dcb94a9`](https://github.com/thedannywahl/cssdoc/commit/dcb94a9c9e58ffd7fcbb5155fa663b2aff33ebb0), [`f492fb6`](https://github.com/thedannywahl/cssdoc/commit/f492fb67c56407a07fde58a235fac6cf61c243fe)]:
+  - @cssdoc/core@2.0.0-beta.1
+  - @cssdoc/providers@2.0.0-beta.1
+  - @cssdoc/spec@2.0.0-beta.1
+
 ## 1.1.0-rc.3
 
 ### Patch Changes
