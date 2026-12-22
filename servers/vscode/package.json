@@ -1,7 +1,7 @@
 {
   "name": "cssdoc-vscode",
   "displayName": "cssdoc",
-  "version": "1.0.1005",
+  "version": "1.0.1006",
   "private": true,
   "description": "VS Code support for cssdoc: completions, hover, go-to-definition, and deprecation quick-fixes for documented CSS classes, modifiers, and custom properties.",
   "categories": [
@@ -276,6 +276,6 @@
     }
   },
   "cssdoc": {
-    "serverVersion": "2.0.0-beta.1"
+    "serverVersion": "2.0.0-rc.1"
   }
 }

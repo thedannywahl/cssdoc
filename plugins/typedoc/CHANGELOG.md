@@ -1,5 +1,14 @@
 # @cssdoc/typedoc
 
+## 2.0.0-rc.1
+
+### Patch Changes
+
+- Updated dependencies [[`15bdd86`](https://github.com/thedannywahl/cssdoc/commit/15bdd8653176f7bbeed12330e90805a3b5ebe2df)]:
+  - @cssdoc/core@2.0.0-rc.1
+  - @cssdoc/markdown@2.0.0-rc.1
+  - @cssdoc/config@2.0.0-rc.1
+
 ## 2.0.0-beta.1
 
 ### Major Changes

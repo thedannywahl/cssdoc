@@ -1,5 +1,9 @@
 # @cssdoc/spec
 
+## 2.0.0-rc.1
+
+No changes in this release.
+
 ## 2.0.0-beta.1
 
 ### Major Changes

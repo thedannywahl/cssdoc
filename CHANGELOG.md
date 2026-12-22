@@ -4,6 +4,12 @@ All notable changes to the cssdoc packages are recorded here. New entries are ge
 [Changesets](https://github.com/changesets/changesets) at release time (`vp run release`).
 Public npm packages share one version; historical entries retain their original format.
 
+## v2.0.0-rc.1
+
+### Fixes
+
+- Advance the 2.0 prerelease to RC1 after successful downstream migrations. This candidate introduces no package API or runtime behavior changes relative to beta.1.
+
 ## v2.0.0-beta.1
 
 ### Breaking changes

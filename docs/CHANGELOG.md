@@ -1,5 +1,12 @@
 # @cssdoc/docs
 
+## 2.0.0-rc.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @cssdoc/embedded@2.0.0-rc.1
+
 ## 2.0.0-beta.1
 
 ### Patch Changes
