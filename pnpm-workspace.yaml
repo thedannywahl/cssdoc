@@ -145,6 +145,7 @@ overrides:
 
 allowBuilds:
   esbuild: true
+  core-js: false
   "@vscode/vsce-sign": false
   keytar: false
   "@fallow-cli/fallow-cov": false
