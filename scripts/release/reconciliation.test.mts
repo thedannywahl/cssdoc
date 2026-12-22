@@ -96,6 +96,7 @@ function fixture() {
   git("config", "user.email", "fixture@example.invalid");
   write("packages/core/src/index.ts", "export const value = 1;\n");
   write("package.json", '{\n  "version": "1.0.0-beta.2"\n}\n');
+  write("docs/package.json", '{\n  "version": "1.0.0-beta.2"\n}\n');
   write(".changeset/old.md", "old\n");
   write(".changeset/changed.md", "old summary\n");
   write(".changeset/pre/changed.md", "old archived summary\n");
@@ -106,6 +107,8 @@ function fixture() {
   write("packages/core/src/index.ts", "export const value = 2;\n");
   const hotfix = commit("hotfix");
   write("package.json", '{\n  "version": "1.0.0-rc.1"\n}\n');
+  write("docs/package.json", '{\n  "version": "1.0.0-rc.1"\n}\n');
+  write("docs/CHANGELOG.md", "# @cssdoc/docs\n\n## 1.0.0-rc.1\n");
   rmSync(join(root, ".changeset/old.md"));
   rmSync(join(root, ".changeset/changed.md"));
   write(".changeset/pre/old.md", "old\n");
@@ -164,6 +167,8 @@ test("reconciles release bookkeeping and selected hotfix while preserving new no
 
     expect(staged("packages/core/src/index.ts")).toContain("value = 2");
     expect(staged("package.json")).toContain("1.0.0-rc.1");
+    expect(staged("docs/package.json")).toContain("1.0.0-rc.1");
+    expect(staged("docs/CHANGELOG.md")).toContain("1.0.0-rc.1");
     expect(staged(".changeset/changed.md")).toBe("new summary");
     expect(staged(".changeset/new.md")).toBe("new note");
     expect(staged(".changeset/pre/old.md")).toBe("old");
