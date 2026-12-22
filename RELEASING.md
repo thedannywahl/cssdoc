@@ -130,9 +130,10 @@ consuming assets; dependency installs disable lifecycle scripts.
 npm publication, GitHub Release attachments, marketplaces, and Pages reuse original verified files.
 They don't build, test, or repack. Both marketplace publishers run independently, and a final error
 reports any failure instead of hiding it. npm and docs aren't blocked by marketplace failures.
-Retries must retain the same exact CI identity; published npm versions must match the original
-tarball integrity. Missing, expired, or superseded evidence requires fresh unprivileged CI, not a
-privileged build fallback.
+Retries must retain the same exact CI identity; verified extension retries skip versions already
+published to either marketplace. Published npm versions must match the original tarball integrity.
+Missing, expired, or superseded evidence requires fresh unprivileged CI, not a privileged build
+fallback.
 
 Deploy docs accepts the same identity plus `branch` (`main` or `release/<major>.<minor>`). It authorizes CI from
 the trusted workflow checkout before executing candidate checkout code, validates the sealed docs,

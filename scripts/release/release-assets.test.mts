@@ -9,6 +9,7 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { packDocsCandidate } from "./docs-candidate.mts";
 import { candidateCheckout, packFixtureArchive } from "./fixtures/candidate-checkout.mts";
+import { nativeCliInvocation, nativeExecution } from "./fixtures/native-execution.mts";
 import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 import { packNpmCandidates, CandidateSet } from "./npm-candidates.mts";
 import { readReleaseAssets, ReleaseAssets } from "./release-assets.mts";
@@ -119,9 +120,7 @@ function commitAssetSource(root: string, native: typeof ChildProcess, put: Put):
 }
 
 async function fixture(change: FixtureChange = {}) {
-  const native = await vi.importActual<typeof ChildProcess>("node:child_process");
-  const executeFixture = (command: string, args: string[], options?: { cwd?: string }) =>
-    native.execFileSync(command, args, { ...options, encoding: "utf8" });
+  const { native, executeFixture } = await nativeExecution();
   const root = candidateCheckout(executeFixture, directories);
   const put: Put = (path, bytes) => {
     const destination = join(root, path);
@@ -363,11 +362,12 @@ test("rejects non-regular sealed inputs, unsupported editor engines, and changed
 test("rejects a non-CI CLI invocation explicitly", async () => {
   const { root, native } = await fixture();
 
-  expect(() =>
-    native.execFileSync(
-      process.execPath,
-      [fileURLToPath(new URL("./seal-release-assets.mts", import.meta.url))],
-      { cwd: root, env: { ...process.env, GITHUB_ACTIONS: "false" }, stdio: "pipe" },
+  expect(
+    nativeCliInvocation(
+      native,
+      fileURLToPath(new URL("./seal-release-assets.mts", import.meta.url)),
+      root,
+      { ...process.env, GITHUB_ACTIONS: "false" },
     ),
   ).toThrow("read-only CI workflow");
 });

@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { includeReferences } from "../../../tests/include-references.ts";
+import { missingIncludeReferences } from "../../../tests/include-references.ts";
 import grammar from "../grammarkdown.tmLanguage.json" with { type: "json" };
 import grammarkdownGrammar, { buildGrammar, grammarkdown as namedGrammar } from "../src/index.ts";
 
@@ -44,8 +44,6 @@ test("composed rules retain grammarkdown token and capture behavior", () => {
 
 test("every #include resolves to a repository rule", () => {
   const repo: Record<string, unknown> = grammar.repository ?? {};
-  const refs = includeReferences(grammar.patterns, repo);
-  const missing = [...refs].filter((ref) => !(ref in repo));
 
-  expect(missing).toEqual([]);
+  expect(missingIncludeReferences(grammar.patterns, repo)).toEqual([]);
 });

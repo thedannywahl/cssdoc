@@ -77,10 +77,17 @@ const lintHtml = (code: string): string[] => {
     .map((m) => m.message);
 };
 
+function expectUnknownModifier(messages: string[]): void {
+  expect(
+    messages.some((message) => message.includes("unknown-modifier") && message.includes("-bogus")),
+  ).toBe(true);
+}
+
 test("JSX className: flags an unknown modifier and a deprecated one on the component", () => {
   const messages = lintJsx(`export const x = <button className="button -bogus -variant-old" />;`);
 
-  expect(messages.some((m) => m.includes("unknown-modifier") && m.includes("-bogus"))).toBe(true);
+  expectUnknownModifier(messages);
+
   expect(
     messages.some((m) => m.includes("deprecated-modifier") && m.includes("-color-secondary")),
   ).toBe(true);
@@ -293,15 +300,19 @@ test("JSX: a `-modifier` on a non-cssdoc element is not flagged", () => {
 });
 
 test("JSX dynamic bindings: template literal flags an unknown modifier", () => {
+  expect.hasAssertions();
+
   const messages = lintJsx("export const x = <button className={`button -bogus`} />;");
 
-  expect(messages.some((m) => m.includes("unknown-modifier") && m.includes("-bogus"))).toBe(true);
+  expectUnknownModifier(messages);
 });
 
 test("JSX dynamic bindings: clsx string args flag an unknown modifier", () => {
+  expect.hasAssertions();
+
   const messages = lintJsx(`export const x = <button className={clsx("button", "-bogus")} />;`);
 
-  expect(messages.some((m) => m.includes("unknown-modifier") && m.includes("-bogus"))).toBe(true);
+  expectUnknownModifier(messages);
 });
 
 test("JSX dynamic bindings: a valid modifier chain produces no messages", () => {
@@ -314,9 +325,11 @@ test("JSX dynamic bindings: a computed name (no string literal) is not flagged (
 });
 
 test("HTML class: flags an unknown modifier on the component", () => {
+  expect.hasAssertions();
+
   const messages = lintHtml(`<button class="button -bogus">x</button>`);
 
-  expect(messages.some((m) => m.includes("unknown-modifier") && m.includes("-bogus"))).toBe(true);
+  expectUnknownModifier(messages);
 });
 
 test("HTML class: a valid modifier chain produces no messages", () => {

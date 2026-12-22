@@ -19,6 +19,7 @@ import {
   resolveRecordReference,
   resolveSelectorMemberReference,
 } from "../src/index.ts";
+import { parseReferenceOrThrow } from "./reference-helpers.ts";
 
 function selectorMemberFixture(
   index: CssDocIndex,
@@ -874,13 +875,8 @@ test("reference resolution reflects changes to retained occurrence text", () => 
       ],
     },
   };
-  const reference = (text: string) => {
-    const parsed = parseReference(text);
-    if (!parsed.ok) throw new Error(parsed.error);
-    return parsed.reference;
-  };
-  const media = reference("card#media((width > 10px))");
-  const part = reference("card#part(.old)");
+  const media = parseReferenceOrThrow("card#media((width > 10px))");
+  const part = parseReferenceOrThrow("card#part(.old)");
 
   expect(resolveMediaMemberReference(media, lookup).status).toBe("resolved");
   expect(resolveSelectorMemberReference(part, lookup).status).toBe("resolved");

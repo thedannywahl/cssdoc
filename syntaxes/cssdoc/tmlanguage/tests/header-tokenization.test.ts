@@ -3,6 +3,7 @@ import { expect, test } from "vite-plus/test";
 
 import type { createCssdocHighlighter } from "./highlighter-fixture.ts";
 import { withCssdocHighlighter } from "./highlighter-fixture.ts";
+import { textInScope } from "./textmate-scopes.ts";
 import { cssdocTokenOptions } from "./token-options.ts";
 
 const SELECTOR_HEADER_CASES = [
@@ -274,16 +275,6 @@ function partsFor(
         scopes: part.scopes.map((scope) => scope.scopeName),
       })),
   ]);
-}
-
-function textInScope(
-  parts: ReadonlyArray<{ content: string; scopes: readonly string[] }>,
-  scope: string,
-): string {
-  return parts
-    .filter((part) => part.scopes.includes(scope))
-    .map((part) => part.content)
-    .join("");
 }
 
 function rangesInScope(

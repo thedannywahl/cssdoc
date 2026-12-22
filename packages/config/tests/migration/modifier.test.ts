@@ -4,6 +4,8 @@ import { expect, test } from "vite-plus/test";
 
 import { migrateCssDocDirectivesText } from "../../src/migrate.ts";
 import { inspectLegacyModifierSyntax } from "../../src/migration/modifier.ts";
+import { expectMigratedCss } from "./expect-migrated-css.ts";
+import { expectUnchangedNeedsReview } from "./expect-unchanged-needs-review.ts";
 
 test("reports standalone interaction and alias tags for CSS-backed migration", () => {
   const source = [
@@ -77,8 +79,7 @@ test("migrates a modifier flag with no prose without leaving an empty divider", 
   });
 
   expect(result.content).toContain("@modifier .button--busy {@interaction}\n");
-  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-  expect(parseCssDocs(result.content)[0]?.modifiers[0]).toMatchObject({ interaction: true });
+  expect(expectMigratedCss(result).modifiers[0]).toMatchObject({ interaction: true });
 });
 
 test("refuses to migrate a modifier flag when its source no longer matches the index", () => {
@@ -119,8 +120,7 @@ test("migrates an inline effect only when both CSS-backed endpoints are unique",
   expect(result.content).toContain(
     "@modifier .table--stacked\n * @affects modifier(.table--stacked) -> cell#pseudo-element(::before) - Adds a label.",
   );
-  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-  expect(parseCssDocs(result.content)[0].modifiers[0].affects).toEqual([
+  expect(expectMigratedCss(result).modifiers[0].affects).toEqual([
     { target: "cell#pseudo-element(::before)", description: "Adds a label." },
   ]);
   expect(migrateCssDocDirectivesText(result.content, options).content).toBe(result.content);
@@ -145,16 +145,14 @@ test.each([
 /** @component cell */ .cell {}`,
   })),
 ])("$name", ({ source }) => {
+  expect.hasAssertions();
+
   const result = migrateCssDocDirectivesText(source, {
     sourceVersion: "0.20.x",
     path: "table.css",
   });
 
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]).toMatchObject({
-    status: "needs-review",
-    issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
-  });
+  expectUnchangedNeedsReview(result, source, "ambiguous-legacy-syntax");
 });
 
 test.each([

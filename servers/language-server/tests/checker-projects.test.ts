@@ -8,6 +8,7 @@ import { API, Snapshot } from "typescript/sync";
 import { expect, test, vi } from "vite-plus/test";
 
 import { CheckerProjects } from "../src/server/checker-projects.ts";
+import { createCheckerProjectsFixture } from "./checker-project-fixture.ts";
 
 test("reuses configured projects and refreshes unsaved, disk, and closed dependencies", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-checker-project-"));
@@ -73,13 +74,8 @@ test("refreshes project membership and reports invalid configuration", () => {
   const first = join(included, "first.ts");
   const added = join(included, "added.ts");
   const ignored = join(excluded, "ignored.ts");
-  const api = new API({ cwd: directory });
   const report = vi.fn<(message: string) => void>();
-  const projects = new CheckerProjects(
-    () => api,
-    () => directory,
-    report,
-  );
+  const projects = createCheckerProjectsFixture(directory, report);
   const resolve = (path: string) =>
     projects.resolve(
       path,
@@ -132,13 +128,8 @@ test.each(["initial", "updated", "replaced"] as const)(
       ...createBabelEmbeddedOptions(path),
       host: "js",
     });
-    const api = new API({ cwd: directory });
     const report = vi.fn<(message: string) => void>();
-    const projects = new CheckerProjects(
-      () => api,
-      () => directory,
-      report,
-    );
+    const projects = createCheckerProjectsFixture(directory, report);
     const failedSnapshots: Snapshot[] = [];
     let restore: (() => void) | undefined;
     try {

@@ -184,16 +184,30 @@ test("@selector retains whitespace within functional selectors", () => {
   expect(entry.className).toBe(".card:is(.a, .b)");
 });
 
-test("@selector ignores whitespace inside attributes when resolving scope ownership", () => {
-  const [entry] = parseCssDocs(
-    `/** @component card - A card.
+test.each([
+  {
+    name: "@selector keeps whitespace inside attributes",
+    css: `/** @component card - A card.
  * @selector .card.is-ready[data-label="a b"]
  */
 @scope (.card) { &.-open {} }`,
-    { modifierConvention: "rscss" },
-  );
+    modifier: "-open",
+  },
+  {
+    name: "nested selector lists keep their scope root",
+    css: `/** @component card - Card. */
+.card {}
+@scope (.card) {
+  &:is(:not(.compact, .large), [data-mode="a,b"]), &.wide {
+    &.-size-small {}
+  }
+}`,
+    modifier: "-size-small",
+  },
+])("$name", ({ css, modifier }) => {
+  const [entry] = parseCssDocs(css, { modifierConvention: "rscss" });
 
-  expect(entry.modifiers.map((item) => item.name)).toContain("-open");
+  expect(entry.modifiers.map(({ name }) => name)).toContain(modifier);
 });
 
 test("@class is ignored unless registered as a custom tag", () => {
@@ -676,21 +690,6 @@ test("`&` inside @scope is recognized as the base class for attribute/state sele
   );
 
   expect(withState.states.map((s) => s.name)).toContain("is-open");
-});
-
-test("nested selector lists and attribute commas keep the scope root for child modifiers", () => {
-  const [card] = parseCssDocs(
-    `/** @component card - Card. */
-.card {}
-@scope (.card) {
-  &:is(:not(.compact, .large), [data-mode="a,b"]), &.wide {
-    &.-size-small {}
-  }
-}`,
-    { modifierConvention: "rscss" },
-  );
-
-  expect(card.modifiers.map((modifier) => modifier.name)).toContain("-size-small");
 });
 
 test("`&` is NOT recognized for BEM suffix concatenation (`&--mod` isn't valid CSS)", () => {

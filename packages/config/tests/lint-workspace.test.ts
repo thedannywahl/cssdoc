@@ -10,15 +10,19 @@ import { afterAll, expect, test, vi } from "vite-plus/test";
 import tsdocConfig from "../../../tsdoc.json" with { type: "json" };
 import { CSSDOC_TAGS } from "../../spec/src/index.ts";
 import {
+  expectLintInRootAndCore,
+  expectLintWarnings,
   lintDiagnosticLines,
   lintInRootAndCli,
-  lintJson,
   lintInRootAndCore,
+  lintJson,
   lintWithRootConfig,
   lintWithRootConfigDiagnostics,
   isObject,
   parseLintOutput,
   withConfigTsFixture,
+  withConfigTsLintResults,
+  withConfigTsSourceFixture,
   withRootFixture,
   writeConfigTestTsconfig,
 } from "./toolchain-fixture.ts";
@@ -216,21 +220,9 @@ test("lint permits workspace filename conventions but rejects snake-case module 
       "index.ts",
     ].map((name) => join(directory, name));
     for (const file of files) writeFileSync(file, "export const value: number = 1;\n");
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        [
-          "lint",
-          "--config",
-          join(root, "vite.config.ts"),
-          "--no-ignore",
-          "--format",
-          "json",
-          ...files,
-        ],
-        { cwd, encoding: "utf8" },
-      );
-
+    const [firstFile, ...otherFiles] = files;
+    if (firstFile === undefined) throw new Error("Missing filename fixture");
+    for (const result of lintInRootAndCore(root, firstFile, ...otherFiles)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -259,8 +251,7 @@ test("lint keeps declarations separate without splitting destructuring or loop i
         "}",
       ].join("\n"),
     );
-    for (const result of lintInRootAndCore(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    for (const result of expectLintInRootAndCore(root, file, 0)) {
       expect(
         parseLintOutput(result.stdout)
           .diagnostics.filter(({ code }) => code === "eslint(one-var)")
@@ -293,8 +284,7 @@ test("lint permits regex contracts consistently across native and JavaScript che
       "regexp(prefer-named-capture-group)",
       "regexp(no-control-character)",
     ]);
-    for (const result of lintInRootAndCore(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    for (const result of expectLintInRootAndCore(root, file, 0)) {
       expect(
         parseLintOutput(result.stdout).diagnostics.filter(({ code }) => incompatible.has(code)),
       ).toEqual([]);
@@ -360,22 +350,7 @@ test("lint checks JSX semantics without imposing a framework or breaking focus c
     mkdirSync(fixtureDirectory, { recursive: true });
     const fixture = join(fixtureDirectory, "consumer.jsx");
     writeFileSync(fixture, 'export const Fixture = () => <img src="example.png" />;\n');
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        [
-          "lint",
-          "--config",
-          join(root, "vite.config.ts"),
-          "--no-ignore",
-          "--format",
-          "json",
-          file,
-          fixture,
-        ],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInRootAndCore(root, file, fixture)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -502,9 +477,7 @@ test("lint avoids redundant switch blocks while preserving lexical case scope", 
         "}",
       ].join("\n"),
     );
-    for (const result of lintInRootAndCore(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-
+    for (const result of expectLintInRootAndCore(root, file, 0)) {
       const { diagnostics } = parseLintOutput(result.stdout);
 
       expect(
@@ -547,8 +520,7 @@ test("lint checks Oxc correctness without rejecting valid numeric and ownership 
         "export function accumulating(items: readonly number[]): number[] { return items.reduce<number[]>((acc, item) => [...acc, item], []); }",
       ].join("\n"),
     );
-    for (const result of lintInRootAndCore(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+    for (const result of expectLintInRootAndCore(root, file, 1)) {
       expect(
         parseLintOutput(result.stdout)
           .diagnostics.filter(({ code }) => code.startsWith("oxc("))
@@ -569,30 +541,29 @@ test("lint checks Oxc correctness without rejecting valid numeric and ownership 
 
 test("lint narrows unknown conditions while preserving known truthiness and return values", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  withConfigTsFixture(root, ".condition-check-", (directory) => {
-    const file = join(directory, "conditions.test.ts");
-    writeFileSync(
-      file,
-      [
-        'export function untrusted(value: unknown): string { return value ? "yes" : "no"; }',
-        'export function text(value: string | undefined): string { return value ? "yes" : "no"; }',
-        'export function number(value: number | undefined): string { return value ? "yes" : "no"; }',
-        'export function flag(value: boolean | undefined): string { return value ? "yes" : "no"; }',
-        "export function optional(value: { name: string } | undefined): string | undefined { return value && value.name; }",
-        "export function nullable(value: { name: string } | null): string | null { return value && value.name; }",
-        "export function falsy(value: string | undefined): string | undefined { return value && value.toUpperCase(); }",
-        "export function explicit(value: unknown): boolean { return typeof value === 'string' && value.length > 0; }",
-      ].join("\n"),
-    );
-    for (const result of lintInRootAndCore(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-
-      expect(lintDiagnosticLines(result.stdout, "typescript(strict-boolean-expressions)")).toEqual([
-        ["warning", 1],
-      ]);
-      expect(lintDiagnosticLines(result.stdout, "typescript(prefer-optional-chain)")).toEqual([]);
-    }
-  });
+  withConfigTsSourceFixture(
+    root,
+    ".condition-check-",
+    "conditions.test.ts",
+    [
+      'export function untrusted(value: unknown): string { return value ? "yes" : "no"; }',
+      'export function text(value: string | undefined): string { return value ? "yes" : "no"; }',
+      'export function number(value: number | undefined): string { return value ? "yes" : "no"; }',
+      'export function flag(value: boolean | undefined): string { return value ? "yes" : "no"; }',
+      "export function optional(value: { name: string } | undefined): string | undefined { return value && value.name; }",
+      "export function nullable(value: { name: string } | null): string | null { return value && value.name; }",
+      "export function falsy(value: string | undefined): string | undefined { return value && value.toUpperCase(); }",
+      "export function explicit(value: unknown): boolean { return typeof value === 'string' && value.length > 0; }",
+    ],
+    (file) => {
+      for (const result of expectLintInRootAndCore(root, file, 0)) {
+        expect(
+          lintDiagnosticLines(result.stdout, "typescript(strict-boolean-expressions)"),
+        ).toEqual([["warning", 1]]);
+        expect(lintDiagnosticLines(result.stdout, "typescript(prefer-optional-chain)")).toEqual([]);
+      }
+    },
+  );
 });
 
 test("lint distinguishes redundant iterator arrays from explicit snapshots", () => {
@@ -610,8 +581,7 @@ test("lint distinguishes redundant iterator arrays from explicit snapshots", () 
         "console.error(redundant, direct, snapshot.some((value) => value === 1));",
       ].join("\n"),
     );
-    for (const result of lintInRootAndCore(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    for (const result of expectLintInRootAndCore(root, file, 0)) {
       expect(lintDiagnosticLines(result.stdout, "unicorn(no-useless-iterator-to-array)")).toEqual([
         ["warning", 2],
       ]);
@@ -641,9 +611,7 @@ test("lint validates statically resolved regex constructor patterns", () => {
         'console.error(new RegExp("(", "u"));',
       ].join("\n"),
     );
-    for (const result of lintInRootAndCore(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
-
+    for (const result of expectLintInRootAndCore(root, file, 1)) {
       const { diagnostics } = parseLintOutput(result.stdout);
 
       expect(
@@ -694,8 +662,7 @@ test("lint normalizes literal spelling, catch names, and DOM data attributes", (
         "export function modern(node) { delete node.dataset.ready; }",
       ].join("\n"),
     );
-    for (const result of lintInRootAndCore(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    for (const result of expectLintInRootAndCore(root, file, 0)) {
       expect(
         parseLintOutput(result.stdout)
           .diagnostics.filter(({ code }) =>
@@ -747,17 +714,16 @@ test.each([
     lines: [1],
   },
 ])("$title", ({ prefix, fileName, source, rule, lines }) => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  withConfigTsFixture(root, prefix, (directory) => {
-    const file = join(directory, fileName);
-    writeFileSync(file, source.join("\n"));
-    for (const result of lintInRootAndCore(root, file)) {
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(lintDiagnosticLines(result.stdout, rule)).toEqual(
-        lines.map((line) => ["warning", line]),
-      );
-    }
-  });
+  expect.hasAssertions();
+
+  withConfigTsLintResults(
+    prefix,
+    fileName,
+    source,
+    0,
+    (result) => expectLintWarnings(result.stdout, rule, lines),
+    "core",
+  );
 });
 
 test("lint simplifies strict Boolean comparisons but preserves nullable and unknown guards", () => {

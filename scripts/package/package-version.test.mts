@@ -2,17 +2,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, expect, test } from "vite-plus/test";
+import { expect, test } from "vite-plus/test";
 
+import { trackTemporaryDirectories } from "../../fixtures/tests/temporary-directories.ts";
 import { readPackageVersion } from "./package-version.mts";
 
-const directories: string[] = [];
-
-afterEach(() => {
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+const directories = trackTemporaryDirectories();
 
 function manifest(content: string) {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-package-version-"));

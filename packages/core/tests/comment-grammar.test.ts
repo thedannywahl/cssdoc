@@ -2,6 +2,7 @@ import { ident, parse as parseCssTree } from "css-tree";
 import { parse as parsePostcss } from "postcss";
 import { expect, test } from "vite-plus/test";
 
+import { expectCommentParserParity } from "../../../fixtures/tests/comment-parser-parity.ts";
 import { blockSourceRange, collectDocCommentBlocks, docCommentFenceRanges } from "../src/blocks.ts";
 import { frameCommentLines } from "../src/framing.ts";
 import { parsePlainDocComment as parseDocComment, recordNameOf } from "../src/grammar.ts";
@@ -26,6 +27,29 @@ import {
 } from "../src/lite.ts";
 import { splitAstPartArg as splitPartArg } from "../src/part-identity.ts";
 import { scanStructureLine, type StructureBoundaryState } from "../src/structure-boundaries.ts";
+
+function docComment(lines: string[], ending = "\n"): string {
+  return ["/**", ...lines.map((line) => (line ? ` * ${line}` : " *")), " */"].join(ending);
+}
+
+function expectFirstBlockContaining(lines: string[], ...snippets: string[]) {
+  const raw = docComment(lines);
+  const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+
+  expect(blocks).toHaveLength(2);
+
+  for (const snippet of snippets) expect(blocks[0]?.text).toContain(snippet);
+  return { raw, blocks };
+}
+
+function expectStructureLines(...lines: Array<[string, boolean]>): StructureBoundaryState {
+  const state: StructureBoundaryState = { stack: [], comment: false, escaped: false };
+
+  for (const [line, complete] of lines) {
+    expect(scanStructureLine(line, state)).toBe(complete);
+  }
+  return state;
+}
 
 test.each([
   [".button.primary > [data-slot] .label.active", "label"],
@@ -514,8 +538,8 @@ test.each(["plain", "markdown", "auto"] as const)(
       "@structure - Overview.\r\n * @scope (.card) {\r\n *   .card { .label {} }\r\n * }",
       "@scope (.card) - Documents the CSS scope.",
     ]);
-    expect(full.blocks).toEqual(lite.blocks);
-    expect(full.prose.map((body) => body.span)).toEqual(lite.prose.map((body) => body.span));
+
+    expectCommentParserParity(full, lite);
   },
 );
 
@@ -714,11 +738,12 @@ test("a blank list continuation doesn't hide a following tag as indented code", 
 });
 
 test("structure lexical state ignores braces in selectors, strings, escapes, and comments", () => {
-  const state: StructureBoundaryState = { stack: [], comment: false, escaped: false };
+  const state = expectStructureLines(
+    ['.card[data-x="}"] {', true],
+    ['  content: "}"; /* { */', false],
+    [String.raw`  .escaped\{name {`, false],
+  );
 
-  expect(scanStructureLine('.card[data-x="}"] {', state)).toBe(true);
-  expect(scanStructureLine('  content: "}"; /* { */', state)).toBe(false);
-  expect(scanStructureLine(String.raw`  .escaped\{name {`, state)).toBe(false);
   expect(state.stack).toEqual(["{", "{"]);
 
   scanStructureLine("  }", state);
@@ -764,16 +789,14 @@ test("structure lexical state preserves escaped CRLF inside a CSS string", () =>
 });
 
 test("nested structure at-rules remain inside the structure regardless of indentation", () => {
-  const raw = [
-    "/**",
-    " * @component card",
-    " * @structure",
-    " * .card[data-text='}'] {",
-    " * @component child {}",
-    " * }",
-    " * @remarks - Card.",
-    " */",
-  ].join("\n");
+  const raw = docComment([
+    "@component card",
+    "@structure",
+    ".card[data-text='}'] {",
+    "@component child {}",
+    "}",
+    "@remarks - Card.",
+  ]);
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
 
   expect(blocks.map((block) => block.text)).toEqual([
@@ -794,16 +817,17 @@ test("unfinished punctuation in a structure description does not hide the next t
 });
 
 test("top-level documentation dividers end structures without splitting nested CSS at-rules", () => {
-  const raw = [
-    "/**",
-    " * @structure",
-    ' * @scope ([data-label=" - "]) {',
-    " *   .card { .label {} }",
-    " * }",
-    " * @scope (.card) - Documents the CSS scope.",
-    " * @remarks - Summary.",
-    " */",
-  ].join("\r\n");
+  const raw = docComment(
+    [
+      "@structure",
+      '@scope ([data-label=" - "]) {',
+      "  .card { .label {} }",
+      "}",
+      "@scope (.card) - Documents the CSS scope.",
+      "@remarks - Summary.",
+    ],
+    "\r\n",
+  );
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
 
   expect(blocks.map((block) => raw.slice(block.start, block.end))).toEqual([
@@ -814,59 +838,56 @@ test("top-level documentation dividers end structures without splitting nested C
 });
 
 test("a top-level divider in a nested CSS construct does not split a structure", () => {
-  const raw = [
-    "/**",
-    " * @structure",
-    " * .card {",
-    " * @media (width > 20px) {",
-    " * @unknown - Still nested.",
-    " * }",
-    " * }",
-    " * @custom {@private} — Documented.",
-    " */",
-  ].join("\n");
-  const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+  const { blocks } = expectFirstBlockContaining(
+    [
+      "@structure",
+      ".card {",
+      "@media (width > 20px) {",
+      "@unknown - Still nested.",
+      "}",
+      "}",
+      "@custom {@private} — Documented.",
+    ],
+    "@unknown - Still nested.",
+  );
 
-  expect(blocks).toHaveLength(2);
-  expect(blocks[0]?.text).toContain("@unknown - Still nested.");
   expect(blocks[1]?.text).toBe("@custom {@private} — Documented.");
 });
 
 test("top-level CSS at-rules with doc-tag names remain part of the structure", () => {
-  const raw = [
-    "/**",
-    " * @structure",
-    " * @media (width > 30rem) {",
-    " *   .card {}",
-    " * }",
-    ' * @media (selector([data-text="{@private}"])) {@supports (display: grid) {.card {}}}',
-    " * @component child {}",
-    " * @component next {@private}",
-    " */",
-  ].join("\n");
-  const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+  const { blocks } = expectFirstBlockContaining(
+    [
+      "@structure",
+      "@media (width > 30rem) {",
+      "  .card {}",
+      "}",
+      '@media (selector([data-text="{@private}"])) {@supports (display: grid) {.card {}}}',
+      "@component child {}",
+      "@component next {@private}",
+    ],
+    "@media (width > 30rem) {",
+    '@media (selector([data-text="{@private}"]))',
+    "@component child {}",
+  );
 
-  expect(blocks).toHaveLength(2);
-  expect(blocks[0]?.text).toContain("@media (width > 30rem) {");
-  expect(blocks[0]?.text).toContain('@media (selector([data-text="{@private}"]))');
-  expect(blocks[0]?.text).toContain("@component child {}");
   expect(blocks[1]?.text).toBe("@component next {@private}");
 });
 
 test("multiline top-level CSS at-rules stay inside structure before documentation tags", () => {
-  const raw = [
-    "/**",
-    " * @structure",
-    " * @media (",
-    " *   min-width: 20rem",
-    " * )",
-    " * {",
-    " *   .card { .label {} }",
-    " * }",
-    " * @media (min-width: 20rem) - Documents the condition.",
-    " * @component actual",
-    " */",
-  ].join("\r\n");
+  const raw = docComment(
+    [
+      "@structure",
+      "@media (",
+      "  min-width: 20rem",
+      ")",
+      "{",
+      "  .card { .label {} }",
+      "}",
+      "@media (min-width: 20rem) - Documents the condition.",
+      "@component actual",
+    ],
+    "\r\n",
+  );
   const blocks = collectDocCommentBlocks(raw);
 
   expect(blocks.map((block) => raw.slice(block.start, block.end))).toEqual([
@@ -878,15 +899,13 @@ test("multiline top-level CSS at-rules stay inside structure before documentatio
 });
 
 test("nested structure parentheses retain tag-shaped lines without swallowing later tags", () => {
-  const raw = [
-    "/**",
-    " * @structure",
-    " * @media (",
-    " * @component incomplete-css",
-    " * ) { .card {} }",
-    " * @component actual",
-    " */",
-  ].join("\n");
+  const raw = docComment([
+    "@structure",
+    "@media (",
+    "@component incomplete-css",
+    ") { .card {} }",
+    "@component actual",
+  ]);
   const blocks = collectDocCommentBlocks(raw);
 
   expect(blocks).toHaveLength(2);
@@ -906,17 +925,15 @@ test("a documentation at-rule without a CSS block doesn't swallow the next tag",
 });
 
 test("top-level CSS statements stay in structures while documentation dividers start tags", () => {
-  const raw = [
-    "/**",
-    " * @structure",
-    " * @layer base;",
-    ' * @media (feature: "a;b");',
-    " * @property --size;",
-    ' * @property --other { syntax: "<length>"; inherits: false; }',
-    " * @property --size - Documented property.",
-    " * @layer theme - Documented layer.",
-    " */",
-  ].join("\n");
+  const raw = docComment([
+    "@structure",
+    "@layer base;",
+    '@media (feature: "a;b");',
+    "@property --size;",
+    '@property --other { syntax: "<length>"; inherits: false; }',
+    "@property --size - Documented property.",
+    "@layer theme - Documented layer.",
+  ]);
 
   expect(collectDocCommentBlocks(raw).map((block) => block.text)).toEqual([
     '@structure\n@layer base;\n@media (feature: "a;b");\n@property --size;\n@property --other { syntax: "<length>"; inherits: false; }',
@@ -931,16 +948,17 @@ test("top-level CSS statements stay in structures while documentation dividers s
 });
 
 test("fences protect tag boundaries and record discovery until a matching closer", () => {
-  const raw = [
-    "/**",
-    " * @example - ````css",
-    " * @component false-record",
-    " * ```",
-    " * @remarks - Still code.",
-    " * ````",
-    " * @component real-record",
-    " */",
-  ].join("\r\n");
+  const raw = docComment(
+    [
+      "@example - ````css",
+      "@component false-record",
+      "```",
+      "@remarks - Still code.",
+      "````",
+      "@component real-record",
+    ],
+    "\r\n",
+  );
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
 
   expect(blocks).toHaveLength(2);
@@ -950,14 +968,10 @@ test("fences protect tag boundaries and record discovery until a matching closer
 });
 
 test("fence ranges retain original CRLF source offsets and exclude structure blocks", () => {
-  const raw = [
-    "/**",
-    " * @example - ```css",
-    " * .button { color: red; }",
-    " * ```",
-    " * @structure - .button",
-    " */",
-  ].join("\r\n");
+  const raw = docComment(
+    ["@example - ```css", ".button { color: red; }", "```", "@structure - .button"],
+    "\r\n",
+  );
   const ranges = docCommentFenceRanges(collectDocCommentBlocks(raw));
 
   expect(ranges.map(({ start, end }) => raw.slice(start, end))).toEqual([
@@ -968,52 +982,43 @@ test("fence ranges retain original CRLF source offsets and exclude structure blo
 });
 
 test("an unclosed nested fence ends when its container ends", () => {
-  const raw = [
-    "/**",
-    " * @example -",
-    " * > - ~~~css",
-    " * >   @remarks - Code.",
-    " * @component not-a-record",
-    " * }",
-    " */",
-  ].join("\n");
-  const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+  const { raw } = expectFirstBlockContaining(
+    ["@example -", "> - ~~~css", ">   @remarks - Code.", "@component not-a-record", "}"],
+    "@remarks - Code.",
+  );
 
-  expect(blocks).toHaveLength(2);
-  expect(blocks[0]?.text).toContain("@remarks - Code.");
   expect(recordNameOf(raw)).toBe("not-a-record");
 });
 
 test("nested fenced and indented code retain their boundaries", () => {
-  const raw = [
-    "/**",
-    " * @remarks -",
-    " * > - ```",
-    " * >   @component example",
-    " * >   ```",
-    " *",
-    " *     @component indented",
-    " *",
-    " * @component actual",
-    " */",
-  ].join("\n");
-  const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
+  const { raw } = expectFirstBlockContaining(
+    [
+      "@remarks -",
+      "> - ```",
+      ">   @component example",
+      ">   ```",
+      "",
+      "    @component indented",
+      "",
+      "@component actual",
+    ],
+    "@component indented",
+  );
 
-  expect(blocks).toHaveLength(2);
-  expect(blocks[0]?.text).toContain("@component indented");
   expect(recordNameOf(raw)).toBe("actual");
 });
 
 test("headings and lazy blockquote continuations classify indented tag lines correctly", () => {
-  const raw = [
-    "/**",
-    " * @remarks - # Heading",
-    " *     @component example",
-    " *",
-    " * @remarks - > Paragraph",
-    " *     @component actual",
-    " */",
-  ].join("\r\n");
+  const raw = docComment(
+    [
+      "@remarks - # Heading",
+      "    @component example",
+      "",
+      "@remarks - > Paragraph",
+      "    @component actual",
+    ],
+    "\r\n",
+  );
   const blocks = collectDocCommentBlocks(raw, new CssDocConfiguration());
 
   expect(blocks.map((block) => raw.slice(block.start, block.end))).toEqual([
@@ -1061,21 +1066,22 @@ test("escaped backticks in authored CSS do not open fences or rewrite example te
   expect(recordNameOf(raw)).toBe("card");
 });
 
-test("closed inline backticks do not swallow later tag-shaped lines", () => {
-  const raw = [
-    "/**",
-    " * @component card",
-    " * @remarks - Use `@component phantom` literally.",
-    " * @remarks usage - Still outside code.",
-    " */",
-  ].join("\n");
-  const blocks = collectDocCommentBlocks(raw);
-
-  expect(blocks.map((block) => block.text)).toEqual([
-    "@component card",
+test.each([
+  [
+    "closed inline backticks",
     "@remarks - Use `@component phantom` literally.",
     "@remarks usage - Still outside code.",
-  ]);
+  ],
+  [
+    "unmatched inline backticks",
+    "@remarks - Use `unfinished literal",
+    "@remarks usage - A `label` here.",
+  ],
+])("does not swallow later tag-shaped lines around %s", (_kind, remark, usage) => {
+  const raw = docComment(["@component card", remark, usage]);
+  const blocks = collectDocCommentBlocks(raw);
+
+  expect(blocks.map((block) => block.text)).toEqual(["@component card", remark, usage]);
   expect(recordNameOf(raw)).toBe("card");
 });
 
@@ -1117,38 +1123,18 @@ test.each(["plain", "markdown", "auto"] as const)(
 );
 
 test("top-level block tags remain tags between multiline inline backticks", () => {
-  const raw = [
-    "/**",
-    " * @component card",
-    " * @remarks - Use `literal",
-    " * @component phantom",
-    " * end` here.",
-    " */",
-  ].join("\n");
+  const raw = docComment([
+    "@component card",
+    "@remarks - Use `literal",
+    "@component phantom",
+    "end` here.",
+  ]);
 
   expect(collectDocCommentBlocks(raw).map((block) => block.text)).toEqual([
     "@component card",
     "@remarks - Use `literal",
     "@component phantom\nend` here.",
   ]);
-});
-
-test("unmatched inline backticks do not own or swallow later tag-shaped lines", () => {
-  const raw = [
-    "/**",
-    " * @component card",
-    " * @remarks - Use `unfinished literal",
-    " * @remarks usage - A `label` here.",
-    " */",
-  ].join("\n");
-  const blocks = collectDocCommentBlocks(raw);
-
-  expect(blocks.map((block) => block.text)).toEqual([
-    "@component card",
-    "@remarks - Use `unfinished literal",
-    "@remarks usage - A `label` here.",
-  ]);
-  expect(recordNameOf(raw)).toBe("card");
 });
 
 test("inline code ranges leave unmatched backticks unowned", () => {

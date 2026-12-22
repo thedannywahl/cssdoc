@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, expect, test } from "vite-plus/test";
+import { expect, test } from "vite-plus/test";
 
+import { trackTemporaryDirectories } from "../../../fixtures/tests/temporary-directories.ts";
 import {
   assertVsixTarget,
   currentVsixTarget,
@@ -19,7 +20,7 @@ import {
   readVsixManifest,
 } from "./vsix/check-vsix.mts";
 
-const directories: string[] = [];
+const directories = trackTemporaryDirectories();
 const metadata = {
   name: "cssdoc-vscode",
   publisher: "cssdoc",
@@ -27,12 +28,6 @@ const metadata = {
   engines: { vscode: "^1.125.0" },
   cssdoc: { serverVersion: "1.0.0-rc.1" },
 };
-
-afterEach(() => {
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
 
 function fixture(missing?: string): { root: string; archive: string } {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-vsix-inventory-"));

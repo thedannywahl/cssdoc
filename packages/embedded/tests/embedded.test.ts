@@ -5,6 +5,7 @@ import {
 } from "@cssdoc/core/lite";
 import { expect, test } from "vite-plus/test";
 
+import { expectCommentParserParity } from "../../../fixtures/tests/comment-parser-parity.ts";
 import { tokenizeComment } from "../../../syntaxes/cssdoc/codemirror/src/index.ts";
 import { blockSourceRange, collectDocCommentBlocks } from "../../core/src/blocks.ts";
 import { CssDocConfiguration, CssDocTagDefinition } from "../../core/src/configuration.ts";
@@ -24,6 +25,9 @@ import {
   scanClassUsages,
 } from "../src/index.ts";
 import { phaseTwoEmbeddedSource } from "./phase-two-fixture.ts";
+
+const parsedEntryNames = (source: string, options?: Parameters<typeof parseCssDocsFromSource>[1]) =>
+  parseCssDocsFromSource(source, options).map((entry) => entry.name);
 
 test("shared model input preserves source joining, embedded dialects, and entry precedence", () => {
   const css = ["/** @component card */", ".card { color: red; }"];
@@ -153,7 +157,7 @@ test.each([
     record: "real",
   },
 ] as const)("$name", ({ source, host, record }) => {
-  expect(parseCssDocsFromSource(source, { host }).map((entry) => entry.name)).toEqual([record]);
+  expect(parsedEntryNames(source, { host })).toEqual([record]);
 });
 
 test("reports a later unfinished template comment with its UTF-16 position", () => {
@@ -802,9 +806,8 @@ test.each(["plain", "markdown", "auto"] as const)(
     const full = parseFullDocComment(comment, configuration);
     const lite = parseLiteDocComment(comment, configuration);
 
-    expect(full.blocks).toEqual(lite.blocks);
-    expect(full.prose.map((body) => body.span)).toEqual(lite.prose.map((body) => body.span));
-    expect(lite.prose.every((body) => body.mode === "plain")).toBe(true);
+    expectCommentParserParity(full, lite);
+
     expect(full.exampleSpans).toEqual(lite.exampleSpans);
     expect(full.exampleLabels).toEqual({ 0: ["docs", "demo"] });
     expect(lite.exampleLabels).toEqual(full.exampleLabels);
@@ -1026,15 +1029,9 @@ test("CSS-in-JS interpolation masking preserves nested strings and template offs
 });
 
 test("parseCssDocsFromSource reads a JS tagged template, a Vue <style scoped>, and a Markdown fence", () => {
-  expect(parseCssDocsFromSource(JS, { host: "js" }).map((e) => e.name)).toEqual(["button"]);
-
-  const vue = parseCssDocsFromSource(VUE, { host: "html" });
-
-  expect(vue.map((e) => e.name)).toEqual(["btn"]);
-
-  const md = parseCssDocsFromSource(MD, { host: "markdown" });
-
-  expect(md.map((e) => e.name)).toEqual(["card"]);
+  expect(parsedEntryNames(JS, { host: "js" })).toEqual(["button"]);
+  expect(parsedEntryNames(VUE, { host: "html" })).toEqual(["btn"]);
+  expect(parsedEntryNames(MD, { host: "markdown" })).toEqual(["card"]);
 });
 
 test("embedded JavaScript projection decodes escaped template-literal fences", () => {
@@ -1071,9 +1068,7 @@ test.each([
 ])("extracts documented CSS-in-JS tag %s from %s", (tag, filename) => {
   const source = `/**\n * @component button - A button.\n */\nconst result = ${tag}\`.button {}\`;`;
 
-  expect(parseCssDocsFromSource(source, { filename }).map((entry) => entry.name)).toEqual([
-    "button",
-  ]);
+  expect(parsedEntryNames(source, { filename })).toEqual(["button"]);
 });
 
 test.each(["button.html", "button.vue", "button.svelte", "button.astro"])(
@@ -1082,18 +1077,14 @@ test.each(["button.html", "button.vue", "button.svelte", "button.astro"])(
     const source =
       '<button class="button"></button><style scoped>/** @component button */\n.button {}</style>';
 
-    expect(parseCssDocsFromSource(source, { filename }).map((entry) => entry.name)).toEqual([
-      "button",
-    ]);
+    expect(parsedEntryNames(source, { filename })).toEqual(["button"]);
   },
 );
 
 test.each(["button.md", "button.mdx"])("extracts a CSS fence from %s", (filename) => {
   const source = "# Example\n\n```css\n/** @component button */\n.button {}\n```\n";
 
-  expect(parseCssDocsFromSource(source, { filename }).map((entry) => entry.name)).toEqual([
-    "button",
-  ]);
+  expect(parsedEntryNames(source, { filename })).toEqual(["button"]);
 });
 
 test.each([
@@ -1102,9 +1093,7 @@ test.each([
 ])("extracts a %s dialect region from %s", (dialect, filename, open, close, variable) => {
   const source = `${open}// preprocessor comment\n${variable}\n/** @component button */\n.button { color: red; }${close}`;
 
-  expect(parseCssDocsFromSource(source, { filename }).map((entry) => entry.name)).toEqual([
-    "button",
-  ]);
+  expect(parsedEntryNames(source, { filename })).toEqual(["button"]);
   expect(extractCssBlocks(source, { filename })[0].dialect).toBe(dialect);
 });
 
@@ -1167,9 +1156,7 @@ test("Markdown container prefixes are masked without moving CSS offsets", () => 
   expect(projected).toHaveLength(source.length);
   expect(projected.slice(source.indexOf("/**"), source.indexOf("/**") + 3)).toBe("/**");
   expect(projected.slice(source.indexOf(".quoted"), source.indexOf(".quoted") + 7)).toBe(".quoted");
-  expect(parseCssDocsFromSource(source, { host: "markdown" }).map(({ name }) => name)).toEqual([
-    "quoted",
-  ]);
+  expect(parsedEntryNames(source, { host: "markdown" })).toEqual(["quoted"]);
   expect(extractCssBlocks(source, { host: "markdown" }).map(({ css }) => css)).toEqual([
     "  /** @component quoted */\n  .quoted {}\n",
     "  .listed {}\n",
@@ -1186,9 +1173,7 @@ test("HTML projection ignores style markup inside scripts without skipping real 
 
   expect(projection).not.toContain(".fake");
   expect(projection).not.toContain(".other");
-  expect(parseCssDocsFromSource(source, { host: "html" }).map((entry) => entry.name)).toEqual([
-    "real",
-  ]);
+  expect(parsedEntryNames(source, { host: "html" })).toEqual(["real"]);
 });
 
 test("an unclosed container fence stops when its container ends", () => {
@@ -1268,12 +1253,8 @@ test("does not mistake an unfinished embedded CSS comment for an outer JS commen
 });
 
 test("host auto-detects from the filename", () => {
-  expect(parseCssDocsFromSource(VUE, { filename: "Button.vue" }).map((e) => e.name)).toEqual([
-    "btn",
-  ]);
-  expect(parseCssDocsFromSource(JS, { filename: "Button.tsx" }).map((e) => e.name)).toEqual([
-    "button",
-  ]);
+  expect(parsedEntryNames(VUE, { filename: "Button.vue" })).toEqual(["btn"]);
+  expect(parsedEntryNames(JS, { filename: "Button.tsx" })).toEqual(["button"]);
 });
 
 test("lint violations carry absolute source lines", () => {
@@ -1401,8 +1382,10 @@ test("HTML style scanning doesn't close on a longer tag name", () => {
   expect(block.css).toBe(".first {} /* </style-guide> */ .second {}");
 });
 
-test('a <style lang="scss"> block parses through the SCSS dialect', () => {
-  const vue = `<style lang="scss">
+test.each([
+  {
+    name: 'a <style lang="scss"> block',
+    source: `<style lang="scss">
 $brand: #06c;
 /**
  * @component card - A surface.
@@ -1412,10 +1395,33 @@ $brand: #06c;
   color: $brand;
   &.card--featured { box-shadow: 0 1px 4px; }
 }
-</style>`;
-  const records = parseCssDocsFromSource(vue, { host: "html" });
+</style>`,
+    host: "html" as const,
+    names: ["card"],
+  },
+  {
+    name: "styled templates around TSDoc prose",
+    source: `
+/** @component button - A button.\n */
+const Button = styled.button\`
+  .button {}
+\`;
 
-  expect(records.map((e) => e.name)).toEqual(["card"]);
+/** This is just a TS doc. For example: @component fake — this is prose, not a declaration. */
+export interface Options {}
+
+/** @component card - A card.\n */
+const Card = styled.div\`
+  .card {}
+\`;
+`,
+    host: "js" as const,
+    names: ["button", "card"],
+  },
+])("parses $name as embedded CSS", ({ source, host, names }) => {
+  const records = parseCssDocsFromSource(source, { host });
+
+  expect(records.map(({ name }) => name)).toEqual(names);
 });
 
 test("a <style> written inside an HTML comment is ignored, not opened as a region", () => {
@@ -1437,7 +1443,7 @@ test("a <style> written inside an HTML comment is ignored, not opened as a regio
 .note {}
 </style>`;
 
-  expect(parseCssDocsFromSource(withReal, { host: "html" }).map((e) => e.name)).toEqual(["note"]);
+  expect(parsedEntryNames(withReal, { host: "html" })).toEqual(["note"]);
 });
 
 test("a TSDoc comment whose prose mentions @component does not produce a false record when there are no CSS templates", () => {
@@ -1456,24 +1462,4 @@ export interface DefineInput {
 
   expect(parseCssDocsFromSource(src, { host: "js" })).toEqual([]);
   expect(projectCss(src, { host: "js" })).not.toContain("@component");
-});
-
-test("a TSDoc comment with @component in prose between two CSS templates is not kept", () => {
-  const src = `
-/** @component button - A button.\n */
-const Button = styled.button\`
-  .button {}
-\`;
-
-/** This is just a TS doc. For example: @component fake — this is prose, not a declaration. */
-export interface Options {}
-
-/** @component card - A card.\n */
-const Card = styled.div\`
-  .card {}
-\`;
-`;
-  const records = parseCssDocsFromSource(src, { host: "js" });
-
-  expect(records.map((e) => e.name)).toEqual(["button", "card"]);
 });

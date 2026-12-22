@@ -8,6 +8,7 @@ import {
   inspectLegacyNames,
   inspectLegacyStructureRestrictions,
 } from "../../src/migration/members.ts";
+import { expectUnchangedNeedsReview } from "./expect-unchanged-needs-review.ts";
 
 test("migrates legacy member lists to the canonical parent-side tag", () => {
   const source = ["/**", " * @component tabs", " * @members tab, panel", " */", ".tabs {}"].join(
@@ -157,6 +158,8 @@ test("migrates nested @structure restrictions with source-preserving offsets", (
 });
 
 test("reports unsupported nested @structure restriction syntax without rewriting it", () => {
+  expect.hasAssertions();
+
   const source = [
     "/**",
     " * @component tabs",
@@ -172,11 +175,7 @@ test("reports unsupported nested @structure restriction syntax without rewriting
     path: "src/tabs.css",
   });
 
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]).toMatchObject({
-    status: "needs-review",
-    issues: [expect.objectContaining({ code: "unsupported-legacy-syntax" })],
-  });
+  expectUnchangedNeedsReview(result, source, "unsupported-legacy-syntax");
 });
 
 test("refuses nested restriction edits when the source has changed", () => {

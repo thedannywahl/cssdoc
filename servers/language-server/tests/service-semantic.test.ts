@@ -6,15 +6,28 @@ import { expect, test } from "vite-plus/test";
 import { CssDocLanguageService } from "../src/service.ts";
 import { offsetAt, positionMapper, rangeOf } from "../src/service/position.ts";
 
+type SemanticToken = ReturnType<CssDocLanguageService["semanticTokens"]>[number];
+
+function tokenText(lines: string[], token: SemanticToken): string {
+  return lines[token.line].slice(token.startCharacter, token.startCharacter + token.length);
+}
+
+function tokenTexts(lines: string[], tokens: SemanticToken[]): string[] {
+  return tokens.map((token) => tokenText(lines, token));
+}
+
+function tokenLabels(
+  lines: string[],
+  tokens: SemanticToken[],
+): Array<{ text: string; type: number }> {
+  return tokens.map((token) => ({ text: tokenText(lines, token), type: token.tokenType }));
+}
+
 function decoratorTexts(
   lines: string[],
   tokens: ReturnType<CssDocLanguageService["semanticTokens"]>,
 ): string[] {
-  return tokens
-    .filter(({ tokenType }) => tokenType === 4)
-    .map(({ line, startCharacter, length }) =>
-      lines[line].slice(startCharacter, startCharacter + length),
-    );
+  return tokens.filter(({ tokenType }) => tokenType === 4).map((token) => tokenText(lines, token));
 }
 
 test("position and offset conversion agree on mixed line endings", () => {
@@ -106,11 +119,7 @@ test("semantic tokens highlight directives in embedded CSS but not strings or ho
   const svc = new CssDocLanguageService(createIndex(""));
   const tokens = svc.semanticTokens(text, "/example.html");
 
-  expect(
-    tokens.map((token) =>
-      lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
-    ),
-  ).toEqual(["cssdoc-disable-line", "missing-summary"]);
+  expect(tokenTexts(lines, tokens)).toEqual(["cssdoc-disable-line", "missing-summary"]);
 });
 
 test.each([
@@ -122,11 +131,7 @@ test.each([
 ])("semantic tokens project untitled %s documents", (languageId, text) => {
   const svc = new CssDocLanguageService(createIndex(""));
   const lines = text.split("\n");
-  const values = svc
-    .semanticTokens(text, undefined, languageId)
-    .map((token) =>
-      lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
-    );
+  const values = tokenTexts(lines, svc.semanticTokens(text, undefined, languageId));
 
   expect(values).toContain("card");
   expect(values).not.toContain("script");
@@ -158,12 +163,7 @@ test("semantic tokens separate directive rules and scoped tags across lines", ()
   const svc = new CssDocLanguageService(createIndex(""));
   const tokens = svc.semanticTokens(text);
 
-  expect(
-    tokens.map((token) => ({
-      text: lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
-      type: token.tokenType,
-    })),
-  ).toEqual([
+  expect(tokenLabels(lines, tokens)).toEqual([
     { text: "cssdoc-disable", type: 0 },
     { text: "undocumented-surface", type: 1 },
     { text: "@modifier", type: 4 },
@@ -185,9 +185,7 @@ test("semantic tokens include structure selectors and nested CSS at-rules", () =
   const lines = text.split("\n");
   const svc = new CssDocLanguageService(createIndex(""));
   const tokens = svc.semanticTokens(text);
-  const values = tokens.map((token) =>
-    lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
-  );
+  const values = tokenTexts(lines, tokens);
 
   expect(values).toContain("@scope");
   expect(values).toContain(".label");
@@ -212,7 +210,7 @@ test("semantic tokens distinguish multiline structure at-rules from later undivi
   const service = new CssDocLanguageService(createIndex(""));
   const values = service.semanticTokens(text).map((token) => ({
     line: token.line,
-    text: lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
+    text: tokenText(lines, token),
     type: token.tokenType,
   }));
 
@@ -231,20 +229,20 @@ test("semantic tokens use line-relative UTF-16 positions in multiline and inline
   const text = `/**\n * @component button - Click me\n */\n.💫 {} /** @deprecated Old */`;
   const lines = text.split("\n");
   const svc = new CssDocLanguageService(createIndex(""));
-  const tokenText = svc.semanticTokens(text).map((token) => ({
+  const tokens = svc.semanticTokens(text).map((token) => ({
     line: token.line,
-    text: lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
+    text: tokenText(lines, token),
   }));
 
-  expect(tokenText.map((token) => ({ line: token.line, text: token.text.trim() }))).toEqual(
+  expect(tokens.map((token) => ({ line: token.line, text: token.text.trim() }))).toEqual(
     expect.arrayContaining([
       { line: 1, text: "@component" },
       { line: 1, text: "button" },
       { line: 3, text: "@deprecated" },
     ]),
   );
-  expect(tokenText.map((token) => token.text)).not.toContain("Click me");
-  expect(tokenText.map((token) => token.text)).toContain("Old");
+  expect(tokens.map((token) => token.text)).not.toContain("Click me");
+  expect(tokens.map((token) => token.text)).toContain("Old");
 });
 
 test("semantic tokens follow configured block ownership in embedded CSS and incomplete fences", () => {
@@ -299,11 +297,7 @@ test("semantic tokens highlight inline tags without overlaps or Markdown code", 
     .toSorted((a, b) => a.line - b.line || a.startCharacter - b.startCharacter);
 
   expect(decoratorTexts(lines, tokens)).toEqual(["@remarks", "@link"]);
-  expect(
-    tokens.map((token) =>
-      lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
-    ),
-  ).toContain("button | Action");
+  expect(tokenTexts(lines, tokens)).toContain("button | Action");
   expect(
     tokens.every(
       (token, i) =>
@@ -404,12 +398,7 @@ test("semantic tokens retain undivided and multi-value header argument spans", (
       (left, right) => left.line - right.line || left.startCharacter - right.startCharacter,
     );
 
-  expect(
-    tokens.map((token) => ({
-      text: lines[token.line].slice(token.startCharacter, token.startCharacter + token.length),
-      type: token.tokenType,
-    })),
-  ).toEqual([
+  expect(tokenLabels(lines, tokens)).toEqual([
     { text: "@stage", type: 4 },
     { text: "beta", type: 1 },
     { text: "@group", type: 4 },

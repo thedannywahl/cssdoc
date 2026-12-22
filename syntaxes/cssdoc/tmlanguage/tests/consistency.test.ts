@@ -3,6 +3,7 @@ import { expect, test } from "vite-plus/test";
 
 import type { createCssdocHighlighter } from "./highlighter-fixture.ts";
 import { withCssdocHighlighter } from "./highlighter-fixture.ts";
+import { textInScope } from "./textmate-scopes.ts";
 import { cssdocTokenOptions } from "./token-options.ts";
 
 function tagTokens(
@@ -205,16 +206,6 @@ const INVALID_HEADER_ARGUMENTS = [
   "/** @stage */",
   "/** @extends - Description isn't a reference. */",
 ] as const;
-
-function textInScope(
-  parts: ReadonlyArray<{ content: string; scopes: readonly string[] }>,
-  scope: string,
-): string {
-  return parts
-    .filter((part) => part.scopes.includes(scope))
-    .map((part) => part.content)
-    .join("");
-}
 
 test("tokenizes simple header arguments and prose dividers with exact TextMate scopes", async () => {
   await withCssdocHighlighter((highlighter) => {

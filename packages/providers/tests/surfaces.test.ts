@@ -14,6 +14,12 @@ import {
 } from "../src/index.ts";
 import { index } from "./provider-fixture.ts";
 
+function ambiguousPseudoDiagnostics(css: string) {
+  return lintModel(createIndex(css)).filter(
+    ({ tag, rule }) => tag === "pseudo" && rule === "ambiguous-surface",
+  );
+}
+
 test("undocumented-surface flags a @csspart without a description", () => {
   const css = `/**
  * @component switch - A toggle.
@@ -413,15 +419,12 @@ test("keeps part pseudo aliases separate from root pseudo annotations", () => {
 });
 
 test("reports collisions between pseudo documentation aliases on one part", () => {
-  const indexed = createIndex(`/** @component card
+  const css = `/** @component card
  * @pseudo .card__body::before {@as decoration} - Before.
  * @pseudo .card__body::after {@as decoration} - After.
  */ .card {}
-.card__body::before, .card__body::after {}`);
-
-  const diagnostics = lintModel(indexed).filter(
-    (diagnostic) => diagnostic.tag === "pseudo" && diagnostic.rule === "ambiguous-surface",
-  );
+.card__body::before, .card__body::after {}`;
+  const diagnostics = ambiguousPseudoDiagnostics(css);
 
   expect(diagnostics).toHaveLength(2);
 });
@@ -452,21 +455,18 @@ test.each([
 .card__body::before, .card__body::after {}`,
   },
 ])("$name", ({ css }) => {
-  expect(lintModel(createIndex(css)).filter(({ rule }) => rule === "ambiguous-surface")).toEqual(
-    [],
-  );
+  expect(ambiguousPseudoDiagnostics(css)).toEqual([]);
 });
 
 test("treats equivalent escaped aliases as conflicts only within the same part", () => {
-  const indexed = createIndex(`/** @component card
+  const css = `/** @component card
  * @pseudo .card__body::before {@as decoration} - Before.
  * @pseudo .card__body::after {@as decor\\61 tion} - After.
  * @pseudo .card__footer::before {@as decoration} - Footer.
  */ .card {}
-.card__body::before, .card__body::after, .card__footer::before {}`);
-  const diagnostics = lintModel(indexed).filter(
-    (diagnostic) => diagnostic.tag === "pseudo" && diagnostic.rule === "ambiguous-surface",
-  );
+.card__body::before, .card__body::after, .card__footer::before {}`;
+  const indexed = createIndex(css);
+  const diagnostics = ambiguousPseudoDiagnostics(css);
 
   expect(diagnostics).toHaveLength(2);
   expect(

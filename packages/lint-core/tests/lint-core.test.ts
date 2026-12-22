@@ -355,20 +355,51 @@ test("fix metadata is omitted for non-scaffold rules", () => {
   expect(v[0].fix).toBeUndefined();
 });
 
-test("undocumented-surface: authored chain @part suppresses the warning for its terminal compound", () => {
-  const css = [
-    "/**",
-    " * @component menu - A menu.",
-    ' * @part [class$="-group"] > .item {@as item-label} — The item label.',
-    " */",
-    ".menu {}",
-    "@scope (.menu) {",
-    '  [class$="-group"] > .item { padding: 0.5rem; }',
-    "}",
-  ].join("\n");
-
-  // .item is the final compound; the authored @part chain covers it — no undocumented-surface.
-  expect(byRule(lintCssDocs(css), "undocumented-surface")).toHaveLength(0);
+test.each([
+  {
+    name: "authored @part chains suppress warnings for their terminal compounds",
+    css: [
+      "/**",
+      " * @component menu - A menu.",
+      ' * @part [class$="-group"] > .item {@as item-label} — The item label.',
+      " */",
+      ".menu {}",
+      "@scope (.menu) {",
+      '  [class$="-group"] > .item { padding: 0.5rem; }',
+      "}",
+    ],
+    rule: "undocumented-surface",
+    count: 0,
+  },
+  {
+    name: "deprecated aliases still require selectors",
+    css: [
+      "/**",
+      " * @component alert - An alert.",
+      " * @modifier -without-shadow — No shadow.",
+      " * @modifier -has-shadow-false {@deprecated} {@replacement -without-shadow}",
+      " */",
+      ".alert { color: red; }",
+      ".alert.-without-shadow { box-shadow: none; }",
+    ],
+    rule: "surface-not-found",
+    count: 1,
+  },
+  {
+    name: "parts defined only in nested CSS rules are not false positives",
+    css: [
+      "/**",
+      " * @component card - A card.",
+      " * @part .item — A card item.",
+      " */",
+      ".card { color: red; }",
+      ".card { .item { padding: 1rem; } }",
+    ],
+    rule: "surface-not-found",
+    count: 0,
+  },
+])("$name", ({ css, rule, count }) => {
+  expect(byRule(lintCssDocs(css.join("\n")), rule)).toHaveLength(count);
 });
 
 test("flags documentation that has drifted from the CSS (surface-not-found)", () => {
@@ -377,20 +408,6 @@ test("flags documentation that has drifted from the CSS (surface-not-found)", ()
   // .ghost is documented via @part but no selector defines it.
   expect(v.map((x) => x.message)).toEqual([expect.stringContaining(".ghost")]);
   expect(v[0].line).toBeGreaterThan(0);
-});
-
-test("surface-not-found: a deprecated alias still requires a selector", () => {
-  const css = [
-    "/**",
-    " * @component alert - An alert.",
-    " * @modifier -without-shadow — No shadow.",
-    " * @modifier -has-shadow-false {@deprecated} {@replacement -without-shadow}",
-    " */",
-    ".alert { color: red; }",
-    ".alert.-without-shadow { box-shadow: none; }",
-  ].join("\n");
-
-  expect(byRule(lintCssDocs(css), "surface-not-found")).toHaveLength(1);
 });
 
 test("surface-not-found: a `*` wildcard modifier is satisfied by an attribute-family selector", () => {
@@ -464,19 +481,6 @@ test("surface-not-found: attribute-selector @part is matched without a spurious 
   expect(
     byRule(lintCssDocs(css, { modifierConvention: "bare" }), "surface-not-found"),
   ).toHaveLength(0);
-});
-
-test("surface-not-found: @part defined only in nested CSS rule is not a false positive", () => {
-  const css = [
-    "/**",
-    " * @component card - A card.",
-    " * @part .item — A card item.",
-    " */",
-    ".card { color: red; }",
-    ".card { .item { padding: 1rem; } }",
-  ].join("\n");
-
-  expect(byRule(lintCssDocs(css), "surface-not-found")).toHaveLength(0);
 });
 
 test.each([

@@ -16,13 +16,21 @@ function virtualEntry(code: string): Plugin {
   };
 }
 
+function expectBudgetBoundary(
+  chunk: Omit<Parameters<typeof assertDocsChunkBudget>[0], "code">,
+  limit: number,
+): void {
+  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(limit) })).not.toThrow();
+  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(limit + 1) })).toThrow(
+    `${limit + 1}/${limit} bytes`,
+  );
+}
+
 test("enforces the ordinary chunk limit in bytes, including at the exact boundary", () => {
   const chunk = { fileName: "app.js", moduleIds: ["/docs/.vitepress/theme/index.ts"] };
 
-  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(600_000) })).not.toThrow();
-  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(600_001) })).toThrow(
-    "600001/600000 bytes",
-  );
+  expectBudgetBoundary(chunk, 600_000);
+
   expect(() => assertDocsChunkBudget({ ...chunk, code: "é".repeat(300_001) })).toThrow(
     "600002/600000 bytes",
   );
@@ -103,10 +111,8 @@ test.each([
 test("enforces the local search index's raw budget at its boundary", () => {
   const chunk = { fileName: "search.js", moduleIds: ["/@localSearchIndex1.0.0"] };
 
-  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(1_800_000) })).not.toThrow();
-  expect(() => assertDocsChunkBudget({ ...chunk, code: "x".repeat(1_800_001) })).toThrow(
-    "1800001/1800000 bytes",
-  );
+  expectBudgetBoundary(chunk, 1_800_000);
+
   expect(() =>
     assertDocsChunkBudget({ ...chunk, code: randomBytes(400_000).toString("hex") }),
   ).toThrow("gzip bytes");

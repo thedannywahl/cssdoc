@@ -167,7 +167,7 @@
     "minOccurrences": 2,
     "skipLocal": false,
     "near": true,
-    "threshold": 4,
+    "threshold": 2.5,
     // Include tests while retaining Fallow's generated-output exclusions.
     "ignoreDefaults": false,
     "ignore": [
@@ -244,6 +244,8 @@
       "dup:d315a4f6ee81ea1a:8",
       // Structure boundaries and nested Markdown fences exercise separate comment grammar cases.
       "dup:955c117460bd795d:4",
+      // Emitter modifier tests assert format-owned output and stay clearer as separate cases.
+      "dup:b4334497:5",
     ],
     "ignoreSymlinks": false,
   },

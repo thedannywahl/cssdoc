@@ -194,7 +194,7 @@ test("the bundled server.mjs starts and answers LSP diagnostics", async () => {
     await Promise.race([stopped.promise, deadline.promise]);
   } finally {
     clearTimeout(timer);
-    if (server.exitCode === null) server.kill();
+    stopIpcServer(server);
   }
 }, 20_000);
 
@@ -283,17 +283,73 @@ function ipcServer(
 
 type Diagnostic = { code: string; severity: number };
 type IpcServer = ReturnType<typeof ipcServer>["server"];
+type IpcRequest = ReturnType<typeof ipcServer>["request"];
+
+async function hoverHtml(request: IpcRequest, uri: string): Promise<string | undefined> {
+  const reply = await request("textDocument/hover", {
+    textDocument: { uri },
+    position: { line: 0, character: 13 },
+  });
+  return hoverText(reply.result);
+}
+
+async function openAndHoverHtml(
+  server: IpcServer,
+  request: IpcRequest,
+  uri: string,
+): Promise<string | undefined> {
+  server.send({
+    jsonrpc: "2.0",
+    method: "textDocument/didOpen",
+    params: {
+      textDocument: { uri, languageId: "html", version: 1, text: '<div class="widget"></div>' },
+    },
+  });
+  const contents = await hoverHtml(request, uri);
+  return contents;
+}
+
+function stopIpcServer(server: IpcServer, fixture?: string): void {
+  if (server.exitCode === null) server.kill();
+  if (fixture) rmSync(fixture, { recursive: true, force: true });
+}
+
+async function initializeIpcServer(
+  server: IpcServer,
+  request: IpcRequest,
+  params: Record<string, unknown>,
+): Promise<void> {
+  await request("initialize", params);
+  server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+}
+
+async function initializeIpcWorkspaces(
+  server: IpcServer,
+  request: IpcRequest,
+  workspaceRoot: string,
+  workspaces: string[],
+  capabilities: Record<string, unknown>,
+): Promise<void> {
+  await initializeIpcServer(server, request, {
+    processId: process.pid,
+    rootUri: pathToFileURL(workspaceRoot).href,
+    workspaceFolders: workspaces.map((dir) => ({
+      uri: pathToFileURL(dir).href,
+      name: dir,
+    })),
+    capabilities,
+  });
+}
 
 async function initializeIpcWorkspace(
   { server, request }: ReturnType<typeof ipcServer>,
   directory: string | null,
 ): Promise<void> {
-  await request("initialize", {
+  await initializeIpcServer(server, request, {
     processId: process.pid,
     rootUri: directory === null ? null : pathToFileURL(directory).href,
     capabilities: {},
   });
-  server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
 }
 
 async function nextDiagnostics(server: IpcServer, uri: string): Promise<Diagnostic[]> {
@@ -547,8 +603,7 @@ test("the bundled ESM server handles IPC, CSS syntax, and JSONC workspace config
     await request("shutdown", null);
     server.send({ jsonrpc: "2.0", method: "exit" });
   } finally {
-    if (server.exitCode === null) server.kill();
-    rmSync(fixture, { recursive: true, force: true });
+    stopIpcServer(server, fixture);
   }
 }, 20_000);
 
@@ -599,8 +654,7 @@ test.each([
       await request("shutdown", null);
       server.send({ jsonrpc: "2.0", method: "exit" });
     } finally {
-      if (server.exitCode === null) server.kill();
-      rmSync(fixture, { recursive: true, force: true });
+      stopIpcServer(server, fixture);
     }
   },
   20_000,
@@ -610,8 +664,11 @@ test("the standalone server resolves local host interpolations", async () => {
   const entry = join(root, "../language-server/bin/cssdoc-language-server.mjs");
   const { server, request } = ipcServer(undefined, entry);
   try {
-    await request("initialize", { processId: process.pid, rootUri: null, capabilities: {} });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    await initializeIpcServer(server, request, {
+      processId: process.pid,
+      rootUri: null,
+      capabilities: {},
+    });
     const diagnostics = await diagnosticsForDocument(
       server,
       "file:///standalone-card.ts",
@@ -633,7 +690,7 @@ test("the standalone server resolves local host interpolations", async () => {
     await request("shutdown", null);
     server.send({ jsonrpc: "2.0", method: "exit" });
   } finally {
-    if (server.exitCode === null) server.kill();
+    stopIpcServer(server);
   }
 }, 20_000);
 
@@ -661,12 +718,11 @@ test("the bundled server applies file overrides and reloads them for open docume
     "/* cssdoc-expect-error unknown-annotation-ref */\n/**\n * @component widget\n */\n.widget {}";
   const docsUri = pathToFileURL(join(fixture, "docs", "widget.css")).href;
   try {
-    await request("initialize", {
+    await initializeIpcServer(server, request, {
       processId: process.pid,
       rootUri: pathToFileURL(fixture).href,
       capabilities: {},
     });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
     const scoped = await getOverrideScopeDiagnostics(server, fixture, source);
 
     expect(scoped.source).toEqual(
@@ -690,8 +746,7 @@ test("the bundled server applies file overrides and reloads them for open docume
 
     expect(reloaded.find((diagnostic) => diagnostic.code === "missing-summary")?.severity).toBe(2);
   } finally {
-    server.kill();
-    rmSync(fixture, { recursive: true, force: true });
+    stopIpcServer(server, fixture);
   }
 }, 20_000);
 
@@ -742,7 +797,7 @@ test("the bundled server returns an explicit replacement for doc-tag completions
       newText: "@part",
     });
   } finally {
-    server.kill();
+    stopIpcServer(server);
   }
 }, 20_000);
 
@@ -756,13 +811,12 @@ test("hover presentation follows client format and VS Code opt-in", async () => 
     const { server, request } = ipcServer();
     const uri = "file:///hover.css";
     try {
-      await request("initialize", {
+      await initializeIpcServer(server, request, {
         processId: process.pid,
         rootUri: null,
         capabilities: { textDocument: { hover: { contentFormat: [format] } } },
         initializationOptions: { hoverPresentation: presentation },
       });
-      server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
       server.send({
         jsonrpc: "2.0",
         method: "textDocument/didOpen",
@@ -791,7 +845,7 @@ test("hover presentation follows client format and VS Code opt-in", async () => 
       expect(contents?.includes("```")).toBe(format === "markdown");
       expect(contents?.includes("**")).toBe(format === "markdown");
     } finally {
-      server.kill();
+      stopIpcServer(server);
     }
   }
 }, 30_000);
@@ -824,18 +878,9 @@ test("the server applies per-folder project sources and reloads them on change",
       ).result,
     );
   try {
-    await request("initialize", {
-      processId: process.pid,
-      rootUri: pathToFileURL(first).href,
-      workspaceFolders: [first, second].map((dir) => ({
-        uri: pathToFileURL(dir).href,
-        name: dir,
-      })),
-      capabilities: {
-        workspace: { didChangeWatchedFiles: { dynamicRegistration: true } },
-      },
+    await initializeIpcWorkspaces(server, request, first, [first, second], {
+      workspace: { didChangeWatchedFiles: { dynamicRegistration: true } },
     });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
     for (const dir of [first, second]) {
       server.send({
         jsonrpc: "2.0",
@@ -870,8 +915,7 @@ test("the server applies per-folder project sources and reloads them on change",
     await expect(hover(first)).resolves.toBeUndefined();
     await expect(hover(second)).resolves.toContain("Scoped settings");
   } finally {
-    server.kill();
-    rmSync(fixture, { recursive: true, force: true });
+    stopIpcServer(server, fixture);
   }
 }, 30_000);
 
@@ -894,39 +938,19 @@ test("the server discovers CSS and keeps workspace folders independent", async (
   }
   const { server, request } = ipcServer();
   try {
-    await request("initialize", {
-      processId: process.pid,
-      rootUri: pathToFileURL(first).href,
-      workspaceFolders: [first, second].map((dir) => ({
-        uri: pathToFileURL(dir).href,
-        name: dir,
-      })),
-      capabilities: {},
-    });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
+    await initializeIpcWorkspaces(server, request, first, [first, second], {});
     for (const [dir, expected, other] of [
       [first, "First workspace", "Second workspace"],
       [second, "Second workspace", "First workspace"],
     ]) {
       const uri = pathToFileURL(join(dir, "page.html")).href;
-      server.send({
-        jsonrpc: "2.0",
-        method: "textDocument/didOpen",
-        params: {
-          textDocument: { uri, languageId: "html", version: 1, text: '<div class="widget"></div>' },
-        },
-      });
-      const reply = await request("textDocument/hover", {
-        textDocument: { uri },
-        position: { line: 0, character: 13 },
-      });
+      const contents = await openAndHoverHtml(server, request, uri);
 
-      expect(hoverText(reply.result)).toContain(expected);
-      expect(hoverText(reply.result)).not.toContain(other);
+      expect(contents).toContain(expected);
+      expect(contents).not.toContain(other);
     }
   } finally {
-    server.kill();
-    rmSync(fixture, { recursive: true, force: true });
+    stopIpcServer(server, fixture);
   }
 }, 30_000);
 
@@ -940,15 +964,7 @@ test("the server refreshes discovered files and unsaved stylesheet changes", asy
   const text = (summary: string): string =>
     `/**\n * @component widget - ${summary}\n */\n.widget {}\n`;
   const { server, request } = ipcServer();
-  const hover = async (): Promise<string | undefined> =>
-    hoverText(
-      (
-        await request("textDocument/hover", {
-          textDocument: { uri: htmlUri },
-          position: { line: 0, character: 13 },
-        })
-      ).result,
-    );
+  const hover = () => hoverHtml(request, htmlUri);
   try {
     await initializeIpcWorkspace({ server, request }, fixture);
     server.send({
@@ -971,8 +987,7 @@ test("the server refreshes discovered files and unsaved stylesheet changes", asy
     await removeStylesheet(server, css, cssUri, hover);
     await assertConfiguredStylesheetLoaded(server, fixture, hover, text);
   } finally {
-    server.kill();
-    rmSync(fixture, { recursive: true, force: true });
+    stopIpcServer(server, fixture);
   }
 }, 30_000);
 
@@ -995,32 +1010,16 @@ test("the server retains an open document's project as workspace folders change"
   );
   const { server, request } = ipcServer();
   const uri = pathToFileURL(join(added, "page.html")).href;
-  const hover = async (): Promise<string | undefined> =>
-    hoverText(
-      (
-        await request("textDocument/hover", {
-          textDocument: { uri },
-          position: { line: 0, character: 13 },
-        })
-      ).result,
-    );
+  const hover = () => hoverHtml(request, uri);
   try {
-    await request("initialize", {
+    await initializeIpcServer(server, request, {
       processId: process.pid,
       rootUri: pathToFileURL(other).href,
       workspaceFolders: [{ uri: pathToFileURL(other).href, name: "other" }],
       capabilities: { workspace: { workspaceFolders: true } },
     });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
-    server.send({
-      jsonrpc: "2.0",
-      method: "textDocument/didOpen",
-      params: {
-        textDocument: { uri, languageId: "html", version: 1, text: '<div class="widget"></div>' },
-      },
-    });
 
-    await expect(hover()).resolves.toContain("Added workspace");
+    await expect(openAndHoverHtml(server, request, uri)).resolves.toContain("Added workspace");
 
     server.send({
       jsonrpc: "2.0",
@@ -1047,8 +1046,7 @@ test("the server retains an open document's project as workspace folders change"
 
     await expect(hover()).resolves.toContain("Added workspace");
   } finally {
-    server.kill();
-    rmSync(fixture, { recursive: true, force: true });
+    stopIpcServer(server, fixture);
   }
 }, 30_000);
 
@@ -1069,35 +1067,17 @@ test("the server loads a nested document's provider config without a local style
   );
   const { server, request } = ipcServer();
   const uri = pathToFileURL(join(consumer, "page.html")).href;
-  const hover = async (): Promise<string | undefined> =>
-    hoverText(
-      (
-        await request("textDocument/hover", {
-          textDocument: { uri },
-          position: { line: 0, character: 13 },
-        })
-      ).result,
-    );
   try {
-    await request("initialize", {
+    await initializeIpcServer(server, request, {
       processId: process.pid,
       rootUri: pathToFileURL(fixture).href,
       capabilities: {},
       initializationOptions: { providerScanDepth: 0 },
     });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
-    server.send({
-      jsonrpc: "2.0",
-      method: "textDocument/didOpen",
-      params: {
-        textDocument: { uri, languageId: "html", version: 1, text: '<div class="widget"></div>' },
-      },
-    });
 
-    await expect(hover()).resolves.toContain("Provider widget");
+    await expect(openAndHoverHtml(server, request, uri)).resolves.toContain("Provider widget");
   } finally {
-    server.kill();
-    rmSync(fixture, { recursive: true, force: true });
+    stopIpcServer(server, fixture);
   }
 }, 30_000);
 
@@ -1132,8 +1112,7 @@ test("inlay hint requests return only hints within the requested range", async (
 
     expect(reply.result).toMatchObject([{ position: { line: 2 } }]);
   } finally {
-    server.kill();
-    rmSync(fixture, { recursive: true, force: true });
+    stopIpcServer(server, fixture);
   }
 }, 30_000);
 
@@ -1179,8 +1158,7 @@ test("definitions from a multi-file index retain their source URI and local line
       });
     }
   } finally {
-    server.kill();
-    rmSync(fixture, { recursive: true, force: true });
+    stopIpcServer(server, fixture);
   }
 }, 30_000);
 
@@ -1218,33 +1196,20 @@ test("the bundled server uses the nearest config for example filtering in hover"
   writeFileSync(join(nested, "widget.css"), readFileSync(css, "utf8"));
   const { server, request } = ipcServer();
   try {
-    await request("initialize", {
+    await initializeIpcServer(server, request, {
       processId: process.pid,
       rootUri: pathToFileURL(fixture).href,
       capabilities: {},
     });
-    server.send({ jsonrpc: "2.0", method: "initialized", params: {} });
     for (const dir of [fixture, nested]) {
       const uri = pathToFileURL(join(dir, "page.html")).href;
-      server.send({
-        jsonrpc: "2.0",
-        method: "textDocument/didOpen",
-        params: {
-          textDocument: { uri, languageId: "html", version: 1, text: '<div class="widget"></div>' },
-        },
-      });
-      const reply = await request("textDocument/hover", {
-        textDocument: { uri },
-        position: { line: 0, character: 13 },
-      });
-      const contents = hoverText(reply.result);
+      const contents = await openAndHoverHtml(server, request, uri);
 
       expect(contents, `hover for ${dir}`).toContain("Shared example");
       expect(contents?.includes("Audit fixture")).toBe(dir === nested);
       expect(contents?.includes("Interactive example")).toBe(dir === nested);
     }
   } finally {
-    server.kill();
-    rmSync(fixture, { recursive: true, force: true });
+    stopIpcServer(server, fixture);
   }
 }, 30_000);

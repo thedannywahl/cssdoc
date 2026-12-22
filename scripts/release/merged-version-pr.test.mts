@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { checkVersionPr } from "./check-version-pr.mts";
+import { initializeReleaseCheckout } from "./fixtures/release-checkout.mts";
 import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 import { PullEvent } from "./github-proof.mts";
 import { checkMergedVersionPr } from "./merged-version-pr.mts";
@@ -34,12 +35,7 @@ async function fixture(fetchMismatch = false) {
   directories.push(root);
   const git = (...args: string[]) =>
     native.execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: "pipe" }).trim();
-  git("init", "-b", "main");
-  git("config", "user.name", "Test");
-  git("config", "user.email", "test@example.invalid");
-  writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.0.0-beta.2" }));
-  git("add", ".");
-  git("commit", "-m", "Initial source");
+  initializeReleaseCheckout(root, git);
   const base = git("rev-parse", "HEAD");
   git("checkout", "-b", "version");
   writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.0.0-rc.1" }));

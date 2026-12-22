@@ -170,16 +170,34 @@ const CSS = `
 .m-sm { margin: 0.5rem; }
 `;
 
+function expectEntryDigest(css: string, visible: string[], hidden: string[] = []): void {
+  const [entry] = parseCssDocs(css);
+  const digest = renderLlms([entry]);
+
+  for (const text of visible) expect(digest).toContain(text);
+  for (const text of hidden) expect(digest).not.toContain(text);
+}
+
+function expectIndexDigest(css: string, visible: string[], hidden: string[] = []): void {
+  const index = createIndex(css);
+  const digest = renderLlms(index.entries);
+
+  for (const text of visible) expect(digest).toContain(text);
+  for (const text of hidden) expect(digest).not.toContain(text);
+}
+
 test("renders public structured links in record deprecation guidance", () => {
-  const index = createIndex(`/** @component card
+  expect.hasAssertions();
+
+  expectIndexDigest(
+    `/** @component card
  * @deprecated - Use {@link component:other | Other}; ask {@link component:secret | Hidden}.
  */ .card {}
 /** @component other */ .other {}
-/** @component secret {@private} */ .secret {}`);
-  const output = renderLlms(index.entries);
-
-  expect(output).toContain("Use [Other](./other.md); ask Hidden.");
-  expect(output).not.toContain("component:secret");
+/** @component secret {@private} */ .secret {}`,
+    ["Use [Other](./other.md); ask Hidden."],
+    ["component:secret"],
+  );
 });
 
 test("renders public summary links with configured digest destinations", () => {
@@ -202,17 +220,18 @@ test("renders public summary links with configured digest destinations", () => {
 });
 
 test("renders structured links in digest member descriptions", () => {
-  const index = createIndex(`/** @component card
+  expect.hasAssertions();
+
+  expectIndexDigest(
+    `/** @component card
  * @modifier .card--busy - See {@link component:other | Other}.
  * @part .card__icon - Use {@link component:other | Icon guide}.
  */ .card {}
 .card--busy {}
 .card__icon {}
-/** @component other */ .other {}`);
-  const digest = renderLlms(index.entries);
-
-  expect(digest).toContain("[Other](./other.md)");
-  expect(digest).toContain("[Icon guide](./other.md)");
+/** @component other */ .other {}`,
+    ["[Other](./other.md)", "[Icon guide](./other.md)"],
+  );
 });
 
 test("includes declared custom-property descriptions and their links", () => {
@@ -227,20 +246,24 @@ test("includes declared custom-property descriptions and their links", () => {
 });
 
 test("retains modifier descriptions and links alongside relationship markers", () => {
-  const [entry] = parseCssDocs(`/** @component card
+  expect.hasAssertions();
+
+  expectEntryDigest(
+    `/** @component card
  * @modifier .card--old {@deprecated} {@replacement .card--new} - See {@link url("https://example.com") | guide}.
  * @modifier .card--alt {@alias .card--new} - Alternate style.
  */
 .card {}
 .card--old {}
 .card--alt {}
-.card--new {}`);
-  const digest = renderLlms([entry]);
-
-  expect(digest).toContain("deprecated → `.card--new`");
-  expect(digest).toContain("See [guide](https://example.com).");
-  expect(digest).toContain("alias → `.card--new`");
-  expect(digest).toContain("Alternate style.");
+.card--new {}`,
+    [
+      "deprecated → `.card--new`",
+      "See [guide](https://example.com).",
+      "alias → `.card--new`",
+      "Alternate style.",
+    ],
+  );
 });
 
 test("renders BEM modifier names without inventing a prefix", () => {
@@ -274,28 +297,31 @@ test("keeps private token prose out of the public digest", () => {
 });
 
 test("renders accessibility remarks with links and omits private guidance", () => {
-  const [entry] = parseCssDocs(`/** @component card
+  expect.hasAssertions();
+
+  expectEntryDigest(
+    `/** @component card
  * @remarks a11y - See {@link url("https://example.com/a11y") | guide}.
  * @remarks a11y {@private} - Private guidance.
- */ .card {}`);
-  const digest = renderLlms([entry]);
-
-  expect(digest).toContain("Accessibility: See [guide](https://example.com/a11y).");
-  expect(digest).not.toContain("Private guidance.");
+ */ .card {}`,
+    ["Accessibility: See [guide](https://example.com/a11y)."],
+    ["Private guidance."],
+  );
 });
 
 test("includes documentation names and CSS selectors in the digest", () => {
-  const [entry] = parseCssDocs(`/** @component button - Button.
+  expect.hasAssertions();
+
+  expectEntryDigest(
+    `/** @component button - Button.
  * @modifier .button--busy {@as loading} - Busy.
  * @part .button__icon {@as glyph} - Icon.
  */
 .button {}
 .button--busy {}
-.button__icon {}`);
-  const out = renderLlms([entry]);
-
-  expect(out).toContain("`loading` (`.button--busy`) (Busy.)");
-  expect(out).toContain("`glyph` (`.button__icon`) (Icon.)");
+.button__icon {}`,
+    ["`loading` (`.button--busy`) (Busy.)", "`glyph` (`.button__icon`) (Icon.)"],
+  );
 });
 
 test("includes modifier effect targets and prose in the digest", () => {

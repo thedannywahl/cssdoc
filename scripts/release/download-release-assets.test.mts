@@ -1,15 +1,15 @@
 import { execFileSync } from "node:child_process";
-import type * as ChildProcess from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
 import { downloadVerifiedNpmCandidates } from "./download-npm-candidates.mts";
 import { downloadVerifiedReleaseAssets } from "./download-release-assets.mts";
+import { nativeExecution } from "./fixtures/native-execution.mts";
 import { sealedCheckout } from "./fixtures/sealed-checkout.mts";
-import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
+import { trackFixtureDirectories } from "./fixtures/test-directories.mts";
 
 vi.mock(import("node:child_process"), async (original) => ({
   ...(await original()),
@@ -17,12 +17,7 @@ vi.mock(import("node:child_process"), async (original) => ({
     throw new Error("Unexpected child process call");
   }),
 }));
-const directories: string[] = [];
-
-afterEach(() => {
-  vi.mocked(execFileSync).mockReset();
-  removeFixtureDirectories(directories);
-});
+const directories = trackFixtureDirectories(() => vi.mocked(execFileSync).mockReset());
 
 type FixtureChange = {
   sealed?: Record<string, unknown>;
@@ -35,9 +30,7 @@ type FixtureChange = {
 };
 
 async function fixture(change: FixtureChange = {}) {
-  const native = await vi.importActual<typeof ChildProcess>("node:child_process");
-  const executeFixture = (command: string, args: string[], options?: { cwd?: string }) =>
-    native.execFileSync(command, args, { ...options, encoding: "utf8" });
+  const { native, executeFixture } = await nativeExecution();
   const {
     root,
     context,
