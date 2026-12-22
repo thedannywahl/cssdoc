@@ -43,6 +43,11 @@ export function isSafeVsixMode(mode: string, target: VsixTarget): boolean {
   );
 }
 
+/** Splits archive listings without treating Windows line endings as filename characters. */
+export function parseVsixEntries(listing: string): string[] {
+  return listing.replace(/\r?\n$/u, "").split(/\r?\n/u);
+}
+
 /** Required installed-host evidence, written only after activation and hover succeed. */
 const HostReport = VsixEvidence.omit("sha256");
 
@@ -71,7 +76,7 @@ export function readVsixManifest(path: string): typeof VsixManifest.infer {
   const runtimePackage = typescriptRuntimePackage(target);
   const executable = target.startsWith("win32-") ? "tsc.exe" : "tsc";
   const runtime = `extension/dist/node_modules/@typescript/${runtimePackage.slice("@typescript/".length)}/lib`;
-  const entries = execFileSync("unzip", ["-Z1", path], { encoding: "utf8" }).trimEnd().split("\n");
+  const entries = parseVsixEntries(execFileSync("unzip", ["-Z1", path], { encoding: "utf8" }));
   const modes = execFileSync("unzip", ["-Z", "-l", path], { encoding: "utf8" })
     .split("\n")
     .map((line) => line.trim().split(" ")[0])

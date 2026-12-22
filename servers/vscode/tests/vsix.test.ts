@@ -12,7 +12,12 @@ import {
   readVsixTarget,
   typescriptRuntimePackage,
 } from "../../../scripts/release/vsix-targets.mts";
-import { checkVsix, isSafeVsixMode, readVsixManifest } from "./vsix/check-vsix.mts";
+import {
+  checkVsix,
+  isSafeVsixMode,
+  parseVsixEntries,
+  readVsixManifest,
+} from "./vsix/check-vsix.mts";
 
 const directories: string[] = [];
 const metadata = {
@@ -85,6 +90,13 @@ test("accepts unknown archive modes only for Windows files while rejecting speci
   expect(isSafeVsixMode("?rw-rw-rw-", "win32-x64")).toBe(true);
   expect(isSafeVsixMode("?rw-rw-rw-", "linux-x64")).toBe(false);
   expect(isSafeVsixMode("lrwxrwxrwx", "win32-x64")).toBe(false);
+});
+
+test("parses Windows archive listings without retaining carriage returns", () => {
+  expect(parseVsixEntries("extension/package.json\r\nextension/dist/server.mjs\r\n")).toEqual([
+    "extension/package.json",
+    "extension/dist/server.mjs",
+  ]);
 });
 
 test("rejects VSIX targets that are missing, ambiguous, or don't match the host", () => {
