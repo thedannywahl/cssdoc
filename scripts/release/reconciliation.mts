@@ -20,6 +20,8 @@ type Registry = ReturnType<typeof parseDocsVersions>;
 const registryPath = "docs/.vitepress/versions/versions.jsonc";
 /** Version preparation owns only the release channel fields in this generated manifest. */
 const releaseChannelPath = "release-channel.json";
+/** VS Code extension manifest with its generated language-server version. */
+const vscodePackagePath = "servers/vscode/package.json";
 /** These Zed files contain a single generated package version alongside authored data. */
 const zedVersionPaths = new Set([
   "servers/zed/Cargo.lock",
@@ -41,6 +43,8 @@ const rustVersion = /^const VERSION: &str = "([^"]+)";$/;
 const tomlSection = /^\[[^\]]+\]$/;
 /** Package identity and version fields are validated before reconciliation. */
 const PackageManifest = type({ name: "string", version: "string.semver" });
+/** VS Code's extension manifest also carries the generated language-server version. */
+const VscodePackageMetadata = type({ serverVersion: "string.semver" });
 /** Published release channel fields copied from the exact version commit. */
 const ReleaseChannel = type({
   version: "string.semver",
@@ -184,6 +188,16 @@ function jsonRecord(root: string, ref: string, path: string): JsonRecord {
   return contents;
 }
 
+/** Return validated VS Code metadata from its extension manifest. */
+function vscodePackageMetadata(manifest: JsonRecord): JsonRecord {
+  const metadata = manifest.cssdoc;
+  if (!isJsonRecord(metadata)) {
+    throw new Error(`Expected cssdoc metadata in ${vscodePackagePath}.`);
+  }
+  VscodePackageMetadata.assert(metadata);
+  return metadata;
+}
+
 /** Store generated text as a regular file while preserving the target tree's mode. */
 function stageContents(root: string, path: string, entry: Entry, contents: string): void {
   const oid = execFileSync("git", ["hash-object", "-w", "--stdin"], {
@@ -195,11 +209,19 @@ function stageContents(root: string, path: string, entry: Entry, contents: strin
 }
 
 /** Compare package manifests without their generated version fields. */
-function withoutVersion(record: JsonRecord): JsonRecord {
-  return Object.fromEntries(Object.entries(record).filter(([key]) => key !== "version"));
+function withoutGeneratedVersions(record: JsonRecord, path: string): JsonRecord {
+  const withoutVersion = Object.fromEntries(
+    Object.entries(record).filter(([key]) => key !== "version"),
+  );
+  if (path !== vscodePackagePath) return withoutVersion;
+  const metadata = vscodePackageMetadata(withoutVersion);
+  return {
+    ...withoutVersion,
+    cssdoc: Object.fromEntries(Object.entries(metadata).filter(([key]) => key !== "serverVersion")),
+  };
 }
 
-/** Merge only the generated version field into main's package manifest. */
+/** Merge only generated version fields into main's package manifest. */
 function mergePackageManifest(
   root: string,
   main: string,
@@ -215,7 +237,10 @@ function mergePackageManifest(
   const releaseIdentity = PackageManifest.assert(releaseManifest);
   if (
     baseIdentity.name !== releaseIdentity.name ||
-    !isDeepStrictEqual(withoutVersion(baseManifest), withoutVersion(releaseManifest))
+    !isDeepStrictEqual(
+      withoutGeneratedVersions(baseManifest, path),
+      withoutGeneratedVersions(releaseManifest, path),
+    )
   ) {
     throw new Error(`Unexpected non-version package manifest change: ${path}`);
   }
@@ -225,6 +250,14 @@ function mergePackageManifest(
     throw new Error(`Package identity changed on main: ${path}`);
   }
   currentManifest.version = releaseIdentity.version;
+  if (path === vscodePackagePath) {
+    const currentMetadata = vscodePackageMetadata(currentManifest);
+    const releaseMetadata = VscodePackageMetadata.assert(releaseManifest.cssdoc);
+    currentManifest.cssdoc = {
+      ...currentMetadata,
+      serverVersion: releaseMetadata.serverVersion,
+    };
+  }
   stageContents(root, path, mainEntry, `${JSON.stringify(currentManifest, null, 2)}\n`);
 }
 
