@@ -293,8 +293,11 @@ function prepareArtifacts({ out, report, peers, execute, run }: Harness, prepack
   const names = candidateClosure(workspaces, roots);
   const candidates = workspaces.filter(({ manifest }) => names.includes(manifest.name));
   for (const candidate of candidates) {
-    for (const name of Object.keys(candidate.manifest.peerDependencies ?? {})) {
-      if (!name.startsWith("@cssdoc/")) peers[name] = toolVersion(candidate.path, name);
+    for (const [name, range] of Object.entries(candidate.manifest.peerDependencies ?? {})) {
+      if (!name.startsWith("@cssdoc/")) {
+        // The workspace TypeDoc alias is an unpublished TypeScript 7 fork.
+        peers[name] = name === "typedoc" ? range : toolVersion(candidate.path, name);
+      }
     }
   }
   if (!prepacked) {
