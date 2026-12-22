@@ -395,6 +395,61 @@ test("rejects unrelated source changes disguised as version bookkeeping", () => 
   }
 });
 
+test("rejects non-version changes to Zed metadata", () => {
+  const f = fixture();
+  try {
+    f.git("switch", "-q", "release");
+    f.write(
+      "servers/zed/Cargo.toml",
+      `${readFileSync(join(f.root, "servers/zed/Cargo.toml"), "utf8")}description = "authored"\n`,
+    );
+    const release = f.commit("change Zed metadata");
+    f.git("switch", "-q", "main");
+
+    expect(() =>
+      prepareReconciliation(f.root, f.main, f.hotfix, release, [], join(f.root, ".artifact")),
+    ).toThrow("Unexpected non-version Zed metadata");
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test("rejects non-version changes to release-channel metadata", () => {
+  const f = fixture();
+  try {
+    f.git("switch", "-q", "release");
+    f.write(
+      "release-channel.json",
+      `${JSON.stringify({ ...JSON.parse(readFileSync(join(f.root, "release-channel.json"), "utf8")), description: "authored" }, null, 2)}\n`,
+    );
+    const release = f.commit("change release channel metadata");
+    f.git("switch", "-q", "main");
+
+    expect(() =>
+      prepareReconciliation(f.root, f.main, f.hotfix, release, [], join(f.root, ".artifact")),
+    ).toThrow("Unexpected non-version release channel change");
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+test("requires the exact clean main checkout", () => {
+  const f = fixture();
+  try {
+    expect(() =>
+      prepareReconciliation(f.root, f.hotfix, f.hotfix, f.release, [], join(f.root, ".artifact")),
+    ).toThrow("clean exact-main checkout");
+
+    f.write("dirty.txt", "uncommitted\n");
+
+    expect(() =>
+      prepareReconciliation(f.root, f.main, f.hotfix, f.release, [], join(f.root, ".artifact")),
+    ).toThrow("clean exact-main checkout");
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
 test("only carries explicitly selected source, tests, and approved tooling paths", () => {
   expect(
     hotfixSourcePaths(["packages/core/src/index.ts", ".changeset/hotfix.md", "docs/next/guide.md"]),
