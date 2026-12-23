@@ -6,6 +6,7 @@ import {
 } from "@cssdoc/core/selectors";
 import { normalizeSelectorMemberSubject, type CssDocIndex, type RecordInfo } from "@cssdoc/index";
 
+import { isEnabledAuthoredTag } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
 import { warn } from "./diagnostics.ts";
 import { modifierTargetSelector } from "./modifier.ts";
@@ -24,7 +25,7 @@ export function modifierRelationshipDiagnostics(
 ): Diagnostic[] {
   if (!info.selectorText.trim()) return [];
   const authored = (info.authoredDocTags ?? []).flatMap((tag) => {
-    if (tag.canonicalName !== "modifier" || !tag.known || !tag.enabled) return [];
+    if (!isEnabledAuthoredTag(tag, "modifier")) return [];
     return tag.headerMetadata.flatMap((metadata) =>
       modifierRelationshipDiagnostic(info, index, tag, metadata),
     );
@@ -48,6 +49,18 @@ function surfaceNameClaim(
   ) {
     return undefined;
   }
+  return surfaceNameClaimResolved(info, index, tag, kind);
+}
+
+/** Resolves one known surface-name claim after tag-kind validation. */
+function surfaceNameClaimResolved(
+  info: RecordInfo,
+  index: CssDocIndex,
+  tag: AuthoredRecordTag,
+  kind: "modifier" | "part" | "wrapper",
+):
+  | { kind: "modifier" | "part" | "wrapper"; name: string; key: string; tag: AuthoredRecordTag }
+  | undefined {
   const parsed = kind === "modifier" ? splitModifierArg(tag.argument) : splitPartArg(tag.argument);
   const selector =
     kind === "modifier" ? modifierTargetSelector(index, parsed.selector) : parsed.selector;
@@ -190,21 +203,9 @@ function modifierSelfAliasDiagnostic(
   tag: AuthoredRecordTag,
   target: string,
 ): Diagnostic | undefined {
-  const source = normalizeSelectorMemberSubject(
-    modifierTargetSelector(index, splitModifierArg(tag.argument).selector),
-    "modifier",
-  );
-  const destination = normalizeSelectorMemberSubject(
-    modifierTargetSelector(index, target),
-    "modifier",
-  );
-  if (
-    source.status !== "valid" ||
-    destination.status !== "valid" ||
-    source.key !== destination.key
-  ) {
-    return undefined;
-  }
+  const source = modifierTargetSelector(index, splitModifierArg(tag.argument).selector);
+  const destination = modifierTargetSelector(index, target);
+  if (sameModifierSelector(source, destination) !== true) return undefined;
   return warn({
     aspect: "modifier",
     rule: "relationship-conflict",
@@ -224,21 +225,10 @@ function modifierReplacementConflict(
 ): Diagnostic | undefined {
   const replacement = cssReplacementFor(info, index, tag);
   if (!replacement?.canonical) return undefined;
-  const authoredKey = normalizeSelectorMemberSubject(
-    modifierTargetSelector(index, target),
-    "modifier",
-  );
-  const cssKey = normalizeSelectorMemberSubject(
-    explicitModifierTarget(replacement.target) ?? index.matcher.selectorFor(replacement.canonical),
-    "modifier",
-  );
-  if (
-    authoredKey.status !== "valid" ||
-    cssKey.status !== "valid" ||
-    authoredKey.key === cssKey.key
-  ) {
-    return undefined;
-  }
+  const authored = modifierTargetSelector(index, target);
+  const css =
+    explicitModifierTarget(replacement.target) ?? index.matcher.selectorFor(replacement.canonical);
+  if (sameModifierSelector(authored, css) !== false) return undefined;
   return warn({
     aspect: "modifier",
     rule: "relationship-conflict",
@@ -247,6 +237,14 @@ function modifierReplacementConflict(
     record: info.entry.name,
     span: tag.span ?? info.docCommentSpan ?? info.span,
   });
+}
+
+/** Compares valid modifier selectors, leaving invalid or unsupported subjects indeterminate. */
+function sameModifierSelector(left: string, right: string): boolean | undefined {
+  const leftKey = normalizeSelectorMemberSubject(left, "modifier");
+  const rightKey = normalizeSelectorMemberSubject(right, "modifier");
+  if (leftKey.status !== "valid" || rightKey.status !== "valid") return undefined;
+  return leftKey.key === rightKey.key;
 }
 
 /** Reads the CSS-owned target for the uniquely matched documented modifier. */

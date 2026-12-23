@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { VSIX_TARGETS, vsixFilename } from "../vsix-targets.mts";
 import { candidateCheckout, packFixtureArchive } from "./candidate-checkout.mts";
 
 /** Execute fixture commands while keeping their results independently controllable. */
@@ -98,10 +99,14 @@ function auxiliaryPayloads(
     "LICENSE",
     "README.md",
   ]);
-  writeFileSync(join(output, "cssdoc.vsix"), "installed fixture VSIX");
+  const vsixFiles = VSIX_TARGETS.map((target) => {
+    const filename = vsixFilename(target);
+    writeFileSync(join(output, filename), `installed fixture VSIX ${target}`);
+    return { kind: "vsix" as const, filename };
+  });
   writeFileSync(join(output, "release-notes.md"), "- Authored release.\n");
   return [
-    { kind: "vsix", filename: "cssdoc.vsix" },
+    ...vsixFiles,
     { kind: "zed", filename: `cssdoc-zed-${version}.tar.gz` },
     { kind: "docs", filename: "docs.tar.gz" },
     { kind: "notes", filename: "release-notes.md" },
@@ -207,10 +212,10 @@ function committedAssetSource(execute: FixtureExecute, directories: string[], ve
 
 /** Bind all fixture bytes to the same source and producer identity. */
 function fixtureManifest(npm: NpmManifest, files: SealedFile[], version: string): FixtureManifest {
-  const vsix = files.find((file) => file.kind === "vsix");
-  if (!vsix) throw new Error("Missing VSIX fixture.");
+  const vsix = files.filter((file) => file.kind === "vsix");
+  if (vsix.length !== VSIX_TARGETS.length) throw new Error("Missing VSIX fixture.");
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     sourceSha: npm.sourceSha,
     version,
     editorVersion: "0.20.1001",
@@ -221,15 +226,20 @@ function fixtureManifest(npm: NpmManifest, files: SealedFile[], version: string)
     architecture: process.arch,
     gates: { packages: true, smoke: true, vsix: true, zed: true, search: true },
     npm,
-    vsix: {
-      version: "0.20.1001",
-      serverVersion: version,
-      vscodeVersion: "1.125.0",
-      installed: true,
-      hover: true,
-      semanticTokens: true,
-      sha256: vsix.sha256,
-    },
+    vsix: vsix.map((file, index) => {
+      const target = VSIX_TARGETS[index];
+      if (!target) throw new Error("Missing VSIX target fixture.");
+      return {
+        version: "0.20.1001",
+        serverVersion: version,
+        vscodeVersion: "1.125.0",
+        target,
+        installed: true,
+        hover: true,
+        semanticTokens: true,
+        sha256: file.sha256,
+      };
+    }),
     artifacts: files.map(({ kind, filename, size, sha256 }) => ({ kind, filename, size, sha256 })),
   };
 }

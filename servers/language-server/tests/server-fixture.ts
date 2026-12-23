@@ -1,10 +1,15 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import type { PassThrough } from "node:stream";
+import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";
 
 import { expect, vi } from "vite-plus/test";
-import type { Connection, MessageConnection } from "vscode-languageserver/node";
+import {
+  createMessageConnection,
+  StreamMessageReader,
+  StreamMessageWriter,
+} from "vscode-languageserver/node";
+import type { ClientCapabilities, Connection, MessageConnection } from "vscode-languageserver/node";
 
 import { lintFiles } from "../../../packages/cli/src/index.ts";
 import type { startLanguageServer as StartLanguageServer } from "../src/server.ts";
@@ -77,9 +82,55 @@ vi.mock(import("vscode-languageserver/node"), async (importOriginal) => {
 });
 
 /* oxlint-disable node/no-top-level-await -- The server must load after the transport mock is installed. */
-export const startLanguageServer: typeof StartLanguageServer = (await import("../src/server.ts"))
+const startLanguageServer: typeof StartLanguageServer = (await import("../src/server.ts"))
   .startLanguageServer;
 /* oxlint-enable node/no-top-level-await */
+
+export function createTestClient(
+  ...args: Parameters<typeof StartLanguageServer>
+): MessageConnection {
+  transport.streams = { input: new PassThrough(), output: new PassThrough() };
+  startLanguageServer(...args);
+  return createMessageConnection(
+    new StreamMessageReader(transport.streams.output),
+    new StreamMessageWriter(transport.streams.input),
+  );
+}
+
+export async function initializeTestWorkspace(
+  client: MessageConnection,
+  dir: string,
+  options: { capabilities?: ClientCapabilities; initializationOptions?: unknown } = {},
+): Promise<void> {
+  await client.sendRequest("initialize", {
+    processId: null,
+    rootUri: pathToFileURL(dir).href,
+    capabilities: {},
+    ...options,
+  });
+}
+
+export function watchedFileChange(path: string): { changes: [{ uri: string; type: 2 }] } {
+  return { changes: [{ uri: pathToFileURL(path).href, type: 2 }] };
+}
+
+export async function openTestCssDocument(
+  client: MessageConnection,
+  uri: string,
+  text: string,
+): Promise<void> {
+  await client.sendNotification("textDocument/didOpen", {
+    textDocument: { uri, languageId: "css", version: 1, text },
+  });
+}
+
+export async function closeDocumentAndShutdown(
+  client: MessageConnection,
+  uri: string,
+): Promise<void> {
+  await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
+  await client.sendRequest("shutdown");
+}
 
 export async function checkMissingDocument(client: MessageConnection): Promise<void> {
   const missing = {
@@ -103,14 +154,7 @@ export async function checkMissingDocument(client: MessageConnection): Promise<v
 
 export async function checkCompletion(client: MessageConnection, dir: string): Promise<void> {
   const uri = pathToFileURL(join(dir, "completion.css")).href;
-  await client.sendNotification("textDocument/didOpen", {
-    textDocument: {
-      uri,
-      languageId: "css",
-      version: 1,
-      text: "/**\n * @pa\n */\n.button {}",
-    },
-  });
+  await openTestCssDocument(client, uri, "/**\n * @pa\n */\n.button {}");
   const completions = await client.sendRequest<Array<{ label: string }>>(
     "textDocument/completion",
     { textDocument: { uri }, position: { line: 1, character: 6 } },

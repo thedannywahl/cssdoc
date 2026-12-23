@@ -3,21 +3,22 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { afterEach, expect, test } from "vite-plus/test";
+import { expect, test } from "vite-plus/test";
 
+import { trackTemporaryDirectories } from "../../fixtures/tests/temporary-directories.ts";
 import { checkDocsSnapshots, checkDocsSnapshotsCli } from "./check-docs-snapshots.mts";
 import { writeSnapshotProvenance } from "./docs-snapshot-hash.mts";
 
-const directories: string[] = [];
-
-afterEach(() => {
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+const directories = trackTemporaryDirectories();
 
 function git(root: string, ...args: string[]) {
   return execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+}
+
+function initializeGitRepository(root: string): void {
+  git(root, "init", "-q");
+  git(root, "config", "user.name", "Test");
+  git(root, "config", "user.email", "test@example.invalid");
 }
 
 function commit(root: string, subject: string) {
@@ -30,9 +31,7 @@ function commit(root: string, subject: string) {
 function repository() {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-snapshot-gate-"));
   directories.push(root);
-  git(root, "init", "-q");
-  git(root, "config", "user.name", "Test");
-  git(root, "config", "user.email", "test@example.invalid");
+  initializeGitRepository(root);
   const current = join(root, "docs/current");
   mkdirSync(join(current, "guide"), { recursive: true });
   writeFileSync(join(current, "index.md"), "original\n");
@@ -97,9 +96,7 @@ test("rejects edits that also alter or remove the provenance record", () => {
 test("a tree without provenance passes only when unchanged from a reachable base", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-snapshot-legacy-"));
   directories.push(root);
-  git(root, "init", "-q");
-  git(root, "config", "user.name", "Test");
-  git(root, "config", "user.email", "test@example.invalid");
+  initializeGitRepository(root);
   mkdirSync(join(root, "docs/current"), { recursive: true });
   writeFileSync(join(root, "docs/current/index.md"), "legacy\n");
   const base = commit(root, "chore: initial");
@@ -118,9 +115,7 @@ test("a tree without provenance passes only when unchanged from a reachable base
 test("trees without current docs pass", () => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-snapshot-empty-"));
   directories.push(root);
-  git(root, "init", "-q");
-  git(root, "config", "user.name", "Test");
-  git(root, "config", "user.email", "test@example.invalid");
+  initializeGitRepository(root);
   writeFileSync(join(root, "README.md"), "readme\n");
   const base = commit(root, "chore: initial");
 

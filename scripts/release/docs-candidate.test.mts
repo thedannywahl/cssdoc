@@ -7,13 +7,12 @@ import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vite-plus/test";
 
 import { assertSafeDocsArchive, packDocsCandidate } from "./docs-candidate.mts";
+import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 
 const directories: string[] = [];
 
 afterEach(() => {
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  removeFixtureDirectories(directories);
 });
 
 function fixture() {

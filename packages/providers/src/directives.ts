@@ -19,6 +19,7 @@ import { AUTHOR_RULE_NAMES, CssDocConfiguration, RULE_CATALOG } from "@cssdoc/co
 import type { NamedRegExp } from "@cssdoc/regex";
 
 import { tokenize, tokenTypes } from "./css-tokenizer.ts";
+import { diagnosticSeverity } from "./diagnostic-severity.ts";
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { DEFAULT_RULE_SEVERITIES, type Diagnostic, type RuleSeverity } from "./types.ts";
 
@@ -527,7 +528,7 @@ function invalidRuleDiagnostic(
     aspect: "directive",
     rule: "cssdoc-directive",
     message,
-    severity: severity === "error" ? "error" : "warning",
+    severity: diagnosticSeverity(severity),
     span: {
       start: { line, column },
       end: { line: endLine, column: endColumn },
@@ -610,6 +611,6 @@ function unusedExpectationDiagnostic(
       start: { line: directive.startLine, column: 1 },
       end: { line: directive.endLine, column: 2 },
     },
-    severity: severity === "error" ? "error" : "warning",
+    severity: diagnosticSeverity(severity),
   };
 }

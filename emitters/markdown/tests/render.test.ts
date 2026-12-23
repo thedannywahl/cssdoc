@@ -1,38 +1,38 @@
 import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
-import { compileTemplate } from "vue/compiler-sfc";
 
+import { expectPrivateInlineAlias } from "../../../fixtures/tests/inline-alias-assertions.ts";
+import { optionalBooleanPriorityEntry } from "../../../fixtures/tests/priority-tag-definition.ts";
+import { MEMBER_NAMES_CSS } from "../../../fixtures/tests/render-fixtures.ts";
+import { dynamicPartFamilyFixture } from "../../../packages/core/tests/dynamic-part-family-fixture.ts";
+import { inlineAliasFixture } from "../../../packages/core/tests/inline-alias-fixture.ts";
 import { renderEntry, renderIndex } from "../src/render.ts";
+import { compileMarkdownTemplate } from "./template-compiler.ts";
 
-test("uses the supplied inline vocabulary when projecting custom block prose", () => {
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({ tagName: "refalias", syntaxKind: "inline", aliasFor: "link" }),
-  );
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "boolean" },
-      },
-    }),
-  );
-  const [entry] = parseCssDocs(
-    "/** @component card\n * @priority true - See {@refalias secret | detail}.\n */ .card {}",
-    { configuration },
+test("renders decorator metadata only when requested and nonempty", () => {
+  const [entry] = parseCssDocs("/** @component card */ .card {}");
+  entry.decorators = ["readonly", "sealed"];
+
+  expect(renderEntry(entry)).not.toContain("**Decorators:**");
+  expect(renderEntry(entry, { includeDecorators: true })).toContain(
+    "**Decorators:** `@readonly` `@sealed`",
   );
 
-  expect(() => renderEntry(entry)).toThrow("supply its active configuration");
+  entry.decorators = [];
 
-  const markdown = renderEntry(entry, { configuration });
+  expect(renderEntry(entry, { includeDecorators: true })).not.toContain("**Decorators:**");
+});
 
-  expect(markdown).toContain("detail");
-  expect(markdown).not.toContain("secret");
+test.each(["refalias", "related", "as"])("uses the supplied inline vocabulary for @%s", (alias) => {
+  expect.hasAssertions();
+
+  const { configuration, entry } = inlineAliasFixture(alias);
+
+  expectPrivateInlineAlias(
+    () => renderEntry(entry),
+    () => renderEntry(entry, { configuration }),
+  );
 });
 
 test("renders typed custom blocks safely and omits private occurrences", async () => {
@@ -68,31 +68,14 @@ test("renders typed custom blocks safely and omits private occurrences", async (
 
   const renderer = await createMarkdownRenderer(process.cwd());
   const html = renderer.render(markdown);
-  const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+  const compiled = compileMarkdownTemplate(html);
 
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("_toDisplayString");
   expect(html).not.toContain("<script>");
 });
 
 test("renders an absent optional custom-block value as an empty table cell", () => {
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "boolean" },
-        optional: true,
-      },
-    }),
-  );
-  const [entry] = parseCssDocs("/** @component card\n * @priority\n */ .card {}", {
-    configuration,
-  });
+  const entry = optionalBooleanPriorityEntry();
 
   expect(renderEntry(entry)).toContain("| &#64;priority | valid | — |");
 });
@@ -110,12 +93,7 @@ test("renders projected selector contexts separately from authored related recor
 });
 
 test("renders dynamic part families and their descriptions", () => {
-  const css =
-    "/** @component card\n * @part .card__item-* - Dynamic items.\n */ .card {} .card__item-aaaa {}";
-  const start = css.indexOf("aaaa");
-  const [entry] = parseCssDocs(css, {
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const [entry] = dynamicPartFamilyFixture();
 
   expect(renderEntry(entry)).toContain("| `.card__item-*` | Dynamic items. |");
 });
@@ -149,9 +127,8 @@ test("Vue-safe code spans protect state selectors, class names, and tokens", asy
   const renderer = await createMarkdownRenderer(process.cwd());
   for (const resolveToken of [undefined, () => ({ value: "red" })]) {
     const html = renderer.render(renderEntry(entry, { resolveToken }));
-    const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+    const compiled = compileMarkdownTemplate(html);
 
-    expect(compiled.errors).toEqual([]);
     expect(compiled.code).not.toContain("_toDisplayString");
     expect(html).toContain('<code v-pre="">');
     expect(html).toContain("{{state}}");
@@ -186,9 +163,8 @@ test("table code containing Vue interpolation remains literal", async () => {
   entry.cssPropertiesDeclared.push({ name: "--test", syntax: "{{danger}} | <tag>" });
   const renderer = await createMarkdownRenderer(process.cwd());
   const html = renderer.render(renderEntry(entry));
-  const compiled = compileTemplate({ source: html, filename: "fixture.vue", id: "fixture" });
+  const compiled = compileMarkdownTemplate(html, "fixture.vue", "fixture");
 
-  expect(compiled.errors).toEqual([]);
   expect(html).toContain('<code v-pre="">');
   expect(compiled.code).toContain("{{danger}}");
   expect(compiled.code).not.toContain("_ctx.danger");
@@ -207,17 +183,7 @@ test("escapes authored group headings on the index page", () => {
 });
 
 test("renders documentation names with their CSS selectors", () => {
-  const [entry] = parseCssDocs(`/** @component button - Button.
- * @modifier .button--busy {@as loading} - Busy.
- * @part .button__icon {@as glyph} - Icon.
- * @wrapper .frame {@as shell} - Frame.
- * @structure
- * .button { .frame {} }
- */
-.button {}
-.button--busy {}
-.button__icon {}
-.frame {}`);
+  const [entry] = parseCssDocs(MEMBER_NAMES_CSS);
   const page = renderEntry(entry);
 
   expect(page).toContain("`loading` (`.button--busy`)");

@@ -38,11 +38,8 @@ test("accepts a functional selector in an ancestor of a part", () => {
   );
 });
 
-test("reports an undocumented selector-derived part and offers a doc scaffold", () => {
-  const index = createIndex("/** @component card */\n.card {}\n.card__title {}", {
-    file: "card.css",
-  });
-  const diagnostics = lintModel(
+function undocumentedPart(index: ReturnType<typeof createIndex>) {
+  return lintModel(
     index,
     resolveRuleSeverities({ "undocumented-surface": "warn" }),
     undefined,
@@ -50,8 +47,14 @@ test("reports an undocumented selector-derived part and offers a doc scaffold", 
     undefined,
     undefined,
     { part: { "undocumented-surface": "warn" } },
-  );
-  const diagnostic = diagnostics.find((item) => item.rule === "undocumented-surface");
+  ).find((item) => item.rule === "undocumented-surface");
+}
+
+test("reports an undocumented selector-derived part and offers a doc scaffold", () => {
+  const index = createIndex("/** @component card */\n.card {}\n.card__title {}", {
+    file: "card.css",
+  });
+  const diagnostic = undocumentedPart(index);
 
   expect(diagnostic?.tag).toBe("part");
   expect(diagnostic?.message).toContain(".card__title");
@@ -61,16 +64,7 @@ test("reports an undocumented selector-derived part and offers a doc scaffold", 
 test("reports an undocumented part without an unsafe insertion when its record has no span", () => {
   const index = createIndex("/** @component card */\n.card {}\n.card__title {}");
   delete index.records[0].span;
-  const diagnostics = lintModel(
-    index,
-    resolveRuleSeverities({ "undocumented-surface": "warn" }),
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    { part: { "undocumented-surface": "warn" } },
-  );
-  const diagnostic = diagnostics.find((item) => item.rule === "undocumented-surface");
+  const diagnostic = undocumentedPart(index);
 
   expect(diagnostic?.message).toContain(".card__title");
   expect(diagnostic?.fix).toBeUndefined();

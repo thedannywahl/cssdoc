@@ -117,6 +117,17 @@ interface PreparedMigration {
   sourceResume: boolean;
 }
 
+/** Checks that source state is not ahead of config migration completion. */
+function hasInvalidMigrationPhaseOrder(
+  configState: ReturnType<typeof inspectPhase>,
+  sourceState: ReturnType<typeof inspectPhase>,
+): boolean {
+  return (
+    (sourceState.hasReport || sourceState.hasJournal) &&
+    (!configState.hasReport || configState.hasJournal)
+  );
+}
+
 /** Validate both phases before creating state or starting either runner. */
 function prepareMigration(options: CombinedMigrationOptions): PreparedMigration {
   const selection = options.resume
@@ -150,11 +161,7 @@ function prepareMigration(options: CombinedMigrationOptions): PreparedMigration 
     selection.sources,
     report.source,
   );
-  if (
-    selection.configs.length > 0 &&
-    (sourceState.hasReport || sourceState.hasJournal) &&
-    (!configState.hasReport || configState.hasJournal)
-  ) {
+  if (selection.configs.length > 0 && hasInvalidMigrationPhaseOrder(configState, sourceState)) {
     throw new Error("Source phase state exists before config migration completed.");
   }
   if (!options.resume) writeMigrationManifest(selection, options.sourceVersion);

@@ -17,13 +17,12 @@ import {
 import type { EmbeddedOptionsCache } from "./embedded-options.ts";
 
 /** Language ids handled as CSS (the value/hygiene checks run on these). */
-export const CSS_LANGUAGES: ReadonlySet<string> = new Set([
-  "css",
-  "scss",
-  "sass",
-  "less",
-  "postcss",
-]);
+const CSS_LANGUAGES: ReadonlySet<string> = new Set(["css", "scss", "sass", "less", "postcss"]);
+
+/** Checks whether an editor language uses stylesheet authoring. */
+export function isCssLanguage(languageId: string | undefined): boolean {
+  return languageId !== undefined && CSS_LANGUAGES.has(languageId);
+}
 
 /** Defers host ownership analysis until a parsed source index is available. */
 export function generatedRootResolver(

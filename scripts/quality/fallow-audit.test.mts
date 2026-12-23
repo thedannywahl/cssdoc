@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { type } from "arktype";
+import { parse } from "jsonc-parser";
 import { afterEach, expect, test } from "vite-plus/test";
 
 const temporary: string[] = [];
@@ -14,8 +15,8 @@ const config = {
   includeEntryExports: true,
   failOnParseError: true,
   health: { maxCyclomatic: 20, maxCognitive: 15 },
-  rules: { "complexity-cyclomatic": "error", "complexity-cognitive": "error" },
-  duplicates: { minTokens: 40, minLines: 4, threshold: 1, near: true },
+  rules: { "high-cyclomatic-complexity": "error", "high-cognitive-complexity": "error" },
+  duplication: { minTokens: 40, minLines: 4, threshold: 1, near: true },
   boundaries: {
     zones: [
       { name: "app", patterns: ["main.ts"] },
@@ -24,6 +25,11 @@ const config = {
     rules: [{ from: "library", allow: [] }],
   },
 };
+const fourLineCloneBody = [
+  "const first = input * 7 + 11 + input * 3;",
+  "const second = input * 13 + 17 + input * 5;",
+  "return first + second + input * 19 + first * second;",
+].join("\n");
 const AuditReport = type({
   attribution: { dead_code_introduced: "number" },
   changed_files_count: "number",
@@ -85,7 +91,7 @@ test("clean and docs-only PRs pass against the explicit target SHA", () => {
   expect(result.status).toBe(0);
   expect(JSON.parse(result.stdout)).toMatchObject({
     kind: "audit",
-    schema_version: 14,
+    schema_version: 15,
     verdict: "pass",
     base_ref: base,
   });
@@ -95,10 +101,10 @@ test("deleting the last import catches the untouched library in the full gate an
   const dir = fixture();
   const library = readFileSync(join(dir, "library.ts"), "utf8");
 
-  expect(run(dir, "dead-code", "--fail-on-issues").status).toBe(0);
+  expect(run(dir, "dead-code", "--fail-on-findings").status).toBe(0);
 
   writeFileSync(join(dir, "main.ts"), 'console.log("removed");');
-  const full = run(dir, "dead-code", "--fail-on-issues");
+  const full = run(dir, "dead-code", "--fail-on-findings");
 
   expect(full.status).toBe(1);
   expect(full.stdout).toContain("library.ts");
@@ -128,12 +134,14 @@ test("the index audit ignores dirty and untracked source but sees a staged last-
   expect(JSON.stringify(result.dead_code)).not.toContain("untracked.ts");
 }, 30_000);
 
-test.each(["health", "architecture", "dupes"])(
+test.each(["health", "architecture"])(
   "the required %s gate fails an intentional regression",
   (command) => {
     const dir = fixture();
     const flags =
-      command === "health" ? ["--complexity", "--min-severity", "moderate"] : ["--fail-on-issues"];
+      command === "health"
+        ? ["--complexity", "--min-severity", "moderate"]
+        : ["--fail-on-findings"];
 
     expect(run(dir, command, ...flags).status).toBe(0);
 
@@ -155,18 +163,6 @@ test.each(["health", "architecture", "dupes"])(
         join(dir, "library.ts"),
         'import { input } from "./main.ts"; export const value = input;',
       );
-    } else {
-      const body = Array.from({ length: 8 }, (_, index) => `result += value * ${index + 1};`).join(
-        "\n",
-      );
-      writeFileSync(
-        join(dir, "library.ts"),
-        `export function value(input: number) {\nlet result = 0;\nconst value = input;\n${body}\nreturn result;\n}`,
-      );
-      writeFileSync(
-        join(dir, "main.ts"),
-        `function clone(input: number) {\nlet result = 0;\nconst value = input;\n${body}\nreturn result;\n}\nconsole.log(clone(1));`,
-      );
     }
     const failed = run(dir, command, ...flags);
 
@@ -174,28 +170,106 @@ test.each(["health", "architecture", "dupes"])(
   },
 );
 
-test("the duplication gate detects a four-line clone below the former line floor", () => {
+test("the workspace duplication threshold permits clones below 2.5% and rejects them above 2.5%", () => {
   const dir = fixture();
-  const body = [
-    "const first = input * 7 + 11 + input * 3;",
-    "const second = input * 13 + 17 + input * 5;",
-    "return first + second + input * 19 + first * second;",
-  ].join("\n");
-  writeFileSync(join(dir, "library.ts"), `export function value(input: number) {\n${body} }`);
-  writeFileSync(
-    join(dir, "main.ts"),
-    `function clone(input: number) {\n${body} }\nconsole.log(clone(1));`,
+  const workspace = type({ duplication: { threshold: "number" } }).assert(
+    parse(readFileSync(resolve(".fallowrc.jsonc"), "utf8")),
   );
 
-  expect(run(dir, "dupes", "--min-lines", "5", "--fail-on-issues").status).toBe(0);
+  expect(workspace.duplication.threshold).toBe(2.5);
 
-  const failed = run(dir, "dupes", "--fail-on-issues");
+  writeFileSync(
+    join(dir, ".fallowrc.jsonc"),
+    JSON.stringify({ ...config, duplication: { ...config.duplication, ...workspace.duplication } }),
+  );
+  writeFileSync(
+    join(dir, "library.ts"),
+    `export function value(input: number) {\n${fourLineCloneBody}\n}`,
+  );
+
+  for (const [padding, expectedStatus] of [
+    [100, 1],
+    [1000, 0],
+  ]) {
+    const uniqueLines = Array.from(
+      { length: padding },
+      (_, index) => `const padding${index} = ${index};`,
+    ).join("\n");
+    writeFileSync(
+      join(dir, "main.ts"),
+      `function clone(input: number) {\n${fourLineCloneBody}\n}\n${uniqueLines}\nconsole.log(clone(1));`,
+    );
+    const result = run(dir, "duplication");
+    const { stats } = type({
+      stats: { clone_groups: "number", duplication_percentage: "number" },
+    }).assert(JSON.parse(result.stdout));
+
+    expect(stats.clone_groups).toBeGreaterThan(0);
+    expect(stats.duplication_percentage > workspace.duplication.threshold).toBe(
+      expectedStatus === 1,
+    );
+    expect(result.status).toBe(expectedStatus);
+  }
+});
+
+test("the duplication gate detects a four-line clone below the former line floor", () => {
+  const dir = fixture();
+  writeFileSync(
+    join(dir, "library.ts"),
+    `export function value(input: number) {\n${fourLineCloneBody} }`,
+  );
+  writeFileSync(
+    join(dir, "main.ts"),
+    `function clone(input: number) {\n${fourLineCloneBody} }\nconsole.log(clone(1));`,
+  );
+
+  expect(run(dir, "duplication", "--min-lines", "5", "--fail-on-findings").status).toBe(0);
+
+  const failed = run(dir, "duplication", "--fail-on-findings");
 
   expect(failed.status).toBe(1);
   expect(
     type({ stats: { clone_groups: "number" } }).assert(JSON.parse(failed.stdout)).stats
       .clone_groups,
   ).toBeGreaterThan(0);
+});
+
+test("the workspace duplication gate includes tests but excludes generated output", () => {
+  const dir = fixture();
+  const workspace = type({
+    duplication: { ignoreDefaults: "boolean", ignore: "string[]" },
+  }).assert(parse(readFileSync(resolve(".fallowrc.jsonc"), "utf8")));
+  writeFileSync(join(dir, ".fallowrc.jsonc"), JSON.stringify({ ...config, ...workspace }));
+
+  const clone = `function calculate(input: number) {\n${fourLineCloneBody}\n}\nconsole.log(calculate(1));`;
+  mkdirSync(join(dir, "out"));
+  writeFileSync(join(dir, "out", "first.ts"), clone);
+  writeFileSync(join(dir, "out", "second.ts"), clone);
+
+  expect(run(dir, "duplication", "--fail-on-findings").status).toBe(0);
+
+  writeFileSync(join(dir, "first.test.ts"), clone);
+  writeFileSync(join(dir, "second.test.ts"), clone);
+  const result = run(dir, "duplication", "--fail-on-findings");
+
+  expect(result.status).toBe(1);
+  expect(result.stdout).toContain("first.test.ts");
+  expect(result.stdout).toContain("second.test.ts");
+  expect(result.stdout).not.toContain("out/first.ts");
+  expect(result.stdout).not.toContain("out/second.ts");
+  expect(
+    type({ clone_groups: type({ location: "string" }).array() }).assert(JSON.parse(result.stdout))
+      .clone_groups,
+  ).toContainEqual(expect.objectContaining({ location: "test" }));
+
+  writeFileSync(join(dir, "third.ts"), clone);
+  const mixed = run(dir, "duplication", "--fail-on-findings");
+
+  expect(mixed.status).toBe(1);
+  expect(
+    type({ clone_groups: type({ location: "string" }).array() }).assert(JSON.parse(mixed.stdout))
+      .clone_groups,
+  ).toContainEqual(expect.objectContaining({ location: "mixed" }));
 });
 
 test.each([[[]], [["--advisory"]]])(
@@ -232,7 +306,7 @@ test("advisory mode keeps a real new error report without treating it as a tool 
   expect(result.stderr).toContain("pilot is advisory");
   expect(JSON.parse(readFileSync(join(dir, "report.json"), "utf8"))).toMatchObject({
     kind: "audit",
-    schema_version: 14,
+    schema_version: 15,
     verdict: "fail",
   });
 });

@@ -1,11 +1,11 @@
 // RSCSS (Reasonable System for CSS) modifier convention demonstration. RSCSS uses chained
 // classes with hyphenated separators and explicit prop/value pairs: `.component.-prop-value`.
-// Use `"rscss"` preset in cssdoc.json or define custom ModifierConvention with:
+// The adjacent cssdoc.jsonc selects the `"rscss"` preset. Its equivalent custom convention is:
 //   { structure: "chained", separator: "-", propValue: true, propValueSeparator: "-" }
 //
 // FEATURES TO TRY:
 //   - Hover .form-field ..................... See modifiers split into prop/value pairs
-//   - Add `.form-field.-size-small.form-field.-variant-outline` ... chained modifiers work
+//   - Add `.form-field.-size-small.-variant-outline` ... chained modifiers work
 //   - Hover .form-field.-size-large ........ Modifier detail shows size=large
 //   - Try removing a @modifier description .. "undocumented-surface" appears
 //   - Examine how prop names and values are extracted from the selector
@@ -17,15 +17,15 @@ const css = String.raw;
 export const formField: string = css`
   /**
    * @component form-field - A flexible form input container with size and variant modifiers.
-   * @modifier form-field.-size-small — Compact form field for tight layouts
-   * @modifier form-field.-size-medium — Standard form field size (default)
-   * @modifier form-field.-size-large — Spacious form field for prominence
-   * @modifier form-field.-variant-outline — Outlined border style
-   * @modifier form-field.-variant-filled — Filled background style
-   * @modifier form-field.-variant-flat — Flat (minimal) style
-   * @modifier form-field.-state-error — Error state with red styling
-   * @modifier form-field.-state-success — Success state with green styling
-   * @modifier form-field.-state-disabled — Disabled state (non-interactive)
+   * @modifier -size-small — Compact form field for tight layouts
+   * @modifier -size-medium — Standard form field size (default)
+   * @modifier -size-large — Spacious form field for prominence
+   * @modifier -variant-outline — Outlined border style
+   * @modifier -variant-filled — Filled background style
+   * @modifier -variant-flat — Flat (minimal) style
+   * @modifier -state-error — Error state with red styling
+   * @modifier -state-success — Success state with green styling
+   * @modifier -state-disabled — Disabled state (non-interactive)
    * @example basic-input - Default form field
    * <input class="form-field" type="text" placeholder="Enter text"/>
    * @example size-small - Compact spacing
@@ -153,11 +153,11 @@ export const formField: string = css`
 export const selectControl: string = css`
   /**
    * @component select-control - A custom select/dropdown component.
-   * @modifier select-control.-size-small — Compact select control
-   * @modifier select-control.-size-large — Spacious select control
-   * @modifier select-control.-search-enabled — Searchable select (with filter input)
-   * @modifier select-control.-multi-select — Multiple selection mode
-   * @modifier select-control.-open — Expanded dropdown state (via pseudo-class or data attr)
+   * @modifier -size-small — Compact select control
+   * @modifier -size-large — Spacious select control
+   * @modifier -search-enabled — Searchable select (with filter input)
+   * @modifier -multi-select — Multiple selection mode
+   * @modifier -open — Expanded dropdown state
    * @example basic-select - Default dropdown
    * <select class="select-control">
    *   <option>Option 1</option>
@@ -237,10 +237,10 @@ export const selectControl: string = css`
 export const textareaControl: string = css`
   /**
    * @component textarea-control - A multi-line text input field.
-   * @modifier textarea-control.-size-small — Compact textarea (3 rows)
-   * @modifier textarea-control.-size-large — Large textarea (10 rows)
-   * @modifier textarea-control.-variant-resize-none — Prevent resizing
-   * @modifier textarea-control.-variant-resize-vertical — Only vertical resize
+   * @modifier -size-small — Compact textarea (3 rows)
+   * @modifier -size-large — Large textarea (10 rows)
+   * @modifier -variant-resize-none — Prevent resizing
+   * @modifier -variant-resize-vertical — Only vertical resize
    * @example default-textarea - Standard multi-line input
    * <textarea class="textarea-control" placeholder="Enter text..."></textarea>
    * @example with-rows - Specified height

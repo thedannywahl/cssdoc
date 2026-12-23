@@ -4,11 +4,12 @@ import { join, sep } from "node:path";
 
 import { projectCssWithInterpolations } from "@cssdoc/embedded";
 import { createBabelEmbeddedOptions } from "@cssdoc/embedded-estree/babel";
-import * as ts from "typescript-checker";
+import { API } from "typescript/sync";
 import { expect, test, vi } from "vite-plus/test";
 
 import { CheckerProjects } from "../src/server/checker-projects.ts";
 import { watcherPatterns } from "../src/server/watch-patterns.ts";
+import { createCheckerProjectsFixture } from "./checker-project-fixture.ts";
 
 test("tracks external extended configs and imported types for live watching", () => {
   const directory = mkdtempSync(join(tmpdir(), "cssdoc-checker-external-"));
@@ -27,8 +28,9 @@ test("tracks external extended configs and imported types for live watching", ()
   writeFileSync(base, '{"compilerOptions":{"strict":true}}');
   writeFileSync(join(workspace, "tsconfig.json"), '{"extends":"../base.json"}');
   const changed = vi.fn<() => void>();
+  const api = new API({ cwd: directory });
   const projects = new CheckerProjects(
-    () => ts,
+    () => api,
     (file) => (file.startsWith(`${workspace}${sep}`) ? workspace : undefined),
     (message) => {
       throw new Error(message);
@@ -44,7 +46,18 @@ test("tracks external extended configs and imported types for live watching", ()
     expect(projects.resolve(path, source, projection, new Map())).toContainEqual(
       expect.objectContaining({ kind: "literal", value: "wide" }),
     );
-    expect(projects.externalInputs).toEqual(expect.arrayContaining([base, types]));
+    expect(projects.externalInputs).toEqual([base, types].toSorted());
+    expect(changed).toHaveBeenCalledOnce();
+
+    const updated = `${source}\n`;
+    projects.resolve(
+      path,
+      updated,
+      projectCssWithInterpolations(updated, { ...createBabelEmbeddedOptions(path), host: "js" }),
+      new Map(),
+    );
+
+    expect(projects.externalInputs).toEqual([base, types].toSorted());
     expect(changed).toHaveBeenCalledOnce();
     expect(
       watcherPatterns({
@@ -80,15 +93,8 @@ test("keeps projects independent, releases closed projects, and reports invalid 
     "declare const css: (parts: TemplateStringsArray, ...values: unknown[]) => unknown;",
     "const sheet = css`.card--${(p: { size: 'wide' }) => p.size} {}`;",
   ].join("\n");
-  const createLanguageService = vi.fn<typeof ts.createLanguageService>((...args) =>
-    ts.createLanguageService(...args),
-  );
   const report = vi.fn<(message: string) => void>();
-  const projects = new CheckerProjects(
-    () => ({ ...ts, createLanguageService }),
-    () => directory,
-    report,
-  );
+  const projects = createCheckerProjectsFixture(directory, report);
   const resolve = (root: string) => {
     const path = join(root, "fixture.ts");
     const projection = projectCssWithInterpolations(source, {
@@ -108,14 +114,10 @@ test("keeps projects independent, releases closed projects, and reports invalid 
       );
     }
 
-    expect(createLanguageService).toHaveBeenCalledTimes(2);
-
     projects.retain([join(first, "fixture.ts")]);
 
     expect(resolve(first)).toContainEqual(expect.objectContaining({ value: "wide" }));
-    expect(createLanguageService).toHaveBeenCalledTimes(2);
     expect(resolve(second)).toContainEqual(expect.objectContaining({ value: "wide" }));
-    expect(createLanguageService).toHaveBeenCalledTimes(3);
 
     writeFileSync(join(first, "tsconfig.json"), '{"compilerOptions":{"strict":"invalid"}}');
     projects.invalidate(true);

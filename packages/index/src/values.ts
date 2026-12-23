@@ -18,6 +18,18 @@ import type {
 } from "./model-types.ts";
 import { spanOf } from "./source-spans.ts";
 
+/** Reads the custom-property name and fallback from a parsed var() function. */
+function varArguments(
+  node: valueParser.FunctionNode,
+): { name: string; fallback?: string } | undefined {
+  const name = node.nodes.find((item) => item.type === "word")?.value;
+  if (!name?.startsWith("--")) return undefined;
+  const comma = node.nodes.findIndex((item) => item.type === "div" && item.value === ",");
+  const fallback =
+    comma === -1 ? undefined : valueParser.stringify(node.nodes.slice(comma + 1)).trim();
+  return { name, fallback };
+}
+
 /**
  * Follow the `var()` references in `value` through `values` to a terminal literal — the resolution a
  * browser's dev tools show. Uses a `var(--x, fallback)` fallback when `--x` is undefined, and leaves a
@@ -33,22 +45,16 @@ export function resolveValue(
   const parsed = valueParser(value);
   parsed.walk((node, index, nodes) => {
     if (node.type !== "function" || node.value !== "var") return undefined;
-    const ref = node.nodes.find((n) => n.type === "word")?.value;
-    if (!ref?.startsWith("--")) return false;
-    const comma = node.nodes.findIndex((n) => n.type === "div" && n.value === ",");
-    const fallback =
-      comma === -1 ? undefined : valueParser.stringify(node.nodes.slice(comma + 1)).trim();
-    const declared = seen.has(ref) ? undefined : values.get(ref);
-    const replacement =
-      declared === undefined
-        ? fallback === undefined
-          ? undefined
-          : resolveValue(fallback, values, seen)
-        : resolveValue(declared, values, new Set([...seen, ref]));
-    if (replacement !== undefined) {
+    const args = varArguments(node);
+    if (!args) return false;
+    const { name, fallback } = args;
+    const declared = seen.has(name) ? undefined : values.get(name);
+    const target = declared ?? fallback;
+    if (target !== undefined) {
+      const visited = declared === undefined ? seen : new Set([...seen, name]);
       nodes[index] = {
         type: "word",
-        value: replacement,
+        value: resolveValue(target, values, visited),
         sourceIndex: node.sourceIndex,
         sourceEndIndex: node.sourceEndIndex,
       };
@@ -157,12 +163,9 @@ export function cssValueSites(
     if (decl.value.includes("var(")) {
       valueParser(decl.value).walk((node) => {
         if (node.type !== "function" || node.value !== "var") return;
-        const name = node.nodes.find((n) => n.type === "word")?.value;
-        if (!name?.startsWith("--")) return;
-        const comma = node.nodes.findIndex((n) => n.type === "div" && n.value === ",");
-        const fallback =
-          comma === -1 ? undefined : valueParser.stringify(node.nodes.slice(comma + 1)).trim();
-        usages.push({ name, fallback: fallback || undefined, loc });
+        const args = varArguments(node);
+        if (!args) return;
+        usages.push({ name: args.name, fallback: args.fallback || undefined, loc });
       });
     }
   });

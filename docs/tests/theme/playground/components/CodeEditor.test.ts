@@ -17,17 +17,25 @@ beforeEach(() => {
   isDark.value = false;
 });
 
+async function editorView(wrapper: {
+  find: (selector: string) => { exists: () => boolean };
+  get: (selector: string) => { element: Element };
+}): Promise<EditorView> {
+  await vi.waitFor(() => expect(wrapper.find(".cm-editor").exists()).toBe(true));
+  const { element } = wrapper.get(".cm-editor");
+  if (!(element instanceof HTMLElement)) throw new TypeError("Expected an editor element");
+  const view = EditorView.findFromDOM(element);
+  if (!view) throw new Error("Expected a CodeMirror view");
+  return view;
+}
+
 test.each([
   ["css", ".button { color: red; }", "StyleSheet"],
   ["html", "<div>hello</div>", "Document"],
   ["json", '{"name":"button"}', "JsonText"],
 ] as const)("loads %s syntax and follows external document updates", async (lang, text, tree) => {
   const wrapper = mount(CodeEditor, { props: { lang, modelValue: text } });
-  await vi.waitFor(() => expect(wrapper.find(".cm-editor").exists()).toBe(true));
-  const { element } = wrapper.get(".cm-editor");
-  if (!(element instanceof HTMLElement)) throw new TypeError("Expected an editor element");
-  const view = EditorView.findFromDOM(element);
-  if (!view) throw new Error("Expected a CodeMirror view");
+  const view = await editorView(wrapper);
 
   expect(syntaxTree(view.state).topNode.name).toBe(tree);
   expect(view.state.doc.toString()).toBe(text);
@@ -52,11 +60,7 @@ test("applies readonly mode and follows the site theme", async () => {
   const wrapper = mount(CodeEditor, {
     props: { lang: "json", modelValue: "{}", readonly: true },
   });
-  await vi.waitFor(() => expect(wrapper.find(".cm-editor").exists()).toBe(true));
-  const { element } = wrapper.get(".cm-editor");
-  if (!(element instanceof HTMLElement)) throw new TypeError("Expected an editor element");
-  const view = EditorView.findFromDOM(element);
-  if (!view) throw new Error("Expected a CodeMirror view");
+  const view = await editorView(wrapper);
 
   expect(view.state.facet(EditorState.readOnly)).toBe(true);
   expect(wrapper.get(".cm-content").attributes("contenteditable")).toBe("false");

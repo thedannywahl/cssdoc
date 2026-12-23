@@ -1,4 +1,4 @@
-import type { CssDocEntry } from "@cssdoc/core";
+import type { CssDocCustomBlockOccurrence, CssDocEntry } from "@cssdoc/core";
 
 /** A custom block occurrence in a generic documentation table. */
 export interface CustomBlockDisplay {
@@ -10,6 +10,23 @@ export interface CustomBlockDisplay {
   value?: string;
   /** Separate prose following a typed header value. */
   prose?: string;
+}
+
+/** Formats a typed custom-block value according to its declared scalar kind. */
+function customBlockValueText(
+  entry: CssDocEntry,
+  occurrence: Exclude<CssDocCustomBlockOccurrence, { state: "untyped" | "invalid" }>,
+): string | undefined {
+  if (occurrence.value === undefined) return undefined;
+  const declaration = entry.customBlockData?.declarations.find(
+    (item) =>
+      item.identity === occurrence.declaration.identity &&
+      item.revision === occurrence.declaration.revision,
+  );
+  if (occurrence.value === true || occurrence.value === false) return String(occurrence.value);
+  if (occurrence.value === "true" || occurrence.value === "false") return occurrence.value;
+  if (declaration?.value.kind === "string") return JSON.stringify(occurrence.value);
+  return String(occurrence.value);
 }
 
 /**
@@ -32,7 +49,10 @@ export function customBlockDisplay(entry: CssDocEntry): CustomBlockDisplay[] {
     return {
       tag,
       state: occurrence.state,
-      value: occurrence.state === "valid" ? JSON.stringify(occurrence.value) : occurrence.rawValue,
+      value:
+        occurrence.state === "valid"
+          ? customBlockValueText(entry, occurrence)
+          : occurrence.rawValue,
       prose: occurrence.prose,
     };
   });

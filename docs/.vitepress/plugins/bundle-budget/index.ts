@@ -66,12 +66,14 @@ function dependencyChunkName(id: string): string | null {
   if (searchPart !== undefined) return searchPart;
   const release = id.split("/releases/")[1]?.split("/playground/dist/");
   if (release?.length === 2) return `cssdoc-${release[0]}-${release[1]}`;
-  if (!id.includes("/node_modules/")) {
+  const marker = "/node_modules/";
+  const dependencyStart = id.lastIndexOf(marker);
+  if (dependencyStart === -1) {
     const workspace = id.split("/packages/")[1]?.split("/dist/");
     if (workspace?.length === 2) return `cssdoc-workspace-${workspace[0]}`;
+    return null;
   }
-  const dependency = id.split("/node_modules/").at(-1);
-  if (dependency === undefined || dependency === id) return null;
+  const dependency = id.slice(dependencyStart + marker.length);
   const segments = dependency.split("/");
   return segments[0].startsWith("@") ? `${segments[0].slice(1)}-${segments[1]}` : segments[0];
 }

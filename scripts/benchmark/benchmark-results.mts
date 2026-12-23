@@ -141,10 +141,7 @@ function toBencherMetric(
   const nanoseconds = (mean * 1_000_000) / batchSize;
   const operationsPerSecond = throughputMean * batchSize;
   if (
-    nanoseconds <= 0 ||
-    !Number.isFinite(nanoseconds) ||
-    operationsPerSecond <= 0 ||
-    !Number.isFinite(operationsPerSecond) ||
+    ![nanoseconds, operationsPerSecond].every((value) => Number.isFinite(value) && value > 0) ||
     !Number.isInteger(samplesCount) ||
     samplesCount <= 0 ||
     !Number.isFinite(totalTime) ||

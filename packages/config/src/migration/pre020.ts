@@ -123,6 +123,17 @@ function inspectPre020StructureFollower(
 }
 
 /** Applies a legacy alias rewrite while retaining its comment-relative source range. */
+/** Whether a legacy flag opens a record or belongs to record-local metadata. */
+function pre020RecordTag(name: string, configuration: CssDocConfiguration): boolean {
+  return (
+    RECORD_TAG_NAME_SET.has(name) ||
+    configuration.tryGetTagDefinition(name)?.syntaxKind === "record" ||
+    name === "rule" ||
+    name === "layout"
+  );
+}
+
+/** Applies one legacy pre-0.20 block rewrite or issue. */
 function inspectPre020Block(
   source: string,
   commentStart: number,
@@ -136,12 +147,7 @@ function inspectPre020Block(
   const header = block.text.split("\n", 1)[0].trimEnd();
   const token = firstHeaderToken(header);
   const name = token.slice(1).toLowerCase();
-  const record =
-    inRecord ||
-    RECORD_TAG_NAME_SET.has(name) ||
-    configuration.tryGetTagDefinition(name)?.syntaxKind === "record" ||
-    name === "rule" ||
-    name === "layout";
+  const record = inRecord || pre020RecordTag(name, configuration);
   if (!record || !Object.hasOwn(PRE_020_TAG_REPLACEMENTS, name)) return record;
   const { start, end } = pre020TagRange(source, commentStart, block, token);
   if (conflictingFlags.has(name)) {

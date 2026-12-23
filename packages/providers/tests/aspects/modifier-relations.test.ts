@@ -98,6 +98,23 @@ test("reports a conflicting authored replacement without overriding CSS", () => 
   ).toBe("card--new");
 });
 
+test.each([".card--new", ".card--new .other"])(
+  "does not report a CSS replacement conflict for matching or invalid target %s",
+  (target) => {
+    const css = `/** @component card
+ * @modifier .card--old {@deprecated} {@replacement ${target}} - Old.
+ */
+.card {}
+.card--new {}
+/* @deprecated use .card--new */
+.card--old {}`;
+
+    expect(lintModel(createIndex(css)).some(({ rule }) => rule === "relationship-conflict")).toBe(
+      false,
+    );
+  },
+);
+
 test("reports a CSS replacement with no matching modifier at the source comment", () => {
   const css = `/** @component card */
 .card {}

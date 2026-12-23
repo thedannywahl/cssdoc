@@ -31,6 +31,20 @@ function patternAssociationErrors(
   return errors;
 }
 
+async function grammarBodyReader(): Promise<(name: string) => string> {
+  const grammar = new Grammar([SPEC]);
+  await grammar.parse();
+  const source = grammar.rootFiles[0];
+  return (name) => {
+    const production = source.elements.find(
+      (element): element is Production =>
+        element instanceof Production && element.name.text === name,
+    );
+    if (!production?.body) throw new Error(`Missing ${name} body`);
+    return production.body.getText(source);
+  };
+}
+
 test("CssDoc.grammarkdown is a valid grammarkdown spec", async () => {
   const grammar = new Grammar([SPEC]);
   await grammar.check();
@@ -153,32 +167,13 @@ test("the separator pattern matches the grammar's terminal alternatives", async 
 });
 
 test("tag descriptions include the whitespace used by the parser around separators", async () => {
-  const grammar = new Grammar([SPEC]);
-  await grammar.parse();
-  const source = grammar.rootFiles[0];
-  const production = source.elements.find(
-    (element): element is Production =>
-      element instanceof Production && element.name.text === "PartTag",
-  );
-  if (!production?.body) throw new Error("Missing PartTag body");
+  const body = await grammarBodyReader();
 
-  expect(production.body.getText(source)).toContain(
-    "PartSelector WhiteSpace Separator WhiteSpace Description",
-  );
+  expect(body("PartTag")).toContain("PartSelector WhiteSpace Separator WhiteSpace Description");
 });
 
 test("the grammar describes scoped surface metadata and block effects", async () => {
-  const grammar = new Grammar([SPEC]);
-  await grammar.parse();
-  const source = grammar.rootFiles[0];
-  const body = (name: string): string => {
-    const production = source.elements.find(
-      (element): element is Production =>
-        element instanceof Production && element.name.text === name,
-    );
-    if (!production?.body) throw new Error(`Missing ${name} body`);
-    return production.body.getText(source);
-  };
+  const body = await grammarBodyReader();
 
   expect(body("ModifierTag")).toContain("ModifierMetadataList WhiteSpace Separator");
 
@@ -204,17 +199,7 @@ test("the grammar describes scoped surface metadata and block effects", async ()
 });
 
 test("prose-only blocks require dividers and structured headers retain subjects", async () => {
-  const grammar = new Grammar([SPEC]);
-  await grammar.parse();
-  const source = grammar.rootFiles[0];
-  const body = (name: string): string => {
-    const production = source.elements.find(
-      (element): element is Production =>
-        element instanceof Production && element.name.text === name,
-    );
-    if (!production?.body) throw new Error(`Missing ${name} body`);
-    return production.body.getText(source);
-  };
+  const body = await grammarBodyReader();
 
   expect(body("StageTag")).toContain("ReleaseStage WhiteSpace Separator");
   expect(body("SinceTag")).toContain("RecordName WhiteSpace Separator");
@@ -250,16 +235,7 @@ test("the structure grammar retains nodes, scope boundaries, variants, and refer
 });
 
 test("the state grammar includes functional custom-state selectors", async () => {
-  const grammar = new Grammar([SPEC]);
-  await grammar.parse();
-  const source = grammar.rootFiles[0];
-  const production = source.elements.find(
-    (element): element is Production =>
-      element instanceof Production && element.name.text === "StateName",
-  );
-  if (!production?.body) throw new Error("Missing StateName body");
+  const body = await grammarBodyReader();
 
-  expect(production.body.getText(source)).toContain(
-    "`:state` `(` WhiteSpace? StateArgument WhiteSpace? `)`",
-  );
+  expect(body("StateName")).toContain("`:state` `(` WhiteSpace? StateArgument WhiteSpace? `)`");
 });

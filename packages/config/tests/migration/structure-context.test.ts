@@ -16,6 +16,14 @@ import {
 } from "../../src/migration/structure-context.ts";
 import { withProject } from "./project.ts";
 
+function loadValidConfig(root: string) {
+  const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+
+  expect(config.getErrorSummary()).toBe("");
+
+  return config;
+}
+
 test("rejects malformed inherited configurations and non-string extends entries", () => {
   for (const source of ["null", "[]", "{"]) {
     expect(() => parseInheritedConfig(source, "base.json")).toThrow(
@@ -119,9 +127,8 @@ test.each([
       }),
     );
     const result = migrateConfigFiles({ root, files, sourceVersion: "0.20.x" });
-    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const config = loadValidConfig(root);
 
-    expect(config.getErrorSummary()).toBe("");
     expect(config.ruleOptions.structureIgnore).toEqual(["vendor-*", "shared", "utility"]);
     expect(result.report.files.find(({ path }) => path === "cssdoc.json")?.changes).toEqual([
       "Moved structureIgnore to ruleOptions.structureIgnore and preserved inherited patterns.",
@@ -170,9 +177,8 @@ test.each([
 
     expect(result.report.files.every(({ issues }) => issues.length === 0)).toBe(true);
 
-    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const config = loadValidConfig(root);
 
-    expect(config.getErrorSummary()).toBe("");
     expect(config.ruleOptions.structureIgnore).toEqual(["first", "second"]);
   });
 });
@@ -237,9 +243,8 @@ test("resuming with a newly selected child preserves the parents' original addit
 
     expect(result.report.files.every(({ issues }) => issues.length === 0)).toBe(true);
 
-    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const config = loadValidConfig(root);
 
-    expect(config.getErrorSummary()).toBe("");
     expect(config.ruleOptions.structureIgnore).toEqual(["first", "second", "local"]);
   });
 });
@@ -339,9 +344,8 @@ test.each([
 
     expect(result.report.files.every(({ issues }) => issues.length === 0)).toBe(true);
 
-    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const config = loadValidConfig(root);
 
-    expect(config.getErrorSummary()).toBe("");
     expect(config.ruleOptions.structureIgnore).toEqual(expected);
   });
 });

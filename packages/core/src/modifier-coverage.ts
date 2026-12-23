@@ -2,6 +2,11 @@ import type { CssModifier } from "./model.ts";
 import { matchesModifierPattern } from "./modifier-pattern.ts";
 import { ModifierMatcher, resolveModifierConvention } from "./modifier.ts";
 
+/** Finds the literal prefix length for a wildcard modifier family. */
+function modifierFamilyPrefixLength(family: CssModifier): number {
+  return family.name.includes("*") ? family.name.indexOf("*") : family.name.length;
+}
+
 /** Applies wildcard semantics to attribute selectors. */
 const attributeMatcher = new ModifierMatcher(
   resolveModifierConvention({ structure: "attribute", separator: "" }),
@@ -23,7 +28,7 @@ export function documentedModifierFamily(
   if (modifier.pattern || modifier.description?.trim() || modifier.deprecated || modifier.alias) {
     return undefined;
   }
-  return modifiers.find(
+  const matchingFamilies = modifiers.filter(
     (family) =>
       family.pattern &&
       family.name !== modifier.name &&
@@ -34,4 +39,9 @@ export function documentedModifierFamily(
           ? attributeMatcher.matchesModifier(family.name, modifier.name)
           : matchesModifierPattern(family.name, modifier.name)),
   );
+  return matchingFamilies.toSorted(
+    (left, right) =>
+      modifierFamilyPrefixLength(right) - modifierFamilyPrefixLength(left) ||
+      left.name.localeCompare(right.name),
+  )[0];
 }

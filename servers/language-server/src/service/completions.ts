@@ -17,9 +17,9 @@ import { COMMENT_END_TEXT, DOC_COMMENT_START_TEXT } from "@cssdoc/regex";
 
 import { authoringRecordAt } from "./authoring-record.ts";
 import {
-  CSS_LANGUAGES,
   embeddedAuthoring,
   hostForLanguageId,
+  isCssLanguage,
   stylesheetDialect,
 } from "./embedded-authoring.ts";
 import { tryCreateAuthoringIndex } from "./embedded-index.ts";
@@ -83,7 +83,7 @@ export function isAuthoringPosition(
 ): boolean {
   const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
   return (
-    (languageId !== undefined && CSS_LANGUAGES.has(languageId)) ||
+    isCssLanguage(languageId) ||
     (host !== undefined &&
       extractCssBlocks(text, { host }).some(
         (block) => offset >= block.start.offset && offset <= block.start.offset + block.css.length,
@@ -102,7 +102,7 @@ export function directiveTagCompletions(
   const before = text.slice(0, offset);
   if (before.lastIndexOf("/*") <= before.lastIndexOf(COMMENT_END_TEXT)) return undefined;
   const host = detectEmbeddedHost(path) ?? hostForLanguageId(languageId);
-  if (!host && (!languageId || !CSS_LANGUAGES.has(languageId))) return undefined;
+  if (!host && !isCssLanguage(languageId)) return undefined;
   const projected = host ? projectCss(text, { host }) : text;
   const config = configuration();
   const context = completeDirectiveTags(projected, offset, config);

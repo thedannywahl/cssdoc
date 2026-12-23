@@ -6,11 +6,13 @@ import { join } from "node:path";
 import { type } from "arktype";
 
 import type { CiProvenance } from "./ci-provenance.mts";
+import type { VsixTarget } from "./vsix-targets.mts";
 
 /** Artifact families produced by the read-only CI workflow. */
 type ArtifactPrefix =
   | "npm-candidates"
   | "editor-docs-candidates"
+  | `vsix-${VsixTarget}`
   | "zed-candidates"
   | "version-candidate"
   | "release-assets";

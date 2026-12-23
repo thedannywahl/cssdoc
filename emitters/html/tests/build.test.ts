@@ -5,6 +5,12 @@ import { join } from "node:path";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { internalRecordProjection } from "../../../fixtures/tests/internal-record-projection.ts";
+import {
+  expectDuplicateDestinations,
+  expectObstructedDestination,
+  expectUnsafeManifestRejection,
+} from "../../../fixtures/tests/output-destination-assertions.ts";
 import { buildHtml } from "../src/index.ts";
 import { CSS } from "./html-fixture.ts";
 
@@ -24,21 +30,14 @@ test("removes stale generated HTML pages without touching authored files", () =>
 });
 
 test("rejects unsafe HTML manifests before modifying output", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-manifest-"));
-  try {
-    writeFileSync(join(outDir, "index.html"), "keep");
-    writeFileSync(
-      join(outDir, ".cssdoc-html-pages.json"),
-      JSON.stringify({ version: 1, pages: ["../secret.html"] }),
-    );
+  expect.hasAssertions();
 
-    expect(() => buildHtml({ css: "", sourceKey: "card.css", outDir })).toThrow(
-      /Invalid CSS page manifest/u,
-    );
-    expect(readFileSync(join(outDir, "index.html"), "utf8")).toBe("keep");
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  expectUnsafeManifestRejection(
+    "index.html",
+    ".cssdoc-html-pages.json",
+    ["../secret.html"],
+    (outDir) => buildHtml({ css: "", sourceKey: "card.css", outDir }),
+  );
 });
 
 test("HTML single-source builds require a portable source key and reject arrays", () => {
@@ -76,17 +75,8 @@ test("HTML single-source builds require a portable source key and reject arrays"
 test("preflights duplicate HTML output destinations before writing", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-collision-"));
 
-  expect(() =>
-    buildHtml({
-      css: "/** @component first */ .first {}\n/** @component second */ .second {}",
-      sourceKey: "fixture.css",
-      outDir,
-      destinations: {
-        first: "shared",
-        second: "shared",
-      },
-    }),
-  ).toThrow(/output destination collision/u);
+  expectDuplicateDestinations(outDir, buildHtml);
+
   expect(existsSync(outDir)).toBe(true);
   expect(readdirSync(outDir)).toEqual([]);
 });
@@ -111,16 +101,8 @@ test("writes nested HTML destinations with a working index link", () => {
 test("rejects obstructed and case-colliding HTML destinations before writing", () => {
   const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-obstructed-"));
   try {
-    writeFileSync(join(outDir, "forms"), "keep");
+    expectObstructedDestination(outDir, buildHtml);
 
-    expect(() =>
-      buildHtml({
-        css: "/** @component alpha */ .alpha {}\n/** @component button */ .button {}",
-        sourceKey: "fixture.css",
-        outDir,
-        destinations: { button: "forms/button" },
-      }),
-    ).toThrow(/not a directory/u);
     expect(() =>
       buildHtml({
         css: "/** @component index */ .index {}",
@@ -152,22 +134,11 @@ test("buildHtml writes a page per record and an index linking to them", () => {
 });
 
 test("buildHtml omits internal records by default and includes them on request", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-visibility-"));
-  const css = `
-/** @component public-card */
-.public-card {}
+  const result = internalRecordProjection("cssdoc-html-visibility-", "html", buildHtml);
 
-/** @component author-note {@private} */
-.author-note {}
-`;
-  const result = buildHtml({ css, sourceKey: "fixture.css", outDir });
-
-  expect(result.entries.map((entry) => entry.name)).toEqual(["public-card"]);
-  expect(result.pages).toHaveLength(1);
-  expect(readFileSync(result.indexPath, "utf8")).not.toContain("author-note");
-
-  const internal = buildHtml({ css, sourceKey: "fixture.css", outDir, includeInternal: true });
-
-  expect(internal.entries.map((entry) => entry.name)).toEqual(["author-note", "public-card"]);
-  expect(readFileSync(join(outDir, "author-note.html"), "utf8")).toContain("internal");
+  expect(result.publicNames).toEqual(["public-card"]);
+  expect(result.publicPages).toHaveLength(1);
+  expect(result.publicIndex).not.toContain("author-note");
+  expect(result.internalNames).toEqual(["author-note", "public-card"]);
+  expect(result.internalPage).toContain("internal");
 });

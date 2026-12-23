@@ -15,6 +15,24 @@ test("qualified state diagnostics ignore unqualified root states", () => {
   expect(authoredPartStateDiagnostic(info, tag, lookup)).toBeUndefined();
 });
 
+test("qualified state diagnostics respect unavailable and ambiguous record lookups", () => {
+  const index = createIndex(`/** @component card
+ * @cssstate body:disabled - Body.
+ */ .card {}
+/** @component card */ .card {}`);
+  const info = index.records[0];
+  const tag = info.authoredDocTags!.find((item) => item.canonicalName === "cssstate")!;
+
+  expect(
+    authoredPartStateDiagnostic(info, tag, { workspace: { complete: false, sources: [] } }),
+  ).toBeUndefined();
+  expect(
+    authoredPartStateDiagnostic(info, tag, {
+      workspace: { complete: true, sources: [{ index }] },
+    }),
+  ).toMatchObject({ rule: "ambiguous-reference" });
+});
+
 test("validates part-state subjects and scaffolds undocumented CSS states at their rules", () => {
   const index = createIndex(`/** @component card
  * @part .card__body {@as body} - Body.
@@ -78,8 +96,15 @@ test("reports ambiguous part-state owners without choosing a match", () => {
 .card__footer:disabled {}`);
   for (const part of index.entries[0].parts) part.name = "content";
   const diagnostics = lintModel(index).filter((item) => item.tag === "cssstate");
+  const info = index.records[0];
+  const tag = info.authoredDocTags!.find((item) => item.canonicalName === "cssstate")!;
+  const lookup = { workspace: { complete: true, sources: [{ index }] } };
 
   expect(diagnostics).toContainEqual(expect.objectContaining({ rule: "ambiguous-surface" }));
+  expect(authoredPartStateDiagnostic(info, tag, lookup)).toMatchObject({
+    rule: "ambiguous-surface",
+    message: 'Documented CSS state "content:disabled" matches multiple part surfaces.',
+  });
   expect(index.entries[0].parts.flatMap((part) => part.states ?? [])).toEqual([
     { name: "disabled", kind: "pseudo-class" },
     { name: "disabled", kind: "pseudo-class" },
@@ -98,6 +123,20 @@ test("reports malformed qualified state subjects as invalid", () => {
     rule: "invalid-surface-subject",
     tag: "cssstate",
   });
+});
+
+test("suggests enabling a configurable pseudo-class for a missing part state", () => {
+  const index = createIndex(`/** @component card
+ * @part .card__body {@as body} - Body.
+ * @cssstate body:hover - Hover.
+ */
+.card {}
+.card__body:hover {}`);
+  const diagnostic = lintModel(index).find(
+    (item) => item.tag === "cssstate" && item.rule === "surface-not-found",
+  );
+
+  expect(diagnostic?.message).toContain("Add it to `statePseudoClasses`");
 });
 
 test("does not mistake a private root state for a part-state description", () => {

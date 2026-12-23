@@ -1,36 +1,14 @@
-import type { PathLike } from "node:fs";
+import { expect, test } from "vite-plus/test";
 
-import { expect, test, vi } from "vite-plus/test";
+import { loadTypeScriptApi } from "../src/server/checker-loader.ts";
 
-import { loadTypeScriptChecker } from "../src/server/checker-loader.ts";
+test("loads the TypeScript 7 compiler API", () => {
+  const api = loadTypeScriptApi();
+  try {
+    const { sourceFile } = api.createSourceFile("/fixture.ts", "const value = 42;");
 
-const mocks = vi.hoisted(() => ({
-  exists: vi.fn<(path: PathLike) => boolean>(),
-  require: vi.fn<(specifier: string) => unknown>(),
-}));
-
-vi.mock(import("node:fs"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  existsSync: mocks.exists,
-}));
-vi.mock(import("node:module"), async (importOriginal) => {
-  const actual = await importOriginal();
-  const require = actual.createRequire(import.meta.url);
-  return {
-    createRequire: () => Object.assign(mocks.require, require),
-  };
-});
-
-test("loads the bundled checker and rejects an invalid compiler API", () => {
-  mocks.exists.mockReturnValue(true);
-  mocks.require.mockReturnValue({ createLanguageService: vi.fn<() => void>() });
-
-  expect(loadTypeScriptChecker()).toHaveProperty("createLanguageService");
-  expect(mocks.require).toHaveBeenLastCalledWith(expect.stringContaining("typescript.js"));
-
-  mocks.exists.mockReturnValue(false);
-  mocks.require.mockReturnValue({});
-
-  expect(() => loadTypeScriptChecker()).toThrow("does not expose its compiler API");
-  expect(mocks.require).toHaveBeenLastCalledWith("typescript-checker");
+    expect(sourceFile.text).toBe("const value = 42;");
+  } finally {
+    api.close();
+  }
 });

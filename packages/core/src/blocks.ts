@@ -188,8 +188,8 @@ function isBlockStart(
   state: BlockScanState,
   known: boolean,
 ): boolean {
-  if (inCode) return false;
-  if (!state.inStructure) return true;
+  // Code boundaries are scanned only outside structure blocks.
+  if (!state.inStructure) return !inCode;
   const nested =
     state.structure.stack.length > 0 &&
     (state.structureHasBody || state.structure.stack.includes(BRACE_OPEN_CHAR));

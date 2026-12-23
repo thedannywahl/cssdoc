@@ -10,7 +10,7 @@ The pure service can also be embedded without the LSP runtime:
 
 ## Starting the server
 
-The server requires Node.js 26 or newer. An LSP client can launch
+The server requires Node.js 26.15.1 or newer. An LSP client can launch
 `cssdoc-language-server --stdio` and send workspace folders during initialization. The VS Code
 extension starts the server for you.
 

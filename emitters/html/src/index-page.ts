@@ -25,8 +25,11 @@ interface RenderIndexOptions extends HtmlDocumentOptions {
   configuration?: CssDocConfiguration;
   lookupFor?: (context: PublicProseContext) => ReferenceLookup;
   destinations?: Readonly<Record<string, string>>;
+  /** Already projected entries when called from buildHtml. */
+  projectedEntries?: readonly CssDocEntry[];
 }
 
+/* eslint-disable max-lines-per-function -- Standalone index rendering includes hooks and table composition. */
 /**
  * Render a standalone index linking to record pages named `<record-name>.html`. Unsafe destinations
  * are shown as unlinked names.
@@ -48,13 +51,15 @@ export function renderIndexPage(
     extension: ".html",
     destinations: options.destinations,
   };
-  const projected = projectRenderSnapshot(entries, {
-    includePrivate: options.includePrivate,
-    includeInternal: options.includeInternal,
-    lookupFor: options.lookupFor,
-    configuration: options.configuration,
-    literalText: (text) => escapeHtml(text),
-  });
+  const projected =
+    options.projectedEntries ??
+    projectRenderSnapshot(entries, {
+      includePrivate: options.includePrivate,
+      includeInternal: options.includeInternal,
+      lookupFor: options.lookupFor,
+      configuration: options.configuration,
+      literalText: (text) => escapeHtml(text),
+    });
   const visibleEntries = options.includeInternal
     ? projected
     : projected.filter((entry) => entry.visibility !== "internal");
@@ -96,6 +101,7 @@ export function renderIndexPage(
     extension: references.extension,
   });
 }
+/* eslint-enable max-lines-per-function -- Standalone index rendering. */
 
 /** Wraps the index entries in the shared landmarks and accessible table structure. */
 function renderIndexBody(title: string, rows: string[][]): string {

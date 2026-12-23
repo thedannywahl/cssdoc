@@ -68,29 +68,14 @@ interface ComponentOptions {
 }
 
 /** Builds page-relative links for selected membership and structural relationships. */
-export function pageSubcomponents(
-  entry: CssDocEntry,
-  entries: readonly CssDocEntry[],
-  membersByParent: ReadonlyMap<CssDocEntry, CssDocEntry[]>,
-  options: ComponentOptions,
-  baseHref: string,
-): Subcomponent[] {
-  const members = [
-    ...(membersByParent.get(entry) ?? []).map((item) => ({
-      name: item.name,
-      href: `${baseHref}/${resolveEntryDestination(item, options.destinations)}.html`,
-    })),
-    ...unresolvedMemberNames(entry, entries).map((name) => ({ name })),
-  ];
-  return subcomponents(entry, members, componentResolver(entries, options, baseHref));
-}
+export type ComponentResolver = (name: string) => Subcomponent | undefined;
 
-/** Builds a component-name and class lookup for local and provider links. */
-function componentResolver(
+/** Builds the name and class lookup once for a complete HTML build. */
+export function componentResolver(
   entries: readonly CssDocEntry[],
   options: ComponentOptions,
   baseHref: string,
-): (name: string) => Subcomponent | undefined {
+): ComponentResolver {
   const components = new Map<string, Subcomponent>();
   const add = (entry: CssDocEntry, href: string): void => {
     if (!safeProseUrl(href)) return;
@@ -104,6 +89,25 @@ function componentResolver(
   }
   addProviderComponents(options, add);
   return (name) => components.get(name);
+}
+
+/** Resolves one record's structural and declared subcomponents for a page. */
+export function pageSubcomponents(
+  entry: CssDocEntry,
+  entries: readonly CssDocEntry[],
+  membersByParent: ReadonlyMap<CssDocEntry, CssDocEntry[]>,
+  options: ComponentOptions,
+  baseHref: string,
+  resolver?: ComponentResolver,
+): Subcomponent[] {
+  const members = [
+    ...(membersByParent.get(entry) ?? []).map((item) => ({
+      name: item.name,
+      href: `${baseHref}/${resolveEntryDestination(item, options.destinations)}.html`,
+    })),
+    ...unresolvedMemberNames(entry, entries).map((name) => ({ name })),
+  ];
+  return subcomponents(entry, members, resolver ?? componentResolver(entries, options, baseHref));
 }
 
 /** Adds linked components from each provider scope. */

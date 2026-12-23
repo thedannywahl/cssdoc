@@ -4,6 +4,8 @@ import { expect, test } from "vite-plus/test";
 
 import { migrateCssDocDirectivesText } from "../../src/migrate.ts";
 import { inspectLegacyModifierSyntax } from "../../src/migration/modifier.ts";
+import { expectMigratedCss } from "./expect-migrated-css.ts";
+import { expectUnchangedNeedsReview } from "./expect-unchanged-needs-review.ts";
 
 test("reports standalone interaction and alias tags for CSS-backed migration", () => {
   const source = [
@@ -77,8 +79,7 @@ test("migrates a modifier flag with no prose without leaving an empty divider", 
   });
 
   expect(result.content).toContain("@modifier .button--busy {@interaction}\n");
-  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-  expect(parseCssDocs(result.content)[0]?.modifiers[0]).toMatchObject({ interaction: true });
+  expect(expectMigratedCss(result).modifiers[0]).toMatchObject({ interaction: true });
 });
 
 test("refuses to migrate a modifier flag when its source no longer matches the index", () => {
@@ -119,90 +120,75 @@ test("migrates an inline effect only when both CSS-backed endpoints are unique",
   expect(result.content).toContain(
     "@modifier .table--stacked\n * @affects modifier(.table--stacked) -> cell#pseudo-element(::before) - Adds a label.",
   );
-  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-  expect(parseCssDocs(result.content)[0].modifiers[0].affects).toEqual([
+  expect(expectMigratedCss(result).modifiers[0].affects).toEqual([
     { target: "cell#pseudo-element(::before)", description: "Adds a label." },
   ]);
   expect(migrateCssDocDirectivesText(result.content, options).content).toBe(result.content);
 });
 
-test("reports an unresolvable legacy inline effect without changing it", () => {
-  const source = `/** @component table - Table.
+test.each([
+  {
+    name: "reports an unresolvable legacy inline effect without changing it",
+    source: `/** @component table - Table.
  * @modifier .table--stacked - @affects cell.before - Adds a label.
  */
 .table--stacked {}
 /** @component cell - Cell. */
-.cell {}`;
+.cell {}`,
+  },
+  ...["cell", "missing.label", "cell.missing"].map((target) => ({
+    name: `leaves an unresolved legacy effect target ${target} for review`,
+    source: `/** @component table
+ * @modifier .table--stacked - @affects ${target}
+ */
+.table--stacked {}
+/** @component cell */ .cell {}`,
+  })),
+])("$name", ({ source }) => {
+  expect.hasAssertions();
+
   const result = migrateCssDocDirectivesText(source, {
     sourceVersion: "0.20.x",
     path: "table.css",
   });
 
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]).toMatchObject({
-    status: "needs-review",
-    issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
-  });
+  expectUnchangedNeedsReview(result, source, "ambiguous-legacy-syntax");
 });
 
-test("migrates a legacy inline effect targeting a documented state", () => {
-  const source = `/** @component table - Table.
+test.each([
+  {
+    name: "migrates a legacy inline effect targeting a documented state",
+    source: `/** @component table - Table.
  * @modifier .table--stacked - @affects cell.disabled — Disables the cell.
  */
 .table--stacked {}
 /** @component cell - Cell.
  * @cssstate :disabled - Disabled.
  */
-.cell:disabled {}`;
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "table.css",
-  });
-
-  expect(result.content).toContain(
-    "@affects modifier(.table--stacked) -> cell#state(:disabled) - Disables the cell.",
-  );
-  expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
-});
-
-test("migrates a legacy inline effect targeting a documented part", () => {
-  const source = `/** @component table
+.cell:disabled {}`,
+    expected: "@affects modifier(.table--stacked) -> cell#state(:disabled) - Disables the cell.",
+  },
+  {
+    name: "migrates a legacy inline effect targeting a documented part",
+    source: `/** @component table
  * @modifier .table--stacked - @affects cell.label
  */
 .table--stacked {}
 /** @component cell
  * @part .label - Label.
  */
-.cell .label {}`;
+.cell .label {}`,
+    expected: "@affects modifier(.table--stacked) -> cell#part(.label)",
+  },
+])("$name", ({ source, expected }) => {
   const result = migrateCssDocDirectivesText(source, {
     sourceVersion: "0.20.x",
     path: "table.css",
   });
 
-  expect(result.content).toContain("@affects modifier(.table--stacked) -> cell#part(.label)");
+  expect(result.content).toContain(expected);
   expect(result.report.files[0]).toMatchObject({ status: "migrated", issues: [] });
 });
-
-test.each(["cell", "missing.label", "cell.missing"])(
-  "leaves an unresolved legacy effect target %s for review",
-  (target) => {
-    const source = `/** @component table
- * @modifier .table--stacked - @affects ${target}
- */
-.table--stacked {}
-/** @component cell */ .cell {}`;
-    const result = migrateCssDocDirectivesText(source, {
-      sourceVersion: "0.20.x",
-      path: "table.css",
-    });
-
-    expect(result.content).toBe(source);
-    expect(result.report.files[0]).toMatchObject({
-      status: "needs-review",
-      issues: [expect.objectContaining({ code: "ambiguous-legacy-syntax" })],
-    });
-  },
-);
 
 test("does not interpret modifier prose as legacy metadata when the header has metadata", () => {
   const source =

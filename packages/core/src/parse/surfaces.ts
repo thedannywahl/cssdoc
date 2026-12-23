@@ -275,6 +275,14 @@ function renameSurface<T extends { name: string }>(
   surfaces.set(name, surface);
 }
 
+/** Returns the CSS subject for a previously collected modifier. */
+function existingModifierSelector(
+  existing: CssModifier | undefined,
+  matcher: ModifierMatcher,
+): string | undefined {
+  return existing ? (existing.selector ?? matcher.selectorFor(existing.name)) : undefined;
+}
+
 /** Merges one authored modifier into its CSS-backed surface. */
 function mergeAuthoredModifier(
   [authoredName, mdoc]: [string, DocModifier],
@@ -291,9 +299,7 @@ function mergeAuthoredModifier(
   if (derivedName !== modName && acc.modifiers.has(modName)) return;
 
   const subject = selector ?? matcher.selectorFor(modName);
-  const existingSelector = existing
-    ? (existing.selector ?? matcher.selectorFor(existing.name))
-    : undefined;
+  const existingSelector = existingModifierSelector(existing, matcher);
   const sameFamily = matchesAuthoredFamily(existing, existingSelector, subject, matcher);
   if (
     !sameFamily &&

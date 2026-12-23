@@ -2,7 +2,18 @@ import { globSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, matchesGlob, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import {
+  isArrayLiteralExpression,
+  isCallExpression,
+  isExportDeclaration,
+  isImportDeclaration,
+  isMetaProperty,
+  isPropertyAccessExpression,
+  isStringLiteral,
+  isStringLiteralLikeNode,
+} from "typescript/ast/is";
+import { API } from "typescript/sync";
 import type { MarkdownRenderer } from "vitepress";
 import { parse as parseSfc } from "vue/compiler-sfc";
 
@@ -10,6 +21,7 @@ import { parse as parseSfc } from "vue/compiler-sfc";
 interface DataFreezer {
   freeze: (sourceFile: string, outputFile: string, content: string) => Promise<string>;
   freezeModule: (sourceFile: string, outputFile: string, content: string) => Promise<string>;
+  dispose: () => void;
 }
 
 /** The parts of a VitePress data loader that the snapshot runs. */
@@ -135,9 +147,9 @@ function isLiveImport(specifier: string, sourceFile: string, dataRoot: string): 
 function isGlobImport(node: ts.CallExpression): boolean {
   const callee = node.expression;
   return (
-    ts.isPropertyAccessExpression(callee) &&
+    isPropertyAccessExpression(callee) &&
     callee.name.text === "glob" &&
-    ts.isMetaProperty(callee.expression) &&
+    isMetaProperty(callee.expression) &&
     callee.expression.keywordToken === ts.SyntaxKind.ImportKeyword
   );
 }
@@ -145,9 +157,9 @@ function isGlobImport(node: ts.CallExpression): boolean {
 /** Returns the patterns of an `import.meta.glob` call, or undefined when they aren't literal. */
 function globPatterns(node: ts.CallExpression): string[] | undefined {
   const [argument] = node.arguments;
-  if (argument !== undefined && ts.isStringLiteralLike(argument)) return [argument.text];
-  if (argument === undefined || !ts.isArrayLiteralExpression(argument)) return undefined;
-  const patterns = argument.elements.filter((element) => ts.isStringLiteralLike(element));
+  if (argument !== undefined && isStringLiteralLikeNode(argument)) return [argument.text];
+  if (argument === undefined || !isArrayLiteralExpression(argument)) return undefined;
+  const patterns = argument.elements.filter(isStringLiteralLikeNode);
   return patterns.length === argument.elements.length
     ? patterns.map((pattern) => pattern.text)
     : undefined;
@@ -160,7 +172,7 @@ function rejectDynamicImport(
   live: (specifier: string) => boolean,
 ): void {
   const [specifier] = node.arguments;
-  if (specifier === undefined || !ts.isStringLiteralLike(specifier)) {
+  if (specifier === undefined || !isStringLiteralLikeNode(specifier)) {
     throw new Error(`Unsupported non-literal dynamic import in ${sourceFile}`);
   }
   if (live(specifier.text)) throw new Error(`Unsupported live data import: ${specifier.text}`);
@@ -189,20 +201,20 @@ function rejectUnsupportedImports(
   const live = (specifier: string): boolean => isLiveImport(specifier, sourceFile, dataRoot);
   const check = (node: ts.Node): void => {
     if (
-      ts.isExportDeclaration(node) &&
+      isExportDeclaration(node) &&
       node.moduleSpecifier &&
-      ts.isStringLiteral(node.moduleSpecifier) &&
+      isStringLiteral(node.moduleSpecifier) &&
       live(node.moduleSpecifier.text)
     ) {
       throw new Error(`Unsupported live data import: ${node.moduleSpecifier.text}`);
     }
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    if (isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       rejectDynamicImport(node, sourceFile, live);
     }
-    if (ts.isCallExpression(node) && isGlobImport(node)) {
+    if (isCallExpression(node) && isGlobImport(node)) {
       rejectGlobImport(node, sourceFile, live);
     }
-    ts.forEachChild(node, check);
+    node.forEachChild(check);
   };
   check(parsed);
 }
@@ -213,7 +225,7 @@ function importLoader(
   sourceFile: string,
   dataRoot: string,
 ): { loader: string; specifier: ts.StringLiteral } | undefined {
-  if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
+  if (!isImportDeclaration(statement) || !isStringLiteral(statement.moduleSpecifier)) {
     return undefined;
   }
   const specifier = statement.moduleSpecifier;
@@ -227,35 +239,35 @@ function importLoader(
 
 /** Replaces loader imports in a script without changing its other syntax or line count. */
 async function freezeScript(
+  api: API,
   script: string,
   sourceFile: string,
   outputFile: string,
   dataRoot: string,
   snapshotLoader: (loader: string) => Promise<string>,
 ): Promise<string> {
-  const parsed = ts.createSourceFile(
-    sourceFile,
-    script,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TS,
-  );
-  rejectUnsupportedImports(parsed, sourceFile, dataRoot);
-  let result = script;
-  /* oxlint-disable eslint/no-await-in-loop -- Reverse-order edits and loader execution stay deterministic. */
-  for (const statement of [...parsed.statements].reverse()) {
-    const match = importLoader(statement, sourceFile, dataRoot);
-    if (match === undefined) continue;
-    const target = await snapshotLoader(match.loader);
-    let replacement = relative(dirname(outputFile), target).split(sep).join("/");
-    if (!replacement.startsWith(".")) replacement = `./${replacement}`;
-    replacement = replacement.slice(0, -".ts".length);
-    const start = match.specifier.getStart(parsed) + 1;
-    const end = match.specifier.end - 1;
-    result = `${result.slice(0, start)}${replacement}${result.slice(end)}`;
+  const lease = api.createSourceFile(sourceFile, script, { scriptKind: ts.ScriptKind.TS });
+  try {
+    const parsed = lease.sourceFile;
+    rejectUnsupportedImports(parsed, sourceFile, dataRoot);
+    let result = script;
+    /* oxlint-disable eslint/no-await-in-loop -- Reverse-order edits and loader execution stay deterministic. */
+    for (const statement of [...parsed.statements].reverse()) {
+      const match = importLoader(statement, sourceFile, dataRoot);
+      if (match === undefined) continue;
+      const target = await snapshotLoader(match.loader);
+      let replacement = relative(dirname(outputFile), target).split(sep).join("/");
+      if (!replacement.startsWith(".")) replacement = `./${replacement}`;
+      replacement = replacement.slice(0, -".ts".length);
+      const start = match.specifier.getStart(parsed) + 1;
+      const end = match.specifier.end - 1;
+      result = `${result.slice(0, start)}${replacement}${result.slice(end)}`;
+    }
+    /* oxlint-enable eslint/no-await-in-loop */
+    return result;
+  } finally {
+    lease.dispose();
   }
-  /* oxlint-enable eslint/no-await-in-loop */
-  return result;
 }
 
 /** Finds the source range of a Markdown script block. */
@@ -301,6 +313,7 @@ export function createDataFreezer(
   outputRoot: string,
 ): DataFreezer {
   const dataRoot = join(docsRoot, ".vitepress/data");
+  const api = new API({ cwd: process.cwd() });
   const cache = new Map<string, Promise<string>>();
   const snapshotLoader = (loader: string): Promise<string> => {
     const existing = cache.get(loader);
@@ -310,7 +323,7 @@ export function createDataFreezer(
     return pending;
   };
   const freezeSource = (script: string, sourceFile: string, outputFile: string): Promise<string> =>
-    freezeScript(script, sourceFile, outputFile, dataRoot, snapshotLoader);
+    freezeScript(api, script, sourceFile, outputFile, dataRoot, snapshotLoader);
   return {
     async freeze(sourceFile, outputFile, content) {
       const env: { path: string; content?: string } = { path: sourceFile };
@@ -359,6 +372,9 @@ export function createDataFreezer(
       }
       /* oxlint-enable eslint/no-await-in-loop */
       return result;
+    },
+    dispose() {
+      api.close();
     },
   };
 }

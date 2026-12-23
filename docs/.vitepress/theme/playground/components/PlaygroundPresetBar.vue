@@ -6,7 +6,7 @@ const emit = defineEmits<{ select: [key: string] }>();
 </script>
 
 <template>
-  <div class="pg__presets" role="group" aria-label="Convention preset">
+  <div class="pg__presets" role="group" aria-label="Example preset">
     <button
       v-for="(preset, key) in presets"
       :key="key"

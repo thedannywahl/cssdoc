@@ -6,6 +6,7 @@ import { parseCssDocs } from "@cssdoc/core";
 import type { SectionKey } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { withTemporaryDirectory } from "../../../fixtures/tests/temporary-directories.ts";
 import { buildHtml, renderIndex, renderPage } from "../src/index.ts";
 import { sectionAnchorId, table } from "../src/sections.ts";
 import type { HtmlTheme } from "../src/theme.ts";
@@ -81,33 +82,27 @@ test.each(["</style>", "/* </STYLE with a comment */"])(
   (unsafeCss) => {
     const [entry] = parseCssDocs(css);
     const unsafeTheme = { ...theme, css: unsafeCss };
-    const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-unsafe-theme-"));
-    try {
+    withTemporaryDirectory("cssdoc-html-unsafe-theme-", (outDir) => {
       expect(() => renderPage(entry, { theme: unsafeTheme })).toThrow(TypeError);
       expect(() => renderIndex([entry], { theme: unsafeTheme })).toThrow(TypeError);
       expect(() =>
         buildHtml({ css, sourceKey: "components.css", outDir, theme: unsafeTheme }),
       ).toThrow(TypeError);
       expect(readdirSync(outDir)).toEqual([]);
-    } finally {
-      rmSync(outDir, { recursive: true, force: true });
-    }
+    });
   },
 );
 
 test("validates BCP 47 language tags before filesystem writes", () => {
   const [entry] = parseCssDocs(css);
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-invalid-language-"));
-  try {
+  withTemporaryDirectory("cssdoc-html-invalid-language-", (outDir) => {
     expect(() => renderPage(entry, { language: "en_US" })).toThrow(TypeError);
     expect(() => renderIndex([entry], { language: "en_US" })).toThrow(TypeError);
     expect(() =>
       buildHtml({ css, sourceKey: "components.css", outDir, language: "en_US" }),
     ).toThrow(TypeError);
     expect(readdirSync(outDir)).toEqual([]);
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("rejects empty theme IDs and unsupported contract versions", () => {

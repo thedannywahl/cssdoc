@@ -17,7 +17,8 @@ import {
  * @param options - Rendering and privacy options; absent lookups use the complete snapshot,
  * grouped by portable source keys when available.
  * @returns Projected records, retaining private content when requested.
- * @throws If custom block contracts are inconsistent or prose interpretations conflict.
+ * @throws If custom block contracts are inconsistent, inline tags lack an active configuration,
+ * or prose interpretations conflict.
  */
 export function projectPublicSnapshot(
   entries: readonly CssDocEntry[],
@@ -114,7 +115,8 @@ export function resolveSnapshotProseLinks(
  * @param entries - Original records, including private reference targets.
  * @param options - Rendering and privacy options.
  * @returns Projected public records or author records with prose links resolved.
- * @throws If custom block contracts are inconsistent or prose interpretations conflict.
+ * @throws If custom block contracts are inconsistent, inline tags lack an active configuration,
+ * or prose interpretations conflict.
  */
 export function projectRenderSnapshot(
   entries: readonly CssDocEntry[],

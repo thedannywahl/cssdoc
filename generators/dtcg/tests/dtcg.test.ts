@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createIndex, indexFromEntries } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { dynamicPartFamilyIndex } from "../../../packages/index/tests/dynamic-part-family-fixture.ts";
 import { toDtcg, writeDtcg } from "../src/index.ts";
 
 const CSS = `
@@ -32,11 +33,7 @@ test("toDtcg maps custom properties to DTCG tokens grouped by record", () => {
 });
 
 test("doesn't present dynamic class-part families as design tokens", () => {
-  const css = "/** @component card */ .card {} .card__item-aaaa {}";
-  const start = css.indexOf("aaaa");
-  const index = createIndex(css, {
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const index = dynamicPartFamilyIndex();
 
   expect(index.entries[0].parts[0]).toMatchObject({ name: "card__item-*", pattern: true });
   expect(toDtcg(index)).toEqual({});

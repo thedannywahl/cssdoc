@@ -19,7 +19,7 @@ import Playground020 from "../../.vitepress/theme/Playground020.vue";
 const presets020 = historicalPresets;
 
 test.each([
-  ["next", next, "d1b2b8bebb4215bee9977419b41b337f226de580f4bc3f89fd09f077400c48b7"],
+  ["next", next, "dd53cc1cba7b35423a448d8bc11d685296cb6b9f63e6d09e3ec55962fe426f0d"],
   ["0.20", presets020, "8fa7ee78e856f49a323245a7aae6d9e9b0d183c0f85205bbf0737a831b7582b8"],
 ])("%s presets preserve their complete example bytes", (_version, presets, hash) => {
   expect(createHash("sha256").update(JSON.stringify(presets)).digest("hex")).toBe(hash);
@@ -41,7 +41,7 @@ test("historical entries forward the release's diagram and property renderers", 
 
   expect(toMermaid).toHaveBeenCalledWith(entry.structure);
   expect(mdnUrlForType).toHaveBeenCalledWith(expect.any(String));
-  expect(wrapper.text()).toContain("resolved: 2rem");
+  expect(wrapper.text()).toContain("last assignment: 2rem");
 });
 
 test("0.20 renders and updates its historical playground", async () => {

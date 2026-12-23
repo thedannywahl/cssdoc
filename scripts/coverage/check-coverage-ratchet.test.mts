@@ -5,6 +5,8 @@ import { join, resolve } from "node:path";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
+import { parseCoverageReport } from "./check-coverage-ratchet.mts";
+
 const temporary: string[] = [];
 const script = resolve("scripts/coverage/check-coverage-ratchet.mts");
 const env = { ...process.env };
@@ -82,9 +84,19 @@ test.each([
   [{ packages: { example: { lines: { pct: -1 } } } }, "Invalid lines coverage for example"],
   [{ packages: { example: { lines: { pct: 101 } } } }, "Invalid lines coverage for example"],
   [{ packages: { example: { lines: { pct: "90" } } } }, "Invalid lines coverage for example"],
+  [{ packages: { example: { lines: { pct: Number.NaN } } } }, "Invalid lines coverage for example"],
+  [{ packages: { example: { lines: { pct: Infinity } } } }, "Invalid lines coverage for example"],
+  [
+    { packages: { example: { lines: { pct: 100 }, branches: { pct: -1 } } } },
+    "Invalid branches coverage for example",
+  ],
 ])("rejects malformed package coverage reports", (report, message) => {
-  const { result } = runRatchet(report);
+  expect(() => parseCoverageReport(report, "report.json")).toThrow(message);
+});
+
+test("the CLI rejects malformed reports", () => {
+  const { result } = runRatchet({ packages: { example: {} } });
 
   expect(result.status).not.toBe(0);
-  expect(result.stderr).toContain(message);
+  expect(result.stderr).toContain("Missing lines coverage for example");
 });

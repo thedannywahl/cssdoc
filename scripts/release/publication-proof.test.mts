@@ -23,6 +23,16 @@ const run = {
   conclusion: "failure",
 };
 const publish = { name: "publish", status: "completed", conclusion: "success" };
+const identityMismatches = [
+  { id: 601 },
+  { run_attempt: 1 },
+  { head_sha: "b".repeat(40) },
+  { head_branch: "release/2.3" },
+  { event: "pull_request" },
+  { path: ".github/workflows/release-sync.yml" },
+  { repository: { full_name: "attacker/cssdoc" } },
+  { head_repository: { full_name: "attacker/cssdoc" } },
+];
 
 test("recovery accepts successful publication despite a failed downstream job", () => {
   expect(() => assertPublishedRun(run, [{ jobs: [publish] }], expected)).not.toThrow();
@@ -53,16 +63,7 @@ test.each([
   ).toThrow("exact active");
 });
 
-test.each([
-  { id: 601 },
-  { run_attempt: 1 },
-  { head_sha: "b".repeat(40) },
-  { head_branch: "release/2.3" },
-  { event: "pull_request" },
-  { path: ".github/workflows/release-sync.yml" },
-  { repository: { full_name: "attacker/cssdoc" } },
-  { head_repository: { full_name: "attacker/cssdoc" } },
-])("active publication rejects mismatched identity: %j", (change) => {
+test.each(identityMismatches)("active publication rejects mismatched identity: %j", (change) => {
   expect(() =>
     assertPublishedRun(
       { ...run, status: "waiting", conclusion: null, ...change },
@@ -82,21 +83,14 @@ test("reports mismatched identity field names", () => {
   ).toThrow("Mismatched fields: head_sha, head_branch");
 });
 
-test.each([
-  { id: 601 },
-  { run_attempt: 1 },
-  { head_sha: "b".repeat(40) },
-  { head_branch: "release/2.3" },
-  { event: "pull_request" },
-  { path: ".github/workflows/release-sync.yml" },
-  { repository: { full_name: "attacker/cssdoc" } },
-  { head_repository: { full_name: "attacker/cssdoc" } },
-  { status: "in_progress" },
-])("recovery rejects mismatched publication identity: %j", (change) => {
-  expect(() => assertPublishedRun({ ...run, ...change }, [{ jobs: [publish] }], expected)).toThrow(
-    "exact completed",
-  );
-});
+test.each([...identityMismatches, { status: "in_progress" }])(
+  "recovery rejects mismatched publication identity: %j",
+  (change) => {
+    expect(() =>
+      assertPublishedRun({ ...run, ...change }, [{ jobs: [publish] }], expected),
+    ).toThrow("exact completed");
+  },
+);
 
 test.each([
   [],

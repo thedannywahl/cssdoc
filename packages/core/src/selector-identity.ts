@@ -75,28 +75,40 @@ function normalizeStateSelector(node: CssNode, state: SelectorNormalization): vo
 /** Normalizes one selector AST node or marks it unsupported. */
 function normalizeSelectorNode(node: CssNode, state: SelectorNormalization): void {
   normalizeStateSelector(node, state);
-  switch (node.type) {
-    case "ClassSelector":
-    case "IdSelector":
-    case "PseudoClassSelector":
-    case "PseudoElementSelector":
-      normalizeSelectorName(node);
-      return;
-    case "Identifier":
-      normalizeSelectorIdentifier(node, state);
-      return;
-    case "TypeSelector":
-      if (node.name.includes("\\") || node.name.includes("|")) state.unsupported = true;
-      return;
-    case "AttributeSelector":
-      normalizeSelectorAttribute(node);
-      return;
-    case "Raw":
-      if (!state.normalizedRaw.has(node)) state.unsupported = true;
-      break;
-    default:
-      break;
+  if (isNamedSelectorNode(node)) {
+    normalizeSelectorName(node);
+  } else if (node.type === "Identifier") {
+    normalizeSelectorIdentifier(node, state);
+  } else if (node.type === "TypeSelector") {
+    normalizeSelectorType(node, state);
+  } else if (node.type === "AttributeSelector") {
+    normalizeSelectorAttribute(node);
+  } else if (node.type === "Raw" && !state.normalizedRaw.has(node)) {
+    state.unsupported = true;
   }
+}
+
+/** Whether a node is a named selector node. */
+function isNamedSelectorNode(
+  node: CssNode,
+): node is Extract<
+  CssNode,
+  { type: "ClassSelector" | "IdSelector" | "PseudoClassSelector" | "PseudoElementSelector" }
+> {
+  return (
+    node.type === "ClassSelector" ||
+    node.type === "IdSelector" ||
+    node.type === "PseudoClassSelector" ||
+    node.type === "PseudoElementSelector"
+  );
+}
+
+/** Marks escaped or namespace type selectors unsupported. */
+function normalizeSelectorType(
+  node: Extract<CssNode, { type: "TypeSelector" }>,
+  state: SelectorNormalization,
+): void {
+  if (node.name.includes("\\") || node.name.includes("|")) state.unsupported = true;
 }
 
 /** Canonicalizes selector names while preserving class and ID case. */
@@ -138,12 +150,7 @@ function isSimpleModifierSelector(node: CssNode | null | undefined): boolean {
   if (node?.type === "PseudoClassSelector" && asciiLower(ident.decode(node.name)) === "is") {
     return false;
   }
-  return (
-    node?.type === "ClassSelector" ||
-    node?.type === "AttributeSelector" ||
-    node?.type === "IdSelector" ||
-    node?.type === "PseudoClassSelector"
-  );
+  return node?.type === "IdSelector" || isSimpleStateSelector(node);
 }
 
 /** Checks the selector node kinds accepted for a state subject. */
@@ -207,5 +214,7 @@ function parseSelectorKey(input: string, kind: SelectorMemberKind): SelectorKey 
 /** Parses and canonicalizes one selector-backed member subject. */
 export function selectorKey(input: string, kind: SelectorMemberKind): SelectorKey {
   const cacheKey = `${kind}\0${input}`;
-  return { ...cachedNormalization(selectorKeys, cacheKey, () => parseSelectorKey(input, kind)) };
+  return {
+    ...cachedNormalization(selectorKeys, cacheKey, () => parseSelectorKey(input, kind), 4096),
+  };
 }

@@ -142,11 +142,6 @@ const renderDiagram = async (): Promise<void> => {
         padding: 6,
         htmlLabels: true, // Enable rich text labels
         arrowMarkerAbsolute: true, // Better SVG compatibility
-        nodeDistance: 50, // Control node distribution
-      },
-      // Accessibility enhancements
-      accessibility: {
-        usemax: true,
       },
       // SVG optimization for smaller exports
       gantt: { useWidth: 100 },

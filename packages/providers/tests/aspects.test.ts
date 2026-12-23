@@ -99,60 +99,52 @@ test("suggests the configured release-stage vocabulary", () => {
   ]);
 });
 
-test("generic surface severities apply only to their authored tag scope", () => {
-  const index = createIndex(
-    "/** @component card */\n.card {}\n.card--busy {}\n.card__title {}\n.card::part(label) {}",
-  );
-  const diagnostics = lintModel(
-    index,
-    resolveRuleSeverities({ "undocumented-surface": "warn" }),
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    {
+const scopedSeverityCases: Array<{
+  title: string;
+  css: string;
+  options: Parameters<typeof createIndex>[1];
+  rule: "undocumented-surface" | "surface-not-found";
+  tags: NonNullable<Parameters<typeof lintModel>[6]>;
+}> = [
+  {
+    title: "generic surface severities apply only to their authored tag scope",
+    css: "/** @component card */\n.card {}\n.card--busy {}\n.card__title {}\n.card::part(label) {}",
+    options: undefined,
+    rule: "undocumented-surface",
+    tags: {
       modifier: { "undocumented-surface": "off" },
       part: { "undocumented-surface": "error" },
       csspart: { "undocumented-surface": "off" },
     },
-  );
-
-  expect(diagnostics).toContainEqual(
-    expect.objectContaining({
-      rule: "undocumented-surface",
-      tag: "part",
-      severity: "error",
-    }),
-  );
-  expect(
-    diagnostics.filter((diagnostic) => diagnostic.rule === "undocumented-surface"),
-  ).toHaveLength(1);
-});
-
-test("surface-not-found severities preserve modifier and part scopes", () => {
-  const index = createIndex(
-    "/** @component card\n * @modifier -missing\n * @part .missing\n */\n.card {}",
-    { modifierConvention: "rscss" },
-  );
-  const diagnostics = lintModel(
-    index,
-    resolveRuleSeverities({ "surface-not-found": "warn" }),
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    {
+  },
+  {
+    title: "surface-not-found severities preserve modifier and part scopes",
+    css: "/** @component card\n * @modifier -missing\n * @part .missing\n */\n.card {}",
+    options: { modifierConvention: "rscss" },
+    rule: "surface-not-found",
+    tags: {
       modifier: { "surface-not-found": "off" },
       part: { "surface-not-found": "error" },
     },
+  },
+];
+
+test.each(scopedSeverityCases)("$title", ({ css, options, rule, tags }) => {
+  const index = createIndex(css, options);
+  const diagnostics = lintModel(
+    index,
+    resolveRuleSeverities({ [rule]: "warn" }),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    tags,
   );
 
   expect(diagnostics).toContainEqual(
-    expect.objectContaining({ rule: "surface-not-found", tag: "part", severity: "error" }),
+    expect.objectContaining({ rule, tag: "part", severity: "error" }),
   );
-  expect(diagnostics.filter((diagnostic) => diagnostic.rule === "surface-not-found")).toHaveLength(
-    1,
-  );
+  expect(diagnostics.filter((diagnostic) => diagnostic.rule === rule)).toHaveLength(1);
 });
 
 test("validates property values and resolves custom function documentation", () => {

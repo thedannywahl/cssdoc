@@ -62,22 +62,25 @@ vi.mock(import("../../docs/scripts/retire-archived-playground.mts"), async (impo
   };
 });
 
-vi.mock(import("../../docs/scripts/snapshot-release.mts"), () => ({
-  snapshotDocs: vi.fn<typeof snapshotDocs>((_root, output) => {
+vi.mock(import("../../docs/scripts/snapshot-release.mts"), () => {
+  const writeFrozenDocs = (output: string) => {
     mkdirSync(join(output, "reference"), { recursive: true });
     writeFileSync(join(output, "reference/index.md"), "# Frozen API\n");
     writeFileSync(join(output, "index.md"), "# Frozen current\n");
-    return Promise.resolve();
-  }),
-  snapshotRelease: vi.fn<typeof snapshotRelease>((_root, target, _release, output) => {
-    mkdirSync(join(target, "playground/dist"), { recursive: true });
-    writeFileSync(join(target, "playground/dist/playground.js"), "export default {};\n");
-    mkdirSync(join(output, "reference"), { recursive: true });
-    writeFileSync(join(output, "reference/index.md"), "# Frozen API\n");
-    writeFileSync(join(output, "index.md"), "# Frozen current\n");
-    return Promise.resolve();
-  }),
-}));
+  };
+  return {
+    snapshotDocs: vi.fn<typeof snapshotDocs>((_root, output) => {
+      writeFrozenDocs(output);
+      return Promise.resolve();
+    }),
+    snapshotRelease: vi.fn<typeof snapshotRelease>((_root, target, _release, output) => {
+      mkdirSync(join(target, "playground/dist"), { recursive: true });
+      writeFileSync(join(target, "playground/dist/playground.js"), "export default {};\n");
+      writeFrozenDocs(output);
+      return Promise.resolve();
+    }),
+  };
+});
 
 const directories: string[] = [];
 const Provenance = type({ hash: "string", source: "string" });
@@ -133,6 +136,33 @@ function addLegacyPlayground(root: string) {
   for (const [file, content] of Object.entries(files)) {
     writeFileSync(join(current, file), content);
   }
+}
+
+function failRegistryWrite() {
+  const write = vi.mocked(writeFileSync).getMockImplementation();
+  if (!write) throw new Error("Missing file writer");
+  vi.mocked(writeFileSync).mockImplementation((path, ...args) => {
+    if (String(path).endsWith("versions.jsonc")) throw new Error("registry write failed");
+    write(path, ...args);
+  });
+  return () => vi.mocked(writeFileSync).mockImplementation(write);
+}
+
+async function preparePreview(root: string, registry: string) {
+  await syncDocsVersion(root, "1.0.0-beta.1");
+  return readFileSync(registry, "utf8");
+}
+
+function expectExistingCurrent(root: string) {
+  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+}
+
+function retainedPromotion(root: string) {
+  const retained = readdirSync(join(root, "docs")).filter((name) => name.startsWith(".promotion-"));
+
+  expect(retained).toHaveLength(1);
+
+  return join(root, "docs", retained[0]);
 }
 
 test("writes a preview registry that passes the workspace formatter unchanged", async () => {
@@ -207,19 +237,14 @@ test("restores the 0.20 playground and links when promotion fails after archivin
     "guide/playground.md",
   ];
   const originals = files.map((file) => readFileSync(join(current, file), "utf8"));
-  const originalWrite = vi.mocked(writeFileSync).getMockImplementation();
-  if (!originalWrite) throw new Error("Missing file writer");
-  vi.mocked(writeFileSync).mockImplementation((path, ...args) => {
-    if (String(path).endsWith("versions.jsonc")) throw new Error("registry write failed");
-    originalWrite(path, ...args);
-  });
+  const restoreWrite = failRegistryWrite();
   try {
     await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("registry write failed");
     expect(files.map((file) => readFileSync(join(current, file), "utf8"))).toEqual(originals);
     expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
     expect(parseDocsVersions(readFileSync(registry, "utf8")).latest).toBe("0.20");
   } finally {
-    vi.mocked(writeFileSync).mockImplementation(originalWrite);
+    restoreWrite();
   }
 });
 
@@ -255,7 +280,17 @@ test("retires a later archive's playground, navigation, and Markdown links", asy
       "",
     ].join("\n"),
   );
-  writeFileSync(join(current, "guide/index.md"), "[Try it](../playground#example)\n");
+  writeFileSync(
+    join(current, "guide/index.md"),
+    [
+      "[Try it](../playground#example)",
+      "[HTML](../playground.html?example=1)",
+      "[Markdown](../playground.md)",
+      "[Folder](../playground/)",
+      "[External](https://example.test/playground.html)",
+      "",
+    ].join("\n"),
+  );
   writeFileSync(
     join(current, "snapshot/sidebar.json"),
     JSON.stringify({
@@ -274,7 +309,10 @@ test("retires a later archive's playground, navigation, and Markdown links", asy
   expect(home).not.toContain("link: /playground");
   expect(home).toContain("See [guides](/guide/).");
   expect(home).toContain("[example](/playground)");
-  expect(readFileSync(join(archive, "guide/index.md"), "utf8")).not.toContain("playground");
+  expect(readFileSync(join(archive, "guide/index.md"), "utf8")).toContain(
+    "[External](https://example.test/playground.html)",
+  );
+  expect(readFileSync(join(archive, "guide/index.md"), "utf8")).not.toContain("../playground");
   expect(JSON.parse(readFileSync(join(archive, "snapshot/sidebar.json"), "utf8"))).toEqual({
     "/": [{ text: "Guide", link: "/guide/" }],
   });
@@ -346,7 +384,8 @@ test("captures every exact prerelease schema and promotes a frozen stable snapsh
   await syncDocsVersion(root, "1.0.0-beta.1");
 
   expect(parseDocsVersions(readFileSync(registry, "utf8")).next).toBe("next");
-  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+
+  expectExistingCurrent(root);
 
   const first = readFileSync(
     join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json"),
@@ -416,8 +455,7 @@ test("rejects schema replacement and leaves the release registry unchanged", asy
 
 test("resuming requires the same prepared release tag at HEAD", async () => {
   const { root, registry } = fixture();
-  await syncDocsVersion(root, "1.0.0-beta.1");
-  const before = readFileSync(registry, "utf8");
+  const before = await preparePreview(root, registry);
   vi.mocked(execFileSync).mockReturnValueOnce("v1.0.0-beta.1\n");
 
   await expect(syncDocsVersion(root, "1.0.0-beta.1")).rejects.toThrow("already exists");
@@ -470,8 +508,7 @@ test("refreshes stale snapshots for an untagged prepared preview", async () => {
 
 test("refuses to refresh an already tagged preview or change its npm channel", async () => {
   const { root, registry, schema } = fixture();
-  await syncDocsVersion(root, "1.0.0-beta.1");
-  const before = readFileSync(registry, "utf8");
+  const before = await preparePreview(root, registry);
   const snapshot = join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json");
   const original = readFileSync(snapshot, "utf8");
   writeFileSync(schema, '{"changed":true}\n');
@@ -488,8 +525,7 @@ test("refuses to refresh an already tagged preview or change its npm channel", a
 
 test("doesn't change a preview when its remote tag cannot be checked", async () => {
   const { root, registry } = fixture();
-  await syncDocsVersion(root, "1.0.0-beta.1");
-  const before = readFileSync(registry, "utf8");
+  const before = await preparePreview(root, registry);
   vi.mocked(execFileSync)
     .mockReturnValueOnce("")
     .mockImplementationOnce(() => {
@@ -502,8 +538,7 @@ test("doesn't change a preview when its remote tag cannot be checked", async () 
 
 test("restores the preview snapshot when replacement fails", async () => {
   const { root, registry, schema } = fixture();
-  await syncDocsVersion(root, "1.0.0-beta.1");
-  const before = readFileSync(registry, "utf8");
+  const before = await preparePreview(root, registry);
   const snapshot = join(root, "docs/releases/1.0.0-beta.1/snapshot/cssdoc.schema.json");
   const original = readFileSync(snapshot, "utf8");
   writeFileSync(schema, '{"changed":true}\n');
@@ -539,7 +574,8 @@ test("failed stable snapshots don't promote docs or leave partial artifacts", as
   await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("snapshot build failed");
   expect(readFileSync(registry, "utf8")).toBe(before);
   expect(existsSync(join(root, "docs/releases/1.0.0"))).toBe(false);
-  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+
+  expectExistingCurrent(root);
 });
 
 test("stable patches use stable sources without archiving their line or inventing a preview", async () => {
@@ -578,7 +614,8 @@ test("rejects a docs refresh on the wrong branch or with current edits", async (
     .mockReturnValueOnce(" M docs/current/index.md\n");
 
   await expect(refreshCurrentDocs(root)).rejects.toThrow("before refreshing");
-  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+
+  expectExistingCurrent(root);
 });
 
 test("explicit topic refresh uses matching stable sources without changing release metadata", async () => {
@@ -603,7 +640,8 @@ test.each(["main", "release/1.0", ""])(
     vi.mocked(execFileSync).mockReturnValueOnce(branch);
 
     await expect(refreshCurrentDocs(root, true)).rejects.toThrow("release/0.20");
-    expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+
+    expectExistingCurrent(root);
   },
 );
 
@@ -617,7 +655,8 @@ test.each(["0.21.0-beta.1", "0.20.2"])(
     await expect(refreshCurrentDocs(root, true)).rejects.toThrow(
       "requires workspace version 0.20.1",
     );
-    expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+
+    expectExistingCurrent(root);
   },
 );
 
@@ -629,7 +668,8 @@ test("topic opt-in still refuses to overwrite uncommitted current docs", async (
     .mockReturnValueOnce(" M docs/current/index.md\n");
 
   await expect(refreshCurrentDocs(root, true)).rejects.toThrow("before refreshing");
-  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+
+  expectExistingCurrent(root);
 });
 
 test("keeps current docs when a docs-only snapshot fails", async () => {
@@ -639,7 +679,8 @@ test("keeps current docs when a docs-only snapshot fails", async () => {
   vi.mocked(snapshotDocs).mockRejectedValueOnce(new Error("snapshot failed"));
 
   await expect(refreshCurrentDocs(root)).rejects.toThrow("snapshot failed");
-  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+
+  expectExistingCurrent(root);
 });
 
 test("stable patches retain a newer preview and can resume the stable release", async () => {
@@ -673,7 +714,9 @@ test("promotion refuses to overwrite an existing archive", async () => {
 
   await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("Refusing to overwrite archive");
   expect(readFileSync(registry, "utf8")).toBe(before);
-  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+
+  expectExistingCurrent(root);
+
   expect(readFileSync(join(root, "docs/archive/0.20/index.md"), "utf8")).toBe(
     "# Retained archive\n",
   );
@@ -693,27 +736,25 @@ test("refuses existing stable artifacts without changing them", async () => {
   );
   expect(readFileSync(join(target, "retained.txt"), "utf8")).toBe("keep\n");
   expect(readFileSync(registry, "utf8")).toBe(before);
-  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+
+  expectExistingCurrent(root);
 });
 
 test("a registry write failure restores the previous current tree and removes the new archive", async () => {
   const { root, registry } = fixture();
   const before = readFileSync(registry, "utf8");
-  const original = vi.mocked(writeFileSync).getMockImplementation();
-  if (!original) throw new Error("Missing file writer");
-  vi.mocked(writeFileSync).mockImplementation((path, ...args) => {
-    if (String(path).endsWith("versions.jsonc")) throw new Error("registry write failed");
-    original(path, ...args);
-  });
+  const restoreWrite = failRegistryWrite();
 
   try {
     await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("registry write failed");
     expect(readFileSync(registry, "utf8")).toBe(before);
-    expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+
+    expectExistingCurrent(root);
+
     expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
     expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
   } finally {
-    vi.mocked(writeFileSync).mockImplementation(original);
+    restoreWrite();
   }
 });
 
@@ -729,7 +770,9 @@ test("a registry rename failure restores both authoring trees along with frozen 
   try {
     await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("registry rename failed");
     expect(readFileSync(registry, "utf8")).toBe(before);
-    expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+
+    expectExistingCurrent(root);
+
     expect(readFileSync(join(root, "docs/stable/index.md"), "utf8")).toBe("# Stable sources\n");
     expect(readFileSync(join(root, "docs/next/index.md"), "utf8")).toBe("# Working preview\n");
     expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
@@ -741,13 +784,9 @@ test("a registry rename failure restores both authoring trees along with frozen 
 test("keeps a recoverable current backup if rollback itself fails", async () => {
   const { root, registry } = fixture();
   const before = readFileSync(registry, "utf8");
-  const write = vi.mocked(writeFileSync).getMockImplementation();
   const rename = vi.mocked(renameSync).getMockImplementation();
-  if (!write || !rename) throw new Error("Missing filesystem operations");
-  vi.mocked(writeFileSync).mockImplementation((path, ...args) => {
-    if (String(path).endsWith("versions.jsonc")) throw new Error("registry write failed");
-    write(path, ...args);
-  });
+  if (!rename) throw new Error("Missing filesystem operations");
+  const restoreWrite = failRegistryWrite();
   vi.mocked(renameSync).mockImplementation((from, to) => {
     if (String(from).endsWith("/previous")) throw new Error("restore failed");
     rename(from, to);
@@ -755,17 +794,12 @@ test("keeps a recoverable current backup if rollback itself fails", async () => 
   try {
     await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("restore failed");
 
-    const retained = readdirSync(join(root, "docs")).filter((name) =>
-      name.startsWith(".promotion-"),
-    );
+    const retained = retainedPromotion(root);
 
-    expect(retained).toHaveLength(1);
-    expect(readFileSync(join(root, "docs", retained[0], "previous/index.md"), "utf8")).toBe(
-      "# Existing current\n",
-    );
+    expect(readFileSync(join(retained, "previous/index.md"), "utf8")).toBe("# Existing current\n");
     expect(readFileSync(registry, "utf8")).toBe(before);
   } finally {
-    vi.mocked(writeFileSync).mockImplementation(write);
+    restoreWrite();
     vi.mocked(renameSync).mockImplementation(rename);
   }
 });
@@ -857,12 +891,7 @@ test("restores the source trees even when restoring the archived playground fail
   addLegacyPlayground(root);
   const before = readFileSync(registry, "utf8");
   const originalIndex = readFileSync(join(root, "docs/current/index.md"), "utf8");
-  const write = vi.mocked(writeFileSync).getMockImplementation();
-  if (!write) throw new Error("Missing file writer");
-  vi.mocked(writeFileSync).mockImplementation((path, ...args) => {
-    if (String(path).endsWith("versions.jsonc")) throw new Error("registry write failed");
-    write(path, ...args);
-  });
+  const restoreWrite = failRegistryWrite();
   vi.mocked(restoreArchivedPlayground).mockImplementationOnce(() => {
     throw new Error("playground restore failed");
   });
@@ -874,16 +903,11 @@ test("restores the source trees even when restoring the archived playground fail
     expect(existsSync(join(root, "docs/archive/0.20"))).toBe(false);
     expect(readFileSync(registry, "utf8")).toBe(before);
 
-    const retained = readdirSync(join(root, "docs")).filter((name) =>
-      name.startsWith(".promotion-"),
-    );
+    const retained = retainedPromotion(root);
 
-    expect(retained).toHaveLength(1);
-    expect(
-      readFileSync(join(root, "docs", retained[0], "playground-backup/index.md"), "utf8"),
-    ).toBe(originalIndex);
+    expect(readFileSync(join(retained, "playground-backup/index.md"), "utf8")).toBe(originalIndex);
   } finally {
-    vi.mocked(writeFileSync).mockImplementation(write);
+    restoreWrite();
   }
 });
 
@@ -910,5 +934,6 @@ test("promotion never carries an examples folder into an archive", async () => {
   });
 
   await expect(syncDocsVersion(root, "1.0.0")).rejects.toThrow("examples before promoting");
-  expect(readFileSync(join(root, "docs/current/index.md"), "utf8")).toBe("# Existing current\n");
+
+  expectExistingCurrent(root);
 });

@@ -1,7 +1,6 @@
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PassThrough } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
@@ -9,23 +8,125 @@ import { CssDocConfigFile } from "@cssdoc/config";
 import * as configApi from "@cssdoc/config";
 import { CSSDOC_MODEL_SCHEMA_VERSION } from "@cssdoc/core";
 import { expect, test, vi } from "vite-plus/test";
-import {
-  createMessageConnection,
-  StreamMessageReader,
-  StreamMessageWriter,
-} from "vscode-languageserver/node";
+import type { createMessageConnection } from "vscode-languageserver/node";
 
 import type { LspDiagnostic } from "../src/service.ts";
 import {
-  startLanguageServer,
-  transport,
+  closeDocumentAndShutdown,
+  createTestClient,
   disposeServer,
   expectDiagnosticPresence,
   expectMatchingCliReference,
+  initializeTestWorkspace,
+  openTestCssDocument,
+  watchedFileChange,
 } from "./server-fixture.ts";
 
 const waitForPublications = (actual: string[], expected: string[]) =>
   vi.waitFor(() => expect(actual).toEqual(expect.arrayContaining(expected)), { timeout: 10_000 });
+
+async function initializeWorkspace(client: ReturnType<typeof createTestClient>, dir: string) {
+  await initializeTestWorkspace(client, dir);
+  await client.sendNotification("initialized", {});
+}
+
+async function initializeSettingsClient(
+  client: ReturnType<typeof createTestClient>,
+  dir: string,
+  messages: string[],
+) {
+  client.onNotification("window/showMessage", (message: { message: string }) => {
+    messages.push(message.message);
+  });
+  client.listen();
+  await initializeTestWorkspace(client, dir, {
+    capabilities: { workspace: { configuration: true } },
+  });
+  await client.sendNotification("initialized", {});
+}
+
+function createTestServer(dir: string) {
+  const client = createTestClient();
+  return Object.assign(client, {
+    [Symbol.dispose]() {
+      disposeServer(client, dir);
+    },
+  });
+}
+
+function createProjectDirectories(dir: string) {
+  const alphaDir = join(dir, "alpha");
+  const betaDir = join(dir, "beta");
+  mkdirSync(alphaDir);
+  mkdirSync(betaDir);
+  return { alphaDir, betaDir };
+}
+
+type ProviderSpy = {
+  mock: { calls: Array<Parameters<typeof configApi.resolveProviders>> };
+  mockClear: () => unknown;
+};
+
+async function expectOnlyProjectRefreshed(
+  resolve: ProviderSpy,
+  expectedConfig: string,
+  unrelatedConfig: string,
+) {
+  await vi.waitFor(() =>
+    expect(resolve).toHaveBeenCalledWith(
+      expect.objectContaining({ filePath: expectedConfig }),
+      expect.anything(),
+    ),
+  );
+
+  expect(resolve.mock.calls.map(([config]) => config.filePath)).not.toContain(unrelatedConfig);
+}
+
+function providerRefreshAssertions(
+  client: ReturnType<typeof createTestClient>,
+  resolve: ProviderSpy,
+  expectedConfig: string,
+  unrelatedConfig: string,
+) {
+  return async (method: string, params: object): Promise<void> => {
+    resolve.mockClear();
+    await client.sendNotification(method, params);
+    await expectOnlyProjectRefreshed(resolve, expectedConfig, unrelatedConfig);
+  };
+}
+
+const waitForMissingConfigVersion = (messages: string[]) =>
+  vi.waitFor(() =>
+    expect(messages.some((message) => message.includes("Missing required configVersion"))).toBe(
+      true,
+    ),
+  );
+
+async function initializeMarkdownHover(client: ReturnType<typeof createTestClient>, dir: string) {
+  await initializeTestWorkspace(client, dir, {
+    capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
+  });
+  await client.sendNotification("initialized", {});
+}
+
+function collectDiagnostics(client: ReturnType<typeof createTestClient>, uri: string) {
+  const publications: LspDiagnostic[][] = [];
+  client.onNotification(
+    "textDocument/publishDiagnostics",
+    (params: { uri: string; diagnostics: LspDiagnostic[] }) => {
+      if (params.uri === uri) publications.push(params.diagnostics);
+    },
+  );
+  return publications;
+}
+
+async function requestFirstClassHover(client: ReturnType<typeof createTestClient>, uri: string) {
+  const hover = await client.sendRequest<{ contents: { value: string } }>("textDocument/hover", {
+    textDocument: { uri },
+    position: { line: 0, character: 13 },
+  });
+  return hover;
+}
 
 test("loads each governing config once per rebuild and reloads after a watched change", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
@@ -36,54 +137,34 @@ test("loads each governing config once per rebuild and reloads after a watched c
     writeFileSync(join(dir, name, "style.css"), `/** @component ${name} */ .${name} {}`);
   }
   const loadFile = vi.spyOn(CssDocConfigFile, "loadFile");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  using client = createTestServer(dir);
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, dir);
 
     expect(loadFile).toHaveBeenCalledOnce();
 
     await client.sendNotification("initialized", {});
     writeFileSync(config, '{"configVersion": 1, "rules": {"missing-summary": "warn"}}');
-    await client.sendNotification("workspace/didChangeWatchedFiles", {
-      changes: [{ uri: pathToFileURL(config).href, type: 2 }],
-    });
+    await client.sendNotification("workspace/didChangeWatchedFiles", watchedFileChange(config));
     await vi.waitFor(() => expect(loadFile).toHaveBeenCalledTimes(2));
     await client.sendRequest("shutdown");
   } finally {
     loadFile.mockRestore();
-    disposeServer(client, dir);
   }
 });
 
 test("initialization warns about removed source options and starts", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-legacy-initialize-"));
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const warnings: string[] = [];
   client.onNotification("window/logMessage", (message: { message: string }) => {
     warnings.push(message.message);
   });
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
+    await initializeTestWorkspace(client, dir, {
       initializationOptions: { css: [], include: [], exclude: [] },
-      capabilities: {},
     });
     await vi.waitFor(() => expect(warnings).toHaveLength(3));
 
@@ -111,19 +192,11 @@ test.each([
       writeFileSync(join(folder, "cssdoc.json"), '{"configVersion": 1, "sources": []}');
     }
     const loadFile = vi.spyOn(CssDocConfigFile, "loadFile");
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer();
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    using client = createTestServer(dir);
     client.listen();
     try {
-      await client.sendRequest("initialize", {
-        processId: null,
-        rootUri: pathToFileURL(dir).href,
+      await initializeTestWorkspace(client, dir, {
         initializationOptions,
-        capabilities: {},
       });
       const loaded = new Set(loadFile.mock.calls.map(([path]) => path));
 
@@ -133,7 +206,6 @@ test.each([
       await client.sendRequest("shutdown");
     } finally {
       loadFile.mockRestore();
-      disposeServer(client, dir);
     }
   },
 );
@@ -153,24 +225,10 @@ test("waits for workspace exclusions before discovery but reports configs of ope
   const settings = Promise.withResolvers<unknown[]>();
   const requests = vi.fn<() => Promise<unknown[]>>(() => settings.promise);
   const messages: string[] = [];
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  using client = createTestServer(dir);
   client.onRequest("workspace/configuration", requests);
-  client.onNotification("window/showMessage", (message: { message: string }) => {
-    messages.push(message.message);
-  });
-  client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: { workspace: { configuration: true } },
-    });
-    await client.sendNotification("initialized", {});
+    await initializeSettingsClient(client, dir, messages);
     await vi.waitFor(() => expect(requests).toHaveBeenCalledOnce());
     await delay(300);
 
@@ -187,16 +245,10 @@ test("waits for workspace exclusions before discovery but reports configs of ope
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "css", version: 1, text: ".example {}" },
     });
-    await vi.waitFor(() =>
-      expect(messages.some((message) => message.includes("Missing required configVersion"))).toBe(
-        true,
-      ),
-    );
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await waitForMissingConfigVersion(messages);
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     loadFile.mockRestore();
-    disposeServer(client, dir);
   }
 });
 
@@ -207,34 +259,16 @@ test("continues discovery and reports errors when workspace settings fail", asyn
   writeFileSync(join(nested, "cssdoc.json"), "{}");
   const warnings: string[] = [];
   const messages: string[] = [];
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.onRequest("workspace/configuration", () => {
     throw new Error("settings unavailable");
   });
   client.onNotification("window/logMessage", (message: { message: string }) => {
     warnings.push(message.message);
   });
-  client.onNotification("window/showMessage", (message: { message: string }) => {
-    messages.push(message.message);
-  });
-  client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: { workspace: { configuration: true } },
-    });
-    await client.sendNotification("initialized", {});
-    await vi.waitFor(() =>
-      expect(messages.some((message) => message.includes("Missing required configVersion"))).toBe(
-        true,
-      ),
-    );
+    await initializeSettingsClient(client, dir, messages);
+    await waitForMissingConfigVersion(messages);
 
     expect(warnings.some((message) => message.includes("Cannot load cssdoc client settings"))).toBe(
       true,
@@ -253,27 +287,13 @@ test("rescans nested configs when workspace exclusions change", async () => {
   writeFileSync(join(nested, "cssdoc.json"), "{}");
   let excluded = true;
   const messages: string[] = [];
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const requests = vi.fn<() => unknown[]>(() => [
     { editor: { providerScanExclude: excluded ? ["nested"] : [] } },
   ]);
   client.onRequest("workspace/configuration", requests);
-  client.onNotification("window/showMessage", (message: { message: string }) => {
-    messages.push(message.message);
-  });
-  client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: { workspace: { configuration: true } },
-    });
-    await client.sendNotification("initialized", {});
+    await initializeSettingsClient(client, dir, messages);
     await vi.waitFor(() => expect(requests).toHaveBeenCalledOnce());
     await delay(350);
 
@@ -281,11 +301,7 @@ test("rescans nested configs when workspace exclusions change", async () => {
 
     excluded = false;
     await client.sendNotification("workspace/didChangeConfiguration", { settings: null });
-    await vi.waitFor(() =>
-      expect(messages.some((message) => message.includes("Missing required configVersion"))).toBe(
-        true,
-      ),
-    );
+    await waitForMissingConfigVersion(messages);
     await client.sendRequest("shutdown");
   } finally {
     disposeServer(client, dir);
@@ -306,30 +322,12 @@ test("project diagnostics resolve source-qualified references against unsaved si
   const projectLoader = configApi.createProjectLoader();
   const forget = vi.spyOn(projectLoader, "forgetOverride");
   const createLoader = vi.spyOn(configApi, "createProjectLoader").mockReturnValue(projectLoader);
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
-  const publications: LspDiagnostic[][] = [];
-  client.onNotification(
-    "textDocument/publishDiagnostics",
-    (params: { uri: string; diagnostics: (typeof publications)[number] }) => {
-      if (params.uri === childUri) publications.push(params.diagnostics);
-    },
-  );
+  using client = createTestServer(dir);
+  const publications = collectDiagnostics(client, childUri);
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
-    await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri: childUri, languageId: "css", version: 1, text: childText },
-    });
+    await initializeWorkspace(client, dir);
+    await openTestCssDocument(client, childUri, childText);
     await vi.waitFor(() => expect(publications.length).toBeGreaterThan(0));
     expectDiagnosticPresence(publications.at(-1), "reference-not-found", false);
     await client.sendNotification("textDocument/didOpen", {
@@ -368,7 +366,6 @@ test("project diagnostics resolve source-qualified references against unsaved si
   } finally {
     createLoader.mockRestore();
     forget.mockRestore();
-    disposeServer(client, dir);
   }
 });
 
@@ -385,33 +382,13 @@ test("content refresh skips discovery while a queued watched change still discov
   writeFileSync(base, baseText);
   writeFileSync(child, childText);
   const discover = vi.spyOn(configApi, "discoverProjectSources");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
-  const publications: LspDiagnostic[][] = [];
-  client.onNotification(
-    "textDocument/publishDiagnostics",
-    (params: { uri: string; diagnostics: LspDiagnostic[] }) => {
-      if (params.uri === childUri) publications.push(params.diagnostics);
-    },
-  );
+  using client = createTestServer(dir);
+  const publications = collectDiagnostics(client, childUri);
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
-    await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri: childUri, languageId: "css", version: 1, text: childText },
-    });
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri: baseUri, languageId: "css", version: 1, text: baseText },
-    });
+    await initializeWorkspace(client, dir);
+    await openTestCssDocument(client, childUri, childText);
+    await openTestCssDocument(client, baseUri, baseText);
     await vi.waitFor(() => expect(publications.length).toBeGreaterThanOrEqual(1));
     discover.mockClear();
     await client.sendNotification("textDocument/didChange", {
@@ -442,7 +419,6 @@ test("content refresh skips discovery while a queued watched change still discov
     await client.sendRequest("shutdown");
   } finally {
     discover.mockRestore();
-    disposeServer(client, dir);
   }
 });
 
@@ -468,20 +444,10 @@ test("saving unrelated documents skips discovery but sources and providers refre
   writeFileSync(join(dir, "vendor.css"), "/** @component widget */ .widget {}");
   const discover = vi.spyOn(configApi, "discoverProjectSources");
   const resolve = vi.spyOn(configApi, "resolveProviders");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  using client = createTestServer(dir);
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
-    await client.sendNotification("initialized", {});
+    await initializeWorkspace(client, dir);
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri: unrelated, languageId: "javascript", version: 1, text: "const x = 1;" },
     });
@@ -500,9 +466,7 @@ test("saving unrelated documents skips discovery but sources and providers refre
 
     const text = "/** @component card */ .card {}";
     writeFileSync(newPath, text);
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri: newUri, languageId: "css", version: 1, text },
-    });
+    await openTestCssDocument(client, newUri, text);
     await delay(400);
     discover.mockClear();
     await client.sendNotification("textDocument/didSave", { textDocument: { uri: newUri } });
@@ -510,14 +474,7 @@ test("saving unrelated documents skips discovery but sources and providers refre
       expect(discover).toHaveBeenCalledWith(expect.objectContaining({ filePath: configPath })),
     );
 
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: {
-        uri: providerUri,
-        languageId: "css",
-        version: 1,
-        text: "/** @component widget */ .widget {}",
-      },
-    });
+    await openTestCssDocument(client, providerUri, "/** @component widget */ .widget {}");
     await delay(400);
     discover.mockClear();
     await client.sendNotification("textDocument/didSave", { textDocument: { uri: providerUri } });
@@ -536,7 +493,6 @@ test("saving unrelated documents skips discovery but sources and providers refre
   } finally {
     discover.mockRestore();
     resolve.mockRestore();
-    disposeServer(client, dir);
   }
 });
 
@@ -550,20 +506,10 @@ test("saving unrelated JSON skips discovery but saving an extended config reload
   writeFileSync(basePath, '{"configVersion": 1}');
   const discover = vi.spyOn(configApi, "discoverProjectSources");
   const loadFile = vi.spyOn(CssDocConfigFile, "loadFile");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  using client = createTestServer(dir);
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
-    await client.sendNotification("initialized", {});
+    await initializeWorkspace(client, dir);
     await Promise.all(
       [unrelatedUri, baseUri].map((uri) =>
         client.sendNotification("textDocument/didOpen", {
@@ -589,16 +535,12 @@ test("saving unrelated JSON skips discovery but saving an extended config reload
   } finally {
     discover.mockRestore();
     loadFile.mockRestore();
-    disposeServer(client, dir);
   }
 });
 
 test("content refresh rebuilds only the affected project scope", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-refresh-scope-"));
-  const alphaDir = join(dir, "alpha");
-  const betaDir = join(dir, "beta");
-  mkdirSync(alphaDir);
-  mkdirSync(betaDir);
+  const { alphaDir, betaDir } = createProjectDirectories(dir);
   const alpha = join(alphaDir, "style.css");
   const beta = join(betaDir, "style.css");
   const alphaUri = pathToFileURL(alpha).href;
@@ -614,30 +556,16 @@ test("content refresh rebuilds only the affected project scope", async () => {
   writeFileSync(alpha, alphaText);
   writeFileSync(beta, betaText);
   const resolve = vi.spyOn(configApi, "resolveProviders");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  using client = createTestServer(dir);
   const publications: string[] = [];
   client.onNotification("textDocument/publishDiagnostics", (params: { uri: string }) => {
     publications.push(params.uri);
   });
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
-    await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri: alphaUri, languageId: "css", version: 1, text: alphaText },
-    });
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri: betaUri, languageId: "css", version: 1, text: betaText },
-    });
+    await initializeWorkspace(client, dir);
+    await openTestCssDocument(client, alphaUri, alphaText);
+    await openTestCssDocument(client, betaUri, betaText);
     await waitForPublications(publications, [alphaUri, betaUri]);
 
     expect(resolve).toHaveBeenCalledWith(expect.anything(), expect.anything());
@@ -676,7 +604,6 @@ test("content refresh rebuilds only the affected project scope", async () => {
     await client.sendRequest("shutdown");
   } finally {
     resolve.mockRestore();
-    disposeServer(client, dir);
   }
 }, 30_000);
 
@@ -684,10 +611,7 @@ test.each(["save", "watch"])(
   "known config %s rebuilds only dependent project scopes",
   async (event) => {
     const dir = mkdtempSync(join(tmpdir(), "cssdoc-config-scope-"));
-    const alphaDir = join(dir, "alpha");
-    const betaDir = join(dir, "beta");
-    mkdirSync(alphaDir);
-    mkdirSync(betaDir);
+    const { alphaDir, betaDir } = createProjectDirectories(dir);
     const base = join(dir, "base.json");
     const alphaConfig = join(alphaDir, "cssdoc.json");
     const betaConfig = join(betaDir, "cssdoc.json");
@@ -695,20 +619,10 @@ test.each(["save", "watch"])(
     writeFileSync(alphaConfig, '{"configVersion": 1, "extends": ["../base.json"], "sources": []}');
     writeFileSync(betaConfig, '{"configVersion": 1, "sources": []}');
     const resolve = vi.spyOn(configApi, "resolveProviders");
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer();
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    using client = createTestServer(dir);
     client.listen();
     try {
-      await client.sendRequest("initialize", {
-        processId: null,
-        rootUri: pathToFileURL(dir).href,
-        capabilities: {},
-      });
-      await client.sendNotification("initialized", {});
+      await initializeWorkspace(client, dir);
       await client.sendNotification("textDocument/didOpen", {
         textDocument: {
           uri: pathToFileURL(base).href,
@@ -729,14 +643,7 @@ test.each(["save", "watch"])(
           changes: [{ uri: pathToFileURL(base).href, type: 2 }],
         });
       }
-      await vi.waitFor(() =>
-        expect(resolve).toHaveBeenCalledWith(
-          expect.objectContaining({ filePath: alphaConfig }),
-          expect.anything(),
-        ),
-      );
-
-      expect(resolve.mock.calls.map(([config]) => config.filePath)).not.toContain(betaConfig);
+      await expectOnlyProjectRefreshed(resolve, alphaConfig, betaConfig);
 
       resolve.mockClear();
       const newConfig = join(dir, "cssdoc.json");
@@ -753,7 +660,6 @@ test.each(["save", "watch"])(
       await client.sendRequest("shutdown");
     } finally {
       resolve.mockRestore();
-      disposeServer(client, dir);
     }
   },
 );
@@ -761,11 +667,10 @@ test.each(["save", "watch"])(
 test.each(["css", "json"])(
   "%s provider changes rebuild dependent scopes without rebuilding unrelated projects",
   async (extension) => {
+    expect.hasAssertions();
+
     const dir = mkdtempSync(join(tmpdir(), "cssdoc-provider-scope-"));
-    const alphaDir = join(dir, "alpha");
-    const betaDir = join(dir, "beta");
-    mkdirSync(alphaDir);
-    mkdirSync(betaDir);
+    const { alphaDir, betaDir } = createProjectDirectories(dir);
     const alphaConfig = join(alphaDir, "cssdoc.json");
     const betaConfig = join(betaDir, "cssdoc.json");
     const provider = join(alphaDir, `vendor.${extension}`);
@@ -785,36 +690,15 @@ test.each(["css", "json"])(
     writeFileSync(betaConfig, '{"configVersion": 1, "sources": []}');
     writeFileSync(provider, providerText);
     const resolve = vi.spyOn(configApi, "resolveProviders");
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer();
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    using client = createTestServer(dir);
     client.listen();
     try {
-      await client.sendRequest("initialize", {
-        processId: null,
-        rootUri: pathToFileURL(dir).href,
-        capabilities: {},
-      });
-      await client.sendNotification("initialized", {});
+      await initializeWorkspace(client, dir);
       await client.sendNotification("textDocument/didOpen", {
         textDocument: { uri: providerUri, languageId: extension, version: 1, text: providerText },
       });
       await delay(400);
-      const expectRefresh = async (method: string, params: object): Promise<void> => {
-        resolve.mockClear();
-        await client.sendNotification(method, params);
-        await vi.waitFor(() =>
-          expect(resolve).toHaveBeenCalledWith(
-            expect.objectContaining({ filePath: alphaConfig }),
-            expect.anything(),
-          ),
-        );
-
-        expect(resolve.mock.calls.map(([config]) => config.filePath)).not.toContain(betaConfig);
-      };
+      const expectRefresh = providerRefreshAssertions(client, resolve, alphaConfig, betaConfig);
       await expectRefresh("textDocument/didSave", { textDocument: { uri: providerUri } });
       await expectRefresh("workspace/didChangeWatchedFiles", {
         changes: [{ uri: providerUri, type: 2 }],
@@ -822,18 +706,14 @@ test.each(["css", "json"])(
       await client.sendRequest("shutdown");
     } finally {
       resolve.mockRestore();
-      disposeServer(client, dir);
     }
   },
 );
 
 test("package provider changes refresh only consumers and register the resolved input", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-package-provider-scope-"));
-  const alphaDir = join(dir, "alpha");
-  const betaDir = join(dir, "beta");
+  const { alphaDir, betaDir } = createProjectDirectories(dir);
   const packageDir = join(dir, "node_modules", "vendor");
-  mkdirSync(alphaDir);
-  mkdirSync(betaDir);
   mkdirSync(packageDir, { recursive: true });
   const provider = join(packageDir, "model.css");
   writeFileSync(join(packageDir, "package.json"), '{"name":"vendor","main":"model.css"}');
@@ -843,12 +723,7 @@ test("package provider changes refresh only consumers and register the resolved 
   writeFileSync(alphaConfig, '{"configVersion":1,"sources":[],"providers":[{"path":"vendor"}]}');
   writeFileSync(betaConfig, '{"configVersion":1,"sources":[]}');
   const resolve = vi.spyOn(configApi, "resolveProviders");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  using client = createTestServer(dir);
   const registrations: unknown[] = [];
   client.onRequest("client/registerCapability", (params) => {
     registrations.push(params);
@@ -857,9 +732,7 @@ test("package provider changes refresh only consumers and register the resolved 
   client.onRequest("client/unregisterCapability", () => null);
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
+    await initializeTestWorkspace(client, dir, {
       capabilities: {
         workspace: {
           didChangeWatchedFiles: { dynamicRegistration: true, relativePatternSupport: true },
@@ -873,27 +746,13 @@ test("package provider changes refresh only consumers and register the resolved 
 
     expect(JSON.stringify(registrations)).toContain("model.css");
 
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: {
-        uri: pathToFileURL(provider).href,
-        languageId: "css",
-        version: 1,
-        text: "/** @component widget */ .widget {}",
-      },
-    });
+    await openTestCssDocument(
+      client,
+      pathToFileURL(provider).href,
+      "/** @component widget */ .widget {}",
+    );
     await delay(250);
-    const expectRefresh = async (method: string, params: object): Promise<void> => {
-      resolve.mockClear();
-      await client.sendNotification(method, params);
-      await vi.waitFor(() =>
-        expect(resolve).toHaveBeenCalledWith(
-          expect.objectContaining({ filePath: alphaConfig }),
-          expect.anything(),
-        ),
-      );
-
-      expect(resolve.mock.calls.map(([config]) => config.filePath)).not.toContain(betaConfig);
-    };
+    const expectRefresh = providerRefreshAssertions(client, resolve, alphaConfig, betaConfig);
     writeFileSync(provider, "/** @component updated */ .updated {}");
     await expectRefresh("workspace/didChangeWatchedFiles", {
       changes: [{ uri: pathToFileURL(provider).href, type: 2 }],
@@ -904,7 +763,6 @@ test("package provider changes refresh only consumers and register the resolved 
     await client.sendRequest("shutdown");
   } finally {
     resolve.mockRestore();
-    disposeServer(client, dir);
   }
 });
 
@@ -915,12 +773,7 @@ test("unselected documents use an incomplete reference scope", async () => {
   const text = "/** @component child\n * @extends missing\n */\n.child {}";
   writeFileSync(join(dir, "cssdoc.json"), '{"configVersion": 1, "sources": []}');
   writeFileSync(file, text);
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   let diagnostics: Array<{ code?: string }> | undefined;
   client.onNotification(
     "textDocument/publishDiagnostics",
@@ -930,19 +783,11 @@ test("unselected documents use an incomplete reference scope", async () => {
   );
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
-    await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri, languageId: "css", version: 1, text },
-    });
+    await initializeWorkspace(client, dir);
+    await openTestCssDocument(client, uri, text);
     await vi.waitFor(() => expect(diagnostics).toBeDefined());
     expectDiagnosticPresence(diagnostics, "reference-not-found", false);
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -967,32 +812,18 @@ test("hover links inherited provider prose using the consumer's configured prefi
     join(dir, "provider.css"),
     "/** @component base - See {@link component:button | Button}. */ .base {}\n/** @component button */ .button {}",
   );
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
-    });
-    await client.sendNotification("initialized", {});
+    await initializeMarkdownHover(client, dir);
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "html", version: 1, text: '<div class="child"></div>' },
     });
-    const hover = await client.sendRequest<{ contents: { value: string } }>("textDocument/hover", {
-      textDocument: { uri },
-      position: { line: 0, character: 13 },
-    });
+    const hover = await requestFirstClassHover(client, uri);
 
     expect(hover.contents.value).toContain("[Button](https://example.test/docs/button.md)");
 
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -1010,20 +841,10 @@ test("editor indexes follow configured source globs and retain per-file definiti
     '<template><div /></template>\n<style lang="scss">\n$tone: red;\n/** @component panel - Panel. */\n.panel { color: $tone; }\n</style>',
   );
   writeFileSync(join(dir, "excluded.css"), "/** @component excluded - Excluded. */ .excluded {}");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: { textDocument: { hover: { contentFormat: ["markdown"] } } },
-    });
-    await client.sendNotification("initialized", {});
+    await initializeMarkdownHover(client, dir);
     await client.sendNotification("textDocument/didOpen", {
       textDocument: {
         uri: hostUri,
@@ -1079,20 +900,10 @@ test("documents without a governing config do not acquire a workspace-wide index
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-unconfigured-lsp-"));
   writeFileSync(join(dir, "card.css"), "/** @component card - Card. */ .card {}");
   const uri = pathToFileURL(join(dir, "example.html")).href;
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
-    await client.sendNotification("initialized", {});
+    await initializeWorkspace(client, dir);
     await client.sendNotification("textDocument/didOpen", {
       textDocument: { uri, languageId: "html", version: 1, text: '<div class="card"></div>' },
     });
@@ -1104,8 +915,7 @@ test("documents without a governing config do not acquire a workspace-wide index
       }),
     ).resolves.toBeNull();
 
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -1122,19 +932,11 @@ test("nested projects do not resolve records from their parent project", async (
   writeFileSync(join(empty, "cssdoc.json"), '{"configVersion": 1, "sources": []}');
   writeFileSync(join(nested, "inner.css"), "/** @component inner - Inner. */ .inner {}");
   const uri = pathToFileURL(join(nested, "example.html")).href;
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
+    await initializeTestWorkspace(client, dir, {
       initializationOptions: { providerDiscovery: false },
-      capabilities: {},
     });
     await client.sendNotification("initialized", {});
     await client.sendNotification("textDocument/didOpen", {
@@ -1177,8 +979,7 @@ test("nested projects do not resolve records from their parent project", async (
     ).resolves.toBeNull();
 
     await client.sendNotification("textDocument/didClose", { textDocument: { uri: emptyUri } });
-    await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-    await client.sendRequest("shutdown");
+    await closeDocumentAndShutdown(client, uri);
   } finally {
     disposeServer(client, dir);
   }
@@ -1196,19 +997,10 @@ test("closing external documents leaves unrelated workspace scopes intact", asyn
   }
   const discover = vi.spyOn(configApi, "discoverProjectSources");
   const resolve = vi.spyOn(configApi, "resolveProviders");
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  using client = createTestServer(dir);
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(workspace).href,
-      capabilities: {},
-    });
+    await initializeTestWorkspace(client, workspace);
     await client.sendNotification("initialized", {});
     const openAndClose = async (folder: string): Promise<number> => {
       const uri = pathToFileURL(join(folder, "example.html")).href;
@@ -1229,11 +1021,36 @@ test("closing external documents leaves unrelated workspace scopes intact", asyn
     await expect(openAndClose(unrelated)).resolves.toBe(0);
     await expect(openAndClose(external)).resolves.toBeGreaterThan(0);
 
+    const externalUris = ["first.html", "second.html"].map(
+      (file) => pathToFileURL(join(external, file)).href,
+    );
+    await Promise.all(
+      externalUris.map((uri) =>
+        client.sendNotification("textDocument/didOpen", {
+          textDocument: { uri, languageId: "html", version: 1, text: '<div class="card"></div>' },
+        }),
+      ),
+    );
+    await delay(400);
+    discover.mockClear();
+    await client.sendNotification("textDocument/didClose", {
+      textDocument: { uri: externalUris[0] },
+    });
+    await delay(400);
+
+    expect(discover).not.toHaveBeenCalled();
+
+    await client.sendNotification("textDocument/didClose", {
+      textDocument: { uri: externalUris[1] },
+    });
+    await delay(400);
+
+    expect(discover.mock.calls.length).toBeGreaterThan(0);
+
     await client.sendRequest("shutdown");
   } finally {
     discover.mockRestore();
     resolve.mockRestore();
-    disposeServer(client, dir);
   }
 });
 
@@ -1248,12 +1065,7 @@ test.each(["workspace", "no workspace"] as const)(
     writeFileSync(join(external, "cssdoc.json"), '{"configVersion": 1}');
     writeFileSync(join(external, "card.css"), "/** @component card - External card. */ .card {}");
     const uri = pathToFileURL(join(external, "example.html")).href;
-    transport.streams = { input: new PassThrough(), output: new PassThrough() };
-    startLanguageServer();
-    const client = createMessageConnection(
-      new StreamMessageReader(transport.streams.output),
-      new StreamMessageWriter(transport.streams.input),
-    );
+    const client = createTestClient();
     client.listen();
     try {
       await client.sendRequest("initialize", {
@@ -1265,13 +1077,7 @@ test.each(["workspace", "no workspace"] as const)(
       await client.sendNotification("textDocument/didOpen", {
         textDocument: { uri, languageId: "html", version: 1, text: '<div class="card"></div>' },
       });
-      const hover = await client.sendRequest<{ contents: { value: string } }>(
-        "textDocument/hover",
-        {
-          textDocument: { uri },
-          position: { line: 0, character: 13 },
-        },
-      );
+      const hover = await requestFirstClassHover(client, uri);
 
       expect(hover.contents.value).toContain("External card.");
 
@@ -1285,16 +1091,12 @@ test.each(["workspace", "no workspace"] as const)(
         },
       });
       await vi.waitFor(async () => {
-        const updated = await client.sendRequest<{ contents: { value: string } }>(
-          "textDocument/hover",
-          { textDocument: { uri }, position: { line: 0, character: 13 } },
-        );
+        const updated = await requestFirstClassHover(client, uri);
 
         expect(updated.contents.value).toContain("Unsaved external card.");
       });
       await client.sendNotification("textDocument/didClose", { textDocument: { uri: sourceUri } });
-      await client.sendNotification("textDocument/didClose", { textDocument: { uri } });
-      await client.sendRequest("shutdown");
+      await closeDocumentAndShutdown(client, uri);
     } finally {
       disposeServer(client, dir);
     }
@@ -1304,12 +1106,7 @@ test.each(["workspace", "no workspace"] as const)(
 test("debounces document diagnostics and cancels pending validation on close", async () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-source-server-"));
   const uri = pathToFileURL(join(dir, "unsaved.css")).href;
-  transport.streams = { input: new PassThrough(), output: new PassThrough() };
-  startLanguageServer();
-  const client = createMessageConnection(
-    new StreamMessageReader(transport.streams.output),
-    new StreamMessageWriter(transport.streams.input),
-  );
+  const client = createTestClient();
   const published: Array<{ uri: string; diagnostics: Array<{ code?: string }> }> = [];
   client.onNotification(
     "textDocument/publishDiagnostics",
@@ -1319,15 +1116,8 @@ test("debounces document diagnostics and cancels pending validation on close", a
   );
   client.listen();
   try {
-    await client.sendRequest("initialize", {
-      processId: null,
-      rootUri: pathToFileURL(dir).href,
-      capabilities: {},
-    });
-    await client.sendNotification("initialized", {});
-    await client.sendNotification("textDocument/didOpen", {
-      textDocument: { uri, languageId: "css", version: 1, text: "/** @component a */ .a {}" },
-    });
+    await initializeWorkspace(client, dir);
+    await openTestCssDocument(client, uri, "/** @component a */ .a {}");
     await vi.waitFor(() => expect(published).toHaveLength(1));
     published.length = 0;
     await client.sendNotification("textDocument/didChange", {

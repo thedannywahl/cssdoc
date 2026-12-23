@@ -8,6 +8,7 @@ import {
   migrateCssDocDirectivesText,
   parseCssDocConfigMigrationReport,
 } from "../../src/migrate.ts";
+import { migrateCss } from "./migrate-css.ts";
 
 test("migrates a BOM-prefixed pre-0.20 first record without corrupting source", () => {
   const result = migrateCssDocDirectivesText("\uFEFF/** @rule card */\n.card {}", {
@@ -102,10 +103,7 @@ test.each(["\n", "\r\n"])("does not rewrite ambiguous CSS at-rules in structure 
     " */",
     ".box {}",
   ].join(eol);
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.18.x",
-    path: "box.css",
-  });
+  const result = migrateCss(source, { sourceVersion: "0.18.x", path: "box.css" });
 
   expect(result.content).toContain("@a11y mode;");
 

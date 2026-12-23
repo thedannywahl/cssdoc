@@ -25,9 +25,9 @@ function isPlaygroundLink(href: string, page: string, version: string): boolean 
     ? posix.normalize(path)
     : posix.resolve("/", posix.dirname(page), path);
   if (resolved.startsWith(`/${version}/`)) resolved = resolved.slice(version.length + 1);
-  if (resolved.endsWith(".html")) resolved = resolved.slice(0, -5);
-  if (resolved.endsWith(".md")) resolved = resolved.slice(0, -3);
-  if (resolved.endsWith("/")) resolved = resolved.slice(0, -1);
+  for (const suffix of [".html", ".md", "/"]) {
+    if (resolved.endsWith(suffix)) resolved = resolved.slice(0, -suffix.length);
+  }
   return resolved === "/playground" || resolved === "/guide/playground";
 }
 

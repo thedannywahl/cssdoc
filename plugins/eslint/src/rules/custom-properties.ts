@@ -19,8 +19,14 @@ function valueDiagnostics(source: string): ReturnType<typeof checkPropertyAssign
       ...checkPropertyAssignments(sites.assignments, index),
       ...checkPropertyUsage(sites.usages, index),
     ];
-  } catch {
-    return [];
+  } catch (error) {
+    if (
+      error instanceof SyntaxError ||
+      (error instanceof Error && error.name === "CssSyntaxError")
+    ) {
+      return [];
+    }
+    throw error;
   }
 }
 

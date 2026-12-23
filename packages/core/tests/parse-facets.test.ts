@@ -89,8 +89,11 @@ test("discovers distinct root and part pseudo-elements and resolves aliases in e
   ]);
 });
 
-test("matches escaped and attribute part identities without treating annotations as CSS evidence", () => {
-  const [entry] = parseCssDocs(`/** @component card
+test.each([
+  {
+    title:
+      "matches escaped and attribute part identities without treating annotations as CSS evidence",
+    css: `/** @component card
  * @part .card__body\\.wide {@as body} - Wide body.
  * @part [data-slot="label"] {@as label} - Label.
  * @pseudo body::before - Body decoration.
@@ -98,14 +101,39 @@ test("matches escaped and attribute part identities without treating annotations
  * @pseudo label::marker - Missing marker.
  */
 .card__body\\.wide::before {}
-.card [data-slot="label"]::after {}`);
+.card [data-slot="label"]::after {}`,
+    parts: [
+      { name: "body", pseudos: [{ name: "before", description: "Body decoration." }] },
+      { name: "label", pseudos: [{ name: "after", description: "Label decoration." }] },
+    ],
+  },
+  {
+    title: "derives part-owned pseudos from a part's scope root",
+    css: `/** @component card
+ * @part .card__body {@as body}
+ * @pseudo body::before - Body.
+ * @part [data-slot="label"] {@as label}
+ * @pseudo label::after - Label.
+ */
+.card {}
+@scope (.card__body) {
+  :scope::before {}
+  &::after {}
+}
+@scope ([data-slot="label"]) {
+  :scope::after {}
+}`,
+    parts: [
+      { name: "body", pseudos: [{ name: "after" }, { name: "before", description: "Body." }] },
+      { name: "label", pseudos: [{ name: "after", description: "Label." }] },
+    ],
+  },
+])("$title", ({ css, parts }) => {
+  const [entry] = parseCssDocs(css);
 
-  expect(entry.parts.find((part) => part.name === "body")?.pseudoElements).toEqual([
-    { name: "before", description: "Body decoration." },
-  ]);
-  expect(entry.parts.find((part) => part.name === "label")?.pseudoElements).toEqual([
-    { name: "after", description: "Label decoration." },
-  ]);
+  for (const { name, pseudos } of parts) {
+    expect(entry.parts.find((part) => part.name === name)?.pseudoElements).toEqual(pseudos);
+  }
 });
 
 test("does not apply pseudo aliases that collide within one part", () => {
@@ -135,31 +163,6 @@ test("discovers part pseudos in nested rules, selector lists, and scopes", () =>
       name === "card__body" ? ["after", "before", "marker"] : ["after", "before"],
     );
   }
-});
-
-test("derives part-owned pseudos from a part's scope root", () => {
-  const [entry] = parseCssDocs(`/** @component card
- * @part .card__body {@as body}
- * @pseudo body::before - Body.
- * @part [data-slot="label"] {@as label}
- * @pseudo label::after - Label.
- */
-.card {}
-@scope (.card__body) {
-  :scope::before {}
-  &::after {}
-}
-@scope ([data-slot="label"]) {
-  :scope::after {}
-}`);
-
-  expect(entry.parts.find((part) => part.name === "body")?.pseudoElements).toEqual([
-    { name: "after" },
-    { name: "before", description: "Body." },
-  ]);
-  expect(entry.parts.find((part) => part.name === "label")?.pseudoElements).toEqual([
-    { name: "after", description: "Label." },
-  ]);
 });
 
 test("collects part pseudos under generated root evidence", () => {
@@ -446,41 +449,45 @@ test("keeps prose links separate from modifier relationships", () => {
   ).toBeUndefined();
 });
 
-test("treats modifier flag names in prose as prose, not header metadata", () => {
-  const [entry] = parseCssDocs(`/** @component button - A button.
+test.each([
+  {
+    name: "treats modifier flag names in prose as prose, not header metadata",
+    css: `/** @component button - A button.
  * @modifier .button--busy - @interaction describes the event.
  * @modifier .button--wide - @global describes the context.
  */
 .button {}
 .button--busy {}
-.button--wide {}`);
-
-  const busy = entry.modifiers.find(({ name }) => name === "button--busy");
-  const wide = entry.modifiers.find(({ name }) => name === "button--wide");
-
-  expect(busy?.description).toBe("@interaction describes the event.");
-  expect(busy?.interaction).toBeUndefined();
-  expect(wide?.description).toBe("@global describes the context.");
-  expect(wide?.global).toBeUndefined();
-});
-
-test("does not turn legacy-looking prose links into modifier relationships", () => {
-  const [entry] = parseCssDocs(`/** @component button - A button.
+.button--wide {}`,
+    modifiers: [
+      ["button--busy", "@interaction describes the event.", "interaction"],
+      ["button--wide", "@global describes the context.", "global"],
+    ],
+  },
+  {
+    name: "does not turn legacy-looking prose links into modifier relationships",
+    css: `/** @component button - A button.
  * @modifier .button--old - @deprecated {@link .button--new} is prose.
  * @modifier .button--alt - @alias {@link .button--new} is prose.
  */
 .button {}
 .button--old {}
 .button--alt {}
-.button--new {}`);
+.button--new {}`,
+    modifiers: [
+      ["button--old", "@deprecated {@link .button--new} is prose.", "deprecated"],
+      ["button--alt", "@alias {@link .button--new} is prose.", "alias"],
+    ],
+  },
+] as const)("$name", ({ css, modifiers }) => {
+  const [entry] = parseCssDocs(css);
 
-  const old = entry.modifiers.find(({ name }) => name === "button--old");
-  const alt = entry.modifiers.find(({ name }) => name === "button--alt");
+  for (const [name, description, flag] of modifiers) {
+    const modifier = entry.modifiers.find((item) => item.name === name);
 
-  expect(old?.description).toBe("@deprecated {@link .button--new} is prose.");
-  expect(old?.deprecated).toBeUndefined();
-  expect(alt?.description).toBe("@alias {@link .button--new} is prose.");
-  expect(alt?.alias).toBeUndefined();
+    expect(modifier?.description).toBe(description);
+    expect(modifier?.[flag]).toBeUndefined();
+  }
 });
 
 test("keeps a CSS-derived replacement when header metadata conflicts", () => {
@@ -1017,25 +1024,18 @@ test("does not rename a wrapper to another structure node's derived name", () =>
   expect(children[0].description).toBeUndefined();
 });
 
-test("keeps an element declaration with invalid profile metadata in the default", () => {
-  const [entry] = parseCssDocs(`/** @component button - A button.
- * @element a {@profile compact mode} - Invalid profile.
+test.each(["a {@profile compact mode} - Invalid profile.", "a {@profile compact"])(
+  "keeps an element with malformed profile metadata in the default: %s",
+  (element) => {
+    const [entry] = parseCssDocs(`/** @component button - A button.
+ * @element ${element}
  */
 .button {}`);
 
-  expect(entry.elements?.default.allowed).toEqual(["a"]);
-  expect(entry.elements?.profiles).toEqual({});
-});
-
-test("keeps an element declaration with unclosed profile metadata in the default", () => {
-  const [entry] = parseCssDocs(`/** @component button - A button.
- * @element a {@profile compact
- */
-.button {}`);
-
-  expect(entry.elements?.default.allowed).toEqual(["a"]);
-  expect(entry.elements?.profiles).toEqual({});
-});
+    expect(entry.elements?.default.allowed).toEqual(["a"]);
+    expect(entry.elements?.profiles).toEqual({});
+  },
+);
 
 test("uses the first profile when duplicate profile metadata is authored", () => {
   const [entry] = parseCssDocs(`/** @component button - A button.
@@ -1256,57 +1256,64 @@ test("keeps authored-only members and resolves missing descriptor defaults", () 
   });
 });
 
-test("CSS property descriptors take precedence over conflicting authored descriptors", () => {
-  const [entry] = parseCssDocs(`/** @component token - Token.
+test.each([
+  {
+    name: "CSS property descriptors take precedence over conflicting authored descriptors",
+    css: `/** @component token - Token.
  * @property --value {@syntax "<length>"} - A documented value.
  */
 .token {}
-@property --value { syntax: "<number>"; inherits: false; initial-value: 4px; }`);
+@property --value { syntax: "<number>"; inherits: false; initial-value: 4px; }`,
+    expected: {
+      name: "--value",
+      syntax: "<number>",
+      syntaxSource: "css",
+      inherits: false,
+      inheritsSource: "css",
+      initialValue: "4px",
+      initialValueSource: "css",
+      description: "A documented value.",
+    },
+  },
+  {
+    name: "authored property descriptors fill gaps in CSS registrations and retain provenance",
+    css: `/** @component token - Token.
+ * @property --value {@syntax "<length>"} {@inherits false} {@initial 2px} - A documented value.
+ */
+.token {}
+@property --value {}`,
+    expected: {
+      name: "--value",
+      syntax: "<length>",
+      syntaxSource: "authored",
+      inherits: false,
+      inheritsSource: "authored",
+      initialValue: "2px",
+      initialValueSource: "authored",
+      description: "A documented value.",
+    },
+  },
+])("$name", ({ css, expected }) => {
+  const [entry] = parseCssDocs(css);
 
-  expect(entry.cssPropertiesDeclared).toContainEqual({
-    name: "--value",
-    syntax: "<number>",
-    syntaxSource: "css",
-    inherits: false,
-    inheritsSource: "css",
-    initialValue: "4px",
-    initialValueSource: "css",
-    description: "A documented value.",
-  });
+  expect(entry.cssPropertiesDeclared).toContainEqual(expected);
 });
 
 test("standalone parsing uses stylesheet registrations outside a record", () => {
-  const entries = parseCssDocs(`@property --before { inherits: false; initial-value: 2px; }
+  const css = `@property --before { inherits: false; initial-value: 2px; }
 /** @component first
  * @property --before {@inherits} {@initial 1px} - Before.
  * @property --escaped {@initial 3px} - After.
  */ .first {}
 /** @component second */ .second {}
-@property --esc\\61 ped { inherits: true; initial-value: 4px; }`);
+@property --esc\\61 ped { inherits: true; initial-value: 4px; }`;
+  const entries = parseCssDocs(css);
 
+  expect(parseCssDocs(css, { recordEndOffsets: [] })).toEqual(entries);
   expect(entries[0].cssPropertiesDeclared).toMatchObject([
     { name: "--before", inherits: false, initialValue: "2px", initialValueSource: "css" },
     { name: "--escaped", inherits: true, initialValue: "4px", initialValueSource: "css" },
   ]);
-});
-
-test("authored property descriptors fill gaps in CSS registrations and retain provenance", () => {
-  const [entry] = parseCssDocs(`/** @component token - Token.
- * @property --value {@syntax "<length>"} {@inherits false} {@initial 2px} - A documented value.
- */
-.token {}
-@property --value {}`);
-
-  expect(entry.cssPropertiesDeclared).toContainEqual({
-    name: "--value",
-    syntax: "<length>",
-    syntaxSource: "authored",
-    inherits: false,
-    inheritsSource: "authored",
-    initialValue: "2px",
-    initialValueSource: "authored",
-    description: "A documented value.",
-  });
 });
 
 test.each([

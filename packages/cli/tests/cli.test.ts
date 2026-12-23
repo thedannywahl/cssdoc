@@ -17,25 +17,45 @@ const missingSummaryFixture = (): string => {
   return dir;
 };
 
-test("lintFiles reports opt-in undocumented template selectors", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-template-selector-"));
-  try {
-    writeFileSync(
-      join(dir, "cssdoc.json"),
-      configJson({ rules: { "undocumented-template-selector": "error" } }),
-    );
-    writeFileSync(
-      join(dir, "card.ts"),
+test.each([
+  {
+    name: "reports opt-in undocumented template selectors",
+    filename: "card.ts",
+    config: configJson({ rules: { "undocumented-template-selector": "error" } }),
+    source:
       "const Button = styled.button`color:red;`;\nconst Card = styled.div`${Button}:hover .card {}`;",
-    );
-    const [result] = lintFiles(["card.ts"], dir);
+    rule: "undocumented-template-selector",
+    line: 2,
+  },
+  {
+    name: "checks the first record in BOM-prefixed CSS with a BOM-prefixed config",
+    filename: "card.css",
+    config: `\uFEFF${configJson({ rules: { "missing-summary": "error" } })}`,
+    source: "\uFEFF/** @component card */\n.card {}",
+    rule: "missing-summary",
+    line: 1,
+  },
+  ...[
+    ["card.vue", '<template><div>Hi</div></template>\n<style lang="scss">\n', "\n</style>\n"],
+    ["card.scss", "", ""],
+    ["card.less", "", ""],
+  ].map(([filename, prefix, suffix]) => ({
+    name: `supports ${filename} and preserves source locations`,
+    filename,
+    config: configJson({ rules: { "missing-summary": "error" } }),
+    source: `${prefix}/** @component card */\n.card { & .title { color: red; } }${suffix}`,
+    rule: "missing-summary",
+    line: prefix ? 3 : 1,
+  })),
+])("lintFiles $name", ({ filename, config, source, rule, line }) => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-lint-"));
+  try {
+    writeFileSync(join(dir, "cssdoc.json"), config);
+    writeFileSync(join(dir, filename), source);
+    const [result] = lintFiles([filename], dir);
 
     expect(result.violations).toContainEqual(
-      expect.objectContaining({
-        rule: "undocumented-template-selector",
-        line: 2,
-        severity: "error",
-      }),
+      expect.objectContaining({ rule, line, severity: "error" }),
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -46,6 +66,18 @@ test("resolveFiles expands a glob relative to cwd", () => {
   const files = resolveFiles(["dirty/*.css"], FIXTURES);
 
   expect(files).toEqual([resolve(FIXTURES, "dirty/a.css")]);
+});
+
+test("resolveFiles includes absolute files outside the ignore root", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-external-"));
+  try {
+    const file = join(dir, "external.css");
+    writeFileSync(file, "");
+
+    expect(resolveFiles([file], process.cwd())).toEqual([file]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("resolveFiles honors root .gitignore patterns and negations", () => {
@@ -115,50 +147,6 @@ test("lintFiles honors the nearest cssdoc.jsonc's rule off-list", () => {
   expect(result?.violations).toEqual([]);
 });
 
-test("lintFiles checks the first record in BOM-prefixed CSS with a BOM-prefixed config", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-bom-"));
-  try {
-    writeFileSync(
-      join(dir, "cssdoc.json"),
-      `\uFEFF${configJson({ rules: { "missing-summary": "error" } })}`,
-    );
-    writeFileSync(join(dir, "card.css"), "\uFEFF/** @component card */\n.card {}");
-    const [result] = lintFiles(["card.css"], dir);
-
-    expect(result.violations).toContainEqual(
-      expect.objectContaining({ rule: "missing-summary", line: 1, severity: "error" }),
-    );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test.each([
-  ["card.vue", '<template><div>Hi</div></template>\n<style lang="scss">\n', "\n</style>\n"],
-  ["card.scss", "", ""],
-  ["card.less", "", ""],
-])("lintFiles supports %s and preserves source locations", (filename, prefix, suffix) => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-host-"));
-  try {
-    writeFileSync(join(dir, "cssdoc.json"), configJson({ rules: { "missing-summary": "error" } }));
-    writeFileSync(
-      join(dir, filename),
-      `${prefix}/** @component card */\n.card { & .title { color: red; } }${suffix}`,
-    );
-    const [result] = lintFiles([filename], dir);
-
-    expect(result.violations).toContainEqual(
-      expect.objectContaining({
-        rule: "missing-summary",
-        line: prefix ? 3 : 1,
-        severity: "error",
-      }),
-    );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 test("lintFiles matches documented dynamic part families in embedded CSS", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-interpolation-"));
   try {
@@ -208,7 +196,7 @@ test("lintFiles resolves local interpolation literals and supports opting out", 
   }
 });
 
-test("lintFiles surfaces JavaScript parse errors unless resolution is disabled", () => {
+test("lintFiles falls back to a host-parser diagnostic and continues", () => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-invalid-host-"));
   try {
     writeFileSync(
@@ -216,7 +204,14 @@ test("lintFiles surfaces JavaScript parse errors unless resolution is disabled",
       "const = ; const style = css`/** @component card */ .card {}`;",
     );
 
-    expect(() => lintFiles(["card.ts"], dir)).toThrow(SyntaxError);
+    const { violations } = lintFiles(["card.ts"], dir)[0];
+
+    expect(
+      violations.some(
+        (violation) =>
+          violation.rule === "missing-summary" && violation.message.includes("cssdoc-host-parser"),
+      ),
+    ).toBe(true);
     expect(() => lintFiles(["card.ts"], dir, { resolveInterpolations: false })).not.toThrow();
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -682,33 +677,35 @@ test("--fix writes deterministic doc-comment scaffolds before reporting", () => 
   expect(result.exitCode).toBe(0);
 });
 
-test("--fix inserts record descriptions safely in single-line and multiline comments", () => {
+test.each([
+  {
+    description: "inserts descriptions safely in single-line and multiline comments",
+    css: "/** @component card */\n.card {}\n/**\n * @component button\n */\n.button {}\n",
+    fixed:
+      "/** @component card - TODO. */\n.card {}\n/**\n * @component button - TODO.\n */\n.button {}\n",
+    output: "",
+    exitCode: 0,
+  },
+  {
+    description: "leaves uncertain headers unchanged and reports missing descriptions",
+    css: "/** @component card {@private} */\n.card {}\n/** @component button - */\n.button {}\n",
+    fixed: "/** @component card {@private} */\n.card {}\n/** @component button - */\n.button {}\n",
+    output: "[missing-summary]",
+    exitCode: 1,
+  },
+])("--fix $description", ({ css, fixed, output, exitCode }) => {
   const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-summary-"));
   writeFileSync(join(dir, "cssdoc.jsonc"), configJson({ rules: { "missing-summary": "warn" } }));
-  const css = "/** @component card */\n.card {}\n/**\n * @component button\n */\n.button {}\n";
   writeFileSync(join(dir, "a.css"), css);
 
   const result = runLint({ globs: ["*.css"], cwd: dir, fix: true, maxWarnings: 0 });
 
-  expect(readFileSync(join(dir, "a.css"), "utf8")).toBe(
-    "/** @component card - TODO. */\n.card {}\n/**\n * @component button - TODO.\n */\n.button {}\n",
-  );
-  expect(result.output).toBe("");
-  expect(result.exitCode).toBe(0);
-});
+  expect(readFileSync(join(dir, "a.css"), "utf8")).toBe(fixed);
 
-test("--fix leaves uncertain record headers unchanged and reports their missing descriptions", () => {
-  const dir = mkdtempSync(join(tmpdir(), "cssdoc-cli-summary-"));
-  writeFileSync(join(dir, "cssdoc.jsonc"), configJson({ rules: { "missing-summary": "warn" } }));
-  const css =
-    "/** @component card {@private} */\n.card {}\n/** @component button - */\n.button {}\n";
-  writeFileSync(join(dir, "a.css"), css);
+  expect(result.output).toContain(output);
+  expect(result.output.length === 0).toBe(output.length === 0);
 
-  const result = runLint({ globs: ["*.css"], cwd: dir, fix: true, maxWarnings: 0 });
-
-  expect(readFileSync(join(dir, "a.css"), "utf8")).toBe(css);
-  expect(result.output).toContain("[missing-summary]");
-  expect(result.exitCode).toBe(1);
+  expect(result.exitCode).toBe(exitCode);
 });
 
 test("formatResults: json includes the rule and file", () => {

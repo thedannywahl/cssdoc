@@ -1,0 +1,7 @@
+{
+  "$schema": "https://cssdoc.dev/schemas/next/cssdoc.schema.json",
+  "configVersion": 1,
+  "extends": ["../cssdoc.jsonc"],
+  "sources": ["rscss-convention.ts"],
+  "modifierConvention": "rscss",
+}

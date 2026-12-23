@@ -4,37 +4,41 @@ import { MarkdownExit, type Token } from "markdown-exit";
 const markdown = new MarkdownExit();
 
 /** Flattens inline Markdown tokens and retains link destinations in parentheses. */
-const inlineText = (tokens: readonly Token[]): string => {
+/** Flattens inline Markdown tokens and retains link destinations. */
+function inlineText(tokens: readonly Token[]): string {
   let text = "";
   const links: Array<string | null> = [];
   for (const token of tokens) {
-    switch (token.type) {
-      case "text":
-      case "code_inline":
-      case "html_inline":
-        text += token.content;
-        break;
-      case "image":
-        text += token.children ? inlineText(token.children) : token.content;
-        break;
-      case "softbreak":
-      case "hardbreak":
-        text += "\n";
-        break;
-      case "link_open":
-        links.push(token.attrGet("href"));
-        break;
-      case "link_close": {
-        const href = links.pop();
-        if (href) text += ` (${href})`;
-        break;
-      }
-      default:
-        break;
-    }
+    text = appendInlineTextToken(text, links, token);
   }
   return text;
-};
+}
+
+/** Appends one inline Markdown token to flattened hover text. */
+function appendInlineTextToken(text: string, links: Array<string | null>, token: Token): string {
+  if (token.type === "text" || token.type === "code_inline" || token.type === "html_inline") {
+    return text + token.content;
+  }
+  if (token.type === "image") return appendInlineImage(text, token);
+  if (token.type === "softbreak" || token.type === "hardbreak") return `${text}\n`;
+  return appendInlineLinkToken(text, links, token);
+}
+
+/** Appends an inline image or alt text. */
+function appendInlineImage(text: string, token: Token): string {
+  return text + (token.children ? inlineText(token.children) : token.content);
+}
+
+/** Appends a link-open or link-close destination. */
+function appendInlineLinkToken(text: string, links: Array<string | null>, token: Token): string {
+  if (token.type === "link_open") {
+    links.push(token.attrGet("href"));
+  } else if (token.type === "link_close") {
+    const href = links.pop();
+    if (href) return `${text} (${href})`;
+  }
+  return text;
+}
 
 /** Render Markdown for LSP clients that support only plain text. */
 export function hoverPlaintext(source: string): string {
