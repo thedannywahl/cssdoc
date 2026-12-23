@@ -7,6 +7,7 @@ import type {
 import {
   isEstreeNode,
   nodeRange,
+  templateElements,
   walkEstree,
   type EstreeNode,
   type EstreeProgram,
@@ -32,6 +33,98 @@ function requiredRange(value: unknown): JavaScriptSourceRange {
   return range;
 }
 
+/** Finds the interpolation opener without mistaking escaped `${` text for syntax. */
+function interpolationStart(source: string, previousEnd: number, valueStart: number): number {
+  for (
+    let index = Math.min(previousEnd, valueStart);
+    index >= 0 && index >= previousEnd - 2;
+    index--
+  ) {
+    if (!source.startsWith("${", index)) continue;
+    let backslashes = 0;
+    for (let cursor = index - 1; cursor >= 0 && source[cursor] === "\\"; cursor--) backslashes++;
+    if (backslashes % 2 === 0) return index;
+  }
+  return source.slice(previousEnd - 2, previousEnd) === "${" ? previousEnd - 2 : previousEnd;
+}
+
+/** Matches a closing brace while respecting quotes and comments. */
+function interpolationCommentEnd(source: string, start: number, limit: number): number | undefined {
+  if (source[start] === "/" && source[start + 1] === "*") {
+    const close = source.indexOf("*/", start + 2);
+    return close === -1 || close >= limit ? -1 : close + 1;
+  }
+  if (source[start] === "/" && source[start + 1] === "/") {
+    const newline = source.indexOf("\n", start + 2);
+    return newline === -1 ? -1 : newline;
+  }
+  return undefined;
+}
+
+/** Advances an interpolation scan while inside a quote. */
+function advanceInterpolationQuote(
+  source: string,
+  end: number,
+  quote: '"' | "'" | "`",
+): { end: number; quote: '"' | "'" | "`" | undefined } {
+  const char = source[end];
+  if (char === "\\") return { end: end + 1, quote };
+  return char === quote ? { end, quote: undefined } : { end, quote };
+}
+
+/** Applies one brace or quote delimiter to interpolation scan state. */
+function advanceInterpolationDelimiter(
+  char: string,
+  quote: '"' | "'" | "`" | undefined,
+  depth: number,
+): { quote: '"' | "'" | "`" | undefined; depth: number; close: boolean } {
+  if (char === '"' || char === "'" || char === "`") {
+    return { quote: char, depth, close: false };
+  }
+  if (char === "{") return { quote, depth: depth + 1, close: false };
+  if (char === "}") {
+    const nextDepth = depth - 1;
+    return { quote, depth: nextDepth, close: nextDepth === 0 };
+  }
+  return { quote, depth, close: false };
+}
+
+/** Advances one interpolation character and reports whether scanning should stop. */
+function scanInterpolationCharacter(
+  source: string,
+  end: number,
+  nextStart: number,
+  depth: number,
+  quote: '"' | "'" | "`" | undefined,
+): { end: number; depth: number; quote: '"' | "'" | "`" | undefined; stop: boolean } {
+  if (quote) {
+    const advanced = advanceInterpolationQuote(source, end, quote);
+    return { end: advanced.end, depth, quote: advanced.quote, stop: false };
+  }
+  const comment = interpolationCommentEnd(source, end, nextStart);
+  if (comment !== undefined) {
+    if (comment === -1) return { end, depth, quote, stop: true };
+    return { end: comment, depth, quote, stop: false };
+  }
+  const advanced = advanceInterpolationDelimiter(source[end], quote, depth);
+  return { end, depth: advanced.depth, quote: advanced.quote, stop: advanced.close };
+}
+
+/** Matches a closing brace while respecting quotes and comments. */
+function interpolationEnd(source: string, start: number, nextStart: number): number {
+  let depth = 1;
+  let quote: '"' | "'" | "`" | undefined;
+  let end = start + 2;
+  for (; end < nextStart && end < source.length; end++) {
+    const advanced = scanInterpolationCharacter(source, end, nextStart, depth, quote);
+    end = advanced.end;
+    quote = advanced.quote;
+    depth = advanced.depth;
+    if (advanced.stop) break;
+  }
+  return end < source.length && source[end] === "}" ? end + 1 : nextStart;
+}
+
 /** Reads a delimiter position from Babel or Oxc template-element offsets. */
 function interpolationRange(
   source: string,
@@ -42,9 +135,8 @@ function interpolationRange(
   const previous = requiredRange(left);
   const next = requiredRange(right);
   const value = requiredRange(expression);
-  const start =
-    source.slice(previous.end - 2, previous.end) === "${" ? previous.end - 2 : previous.end;
-  const end = source[next.start] === "}" ? next.start + 1 : next.start;
+  const start = interpolationStart(source, previous.end, value.start);
+  const end = interpolationEnd(source, start, next.start);
   if (
     !source.startsWith("${", start) ||
     source[end - 1] !== "}" ||
@@ -67,20 +159,21 @@ function templateScan(
   if (!name || !tags.has(name)) return undefined;
   if (!isEstreeNode(node.quasi)) throw new TypeError("Template scanner requires a template node.");
   const template = node.quasi;
-  if (!Array.isArray(template.quasis) || !Array.isArray(template.expressions)) {
+  const elements = templateElements(template);
+  if (!elements) {
     throw new TypeError("Template scanner requires quasis and expressions.");
   }
-  if (template.quasis.length !== template.expressions.length + 1) {
+  const { quasis, expressions } = elements;
+  if (quasis.length !== expressions.length + 1) {
     throw new TypeError("Template scanner requires one more quasi than expressions.");
   }
-  const { quasis } = template;
   const { start, end } = requiredRange(template);
   if (source[start] !== "`" || source[end - 1] !== "`") {
     throw new TypeError("ESTree template offsets do not match the JavaScript source.");
   }
   return {
     regions: [{ start: start + 1, end: end - 1, host: "js", dialect: "css" }],
-    masks: template.expressions.map((expression: unknown, index: number) =>
+    masks: expressions.map((expression, index) =>
       interpolationRange(source, quasis[index], quasis[index + 1], expression),
     ),
     comments: [],

@@ -80,6 +80,32 @@ test("rejects malformed injected ESTree templates instead of inventing source ra
   expect(() =>
     scan({ type: "TemplateLiteral", quasis: [{ type: "TemplateElement" }], expressions: [] }),
   ).toThrow("Template scanner requires UTF-16 source offsets");
+  expect(() =>
+    scan({
+      type: "TemplateLiteral",
+      start: 3,
+      end: 6,
+      quasis: [null, { type: "TemplateElement", start: 4, end: 5 }],
+      expressions: [{ type: "Identifier", start: 4, end: 5 }],
+    }),
+  ).toThrow("Template scanner requires ESTree nodes");
+});
+
+test.each(parsers)("$name scans TypeScript tag instantiation and line comments", ({ parse }) => {
+  const source = [
+    "const card = css<{ color: string }>`",
+    ".card { color: ${value // } is not the interpolation end",
+    "}; }",
+    "`;",
+  ].join("\n");
+  const { program, comments } = parse(source);
+  const scan = createEstreeJavaScriptScanner(program, comments);
+  const result = scan(source, ["css"]);
+
+  expect(result.regions).toHaveLength(1);
+  expect(result.masks.map(({ start, end }) => source.slice(start, end))).toEqual([
+    "${value // } is not the interpolation end\n}",
+  ]);
 });
 
 test.each(

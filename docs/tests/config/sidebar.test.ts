@@ -107,10 +107,10 @@ describe("createSidebars guide navigation", () => {
     expect(
       find(find(sidebar, "Publish and export")?.items ?? [], "Publish alongside TypeDoc")?.link,
     ).toBe("/guide/publish/publish-with-typedoc");
-    expect(find(sidebar, "Configure cssdoc")?.link).toBe("/guide/setup/config");
-    expect(find(sidebar, "Migrate to 1.0")?.link).toBe("/guide/migrating-to-1");
-    expect(find(sidebar, "API")?.link).toBe("/api/");
-    expect(find(sidebar, "Reference")?.link).toBe("/reference/");
+    expect(find(sidebar, "Configure cssdoc")).toMatchObject({ link: "/guide/setup/config" });
+    expect(find(sidebar, "Migrate to 1.0")).toBeUndefined();
+    expect(find(sidebar, "API")).toMatchObject({ link: "/api/" });
+    expect(find(sidebar, "Reference")).toMatchObject({ link: "/reference/" });
   });
 });
 
@@ -172,9 +172,12 @@ describe("createSidebars reference navigation", () => {
       "Project behavior",
       "Specification",
     ]);
-    expect(find(reference, "Guides")?.link).toBe("/guide/");
-    expect(find(reference, "API")?.link).toBe("/api/");
-    expect(find(reference, "Reference")?.link).toBe("/reference/");
+    expect(find(reference, "Guides")).toMatchObject({ link: "/guide/" });
+    expect(find(reference, "API")).toMatchObject({ link: "/api/" });
+    expect(find(reference, "Reference")).toMatchObject({ link: "/reference/" });
+    expect(find(reference, "Language server")).toMatchObject({
+      link: "/reference/project/language-server",
+    });
     expect(find(reference, "Authoring")?.items?.map(({ text }) => text)).toEqual([
       "Doc-comment tags",
       "Selectors and structure",
@@ -198,7 +201,6 @@ describe("createSidebars reference navigation", () => {
       "Language server",
       "Embedded CSS support",
     ]);
-    expect(find(reference, "Language server")?.link).toBe("/reference/project/language-server");
     expect(find(reference, "Specification")?.items).toEqual([
       { text: "Configuration format", link: "/reference/specification/config-format" },
       { text: "Model format", link: "/reference/specification/model-format" },
@@ -256,37 +258,28 @@ describe("createSidebars package navigation", () => {
   });
 });
 
+/** Finds the named sidebar item and asserts that its category remains visible. */
+function expectSidebarCategory(sidebar: ReturnType<typeof sidebarFor>, category: string): void {
+  const item = find(sidebar, category);
+
+  expect(item?.items).toBeDefined();
+  expect(item?.items?.every((entry) => entry.link)).toBe(true);
+}
+
 describe("active package navigation", () => {
-  test("shows symbols only for the active package and keeps its categories collapsible", () => {
+  test("keeps the catalog and guide links in the overview", () => {
     const routes = withPackageSidebar(
       createSidebars(generated),
       generated,
       "/api/packages/@cssdoc/core/",
     );
     const overview = sidebarFor(routes, "/api/index.html");
-    const core = sidebarFor(routes, "/api/packages/@cssdoc/core/functions/parseCssDocs.html");
-    const regex = sidebarFor(
-      withPackageSidebar(createSidebars(generated), generated, "/api/packages/@cssdoc/regex/"),
-      "/api/packages/@cssdoc/regex/variables/ALPHA.html",
-    );
 
     expect(find(overview, "Model and providers")?.items).toEqual([
       { text: "@cssdoc/core", link: "/api/packages/@cssdoc/core/" },
       { text: "@cssdoc/regex", link: "/api/packages/@cssdoc/regex/" },
     ]);
     expect(find(overview, "@cssdoc/core")?.items).toBeUndefined();
-    expect(find(core, "@cssdoc/core")?.link).toBe("/api/packages/@cssdoc/core/");
-    expect(find(core, "@cssdoc/core")?.collapsed).toBe(false);
-    expect(find(core, "Functions")?.collapsed).toBe(true);
-    expect(find(core, "parseCssDocs")?.link).toBe(
-      "/api/packages/@cssdoc/core/functions/parseCssDocs.md",
-    );
-    expect(sidebarFor(routes, "/api/packages/@cssdoc/core/")).toBe(core);
-    expect(sidebarFor(routes, "/api/packages/@cssdoc/core/index.html")).toBe(core);
-    expect(find(core, "buildHtml")).toBeUndefined();
-    expect(find(regex, "@cssdoc/regex")?.link).toBe("/api/packages/@cssdoc/regex/");
-    expect(find(regex, "ALPHA")?.link).toBe("/api/packages/@cssdoc/regex/variables/ALPHA.md");
-    expect(find(regex, "parseCssDocs")).toBeUndefined();
     expect(find(overview, "Syntax highlighting guide")).toBeUndefined();
     expect(find(sidebarFor(routes, "/guide/"), "Set up syntax highlighting")?.link).toBe(
       "/guide/setup/syntax-highlighting",
@@ -294,6 +287,45 @@ describe("active package navigation", () => {
     expect(find(overview, "Syntax highlighting")?.items?.[0]?.link).toBe(
       "/api/packages/@cssdoc/codemirror/",
     );
+    expect(find(overview, "Other")?.items).toEqual([
+      { text: "@cssdoc/new-package", link: "/api/packages/@cssdoc/new-package/" },
+    ]);
+  });
+
+  test("shows core symbols only for the active package and keeps categories collapsible", () => {
+    const routes = withPackageSidebar(
+      createSidebars(generated),
+      generated,
+      "/api/packages/@cssdoc/core/",
+    );
+    const core = sidebarFor(routes, "/api/packages/@cssdoc/core/functions/parseCssDocs.html");
+
+    expect(find(core, "@cssdoc/core")?.link).toBe("/api/packages/@cssdoc/core/");
+    expect(find(core, "@cssdoc/core")?.collapsed).toBe(false);
+    expect(find(core, "Functions")?.collapsed).toBe(true);
+
+    expectSidebarCategory(core, "Functions");
+
+    expect(find(core, "parseCssDocs")?.link).toBe(
+      "/api/packages/@cssdoc/core/functions/parseCssDocs.md",
+    );
+    expect(sidebarFor(routes, "/api/packages/@cssdoc/core/")).toBe(core);
+    expect(sidebarFor(routes, "/api/packages/@cssdoc/core/index.html")).toBe(core);
+    expect(find(core, "buildHtml")).toBeUndefined();
+  });
+
+  test("shows regex symbols without core symbols", () => {
+    const regex = sidebarFor(
+      withPackageSidebar(createSidebars(generated), generated, "/api/packages/@cssdoc/regex/"),
+      "/api/packages/@cssdoc/regex/variables/ALPHA.html",
+    );
+
+    expect(find(regex, "@cssdoc/regex")?.link).toBe("/api/packages/@cssdoc/regex/");
+    expect(find(regex, "ALPHA")?.link).toBe("/api/packages/@cssdoc/regex/variables/ALPHA.md");
+    expect(find(regex, "parseCssDocs")).toBeUndefined();
+  });
+
+  test("shows syntax highlighting symbols for their active package", () => {
     expect(
       find(
         sidebarFor(
@@ -307,9 +339,6 @@ describe("active package navigation", () => {
         "cssdocHighlight",
       )?.link,
     ).toBe("/highlight.md");
-    expect(find(overview, "Other")?.items).toEqual([
-      { text: "@cssdoc/new-package", link: "/api/packages/@cssdoc/new-package/" },
-    ]);
   });
 });
 

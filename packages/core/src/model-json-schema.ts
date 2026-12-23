@@ -31,16 +31,15 @@ export const modelJsonSchemaFallback: ToJsonSchema.FallbackObject = {
   },
   predicate: (context) => {
     const { predicate, base } = context;
-    if (predicate === uniqueItems && "type" in base && base.type === "array") {
+    const type = "type" in base ? base.type : undefined;
+    if (predicate === uniqueItems && type === "array") {
       return { ...base, uniqueItems: true };
     }
-    if (predicate === isCardinality && "type" in base && base.type === "string") {
+    if (predicate === isCardinality && type === "string") {
       return { ...base, pattern: STORED_CARDINALITY.source };
     }
     // JSON numbers are finite; this predicate doesn't add a JSON Schema constraint.
-    if (predicate === Number.isFinite && "type" in base && base.type === "number") {
-      return base;
-    }
+    if (predicate === Number.isFinite && type === "number") return base;
     // Draft-07 cannot compare sibling properties or enforce safe integer precision.
     if (predicate === validSelectorContextRange) return base;
     throw new TypeError("Cannot export an unrecognized model predicate to JSON Schema");

@@ -1,9 +1,9 @@
 // A comprehensive demonstration of cssdoc's multi-example feature with labeled examples.
-// In 1.0, example labels use positional metadata: `@example basic - description`.
+// Example labels use positional metadata: `@example basic - description`.
 // When configured with render.exampleFilters, output surfaces can render different subsets.
 //
 // FEATURES TO TRY:
-//   - Hover any .alert class ................... See all labeled examples in the tooltip
+//   - Hover .alert .............................. See examples selected by the hover filter
 //   - Add a bare `@example -` tag .............. "empty-prose" diagnostic appears
 //   - Add an unlabelled example ................. Labels are optional
 //   - Modify render.exampleFilters .............. See which examples render per surface
@@ -19,6 +19,8 @@ export const alertComponent: string = css`
    * @modifier alert--warning — Cautionary message requiring user attention.
    * @modifier alert--error — Error or critical state requiring action.
    * @modifier alert--info — Neutral informational message.
+   * @part .alert__icon - The leading icon.
+   * @part .alert__close - The dismiss button.
    * @example basic - Default informational alert
    * <div class="alert">
    *   <p>This is an informational alert.</p>
@@ -187,6 +189,10 @@ export const buttonComponent: string = css`
    * @modifier button--large — Large button for prominence.
    * @modifier button--small — Small button for compact layouts.
    * @modifier button--disabled — Disabled state button.
+   * @part .button__icon - The leading icon.
+   * @part .button__spinner - The loading indicator.
+   * @cssstate :disabled - The button can't be activated.
+   * @keyframes spin - Rotates the loading indicator.
    * @example primary-action - Default primary button
    * <button class="button button--primary">Click me</button>
    * @example secondary-action - Alternative action button

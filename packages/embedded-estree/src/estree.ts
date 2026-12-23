@@ -34,6 +34,14 @@ export function nodeRange(node: EstreeNode): { start: number; end: number } | un
   return undefined;
 }
 
+/** Reads the two arrays that make up an ESTree template literal. */
+export function templateElements(
+  node: EstreeNode,
+): { quasis: unknown[]; expressions: unknown[] } | undefined {
+  const { quasis, expressions } = node;
+  return Array.isArray(quasis) && Array.isArray(expressions) ? { quasis, expressions } : undefined;
+}
+
 /** A pending parser value and its nearest node parent. */
 interface PendingNode {
   value: unknown;

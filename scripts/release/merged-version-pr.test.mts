@@ -1,12 +1,14 @@
 import { execFileSync } from "node:child_process";
 import type * as ChildProcess from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { checkVersionPr } from "./check-version-pr.mts";
+import { initializeReleaseCheckout } from "./fixtures/release-checkout.mts";
+import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 import { PullEvent } from "./github-proof.mts";
 import { checkMergedVersionPr } from "./merged-version-pr.mts";
 
@@ -24,9 +26,7 @@ const directories: string[] = [];
 afterEach(() => {
   vi.mocked(execFileSync).mockReset();
   vi.mocked(checkVersionPr).mockReset();
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  removeFixtureDirectories(directories);
 });
 
 async function fixture(fetchMismatch = false) {
@@ -35,12 +35,7 @@ async function fixture(fetchMismatch = false) {
   directories.push(root);
   const git = (...args: string[]) =>
     native.execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: "pipe" }).trim();
-  git("init", "-b", "main");
-  git("config", "user.name", "Test");
-  git("config", "user.email", "test@example.invalid");
-  writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.0.0-beta.2" }));
-  git("add", ".");
-  git("commit", "-m", "Initial source");
+  initializeReleaseCheckout(root, git);
   const base = git("rev-parse", "HEAD");
   git("checkout", "-b", "version");
   writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.0.0-rc.1" }));

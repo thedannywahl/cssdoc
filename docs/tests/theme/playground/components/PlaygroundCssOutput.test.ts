@@ -47,4 +47,13 @@ test("passes each documented entry and assigned values to its renderer", () => {
 
   expect(entry.props("entry")).toEqual(entries[0]);
   expect(entry.props("assignedValues")).toEqual(assignedValues);
+
+  const snapshot: unknown = JSON.parse(wrapper.get("details code").text());
+
+  expect(snapshot).toEqual(
+    expect.objectContaining({
+      modelSchemaVersion: "1.1.0",
+      entries: [expect.objectContaining({ name: "button" })],
+    }),
+  );
 });

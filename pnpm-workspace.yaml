@@ -12,15 +12,15 @@ catalogMode: prefer
 catalog:
   # Toolchain
   # Vite+'s tsrs targets a newer TypeScript revision than this catalog pin.
-  typescript: 7.1.0-beta
-  "@types/node": ^26.6.11
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
-  vite-plus: 1.10.0
+  typescript: 7.1.2
+  "@types/node": ^26.6.12
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
   # Build-time regex capture and fragment checks
   # Schema validation (ArkType - TypeScript-first schema validation)
-  arktype: ^3.0.5
+  arktype: ^3.0.11
   # Core
-  postcss: ^8.5.34
+  postcss: ^8.5.35
   postcss-value-parser: ^4.2.0
   grammarkdown: ^3.3.2
   # CSS value / @property syntax matching
@@ -39,9 +39,10 @@ catalog:
   "@clack/prompts": ^1.9.0
   "@bomb.sh/tab": ^0.0.23
   # TypeDoc integration
-  typedoc: ^0.28.20
+  # Temporary TS 7 compatibility fork; keep the dependency name as `typedoc` for plugins.
+  typedoc: npm:typedoc-ts7@0.28.21
   stylelint: ^18.0.0
-  eslint: ^10.16.0
+  eslint: ^10.17.0
   "@eslint/css": ^2.0.1
   "@html-eslint/parser": ^0.69.0
   # Language server + editor
@@ -55,12 +56,11 @@ catalog:
   ovsx: ^1.4.0
   "@resvg/resvg-js": ^2.6.2
   # Docs site
-  "@vue/compiler-dom": ^3.5.47
+  "@vue/compiler-dom": ^3.5.48
   # Quality gates
   "@vitest/coverage-v8": 5.1.2
   publint: ^0.3.25
   # Release
-  postcss-styled-syntax: ^0.7.4
   postcss-html: ^2.0.1
   "@codemirror/language": ^6.13.1
   "@codemirror/state": ^6.7.6
@@ -86,9 +86,9 @@ catalog:
 
 catalogs:
   root:
-    "@arethetypeswrong/cli": ^0.18.5
+    "@arethetypeswrong/cli": ^0.18.6
     "@babel/parser": ^7.29.17
-    "@changesets/cli": ^3.1.0
+    "@changesets/cli": ^3.2.0
     "@changesets/apply-release-plan": ^8.2.0
     "@changesets/changelog-github": ^2.0.1
     "@changesets/config": ^4.1.0
@@ -108,15 +108,14 @@ catalogs:
     eslint-plugin-regexp: ^3.3.3
     eslint-plugin-tsdoc: ^0.5.4
     eslint-plugin-tsdoc-require-2: ^1.2.7
-    fallow: 3.53.0
-    fallow-similar-code: 3.53.0
-    fallow-type-aware: 3.53.0
+    fallow: 3.59.1
+    fallow-similar-code: 3.59.1
+    fallow-type-aware: 3.59.1
     happy-dom: ^21.0.4
     oxc-parser: ^0.161.0
     picomatch: 4.0.7
   docs:
     "@viteplus/versions": ^3.1.1
-    typescript: ^6.0.3
     "@codemirror/lang-css": ^6.3.1
     "@codemirror/lang-html": ^6.4.12
     "@codemirror/lang-json": ^6.0.2
@@ -135,9 +134,10 @@ catalogs:
     typedoc-plugin-markdown: ^4.14.1
     typedoc-vitepress-theme: ^1.1.4
     vitepress: 2.0.0-alpha.21
-    vitepress-plugin-banner: ^1.1.1
+    vitepress-plugin-banner: ^1.1.2
     vitepress-plugin-llms: ^1.15.0
     playwright: ^1.65.2
+    core-js: ^3.52.0
 
 overrides:
   vite@*: "catalog:"
@@ -145,6 +145,7 @@ overrides:
 
 allowBuilds:
   esbuild: true
+  core-js: false
   "@vscode/vsce-sign": false
   keytar: false
   "@fallow-cli/fallow-cov": false
@@ -162,7 +163,7 @@ minimumReleaseAgeExclude:
   - fallow-similar-code
   - fallow-type-aware
   - vitepress
-  - vitepress-plugin-banner@1.0.1 || 1.1.1
+  - vitepress-plugin-banner@1.0.1 || 1.1.1 || 1.1.2
   - "@webref/css"
   - "@webref/elements"
 permissions:

@@ -9,6 +9,10 @@ import { siteDocsVersions } from "../versions/versions.ts";
 type SidebarItem = DefaultTheme.SidebarItem;
 /** A page update, using source-relative paths rather than deployment URLs. */
 type SidebarLoader = (relativePath: string, locale: string) => Promise<void>;
+/** Sidebar routes configured for a locale. */
+type SidebarConfig = NonNullable<
+  SiteData<DefaultTheme.Config>["locales"][string]["themeConfig"]
+>["sidebar"];
 
 /** Starts after hydration so server-rendered navigation stays compact. */
 export const apiSidebarKey: InjectionKey<SidebarLoader> = Symbol("api-sidebar");
@@ -25,10 +29,7 @@ const sources = import.meta.glob<SidebarItem[]>(
 );
 
 /** Restores version-relative routes while preserving VitePress's inherited link bases. */
-function sidebarRoutes(
-  config: NonNullable<SiteData<DefaultTheme.Config>["locales"][string]["themeConfig"]>["sidebar"],
-  version: string,
-): Record<string, SidebarItem[]> {
+function sidebarRoutes(config: SidebarConfig, version: string): Record<string, SidebarItem[]> {
   if (!config || typeof config !== "object" || Array.isArray(config)) {
     throw new Error(`Missing sidebar routes for ${version}`);
   }
@@ -37,11 +38,29 @@ function sidebarRoutes(
   for (const [key, value] of Object.entries(config)) {
     const route = key.startsWith("/") ? key : `/${key}`;
     if (!route.startsWith(prefix)) continue;
-    routes[route.slice(prefix.length - 1)] = Array.isArray(value)
-      ? value
-      : (value?.items ?? []).map((item) => ({ ...item, base: item.base ?? value?.base }));
+    routes[route.slice(prefix.length - 1)] = routeItems(value);
   }
   return routes;
+}
+
+/** Applies an inherited route base to grouped items without overriding item bases. */
+function routeItems(
+  value: SidebarItem[] | { base?: string; items?: SidebarItem[] } | undefined,
+): SidebarItem[] {
+  if (Array.isArray(value)) return value;
+  return (value?.items ?? []).map((item) => ({ ...item, base: item.base ?? value?.base }));
+}
+
+/** Resolves a versioned API page to its generated sidebar payload. */
+function sidebarSource(relativePath: string, currentDirectory: string) {
+  const [version, ...segments] = relativePath.split("/");
+  if (!Object.hasOwn(siteDocsVersions.versions, version)) return undefined;
+  const directory = docsVersionPath(siteDocsVersions, version);
+  const api = directory.startsWith("archive/") ? "reference/" : "api/packages/";
+  const path = `/${segments.join("/")}`;
+  if (!path.startsWith(`/${api}`)) return undefined;
+  const source = directory === "current" ? currentDirectory : directory;
+  return { version, path, loaderKey: `../../${source}/${api}typedoc-sidebar.json` };
 }
 
 /** Loads only the selected version's TypeDoc navigation and expands its active package. */
@@ -55,14 +74,10 @@ export function createApiSidebarLoader(
   let request = 0;
   return async (relativePath, locale) => {
     const currentRequest = ++request;
-    const [version, ...segments] = relativePath.split("/");
-    if (!Object.hasOwn(siteDocsVersions.versions, version)) return;
-    const directory = docsVersionPath(siteDocsVersions, version);
-    const api = directory.startsWith("archive/") ? "reference/" : "api/packages/";
-    const path = `/${segments.join("/")}`;
-    if (!path.startsWith(`/${api}`)) return;
-    const source = directory === "current" ? currentDirectory : directory;
-    const load = loaders[`../../${source}/${api}typedoc-sidebar.json`];
+    const source = sidebarSource(relativePath, currentDirectory);
+    if (!source) return;
+    const { version, path, loaderKey } = source;
+    const load = loaders[loaderKey];
     if (load === undefined) throw new Error(`Missing TypeDoc sidebar for ${version}`);
     const generated = await load();
     if (currentRequest !== request) return;

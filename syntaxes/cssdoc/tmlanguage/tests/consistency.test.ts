@@ -1,8 +1,25 @@
 import { CSSDOC_TAG_NAMES } from "@cssdoc/spec";
-import { createHighlighter } from "shiki";
 import { expect, test } from "vite-plus/test";
 
-import cssdocGrammar from "../src/index.ts";
+import type { createCssdocHighlighter } from "./highlighter-fixture.ts";
+import { withCssdocHighlighter } from "./highlighter-fixture.ts";
+import { textInScope } from "./textmate-scopes.ts";
+import { cssdocTokenOptions } from "./token-options.ts";
+
+function tagTokens(
+  highlighter: Awaited<ReturnType<typeof createCssdocHighlighter>>,
+  source: string,
+): string[] {
+  return highlighter
+    .codeToTokensBase(source, cssdocTokenOptions)
+    .flat()
+    .filter((token) =>
+      token.explanation?.some((part) =>
+        part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
+      ),
+    )
+    .map((token) => token.content);
+}
 
 const TAG_SOURCES: Readonly<Record<string, string>> = {
   component: "/** @component sample */",
@@ -61,30 +78,13 @@ const TAG_SOURCES: Readonly<Record<string, string>> = {
 };
 
 test("does not tokenize a block tag mentioned in prose", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-
-  try {
-    const tagTokens = (source: string) =>
-      highlighter
-        .codeToTokensBase(source, {
-          lang: "css",
-          theme: "github-light",
-          includeExplanation: "scopeName",
-        })
-        .flat()
-        .filter((token) =>
-          token.explanation?.some((part) =>
-            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-          ),
-        )
-        .map((token) => token.content);
-
-    expect(tagTokens("/** @remarks - Mention @component inside prose. */")).toEqual(["@remarks"]);
+  await withCssdocHighlighter((highlighter) => {
+    expect(tagTokens(highlighter, "/** @remarks - Mention @component inside prose. */")).toEqual([
+      "@remarks",
+    ]);
     expect(
       tagTokens(
+        highlighter,
         [
           "/**",
           " * @remarks - Mention @component inside prose.",
@@ -94,87 +94,40 @@ test("does not tokenize a block tag mentioned in prose", async () => {
         ].join("\n"),
       ),
     ).toEqual(["@remarks", "@component"]);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("keeps the static grammar independent of custom and disabled tag configuration", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const source = [
       "/**",
       " * @custom - Configured in a workspace.",
       " * @deprecated legacy",
       " */",
     ].join("\n");
-    const tags = highlighter
-      .codeToTokensBase(source, {
-        lang: "css",
-        theme: "github-light",
-        includeExplanation: "scopeName",
-      })
-      .flat()
-      .filter((token) =>
-        token.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-        ),
-      )
-      .map((token) => token.content);
+    const tags = tagTokens(highlighter, source);
 
     expect(tags).toEqual(["@deprecated"]);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("tokenizes every standard tag at a valid header position", async () => {
   expect(Object.keys(TAG_SOURCES).toSorted()).toEqual([...CSSDOC_TAG_NAMES].toSorted());
 
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-
-  try {
+  await withCssdocHighlighter((highlighter) => {
     for (const name of CSSDOC_TAG_NAMES) {
       const source = TAG_SOURCES[name];
-      const tags = highlighter
-        .codeToTokensBase(source, {
-          lang: "css",
-          theme: "github-light",
-          includeExplanation: "scopeName",
-        })
-        .flat()
-        .filter((token) =>
-          token.explanation?.some((part) =>
-            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-          ),
-        )
-        .map((token) => token.content);
+      const tags = tagTokens(highlighter, source);
 
       expect(tags, `Expected @${name} to receive the cssdoc tag scope`).toContain(`@${name}`);
     }
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("tokenizes modifier deprecation metadata as an inline tag", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const source = "/** @modifier -old {@deprecated} — Text. */";
-    const lines = highlighter.codeToTokensBase(source, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
+    const lines = highlighter.codeToTokensBase(source, cssdocTokenOptions);
     const deprecated = lines[0].filter((token) => token.content.includes("@deprecated"));
 
     expect(
@@ -184,25 +137,13 @@ test("tokenizes modifier deprecation metadata as an inline tag", async () => {
         ),
       ),
     ).toBe(true);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("tokenizes header-metadata values as arguments rather than links", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const source = "/** @element button {@profile phrasing} — Elements. {@link docs} */";
-    const tokens = highlighter
-      .codeToTokensBase(source, {
-        lang: "css",
-        theme: "github-light",
-        includeExplanation: "scopeName",
-      })
-      .flat();
+    const tokens = highlighter.codeToTokensBase(source, cssdocTokenOptions).flat();
     const value = tokens.find((token) => token.content === "phrasing");
     const scopes = value?.explanation?.flatMap((part) =>
       part.scopes.map((scope) => scope.scopeName),
@@ -215,9 +156,7 @@ test("tokenizes header-metadata values as arguments rather than links", async ()
     expect(scopes).toContain("variable.parameter.cssdoc");
     expect(scopes).not.toContain("markup.underline.link.cssdoc");
     expect(linkScopes).toContain("markup.underline.link.cssdoc");
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 const SIMPLE_HEADER_CASES: ReadonlyArray<{
@@ -268,29 +207,11 @@ const INVALID_HEADER_ARGUMENTS = [
   "/** @extends - Description isn't a reference. */",
 ] as const;
 
-function textInScope(
-  parts: ReadonlyArray<{ content: string; scopes: readonly string[] }>,
-  scope: string,
-): string {
-  return parts
-    .filter((part) => part.scopes.includes(scope))
-    .map((part) => part.content)
-    .join("");
-}
-
 test("tokenizes simple header arguments and prose dividers with exact TextMate scopes", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const partsFor = (source: string) =>
       highlighter
-        .codeToTokensBase(source, {
-          lang: "css",
-          theme: "github-light",
-          includeExplanation: "scopeName",
-        })
+        .codeToTokensBase(source, cssdocTokenOptions)
         .flat()
         .flatMap((token) => token.explanation ?? [])
         .map((part) => ({
@@ -310,7 +231,5 @@ test("tokenizes simple header arguments and prose dividers with exact TextMate s
     for (const source of INVALID_HEADER_ARGUMENTS) {
       expect(textInScope(partsFor(source), "variable.parameter.cssdoc")).toBe("");
     }
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });

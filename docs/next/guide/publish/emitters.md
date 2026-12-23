@@ -1,7 +1,7 @@
 # Generate documentation
 
 Turn the button from [Document a component](/guide/write/authoring) into Markdown pages.
-Use Node.js 26 or later and run these commands beside button.css.
+Use Node.js 26.15.1 or later and run these commands beside button.css.
 
 ## Install the emitter
 

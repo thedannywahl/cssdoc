@@ -10,7 +10,7 @@ import {
   BENCHMARK_SAMPLING,
   BENCHMARK_WORKLOADS as workloads,
 } from "../../../benchmarks/workloads.mts";
-import { loadTypeScriptChecker } from "../src/server/checker-loader.ts";
+import { loadTypeScriptApi } from "../src/server/checker-loader.ts";
 import { CheckerProjects } from "../src/server/checker-projects.ts";
 
 test("checker-backed edits reuse a configured project", async ({ bench }) => {
@@ -35,7 +35,7 @@ test("checker-backed edits reuse a configured project", async ({ bench }) => {
   });
   const create = () =>
     new CheckerProjects(
-      loadTypeScriptChecker,
+      loadTypeScriptApi,
       () => directory,
       (message) => {
         throw new Error(message);

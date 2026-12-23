@@ -12,9 +12,6 @@ hero:
     - theme: alt
       text: Try it
       link: /playground
-    - theme: alt
-      text: Migrate to 1.x
-      link: /guide/migrating-to-1
 features:
   - icon:
       light: /edit-light.svg

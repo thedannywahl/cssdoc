@@ -1,8 +1,8 @@
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
-import { migrateCssDocDirectivesText } from "../../src/migrate.ts";
 import { inspectLegacyPropertySyntax } from "../../src/migration/properties.ts";
+import { migrateCss } from "./migrate-css.ts";
 
 test("migrates positional property syntax and leaves explicit metadata intact", () => {
   const source = `/**
@@ -12,10 +12,7 @@ test("migrates positional property syntax and leaves explicit metadata intact", 
  * @property --gap {@syntax "<length>"} - Gap.
  */
 .card {}`;
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "card.css",
-  });
+  const result = migrateCss(source);
 
   expect(result.content).toContain('@property --color {@syntax "<color>"} - Color.');
   expect(result.content).toContain('@property --size {@syntax "<length>"} - Size.');
@@ -28,10 +25,7 @@ test.each([
   '@property --color <color> {@syntax "<length>"} - Conflicting.',
 ])("reports ambiguous property syntax for review", (line) => {
   const source = `/** @component card\n * ${line}\n */\n.card {}`;
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "card.css",
-  });
+  const result = migrateCss(source);
 
   expect(result.content).toBe(source);
   expect(result.report.files[0]?.status).toBe("needs-review");
@@ -42,10 +36,7 @@ test.each([
 
 test("does not rewrite an invalid property subject", () => {
   const source = "/** @component card\n * @property !bad <color> - Invalid.\n */\n.card {}";
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "card.css",
-  });
+  const result = migrateCss(source);
 
   expect(result.content).toBe(source);
   expect(result.report.files[0]?.status).toBe("needs-review");

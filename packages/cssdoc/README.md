@@ -23,7 +23,7 @@ and package API cover their usage.
 ## Get started
 
 [Install @cssdoc/cssdoc from npm](https://www.npmjs.com/package/@cssdoc/cssdoc). Choose the release
-that matches the documentation below; Node.js integrations require Node.js 26 or newer.
+that matches the documentation below; Node.js integrations require Node.js 26.15.1 or newer.
 
 <!-- cssdoc-docs-link -->
 

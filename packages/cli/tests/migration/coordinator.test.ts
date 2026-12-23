@@ -42,6 +42,17 @@ function options(root: string) {
   };
 }
 
+function resumeMigration(root: string) {
+  return migrateCombined({ ...options(root), configs: [], sources: [], resume: true }, runners);
+}
+
+function expectResumedSourceComplete(root: string): void {
+  const resumed = resumeMigration(root);
+
+  expect(resumed.report.status).toBe("completed");
+  expect(resumed.report.source.status).toBe("completed");
+}
+
 test("migrates config before source and safely resumes the completed run", () => {
   withProject('{ "rules": {} }\n', (root) => {
     const first = migrateCombined(options(root), runners);
@@ -52,10 +63,7 @@ test("migrates config before source and safely resumes the completed run", () =>
     expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toContain('"configVersion": 1');
     expect(existsSync(join(root, MIGRATION_STATE_PATHS.manifest))).toBe(true);
 
-    const resumed = migrateCombined(
-      { ...options(root), configs: [], sources: [], resume: true },
-      runners,
-    );
+    const resumed = resumeMigration(root);
 
     expect(resumed.report.status).toBe("completed");
     expect(resumed.report.config.changedFiles).toBe(0);
@@ -64,20 +72,16 @@ test("migrates config before source and safely resumes the completed run", () =>
   });
 });
 
-test("runs only the explicitly selected phase", () => {
-  withProject('{ "rules": {} }\n', (root) => {
-    const result = migrateCombined({ ...options(root), sources: [] }, runners);
+test.each([
+  { phase: "config", skipped: "source", config: '{ "rules": {} }\n', omit: { sources: [] } },
+  { phase: "source", skipped: "config", config: '{"configVersion":1}\n', omit: { configs: [] } },
+] as const)("runs only the selected $phase phase", ({ phase, skipped, config, omit }) => {
+  withProject(config, (root) => {
+    const result = migrateCombined({ ...options(root), ...omit }, runners);
 
     expect(result.report.status).toBe("completed");
-    expect(result.report.config.status).toBe("completed");
-    expect(result.report.source.status).toBe("not-selected");
-  });
-  withProject('{"configVersion":1}\n', (root) => {
-    const result = migrateCombined({ ...options(root), configs: [] }, runners);
-
-    expect(result.report.status).toBe("completed");
-    expect(result.report.config.status).toBe("not-selected");
-    expect(result.report.source.status).toBe("completed");
+    expect(result.report[phase].status).toBe("completed");
+    expect(result.report[skipped].status).toBe("not-selected");
   });
 });
 
@@ -105,13 +109,7 @@ test("blocks source for config review and resumes after recording its resolution
       }),
     );
     recordMigrationResolution({ root, resolutionPath: "resolution.json" });
-    const resumed = migrateCombined(
-      { ...options(root), configs: [], sources: [], resume: true },
-      runners,
-    );
-
-    expect(resumed.report.status).toBe("completed");
-    expect(resumed.report.source.status).toBe("completed");
+    expectResumedSourceComplete(root);
   });
 });
 
@@ -130,13 +128,7 @@ test("retains config completion when source fails and starts the unstarted phase
     expect("failure" in first && first.failure).toEqual(new Error("interrupted source"));
     expect(existsSync(join(root, MIGRATION_STATE_PATHS.sourceJournal))).toBe(false);
 
-    const resumed = migrateCombined(
-      { ...options(root), configs: [], sources: [], resume: true },
-      runners,
-    );
-
-    expect(resumed.report.status).toBe("completed");
-    expect(resumed.report.source.status).toBe("completed");
+    expectResumedSourceComplete(root);
   });
 });
 
@@ -171,10 +163,7 @@ test.each(["config", "source"] as const)(
 
       expect(first.report.status).toBe("failed");
 
-      const resumed = migrateCombined(
-        { ...options(root), configs: [], sources: [], resume: true },
-        runners,
-      );
+      const resumed = resumeMigration(root);
 
       expect(resumed.report.status).toBe("completed");
       expect(resumed.report.config.status).toBe("completed");
@@ -190,9 +179,7 @@ test("validates all saved phases before allowing config writes", () => {
     writeFileSync(join(root, MIGRATION_STATE_PATHS.sourceJournal), "{");
     const before = readFileSync(join(root, "cssdoc.json"), "utf8");
 
-    expect(() =>
-      migrateCombined({ ...options(root), configs: [], sources: [], resume: true }, runners),
-    ).toThrow("JSON");
+    expect(() => resumeMigration(root)).toThrow("JSON");
     expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toBe(before);
     expect(existsSync(join(root, MIGRATION_STATE_PATHS.configJournal))).toBe(false);
   });
@@ -213,9 +200,7 @@ test("rejects changed resume selections and stale source state before config wri
     const config = readFileSync(join(root, "cssdoc.json"), "utf8");
     writeFileSync(join(root, "entry.css"), ".changed {}");
 
-    expect(() =>
-      migrateCombined({ ...options(root), configs: [], sources: [], resume: true }, runners),
-    ).toThrow("changed since phase state");
+    expect(() => resumeMigration(root)).toThrow("changed since phase state");
     expect(readFileSync(join(root, "cssdoc.json"), "utf8")).toBe(config);
   });
 });

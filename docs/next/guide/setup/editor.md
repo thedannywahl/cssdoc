@@ -67,7 +67,7 @@ export PATH="$PWD/node_modules/.bin:$PATH"
 ```
 
 Start your editor from the project directory in that shell. On Windows, add the project's
-`node_modules/.bin` directory to `PATH` using your shell's syntax. The server needs Node.js 26 or
+`node_modules/.bin` directory to `PATH` using your shell's syntax. The server needs Node.js 26.15.1 or
 newer.
 
 The server uses the nearest [cssdoc config](/guide/setup/config) and its `sources`, or discovers CSS in
@@ -102,7 +102,7 @@ with rustup, run **zed: install dev extension**, and select the `servers/zed` di
 cssdoc repository. Open a trusted project containing documented CSS.
 
 The extension uses a configured executable or one on the worktree's `PATH` before attempting to
-install its pinned language server. Automatic installation needs network access and Node.js 26 or
+install its pinned language server. Automatic installation needs network access and Node.js 26.15.1 or
 newer, and the pinned version must be published. To select a locally built server, set its absolute
 path and arguments in `.zed/settings.json`:
 

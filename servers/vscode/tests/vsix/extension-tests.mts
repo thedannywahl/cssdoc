@@ -173,6 +173,7 @@ export async function run(): Promise<void> {
       vscodeVersion,
       version: manifest.version,
       serverVersion: manifest.cssdoc.serverVersion,
+      target: input.CSSDOC_VSIX_TARGET,
       installed: true,
       hover: true,
       semanticTokens: true,

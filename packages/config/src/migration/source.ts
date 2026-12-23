@@ -98,7 +98,7 @@ export function inspectUnindexedLegacyTags(
 ): SourceMigrationIssue[] {
   const indexedStarts = new Set(
     authoredDocTags(index).flatMap((tag) => {
-      const range = tag.span && sourceRangeForSpan(source, tag.span);
+      const range = sourceRangeForSpan(source, tag.span);
       return range ? [range.start] : [];
     }),
   );
@@ -156,6 +156,28 @@ export function firstHeaderToken(value: string): string {
   return header.slice(0, end);
 }
 
+/** Locates a record subject only when its authored header maps unambiguously to the source. */
+export function recordHeaderSubjectEnd(
+  source: string,
+  start: number,
+  tag: AuthoredDocTag,
+  headerEnd: number,
+): number | undefined {
+  const subject = firstHeaderToken(tag.argument);
+  const tagNameEnd = start + tag.name.length + 1;
+  const subjectStart = source.indexOf(subject, tagNameEnd);
+  const subjectEnd = subjectStart + subject.length;
+  if (
+    !subject ||
+    subjectStart < tagNameEnd ||
+    subjectEnd > headerEnd ||
+    source.slice(tagNameEnd, subjectStart).trim() !== ""
+  ) {
+    return undefined;
+  }
+  return subjectEnd;
+}
+
 /** Collects independent edits and issues produced by inspecting authored tags. */
 export function collectAuthoredTagMigrations(
   source: string,
@@ -203,8 +225,11 @@ function sourceOffset(
 /** Maps an index source span into offsets in the original CSS file. */
 export function sourceRangeForSpan(
   source: string,
-  span: { start: { line: number; column: number }; end: { line: number; column: number } },
+  span:
+    | { start: { line: number; column: number }; end: { line: number; column: number } }
+    | undefined,
 ): CssDocConfigMigrationRange | undefined {
+  if (span === undefined) return undefined;
   const start = sourceOffset(source, span.start);
   const end = sourceOffset(source, span.end);
   return start === undefined || end === undefined ? undefined : { start, end };

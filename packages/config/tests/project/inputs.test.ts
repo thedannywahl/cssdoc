@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 
 import { parseReference } from "@cssdoc/core";
 import type { JavaScriptCssScanner } from "@cssdoc/embedded";
@@ -285,6 +286,38 @@ test("project loaders report host selector analysis that changes record identiti
     expect(project.messages).toEqual([
       expect.stringContaining("Host analysis must preserve record identities and order"),
     ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  [
+    "cross-realm error",
+    (): unknown => runInNewContext('new TypeError("analysis failed")'),
+    "analysis failed",
+  ],
+  ["native error", (): unknown => new TypeError("analysis failed"), "analysis failed"],
+  ["non-error", (): unknown => "analysis rejected", "analysis rejected"],
+  [
+    "error-like object",
+    (): unknown => Object.setPrototypeOf({ message: "analysis failed" }, Error.prototype),
+    "Error: analysis failed",
+  ],
+])("reports a project source %s from an embedded callback", (_kind, makeError, message) => {
+  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-callback-error-"));
+  try {
+    writeFileSync(join(root, "cssdoc.json"), '{"configVersion":1,"sources":["bad.js","good.css"]}');
+    writeFileSync(join(root, "bad.js"), "const Card = css`/** @component card */ .card {}`;");
+    writeFileSync(join(root, "good.css"), "/** @component good */ .good {}");
+    const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
+    const project = loadProjectInputs(config, config.toConfiguration(), () => {
+      throw makeError();
+    });
+
+    expect(project.workspace.complete).toBe(false);
+    expect(project.workspace.sources.map(({ sourceKey }) => sourceKey)).toEqual(["good.css"]);
+    expect(project.messages).toEqual([`Cannot load project source "bad.js": ${message}`]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -1206,42 +1239,34 @@ test("doesn't claim project completeness without a valid governing config", () =
   }
 });
 
-test("retains healthy sources but marks the scope incomplete when a source cannot be parsed", () => {
+test.each([
+  {
+    name: "unparseable CSS alongside a healthy source",
+    filename: "broken.css",
+    contents: ".broken {",
+    healthy: true,
+    sourceKeys: ["good.css"],
+  },
+  {
+    name: "invalid UTF-8",
+    filename: "invalid.css",
+    contents: Buffer.from([0xff]),
+    healthy: false,
+    sourceKeys: [],
+  },
+])("marks the scope incomplete for $name", ({ filename, contents, healthy, sourceKeys }) => {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
   try {
     const configPath = join(root, "cssdoc.json");
     writeFileSync(configPath, '{"configVersion": 1, "sources": ["*.css"]}');
-    writeFileSync(join(root, "good.css"), "/** @component good */ .good {}");
-    writeFileSync(join(root, "broken.css"), ".broken {");
+    if (healthy) writeFileSync(join(root, "good.css"), "/** @component good */ .good {}");
+    writeFileSync(join(root, filename), contents);
     const result = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
 
     expect(result.workspace.complete).toBe(false);
-    expect(result.workspace.sources.map((source) => source.sourceKey)).toEqual(["good.css"]);
+    expect(result.workspace.sources.map((source) => source.sourceKey)).toEqual(sourceKeys);
     expect(result.messages).toHaveLength(1);
-    expect(result.messages[0]).toContain("broken.css");
-
-    const parsed = parseReference("missing");
-    if (!parsed.ok) throw new Error(`Invalid reference: ${parsed.error}`);
-
-    expect(resolveRecordReference(parsed.reference, result)).toMatchObject({
-      status: "unavailable",
-    });
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("marks a project incomplete when a selected source contains invalid UTF-8", () => {
-  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inputs-"));
-  try {
-    const configPath = join(root, "cssdoc.json");
-    writeFileSync(configPath, '{"configVersion": 1, "sources": ["*.css"]}');
-    writeFileSync(join(root, "invalid.css"), Buffer.from([0xff]));
-    const result = loadProjectInputs(CssDocConfigFile.loadFile(configPath));
-
-    expect(result.workspace.complete).toBe(false);
-    expect(result.workspace.sources).toEqual([]);
-    expect(result.messages).toEqual([expect.stringContaining("invalid.css")]);
+    expect(result.messages[0]).toContain(filename);
 
     const parsed = parseReference("missing");
     if (!parsed.ok) throw new Error(`Invalid reference: ${parsed.error}`);

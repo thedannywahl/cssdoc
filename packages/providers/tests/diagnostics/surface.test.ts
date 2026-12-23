@@ -277,6 +277,8 @@ test("property inheritance metadata accepts only true, false, or an empty marker
   const sourceIndex = createIndex(`/** @component example - Component.
  * @property --invalid {@inherits maybe} - Invalid inheritance metadata.
  * @property --valid {@inherits false} - Valid inheritance metadata.
+ * @property --uppercase {@inherits TRUE} - Case-insensitive inheritance metadata.
+ * @property --marker {@inherits} - Empty inheritance marker.
  */
 .example {}`);
 

@@ -15,6 +15,7 @@ import {
 
 import type { CssRecordKind } from "./model.ts";
 import { hasControlCharacters } from "./prose/url.ts";
+import { isCssRecordKind } from "./record-kind.ts";
 import {
   consumeCssLexical,
   startCssQuoteOrComment,
@@ -350,7 +351,7 @@ function recordIdentity(record: string, scope: ReferenceScope): RecordIdentity |
   const kind = colon === -1 ? undefined : record.slice(0, colon);
   if (
     !RECORD_NAME.test(name) ||
-    (kind !== undefined && kind !== "component" && kind !== "utility" && kind !== "declaration") ||
+    (kind !== undefined && !isCssRecordKind(kind)) ||
     (scope.kind !== "workspace" && kind === undefined)
   ) {
     return undefined;
@@ -416,6 +417,15 @@ function splitReferenceTargets(text: string): string[] | undefined {
     }
   }
   targets.push(text.slice(start).trim());
+  return referenceTargetsResult(targets, stack, state);
+}
+
+/** Validates delimiter and lexical state after reference targets are split. */
+function referenceTargetsResult(
+  targets: string[],
+  stack: string[],
+  state: CssLexicalState,
+): string[] | undefined {
   if (
     stack.length > 0 ||
     state.comment ||

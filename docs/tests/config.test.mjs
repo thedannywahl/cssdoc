@@ -12,6 +12,32 @@ import { docsVersions } from "../.vitepress/versions/versions-node.ts";
 const config = resolveSite({ command: "build", mode: "production" });
 const { latest } = docsVersions;
 
+function mockPreviewVersion(label) {
+  vi.doMock(import("../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      docsVersions: {
+        ...original.docsVersions,
+        next: "next",
+        versions: {
+          ...original.docsVersions.versions,
+          next: { release: "1.0.0-beta.1", label },
+        },
+      },
+    };
+  });
+}
+
+function mockMissingPath(suffix) {
+  vi.doMock(import("node:fs"), async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+      ...original,
+      existsSync: (path) => !String(path).endsWith(suffix) && original.existsSync(path),
+    };
+  });
+}
+
 const headFor = (page) =>
   config.transformHead({
     pageData: {
@@ -26,6 +52,7 @@ const headFor = (page) =>
 
 test("the site disables live announcements for version banners", () => {
   expect(config.themeConfig.banner.role).toBe(false);
+  expect(config.themeConfig.banner.position).toBe("page-top");
 });
 
 test("the docs build checks dead links", () => {
@@ -139,19 +166,7 @@ test("version locales don't advertise separate languages", () => {
 
 test("an active preview uses the next route", async () => {
   vi.resetModules();
-  vi.doMock(import("../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
-    const original = await importOriginal();
-    return {
-      docsVersions: {
-        ...original.docsVersions,
-        next: "next",
-        versions: {
-          ...original.docsVersions.versions,
-          next: { release: "1.0.0-beta.1", label: "1.0.0 (next)" },
-        },
-      },
-    };
-  });
+  mockPreviewVersion("1.0.0 (next)");
   vi.doMock(import("../.vitepress/config/versions.ts"), async (importOriginal) => {
     const original = await importOriginal();
     return {
@@ -304,36 +319,56 @@ test.each(["0.18", "0.19"])("the %s archive has its own routes and navigation", 
   expect(sidebar["/reference/"].every((item) => item.link && !item.items)).toBe(true);
 });
 
-test("per-page metadata uses canonical clean URLs and page-specific content", () => {
-  expect(headFor({})).toContainEqual([
+test("per-page metadata uses canonical clean URLs and page-specific content", async () => {
+  await expect(headFor({})).resolves.toContainEqual([
     "link",
     { rel: "canonical", href: "https://cssdoc.dev/guide/setup" },
   ]);
-  expect(
+  await expect(
     headFor({ relativePath: "guide/index.md", frontmatter: { title: "Custom" } }),
-  ).toContainEqual(["meta", { property: "og:title", content: "Custom" }]);
-  expect(headFor({ relativePath: "index.md", frontmatter: { layout: "home" } })).toContainEqual([
-    "link",
-    { rel: "canonical", href: "https://cssdoc.dev/" },
-  ]);
-  expect(headFor({ title: "", description: "" })).toContainEqual([
+  ).resolves.toContainEqual(["meta", { property: "og:title", content: "Custom" }]);
+  await expect(
+    headFor({ relativePath: "index.md", frontmatter: { layout: "home" } }),
+  ).resolves.toContainEqual(["link", { rel: "canonical", href: "https://cssdoc.dev/" }]);
+  await expect(headFor({ title: "", description: "" })).resolves.toContainEqual([
     "meta",
     { property: "og:description", content: "Site description" },
   ]);
-  expect(headFor({ title: "", description: "" })).toContainEqual([
+  await expect(headFor({ title: "", description: "" })).resolves.toContainEqual([
     "meta",
     { property: "og:title", content: "Site" },
   ]);
-  expect(() => headFor({ frontmatter: { title: 1 } })).toThrow("title must be a string");
-  expect(() => headFor({ frontmatter: { description: false } })).toThrow(
+  await expect(headFor({ frontmatter: { title: 1 } })).rejects.toThrow("title must be a string");
+  await expect(headFor({ frontmatter: { description: false } })).rejects.toThrow(
     "description must be a string",
   );
 });
 
-test("archive pages point search engines to the current release", () => {
-  for (const version of ["0.18", "0.19"]) {
-    const head = headFor({ relativePath: `${version}/guide/getting-started.md` });
+test("empty frontmatter metadata falls back to page and site metadata", async () => {
+  const frontmatter = { title: "", description: "" };
+  const pageHead = await headFor({ frontmatter });
 
+  expect(pageHead).toContainEqual(["meta", { property: "og:title", content: "Setup" }]);
+  expect(pageHead).toContainEqual([
+    "meta",
+    { property: "og:description", content: "Page description" },
+  ]);
+
+  const siteHead = await headFor({ frontmatter, title: "", description: "" });
+
+  expect(siteHead).toContainEqual(["meta", { property: "og:title", content: "Site" }]);
+  expect(siteHead).toContainEqual([
+    "meta",
+    { property: "og:description", content: "Site description" },
+  ]);
+});
+
+test("archive pages point search engines to the current release", async () => {
+  const heads = await Promise.all([
+    Promise.resolve(headFor({ relativePath: "0.18/guide/getting-started.md" })),
+    Promise.resolve(headFor({ relativePath: "0.19/guide/getting-started.md" })),
+  ]);
+  for (const head of heads) {
     expect(head).toContainEqual([
       "link",
       { rel: "canonical", href: `https://cssdoc.dev/${latest}/guide/getting-started` },
@@ -341,14 +376,13 @@ test("archive pages point search engines to the current release", () => {
     expect(head).toContainEqual(["meta", { name: "robots", content: "noindex, follow" }]);
   }
 
-  expect(headFor({ relativePath: `${latest}/guide/getting-started.md` })).not.toContainEqual([
-    "meta",
-    { name: "robots", content: "noindex, follow" },
-  ]);
+  await expect(
+    headFor({ relativePath: `${latest}/guide/getting-started.md` }),
+  ).resolves.not.toContainEqual(["meta", { name: "robots", content: "noindex, follow" }]);
 });
 
-test("archive pages without a current counterpart omit the canonical link", () => {
-  const head = headFor({ relativePath: "0.18/guide/modifier-conventions.md" });
+test("archive pages without a current counterpart omit the canonical link", async () => {
+  const head = await headFor({ relativePath: "0.18/guide/modifier-conventions.md" });
 
   expect(head.some(([tag, attributes]) => tag === "link" && attributes.rel === "canonical")).toBe(
     false,
@@ -362,19 +396,7 @@ test("archive pages without a current counterpart omit the canonical link", () =
 
 test("preview pages link to the current release only when the page exists there", async () => {
   vi.resetModules();
-  vi.doMock(import("../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
-    const original = await importOriginal();
-    return {
-      docsVersions: {
-        ...original.docsVersions,
-        next: "next",
-        versions: {
-          ...original.docsVersions.versions,
-          next: { release: "1.0.0-beta.1", label: "1.0.0 (next)" },
-        },
-      },
-    };
-  });
+  mockPreviewVersion("1.0.0 (next)");
   try {
     const { pageMetadata } = await import("../.vitepress/config/seo.ts");
     const head = (relativePath) =>
@@ -589,14 +611,7 @@ test("each frozen line restores its navigation snapshot unchanged", async () => 
 
 test("an archive without a navigation snapshot fails the build", async () => {
   vi.resetModules();
-  vi.doMock(import("node:fs"), async (importOriginal) => {
-    const original = await importOriginal();
-    return {
-      ...original,
-      existsSync: (path) =>
-        !String(path).endsWith("/archive/0.19/snapshot/nav.json") && original.existsSync(path),
-    };
-  });
+  mockMissingPath("/archive/0.19/snapshot/nav.json");
   try {
     await expect(
       import("../.vitepress/config.ts").then(({ default: resolveConfig }) =>
@@ -611,14 +626,7 @@ test("an archive without a navigation snapshot fails the build", async () => {
 
 test("the current version uses workspace navigation when its snapshot is absent", async () => {
   vi.resetModules();
-  vi.doMock(import("node:fs"), async (importOriginal) => {
-    const original = await importOriginal();
-    return {
-      ...original,
-      existsSync: (path) =>
-        !String(path).endsWith("/current/snapshot/nav.json") && original.existsSync(path),
-    };
-  });
+  mockMissingPath("/current/snapshot/nav.json");
   try {
     const { frozenNav } = await import("../.vitepress/config/versions.ts");
 
@@ -631,19 +639,7 @@ test("the current version uses workspace navigation when its snapshot is absent"
 
 test("the preview uses workspace navigation instead of a frozen snapshot", async () => {
   vi.resetModules();
-  vi.doMock(import("../.vitepress/versions/versions-node.ts"), async (importOriginal) => {
-    const original = await importOriginal();
-    return {
-      docsVersions: {
-        ...original.docsVersions,
-        next: "next",
-        versions: {
-          ...original.docsVersions.versions,
-          next: { label: "Next", release: "1.0.0-beta.1" },
-        },
-      },
-    };
-  });
+  mockPreviewVersion("Next");
   try {
     const { frozenNav } = await import("../.vitepress/config/versions.ts");
 

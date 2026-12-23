@@ -42,7 +42,7 @@ test("retains editor and docs outputs only after installed and search verificati
   );
   expect(steps[upload].if).toBeUndefined();
   expect(steps[upload].with?.name).toBe("editor-docs-candidates-${{ github.run_attempt }}");
-  expect(steps[upload].with?.path).toContain("servers/vscode/cssdoc.vsix");
+  expect(steps[upload].with?.path).toContain("servers/vscode/cssdoc-*.vsix");
   expect(steps[upload].with?.path).toContain(".release-artifacts/docs-candidate/docs.tar.gz");
 
   const pack = index(steps, "Pack verified documentation without rebuilding");
@@ -58,7 +58,7 @@ test("retains editor and docs outputs only after installed and search verificati
 test("requires a sealed branch-produced inventory without rebuilding or granting write access", () => {
   const job = workflow.jobs["release-assets"];
 
-  expect(job.needs).toEqual(["verify", "zed-candidate"]);
+  expect(job.needs).toEqual(["verify", "vsix-platforms", "zed-candidate"]);
   expect(job.if).toBe("github.event_name != 'pull_request'");
   expect(job.permissions).toEqual({ contents: "read", actions: "read" });
 
@@ -78,6 +78,10 @@ test("makes Zed verification required without granting producer write credential
   expect(workflow.permissions).toEqual({ contents: "read" });
   expect(workflow.jobs.verify.permissions).toBeUndefined();
   expect(workflow.jobs["zed-candidate"].permissions).toBeUndefined();
+  expect(workflow.jobs["ci-gate"].needs).toContain("vsix-platforms");
+  expect(workflow.jobs["ci-gate"].steps[0].if).toContain(
+    "needs.vsix-platforms.result != 'success'",
+  );
   expect(workflow.jobs["ci-gate"].needs).toContain("zed-candidate");
   expect(workflow.jobs["ci-gate"].steps[0].if).toContain("needs.zed-candidate.result != 'success'");
 

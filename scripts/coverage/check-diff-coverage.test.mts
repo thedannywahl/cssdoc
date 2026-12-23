@@ -5,6 +5,8 @@ import { delimiter, dirname, join, resolve } from "node:path";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
+import { validateCoverageMetadata } from "./check-diff-coverage.mts";
+
 const script = resolve("scripts/coverage/check-diff-coverage.mts");
 const collector = resolve("scripts/coverage/collect-coverage.mts");
 const source = "packages/core/src/coverage-probe.ts";
@@ -73,6 +75,22 @@ function run(directory: string, args: string[] = [], env: NodeJS.ProcessEnv = pr
   return spawnSync(process.execPath, [script, ...args], { cwd: directory, env, encoding: "utf8" });
 }
 
+test("requires metadata for the exact clean commit", () => {
+  expect(() => validateCoverageMetadata({ commit: "head", dirty: false }, "head")).not.toThrow();
+
+  for (const metadata of [
+    null,
+    [],
+    {},
+    { commit: "other", dirty: false },
+    { commit: "head" },
+    { commit: "head", dirty: true },
+    { commit: "head", dirty: "false" },
+  ]) {
+    expect(() => validateCoverageMetadata(metadata, "head")).toThrow("current clean commit");
+  }
+});
+
 test.each([
   [17, 0, "85%"],
   [16, 1, "80%"],
@@ -133,6 +151,13 @@ test("skips docs-only changes and refuses partially staged input", () => {
   expect(run(directory).stderr).toContain("working tree to match the index");
 }, 30_000);
 
+test("refuses PR coverage when the working tree differs from HEAD", () => {
+  const { directory, base } = fixture();
+  writeFileSync(join(directory, source), "export const changed = 1;\n");
+
+  expect(run(directory, ["--base", base]).stderr).toContain("working tree to match HEAD");
+});
+
 function mockVp(directory: string, covered: number, afterTest = "") {
   const bin = join(directory, ".coverage-reports");
   mkdirSync(bin);
@@ -161,6 +186,10 @@ esac
   return { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
 }
 
+function expectTemporaryFilesRemoved(directory: string): void {
+  expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
+}
+
 test.runIf(process.platform !== "win32")(
   "collects fresh staged coverage and removes temporary reports",
   () => {
@@ -181,7 +210,8 @@ test.runIf(process.platform !== "win32")(
 
     expect(calls.split("--reporter=dot\n--reporter=blob\n")).toHaveLength(3);
     expect(calls.split("--outputFile.blob=")).toHaveLength(3);
-    expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
+
+    expectTemporaryFilesRemoved(directory);
   },
 );
 
@@ -192,7 +222,8 @@ test.runIf(process.platform !== "win32")("stops if the staged test run fails", (
 
   expect(result.status).toBe(9);
   expect(result.stdout).not.toContain("Overall diff coverage");
-  expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
+
+  expectTemporaryFilesRemoved(directory);
 });
 
 test.runIf(process.platform !== "win32")("stops if root-config coverage fails", () => {
@@ -209,7 +240,8 @@ test.runIf(process.platform !== "win32")("stops if root-config coverage fails", 
   expect(readFileSync(join(directory, ".coverage-reports/args"), "utf8")).not.toContain(
     "--mergeReports=",
   );
-  expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
+
+  expectTemporaryFilesRemoved(directory);
 });
 
 test.runIf(process.platform !== "win32")(
@@ -227,7 +259,8 @@ test.runIf(process.platform !== "win32")(
     expect(result.status).toBe(0);
     expect(merge).toContain("--coverage.reportsDirectory=");
     expect(merge).not.toContain("--coverage.thresholds.");
-    expect(readdirSync(join(directory, ".test-tmp"))).toEqual([]);
+
+    expectTemporaryFilesRemoved(directory);
   },
 );
 

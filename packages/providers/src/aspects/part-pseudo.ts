@@ -6,7 +6,7 @@ import {
 } from "@cssdoc/core/selectors";
 import type { RecordInfo, ReferenceLookup } from "@cssdoc/index";
 
-import { headerArgumentWithoutMetadata } from "../diagnostics/grammar.ts";
+import { headerArgumentWithoutMetadata, isEnabledAuthoredTag } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
 import { warn } from "./diagnostics.ts";
 import {
@@ -39,7 +39,7 @@ function authoredPseudoNames(info: RecordInfo, part: CssPart): Map<CssPseudoElem
 
 /** Resolves one authored pseudo name to its CSS-backed owner and surface. */
 function authoredPseudoName(info: RecordInfo, tag: AuthoredRecordTag) {
-  if (tag.canonicalName !== "pseudo" || !tag.known || !tag.enabled) return undefined;
+  if (!isEnabledAuthoredTag(tag, "pseudo")) return undefined;
   const parsed = parsePartPseudoArg(headerArgumentWithoutMetadata(tag));
   if (!parsed) return undefined;
   const found = resolvePartPseudoSubject(info.entry.parts, parsed.owner, parsed.pseudo);

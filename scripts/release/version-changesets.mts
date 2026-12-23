@@ -20,7 +20,7 @@ export const ReleasePreparationMode: type.instantiate<typeof releaseModeDefiniti
 type ReleaseMode = typeof ReleasePreparationMode.infer;
 /** Native prerelease state; published history isn't reconstructed. */
 const PreState = type({ mode: "'pre' | 'exit'", tag: "string" });
-/** Root metadata synchronized after the public fixed group is versioned. */
+/** Root metadata synchronized after the fixed group is versioned. */
 const RootManifest = type({ version: "string.semver" });
 /** Local native CLI for supported prerelease state transitions. */
 const cli = join(
@@ -58,22 +58,22 @@ function normalizeFirstPrerelease(
   }
 }
 
-/** Validate the native plan's complete synchronized public package set. */
+/** Validate the native plan's complete synchronized release package set. */
 function fixedPlanVersion(
   plan: Awaited<ReturnType<typeof getReleasePlan>>,
-  publicPackages: Awaited<ReturnType<typeof getPackages>>["packages"],
+  releasePackages: Awaited<ReturnType<typeof getPackages>>["packages"],
   initial: string,
 ): string {
   const releases = plan.releases.filter((release) => release.type !== "none");
   const names = new Set(releases.map((release) => release.name));
   const versions = new Set(releases.map((release) => release.newVersion));
   if (
-    releases.length !== publicPackages.length ||
-    names.size !== publicPackages.length ||
-    publicPackages.some((pkg) => !names.has(pkg.packageJson.name)) ||
+    releases.length !== releasePackages.length ||
+    names.size !== releasePackages.length ||
+    releasePackages.some((pkg) => !names.has(pkg.packageJson.name)) ||
     versions.size !== 1
   ) {
-    throw new Error("Changesets didn't produce exactly one fixed public package release.");
+    throw new Error("Changesets didn't produce exactly one fixed workspace package release.");
   }
   const version = releases[0].newVersion;
   if (compareReleases(version, initial) <= 0) {
@@ -82,7 +82,7 @@ function fixedPlanVersion(
   return version;
 }
 
-/** Apply a fixed public release plan; callers separately synchronize snapshots and validate. */
+/** Apply a fixed workspace release plan; callers separately synchronize snapshots and validate. */
 export async function versionWithChangesets(
   root: string,
   mode: ReleaseMode,
@@ -93,12 +93,18 @@ export async function versionWithChangesets(
 ): Promise<string> {
   const packages = await getPackages(root);
   const publicPackages = packages.packages.filter((pkg) => !pkg.packageJson.private);
-  const oldVersions = new Set(publicPackages.map((pkg) => pkg.packageJson.version));
-  if (publicPackages.length === 0 || oldVersions.size !== 1) {
-    throw new Error("Preparation requires a synchronized nonempty public package group.");
+  const releasePackages = packages.packages.filter(
+    (pkg) => !pkg.packageJson.private || pkg.packageJson.name.startsWith("@cssdoc/"),
+  );
+  if (publicPackages.length === 0) {
+    throw new Error("Preparation requires a synchronized nonempty workspace package group.");
   }
   const initial = publicPackages[0].packageJson.version;
   if (typeof initial !== "string") throw new TypeError("Public package version is missing.");
+  const oldVersions = new Set(releasePackages.map((pkg) => pkg.packageJson.version));
+  if (oldVersions.size !== 1) {
+    throw new Error("Preparation requires a synchronized nonempty workspace package group.");
+  }
   const result = await readConfig(root, packages);
   if (result.errors || result.warnings.length > 0) {
     throw new Error(
@@ -114,7 +120,7 @@ export async function versionWithChangesets(
   const plan = await getReleasePlan(root, undefined, config);
   if (plan.changesets.length === 0) throw new Error("No pending Changesets to prepare.");
   if (mode !== "stable") normalizeFirstPrerelease(plan, mode);
-  const version = fixedPlanVersion(plan, publicPackages, initial);
+  const version = fixedPlanVersion(plan, releasePackages, initial);
   await beforeApply?.(structuredClone(plan), version);
   await applyReleasePlan(plan, packages, config, undefined, root);
   const rootPath = join(root, "package.json");

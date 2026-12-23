@@ -30,8 +30,8 @@ commitlint policy as CI; run `vp config --hooks --no-agent` to reinstall the hoo
 Keep writing Conventional Commits. Add a Changeset with `vp run changeset` when a change affects
 consumers: shipped behavior, runtime dependencies, schemas, or package contents. Select the affected
 public packages and describe the change and any migration action. Changesets keeps the public npm
-packages on one fixed version; private tooling and the separately versioned VS Code extension aren't
-part of that group.
+packages and private `@cssdoc/*` workspaces on one fixed version. The VS Code extension uses a
+separate Marketplace version.
 
 Docs, tests, and development-only tooling don't need a Changeset. Check pending releases with
 `vp run changeset:status --since <base-ref>` using the PR's actual base. Don't run Changesets
@@ -153,6 +153,12 @@ environment, and timings still vary across CPUs and runners. Record each environ
 own Bencher testbed. For a local comparison of repeated runs, pass at least two run directories per
 side to `node scripts/benchmark/compare-benchmarks.mts` using repeated `--base <directory>` and
 `--head <directory>` arguments.
+
+Run the **TypeScript checker benchmark** workflow manually to compare the default checker count
+with one, two, and four checkers on a clean hosted runner. It retains interleaved timing, CPU,
+peak-memory, and diagnostic samples with runner metadata. It doesn't control the OS filesystem
+cache, so don't treat the first samples as cold-cache measurements. On Linux with GNU `time`,
+run `node benchmarks/typescript/checkers.mjs <empty-output-directory>` after building the workspace.
 
 #### Local Bencher dashboard
 

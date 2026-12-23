@@ -224,13 +224,35 @@ test("keeps stage and since identifiers separate from header prose", () => {
   expect(doc.since).toBe("1.0.0-beta.1+build");
 });
 
-test("keeps group names and header prose separate", () => {
-  const doc = parsePlainDocComment(`/** @component card
+test.each([
+  {
+    name: "keeps group names and header prose separate",
+    raw: `/** @component card
  * @group Forms - Form controls.
- */`);
+ */`,
+    group: "Forms",
+    prose: [["group", "Form controls."]],
+  },
+  {
+    name: "apostrophes in non-CSS subjects don't hide prose dividers",
+    raw: `/** @component card
+ * @group Children's controls - Controls for children.
+ * @annotation author's-note - Notes.
+ */`,
+    group: "Children's controls",
+    prose: [
+      ["group", "Controls for children."],
+      ["annotation", "Notes."],
+    ],
+  },
+])("$name", ({ raw, group, prose }) => {
+  const doc = parsePlainDocComment(raw);
 
-  expect(doc.group).toBe("Forms");
-  expect(doc.prose.find(({ tag }) => tag === "group")?.text).toBe("Form controls.");
+  expect(doc.group).toBe(group);
+
+  for (const [tag, text] of prose) {
+    expect(doc.prose.find((item) => item.tag === tag)?.text).toBe(text);
+  }
 });
 
 test("keeps deprecation replacement and guidance independently", () => {
@@ -245,17 +267,6 @@ test("keeps deprecation replacement and guidance independently", () => {
   expect(
     parsePlainDocComment("/** @component card\n * @deprecated new-card\n */").deprecatedReplacement,
   ).toBe("new-card");
-});
-
-test("apostrophes in non-CSS subjects don't hide prose dividers", () => {
-  const doc = parsePlainDocComment(`/** @component card
- * @group Children's controls - Controls for children.
- * @annotation author's-note - Notes.
- */`);
-
-  expect(doc.group).toBe("Children's controls");
-  expect(doc.prose.find(({ tag }) => tag === "group")?.text).toBe("Controls for children.");
-  expect(doc.prose.find(({ tag }) => tag === "annotation")?.text).toBe("Notes.");
 });
 
 test("keeps dividers inside CSS strings out of selector headers", () => {

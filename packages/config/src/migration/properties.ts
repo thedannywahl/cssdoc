@@ -14,7 +14,7 @@ const LEGACY_PROPERTY_SYNTAX: RegExp = /^\s+<[\w-]+>/u;
 
 /** Reports a descriptor that cannot be rewritten safely. */
 function propertySyntaxReview(source: string, tag: AuthoredDocTag): SourceMigrationIssue[] {
-  const range = tag.span === undefined ? undefined : sourceRangeForSpan(source, tag.span);
+  const range = sourceRangeForSpan(source, tag.span);
   return range
     ? [
         {
@@ -47,6 +47,17 @@ function migratePropertySyntax(
   if (!property) return { edits: [], issues: [] };
   const tail = tag.argument.slice(property.authoredName.length);
   const match = LEGACY_PROPERTY_SYNTAX.exec(tail);
+  return migratePropertySyntaxMatch(source, tag, property, tail, match);
+}
+
+/** Applies or reviews a legacy property syntax match. */
+function migratePropertySyntaxMatch(
+  source: string,
+  tag: AuthoredDocTag,
+  property: NonNullable<ReturnType<typeof parseCssDocPropertyName>>,
+  tail: string,
+  match: RegExpExecArray | null,
+): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
   if (!match) {
     return {
       edits: [],
@@ -58,10 +69,9 @@ function migratePropertySyntax(
   const descriptorStart = argumentStart + property.authoredName.length + match[0].indexOf("<");
   const start =
     argumentStart === -1 ? undefined : sourceOffsetFromTagText(source, tag, descriptorStart);
-  const end = start === undefined ? undefined : start + syntax.length;
+  if (start === undefined) return { edits: [], issues: propertySyntaxReview(source, tag) };
+  const end = start + syntax.length;
   if (
-    start === undefined ||
-    end === undefined ||
     source.slice(start, end) !== syntax ||
     tag.headerMetadata.some((metadata) => metadata.tag === "syntax")
   ) {

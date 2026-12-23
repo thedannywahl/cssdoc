@@ -1,12 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { type } from "arktype";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
+import { trackTemporaryDirectories } from "../../fixtures/tests/temporary-directories.ts";
 import { rootPackageVersion } from "../release/schema-release.mts";
 import { schemaId, syncSchema, syncSchemaId } from "./sync-schema.mts";
 
@@ -16,7 +17,7 @@ const targets = [
   "servers/vscode/schemas/cssdoc.schema.json",
   "schemas/cssdoc.schema.json",
 ];
-const directories: string[] = [];
+const directories = trackTemporaryDirectories();
 const EmittedSchema = type({
   $id: "string",
   properties: {
@@ -26,12 +27,6 @@ const EmittedSchema = type({
       },
     },
   },
-});
-
-afterEach(() => {
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
 });
 
 function fixture() {

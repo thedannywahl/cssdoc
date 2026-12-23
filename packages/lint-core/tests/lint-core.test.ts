@@ -312,12 +312,33 @@ test("rule options control sealed value diagnostics", () => {
   ).toHaveLength(0);
 });
 
-test("flags an AST modifier without a @modifier description", () => {
-  const v = byRule(lintCssDocs(CSS), "undocumented-surface");
+test.each([
+  {
+    // The other modifiers are documented or deprecated.
+    name: "modifier",
+    css: CSS,
+    surface: "-size-sm",
+    fix: " * @modifier -size-sm — TODO.\n",
+  },
+  {
+    name: "part",
+    css: `
+/**
+ * @component menu - A menu.
+ */
+.menu { min-width: 10rem; }
+@scope (.menu) {
+  :scope > .item { padding: 0.5rem; }
+}
+`,
+    surface: ".item",
+    fix: " * @part .item — TODO.\n",
+  },
+])("flags an undocumented $name", ({ css, surface, fix }) => {
+  const v = byRule(lintCssDocs(css), "undocumented-surface");
 
-  // -size-sm has no description; -color-secondary is documented; -variant-old is deprecated.
-  expect(v.map((x) => x.message)).toEqual([expect.stringContaining("-size-sm")]);
-  expect(v[0].fix?.edits[0]?.text).toBe(" * @modifier -size-sm — TODO.\n");
+  expect(v.map((x) => x.message)).toEqual([expect.stringContaining(surface)]);
+  expect(v[0].fix?.edits[0]?.text).toBe(fix);
 });
 
 test("flags a deprecated modifier that lacks a canonical replacement or note", () => {
@@ -327,23 +348,6 @@ test("flags a deprecated modifier that lacks a canonical replacement or note", (
   expect(v[0].message).toContain("-variant-old");
 });
 
-test("flags an undocumented part", () => {
-  // .ghost is documented but its description is present; add an AST part with none.
-  const css = `
-/**
- * @component menu - A menu.
- */
-.menu { min-width: 10rem; }
-@scope (.menu) {
-  :scope > .item { padding: 0.5rem; }
-}
-`;
-  const v = byRule(lintCssDocs(css), "undocumented-surface");
-
-  expect(v.map((x) => x.message)).toEqual([expect.stringContaining(".item")]);
-  expect(v[0].fix?.edits[0]?.text).toBe(" * @part .item — TODO.\n");
-});
-
 test("fix metadata is omitted for non-scaffold rules", () => {
   const v = byRule(lintCssDocs(CSS), "surface-not-found");
 
@@ -351,20 +355,51 @@ test("fix metadata is omitted for non-scaffold rules", () => {
   expect(v[0].fix).toBeUndefined();
 });
 
-test("undocumented-surface: authored chain @part suppresses the warning for its terminal compound", () => {
-  const css = [
-    "/**",
-    " * @component menu - A menu.",
-    ' * @part [class$="-group"] > .item {@as item-label} — The item label.',
-    " */",
-    ".menu {}",
-    "@scope (.menu) {",
-    '  [class$="-group"] > .item { padding: 0.5rem; }',
-    "}",
-  ].join("\n");
-
-  // .item is the final compound; the authored @part chain covers it — no undocumented-surface.
-  expect(byRule(lintCssDocs(css), "undocumented-surface")).toHaveLength(0);
+test.each([
+  {
+    name: "authored @part chains suppress warnings for their terminal compounds",
+    css: [
+      "/**",
+      " * @component menu - A menu.",
+      ' * @part [class$="-group"] > .item {@as item-label} — The item label.',
+      " */",
+      ".menu {}",
+      "@scope (.menu) {",
+      '  [class$="-group"] > .item { padding: 0.5rem; }',
+      "}",
+    ],
+    rule: "undocumented-surface",
+    count: 0,
+  },
+  {
+    name: "deprecated aliases still require selectors",
+    css: [
+      "/**",
+      " * @component alert - An alert.",
+      " * @modifier -without-shadow — No shadow.",
+      " * @modifier -has-shadow-false {@deprecated} {@replacement -without-shadow}",
+      " */",
+      ".alert { color: red; }",
+      ".alert.-without-shadow { box-shadow: none; }",
+    ],
+    rule: "surface-not-found",
+    count: 1,
+  },
+  {
+    name: "parts defined only in nested CSS rules are not false positives",
+    css: [
+      "/**",
+      " * @component card - A card.",
+      " * @part .item — A card item.",
+      " */",
+      ".card { color: red; }",
+      ".card { .item { padding: 1rem; } }",
+    ],
+    rule: "surface-not-found",
+    count: 0,
+  },
+])("$name", ({ css, rule, count }) => {
+  expect(byRule(lintCssDocs(css.join("\n")), rule)).toHaveLength(count);
 });
 
 test("flags documentation that has drifted from the CSS (surface-not-found)", () => {
@@ -373,20 +408,6 @@ test("flags documentation that has drifted from the CSS (surface-not-found)", ()
   // .ghost is documented via @part but no selector defines it.
   expect(v.map((x) => x.message)).toEqual([expect.stringContaining(".ghost")]);
   expect(v[0].line).toBeGreaterThan(0);
-});
-
-test("surface-not-found: a deprecated alias still requires a selector", () => {
-  const css = [
-    "/**",
-    " * @component alert - An alert.",
-    " * @modifier -without-shadow — No shadow.",
-    " * @modifier -has-shadow-false {@deprecated} {@replacement -without-shadow}",
-    " */",
-    ".alert { color: red; }",
-    ".alert.-without-shadow { box-shadow: none; }",
-  ].join("\n");
-
-  expect(byRule(lintCssDocs(css), "surface-not-found")).toHaveLength(1);
 });
 
 test("surface-not-found: a `*` wildcard modifier is satisfied by an attribute-family selector", () => {
@@ -462,20 +483,13 @@ test("surface-not-found: attribute-selector @part is matched without a spurious 
   ).toHaveLength(0);
 });
 
-test("surface-not-found: @part defined only in nested CSS rule is not a false positive", () => {
-  const css = [
-    "/**",
-    " * @component card - A card.",
-    " * @part .item — A card item.",
-    " */",
-    ".card { color: red; }",
-    ".card { .item { padding: 1rem; } }",
-  ].join("\n");
-
-  expect(byRule(lintCssDocs(css), "surface-not-found")).toHaveLength(0);
-});
-
-test("surface-not-found: an @affects modifier must be defined in the source record", () => {
+test.each([
+  {
+    description: "must be defined in the source record",
+    targetRule: ".table-row.-hover { background: var(--highlight); }",
+  },
+  { description: "warns when no record defines it", targetRule: ".table-row {}" },
+])("surface-not-found: an @affects modifier $description", ({ targetRule }) => {
   const css = [
     "/**",
     " * @component table - A data table.",
@@ -485,25 +499,7 @@ test("surface-not-found: an @affects modifier must be defined in the source reco
     "/**",
     " * @component table-row - A table row.",
     " */",
-    ".table-row.-hover { background: var(--highlight); }",
-  ].join("\n");
-
-  expect(
-    byRule(lintCssDocs(css, { modifierConvention: "rscss" }), "surface-not-found"),
-  ).toHaveLength(1);
-});
-
-test("surface-not-found: an @affects modifier still warns when no record defines it", () => {
-  const css = [
-    "/**",
-    " * @component table - A data table.",
-    " * @affects modifier(.-hover) -> table-row — Highlights rows on hover.",
-    " */",
-    ".table {}",
-    "/**",
-    " * @component table-row - A table row.",
-    " */",
-    ".table-row {}",
+    targetRule,
   ].join("\n");
 
   expect(

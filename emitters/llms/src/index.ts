@@ -134,17 +134,14 @@ function modifierTags(
   return tags;
 }
 
-/** Renders one modifier and its optional relationship or description. */
-function modifier(
+/** Appends interaction, description, family, and affect details to one modifier. */
+function appendModifierDetails(
+  tags: string[],
   m: CssModifier,
   siblings: readonly CssModifier[],
-  targeted: readonly TargetedModifierRemark[],
+  partLabel: string | undefined,
   description: (text: string | undefined) => string,
-  references: ReferenceRenderContext,
-  partLabel?: string,
-): string {
-  const label = partLabel ?? (m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`${m.name}\``);
-  const tags = modifierTags(m, targeted, description, references);
+): void {
   if (partLabel && m.interaction) tags.push("interaction");
   if (m.description) tags.push(description(m.description));
   const family = documentedModifierFamily(m, siblings);
@@ -157,6 +154,20 @@ function modifier(
       ),
     );
   }
+}
+
+/** Renders one modifier and its optional relationship or description. */
+function modifier(
+  m: CssModifier,
+  siblings: readonly CssModifier[],
+  targeted: readonly TargetedModifierRemark[],
+  description: (text: string | undefined) => string,
+  references: ReferenceRenderContext,
+  partLabel?: string,
+): string {
+  const label = partLabel ?? (m.selector ? `\`${m.name}\` (\`${m.selector}\`)` : `\`${m.name}\``);
+  const tags = modifierTags(m, targeted, description, references);
+  appendModifierDetails(tags, m, siblings, partLabel, description);
   if (tags.length > 0) {
     return `${label} (${tags.join("; ")})`.replace(SPACE_BEFORE_CLOSE, ")");
   }
@@ -191,7 +202,7 @@ export function renderLlms(
 
   const sorted = projected
     .filter((entry) => options.includeInternal || entry.visibility !== "internal")
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+    .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const references = {
     baseHref: options.baseHref ?? "./",
     extension: ".md",
@@ -217,8 +228,9 @@ function projectDigestEntries(
   return projectRenderSnapshot(input, {
     includePrivate: options.includePrivate,
     includeInternal: options.includeInternal,
-    lookupFor: project?.lookupFor ?? options.lookupFor,
-    configuration: project?.configuration ?? options.configuration,
+    ...(project
+      ? { lookupFor: project.lookupFor, configuration: project.configuration }
+      : { lookupFor: options.lookupFor, configuration: options.configuration }),
     literalText: (text) => literalMarkdownText(text),
   });
 }
@@ -234,7 +246,7 @@ function renderDigestEntry(
   const stage = e.releaseStage ? ` [${e.releaseStage}]` : "";
   const visibility = e.visibility === "internal" ? " [internal]" : "";
   lines.push(
-    `## ${e.name}${kind}${stage}${visibility}${e.className ? ` — \`${e.className}\`` : ""}`,
+    `## ${clean(e.name)}${kind}${stage}${visibility}${e.className ? ` — \`${e.className}\`` : ""}`,
   );
   if (e.summary) lines.push(digestSummary(e, references));
   if (e.deprecated !== undefined) {

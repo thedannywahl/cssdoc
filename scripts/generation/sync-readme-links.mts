@@ -67,14 +67,8 @@ function documentationLinks(name: string, base: string, legacy: boolean): string
   return links.join(" | ");
 }
 
-/** Plans one managed link update without writing before the other inputs are checked. */
-function readmeLinkUpdate(
-  root: string,
-  manifest: string,
-  base: string,
-  legacy: boolean,
-): { path: string; text: string } | undefined {
-  const data: unknown = JSON.parse(readFileSync(join(root, manifest), "utf8"));
+/** Reads a public package name from a managed package manifest. */
+function readManagedManifestName(data: unknown, manifest: string): string | undefined {
   if (
     data === null ||
     typeof data !== "object" ||
@@ -84,6 +78,19 @@ function readmeLinkUpdate(
     throw new TypeError(`Invalid package manifest: ${manifest}`);
   }
   if ("private" in data && data.private === true) return undefined;
+  return data.name;
+}
+
+/** Plans one managed link update without writing before the other inputs are checked. */
+function readmeLinkUpdate(
+  root: string,
+  manifest: string,
+  base: string,
+  legacy: boolean,
+): { path: string; text: string } | undefined {
+  const data: unknown = JSON.parse(readFileSync(join(root, manifest), "utf8"));
+  const name = readManagedManifestName(data, manifest);
+  if (name === undefined) return undefined;
   const readme = join(root, dirname(manifest), "README.md");
   const text = readFileSync(readme, "utf8");
   const lines = text.split("\n");
@@ -100,7 +107,8 @@ function readmeLinkUpdate(
   ) {
     throw new Error(`Invalid managed documentation link in ${readme}`);
   }
-  lines[linkIndex] = documentationLinks(data.name, base, legacy);
+
+  lines[linkIndex] = documentationLinks(name, base, legacy);
   const updated = lines.join("\n");
   return updated === text ? undefined : { path: readme, text: updated };
 }

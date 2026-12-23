@@ -286,14 +286,10 @@ function blockValue(
     argumentStart + (candidates[0]?.start ?? header.length),
   );
   const placement = headerValue.start < headerValue.end ? "header" : "body";
+  const proseStart = block.header ? block.header.proseStart : line.end;
   const value =
-    placement === "header"
-      ? headerValue
-      : trimmedRange(block.text, block.header?.proseStart ?? line.end, line.end);
-  const firstProse =
-    placement === "header" && block.header
-      ? block.text.slice(block.header.proseStart, line.end).trim()
-      : "";
+    placement === "header" ? headerValue : trimmedRange(block.text, proseStart, line.end);
+  const firstProse = placement === "header" ? block.text.slice(proseStart, line.end).trim() : "";
   const prose = [firstProse, line.continuation].filter(Boolean).join("\n");
   return {
     raw: block.text.slice(value.start, value.end),
@@ -310,13 +306,19 @@ function validateBlockValue(
 ): { value?: CustomBlockValue; issues: CustomBlockIssue[] } {
   const issues: CustomBlockIssue[] = [];
   const { raw, placement, valueRange } = input;
-  if (raw && contract.placement !== "either" && contract.placement !== placement) {
+  if (!raw) {
+    if (!contract.optional) issues.push({ reason: "missing", range: valueRange });
+    return { issues };
+  }
+  if (contract.placement !== "either" && contract.placement !== placement) {
     issues.push({ reason: "placement", range: valueRange });
   }
-  const decoded = raw ? decodeCustomBlockValue(raw, contract.value) : undefined;
-  if (decoded && !decoded.ok) issues.push({ reason: decoded.reason, range: valueRange });
-  if (!decoded && !contract.optional) issues.push({ reason: "missing", range: valueRange });
-  return { ...(decoded?.ok ? { value: decoded.value } : {}), issues };
+  const decoded = decodeCustomBlockValue(raw, contract.value);
+  if (!decoded.ok) {
+    issues.push({ reason: decoded.reason, range: valueRange });
+    return { issues };
+  }
+  return { value: decoded.value, issues };
 }
 
 /** Parses a typed block's value and metadata while preserving authored ranges. */

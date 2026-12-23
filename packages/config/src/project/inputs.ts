@@ -221,7 +221,7 @@ function indexProjectSources(
     try {
       sources.push(load(path, root, configuration));
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = Error.isError(error) ? error.message : String(error);
       messages.push(`Cannot load project source "${relative(root, path)}": ${message}`);
     }
   }
@@ -342,13 +342,14 @@ export function createProjectInputLoader(
     { config: CssDocConfigFile; version: string; source: ProjectSource }
   >();
   const live = createLiveSourceLoader(embedded);
-  let currentConfig: CssDocConfigFile | undefined;
+  let currentConfigPath: string | undefined;
   const load: ProjectInputLoader = (config, overrides) => {
-    if (currentConfig !== config || config.fileNotFound || config.hasErrors) {
+    const configPath = config.filePath;
+    if (currentConfigPath !== configPath || config.fileNotFound || config.hasErrors) {
       cache.clear();
       live.cache.clear();
       linkTemplates.clear();
-      currentConfig = config;
+      currentConfigPath = configPath;
     }
     const visited = new Set<string>();
     const result = collectProjectInputs(

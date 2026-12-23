@@ -11,20 +11,14 @@ import {
   type StringNode,
 } from "css-tree";
 
+import { cssNumberParts } from "./css-number.ts";
 import { cachedNormalization } from "./normalization-cache.ts";
 import { asciiLower, selectorKey, type SelectorKey } from "./selector-normalization.ts";
 
 /** Converts a CSS numeric token to a precision-preserving canonical form. */
 function canonicalCssNumber(text: string): string | undefined {
-  const negative = text.startsWith("-");
-  const unsigned = text.startsWith("-") || text.startsWith("+") ? text.slice(1) : text;
-  const exponentAt = unsigned.toLowerCase().indexOf("e");
-  const mantissa = exponentAt === -1 ? unsigned : unsigned.slice(0, exponentAt);
-  const rawExponent = exponentAt === -1 ? "0" : unsigned.slice(exponentAt + 1);
+  const { negative, digits, exponent: rawExponent, fractionLength } = cssNumberParts(text);
   if (rawExponent.length > 1000) return undefined;
-  const dot = mantissa.indexOf(".");
-  const fractionLength = dot === -1 ? 0 : mantissa.length - dot - 1;
-  const digits = dot === -1 ? mantissa : mantissa.slice(0, dot) + mantissa.slice(dot + 1);
   const start = firstNonZeroDigit(digits);
   if (start === digits.length) return "0";
   const end = lastNonZeroDigitEnd(digits);
@@ -218,37 +212,33 @@ function normalizeSupportsNode(
   node: CssNode,
   state: SupportsNormalization,
 ): typeof walk.skip | undefined {
-  switch (node.type) {
-    case "Condition":
-      normalizeSupportsCondition(node, state);
-      break;
-    case "FeatureFunction":
-      return normalizeSupportsFeatureNode(node, state);
-    case "GeneralEnclosed":
-      return normalizeGeneralEnclosed(node, state);
-    case "Declaration":
-      normalizeSupportsDeclaration(node, state);
-      break;
-    case "Identifier":
-      normalizeSupportsIdentifier(node, state);
-      break;
-    case "String":
-      state.valueStrings.push(node);
-      break;
-    case "Dimension":
-    case "Number":
-    case "Percentage":
-      normalizeNumericValue(node, state, (unit) => ident.encode(asciiLower(ident.decode(unit))));
-      break;
-    case "AtrulePrelude":
-    case "SupportsDeclaration":
-    case "Value":
-    case "Operator":
-      break;
-    default:
-      state.unsupported = true;
-  }
+  if (node.type === "FeatureFunction") return normalizeSupportsFeatureNode(node, state);
+  if (node.type === "GeneralEnclosed") return normalizeGeneralEnclosed(node, state);
+  normalizeSupportsNamedNode(node, state);
   return undefined;
+}
+
+/** Normalizes supports AST node types that do not require walk skipping. */
+function normalizeSupportsNamedNode(node: CssNode, state: SupportsNormalization): void {
+  if (node.type === "Condition") normalizeSupportsCondition(node, state);
+  else if (node.type === "Declaration") normalizeSupportsDeclaration(node, state);
+  else if (node.type === "Identifier") normalizeSupportsIdentifier(node, state);
+  else if (node.type === "String") state.valueStrings.push(node);
+  else normalizeSupportsNumericOrUnknown(node, state);
+}
+
+/** Normalizes numeric units or marks unknown supports node types. */
+function normalizeSupportsNumericOrUnknown(node: CssNode, state: SupportsNormalization): void {
+  if (node.type === "Dimension" || node.type === "Number" || node.type === "Percentage") {
+    normalizeNumericValue(node, state, (unit) => ident.encode(asciiLower(ident.decode(unit))));
+  } else if (
+    node.type !== "AtrulePrelude" &&
+    node.type !== "SupportsDeclaration" &&
+    node.type !== "Value" &&
+    node.type !== "Operator"
+  ) {
+    state.unsupported = true;
+  }
 }
 
 /** Canonicalizes a CSS number and records its token type. */
@@ -456,41 +446,30 @@ function normalizeQueryCondition(
   else if (status === "unsupported") state.unsupported = true;
 }
 
+/** Handles query AST node types that do not require walk skipping. */
+function normalizeQueryStandardNode(node: CssNode, state: QueryNormalization): void {
+  if (node.type === "MediaQuery") normalizeMediaQuery(node, state);
+  else if (node.type === "Feature") node.name = queryKeyword(node.name, state);
+  else if (node.type === "Identifier") normalizeQueryIdentifier(node, state);
+  else if (node.type === "Dimension" || node.type === "Number") {
+    normalizeNumericValue(node, state, (unit) => queryKeyword(unit, state));
+  } else if (node.type === "Condition") normalizeQueryCondition(node, state);
+  else if (!["AtrulePrelude", "MediaQueryList", "FeatureRange", "Ratio"].includes(node.type)) {
+    state.unsupported = true;
+  }
+}
+
 /** Normalizes one media or container query AST node. */
 function normalizeQueryNode(
   node: CssNode,
   state: QueryNormalization,
 ): typeof walk.skip | undefined {
-  switch (node.type) {
-    case "GeneralEnclosed":
-      return normalizeGeneralEnclosed(node, state);
-    case "FeatureFunction":
-      normalizeQueryFeature(node, state);
-      return walk.skip;
-    case "MediaQuery":
-      normalizeMediaQuery(node, state);
-      break;
-    case "Feature":
-      node.name = queryKeyword(node.name, state);
-      break;
-    case "Identifier":
-      normalizeQueryIdentifier(node, state);
-      break;
-    case "Dimension":
-    case "Number":
-      normalizeNumericValue(node, state, (unit) => queryKeyword(unit, state));
-      break;
-    case "Condition":
-      normalizeQueryCondition(node, state);
-      break;
-    case "AtrulePrelude":
-    case "MediaQueryList":
-    case "FeatureRange":
-    case "Ratio":
-      break;
-    default:
-      state.unsupported = true;
+  if (node.type === "GeneralEnclosed") return normalizeGeneralEnclosed(node, state);
+  if (node.type === "FeatureFunction") {
+    normalizeQueryFeature(node, state);
+    return walk.skip;
   }
+  normalizeQueryStandardNode(node, state);
   return undefined;
 }
 

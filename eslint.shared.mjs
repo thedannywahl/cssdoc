@@ -25,6 +25,8 @@ export default defineConfig([
       "**/.fallow-reports/**",
       "**/.vitest/**",
       "**/.vitepress/cache/**",
+      "docs/next/api/packages/**",
+      "docs/stable/api/packages/**",
       "**/.worktrees/**",
       "**/.claude/worktrees/**",
       "packages/config/tests/.*-check-*/**",

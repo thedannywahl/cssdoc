@@ -111,6 +111,21 @@ function publicationIdentity(context: typeof Context.infer): PublicationIdentity
       };
 }
 
+/** Matches the exact active recovery workflow identity. */
+function recoveryRunMatches(run: typeof WorkflowRun.infer, context: typeof Context.infer): boolean {
+  return (
+    run.id === context.GITHUB_RUN_ID &&
+    run.run_attempt === context.GITHUB_RUN_ATTEMPT &&
+    run.path === ".github/workflows/release-sync.yml" &&
+    run.head_branch === "main" &&
+    run.head_sha === context.GITHUB_SHA &&
+    run.event === "workflow_dispatch" &&
+    run.repository.full_name === repository &&
+    run.head_repository.full_name === repository &&
+    run.status === "in_progress"
+  );
+}
+
 /** Authenticate the active main workflow before trusting any recovery inputs. */
 function assertRecovery(context: typeof Context.infer): void {
   if (context.GITHUB_REF !== "refs/heads/main" || !("PUBLICATION_RUN_ID" in context)) return;
@@ -119,17 +134,7 @@ function assertRecovery(context: typeof Context.infer): void {
       `repos/${repository}/actions/runs/${context.GITHUB_RUN_ID}/attempts/${context.GITHUB_RUN_ATTEMPT}`,
     ),
   );
-  if (
-    run.id !== context.GITHUB_RUN_ID ||
-    run.run_attempt !== context.GITHUB_RUN_ATTEMPT ||
-    run.path !== ".github/workflows/release-sync.yml" ||
-    run.head_branch !== "main" ||
-    run.head_sha !== context.GITHUB_SHA ||
-    run.event !== "workflow_dispatch" ||
-    run.repository.full_name !== repository ||
-    run.head_repository.full_name !== repository ||
-    run.status !== "in_progress"
-  ) {
+  if (!recoveryRunMatches(run, context)) {
     throw new Error("Recovery requires the exact active main reconciliation workflow.");
   }
   assertBranch("main", context.GITHUB_SHA);

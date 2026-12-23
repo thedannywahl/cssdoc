@@ -3,6 +3,8 @@
 import { tokenize, tokenTypes } from "css-tree/tokenizer";
 import { string as cssString } from "css-tree/utils";
 
+import { isBackslashEscaped } from "./backslash-escape.ts";
+
 /** Reads a single complete CSS string token, allowing surrounding whitespace and comments. */
 export function parseCssString(input: string): string | undefined {
   let value: string | undefined;
@@ -15,9 +17,7 @@ export function parseCssString(input: string): string | undefined {
     }
     const token = input.slice(from, to);
     const quote = token[0];
-    let backslashes = 0;
-    for (let i = token.length - 2; i > 0 && token[i] === "\\"; i--) backslashes++;
-    if (token.length < 2 || token.at(-1) !== quote || backslashes % 2 !== 0) {
+    if (token.length < 2 || token.at(-1) !== quote || isBackslashEscaped(token, token.length - 1)) {
       invalid = true;
       return;
     }

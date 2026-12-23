@@ -45,16 +45,12 @@ interface OxlintDiagnostic {
   code: string;
 }
 
-function runOxlint(): OxlintDiagnostic[] {
-  linkPluginIntoFixture();
-  const bin = resolveOxlintBin();
-  let output: string;
+/** Reads Oxlint JSON output or preserves the expected exit-1 diagnostic run. */
+function executeOxlintOutput(): string {
   try {
-    // oxlint exits non-zero when it reports an error-severity diagnostic — that's the expected outcome
-    // here, not a failure to run, so read stdout off the thrown error rather than treating it as one.
-    output = execFileSync(
+    return execFileSync(
       process.execPath,
-      [bin, "--config", ".oxlintrc.json", "--format", "json", CONSUMER_JSX],
+      [resolveOxlintBin(), "--config", ".oxlintrc.json", "--format", "json", CONSUMER_JSX],
       { cwd: FIXTURE_DIR, encoding: "utf8" },
     );
   } catch (error) {
@@ -68,8 +64,13 @@ function runOxlint(): OxlintDiagnostic[] {
     ) {
       throw error;
     }
-    output = error.stdout;
+    return error.stdout;
   }
+}
+
+function runOxlint(): OxlintDiagnostic[] {
+  linkPluginIntoFixture();
+  const output = executeOxlintOutput();
   const result: unknown = JSON.parse(output);
   if (
     typeof result !== "object" ||

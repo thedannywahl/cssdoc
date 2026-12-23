@@ -1,18 +1,14 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
-import { afterEach, expect, test } from "vite-plus/test";
+import { expect, test } from "vite-plus/test";
 
-const directories: string[] = [];
+import { trackTemporaryDirectories } from "../../fixtures/tests/temporary-directories.ts";
+
+const directories = trackTemporaryDirectories();
 const script = readFileSync(new URL("./package-zed.sh", import.meta.url), "utf8");
-
-afterEach(() => {
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "cssdoc-zed-pack-"));

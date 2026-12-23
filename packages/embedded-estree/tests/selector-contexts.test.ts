@@ -1,10 +1,9 @@
 import { toJson } from "@cssdoc/core";
 import { ArkErrors, validateCssDocModel } from "@cssdoc/core/schema";
-import { parseCssDocsFromSource, projectCssWithInterpolations } from "@cssdoc/embedded";
-import { parseSync } from "oxc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { withEstreeSelectorContexts } from "../src/index.ts";
+import { createRecordFixture } from "./record-fixture.ts";
 
 test("attaches source-qualified selector contexts without mutating parsed records", () => {
   const source = [
@@ -13,9 +12,7 @@ test("attaches source-qualified selector contexts without mutating parsed record
   ].join("\n");
   const sourceKey = "components/card.ts";
   const options = { host: "js" as const, fileName: sourceKey };
-  const projection = projectCssWithInterpolations(source, options);
-  const entries = parseCssDocsFromSource(source, options);
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source, options);
 
   const result = withEstreeSelectorContexts(
     source,
@@ -41,9 +38,7 @@ test("attaches source-qualified selector contexts without mutating parsed record
 test("rejects unsafe and mismatched source identities", () => {
   const source = "/** @component button */ const Button = styled.button`.button {}`;";
   const options = { host: "js" as const, fileName: "button.ts" };
-  const projection = projectCssWithInterpolations(source, options);
-  const entries = parseCssDocsFromSource(source, options);
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source, options);
 
   expect(() =>
     withEstreeSelectorContexts(source, projection, program, entries, "../button.ts"),
@@ -62,9 +57,7 @@ test("does not promote composition uses or ambiguous record identities into sele
   ].join("\n");
   const sourceKey = "components.ts";
   const options = { host: "js" as const, fileName: sourceKey };
-  const projection = projectCssWithInterpolations(source, options);
-  const entries = parseCssDocsFromSource(source, options);
-  const { program } = parseSync("fixture.ts", source, { sourceType: "module" });
+  const { projection, entries, program } = createRecordFixture(source, options);
 
   const result = withEstreeSelectorContexts(
     source,

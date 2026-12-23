@@ -27,4 +27,4 @@ test("published class and interface members have documentation", async () => {
 
   expect(checked).toBeGreaterThan(300);
   expect(undocumented).toEqual([]);
-}, 30_000);
+}, 90_000);

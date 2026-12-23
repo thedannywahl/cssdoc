@@ -20,6 +20,7 @@ import {
   inspectLegacyModifierSyntax,
 } from "./migration/modifier.ts";
 import { inspectPre020Tags } from "./migration/pre020.ts";
+import { privateMarkerEdit } from "./migration/private-marker.ts";
 import { inspectLegacyPropertySyntax } from "./migration/properties.ts";
 import {
   assertCssDocConfigSourceVersion,
@@ -37,6 +38,7 @@ import { LEGACY_TAG_RENAMES } from "./migration/settings.ts";
 import { applySourceMigration, SourceMigrationEditError } from "./migration/source-edits.ts";
 import {
   firstHeaderToken,
+  recordHeaderSubjectEnd,
   authoredDocTags,
   collectAuthoredTagMigrations,
   sourceRangeForSpan,
@@ -232,17 +234,10 @@ function summaryInsertionPoint(
   if (source.slice(range.start, headerEnd) !== tag.headerText) {
     return { reason: 'The record opener for "@summary" could not be mapped to its source.' };
   }
-  const subject = firstHeaderToken(tag.argument);
-  const tagNameEnd = range.start + tag.name.length + 1;
-  const subjectStart = source.indexOf(subject, tagNameEnd);
-  const subjectEnd = subjectStart + subject.length;
-  const headerTail = source.slice(subjectEnd, headerEnd).trim();
+  const subjectEnd = recordHeaderSubjectEnd(source, range.start, tag, headerEnd);
   if (
-    !subject ||
-    subjectStart < tagNameEnd ||
-    subjectEnd > headerEnd ||
-    source.slice(tagNameEnd, subjectStart).trim() !== "" ||
-    (headerTail !== "" && headerTail !== "{@private}")
+    subjectEnd === undefined ||
+    !["", "{@private}"].includes(source.slice(subjectEnd, headerEnd).trim())
   ) {
     return {
       reason:
@@ -319,7 +314,7 @@ function inspectLegacySummary(
 } {
   const tags = (record.authoredDocTags ?? []).filter((candidate) => isLegacySummaryTag(candidate));
   const tag = tags[0];
-  const range = tag?.span === undefined ? undefined : sourceRangeForSpan(source, tag.span);
+  const range = sourceRangeForSpan(source, tag?.span);
   if (tag === undefined || range === undefined) return { edits: [] };
   const duplicateReason = duplicateSummaryReason(tags);
   return duplicateReason === undefined
@@ -355,40 +350,6 @@ function collectRecordMigrations(
     if (result.range !== undefined) ranges.push(result.range);
   }
   return { edits, issues, ranges };
-}
-
-/** Locates where a record-header privacy marker can be inserted safely. */
-function privateMarkerEdit(
-  source: string,
-  tag: AuthoredDocTag,
-): { edit?: SourceMigrationEdit; reason?: string } {
-  if (tag.span === undefined) {
-    return { reason: 'The record opener for "@visibility" has no source range.' };
-  }
-  const range = sourceRangeForSpan(source, tag.span);
-  if (range === undefined) {
-    return { reason: 'The record opener for "@visibility" has no source range.' };
-  }
-  const headerEnd = range.start + tag.headerText.length;
-  if (source.slice(range.start, headerEnd) !== tag.headerText) {
-    return { reason: 'The record opener for "@visibility" could not be mapped to its source.' };
-  }
-  const recordName = firstHeaderToken(tag.argument);
-  const tagNameEnd = range.start + tag.name.length + 1;
-  const nameStart = source.indexOf(recordName, tagNameEnd);
-  const nameEnd = nameStart + recordName.length;
-  if (
-    !recordName ||
-    nameStart < tagNameEnd ||
-    nameEnd > headerEnd ||
-    source.slice(tagNameEnd, nameStart).trim() !== "" ||
-    (nameEnd < headerEnd && source[nameEnd] !== " " && source[nameEnd] !== "\t")
-  ) {
-    return { reason: 'The record name for "@visibility" could not be mapped safely.' };
-  }
-  return tag.headerText.includes("{@private}")
-    ? {}
-    : { edit: { start: nameEnd, end: nameEnd, text: " {@private}" } };
 }
 
 /** Removes a standalone visibility line without touching comment framing or adjacent prose. */
@@ -510,10 +471,8 @@ function inspectVisibilityRecord(
   if ("code" in validation) return fail(validation.code, validation.reason);
   const marker = recordVisibilityMarkerEdit(source, record, validation.visibility, configuration);
   const removal = visibilityLineEdit(source, tag, range);
-  const reason = marker.issue?.reason ?? removal.reason;
-  if (reason !== undefined) {
-    return fail(marker.issue?.code ?? "ambiguous-legacy-syntax", reason);
-  }
+  if (marker.issue) return fail(marker.issue.code, marker.issue.reason);
+  if (removal.reason !== undefined) return fail("ambiguous-legacy-syntax", removal.reason);
   const edits = [marker.edit, removal.edit].filter(
     (edit): edit is SourceMigrationEdit => edit !== undefined,
   );
@@ -683,7 +642,7 @@ function migratedGrammarIssues(
     ...migratedPartIssues(source, path, index, configuration),
     ...applyDirectives(lintModel(index), source).flatMap((diagnostic) => {
       if (!grammarErrors.has(diagnostic.rule)) return [];
-      const range = diagnostic.span && sourceRangeForSpan(source, diagnostic.span);
+      const range = sourceRangeForSpan(source, diagnostic.span);
       if (range === undefined) {
         throw new Error(`Cannot map migrated diagnostic ${diagnostic.rule} in ${path}.`);
       }

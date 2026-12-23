@@ -65,7 +65,9 @@ export function groupEntries(
 ): EntryGroup[] {
   const kindLabel = new Map(KIND_GROUPS.map((g) => [g.kind, g.label]));
   const byLabel = new Map<string, CssDocEntry[]>();
-  for (const entry of [...entries].toSorted((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of [...entries].toSorted((a, b) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+  )) {
     addEntryToGroup(byLabel, kindLabel, entry);
   }
   return orderedGroupLabels(groups, byLabel.keys()).flatMap((label) => {

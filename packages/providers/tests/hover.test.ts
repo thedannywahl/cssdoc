@@ -2,6 +2,7 @@ import { CssDocConfiguration } from "@cssdoc/core";
 import { createIndex } from "@cssdoc/index";
 import { expect, test } from "vite-plus/test";
 
+import { PRIVATE_EXAMPLE_CSS } from "../../../fixtures/tests/render-fixtures.ts";
 import {
   completeClasses,
   completeCustomProperties,
@@ -11,12 +12,32 @@ import {
   hoverForFunction,
 } from "../src/index.ts";
 
+function renderRecordHover(
+  css: string,
+  name: string,
+  format?: Parameters<typeof hoverForClass>[7],
+) {
+  const index = createIndex(css);
+  return (
+    hoverForClass(name, name, index, "full", undefined, undefined, undefined, format)?.contents ??
+    ""
+  );
+}
+
+function expectRecordHoverContent(
+  css: string,
+  name: string,
+  visible: string[],
+  hidden: string[],
+): void {
+  const hover = renderRecordHover(css, name);
+
+  for (const text of visible) expect(hover).toContain(text);
+  for (const text of hidden) expect(hover).not.toContain(text);
+}
+
 test("private examples don't appear in hover cards", () => {
-  const idx = createIndex(`/** @component button
- * @example docs - Visible example.
- * @example docs {@private} - Private example.
- */
-.button {}`);
+  const idx = createIndex(PRIVATE_EXAMPLE_CSS);
   const hover = hoverForClass("button", "button", idx, "full")?.contents ?? "";
 
   expect(hover).toContain("Visible example.");
@@ -101,15 +122,18 @@ test.each(["markdown", "plain"] as const)(
 );
 
 test("record hover doesn't publish private reference identities", () => {
-  const hoverIndex = createIndex(`/** @component card - See {@link component:secret}.
+  expect.hasAssertions();
+
+  expectRecordHoverContent(
+    `/** @component card - See {@link component:secret}.
  * @remarks - Read {@link component:secret | Hidden}.
  */
 .card {}
-/** @component secret {@private} */ .secret {}`);
-  const hover = hoverForClass("card", "card", hoverIndex, "full")?.contents ?? "";
-
-  expect(hover).not.toContain("secret");
-  expect(hover).toContain("Hidden");
+/** @component secret {@private} */ .secret {}`,
+    "card",
+    ["Hidden"],
+    ["secret"],
+  );
 });
 
 test("author record hovers label private guidance and resolve private links", () => {
@@ -147,29 +171,31 @@ test("author record hovers label private guidance and resolve private links", ()
 });
 
 test("public record hovers omit private remarks, examples, and to-dos", () => {
-  const hoverIndex = createIndex(`/** @component card - Public.
+  expect.hasAssertions();
+
+  expectRecordHoverContent(
+    `/** @component card - Public.
  * @remarks {@private} - Private guidance.
  * @remarks todo - Private task.
  * @example docs {@private} - Private example.
- */ .card {}`);
-  const hover = hoverForClass("card", "card", hoverIndex, "full")?.contents ?? "";
-
-  expect(hover).toContain("Public.");
-  expect(hover).not.toContain("Private guidance");
-  expect(hover).not.toContain("Private task");
-  expect(hover).not.toContain("Private example");
+ */ .card {}`,
+    "card",
+    ["Public."],
+    ["Private guidance", "Private task", "Private example"],
+  );
 });
 
 test("record hovers retain multiple public remark kinds and render their links", () => {
-  const idx = createIndex(`/** @component card
+  const hover = renderRecordHover(
+    `/** @component card
  * @remarks - General {@link component:other}.
  * @remarks a11y - Accessibility guidance.
  * @remarks {@private} - Private guidance.
  */ .card {}
-/** @component other */ .other {}`);
-  const hover =
-    hoverForClass("card", "card", idx, "full", undefined, undefined, undefined, "markdown")
-      ?.contents ?? "";
+/** @component other */ .other {}`,
+    "card",
+    "markdown",
+  );
 
   expect(hover).toContain("General [other](/other.md).");
   expect(hover).toContain("Accessibility guidance.");
@@ -401,14 +427,16 @@ test("hover respects Markdown example prose and escaped openers", () => {
 });
 
 test("hover removes unsafe Markdown destinations without altering code", () => {
-  const idx = createIndex(`/** @component button
+  expect.hasAssertions();
+
+  expectRecordHoverContent(
+    `/** @component button
  * @remarks - [bad](javascript:alert) [good](https://example.test)
  * @example docs - \`[code](javascript:alert)\`
  */
-.button {}`);
-  const hover = hoverForClass("button", "button", idx, "full")?.contents ?? "";
-
-  expect(hover).toContain("bad [good](https://example.test)");
-  expect(hover).not.toContain("[bad](javascript:");
-  expect(hover).toContain("`[code](javascript:alert)`");
+.button {}`,
+    "button",
+    ["bad [good](https://example.test)", "`[code](javascript:alert)`"],
+    ["[bad](javascript:"],
+  );
 });

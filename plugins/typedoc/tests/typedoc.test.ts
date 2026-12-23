@@ -9,6 +9,7 @@ import type { BuildCssApiOptions } from "@cssdoc/markdown";
 import { Application } from "typedoc";
 import { expect, test } from "vite-plus/test";
 
+import { outputInterpolationFixture } from "../../../packages/embedded/tests/output-interpolation-fixture.ts";
 import { TYPEDOC_SIDEBAR_FILE, emitCssApi, load, mergeCssSidebar } from "../src/index.ts";
 
 const CSS = `
@@ -35,16 +36,11 @@ test("emitCssApi renders dynamic part families from embedded CSS", () => {
 });
 
 test("emitCssApi forwards the embedded interpolation resolver", () => {
-  const css = "/** @component card */ const style = css`.card {} .card--${size} {}`;";
   const out = mkdtempSync(join(tmpdir(), "cssdoc-typedoc-interpolation-"));
   try {
     const result = emitCssApi({
       outputDirectory: out,
-      css,
-      sourceKey: "card.js",
-      lang: "js",
-      resolveInterpolations: (_source, projection) =>
-        projection.interpolations.map((range) => ({ ...range, kind: "literal", value: "big" })),
+      ...outputInterpolationFixture,
     });
 
     expect(result.entries[0].modifiers.map(({ name }) => name)).toEqual(["card--big"]);

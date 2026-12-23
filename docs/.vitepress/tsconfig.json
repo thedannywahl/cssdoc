@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "lib": ["es2026", "dom", "dom.iterable"],
+    "lib": ["es2026", "dom"],
     "module": "esnext",
     "moduleResolution": "bundler"
   },

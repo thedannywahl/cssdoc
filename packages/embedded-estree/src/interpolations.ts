@@ -11,6 +11,19 @@ export function javascriptRegionKeys(projection: CssProjection): Set<string> {
   );
 }
 
+/** Returns the content range when a template belongs to a scanner-recognized region. */
+export function javascriptTemplateRegion(
+  node: unknown,
+  regions: ReadonlySet<string>,
+): { start: number; end: number } | undefined {
+  if (!isEstreeNode(node)) return undefined;
+  const range = nodeRange(node);
+  if (!range) return undefined;
+  const start = range.start + 1;
+  const end = range.end - 1;
+  return regions.has(`${start}:${end}`) ? { start, end } : undefined;
+}
+
 /** A scanner-owned interpolation and its direct expression. */
 export interface InterpolationUse {
   expression: EstreeNode;
@@ -25,10 +38,7 @@ export function templateInterpolations(
   regions: ReadonlySet<string>,
 ): InterpolationUse[] {
   if (node.type !== "TemplateLiteral" || !Array.isArray(node.expressions)) return [];
-  const template = nodeRange(node);
-  if (!template || !regions.has(`${template.start + 1}:${template.end - 1}`)) {
-    return [];
-  }
+  if (!javascriptTemplateRegion(node, regions)) return [];
   return node.expressions.flatMap((expression: unknown) => {
     if (!isEstreeNode(expression)) return [];
     const span = nodeRange(expression);

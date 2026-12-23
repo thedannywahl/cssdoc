@@ -16,6 +16,8 @@ function occurrenceDiagnostics(
   recordName: string,
 ): Diagnostic[] {
   const { range } = occurrence;
+  const displayedValue =
+    typeof occurrence.value === "string" ? occurrence.value : JSON.stringify(occurrence.value);
   if (!range) return [];
   const existing = authoredGrammarDiagnostics(tag, recordName);
   return occurrence.issues.flatMap((issue) => {
@@ -41,7 +43,7 @@ function occurrenceDiagnostics(
     return [
       grammarDiagnostic(
         metadata ? "invalid-inline-tag" : "invalid-custom-block-value",
-        `Invalid @${tag.name} ${metadata ? "metadata" : "value"} (${issue.reason}).`,
+        `Invalid @${tag.name} ${metadata ? "metadata" : `value "${displayedValue ?? ""}"`} (${issue.reason}).`,
         recordName,
         span,
         occurrence.canonicalName,

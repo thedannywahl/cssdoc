@@ -1,5 +1,4 @@
 import { projectCssWithInterpolations } from "@cssdoc/embedded";
-import * as ts from "typescript-checker";
 import { expect, test, vi } from "vite-plus/test";
 
 import { withCheckerOptions } from "../src/server/checker-options.ts";
@@ -19,7 +18,9 @@ test("combines open-document checker results with parser evidence without overri
     value: "b",
   };
   const projects = new CheckerProjects(
-    () => ts,
+    () => {
+      throw new Error("Unexpected TypeScript API load");
+    },
     () => undefined,
     vi.fn<(message: string) => void>(),
   );

@@ -248,7 +248,7 @@ function entryHeader(
   references: ReferenceRenderContext,
 ): string[] {
   const prefix = options.headingPrefix ? `${options.headingPrefix} ` : "";
-  const lines: string[] = [`# ${prefix}${entry.name}`, ""];
+  const lines: string[] = [`# ${prefix}${escProse(entry.name)}`, ""];
 
   const summary = entry.prose?.find((body) => body.field === "summary");
   const identity = entryIdentity(entry, options);
@@ -303,12 +303,17 @@ function entryMetadata(entry: CssDocEntry, options: RenderEntryOptions, lines: s
   const meta: string[] = [];
   if (entry.since) meta.push(`**Since:** ${escProse(entry.since)}`);
   if (entry.group) meta.push(`**Group:** ${escProse(entry.group)}`);
-  if (options.includeDecorators && entry.decorators?.length) {
-    meta.push(`**Decorators:** ${entry.decorators.map((d) => code(`@${d}`)).join(" ")}`);
-  }
+  const decorators = decoratorMetadata(entry, options);
+  if (decorators) meta.push(decorators);
   const src = options.resolveSource?.(entry);
   if (src) meta.push(`**Source:** [${escProse(src.label ?? "source")}](${src.href})`);
   if (meta.length > 0) lines.push(meta.join(" · "), "");
+}
+
+/** Renders decorators only when requested and present. */
+function decoratorMetadata(entry: CssDocEntry, options: RenderEntryOptions): string | undefined {
+  if (!options.includeDecorators || !entry.decorators?.length) return undefined;
+  return `**Decorators:** ${entry.decorators.map((d) => code(`@${d}`)).join(" ")}`;
 }
 
 /** Renders example, usage, and annotation sections. */
@@ -546,9 +551,8 @@ function relatedSection(
   fragments: Fragments,
   references: MarkdownReferenceContext,
 ): void {
-  if (entry.related.length === 0 && !entry.selectorContexts?.length) return;
-  const baseHref = options.baseHref ?? references.baseHref;
   if (entry.related.length > 0) {
+    const baseHref = options.baseHref ?? references.baseHref;
     fragments.related.push("## Related", "");
     for (const [index, rel] of entry.related.entries()) {
       const link = relatedLink(entry, rel, index, baseHref, references);

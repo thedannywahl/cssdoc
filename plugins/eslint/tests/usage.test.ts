@@ -28,8 +28,17 @@ const rules = {
   "cssdoc/valid-class-usage": "warn",
 } satisfies Linter.RulesRecord;
 
-const lintJsx = (code: string): string[] => {
-  const linter = new Linter({ cwd: dir });
+const jsxUsageConfig: Linter.Config[] = [
+  {
+    files: ["**/*.jsx"],
+    languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins: { cssdoc: plugin },
+    rules,
+  },
+];
+
+const lintJsx = (code: string, cwd = dir): string[] => {
+  const linter = new Linter({ cwd });
   return linter
     .verify(
       code,
@@ -45,7 +54,7 @@ const lintJsx = (code: string): string[] => {
           rules,
         },
       ],
-      join(dir, "test.jsx"),
+      join(cwd, "test.jsx"),
     )
     .map((m) => m.message);
 };
@@ -68,10 +77,17 @@ const lintHtml = (code: string): string[] => {
     .map((m) => m.message);
 };
 
+function expectUnknownModifier(messages: string[]): void {
+  expect(
+    messages.some((message) => message.includes("unknown-modifier") && message.includes("-bogus")),
+  ).toBe(true);
+}
+
 test("JSX className: flags an unknown modifier and a deprecated one on the component", () => {
   const messages = lintJsx(`export const x = <button className="button -bogus -variant-old" />;`);
 
-  expect(messages.some((m) => m.includes("unknown-modifier") && m.includes("-bogus"))).toBe(true);
+  expectUnknownModifier(messages);
+
   expect(
     messages.some((m) => m.includes("deprecated-modifier") && m.includes("-color-secondary")),
   ).toBe(true);
@@ -90,19 +106,11 @@ test("class usage honors configured rule severities and file overrides", () => {
       }),
     );
     const linter = new Linter({ cwd: root });
-    const config: Linter.Config[] = [
-      {
-        files: ["**/*.jsx"],
-        languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
-        plugins: { cssdoc: plugin },
-        rules,
-      },
-    ];
     const code = 'const button = <button className="button button--missing" />;';
 
-    expect(linter.verify(code, config, join(root, "ignored.jsx"))).toEqual([]);
+    expect(linter.verify(code, jsxUsageConfig, join(root, "ignored.jsx"))).toEqual([]);
     expect(
-      linter.verify(code, config, join(root, "checked.jsx")).map(({ message }) => message),
+      linter.verify(code, jsxUsageConfig, join(root, "checked.jsx")).map(({ message }) => message),
     ).toEqual([expect.stringContaining("unknown-modifier")]);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -146,14 +154,7 @@ test("class usage severity policy also applies to HTML and JSX attribute convent
     const verifyJsx = () =>
       linter.verify(
         'const button = <button className="button" data-variant="missing" />;',
-        [
-          {
-            files: ["**/*.jsx"],
-            languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
-            plugins: { cssdoc: plugin },
-            rules,
-          },
-        ],
+        jsxUsageConfig,
         join(root, "page.jsx"),
       );
     writeFileSync(configPath, JSON.stringify(attributeConfig));
@@ -191,14 +192,7 @@ test("class usage honors the governing tag vocabulary and updates it after confi
     const verify = () =>
       linter.verify(
         'export const x = <button className="button -old" />;',
-        [
-          {
-            files: ["**/*.jsx"],
-            languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
-            plugins: { cssdoc: plugin },
-            rules: { "cssdoc/valid-class-usage": "warn" },
-          },
-        ],
+        jsxUsageConfig,
         join(root, "page.jsx"),
       );
 
@@ -237,14 +231,7 @@ test("class usage follows project sources, providers, and file changes", () => {
     const verify = (name: string) =>
       linter.verify(
         `export const x = <div className="${name} -old" />;`,
-        [
-          {
-            files: ["**/*.jsx"],
-            languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
-            plugins: { cssdoc: plugin },
-            rules: { "cssdoc/valid-class-usage": "warn" },
-          },
-        ],
+        jsxUsageConfig,
         join(root, "page.jsx"),
       );
 
@@ -283,14 +270,7 @@ test("class usage uses the nearest project and reports project loading errors", 
     const verify = (name: string) =>
       linter.verify(
         `export const x = <div className="${name} ${name}--old" />;`,
-        [
-          {
-            files: ["**/*.jsx"],
-            languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
-            plugins: { cssdoc: plugin },
-            rules: { "cssdoc/valid-class-usage": "warn" },
-          },
-        ],
+        jsxUsageConfig,
         join(nested, "page.jsx"),
       );
 
@@ -320,15 +300,19 @@ test("JSX: a `-modifier` on a non-cssdoc element is not flagged", () => {
 });
 
 test("JSX dynamic bindings: template literal flags an unknown modifier", () => {
+  expect.hasAssertions();
+
   const messages = lintJsx("export const x = <button className={`button -bogus`} />;");
 
-  expect(messages.some((m) => m.includes("unknown-modifier") && m.includes("-bogus"))).toBe(true);
+  expectUnknownModifier(messages);
 });
 
 test("JSX dynamic bindings: clsx string args flag an unknown modifier", () => {
+  expect.hasAssertions();
+
   const messages = lintJsx(`export const x = <button className={clsx("button", "-bogus")} />;`);
 
-  expect(messages.some((m) => m.includes("unknown-modifier") && m.includes("-bogus"))).toBe(true);
+  expectUnknownModifier(messages);
 });
 
 test("JSX dynamic bindings: a valid modifier chain produces no messages", () => {
@@ -341,9 +325,11 @@ test("JSX dynamic bindings: a computed name (no string literal) is not flagged (
 });
 
 test("HTML class: flags an unknown modifier on the component", () => {
+  expect.hasAssertions();
+
   const messages = lintHtml(`<button class="button -bogus">x</button>`);
 
-  expect(messages.some((m) => m.includes("unknown-modifier") && m.includes("-bogus"))).toBe(true);
+  expectUnknownModifier(messages);
 });
 
 test("HTML class: a valid modifier chain produces no messages", () => {
@@ -429,31 +415,7 @@ writeFileSync(
   }),
 );
 
-const cubeRules = {
-  "cssdoc/valid-class-usage": "warn",
-} satisfies Linter.RulesRecord;
-
-const lintJsxCube = (code: string): string[] => {
-  const linter = new Linter({ cwd: cubeDir });
-  return linter
-    .verify(
-      code,
-      [
-        {
-          files: ["**/*.jsx"],
-          languageOptions: {
-            ecmaVersion: "latest",
-            sourceType: "module",
-            parserOptions: { ecmaFeatures: { jsx: true } },
-          },
-          plugins: { cssdoc: plugin },
-          rules: cubeRules,
-        },
-      ],
-      join(cubeDir, "test.jsx"),
-    )
-    .map((m) => m.message);
-};
+const lintJsxCube = (code: string): string[] => lintJsx(code, cubeDir);
 
 test("JSX attribute (CUBE): an unknown data-attribute value is flagged; a known one is not", () => {
   const bad = lintJsxCube(`export const x = <div className="card" data-variant="bogus" />;`);
@@ -483,14 +445,7 @@ test("no governing configuration leaves class usage unchecked", () => {
   try {
     const messages = new Linter({ cwd: root }).verify(
       `export const x = <div className="card -unknown" />;`,
-      [
-        {
-          files: ["**/*.jsx"],
-          languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
-          plugins: { cssdoc: plugin },
-          rules: { "cssdoc/valid-class-usage": "warn" },
-        },
-      ],
+      jsxUsageConfig,
       join(root, "test.jsx"),
     );
 

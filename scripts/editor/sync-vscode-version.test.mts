@@ -110,6 +110,24 @@ test("counts earlier previews from every line that shares the stable base", () =
   );
 });
 
+test("allocates the next unique Marketplace patch after the published 2.0 beta", () => {
+  const { root, manifest } = fixture("2.0.0-rc.1");
+  mockTags([
+    "v1.0.0",
+    "v1.1.0-beta.1",
+    "v1.1.0-beta.2",
+    "v1.1.0-beta.3",
+    "v1.1.0-rc.1",
+    "v1.1.0-rc.2",
+    "v2.0.0-beta.1",
+  ]);
+  syncVsCodeVersion(root);
+
+  expect(VersionedManifest.assert(JSON.parse(readFileSync(manifest, "utf8"))).version).toBe(
+    "1.0.1006",
+  );
+});
+
 test("a tagged preview keeps its allocation after a later stable minor is tagged", () => {
   const { root } = fixture("1.0.0-beta.1", "0.20.1000");
   mockTags(["v0.20.1", "v1.0.0-beta.1", "v0.21.0"]);

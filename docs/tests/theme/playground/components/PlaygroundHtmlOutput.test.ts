@@ -27,4 +27,9 @@ test("switches between a clean result and referenced bases with findings", async
   expect(wrapper.find(".pg__ok").exists()).toBe(false);
   expect(wrapper.get(".pg__diag--warning").text()).toContain("unknown-modifier");
   expect(wrapper.get(".pg__diag").text()).toContain("Unknown modifier");
+
+  await wrapper.setProps({ bases: [], diagnostics: [], error: "Could not parse CSS" });
+
+  expect(wrapper.get(".pg__error").text()).toContain("Could not parse CSS");
+  expect(wrapper.find(".pg__ok").exists()).toBe(false);
 });

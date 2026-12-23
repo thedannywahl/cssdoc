@@ -25,11 +25,14 @@ import { writeLlms } from "@cssdoc/llms";
 import { writeVscodeCustomData } from "@cssdoc/vscode-custom-data";
 import { Ajv } from "ajv";
 import { parse, type ParseError } from "jsonc-parser";
-import ts from "typescript";
-import { expect, test } from "vite-plus/test";
+import { API, DiagnosticCategory, JsxEmit, ScriptTarget } from "typescript/sync";
+import { afterAll, expect, test } from "vite-plus/test";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const validate = new Ajv({ strict: false, allErrors: true }).compile(cssDocSchema);
+const typescript = new API({ cwd: repository });
+
+afterAll(() => typescript.close());
 
 // Only complete cssdoc configs carry configVersion; editor settings and resolution documents have
 // other owners. The CSS content tests separately resolve every displayed snippet through VitePress.
@@ -150,15 +153,15 @@ test("other output surfaces and generators accept the documented keyed source or
 test.each([...globSync("examples/documentation/**/*.{ts,tsx,mjs}.txt", { cwd: repository })])(
   "%s has valid JavaScript/TypeScript syntax",
   (file) => {
-    const result = ts.transpileModule(readFileSync(join(repository, file), "utf8"), {
+    const result = typescript.transpileModule(readFileSync(join(repository, file), "utf8"), {
       fileName: file.replace(/\.txt$/u, ""),
       reportDiagnostics: true,
-      compilerOptions: { target: ts.ScriptTarget.ESNext, jsx: ts.JsxEmit.Preserve, allowJs: true },
+      compilerOptions: { target: ScriptTarget.ESNext, jsx: JsxEmit.Preserve, allowJs: true },
     });
 
     expect(
-      result.diagnostics?.filter(
-        (diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error,
+      (result.diagnostics ?? []).filter(
+        (diagnostic) => diagnostic.category === DiagnosticCategory.Error.valueOf(),
       ),
     ).toEqual([]);
   },

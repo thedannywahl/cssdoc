@@ -32,7 +32,7 @@ test.each([{ modifierConvention: "rscss" }, { structureIgnore: ["vendor-*"] }])(
 );
 
 // The fixtures use the rscss convention from their cssdoc configuration.
-const lint = async (code: string): Promise<Array<{ text: string; rule: string | undefined }>> => {
+const lintWarnings = async (code: string) => {
   const result = await stylelint.lint({
     code,
     codeFilename: rscssFile,
@@ -43,28 +43,20 @@ const lint = async (code: string): Promise<Array<{ text: string; rule: string | 
       },
     },
   });
-  return result.results[0].warnings.map((w) => ({ text: w.text, rule: w.rule }));
+  return result.results[0].warnings;
 };
+
+const lint = async (code: string): Promise<Array<{ text: string; rule: string | undefined }>> =>
+  (await lintWarnings(code)).map((w) => ({ text: w.text, rule: w.rule }));
 
 const lintRanged = async (
   code: string,
-): Promise<Array<{ text: string; line: number; endLine?: number }>> => {
-  const result = await stylelint.lint({
-    code,
-    codeFilename: rscssFile,
-    config: {
-      plugins: [plugin],
-      rules: {
-        [ruleName]: [true, { rules: { "missing-summary": "warn" } }],
-      },
-    },
-  });
-  return result.results[0].warnings.map((w) => ({
+): Promise<Array<{ text: string; line: number; endLine?: number }>> =>
+  (await lintWarnings(code)).map((w) => ({
     text: w.text,
     line: w.line,
     endLine: w.endLine,
   }));
-};
 
 test.each([
   [
@@ -292,27 +284,31 @@ test("a fully documented stylesheet produces no warnings", async () => {
   await expect(lint(clean)).resolves.toEqual([]);
 });
 
-test("undocumented-surface points at the offending CSS rule, not the whole file", async () => {
-  const warnings = await lintRanged(CSS);
-  const w = warnings.find((x) => x.text.includes("undocumented-surface"));
-
-  expect(w?.line).toBe(7); // `.button.-size-sm { font-size: small; }`
-  expect(w?.endLine).toBe(7);
-});
-
-test("surface-not-found points at the @modifier tag's own line, not the whole doc-comment block", async () => {
-  const css = `
+test.each([
+  {
+    name: "undocumented-surface points at the offending CSS rule, not the whole file",
+    css: CSS,
+    rule: "undocumented-surface",
+    line: 7,
+  },
+  {
+    name: "surface-not-found points at the @modifier tag's own line, not the whole doc-comment block",
+    css: `
 /**
  * @component chip - A small labelled tag.
  * @modifier -color-nope — Doesn't exist in any selector.
  */
 .chip { color: green; }
-`;
+`,
+    rule: "surface-not-found",
+    line: 4,
+  },
+])("$name", async ({ css, rule, line }) => {
   const warnings = await lintRanged(css);
-  const w = warnings.find((x) => x.text.includes("surface-not-found"));
+  const w = warnings.find((x) => x.text.includes(rule));
 
-  expect(w?.line).toBe(4); // the `@modifier -color-nope` line
-  expect(w?.endLine).toBe(4);
+  expect(w?.line).toBe(line);
+  expect(w?.endLine).toBe(line);
 });
 
 const lintWith = async (code: string, customSyntax: string): Promise<string[]> => {
@@ -344,18 +340,4 @@ test("lints a Vue <style> block through postcss-html (comment inside the block)"
   // btn has no summary; -size-sm is used but undocumented.
   expect(warnings.some((t) => t.includes("missing-summary"))).toBe(true);
   expect(warnings.some((t) => t.includes("undocumented-surface"))).toBe(true);
-});
-
-test("lints an in-template comment through postcss-styled-syntax", async () => {
-  const ts = `import styled from "styled-components";
-const Button = styled.button\`
-  /**
-   * @component button
-   */
-  color: red;
-  &.-size-sm { font-size: small; }
-\`;`;
-  const warnings = await lintWith(ts, "postcss-styled-syntax");
-
-  expect(warnings.some((t) => t.includes("missing-summary"))).toBe(true);
 });

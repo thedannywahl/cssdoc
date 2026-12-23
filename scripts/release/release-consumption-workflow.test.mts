@@ -169,9 +169,32 @@ test("disables lifecycle scripts throughout privileged consumers and reports ind
 
   const ovsx = requiredStep(publishers.steps, (step) => step.id === "ovsx", "ovsx");
 
-  expect(ovsx.if).toBeUndefined();
+  expect(ovsx.if).toBe("${{ needs.publish.outputs.prerelease != 'true' }}");
   expect(ovsx["continue-on-error"]).toBe(true);
-  expect(ovsx.run).toBe("vp exec -F cssdoc-vscode ovsx publish cssdoc.vsix --trusted-publishing");
+  expect(ovsx.run).toContain(
+    "packages=(cssdoc-darwin-arm64.vsix cssdoc-darwin-x64.vsix cssdoc-linux-arm64.vsix cssdoc-linux-x64.vsix cssdoc-win32-x64.vsix)",
+  );
+  expect(ovsx.run).toContain('--packagePath "${packages[@]}" --trusted-publishing');
+
+  const ovsxPreview = requiredStep(
+    publishers.steps,
+    (step) => step.id === "ovsx-preview",
+    "ovsx-preview",
+  );
+
+  expect(ovsxPreview.if).toBe("${{ needs.publish.outputs.prerelease == 'true' }}");
+  expect(ovsxPreview["continue-on-error"]).toBe(true);
+  expect(ovsxPreview.run).toContain("--pre-release");
+  expect(ovsxPreview.run).toContain("--trusted-publishing");
+
+  const vscePreview = requiredStep(
+    publishers.steps,
+    (step) => step.id === "vsce-preview",
+    "vsce-preview",
+  );
+
+  expect(vscePreview.if).toBe("${{ needs.publish.outputs.prerelease == 'true' }}");
+  expect(vscePreview.run).toContain("--pre-release");
 
   const preview = requiredStep(
     ci.jobs.verify.steps,

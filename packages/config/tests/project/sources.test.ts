@@ -8,14 +8,25 @@ import { CssDocConfigFile, discoverProjectSources, loadProjectInputs } from "../
 
 const toPosixPath = (path: string): string => path.split(sep).join("/");
 
-test("discovers project CSS without generated, hidden, or nested project files", () => {
-  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-"));
+function withProjectSources(
+  prefix: string,
+  run: (root: string, write: (path: string, text?: string) => void) => void,
+): void {
+  const root = mkdtempSync(join(tmpdir(), prefix));
   const write = (path: string, text = "") => {
     const file = join(root, path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
   };
   try {
+    run(root, write);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("discovers project CSS without generated, hidden, or nested project files", () => {
+  withProjectSources("cssdoc-project-", (root, write) => {
     write("cssdoc.jsonc", '{"configVersion": 1}');
     write("src/b.css");
     write("src/a.css");
@@ -49,9 +60,7 @@ test("discovers project CSS without generated, hidden, or nested project files",
     expect(
       discoverProjectSources(explicitGenerated).map((path) => toPosixPath(relative(root, path))),
     ).toEqual(["dist/generated.css", "formats/components/generated/utilities.css"]);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  });
 });
 
 test("rejects escaping source globs and missing project configs", () => {
@@ -72,13 +81,7 @@ test("rejects escaping source globs and missing project configs", () => {
 });
 
 test("implicit discovery prunes Git and cssdoc ignores but explicit sources opt back in", () => {
-  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-ignore-"));
-  const write = (path: string, text = "") => {
-    const file = join(root, path);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, text);
-  };
-  try {
+  withProjectSources("cssdoc-project-ignore-", (root, write) => {
     mkdirSync(join(root, ".git"));
     write(".gitignore", "a11y-report/\n*.css\n!src/\n!src/*.css\n");
     write(".cssdocignore", "audit/\n");
@@ -99,19 +102,11 @@ test("implicit discovery prunes Git and cssdoc ignores but explicit sources opt 
       join(root, "src/skip.css"),
       join(root, "src/audit/output.css"),
     ]);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  });
 });
 
 test("inherited source globs use the effective root and retain portable keys", () => {
-  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-inherited-"));
-  const write = (path: string, text: string) => {
-    const file = join(root, path);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, text);
-  };
-  try {
+  withProjectSources("cssdoc-project-inherited-", (root, write) => {
     write("cssdoc.json", '{"configVersion":1,"sources":["src/**/*.css"]}');
     write("src/parent.css", "/** @component parent - Parent. */ .parent {}");
     write("child/src/child.css", "/** @component child - Child. */ .child {}");
@@ -136,19 +131,11 @@ test("inherited source globs use the effective root and retain portable keys", (
     expect(() => discoverProjectSources(child(',"sources":["../src/*.css"]'))).toThrow(
       "Source glob must be project-relative",
     );
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  });
 });
 
 test("implicit discovery applies root and nested ignore negations without a Git repository", () => {
-  const root = mkdtempSync(join(tmpdir(), "cssdoc-project-nongit-"));
-  const write = (path: string, text = "") => {
-    const file = join(root, path);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, text);
-  };
-  try {
+  withProjectSources("cssdoc-project-nongit-", (root, write) => {
     write("cssdoc.json", '{"configVersion":1}');
     write(".gitignore", "a11y-report/\n*.css\n!src/\n!src/*.css\n");
     write("a11y-report/deep/output.css");
@@ -159,7 +146,5 @@ test("implicit discovery applies root and nested ignore negations without a Git 
     const config = CssDocConfigFile.loadFile(join(root, "cssdoc.json"));
 
     expect(discoverProjectSources(config)).toEqual([join(root, "src/keep.css")]);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  });
 });

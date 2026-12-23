@@ -5,7 +5,7 @@
 //   - Delete the summary from `@component` ..... "missing-summary" on .switch
 //   - Remove the "— The rail…" text after ..... "undocumented-surface" on the
 //     `@csspart track` ..........................  track part (a part needs a description)
-//   - Hover <x-switch> ......................... See all examples in hover card
+//   - Hover .switch in the template ............ See examples selected by the hover filter
 //   - Add a bare `@example -` tag .............. "empty-prose" diagnostic appears
 import { LitElement, css, html } from "lit";
 import type { CSSResult, TemplateResult } from "lit";

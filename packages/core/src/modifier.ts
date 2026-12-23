@@ -41,17 +41,17 @@ import { ident } from "css-tree/utils";
 
 import type { CaptureNames as LocalCaptureNames } from "./generated/regex-capture-names.ts";
 import { matchesModifierPattern } from "./modifier-pattern.ts";
+import { onlyChild, pseudoSelectorList } from "./selector-children.ts";
 import { selectorClassNames } from "./selector-classes.ts";
 
 /** A neutral universal alternative doesn't constrain standalone utility ownership. */
 function isUniversalWhere(node: CssNode): boolean {
   if (node.type !== "PseudoClassSelector" || ident.decode(node.name) !== "where") return false;
-  const list = node.children?.first;
-  if (list?.type !== "SelectorList" || list.children.size !== 1) return false;
-  const alternative = list.children.first;
-  if (alternative?.type !== "Selector" || alternative.children.size !== 1) return false;
-  const universal = alternative.children.first;
-  return universal?.type === "TypeSelector" && universal.name === "*";
+  const list = pseudoSelectorList(node);
+  if (!list) return false;
+  const alternative = onlyChild(list.children, "Selector");
+  if (!alternative) return false;
+  return onlyChild(alternative.children, "TypeSelector")?.name === "*";
 }
 
 /** Parses standalone utility selectors without loading the full CSS parser. */
@@ -514,9 +514,9 @@ export class ModifierMatcher {
 
   /** Derive a modifier name from a `[class OP value]` selector, or `undefined` when it isn't one. */
   private classAttrFamily(op: string, value: string): string | undefined {
-    const sep = this.separators.find((s) => s !== "" && value.startsWith(s));
-    if (sep === undefined && this.separators.every((s) => s !== "")) return undefined; // not a modifier value
-    if (value.length <= (sep?.length ?? 0)) return undefined; // no literal core beyond the separator
+    const sep = this.separators.find((s) => s !== "" && value.startsWith(s)) ?? "";
+    if (sep === "" && !this.separators.includes("")) return undefined;
+    if (value.length <= sep.length) return undefined;
     if (op === CARET_CHAR) return undefined; // anchors to the attribute start (base class), not a chained modifier
     if (op === DOLLAR_CHAR) return `${ASTERISK_CHAR}${value}`;
     if (op === "" || op === TILDE_CHAR) return value; // exact class → a concrete modifier

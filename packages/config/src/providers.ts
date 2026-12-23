@@ -56,9 +56,6 @@ const GLOB_SPECIAL = /[*?[\]{}()!]/;
 /** Matches an optional final slash when normalizing provider page URLs. */
 const HREF_TRAILING_SLASH = /\/?$/u;
 
-/** Type-safe error check for TypeScript 6 compatibility (Error.isError is ES2026). */
-const isErrorInstance = (error: unknown): error is Error => error instanceof Error;
-
 /** The upstream components a config consumes, plus a resolver for links to their rendered pages. */
 export interface ResolvedProviders {
   /** Every component/record the declared providers document. */
@@ -219,7 +216,7 @@ function resolveProviderPaths(
     }
     return paths;
   } catch (error) {
-    const message = isErrorInstance(error) ? error.message : String(error);
+    const message = Error.isError(error) ? error.message : String(error);
     collection.messages.push(`Cannot resolve provider "${provider.path}": ${message}`);
     collection.complete = false;
     return [];
@@ -251,7 +248,7 @@ function collectProviderFile(
   try {
     loaded = load(path);
   } catch (error) {
-    const message = isErrorInstance(error) ? error.message : String(error);
+    const message = Error.isError(error) ? error.message : String(error);
     collection.messages.push(
       `Cannot load provider "${provider.path}" (resolved to "${path}"): ${message}`,
     );
@@ -325,7 +322,7 @@ export function resolveProviders(
   configFile: CssDocConfigFile,
   options?: ResolveProvidersOptions,
 ): ResolvedProviders {
-  return resolveProvidersWithLoader(configFile, options, (path) =>
+  return resolveProvidersWithLoader(configFile, options ?? {}, (path) =>
     path.endsWith(".json") ? loadModel(path) : loadStylesheet(path),
   );
 }
@@ -333,7 +330,7 @@ export function resolveProviders(
 /** Resolves providers using the supplied source loader. */
 function resolveProvidersWithLoader(
   configFile: CssDocConfigFile,
-  options: ResolveProvidersOptions | undefined,
+  options: ResolveProvidersOptions,
   load: (path: string) => CssDocEntry[],
 ): ResolvedProviders {
   const entries: CssDocEntry[] = [];
@@ -341,8 +338,8 @@ function resolveProvidersWithLoader(
   const hrefByClass = new Map<string, string>();
   const sourcePaths = new Set<string>();
   const context: ProviderResolutionContext = {
-    expandGlobs: options?.expandGlobs !== false,
-    circularReferenceMode: options?.circularReferenceMode ?? "warn",
+    expandGlobs: options.expandGlobs !== false,
+    circularReferenceMode: options.circularReferenceMode ?? "warn",
     requireFrom: createRequire(configFile.filePath),
     from: dirname(configFile.filePath),
     seen: new Map(),
@@ -403,14 +400,13 @@ export function createProviderResultLoader(): (config: CssDocConfigFile) => Reso
       return structuredClone(cached.entries);
     }
     const entries = config ? loadStylesheet(path, config) : loadModel(path);
-    if (cache.size >= 256 && !cache.has(path)) {
-      const oldest = cache.keys().next().value;
-      if (oldest !== undefined) cache.delete(oldest);
-    }
     cache.set(path, { version, config: cacheConfig, entries });
+    if (cache.size > 256) {
+      cache.delete(cache.keys().next().value!);
+    }
     return structuredClone(entries);
   };
-  return (config) => resolveProvidersWithLoader(config, undefined, load);
+  return (config) => resolveProvidersWithLoader(config, {}, load);
 }
 
 /**

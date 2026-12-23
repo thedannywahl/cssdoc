@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 
-import { migrateCssDocDirectivesText } from "../../src/migrate.ts";
+import { migrateCss } from "./migrate-css.ts";
 
 test.each([
   ["duplicate summaries", "@summary First.\n * @summary Second.", "Multiple"],
@@ -8,10 +8,7 @@ test.each([
   ["conflicting visibility", "@visibility public\n * @visibility internal", "Multiple"],
 ])("preserves %s for manual review", (_label, tags, reason) => {
   const source = `/** @component card\n * ${tags}\n */\n.card {}`;
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "card.css",
-  });
+  const result = migrateCss(source);
 
   expect(result.content).toBe(source);
   expect(result.report.files[0]?.status).toBe("needs-review");
@@ -23,10 +20,7 @@ test("removes redundant legacy internal visibility without duplicating private m
  * @visibility internal
  */
 .card {}`;
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "card.css",
-  });
+  const result = migrateCss(source);
 
   expect(result.content).toContain("@component card {@private}");
   expect(result.content).not.toContain("@visibility");
@@ -38,10 +32,7 @@ test("moves a legacy summary with an explicit divider into its record header", (
  * @summary - A card.
  */
 .card {}`;
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "card.css",
-  });
+  const result = migrateCss(source);
 
   expect(result.content).toContain("@component card - A card.");
   expect(result.content).not.toContain("@summary");
@@ -52,10 +43,7 @@ test("reports prose without the required divider instead of rewriting it", () =>
  * @property --card-color Card color.
  */
 .card { color: var(--card-color); }`;
-  const result = migrateCssDocDirectivesText(source, {
-    sourceVersion: "0.20.x",
-    path: "card.css",
-  });
+  const result = migrateCss(source);
 
   expect(result.content).toBe(source);
   expect(

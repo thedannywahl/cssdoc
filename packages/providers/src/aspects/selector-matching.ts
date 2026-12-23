@@ -53,22 +53,16 @@ const CANONICAL_PART_SELECTOR_TYPES = new Set([
 function canonicalSelectorDefines(selectorText: string, subject: string): boolean {
   try {
     const subjectAst = parse(subject, { context: "selector" });
-    const subjectNode = subjectAst.type === "Selector" ? subjectAst.children.first : undefined;
-    const subjectType = subjectNode?.type;
-    if (
-      subjectAst.type !== "Selector" ||
-      subjectAst.children.size !== 1 ||
-      !CANONICAL_PART_SELECTOR_TYPES.has(subjectType ?? "")
-    ) {
-      return false;
-    }
+    if (subjectAst.type !== "Selector" || subjectAst.children.size !== 1) return false;
+    const subjectNode = subjectAst.children.first;
+    if (!subjectNode || !CANONICAL_PART_SELECTOR_TYPES.has(subjectNode.type)) return false;
     const subjectKey = normalizeSelectorMemberSubject(subject, "part");
     if (subjectKey.status !== "valid") return false;
 
     const selectorAst = parse(selectorText, { context: "selectorList" });
     let found = false;
     walk(selectorAst, (node) => {
-      if (node.type !== subjectType) return;
+      if (node.type !== subjectNode.type) return;
       const candidateKey = normalizeSelectorMemberSubject(generate(node), "part");
       if (candidateKey.status === "valid" && candidateKey.key === subjectKey.key) found = true;
     });

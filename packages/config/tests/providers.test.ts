@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runInNewContext } from "node:vm";
 
 import {
   CSSDOC_MODEL_SCHEMA_VERSION,
@@ -13,6 +14,7 @@ import {
 import { projectPublicSnapshot } from "@cssdoc/index";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
+import { priorityTagDefinitionOptions } from "../../../fixtures/tests/priority-tag-definition.ts";
 import { CssDocConfigFile } from "../src/CssDocConfigFile.ts";
 import { createProviderLoader, resolveProviders } from "../src/providers.ts";
 import * as utf8 from "../src/read-utf8.ts";
@@ -38,32 +40,66 @@ function modelSnapshot(entries: ReturnType<typeof parseCssDocs>) {
   return { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
 }
 
-test("reports ArkType 3 provider validation issues with JSON pointer paths", () => {
+function resolveProviderModel(
+  model: unknown,
+  providers: object[] = [{ id: "ui", path: "./model.json" }],
+) {
+  const { dir, config } = fixture(providers);
+  writeFileSync(join(dir, "model.json"), JSON.stringify(model));
+  return { dir, config, result: resolveProviders(config) };
+}
+
+function expectEmptyIncomplete(result: ReturnType<typeof resolveProviders>, message: unknown) {
+  expect(result.complete).toBe(false);
+  expect(result.entries).toEqual([]);
+  expect(result.messages).toEqual([message]);
+}
+
+test.each([
+  [
+    "cross-realm error",
+    (): unknown => runInNewContext('new TypeError("read failed")'),
+    "read failed",
+  ],
+  ["native error", (): unknown => new TypeError("read failed"), "read failed"],
+  ["non-error", (): unknown => "read rejected", "read rejected"],
+  [
+    "error-like object",
+    (): unknown => Object.setPrototypeOf({ message: "lookalike" }, Error.prototype),
+    "Error: lookalike",
+  ],
+])("reports a provider %s", (_kind, makeError, message) => {
   const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
-  const [entry] = parseCssDocs("/** @component button */ .button {}");
-  writeFileSync(
-    join(dir, "model.json"),
-    JSON.stringify({
-      modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION,
-      entries: [{ ...entry, kind: "bad" }],
-    }),
-  );
+  writeFileSync(join(dir, "model.json"), "{}");
+  const error = makeError();
+  vi.spyOn(utf8, "readUtf8File").mockImplementation(() => {
+    throw error;
+  });
 
   const result = resolveProviders(config);
 
   expect(result.complete).toBe(false);
-  expect(result.entries).toEqual([]);
   expect(result.messages).toEqual([
-    expect.stringContaining('/entries/0/kind: must be "component", "declaration" or "utility"'),
+    `Cannot load provider "./model.json" (resolved to "${join(dir, "model.json")}"): ${message}`,
   ]);
 });
 
-test("loads a 1.0 provider snapshot with the published model contract", () => {
-  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
-  const entries = parseCssDocs("/** @component button - Starts an action. */ .button {}");
-  writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0", entries }));
+test("reports ArkType 3 provider validation issues with JSON pointer paths", () => {
+  const [entry] = parseCssDocs("/** @component button */ .button {}");
+  const { result } = resolveProviderModel({
+    modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION,
+    entries: [{ ...entry, kind: "bad" }],
+  });
 
-  const result = resolveProviders(config);
+  expectEmptyIncomplete(
+    result,
+    expect.stringContaining('/entries/0/kind: must be "component", "declaration" or "utility"'),
+  );
+});
+
+test("loads a 1.0 provider snapshot with the published model contract", () => {
+  const entries = parseCssDocs("/** @component button - Starts an action. */ .button {}");
+  const { result } = resolveProviderModel({ modelSchemaVersion: "1.0.0", entries });
 
   expect(result.complete).toBe(true);
   expect(result.messages).toEqual([]);
@@ -71,15 +107,9 @@ test("loads a 1.0 provider snapshot with the published model contract", () => {
 });
 
 test("normalizes 1.0 custom blocks without inventing types or alias information", () => {
-  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
   const [entry] = parseCssDocs("/** @component button */ .button {}");
   entry.customBlocks = { priority: ["- high", "- low"], boilerplate: ["- Text."] };
-  writeFileSync(
-    join(dir, "model.json"),
-    JSON.stringify({ modelSchemaVersion: "1.0.0", entries: [entry] }),
-  );
-
-  const result = resolveProviders(config);
+  const { result } = resolveProviderModel({ modelSchemaVersion: "1.0.0", entries: [entry] });
 
   expect(result.complete).toBe(true);
   expect(result.entries[0].customBlocks).toEqual(entry.customBlocks);
@@ -94,19 +124,9 @@ test("normalizes 1.0 custom blocks without inventing types or alias information"
 });
 
 test("rejects provider values that don't match their portable declaration", () => {
-  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "enum", values: ["low", "high"] },
-      },
-    }),
+    new CssDocTagDefinition(priorityTagDefinitionOptions(["low", "high"], {})),
   );
   const entries = parseCssDocs("/** @component button\n * @priority high\n */ .button {}", {
     configuration,
@@ -115,31 +135,15 @@ test("rejects provider values that don't match their portable declaration", () =
   const occurrence = data.occurrences[0];
   if (occurrence.state === "untyped") throw new Error("Expected a typed occurrence.");
   occurrence.value = "forged";
-  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot(entries)));
+  const { result } = resolveProviderModel(modelSnapshot(entries));
 
-  const result = resolveProviders(config);
-
-  expect(result.complete).toBe(false);
-  expect(result.entries).toEqual([]);
-  expect(result.messages).toEqual([expect.stringContaining("does not match its declaration")]);
+  expectEmptyIncomplete(result, expect.stringContaining("does not match its declaration"));
 });
 
 test("round-trips public typed and untyped blocks through a provider without inheriting them", () => {
-  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      allowMultiple: true,
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "enum", values: ["low", "high"] },
-        inlineTags: ["private"],
-      },
-    }),
+    new CssDocTagDefinition(priorityTagDefinitionOptions(["low", "high"])),
   );
   configuration.addTagDefinition(
     new CssDocTagDefinition({ tagName: "boilerplate", syntaxKind: "block" }),
@@ -161,9 +165,7 @@ test("round-trips public typed and untyped blocks through a provider without inh
     { configuration },
   );
   const projected = projectPublicSnapshot(entries, { configuration });
-  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([...projected])));
-
-  const result = resolveProviders(config);
+  const { result } = resolveProviderModel(modelSnapshot([...projected]));
 
   expect(result.complete).toBe(true);
   expect(result.messages).toEqual([]);
@@ -190,26 +192,25 @@ test("round-trips public typed and untyped blocks through a provider without inh
 });
 
 test("reports a missing root property in a 1.0 provider snapshot", () => {
-  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
-  writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0" }));
+  const { result } = resolveProviderModel({ modelSchemaVersion: "1.0.0" });
 
-  const result = resolveProviders(config);
-
-  expect(result.complete).toBe(false);
-  expect(result.messages).toEqual([
+  expectEmptyIncomplete(
+    result,
     expect.stringContaining("/: must have required property 'entries'"),
-  ]);
+  );
 });
 
 test("round-trips generated roots in 1.1 providers but rejects them as 1.0", () => {
-  const { dir, config } = fixture([{ id: "ui", path: "./model.json", baseHref: "/docs/" }]);
   const entries = parseCssDocs("/** @component card */ &:disabled {}", {
     generatedRootOffsets: [0],
   });
-  const path = join(dir, "model.json");
-  writeFileSync(path, JSON.stringify(modelSnapshot(entries)));
-
-  const current = resolveProviders(config);
+  const {
+    dir,
+    config,
+    result: current,
+  } = resolveProviderModel(modelSnapshot(entries), [
+    { id: "ui", path: "./model.json", baseHref: "/docs/" },
+  ]);
 
   expect(current.complete).toBe(true);
   expect(current.messages).toEqual([]);
@@ -217,7 +218,7 @@ test("round-trips generated roots in 1.1 providers but rejects them as 1.0", () 
   expect(current.entries[0]).not.toHaveProperty("className");
   expect(current.href("card")).toBeUndefined();
 
-  writeFileSync(path, JSON.stringify({ modelSchemaVersion: "1.0.0", entries }));
+  writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0", entries }));
   const legacy = resolveProviders(config);
 
   expect(legacy.complete).toBe(false);
@@ -226,35 +227,21 @@ test("round-trips generated roots in 1.1 providers but rejects them as 1.0", () 
 });
 
 test("does not accept 1.1-only data under the 1.0 provider model version", () => {
-  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
   const [entry] = parseCssDocs("/** @component card */ .card {}");
   entry.parts = [{ name: "card__*", pattern: true }];
-  writeFileSync(
-    join(dir, "model.json"),
-    JSON.stringify({ modelSchemaVersion: "1.0.0", entries: [entry] }),
-  );
+  const { result } = resolveProviderModel({ modelSchemaVersion: "1.0.0", entries: [entry] });
 
-  const result = resolveProviders(config);
-
-  expect(result.complete).toBe(false);
-  expect(result.entries).toEqual([]);
-  expect(result.messages).toEqual([expect.stringContaining("Invalid provider model:")]);
+  expectEmptyIncomplete(result, expect.stringContaining("Invalid provider model:"));
 });
 
 test("still rejects unsafe source keys in a 1.0 provider model", () => {
-  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
   const entries = parseCssDocs("/** @component card */ .card {}", { fileName: "../private.css" });
-  writeFileSync(join(dir, "model.json"), JSON.stringify({ modelSchemaVersion: "1.0.0", entries }));
+  const { result } = resolveProviderModel({ modelSchemaVersion: "1.0.0", entries });
 
-  const result = resolveProviders(config);
-
-  expect(result.complete).toBe(false);
-  expect(result.entries).toEqual([]);
-  expect(result.messages).toEqual([expect.stringContaining("source keys must be portable")]);
+  expectEmptyIncomplete(result, expect.stringContaining("source keys must be portable"));
 });
 
 test("rejects unsafe composition provenance in provider models", () => {
-  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
   const [entry] = parseCssDocs("/** @component card */ .card {}");
   entry.cssPropertiesDeclared = [
     {
@@ -262,13 +249,9 @@ test("rejects unsafe composition provenance in provider models", () => {
       composedFrom: [{ name: "shared", kind: "component", sourceKey: "../secret" }],
     },
   ];
-  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([entry])));
+  const { result } = resolveProviderModel(modelSnapshot([entry]));
 
-  const result = resolveProviders(config);
-
-  expect(result.complete).toBe(false);
-  expect(result.entries).toEqual([]);
-  expect(result.messages).toEqual([expect.stringContaining("source keys must be portable")]);
+  expectEmptyIncomplete(result, expect.stringContaining("source keys must be portable"));
 });
 
 test("cached provider files refresh on source, config-chain, and glob changes", () => {
@@ -320,6 +303,41 @@ test("cached provider files refresh on source, config-chain, and glob changes", 
   writeFileSync(base, '{"configVersion": 1}');
 
   expect(load(config).entries[0].name).toBe("button");
+});
+
+test("updating a full provider cache preserves FIFO eviction order", () => {
+  const { dir, config } = fixture([{ path: "./vendor/*.css" }]);
+  const vendor = join(dir, "vendor");
+  mkdirSync(vendor);
+  const file = (index: number) => join(vendor, `${String(index).padStart(3, "0")}.css`);
+  for (let index = 0; index < 256; index++) {
+    writeFileSync(file(index), `/** @component c${index} */ .c${index} {}`);
+  }
+  const singleConfig = (index: number) => {
+    const path = join(dir, `single-${index}.json`);
+    const relative = `./vendor/${String(index).padStart(3, "0")}.css`;
+    writeFileSync(path, JSON.stringify({ configVersion: 1, providers: [{ path: relative }] }));
+    return CssDocConfigFile.loadFile(path);
+  };
+  const first = singleConfig(0);
+  const second = singleConfig(1);
+  const extra = singleConfig(256);
+  const load = createProviderLoader();
+  const reads = vi.spyOn(utf8, "readUtf8File");
+  load(config);
+
+  writeFileSync(file(0), "/** @component c0 - Updated. */ .c0 {}");
+
+  expect(load(first).entries[0].summary).toContain("Updated.");
+
+  writeFileSync(file(256), "/** @component c256 */ .c256 {}");
+  load(extra);
+  reads.mockClear();
+
+  expect(load(second).entries[0].name).toBe("c1");
+  expect(reads).not.toHaveBeenCalledWith(file(1));
+  expect(load(first).entries[0].name).toBe("c0");
+  expect(reads).toHaveBeenCalledWith(file(0));
 });
 
 test("cached provider files follow newly added and removed nearest configs", () => {
@@ -402,14 +420,11 @@ test.each(["provider.css", "model.json"])(
 );
 
 test("rejects non-portable selector context provenance in provider snapshots", () => {
-  const { dir, config } = fixture([{ id: "ui", path: "./model.json" }]);
   const [entry] = parseCssDocs("/** @component button */ .button {}");
   entry.selectorContexts = [
     { target: { name: "base", kind: "component", sourceKey: "../base.css" }, start: 0, end: 1 },
   ];
-  writeFileSync(join(dir, "model.json"), JSON.stringify(modelSnapshot([entry])));
-
-  const result = resolveProviders(config);
+  const { result } = resolveProviderModel(modelSnapshot([entry]));
 
   expect(result.complete).toBe(false);
   expect(result.messages.join("\n")).toContain("source keys must be portable");

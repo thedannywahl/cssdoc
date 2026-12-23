@@ -83,9 +83,9 @@ export function readFileLinePolicy(
   if (!isRecord(value) || !isRecord(value.health) || !isRecord(value.rules)) {
     throw new Error("Fallow configuration must contain health and rules objects.");
   }
-  const severity = value.rules["complexity-file-lines"];
+  const severity = value.rules["long-file"];
   if (severity !== "warn" && severity !== "error") {
-    throw new Error("Fallow complexity-file-lines must be warn or error.");
+    throw new Error("Fallow long-file must be warn or error.");
   }
   const limit = lineLimit(value.health.maxFileLines, "health.maxFileLines", false);
   return { severity, limit, overrides: lineOverrides(value.health.thresholdOverrides) };

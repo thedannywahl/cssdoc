@@ -11,6 +11,11 @@ import { CSSDOC_MODEL_SCHEMA_VERSION } from "../src/model-version.ts";
 import { parseCssDocs } from "../src/parse.ts";
 import { ArkErrors, validateCssDocModel, validateCssDocModelSnapshot } from "../src/schema.ts";
 
+function expectValidAndInvalidModel(valid: unknown, invalid: unknown): void {
+  expect(validateCssDocModel([valid])).not.toBeInstanceOf(ArkErrors);
+  expect(validateCssDocModel([invalid])).toBeInstanceOf(ArkErrors);
+}
+
 test("keeps the published model schema immutable for each format version", () => {
   const hashes: Readonly<Record<string, string>> = {
     "1.0.0-preview.5": "94a6740889f07b75d43c1185ca471eeddddc6596f48ba14eaaf3802f8518fb61",
@@ -86,14 +91,14 @@ test("validates nonempty source-qualified composition provenance", () => {
 });
 
 test("validates part-family metadata", () => {
+  expect.hasAssertions();
+
   const [entry] = parseCssDocs("/** @component card */ .card {}");
 
-  expect(
-    validateCssDocModel([{ ...entry, parts: [{ name: "card__*", pattern: true }] }]),
-  ).not.toBeInstanceOf(ArkErrors);
-  expect(
-    validateCssDocModel([{ ...entry, parts: [{ name: "card__*", pattern: "yes" }] }]),
-  ).toBeInstanceOf(ArkErrors);
+  expectValidAndInvalidModel(
+    { ...entry, parts: [{ name: "card__*", pattern: true }] },
+    { ...entry, parts: [{ name: "card__*", pattern: "yes" }] },
+  );
 });
 
 test("validates part-owned pseudo-elements and their CSS identity", () => {
@@ -286,18 +291,14 @@ test("rejects malformed entries and reports their paths", () => {
 });
 
 test("rejects removed legacy property defaults", () => {
+  expect.hasAssertions();
+
   const [entry] = parseCssDocs("/** @component card */ .card {}");
 
-  expect(
-    validateCssDocModel([
-      { ...entry, cssPropertiesDeclared: [{ name: "--color", defaultValue: "red" }] },
-    ]),
-  ).toBeInstanceOf(ArkErrors);
-  expect(
-    validateCssDocModel([
-      { ...entry, cssPropertiesDeclared: [{ name: "--color", initialValue: "red" }] },
-    ]),
-  ).not.toBeInstanceOf(ArkErrors);
+  expectValidAndInvalidModel(
+    { ...entry, cssPropertiesDeclared: [{ name: "--color", initialValue: "red" }] },
+    { ...entry, cssPropertiesDeclared: [{ name: "--color", defaultValue: "red" }] },
+  );
 });
 
 test("validates label uniqueness and stored structure cardinality", () => {

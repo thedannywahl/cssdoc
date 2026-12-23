@@ -2,6 +2,18 @@ import { expect, test } from "vite-plus/test";
 
 import { createIndex } from "../src/index.ts";
 
+function createAttributeIndex(css: string, dynamicValues: string[] = []) {
+  const interpolations = dynamicValues.map((text) => {
+    const start = css.indexOf(text);
+    if (start === -1) throw new Error(`Missing interpolation fixture: ${text}`);
+    return { start, end: start + text.length, kind: "dynamic" as const };
+  });
+  return createIndex(css, {
+    modifierConvention: { structure: "attribute", separator: "data-" },
+    ...(interpolations.length > 0 ? { interpolations } : {}),
+  });
+}
+
 test("derives and documents a dynamic attribute modifier family", () => {
   const css = [
     "/** @component card",
@@ -10,11 +22,7 @@ test("derives and documents a dynamic attribute modifier family", () => {
     ".card {}",
     ".card[data-variant=aaaa] {}",
   ].join("\n");
-  const start = css.indexOf("aaaa");
-  const index = createIndex(css, {
-    modifierConvention: { structure: "attribute", separator: "data-" },
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const index = createAttributeIndex(css, ["aaaa"]);
 
   expect(index.entries[0].modifiers).toMatchObject([
     { name: 'data-variant="*"', prop: "variant", pattern: true, description: "Visual variant." },
@@ -31,14 +39,7 @@ test("does not derive families from foreign or dynamic attribute names", () => {
     ".card[data-bbbb=wide] {}",
     ".card[data-variant*=cccc] {}",
   ].join("\n");
-  const interpolations = ["aaaa", "bbbb", "cccc"].map((text) => {
-    const start = css.indexOf(text);
-    return { start, end: start + 4, kind: "dynamic" as const };
-  });
-  const index = createIndex(css, {
-    modifierConvention: { structure: "attribute", separator: "data-" },
-    interpolations,
-  });
+  const index = createAttributeIndex(css, ["aaaa", "bbbb", "cccc"]);
 
   expect(index.entries[0].modifiers).toEqual([]);
 });
@@ -46,9 +47,7 @@ test("does not derive families from foreign or dynamic attribute names", () => {
 test("keeps literal stars and attribute operators distinct from dynamic families", () => {
   const css =
     '/** @component card */ .card {} .card[data-variant="*"] {} .card[data-size*="wide"] {}';
-  const index = createIndex(css, {
-    modifierConvention: { structure: "attribute", separator: "data-" },
-  });
+  const index = createAttributeIndex(css);
 
   expect(index.isModifier(".card", '[data-variant="large"]')).toBe(false);
   expect(index.isModifier(".card", '[data-size-extra="wide"]')).toBe(false);
@@ -63,11 +62,7 @@ test.each([
   [".card[data-variant=aaaa] {}", '.card[data-variant="*"] {}'],
 ])("combines literal and dynamic attribute evidence in either order", (first, second) => {
   const css = `/** @component card */ .card {} ${first} ${second}`;
-  const start = css.indexOf("aaaa");
-  const index = createIndex(css, {
-    modifierConvention: { structure: "attribute", separator: "data-" },
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const index = createAttributeIndex(css, ["aaaa"]);
 
   expect(index.entries[0].modifiers).toMatchObject([
     { name: 'data-variant="*"', prop: "variant", pattern: true },
@@ -84,11 +79,7 @@ test("does not attach a foreign authored selector to a dynamic attribute family"
     " */",
     ".card {} .card[data-variant=aaaa] {}",
   ].join("\n");
-  const start = css.indexOf("aaaa");
-  const index = createIndex(css, {
-    modifierConvention: { structure: "attribute", separator: "data-" },
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const index = createAttributeIndex(css, ["aaaa"]);
 
   expect(index.entries[0].modifiers).toMatchObject([{ name: 'data-variant="*"', pattern: true }]);
   expect(index.entries[0].modifiers[0].description).toBeUndefined();
@@ -96,11 +87,7 @@ test("does not attach a foreign authored selector to a dynamic attribute family"
 
 test("keeps only a stable attribute value prefix", () => {
   const css = '/** @component card */ .card {} .card[data-variant="size-aaaa-end"] {}';
-  const start = css.indexOf("aaaa");
-  const index = createIndex(css, {
-    modifierConvention: { structure: "attribute", separator: "data-" },
-    interpolations: [{ start, end: start + 4, kind: "dynamic" }],
-  });
+  const index = createAttributeIndex(css, ["aaaa"]);
 
   expect(index.entries[0].modifiers).toMatchObject([
     { name: 'data-variant="size-*"', prop: "variant", pattern: true },
@@ -113,14 +100,7 @@ test("does not derive families from unstable escapes or attribute flags", () => 
   const css = String.raw`/** @component card */ .card {}
 .card[data-variant="\3aaaa"] {}
 .card[data-variant=bbbb i] {}`;
-  const interpolations = ["aaaa", "bbbb"].map((text) => {
-    const start = css.indexOf(text);
-    return { start, end: start + 4, kind: "dynamic" as const };
-  });
-  const index = createIndex(css, {
-    modifierConvention: { structure: "attribute", separator: "data-" },
-    interpolations,
-  });
+  const index = createAttributeIndex(css, ["aaaa", "bbbb"]);
 
   expect(index.entries[0].modifiers).toEqual([]);
 });

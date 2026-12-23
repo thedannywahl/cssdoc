@@ -5,7 +5,7 @@ beside your `package.json` so it applies to the stylesheets under that directory
 
 ## Start with a project config
 
-Use Node.js 26 or later and the cssdoc packages. Save this as cssdoc.json:
+Use Node.js 26.15.1 or later and the cssdoc packages. Save this as cssdoc.json:
 
 <<< ../../../../examples/documentation/guide-setup-config/start-with-a-project-config.json{json}
 

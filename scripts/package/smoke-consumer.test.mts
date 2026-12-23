@@ -349,22 +349,25 @@ function simulatedNode(
 }
 
 function simulatedPackages(workspace: string) {
-  return ["core", "cssdoc", "cli", "stylelint-plugin", "html", "language-server"].map((name) => {
-    const manifest = {
-      name: `@cssdoc/${name}`,
-      version: "1.0.0",
-      dependencies: name === "core" ? { postcss: "8.0.0" } : { "@cssdoc/core": "1.0.0" },
-      ...(name === "core" ? { peerDependencies: { "hidden-tool": "*" } } : {}),
-      ...(name === "cli" ? { bin: { cssdoc: "dist/index.mjs" } } : {}),
-      ...(name === "language-server"
-        ? { bin: { "cssdoc-language-server": "dist/index.mjs" } }
-        : {}),
-    };
-    const path = join(workspace, name);
-    mkdirSync(path);
-    writeFileSync(join(path, "package.json"), JSON.stringify(manifest));
-    return { name: manifest.name, path, manifest };
-  });
+  return ["core", "cssdoc", "cli", "stylelint-plugin", "html", "language-server", "typedoc"].map(
+    (name) => {
+      const manifest = {
+        name: `@cssdoc/${name}`,
+        version: "1.0.0",
+        dependencies: name === "core" ? { postcss: "8.0.0" } : { "@cssdoc/core": "1.0.0" },
+        ...(name === "core" ? { peerDependencies: { "hidden-tool": "*" } } : {}),
+        ...(name === "typedoc" ? { peerDependencies: { typedoc: "^0.28.20" } } : {}),
+        ...(name === "cli" ? { bin: { cssdoc: "dist/index.mjs" } } : {}),
+        ...(name === "language-server"
+          ? { bin: { "cssdoc-language-server": "dist/index.mjs" } }
+          : {}),
+      };
+      const path = join(workspace, name);
+      mkdirSync(path);
+      writeFileSync(join(path, "package.json"), JSON.stringify(manifest));
+      return { name: manifest.name, path, manifest };
+    },
+  );
 }
 
 function simulatedCommands(failDeclarations: boolean | Error = false) {
@@ -443,8 +446,9 @@ test("consumer orchestration persists evidence, runs both controls, and removes 
     );
 
     expect(report.status).toBe("passed");
-    expect(report.artifacts).toHaveLength(6);
+    expect(report.artifacts).toHaveLength(7);
     expect(state.dependencies["hidden-tool"]).toBe("2.3.4");
+    expect(state.dependencies.typedoc).toBe("npm:typedoc-ts7@^0.28.20");
     expect(state.exports).toContain("@cssdoc/html");
     expect(report.checks.map(({ name }) => name)).toEqual([
       "build",

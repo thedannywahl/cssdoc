@@ -203,13 +203,25 @@ function linkCompositionSources(
   return next;
 }
 
-/** Checks whether composition evidence requires project-wide graph resolution. */
-function hasCompositionEvidence(sources: readonly ProjectSource[]): boolean {
-  return sources.some(
-    ({ templates }) =>
-      (templates?.compositions?.length ?? 0) > 0 ||
-      templates?.imports.some((reference) => reference.context === "statement"),
-  );
+/** Summarizes the evidence needed to link a complete project in one pass. */
+function templateEvidence(sources: readonly ProjectSource[]): {
+  linkable: boolean;
+  compositions: boolean;
+} {
+  let importCount = 0;
+  let compositions = false;
+  for (const source of sources) {
+    if (!source.templateEvidenceAvailable || !isPortableSourceKey(source.sourceKey)) {
+      return { linkable: false, compositions: false };
+    }
+    const { templates } = source;
+    if (!templates) continue;
+    importCount += templates.imports.length;
+    compositions ||=
+      Boolean(templates.compositions?.length) ||
+      templates.imports.some((reference) => reference.context === "statement");
+  }
+  return { linkable: importCount > 0 || compositions, compositions };
 }
 
 /**
@@ -226,14 +238,8 @@ export function createProjectTemplateLinker(
     previousHadCompositions = undefined;
   };
   const link: ProjectTemplateLinker & { clear: () => void } = (sources, complete) => {
-    const compositions = hasCompositionEvidence(sources);
-    if (
-      !complete ||
-      sources.some(
-        (source) => !source.templateEvidenceAvailable || !isPortableSourceKey(source.sourceKey),
-      ) ||
-      (!compositions && sources.every((source) => !source.templates?.imports.length))
-    ) {
+    const { linkable, compositions } = templateEvidence(sources);
+    if (!complete || !linkable) {
       clear();
       return sources.map(({ sourceKey, index }) => ({ sourceKey, index }));
     }

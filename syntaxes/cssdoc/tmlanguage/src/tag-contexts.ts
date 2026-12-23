@@ -47,7 +47,7 @@ export function headerMetadataRule(): TmRule {
         captures: { "1": { name: "variable.parameter.cssdoc" } },
       },
     ],
-    `(${BRACE_CLOSE.source})|${nextBlockTagBoundary()}`,
+    `(${BRACE_CLOSE.source})|(?=\\*/)|${nextBlockTagBoundary()}`,
   );
 }
 
@@ -56,10 +56,15 @@ export function inlineTagRule(): TmRule {
   const names = CSSDOC_TAGS.filter((tag) => tag.kind === "inline" && !tag.headerOnly).map(
     (tag) => tag.name,
   );
-  return braceDelimitedTagRule("meta.inline-tag.cssdoc", names, [
-    { match: PIPE.source, name: "punctuation.separator.cssdoc" },
-    { match: `[^${BRACE_CLOSE_CHAR}${PIPE_CHAR}]+`, name: "markup.underline.link.cssdoc" },
-  ]);
+  return braceDelimitedTagRule(
+    "meta.inline-tag.cssdoc",
+    names,
+    [
+      { match: PIPE.source, name: "punctuation.separator.cssdoc" },
+      { match: `[^${BRACE_CLOSE_CHAR}${PIPE_CHAR}]+`, name: "markup.underline.link.cssdoc" },
+    ],
+    `(${BRACE_CLOSE.source})|(?=\\*/)`,
+  );
 }
 
 /** Builds a brace-delimited tag context with shared punctuation and tag captures. */

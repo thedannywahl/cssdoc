@@ -32,37 +32,33 @@ test("renders CommonMark prose while preventing unsafe links, images, and raw HT
   expect(html).toContain("&#x3C;script>");
 });
 
-test("sanitizes decoded control characters and image-reference URLs", () => {
-  const html = renderProse(
-    "[control](jav&#x09;ascript:alert) [mail][shared] ![image][shared]\n\n[shared]: mailto:a@example.com",
-  );
+test.each([
+  {
+    name: "sanitizes decoded control characters and image-reference URLs",
+    source:
+      "[control](jav&#x09;ascript:alert) [mail][shared] ![image][shared]\n\n[shared]: mailto:a@example.com",
+    contains: ['<a href="mailto:a@example.com">mail</a>'],
+    excludes: ["javascript:", 'src="mailto:'],
+  },
+  {
+    name: "renders GFM tables and strikethrough while keeping raw HTML and URLs safe",
+    source:
+      "| Status | Note |\n| --- | --- |\n| ~~old~~ | <img src=x onerror=alert(1)> |\n\n<javascript:alert(1)>",
+    contains: ["<table>", "<del>old</del>"],
+    excludes: ["<img", 'href="javascript:'],
+  },
+  {
+    name: "sanitizes HAST without turning authored HTML into active elements",
+    source:
+      "<img src=x onerror=alert(1)> <svg onload=alert(1)>\n\n```css\n.card { color: red }\n```",
+    contains: ["&#x3C;img", 'class="language-css"', ".card { color: red }"],
+    excludes: ["<img", "<svg"],
+  },
+])("$name", ({ source, contains, excludes }) => {
+  const html = renderProse(source);
 
-  expect(html).not.toContain("javascript:");
-  expect(html).not.toContain('src="mailto:');
-  expect(html).toContain('<a href="mailto:a@example.com">mail</a>');
-});
-
-test("renders GFM tables and strikethrough while keeping raw HTML and URLs safe", () => {
-  const html = renderProse(
-    "| Status | Note |\n| --- | --- |\n| ~~old~~ | <img src=x onerror=alert(1)> |\n\n<javascript:alert(1)>",
-  );
-
-  expect(html).toContain("<table>");
-  expect(html).toContain("<del>old</del>");
-  expect(html).not.toContain("<img");
-  expect(html).not.toContain('href="javascript:');
-});
-
-test("sanitizes HAST without turning authored HTML into active elements", () => {
-  const html = renderProse(
-    "<img src=x onerror=alert(1)> <svg onload=alert(1)>\n\n```css\n.card { color: red }\n```",
-  );
-
-  expect(html).not.toContain("<img");
-  expect(html).not.toContain("<svg");
-  expect(html).toContain("&#x3C;img");
-  expect(html).toContain('class="language-css"');
-  expect(html).toContain(".card { color: red }");
+  for (const text of contains) expect(html).toContain(text);
+  for (const text of excludes) expect(html).not.toContain(text);
 });
 
 test("escaped inline openers lose one backslash outside protected code", () => {

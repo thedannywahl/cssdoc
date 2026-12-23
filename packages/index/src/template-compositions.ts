@@ -87,16 +87,20 @@ function composedProperty(
 
 /** Collects one property unless different composition targets provide it. */
 function addCompositionCandidate(
-  candidates: Map<string, { target: CssDocEntry; property: CssPropertyDeclared } | null>,
+  candidates: Map<string, { originKey: string; property: CssPropertyDeclared } | null>,
   edge: CompositionEdge,
   property: CssPropertyDeclared,
 ): void {
   const previous = candidates.get(property.name);
-  if (previous === null || (previous && previous.target !== edge.target)) {
+  const origin = property.composedFrom?.at(-1);
+  const originKey = origin
+    ? `${origin.sourceKey ?? ""}\u0000${origin.kind}\u0000${origin.name}`
+    : `${edge.targetSourceKey}\u0000${edge.target.kind}\u0000${edge.target.name}`;
+  if (previous === null || (previous && previous.originKey !== originKey)) {
     candidates.set(property.name, null);
   } else if (!previous) {
     candidates.set(property.name, {
-      target: edge.target,
+      originKey,
       property: composedProperty(property, edge),
     });
   }
@@ -108,10 +112,7 @@ function mergeCompositionProperties(
   targets: ReadonlyArray<{ edge: CompositionEdge; entry: CssDocEntry }>,
 ): CssDocEntry {
   const own = new Set(entry.cssPropertiesDeclared.map(({ name }) => name));
-  const candidates = new Map<
-    string,
-    { target: CssDocEntry; property: CssPropertyDeclared } | null
-  >();
+  const candidates = new Map<string, { originKey: string; property: CssPropertyDeclared } | null>();
   for (const { edge, entry: target } of targets) {
     for (const property of target.cssPropertiesDeclared) {
       if (own.has(property.name)) continue;
@@ -153,18 +154,30 @@ export function withTemplateCompositions(
   }
   const visiting = new Set<CssDocEntry>();
   const resolved = new Map<CssDocEntry, CssDocEntry | undefined>();
+  const cyclic = new Set<CssDocEntry>();
+  let depth = 0;
   const visit = (entry: CssDocEntry): CssDocEntry | undefined => {
     if (resolved.has(entry)) return resolved.get(entry);
-    if (visiting.has(entry)) return undefined;
+    if (visiting.has(entry)) {
+      cyclic.add(entry);
+      return undefined;
+    }
+    if (depth >= 1000) return entry;
+    depth++;
     visiting.add(entry);
-    const targets = (edges.get(entry) ?? []).map((edge) => ({ edge, entry: visit(edge.target) }));
+    const targets = (edges.get(entry) ?? []).map((edge) => {
+      const target = visit(edge.target);
+      if (target === undefined) cyclic.add(entry);
+      return { edge, entry: target };
+    });
     visiting.delete(entry);
-    const result = targets.some((target) => !target.entry)
-      ? undefined
-      : mergeCompositionProperties(
-          entry,
-          targets.flatMap(({ edge, entry: target }) => (target ? [{ edge, entry: target }] : [])),
-        );
+    depth--;
+    const result = mergeCompositionProperties(
+      entry,
+      targets.flatMap(({ edge, entry: target }) =>
+        target && !cyclic.has(entry) && !cyclic.has(target) ? [{ edge, entry: target }] : [],
+      ),
+    );
     resolved.set(entry, result);
     return result;
   };

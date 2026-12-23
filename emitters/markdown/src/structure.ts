@@ -50,6 +50,12 @@ const normalizedStructureRefSelector = (ref: {
   return `@${ref.name}${ref.private ? " restricted" : ""}`;
 };
 
+/** Parses shorthand or explicit component references, excluding other record kinds. */
+function componentStructureRef(selector: string): ReturnType<typeof parseStructureRecordRef> {
+  const ref = parseStructureRecordRef(selector);
+  return ref && (!ref.kind || ref.kind === "component") ? ref : undefined;
+}
+
 /** Adds cardinality metadata to record refs throughout a structure tree. */
 function normalizeStructureRefCardinality(nodes: readonly StructureNode[]): StructureNode[] {
   return nodes.map((node) => normalizeStructureRefCardinalityNode(node));
@@ -75,8 +81,8 @@ function normalizeStructureRefCardinalityNode(node: StructureNode): StructureNod
 function structureRefCardinality(
   node: StructureNode,
 ): { selector: string; cardinality: NonNullable<StructureNode["cardinality"]> } | undefined {
-  const ref = parseStructureRecordRef(node.selector);
-  if (!ref || (ref.kind && ref.kind !== "component") || node.cardinality) return undefined;
+  const ref = componentStructureRef(node.selector);
+  if (!ref || node.cardinality) return undefined;
   const cardinality = ref.profile ? CSSDOC_CARDINALITY_KEYWORDS[ref.profile] : undefined;
   if (!cardinality) return undefined;
   return { selector: normalizedStructureRefSelector(ref), cardinality };
@@ -124,8 +130,8 @@ function structureBase(
 ): { base: string; kind?: string } {
   const slot = SLOT_NODE.exec(node.selector);
   if (slot) return { base: slot[1] ? `‹content: ${slot[1]}›` : "‹content›" };
-  const ref = parseStructureRecordRef(node.selector);
-  if (ref && (!ref.kind || ref.kind === "component")) {
+  const ref = componentStructureRef(node.selector);
+  if (ref) {
     const target = resolveComponent?.(ref.name)?.name ?? ref.name;
     return { base: ref.profile ? `${target}:${ref.profile}` : target, kind: "component" };
   }
@@ -180,17 +186,16 @@ function renderStructureContent(
   options: StructureOptions,
   fragments: Record<string, string[]>,
 ): Array<{ name: string; href: string }> {
-  if (!entry.structure?.length && !entry.structureVariants?.length) return [];
+  const { variants, normalizedStructure } = normalizedStructureContent(entry);
+  if (normalizedStructure.length === 0 && !variants?.length) return [];
   fragments.structure.push("## Structure", "");
   if (entry.structureDescription) {
     fragments.structure.push(safeMarkdownBlock(entry.structureDescription), "");
   }
-  const { variants, normalizedStructure } = normalizedStructureContent(entry);
   // Both views classify each node (root / part / slot / sibling component): `self` keeps the record's
   // own class from reading as a sibling, and `resolveComponent` resolves siblings to component names.
-  const self = entry.className?.startsWith(DOT_CHAR)
-    ? entry.className.slice(1)
-    : (entry.className ?? "");
+  const className = entry.className ?? "";
+  const self = className.startsWith(DOT_CHAR) ? className.slice(1) : className;
   const view = options.structureView ?? "both";
   renderStructureViews(variants, normalizedStructure, self, view, options, fragments.structure);
   return options.resolveComponent ? structureComponents(entry, options.resolveComponent) : [];

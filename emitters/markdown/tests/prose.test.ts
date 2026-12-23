@@ -1,11 +1,17 @@
 import { CssDocConfiguration, parseCssDocs } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 import { createMarkdownRenderer } from "vitepress";
-import { compileTemplate } from "vue/compiler-sfc";
 
 import { normalizeProseMarkdown, renderEntry, renderIndex } from "../src/index.ts";
 import { plainProse, safeMarkdownBlock } from "../src/prose.ts";
 import { cell, escProse } from "../src/render.ts";
+import { compileMarkdownTemplate } from "./template-compiler.ts";
+
+async function renderVue(markdown: string) {
+  const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
+  const compiled = compileMarkdownTemplate(html);
+  return { html, compiled };
+}
 
 test("normalizeProseMarkdown inserts a blank line before a list that follows a paragraph", () => {
   const input = "Use when:\n- First item\n- Second item";
@@ -34,44 +40,39 @@ test("normalizeProseMarkdown accepts only unindented markers followed by a liter
   );
 });
 
-test("multiline @remarks with bullet list renders list items as separate Markdown lines", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component wrapper - App-shell row.",
+test.each([
+  {
+    title: "multiline @remarks with bullet lists",
+    lines: [
       " * @remarks",
       " * ✅ Use when:",
       " * - Building a full product page",
       " * - The page uses GlobalNav",
       " * 🚫 Don't use when:",
       " * - Building a Modal",
-      " */",
-      ".wrapper {}",
-    ].join("\n"),
-  );
-  const md = renderEntry(entry);
-
-  // The blank line must precede each list block so CommonMark recognises the items as a list.
-  expect(md).toContain("✅ Use when:\n\n- Building a full product page");
-  expect(md).toContain("🚫 Don't use when:\n\n- Building a Modal");
-});
-
-test("multiline accessibility remarks render list items as separate Markdown lines", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component wrapper - App-shell row.",
+    ],
+    expected: [
+      "✅ Use when:\n\n- Building a full product page",
+      "🚫 Don't use when:\n\n- Building a Modal",
+    ],
+  },
+  {
+    title: "multiline accessibility remarks",
+    lines: [
       " * @remarks a11y -",
       " * Guidance:",
       " * - Map the main area to a landmark",
       " * - Give ContentTabList role=navigation",
-      " */",
-      ".wrapper {}",
-    ].join("\n"),
+    ],
+    expected: ["Guidance:\n\n- Map the main area to a landmark"],
+  },
+])("$title render list items as separate Markdown lines", ({ lines, expected }) => {
+  const [entry] = parseCssDocs(
+    ["/**", " * @component wrapper - App-shell row.", ...lines, " */", ".wrapper {}"].join("\n"),
   );
   const md = renderEntry(entry);
 
-  expect(md).toContain("Guidance:\n\n- Map the main area to a landmark");
+  for (const fragment of expected) expect(md).toContain(fragment);
 });
 
 test("escapes repeated Vue and table delimiters while preserving code spans", () => {
@@ -93,15 +94,13 @@ test("Vue-safe inline code stays literal inside prose and tables", async () => {
     "| --- |",
     `| ${cell("`` {{table}} | & ``")} |`,
   ].join("\n");
-  const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
-  const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+  const { html, compiled } = await renderVue(markdown);
 
   expect(html).toContain('<code v-pre="">');
   expect(html).toContain("{{code}}");
   expect(html).toContain("{{table}}");
   expect(html).toContain("&#124;");
   expect(html).toContain("&#x26;");
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("_ctx.code");
   expect(compiled.code).not.toContain("_ctx.table");
 });
@@ -112,11 +111,9 @@ test.each([
   "-     {{code}}\n      <tag>",
 ])("Vue-safe indented code preserves literal content: %s", async (source) => {
   const markdown = safeMarkdownBlock(source);
-  const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
-  const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+  const { html, compiled } = await renderVue(markdown);
 
   expect(html).toContain('<pre v-pre=""><code>{{code}}&#10;&#x3C;tag>&#10;</code></pre>');
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("_ctx.code");
   expect(compiled.code).toContain(JSON.stringify("{{code}}\n<tag>\n"));
 });
@@ -151,12 +148,10 @@ test("escaped inline openers render literally while code keeps its source", asyn
 
 test("inline-shaped prose can't become VitePress attributes or Vue directives", async () => {
   const markdown = safeMarkdownBlock("Literal {@click=alert(1)}");
-  const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
-  const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+  const { html, compiled } = await renderVue(markdown);
 
   expect(html).toContain("&#123;@click=alert(1)}");
   expect(html).not.toContain("<p @click");
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("onClick");
 });
 
@@ -202,15 +197,13 @@ test("preserves blockquotes and protects their fenced code and surrounding Vue-s
     "> {{danger}} <img src=x onerror=alert(1)>",
   ].join("\n");
   const markdown = safeMarkdownBlock(source);
-  const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
-  const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+  const { html, compiled } = await renderVue(markdown);
 
   expect(markdown).toContain("> ```html");
   expect(html).toContain("<blockquote>");
   expect(html).toContain('v-pre=""');
   expect(html).not.toContain("{{danger}}");
   expect(html).not.toContain("<img");
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("_ctx.code");
   expect(compiled.code).not.toContain("_ctx.danger");
 });
@@ -241,14 +234,12 @@ test("unclosed example fences cannot consume or bypass safety in later generated
 .button {}
 .button.-busy {}`);
   const markdown = renderEntry(entry);
-  const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
-  const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+  const { html, compiled } = await renderVue(markdown);
 
   expect(markdown).toContain("<button>{{example}}</button>\n```\n````\n\n## Usage");
   expect(html).toContain("Usage");
   expect(html).toContain('v-pre=""');
   expect(html).toContain("{{example}}");
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("_ctx.example");
   expect(compiled.code).not.toContain("_ctx.danger");
   expect(html).not.toContain('href="javascript:');
@@ -281,9 +272,8 @@ test("unclosed remarks and index introductions leave generated sections outside 
   expect(indexHtml).toContain("<table");
 
   for (const html of [pageHtml, indexHtml]) {
-    const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+    const compiled = compileMarkdownTemplate(html);
 
-    expect(compiled.errors).toEqual([]);
     expect(compiled.code).not.toContain("_ctx.example");
   }
 });
@@ -345,14 +335,12 @@ test("structure descriptions are safe before their generated diagrams", async ()
 .button {}`);
   entry.structureDescription = "{{danger}} <img src=x onerror=alert(1)> [bad](javascript:alert)";
   const markdown = renderEntry(entry);
-  const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
-  const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+  const { html, compiled } = await renderVue(markdown);
 
   expect(markdown).toContain("## Structure");
   expect(html).not.toContain("<img");
   expect(html).not.toContain("{{danger}}");
   expect(html).not.toContain('href="javascript:');
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("_ctx.danger");
 });
 
@@ -361,12 +349,10 @@ test("generated fences keep backticks and Vue-sensitive snippet content inside c
 .button {}`);
   const snippet = "```\n<img src=x onerror=alert(1)> {{danger}}\n````";
   const markdown = renderEntry(entry, { importSnippet: () => snippet });
-  const html = await (await createMarkdownRenderer(process.cwd())).renderAsync(markdown);
-  const compiled = compileTemplate({ source: html, filename: "entry.vue", id: "entry" });
+  const { html, compiled } = await renderVue(markdown);
 
   expect(markdown).toContain(`\`\`\`\`\`css\n${snippet}\n\`\`\`\`\``);
   expect(html).toContain('v-pre=""');
   expect(html).not.toContain("<img");
-  expect(compiled.errors).toEqual([]);
   expect(compiled.code).not.toContain("_ctx.danger");
 });

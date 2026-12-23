@@ -148,7 +148,15 @@ function main(): number {
   }
   if (staged) return collectAndScoreStaged(files, snapshot);
 
-  const metadata: unknown = JSON.parse(readFileSync(".coverage-reports/metadata.json", "utf8"));
+  validateCoverageMetadata(
+    JSON.parse(readFileSync(".coverage-reports/metadata.json", "utf8")),
+    snapshot,
+  );
+  return scorePatch(files, ".coverage-reports/lcov.info");
+}
+
+/** Ensures the coverage metadata belongs to the clean checked-out commit. */
+export function validateCoverageMetadata(metadata: unknown, snapshot: string): void {
   if (
     metadata === null ||
     typeof metadata !== "object" ||
@@ -159,7 +167,6 @@ function main(): number {
   ) {
     throw new Error("Expected a coverage report from the current clean commit.");
   }
-  return scorePatch(files, ".coverage-reports/lcov.info");
 }
 
-process.exitCode = main();
+if (import.meta.main) process.exitCode = main();
