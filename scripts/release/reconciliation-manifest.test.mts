@@ -17,15 +17,7 @@ test.each(["release metadata", "main identity"] as const)(
       execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
     const commit = () => {
       git("add", ".");
-      git(
-        "-c",
-        "user.name=Fixture",
-        "-c",
-        "user.email=fixture@example.invalid",
-        "commit",
-        "-qm",
-        "fixture",
-      );
+      git("commit", "-qm", "fixture");
       return git("rev-parse", "HEAD");
     };
     const manifest = (name: string, version: string, serverVersion: string, extra = {}) =>
@@ -35,6 +27,8 @@ test.each(["release metadata", "main identity"] as const)(
       );
     try {
       git("init", "-q", "-b", "main");
+      git("config", "user.name", "Fixture");
+      git("config", "user.email", "fixture@example.invalid");
       writeFileSync(
         join(root, "docs/.vitepress/versions/versions.jsonc"),
         JSON.stringify({ latest: "1.0", versions: { "1.0": { release: "1.0.0", label: "1.0" } } }),
