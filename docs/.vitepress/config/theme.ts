@@ -41,7 +41,7 @@ function versionNavs(): Record<string, DefaultTheme.NavItem[]> {
 /** Shared theme navigation and presentation. */
 export const themeConfig: ThemeInterface & { banner: BannerConfig } = {
   banner: {
-    position: "nav-bottom",
+    position: "page-top",
     role: false,
     rules: [
       {

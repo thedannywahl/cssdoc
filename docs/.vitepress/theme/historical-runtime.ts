@@ -7,6 +7,8 @@ import type {
   resolveRuleSeverities,
 } from "@cssdoc/providers-020";
 
+import { collectClassUsages } from "./playground/model/playground-model.ts";
+
 /** Rule severities from the selected release. */
 type Severities = ReturnType<typeof resolveRuleSeverities>;
 /** Naming rules from the selected release. */
@@ -114,21 +116,9 @@ export function createHistoricalRuntime<I extends IndexView>(
     },
     usage: (css, html, config) => {
       const index = services.createIndex(css, { modifierConvention: config.convention });
-      const bases = new Set<string>();
-      const usages: Usage[] = [];
-      for (const site of services.scanClassUsages(html)) {
-        const tokens = site.tokens.map((token) => token.token);
-        const base = tokens.find((token) => index.componentForClass(token));
-        if (!base) continue;
-        bases.add(base);
-        for (const token of site.tokens) {
-          if (index.matcher.usageKind(token.token, base) !== undefined) {
-            usages.push({ base, tokens, token: token.token });
-          }
-        }
-      }
+      const { bases, usages } = collectClassUsages(index, services.scanClassUsages(html));
       return {
-        bases: [...bases],
+        bases,
         diagnostics: services.checkClassUsage(usages, index, config.severities),
       };
     },

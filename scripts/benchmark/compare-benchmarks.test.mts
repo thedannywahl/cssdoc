@@ -110,9 +110,31 @@ test("validates metadata and latency before comparing results", () => {
   writeFileSync(join(bad, `${workloads[0]}.json`), JSON.stringify({ latency: { mean: 0 } }));
 
   expect(compare).toThrow(`Invalid latency result for ${workloads[0]}`);
+
+  writeFileSync(join(bad, `${workloads[0]}.json`), JSON.stringify({}));
+
+  expect(compare).toThrow(`Invalid latency result for ${workloads[0]}`);
   expect(() => compareBenchmarkRuns({ baseDirectories: [], headDirectories: head })).toThrow(
     "at least two base runs",
   );
+});
+
+test("rejects malformed benchmark sampling settings", () => {
+  const base = [createRun("base", 1), createRun("base", 1)];
+  const bad = createRun("head", 1);
+  const metadataPath = join(bad, "metadata.json");
+  const metadata = Metadata.assert(JSON.parse(readFileSync(metadataPath, "utf8")));
+
+  for (const settings of [{ sampling: null }, { lookupsPerBatch: 0 }]) {
+    writeFileSync(metadataPath, JSON.stringify({ ...metadata, ...settings }));
+
+    expect(() =>
+      compareBenchmarkRuns({
+        baseDirectories: base,
+        headDirectories: [bad, createRun("head", 1)],
+      }),
+    ).toThrow("Invalid benchmark settings");
+  }
 });
 
 test("normalizes query batches and rejects mixed commits on a side", () => {

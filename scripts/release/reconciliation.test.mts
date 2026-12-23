@@ -200,23 +200,37 @@ function fixture() {
   return { ...result, versionMerge: release, recovery: false };
 }
 
+function prepareFixtureReconciliation(f: ReturnType<typeof fixture>) {
+  return prepareReconciliation(
+    f.root,
+    f.main,
+    f.hotfix,
+    f.release,
+    [
+      {
+        parent: f.initial,
+        commit: f.hotfix,
+        paths: ["packages/core/src/index.ts"],
+      },
+    ],
+    join(f.root, ".artifact"),
+  );
+}
+
+function cleanupWriterSandbox(
+  root: string,
+  outside: string,
+  originalPath: string | undefined,
+): void {
+  process.env.PATH = originalPath;
+  rmSync(root, { recursive: true, force: true });
+  rmSync(outside, { recursive: true, force: true });
+}
+
 test("reconciles release bookkeeping and selected hotfix while preserving new notes and previews", () => {
   const f = fixture();
   try {
-    const result = prepareReconciliation(
-      f.root,
-      f.main,
-      f.hotfix,
-      f.release,
-      [
-        {
-          parent: f.initial,
-          commit: f.hotfix,
-          paths: ["packages/core/src/index.ts"],
-        },
-      ],
-      join(f.root, ".artifact"),
-    );
+    const result = prepareFixtureReconciliation(f);
     const staged = (path: string) => f.git("show", `:${path}`);
     const registryContents = staged("docs/.vitepress/versions/versions.jsonc") + "\n";
     const registry = parseDocsVersions(registryContents);
@@ -230,7 +244,6 @@ test("reconciles release bookkeeping and selected hotfix while preserving new no
 
     expect(staged("packages/core/src/index.ts")).toContain("value = 2");
     expect(staged("package.json")).toContain("1.0.0-rc.1");
-
     expect(JSON.parse(staged("package.json"))).toMatchObject({ mainOnly: true });
     expect(staged("docs/package.json")).toContain("1.0.0-rc.1");
     expect(JSON.parse(staged("servers/vscode/package.json"))).toMatchObject({
@@ -976,9 +989,7 @@ test.each(["version-merge", "post-version-hotfix", "recovery", "unproven-version
         authorizeSync(checkout, { ...vars, GITHUB_REF: "refs/heads/not-release" }),
       ).toThrow("GITHUB_REF");
     } finally {
-      process.env.PATH = originalPath;
-      rmSync(f.root, { recursive: true, force: true });
-      rmSync(outside, { recursive: true, force: true });
+      cleanupWriterSandbox(f.root, outside, originalPath);
     }
   },
 );
@@ -1359,9 +1370,7 @@ test.each([false, true])(
 
       if (recovery) assertRecoveryArtifactFailures(f, outside, candidate, event);
     } finally {
-      process.env.PATH = originalPath;
-      rmSync(f.root, { recursive: true, force: true });
-      rmSync(outside, { recursive: true, force: true });
+      cleanupWriterSandbox(f.root, outside, originalPath);
     }
   },
 );
@@ -1417,20 +1426,7 @@ test.each(["refs/heads/release/1.0", "refs/heads/main"])(
       mkdirSync(runner);
       f.git("clone", "-q", "--bare", f.root, origin);
       f.git("clone", "-q", origin, writer);
-      const result = prepareReconciliation(
-        f.root,
-        f.main,
-        f.hotfix,
-        f.release,
-        [
-          {
-            parent: f.initial,
-            commit: f.hotfix,
-            paths: ["packages/core/src/index.ts"],
-          },
-        ],
-        join(f.root, ".artifact"),
-      );
+      const result = prepareFixtureReconciliation(f);
       const protection = {
         required_status_checks: { strict: true, contexts: ["ci-gate", "changeset-gate"] },
         required_pull_request_reviews: { required_approving_review_count: 0 },
@@ -1486,9 +1482,7 @@ test.each(["refs/heads/release/1.0", "refs/heads/main"])(
 
       expect(() => writeReconciliationPr(retry, input)).toThrow("already exists");
     } finally {
-      process.env.PATH = originalPath;
-      rmSync(f.root, { recursive: true, force: true });
-      rmSync(outside, { recursive: true, force: true });
+      cleanupWriterSandbox(f.root, outside, originalPath);
     }
   },
 );

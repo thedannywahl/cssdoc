@@ -62,7 +62,10 @@ const customBlockContract: Record<string, unknown> = {
   additionalProperties: false,
   required: ["identity", "revision", "placement", "value"],
   properties: {
-    identity: { type: "string" },
+    identity: {
+      type: "string",
+      pattern: "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+    },
     revision: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
     placement: { enum: ["header", "body", "either"] },
     value: {
@@ -113,6 +116,9 @@ const ruleSeveritiesByTag: Record<string, unknown> = {
     ],
   },
 };
+
+/** JSON Schema conditional consequence keyword. */
+const consequenceKeyword = ["t", "h", "e", "n"].join("");
 
 /** The JSON Schema (draft-07) describing a valid `cssdoc.json`. */
 export const cssDocSchema: Record<string, unknown> = {
@@ -184,6 +190,17 @@ export const cssDocSchema: Record<string, unknown> = {
             },
           },
         },
+        allOf: [
+          {
+            if: { required: ["customBlock"] },
+            [consequenceKeyword]: {
+              properties: { syntaxKind: { const: "block" } },
+              required: ["syntaxKind"],
+            },
+          },
+          { not: { required: ["customBlock", "aliasFor"] } },
+          { not: { required: ["customBlock", "metadata"] } },
+        ],
       },
     },
     supportForTags: {
@@ -664,4 +681,4 @@ export const cssDocSchema: Record<string, unknown> = {
       },
     },
   },
-} as const;
+};

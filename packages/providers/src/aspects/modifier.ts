@@ -14,6 +14,7 @@ import {
 } from "@cssdoc/index";
 import { AT_CHAR, BRACE_CLOSE_CHAR, BRACE_OPEN_CHAR } from "@cssdoc/regex";
 
+import { isEnabledAuthoredTag } from "../diagnostics/grammar.ts";
 import type { Completion, Diagnostic, Hover } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
 import { codeSpan } from "./hover-format.ts";
@@ -242,9 +243,7 @@ function partModifierDeprecationDiagnostics(info: RecordInfo, index: CssDocIndex
 
 /** Reports authored modifier names not represented by owned selectors. */
 function authoredModifierDiagnostics(info: RecordInfo, index: CssDocIndex): Diagnostic[] {
-  const tags = info.authoredDocTags?.filter(
-    (tag) => tag.canonicalName === "modifier" && tag.known && tag.enabled,
-  );
+  const tags = info.authoredDocTags?.filter((tag) => isEnabledAuthoredTag(tag, "modifier"));
   const declarations = tags
     ? tags.map((tag) => ({ ...splitModifierArg(tag.argument), span: tag.span }))
     : [...info.authoredModifiers].map((name) => ({
@@ -292,6 +291,23 @@ function qualifiedModifierDiagnostic(
   });
 }
 
+/** Reports malformed subjects that are not incomplete editor input. */
+function invalidModifierDiagnostic(
+  info: RecordInfo,
+  authored: { selector: string; span?: SourceSpan },
+  selector: string,
+): Diagnostic | undefined {
+  if (!authored.selector.trim() || selector.includes("{@")) return undefined;
+  return warn({
+    aspect: "modifier",
+    rule: "invalid-surface-subject",
+    tag: "modifier",
+    message: `Documented modifier "${selector}" of "${info.entry.name}" is not a supported modifier selector.`,
+    record: info.entry.name,
+    span: authored.span ?? info.span,
+  });
+}
+
 /** Validates one authored modifier subject against its record's CSS. */
 function authoredModifierDiagnostic(
   info: RecordInfo,
@@ -305,17 +321,9 @@ function authoredModifierDiagnostic(
   const key = normalizeSelectorMemberSubject(selector, "modifier");
   const family = isModifierFamily(name, selector, index);
   if (key.status === "invalid" && !family) {
-    if (!authored.selector.trim() || selector.includes("{@")) return undefined;
-    return warn({
-      aspect: "modifier",
-      rule: "invalid-surface-subject",
-      tag: "modifier",
-      message: `Documented modifier "${selector}" of "${info.entry.name}" is not a supported modifier selector.`,
-      record: info.entry.name,
-      span: authored.span ?? info.span,
-    });
+    return invalidModifierDiagnostic(info, authored, selector);
   }
-  if (key.status === "unsupported" || modifierSurfaceDefined(info, name, selector, index)) {
+  if (key.status === "unsupported" || modifierSurfaceDefined(info, name, selector, index, family)) {
     return undefined;
   }
   return warn({
@@ -334,9 +342,10 @@ function modifierSurfaceDefined(
   name: string,
   selector: string,
   index: CssDocIndex,
+  family: boolean,
 ): boolean {
   return (
-    (isModifierFamily(name, selector, index) &&
+    (family &&
       info.entry.modifiers.some(
         (modifier) =>
           info.memberSpans.has(memberKey("modifier", modifier.name)) &&

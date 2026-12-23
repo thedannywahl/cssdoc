@@ -41,8 +41,18 @@ function isStatementEnd(char: string): boolean {
   return isLineBreak(char) || char === ";" || char === "}";
 }
 
+/** Recognizes a declaration that begins after an interpolation. */
+const NEW_DECLARATION_AFTER_INTERPOLATION = /^(?:\$\{[^}]*\})?[ \t]+[_a-zA-Z][\w-]*[ \t]*:/u;
+
 /** Whether the remainder of an interpolation's line can end a CSS statement. */
 function endsStatement(source: string, start: number, limit: number): boolean {
+  const following = source.slice(start, limit).trimStart();
+  if (NEW_DECLARATION_AFTER_INTERPOLATION.test(following)) return true;
+  return remainderEndsStatement(source, start, limit);
+}
+
+/** Skips whitespace and comments while deciding whether interpolation ends a statement. */
+function remainderEndsStatement(source: string, start: number, limit: number): boolean {
   for (let i = start; i < limit; i++) {
     const char = source[i];
     if (isStatementEnd(char)) return true;

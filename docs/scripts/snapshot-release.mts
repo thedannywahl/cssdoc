@@ -130,33 +130,37 @@ async function freezeMarkdown(
   disposeMdItInstance();
   const renderer = await createMarkdownRenderer(join(root, "docs"), markdown);
   const freezer = createDataFreezer(renderer, join(root, "docs"), directory);
-  const files: string[] = [];
-  const modules: string[] = [];
-  forSnapshotFiles(directory, (file) => {
-    if (file.endsWith(".md")) files.push(file);
-    else if (MODULE_EXTENSIONS.some((extension) => file.endsWith(extension))) modules.push(file);
-  });
-  /* oxlint-disable eslint/no-await-in-loop -- Loaders and the shared Markdown renderer run in a stable order. */
-  for (const file of modules) {
-    const sourceFile = join(source, relative(directory, file));
-    writeFileSync(file, await freezer.freezeModule(sourceFile, file, readFileSync(file, "utf8")));
-  }
-  for (const file of files) {
-    let content = readFileSync(file, "utf8")
-      .replaceAll("<CssdocPlayground />", `<CssdocPlayground version="${release.key}" />`)
-      .replaceAll(
-        "https://github.com/thedannywahl/cssdoc/blob/main/",
-        `https://github.com/thedannywahl/cssdoc/blob/v${release.version}/`,
+  try {
+    const files: string[] = [];
+    const modules: string[] = [];
+    forSnapshotFiles(directory, (file) => {
+      if (file.endsWith(".md")) files.push(file);
+      else if (MODULE_EXTENSIONS.some((extension) => file.endsWith(extension))) modules.push(file);
+    });
+    /* oxlint-disable eslint/no-await-in-loop -- Loaders and the shared Markdown renderer run in a stable order. */
+    for (const file of modules) {
+      const sourceFile = join(source, relative(directory, file));
+      writeFileSync(file, await freezer.freezeModule(sourceFile, file, readFileSync(file, "utf8")));
+    }
+    for (const file of files) {
+      let content = readFileSync(file, "utf8")
+        .replaceAll("<CssdocPlayground />", `<CssdocPlayground version="${release.key}" />`)
+        .replaceAll(
+          "https://github.com/thedannywahl/cssdoc/blob/main/",
+          `https://github.com/thedannywahl/cssdoc/blob/v${release.version}/`,
+        );
+      const sourceFile = join(source, relative(directory, file));
+      content = await freezer.freeze(sourceFile, file, content);
+      content = freezeSnippets(renderer, sourceFile, content);
+      content = content.replaceAll(
+        "https://cssdoc.dev/schemas/next/",
+        `https://cssdoc.dev/schemas/${release.key}/`,
       );
-    const sourceFile = join(source, relative(directory, file));
-    content = await freezer.freeze(sourceFile, file, content);
-    content = freezeSnippets(renderer, sourceFile, content);
-    content = content.replaceAll(
-      "https://cssdoc.dev/schemas/next/",
-      `https://cssdoc.dev/schemas/${release.key}/`,
-    );
-    assertSnippetsFrozen(renderer, file, content);
-    writeFileSync(file, content);
+      assertSnippetsFrozen(renderer, file, content);
+      writeFileSync(file, content);
+    }
+    /* oxlint-enable eslint/no-await-in-loop */
+  } finally {
+    freezer.dispose();
   }
-  /* oxlint-enable eslint/no-await-in-loop */
 }

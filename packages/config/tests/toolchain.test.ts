@@ -31,7 +31,12 @@ import providersConfig from "../../providers/vite.config.ts";
 import regexConfig from "../../regex/vite.config.ts";
 import rulesConfig from "../../rules/vite.config.ts";
 import configConfig from "../vite.config.ts";
-import { createRootFixture, isObject, parseLintOutput } from "./toolchain-fixture.ts";
+import {
+  createRootFixture,
+  isObject,
+  lintWithRootConfigDiagnostics,
+  withRootFixture,
+} from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -111,6 +116,9 @@ test("published packages declare the root Node.js requirement", () => {
     ],
     { cwd: root },
   );
+
+  expect(rootManifest.engines.node).toBe(">=26.15.1");
+
   for (const path of manifests) {
     const manifest: unknown = JSON.parse(readFileSync(join(root, path), "utf8"));
     if (!isObject(manifest)) throw new TypeError(`Invalid package manifest: ${path}`);
@@ -122,8 +130,7 @@ test("published packages declare the root Node.js requirement", () => {
 
 test("root lint fixtures use a gitignored temporary directory", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "ignore-check-");
-  try {
+  withRootFixture(root, "ignore-check-", (directory) => {
     const result = spawnSync("git", ["check-ignore", "--no-index", directory], {
       cwd: root,
       encoding: "utf8",
@@ -131,23 +138,20 @@ test("root lint fixtures use a gitignored temporary directory", () => {
 
     expect(result.status).toBe(0);
     expect(dirname(directory)).toBe(join(root, ".test-tmp"));
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("Git checks out generated schemas and migration fixtures with LF on Windows", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "checkout-eol-");
-  const output = join(directory, "checkout");
-  const git = (...args: string[]) => {
-    const result = spawnSync("git", ["-c", "core.autocrlf=true", ...args], {
-      cwd: directory,
-      encoding: "utf8",
-    });
-    if (result.status !== 0) throw new Error(result.stderr);
-  };
-  try {
+  withRootFixture(root, "checkout-eol-", (directory) => {
+    const output = join(directory, "checkout");
+    const git = (...args: string[]) => {
+      const result = spawnSync("git", ["-c", "core.autocrlf=true", ...args], {
+        cwd: directory,
+        encoding: "utf8",
+      });
+      if (result.status !== 0) throw new Error(result.stderr);
+    };
     writeFileSync(join(directory, ".gitattributes"), readFileSync(join(root, ".gitattributes")));
     for (const file of ["schema.json", "migration.css", "snapshot.snap"]) {
       writeFileSync(join(directory, file), "first\nsecond\n");
@@ -159,9 +163,7 @@ test("Git checks out generated schemas and migration fixtures with LF on Windows
     for (const file of ["schema.json", "migration.css", "snapshot.snap"]) {
       expect(readFileSync(join(output, file), "utf8")).toBe("first\nsecond\n");
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 interface MarkdownlintSdk {
@@ -257,22 +259,16 @@ function createE18eFixtures(directory: string): string[] {
   return [positive, safe, isolated];
 }
 
-function runE18eLint(root: string, cwd: string, files: string[]) {
-  const result = spawnSync(
-    "vp",
-    ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", ...files],
-    { cwd, encoding: "utf8" },
-  );
-  return { ...result, diagnostics: parseLintOutput(result.stdout).diagnostics };
-}
-
 test("e18e checks add root/package coverage while preserving semantic exceptions", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "e18e-check-");
-  try {
+  withRootFixture(root, "e18e-check-", (directory) => {
     const files = createE18eFixtures(directory);
     for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const { status, stdout, stderr, diagnostics } = runE18eLint(root, cwd, files);
+      const { status, stdout, stderr, diagnostics } = lintWithRootConfigDiagnostics(
+        root,
+        cwd,
+        files,
+      );
 
       expect([0, 1], `${stdout}\n${stderr}`).toContain(status);
 
@@ -292,9 +288,7 @@ test("e18e checks add root/package coverage while preserving semantic exceptions
         expect.objectContaining({ code: "oxc(no-accumulating-spread)" }),
       );
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("every installed JSON rule has an explicit evaluated disposition", async () => {
@@ -415,6 +409,16 @@ test("JSON lint ignores transient workspace fixtures but retains committed fixtu
   await expect(eslint.isPathIgnored(join(root, "docs/.vue-check-probe/data.json"))).resolves.toBe(
     true,
   );
+
+  const generatedPaths = await Promise.all(
+    ["stable", "next"].flatMap((version) => [
+      eslint.isPathIgnored(join(root, `docs/${version}/api/packages/typedoc-sidebar.json`)),
+      eslint.isPathIgnored(join(root, `docs/${version}/tsconfig.json`)),
+    ]),
+  );
+
+  expect(generatedPaths).toEqual([true, false, true, false]);
+
   await expect(
     eslint.isPathIgnored(join(root, "packages/config/tests/fixtures/cssdoc.json")),
   ).resolves.toBe(false);
@@ -801,6 +805,9 @@ test("merged configs retain required artifact and publishing boundaries", () => 
     pack: { exports: false },
     run: { tasks: { generate: { cache: false } } },
   });
+});
+
+test("merged editor and benchmark configs preserve their build boundaries", () => {
   expect(vscodeConfig.run?.tasks?.package).toMatchObject({ cache: false });
   expect(vscodeConfig.run?.tasks?.["package:preview"]).toMatchObject({ cache: false });
   expect(benchmarkConfig.test?.experimental).toMatchObject({ viteModuleRunner: false });

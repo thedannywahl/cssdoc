@@ -15,8 +15,10 @@ defineProps<{
   css: string;
   html: string;
   version?: "0.20";
+  source?: "embedded";
   bases: string[];
   diagnostics: PlaygroundDiagnostic[];
+  usageError?: string;
 }>();
 const emit = defineEmits<{
   select: [key: string];
@@ -36,12 +38,13 @@ const emit = defineEmits<{
       :error="configError"
       @update:model-value="emit('update:config', $event)"
     />
-    <h2 class="pg__label">tabs.css</h2>
+    <h2 class="pg__label">{{ source === "embedded" ? "component.html" : "tabs.css" }}</h2>
     <div class="pg__row">
       <div class="pg__cell">
         <CodeEditor
+          :key="source ?? 'css'"
           :model-value="css"
-          lang="css"
+          :lang="source === 'embedded' ? 'html' : 'css'"
           :version="version"
           @update:model-value="emit('update:css', $event)"
         />
@@ -57,7 +60,7 @@ const emit = defineEmits<{
           @update:model-value="emit('update:html', $event)"
         />
       </div>
-      <PlaygroundHtmlOutput :bases="bases" :diagnostics="diagnostics" />
+      <PlaygroundHtmlOutput :bases="bases" :diagnostics="diagnostics" :error="usageError" />
     </div>
   </div>
 </template>

@@ -1,35 +1,32 @@
 import { existsSync } from "node:fs";
-import { dirname, normalize, resolve, sep } from "node:path";
+import { dirname, extname, normalize, resolve, sep } from "node:path";
 
 import type { CssInterpolationRange } from "@cssdoc/core";
 import type { CssProjection } from "@cssdoc/embedded";
-import type * as ts from "typescript-checker";
+import { createFileSystemFromSnapshot, createFileSystemLayer } from "typescript/fs";
+import { type API, flattenDiagnosticMessage, type Project, type Snapshot } from "typescript/sync";
 
 import { checkerInterpolations } from "./checker-interpolations.ts";
 import { isWithinWorkspace } from "./paths.ts";
 
-/** Compiler API loaded only for a workspace with a TypeScript configuration. */
-type TypeScript = typeof ts;
-
-/** Uses the same path spelling for client overlays and compiler host requests. */
-function overlayKey(compiler: TypeScript, path: string): string {
-  const key = normalize(resolve(path));
-  return compiler.sys.useCaseSensitiveFileNames ? key : key.toLowerCase();
+/** Uses the same path spelling for document overlays and compiler requests. */
+function overlayKey(path: string): string {
+  return normalize(resolve(path));
 }
 
-/** A reusable TypeScript language service for one configuration. */
+/** Script extensions accepted by TypeScript 7 project snapshots. */
+const SCRIPT_EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts"]);
+
+/** TypeScript project snapshots accept JavaScript and TypeScript source documents only. */
+function isScriptFile(path: string): boolean {
+  return SCRIPT_EXTENSIONS.has(extname(path));
+}
+
+/** A TypeScript program snapshot for one configured project. */
 interface CheckerProject {
-  service: ts.LanguageService;
-  state: CheckerProjectState;
-  configInputs: Set<string>;
-}
-
-/** Mutable snapshots shared with the TypeScript service host. */
-interface CheckerProjectState {
+  snapshot: Snapshot;
   overlays: ReadonlyMap<string, string>;
-  version: number;
-  diskVersion: number;
-  watchDirty: boolean;
+  stale: boolean;
 }
 
 /** Finds the nearest tsconfig without traversing outside the workspace. */
@@ -50,100 +47,48 @@ function projectConfig(
   }
 }
 
-/** Loads compiler settings and reports invalid configuration instead of guessing. */
-function parseProjectConfig(
-  compiler: TypeScript,
+/** Creates a snapshot with the current open-document overlays. */
+function createSnapshot(api: API, overlays: ReadonlyMap<string, string>): Snapshot {
+  return api.createSnapshot({
+    fileSystem: createFileSystemLayer([...overlays]),
+    openFiles: [...overlays.keys()],
+  });
+}
+
+/** Reports config parse errors rather than guessing at compiler options. */
+function reportProjectErrors(
+  project: Project,
   config: string,
-  overlays: ReadonlyMap<string, string>,
   report: (message: string) => void,
-  configInputs: Set<string>,
-): ts.ParsedCommandLine | undefined {
-  const describe = (diagnostic: ts.Diagnostic): string =>
-    compiler.flattenDiagnosticMessageText(diagnostic.messageText, "\n");
-  const parsed = compiler.getParsedCommandLineOfConfigFile(
-    config,
-    {},
-    {
-      ...compiler.sys,
-      fileExists: (path) =>
-        overlays.has(overlayKey(compiler, path)) || compiler.sys.fileExists(path),
-      readFile: (path) => {
-        configInputs.add(path);
-        return overlays.get(overlayKey(compiler, path)) ?? compiler.sys.readFile(path);
-      },
-      onUnRecoverableConfigFileDiagnostic: (diagnostic) =>
-        report(`Cannot load TypeScript project ${config}: ${describe(diagnostic)}`),
-    },
+): boolean {
+  const { errors } = project.parsedCommandLine;
+  if (errors.length === 0) return false;
+  report(
+    `Cannot load TypeScript project ${config}: ${errors
+      .map((diagnostic) => flattenDiagnosticMessage(diagnostic, "\n"))
+      .join("\n")}`,
   );
-  if (!parsed) return undefined;
-  if (parsed.errors.length > 0) {
-    report(`Cannot load TypeScript project ${config}: ${parsed.errors.map(describe).join("\n")}`);
-    return undefined;
-  }
-  return parsed;
+  return true;
 }
 
-/** Creates the compiler service for one valid project configuration. */
-function createProject(
-  compiler: TypeScript,
-  config: string,
-  overlays: ReadonlyMap<string, string>,
-  report: (message: string) => void,
-): CheckerProject | undefined {
-  const configInputs = new Set<string>();
-  const parsed = parseProjectConfig(compiler, config, overlays, report, configInputs);
-  if (!parsed) return undefined;
-  const state: CheckerProjectState = {
-    overlays: new Map(),
-    version: 0,
-    diskVersion: 0,
-    watchDirty: true,
-  };
-  const host: ts.LanguageServiceHost = {
-    getCompilationSettings: () => parsed.options,
-    getCurrentDirectory: () => dirname(config),
-    getDefaultLibFileName: (options) => compiler.getDefaultLibFilePath(options),
-    getScriptFileNames: () => parsed.fileNames,
-    getProjectReferences: () => parsed.projectReferences,
-    getProjectVersion: () => String(state.version),
-    getScriptVersion: (file) => {
-      const text = state.overlays.get(overlayKey(compiler, file));
-      return text === undefined ? `disk:${state.diskVersion}` : `open:${text}`;
-    },
-    getScriptSnapshot: (file) => {
-      const text = state.overlays.get(overlayKey(compiler, file)) ?? compiler.sys.readFile(file);
-      return text === undefined ? undefined : compiler.ScriptSnapshot.fromString(text);
-    },
-    fileExists: (file) =>
-      state.overlays.has(overlayKey(compiler, file)) || compiler.sys.fileExists(file),
-    readFile: (file) =>
-      state.overlays.get(overlayKey(compiler, file)) ?? compiler.sys.readFile(file),
-    readDirectory: (...args) => compiler.sys.readDirectory(...args),
-    directoryExists: (path) => compiler.sys.directoryExists(path),
-    getDirectories: (path) => compiler.sys.getDirectories(path),
-    useCaseSensitiveFileNames: () => compiler.sys.useCaseSensitiveFileNames,
-    getNewLine: () => compiler.sys.newLine,
-  };
-  return { service: compiler.createLanguageService(host), state, configInputs };
-}
-
-/** Manages per-tsconfig checker reuse, overlays, invalidation, and disposal. */
+/** Tracks configured TypeScript projects and their open-document overlays. */
 export class CheckerProjects {
   private readonly projects = new Map<string, CheckerProject>();
 
-  private readonly loadCompiler: () => TypeScript;
+  private readonly loadApi: () => API;
   private readonly rootFor: (path: string) => string | undefined;
   private readonly report: (message: string) => void;
   private readonly watchExternal?: () => void;
+  private api: API | undefined;
   private externalPaths: string[] = [];
 
   constructor(
-    loadCompiler: () => TypeScript,
+    loadApi: () => API,
     rootFor: (path: string) => string | undefined,
     report: (message: string) => void,
     watchExternal?: () => void,
   ) {
-    this.loadCompiler = loadCompiler;
+    this.loadApi = loadApi;
     this.rootFor = rootFor;
     this.report = report;
     this.watchExternal = watchExternal;
@@ -156,88 +101,197 @@ export class CheckerProjects {
     projection: CssProjection,
     overlays: ReadonlyMap<string, string>,
   ): CssInterpolationRange[] {
+    if (!isScriptFile(path)) return [];
     const root = this.rootFor(path);
     const config = root && projectConfig(path, root, overlays);
     if (!config) return [];
-    const compiler = this.loadCompiler();
+    let { api } = this;
+    if (!api) {
+      api = this.loadApi();
+      this.api = api;
+    }
     const normalized = new Map(
-      [...overlays, [path, source] as const].map(([file, text]) => [
-        overlayKey(compiler, file),
-        text,
-      ]),
+      [...overlays, [path, source] as const]
+        .filter(([file]) => isScriptFile(file))
+        .map(([file, text]) => [overlayKey(file), text]),
     );
-    let project = this.projects.get(config);
-    if (!project) {
-      project = createProject(compiler, config, normalized, this.report);
-      if (!project) return [];
-      this.projects.set(config, project);
+    const project = this.currentProject(api, config, normalized);
+    if (!project) return [];
+    const compilerProject = project.snapshot.getConfiguredProject(config);
+    if (!compilerProject) return [];
+    if (!existsSync(path)) return [];
+    if (!compilerProject.parsedCommandLine.fileNames.some((file) => String(file) === path)) {
+      return [];
     }
-    const previous = project.state.overlays;
-    if (
-      previous.size !== normalized.size ||
-      [...normalized].some(([file, text]) => previous.get(file) !== text)
-    ) {
-      project.state.overlays = normalized;
-      project.state.version++;
-      project.state.watchDirty = true;
-    }
-    const program = project.service.getProgram();
-    if (program && project.state.watchDirty) {
-      project.state.watchDirty = false;
-      this.updateExternalPaths(compiler);
-    }
-    return program ? checkerInterpolations(compiler, program, path, source, projection) : [];
+    return checkerInterpolations(
+      compilerProject,
+      compilerProject.program,
+      path,
+      source,
+      projection,
+    );
   }
 
-  private updateExternalPaths(compiler: TypeScript): void {
-    const library = dirname(compiler.getDefaultLibFilePath({}));
-    const paths = [
-      ...new Set(
-        [...this.projects.values()].flatMap((project) =>
-          this.externalProjectInputs(project, library),
-        ),
+  private currentProject(
+    api: API,
+    config: string,
+    overlays: ReadonlyMap<string, string>,
+  ): CheckerProject | undefined {
+    const previous = this.projects.get(config);
+    if (!previous) {
+      const project = this.createProject(api, config, overlays);
+      if (!project) return undefined;
+      this.projects.set(config, project);
+      this.updateExternalPaths();
+      return project;
+    }
+    if (previous.stale || this.hasRemovedOverlays(previous.overlays, overlays)) {
+      const project = this.replaceProject(api, config, previous, overlays);
+      if (project) this.updateExternalPaths();
+      return project;
+    }
+    if (!this.sameOverlays(previous.overlays, overlays)) {
+      const project = this.updateProject(api, config, previous, overlays);
+      if (project) this.updateExternalPaths();
+      return project;
+    }
+    return previous;
+  }
+
+  private createProject(
+    api: API,
+    config: string,
+    overlays: ReadonlyMap<string, string>,
+  ): CheckerProject | undefined {
+    const snapshot = createSnapshot(api, overlays);
+    let retained = false;
+    try {
+      const compilerProject = snapshot.getConfiguredProject(config);
+      if (!compilerProject) {
+        this.report(`Cannot load TypeScript project ${config}: no configured project was created.`);
+        return undefined;
+      }
+      if (reportProjectErrors(compilerProject, config, this.report)) return undefined;
+      retained = true;
+      return { snapshot, overlays, stale: false };
+    } finally {
+      if (!retained) snapshot.dispose();
+    }
+  }
+
+  private replaceProject(
+    api: API,
+    config: string,
+    previous: CheckerProject,
+    overlays: ReadonlyMap<string, string>,
+  ): CheckerProject | undefined {
+    const next = this.createProject(api, config, overlays);
+    previous.snapshot.dispose();
+    if (!next) {
+      this.projects.delete(config);
+      return undefined;
+    }
+    this.projects.set(config, next);
+    return next;
+  }
+
+  private updateProject(
+    api: API,
+    config: string,
+    previous: CheckerProject,
+    overlays: ReadonlyMap<string, string>,
+  ): CheckerProject | undefined {
+    const snapshot = previous.snapshot.update({
+      fileSystem: createFileSystemFromSnapshot(
+        previous.snapshot,
+        createFileSystemLayer([...overlays]),
       ),
-    ].toSorted();
+      openFiles: [...overlays.keys()],
+    });
+    let retained = false;
+    try {
+      const compilerProject = snapshot.getConfiguredProject(config);
+      if (!compilerProject) {
+        previous.snapshot.dispose();
+        this.projects.delete(config);
+        this.report(`Cannot load TypeScript project ${config}: no configured project was created.`);
+        return undefined;
+      }
+      if (reportProjectErrors(compilerProject, config, this.report)) {
+        previous.snapshot.dispose();
+        this.projects.delete(config);
+        return undefined;
+      }
+      previous.snapshot.dispose();
+      const next = { snapshot, overlays, stale: false };
+      this.projects.set(config, next);
+      retained = true;
+      return next;
+    } finally {
+      if (!retained) snapshot.dispose();
+    }
+  }
+
+  private hasRemovedOverlays(
+    previous: ReadonlyMap<string, string>,
+    next: ReadonlyMap<string, string>,
+  ): boolean {
+    return [...previous.keys()].some((path) => !next.has(path));
+  }
+
+  private sameOverlays(
+    previous: ReadonlyMap<string, string>,
+    next: ReadonlyMap<string, string>,
+  ): boolean {
+    return (
+      previous.size === next.size && [...previous].every(([path, text]) => next.get(path) === text)
+    );
+  }
+
+  private updateExternalPaths(): void {
+    const paths = [...this.projects].flatMap(([config, project]) => {
+      const compilerProject = project.snapshot.getConfiguredProject(config);
+      if (!compilerProject) return [];
+      const { program } = compilerProject;
+      return [
+        ...program.getConfigFileNames().filter((path) => !this.rootFor(path)),
+        ...program.getSourceFileNames().filter((path) => {
+          if (this.rootFor(path)) return false;
+          const sourceFile = program.getSourceFile(path);
+          return sourceFile !== undefined && !program.isSourceFileDefaultLibrary(sourceFile);
+        }),
+      ];
+    });
+    const next = [...new Set(paths)].toSorted();
     if (
-      paths.length === this.externalPaths.length &&
-      paths.every((p, i) => p === this.externalPaths[i])
+      next.length === this.externalPaths.length &&
+      next.every((path, index) => path === this.externalPaths[index])
     ) {
       return;
     }
-    this.externalPaths = paths;
+    this.externalPaths = next;
     this.watchExternal?.();
-  }
-
-  private externalProjectInputs(project: CheckerProject, library: string): string[] {
-    const configs = [...project.configInputs].filter((path) => !this.rootFor(path));
-    const sources = (project.service.getProgram()?.getSourceFiles() ?? [])
-      .map((file) => file.fileName)
-      .filter((path) => dirname(path) !== library && !this.rootFor(path));
-    return [...configs, ...sources];
   }
 
   /** Invalidates disk snapshots or discards projects after configuration changes. */
   invalidate(configChanged = false): void {
     if (configChanged) {
-      this.dispose();
+      for (const project of this.projects.values()) project.snapshot.dispose();
+      this.projects.clear();
+      this.updateExternalPaths();
       return;
     }
-
-    for (const project of this.projects.values()) {
-      project.state.diskVersion++;
-      project.state.version++;
-      project.state.watchDirty = true;
-    }
-  }
-
-  /** Indicates whether any compiler project currently owns cached state. */
-  get active(): boolean {
-    return this.projects.size > 0;
+    for (const project of this.projects.values()) project.stale = true;
   }
 
   /** Files outside workspace roots needed by current projects. */
   get externalInputs(): readonly string[] {
     return this.externalPaths;
+  }
+
+  /** Indicates whether any compiler project currently owns cached state. */
+  get active(): boolean {
+    return this.projects.size > 0;
   }
 
   /** Releases projects when none of their documents remain open. */
@@ -252,24 +306,19 @@ export class CheckerProjects {
     let removed = false;
     for (const [config, project] of this.projects) {
       if (live.has(config)) continue;
-      project.service.dispose();
+      project.snapshot.dispose();
       this.projects.delete(config);
       removed = true;
     }
-    if (removed && this.projects.size > 0) this.updateExternalPaths(this.loadCompiler());
-    else if (this.projects.size === 0 && this.externalPaths.length > 0) {
-      this.externalPaths = [];
-      this.watchExternal?.();
-    }
+    if (removed) this.updateExternalPaths();
   }
 
-  /** Releases all compiler project state. */
+  /** Releases all compiler project state and the TypeScript API client. */
   dispose(): void {
-    for (const project of this.projects.values()) project.service.dispose();
+    for (const project of this.projects.values()) project.snapshot.dispose();
     this.projects.clear();
-    if (this.externalPaths.length > 0) {
-      this.externalPaths = [];
-      this.watchExternal?.();
-    }
+    this.updateExternalPaths();
+    this.api?.close();
+    this.api = undefined;
   }
 }

@@ -33,7 +33,7 @@ const metadata = computed(() =>
     {
       value: resolvedValue.value,
       className: "pg__pill pg__pill--resolved",
-      text: `resolved: ${resolvedValue.value}`,
+      text: `last assignment: ${resolvedValue.value}`,
     },
   ].filter((item) => item.value),
 );

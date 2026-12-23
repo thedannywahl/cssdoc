@@ -41,9 +41,7 @@ export class DocumentIndexCache extends DocumentCache<DocumentAnalysis> {
     const roots = generatedRoots?.(index.entries) ?? [];
     if (roots.length > 0) index = createIndex(text, { ...options, generatedRootOffsets: roots });
     const valueSites = cssValueSites(text, { parse: parseOnce, interpolations });
-    if (path !== undefined && this.documents.has(path)) {
-      this.documents.set(path, { key, configuration, index, valueSites });
-    }
+    this.rememberOpenDocument(path, { key, configuration, index, valueSites });
     return { index, valueSites };
   }
 }

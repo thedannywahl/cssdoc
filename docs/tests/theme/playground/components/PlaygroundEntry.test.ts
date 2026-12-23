@@ -31,3 +31,24 @@ test("passes the entry and assigned values to its three sections", () => {
     assignedValues,
   });
 });
+
+test("renders a current entry without a base class and with current modifier effects", () => {
+  const entry = parseCssDocs("/** @component button */\n.button {}")[0];
+  if (entry === undefined) throw new Error("Expected a button entry");
+
+  const wrapper = mount(PlaygroundEntry, {
+    props: {
+      entry: {
+        ...entry,
+        className: undefined,
+        modifiers: [{ name: "button--busy", prop: "busy", affects: [{ target: "label" }] }],
+      },
+      assignedValues: {},
+    },
+  });
+
+  expect(wrapper.get(".pg__cls").text()).toBe("");
+  expect(wrapper.get(".pg__facet .pg__member code").text()).toBe("button--busy");
+
+  wrapper.unmount();
+});

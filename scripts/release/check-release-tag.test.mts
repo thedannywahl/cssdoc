@@ -1,20 +1,18 @@
 import { execFileSync } from "node:child_process";
-import { rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, expect, test } from "vite-plus/test";
 
 import { checkReleaseTag } from "./check-release-tag.mts";
 import { candidateCheckout } from "./fixtures/candidate-checkout.mts";
+import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 
 const directories: string[] = [];
 const executeFixture = (command: string, args: string[], options?: { cwd?: string }) =>
   execFileSync(command, args, { ...options, encoding: "utf8" });
 
 afterEach(() => {
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  removeFixtureDirectories(directories);
 });
 
 test("accepts new release tags and matching lightweight or annotated existing tags", () => {

@@ -145,21 +145,46 @@ test("an invalid reason separator preserves the preceding rule scope", () => {
   expect(result).toEqual([unrelated, expect.objectContaining({ rule: "cssdoc-directive" })]);
 });
 
-test("structure directive scopes stay scoped to structure references", () => {
-  const source = [
-    "/* cssdoc-disable-next-line reference-not-found(structure) */",
-    ".shell {}",
-    "/* cssdoc-disable-next-line ambiguous-reference(structure) */",
-    ".other {}",
-  ].join("\n");
-  const diagnostics = [
-    diagnostic("reference-not-found", 2, "structure"),
-    diagnostic("reference-not-found", 2, "memberOf"),
-    diagnostic("ambiguous-reference", 4, "structure"),
-    diagnostic("ambiguous-reference", 4, "member"),
-  ];
+test.each([
+  {
+    name: "structure directive scopes stay scoped to structure references",
+    source: [
+      "/* cssdoc-disable-next-line reference-not-found(structure) */",
+      ".shell {}",
+      "/* cssdoc-disable-next-line ambiguous-reference(structure) */",
+      ".other {}",
+    ],
+    diagnostics: [
+      diagnostic("reference-not-found", 2, "structure"),
+      diagnostic("reference-not-found", 2, "memberOf"),
+      diagnostic("ambiguous-reference", 4, "structure"),
+      diagnostic("ambiguous-reference", 4, "member"),
+    ],
+    retained: [1, 3],
+  },
+  {
+    name: "scoped enables and disables apply in source order without affecting other tags",
+    source: [
+      "/* cssdoc-disable undocumented-surface */",
+      "/* cssdoc-enable undocumented-surface(modifier) */",
+      ".a {}",
+      "/* cssdoc-disable undocumented-surface(modifier) */",
+      ".b {}",
+      "/* cssdoc-enable */",
+      ".c {}",
+    ],
+    diagnostics: [
+      diagnostic("undocumented-surface", 3, "modifier"),
+      diagnostic("undocumented-surface", 3, "part"),
+      diagnostic("undocumented-surface", 5, "modifier"),
+      diagnostic("undocumented-surface", 7, "part"),
+    ],
+    retained: [0, 3],
+  },
+])("$name", ({ source, diagnostics, retained }) => {
+  const expected = retained.map((index) => diagnostics[index]);
 
-  expect(applyDirectives(diagnostics, source)).toEqual([diagnostics[1], diagnostics[3]]);
+  expect(applyDirectives(diagnostics, source.join("\n"))).toEqual(expected);
 });
 
 test("parses and highlights only comment directives, excluding their reasons", () => {
@@ -237,26 +262,6 @@ test("scoped directives match rule and canonical tag, including aliases", () => 
       source,
     ),
   ).toEqual([kept, untagged]);
-});
-
-test("scoped enables and disables apply in source order without affecting other tags", () => {
-  const source = [
-    "/* cssdoc-disable undocumented-surface */",
-    "/* cssdoc-enable undocumented-surface(modifier) */",
-    ".a {}",
-    "/* cssdoc-disable undocumented-surface(modifier) */",
-    ".b {}",
-    "/* cssdoc-enable */",
-    ".c {}",
-  ].join("\n");
-  const diagnostics = [
-    diagnostic("undocumented-surface", 3, "modifier"),
-    diagnostic("undocumented-surface", 3, "part"),
-    diagnostic("undocumented-surface", 5, "modifier"),
-    diagnostic("undocumented-surface", 7, "part"),
-  ];
-
-  expect(applyDirectives(diagnostics, source)).toEqual([diagnostics[0], diagnostics[3]]);
 });
 
 test("invalid tag scopes report their exact tokens without broadening suppression", () => {

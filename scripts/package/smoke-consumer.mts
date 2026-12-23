@@ -154,6 +154,19 @@ function toolVersion(from: string, name: string): string {
   }
 }
 
+/** Pin consumer peers to public packages, using the TS 7-compatible TypeDoc fork. */
+function consumerPeerDependencies(candidates: Candidate[]): Record<string, string> {
+  const peers: Record<string, string> = {};
+  for (const candidate of candidates) {
+    for (const [name, range] of Object.entries(candidate.manifest.peerDependencies ?? {})) {
+      if (name.startsWith("@cssdoc/")) continue;
+      peers[name] =
+        name === "typedoc" ? `npm:typedoc-ts7@${range}` : toolVersion(candidate.path, name);
+    }
+  }
+  return peers;
+}
+
 /** Finds package metadata when its exports hide package.json. */
 function findToolVersion(start: string, name: string): string {
   let directory = start;
@@ -292,11 +305,7 @@ function prepareArtifacts({ out, report, peers, execute, run }: Harness, prepack
     .map(({ manifest }) => manifest.name);
   const names = candidateClosure(workspaces, roots);
   const candidates = workspaces.filter(({ manifest }) => names.includes(manifest.name));
-  for (const candidate of candidates) {
-    for (const name of Object.keys(candidate.manifest.peerDependencies ?? {})) {
-      if (!name.startsWith("@cssdoc/")) peers[name] = toolVersion(candidate.path, name);
-    }
-  }
+  Object.assign(peers, consumerPeerDependencies(candidates));
   if (!prepacked) {
     run("build", () => {
       execute("build", root, "vp", [

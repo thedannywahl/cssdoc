@@ -60,8 +60,7 @@ function validateMasks(
     const region = regions.at(regionIndex);
     if (
       mask.start < end ||
-      !source.startsWith("${", mask.start) ||
-      source[mask.end - 1] !== "}" ||
+      hasInvalidDelimiters(source, mask, "${", "}") ||
       region === undefined ||
       region.start > mask.start ||
       mask.end > region.end
@@ -77,15 +76,24 @@ function validateComments(source: string, comments: readonly JavaScriptSourceRan
   let end = 0;
   for (const comment of comments) {
     validateRange(source, comment);
-    if (
-      comment.start < end ||
-      !source.startsWith("/**", comment.start) ||
-      source.slice(comment.end - 2, comment.end) !== "*/"
-    ) {
+    if (comment.start < end || hasInvalidDelimiters(source, comment, "/**", "*/")) {
       throw new TypeError("JavaScript scanner returned invalid doc-comment ranges.");
     }
     end = comment.end;
   }
+}
+
+/** Checks a scanner range's opening and closing source delimiters. */
+function hasInvalidDelimiters(
+  source: string,
+  range: JavaScriptSourceRange,
+  opening: string,
+  closing: string,
+): boolean {
+  return (
+    !source.startsWith(opening, range.start) ||
+    source.slice(range.end - closing.length, range.end) !== closing
+  );
 }
 
 /** Rejects non-integer, empty, or out-of-bounds source ranges. */

@@ -9,7 +9,12 @@ import { type } from "arktype";
 
 import { downloadVerifiedNpmCandidates } from "./download-npm-candidates.mts";
 import { readNpmCandidates } from "./npm-candidates.mts";
-import { distributionTags, publishedIntegrity, verifyRegistryWrite } from "./npm-registry.mts";
+import {
+  distributionTags,
+  hasStringStdout,
+  publishedIntegrity,
+  verifyRegistryWrite,
+} from "./npm-registry.mts";
 import { assertReleaseBranchVersion, ReleaseBranch } from "./release-branch.mts";
 import { readReleaseChannel } from "./release-channel.mts";
 import { compareReleases, releaseChannel } from "./release-version.mts";
@@ -183,9 +188,7 @@ function publishArchive(
     );
     if (output) process.stdout.write(output);
   } catch (error) {
-    if (!(error instanceof Error) || !("stdout" in error) || typeof error.stdout !== "string") {
-      throw error;
-    }
+    if (!hasStringStdout(error)) throw error;
     console.error(error.stdout);
     if (mode === "--dry-run" || !isStagedPublishConflict(error.stdout, item)) {
       throw error;

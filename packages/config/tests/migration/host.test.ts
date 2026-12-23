@@ -2,6 +2,7 @@ import { parse } from "jsonc-parser";
 import { expect, test } from "vite-plus/test";
 
 import { migrateCssDocHostConfigText } from "../../src/migrate.ts";
+import { expectUnchangedNeedsReview } from "./expect-unchanged-needs-review.ts";
 
 test.each(["eslint", "stylelint"] as const)(
   "reports removed %s parser-policy options without discarding them",
@@ -149,6 +150,8 @@ test("reports a removed summary-conflict host rule once", () => {
 });
 
 test("reports dynamic host configs without changing their source", () => {
+  expect.hasAssertions();
+
   const source = "export default { rules: buildCssDocRules() };";
   const result = migrateCssDocHostConfigText(source, {
     host: "eslint",
@@ -156,11 +159,7 @@ test("reports dynamic host configs without changing their source", () => {
     path: "eslint.config.js",
   });
 
-  expect(result.content).toBe(source);
-  expect(result.report.files[0]).toMatchObject({
-    status: "needs-review",
-    issues: [expect.objectContaining({ code: "dynamic-host-config" })],
-  });
+  expectUnchangedNeedsReview(result, source, "dynamic-host-config");
 });
 
 test.each([

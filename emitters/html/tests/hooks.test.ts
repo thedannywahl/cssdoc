@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { CssDocConfiguration, CssDocTagDefinition, parseCssDocs } from "@cssdoc/core";
 import { expect, test } from "vite-plus/test";
 
+import { withTemporaryDirectory } from "../../../fixtures/tests/temporary-directories.ts";
 import {
   buildHtml,
   HtmlRenderHookError,
@@ -30,113 +31,60 @@ const theme: HtmlTheme = {
   css: ":root { --cssdoc-color-background: #fff; }",
 };
 
-test("pseudo-element hooks receive only projected part pseudo descriptions", () => {
-  const [entry] = parseCssDocs(`/** @component card
+test.each([
+  {
+    title: "pseudo-element hooks receive only projected part pseudo descriptions",
+    key: "pseudoElements",
+    css: `/** @component card
  * @pseudo .card__body::before {@private} - Secret prose.
  */ .card {}
-.card__body::before {}`);
-  entry.parts[0].pseudoElements![0].description = "Secret prose.";
-  let called = false;
-  const html = renderPage(entry, {
-    hooks: {
-      sections: [
-        {
-          key: "pseudoElements",
-          render: ({ entry: projected, defaultContent }) => {
-            called = true;
-
-            expect(projected.parts[0].pseudoElements?.[0].description).toBeUndefined();
-            expect(defaultContent).not.toContain("Secret prose.");
-
-            return defaultContent;
-          },
-        },
-      ],
-    },
-  });
-
-  expect(called).toBe(true);
-  expect(html).not.toContain("Secret prose.");
-});
-
-test("state hooks receive only projected part state descriptions", () => {
-  const [entry] = parseCssDocs(`/** @component card
+.card__body::before {}`,
+    modifierConvention: undefined,
+  },
+  {
+    title: "state hooks receive only projected part state descriptions",
+    key: "states",
+    css: `/** @component card
  * @cssstate .card__body:disabled {@private} - Secret prose.
  */ .card {}
-.card__body:disabled {}`);
-  entry.parts[0].states![0].description = "Secret prose.";
-  let called = false;
-  const html = renderPage(entry, {
-    hooks: {
-      sections: [
-        {
-          key: "states",
-          render: ({ entry: projected, defaultContent }) => {
-            called = true;
-
-            expect(projected.parts[0].states?.[0].description).toBeUndefined();
-            expect(defaultContent).not.toContain("Secret prose.");
-
-            return defaultContent;
-          },
-        },
-      ],
-    },
-  });
-
-  expect(called).toBe(true);
-  expect(html).not.toContain("Secret prose.");
-});
-
-test("modifier hooks receive only projected part modifier descriptions", () => {
-  const [entry] = parseCssDocs(`/** @component card
+.card__body:disabled {}`,
+    modifierConvention: undefined,
+  },
+  {
+    title: "modifier hooks receive only projected part modifier descriptions",
+    key: "modifiers",
+    css: `/** @component card
  * @modifier .card__body--secret {@private} - Secret prose.
  */ .card {}
-.card__body--secret {}`);
-  entry.parts[0].modifiers![0].description = "Secret prose.";
-  let called = false;
-  const html = renderPage(entry, {
-    hooks: {
-      sections: [
-        {
-          key: "modifiers",
-          render: ({ entry: projected, defaultContent }) => {
-            called = true;
-
-            expect(projected.parts[0].modifiers?.[0].description).toBeUndefined();
-            expect(defaultContent).not.toContain("Secret prose.");
-
-            return defaultContent;
-          },
-        },
-      ],
-    },
-  });
-
-  expect(called).toBe(true);
-  expect(html).not.toContain("Secret prose.");
-});
-
-test("modifier hooks redact owner-qualified private prose", () => {
-  const [entry] = parseCssDocs(
-    `/** @component card
+.card__body--secret {}`,
+    modifierConvention: undefined,
+  },
+  {
+    title: "modifier hooks redact owner-qualified private prose",
+    key: "modifiers",
+    css: `/** @component card
  * @part .body {@as body} - Body.
  * @modifier body.-secret {@private} - Secret prose.
  */ .card {}
 .card .body.-secret {}`,
-    { modifierConvention: "rscss" },
-  );
-  entry.parts[0].modifiers![0].description = "Secret prose.";
+    modifierConvention: "rscss",
+  },
+] as const)("$title", ({ key, css: source, modifierConvention }) => {
+  const [entry] =
+    modifierConvention === undefined
+      ? parseCssDocs(source)
+      : parseCssDocs(source, { modifierConvention });
+  entry.parts[0][key]![0].description = "Secret prose.";
   let called = false;
   const html = renderPage(entry, {
     hooks: {
       sections: [
         {
-          key: "modifiers",
+          key,
           render: ({ entry: projected, defaultContent }) => {
             called = true;
 
-            expect(projected.parts[0].modifiers?.[0].description).toBeUndefined();
+            expect(projected.parts[0][key]?.[0].description).toBeUndefined();
             expect(defaultContent).not.toContain("Secret prose.");
 
             return defaultContent;
@@ -498,11 +446,10 @@ test("retained hook data cannot change another page, the index, or the input", (
 });
 
 test("hook failures identify the page and happen before build writes", () => {
-  const outDir = mkdtempSync(join(tmpdir(), "cssdoc-html-hook-error-"));
-  const cause = new Error("index callback failed");
-  let caught: unknown;
+  withTemporaryDirectory("cssdoc-html-hook-error-", (outDir) => {
+    const cause = new Error("index callback failed");
+    let caught: unknown;
 
-  try {
     try {
       buildHtml({
         css,
@@ -526,9 +473,7 @@ test("hook failures identify the page and happen before build writes", () => {
     expect(hookError?.cause).toBe(cause);
 
     expect(readdirSync(outDir)).toEqual([]);
-  } finally {
-    rmSync(outDir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("rejects duplicate canonical section hooks before build writes", () => {

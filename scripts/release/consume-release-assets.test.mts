@@ -1,14 +1,15 @@
 import { execFileSync } from "node:child_process";
-import type * as ChildProcess from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
 import { consumeReleaseAssets } from "./consume-release-assets.mts";
+import { nativeCliInvocation, nativeExecution } from "./fixtures/native-execution.mts";
 import { installGhResponses, sealedCheckout } from "./fixtures/sealed-checkout.mts";
+import { trackFixtureDirectories } from "./fixtures/test-directories.mts";
 
 vi.mock(import("node:child_process"), async (original) => ({
   ...(await original()),
@@ -16,19 +17,10 @@ vi.mock(import("node:child_process"), async (original) => ({
     throw new Error("Unexpected child process call");
   }),
 }));
-const directories: string[] = [];
-
-afterEach(() => {
-  vi.mocked(execFileSync).mockReset();
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+const directories = trackFixtureDirectories(() => vi.mocked(execFileSync).mockReset());
 
 async function fixture(branch = "release/1.0", version = "1.0.0") {
-  const native = await vi.importActual<typeof ChildProcess>("node:child_process");
-  const executeFixture = (command: string, args: string[], options?: { cwd?: string }) =>
-    native.execFileSync(command, args, { ...options, encoding: "utf8" });
+  const { native, executeFixture } = await nativeExecution();
   const data = sealedCheckout(executeFixture, directories, version, branch);
   data.manifest.ci.branch = branch;
   data.manifest.npm.ci.branch = branch;
@@ -130,15 +122,12 @@ test("main candidates authorize docs only, never npm or marketplace consumption"
 test("CLI failures surface missing server identity instead of inferring a source run", async () => {
   const { root, native } = await fixture();
 
-  expect(() =>
-    native.execFileSync(
-      process.execPath,
-      [fileURLToPath(new URL("./consume-release-assets.mts", import.meta.url))],
-      {
-        cwd: root,
-        env: { ...process.env, CSSDOC_CI_RUN_ID: "", CSSDOC_CI_RUN_ATTEMPT: "" },
-        stdio: "pipe",
-      },
+  expect(
+    nativeCliInvocation(
+      native,
+      fileURLToPath(new URL("./consume-release-assets.mts", import.meta.url)),
+      root,
+      { ...process.env, CSSDOC_CI_RUN_ID: "", CSSDOC_CI_RUN_ATTEMPT: "" },
     ),
   ).toThrow("CSSDOC_CI_RUN_ID");
 });

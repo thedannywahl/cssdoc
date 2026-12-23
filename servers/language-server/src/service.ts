@@ -62,11 +62,11 @@ import {
 import { cssDiagnostics, severitiesForPath } from "./service/diagnostics.ts";
 import { DocumentIndexCache } from "./service/document-index.ts";
 import {
-  CSS_LANGUAGES,
   embeddedAuthoring,
   embeddedSourceOptions,
   generatedRootResolver,
   hostForLanguageId,
+  isCssLanguage,
   stylesheetDialect,
 } from "./service/embedded-authoring.ts";
 import {
@@ -267,21 +267,10 @@ export class CssDocLanguageService {
   ): LspCompletion[] {
     const offset = offsetAt(text, position);
     const before = text.slice(0, offset);
-    const directiveTags = directiveTagCompletions(
-      text,
-      offset,
-      path,
-      languageId,
-      () => this.scopeForPath(path).configuration ?? new CssDocConfiguration(),
-    );
+    const configuration = () => this.scopeForPath(path).configuration ?? new CssDocConfiguration();
+    const directiveTags = directiveTagCompletions(text, offset, path, languageId, configuration);
     if (directiveTags !== undefined) return directiveTags;
-    const tags = docTagCompletions(
-      text,
-      offset,
-      path,
-      languageId,
-      () => this.scopeForPath(path).configuration ?? new CssDocConfiguration(),
-    );
+    const tags = docTagCompletions(text, offset, path, languageId, configuration);
     if (tags !== undefined) return tags;
     const pseudos = partPseudoCompletions(
       text,
@@ -298,10 +287,11 @@ export class CssDocLanguageService {
     // `:class`, Svelte `class:name`). Offer the component's modifiers when a base is already present,
     // else the components.
     const tokens = classAttrAt(text, offset)?.tokens ?? usageSiteAt(text, offset);
-    if (!isCustomProperty && !tokens) return [];
-    const scopes = this.scopesFor(text, path, languageId);
-    if (isCustomProperty) return this.customPropertyCompletions(scopes, path);
-    return tokens ? this.classCompletions(tokens, scopes, path) : [];
+    if (isCustomProperty) {
+      return this.customPropertyCompletions(this.scopesFor(text, path, languageId), path);
+    }
+    if (!tokens) return [];
+    return this.classCompletions(tokens, this.scopesFor(text, path, languageId), path);
   }
 
   private classCompletions(
@@ -310,12 +300,7 @@ export class CssDocLanguageService {
     path: string | undefined,
   ): LspCompletion[] {
     const governing = this.scopeForPath(path);
-    const scope =
-      scopeForBase(tokens, scopes) ??
-      (tokens.some((token) => governing.siblingIndex?.componentForClass(token))
-        ? governing
-        : undefined) ??
-      governing;
+    const scope = scopeForBase(tokens, scopes) ?? governing;
     const index = scope.siblingIndex ?? scope.index;
     const base = tokens.find((token) => index.componentForClass(token));
     const references = completionReferences(scope, scopes);
@@ -374,7 +359,7 @@ export class CssDocLanguageService {
     const siblings = governing.siblingIndex ?? governing.index;
 
     // Authoring a stylesheet directly.
-    if (languageId && CSS_LANGUAGES.has(languageId)) {
+    if (isCssLanguage(languageId)) {
       return this.authoringHover(
         text,
         offset,
@@ -388,16 +373,9 @@ export class CssDocLanguageService {
     }
     // Authoring embedded CSS in a host document — run the same resolution over the projected CSS,
     // passing the original text so masked `${…}` interpolations are restored in the card.
-    const embedded = embeddedAuthoring(text, path, languageId, this.embeddedOptions);
-    if (embedded) {
-      const target = selectorTarget(
-        text,
-        offset,
-        path,
-        embedded.interpolations,
-        governing,
-        this.embeddedOptions,
-      );
+    const embeddedTarget = this.embeddedTarget(text, offset, path, languageId, governing);
+    if (embeddedTarget) {
+      const { embedded, target } = embeddedTarget;
       if (target) return this.selectorHover(target, governing, exampleFilter);
       const h = this.authoringHover(
         embedded.text,
@@ -516,7 +494,9 @@ export class CssDocLanguageService {
     const scope = this.scopeForPath(path);
     const indexOptions = {
       configuration: scope.configuration,
-      modifierConvention: scope.configuration?.modifierConvention ?? scope.index.matcher.convention,
+      modifierConvention: scope.configuration
+        ? scope.configuration.modifierConvention
+        : scope.index.matcher.convention,
       parse: parse ?? resolveParser(dialectForFilename(path)),
       interpolations,
       recordEndOffsets,
@@ -598,11 +578,8 @@ export class CssDocLanguageService {
       if (hover) return hover;
     }
     const sibling = project && siblingComponentClass(cls, index, project);
-    if (sibling) {
-      const hover = this.classHover(sibling, sibling, project, exampleFilter, references?.());
-      if (hover) return hover;
-    }
-    return undefined;
+    if (!sibling) return undefined;
+    return this.classHover(sibling, sibling, project, exampleFilter, references?.());
   }
 
   private classHover(
@@ -626,6 +603,32 @@ export class CssDocLanguageService {
     return hover ? { contents: hover.contents } : undefined;
   }
 
+  /** Finds an embedded selector using the same scope for hover and definition. */
+  private embeddedTarget(
+    text: string,
+    offset: number,
+    path: string | undefined,
+    languageId: string | undefined,
+    scope?: ConfigScope,
+  ):
+    | {
+        embedded: NonNullable<ReturnType<typeof embeddedAuthoring>>;
+        target: SelectorContextTarget | undefined;
+      }
+    | undefined {
+    const embedded = embeddedAuthoring(text, path, languageId, this.embeddedOptions);
+    if (!embedded) return undefined;
+    const target = selectorTarget(
+      text,
+      offset,
+      path,
+      embedded.interpolations,
+      scope ?? this.scopeForPath(path),
+      this.embeddedOptions,
+    );
+    return { embedded, target };
+  }
+
   /**
    * Definition at a position — the CSS rule for the thing under the cursor. Mirrors {@link hover}: it
    * jumps from a class *usage* (`class`/`className`, `clsx(…)`, Vue `:class`, Svelte `class:name`) to the
@@ -639,7 +642,7 @@ export class CssDocLanguageService {
   ): LspLocation | undefined {
     const offset = offsetAt(text, position);
 
-    if (languageId && CSS_LANGUAGES.has(languageId)) {
+    if (isCssLanguage(languageId)) {
       return authoringDefinition(
         text,
         offset,
@@ -648,19 +651,10 @@ export class CssDocLanguageService {
         (file) => this.scopeForPath(file),
       );
     }
-    const embedded = embeddedAuthoring(text, path, languageId, this.embeddedOptions);
-    const target =
-      embedded &&
-      selectorTarget(
-        text,
-        offset,
-        path,
-        embedded.interpolations,
-        this.scopeForPath(path),
-        this.embeddedOptions,
-      );
-    if (target) return toLocation(definitionForSelectorContext(target));
-    if (embedded) {
+    const embeddedTarget = this.embeddedTarget(text, offset, path, languageId);
+    if (embeddedTarget) {
+      const { embedded, target } = embeddedTarget;
+      if (target) return toLocation(definitionForSelectorContext(target));
       const d = authoringDefinition(
         embedded.text,
         offset,
@@ -693,7 +687,7 @@ export class CssDocLanguageService {
    * the configured index.
    */
   diagnostics(text: string, languageId?: string, path?: string): LspDiagnostic[] {
-    if (languageId && CSS_LANGUAGES.has(languageId)) {
+    if (isCssLanguage(languageId)) {
       // Direct stylesheet: pick the parser from the extension (`.scss`/`.less` → dialect parser).
       return cssDiagnostics(
         text,

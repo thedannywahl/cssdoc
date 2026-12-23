@@ -17,6 +17,8 @@ import { build, type Metafile } from "esbuild";
 import { parseSync } from "vite";
 import { expect, test } from "vite-plus/test";
 
+import { esbuildTsconfig } from "../../../scripts/esbuild-tsconfig.mts";
+
 const workspaceRoot = fileURLToPath(new URL("../../..", import.meta.url));
 
 function isMarkdownEngine(path: string): boolean {
@@ -78,13 +80,12 @@ function sourceMapPaths(mapPath: string): string[] {
     value === null ||
     !("sources" in value) ||
     !Array.isArray(value.sources) ||
-    !value.sources.every((source: unknown) => typeof source === "string") ||
-    ("sourceRoot" in value && typeof value.sourceRoot !== "string")
+    !value.sources.every((source: unknown) => typeof source === "string")
   ) {
     throw new Error(`Invalid source map: ${mapPath}`);
   }
-  const sourceRoot =
-    "sourceRoot" in value && typeof value.sourceRoot === "string" ? value.sourceRoot : "";
+  const sourceRoot = "sourceRoot" in value ? value.sourceRoot : "";
+  if (typeof sourceRoot !== "string") throw new TypeError(`Invalid source map: ${mapPath}`);
   return value.sources.map((source: string) => resolve(dirname(mapPath), sourceRoot, source));
 }
 
@@ -174,6 +175,7 @@ test("packed lite and its transitive graph exclude full and host parsers, Markdo
       `phase2-packed-lite ${bytes.byteLength}/${gzipSync(bytes, { level: 9 }).byteLength}`,
     );
     const options = {
+      tsconfigRaw: esbuildTsconfig,
       bundle: true,
       platform: "browser",
       format: "esm",
@@ -190,6 +192,11 @@ test("packed lite and its transitive graph exclude full and host parsers, Markdo
       absWorkingDir: workspaceRoot,
       entryPoints: [packed],
     });
+
+    expect(sourceGraph.warnings.map((warning) => warning.text)).not.toContain(
+      'Unrecognized target environment "es2026"',
+    );
+
     const paths = collectBundleSourcePaths(
       workspaceRoot,
       packed,
@@ -211,6 +218,7 @@ test("packed lite and its transitive graph exclude full and host parsers, Markdo
 
 test("the published lite entry and its shared chunks exclude full and host parsers", async () => {
   const graph = await build({
+    tsconfigRaw: esbuildTsconfig,
     absWorkingDir: workspaceRoot,
     entryPoints: ["packages/core/dist/lite.mjs"],
     bundle: true,
@@ -287,6 +295,7 @@ test("phase two bundle gate reports scanner, lite, full core, and CodeMirror siz
       ] as const
     ).map(async ([name, entry]) => {
       const result = await build({
+        tsconfigRaw: esbuildTsconfig,
         absWorkingDir: workspaceRoot,
         entryPoints: [entry],
         bundle: true,
@@ -338,11 +347,12 @@ test("phase two bundle gate reports scanner, lite, full core, and CodeMirror siz
   );
 });
 
-test("the lite dependency audit recognizes a transitive Markdown engine", async () => {
+async function liteDependencyInputs(contents: string): Promise<string[]> {
   const graph = await build({
+    tsconfigRaw: esbuildTsconfig,
     absWorkingDir: workspaceRoot,
     stdin: {
-      contents: 'export { fromMarkdown } from "mdast-util-from-markdown";',
+      contents,
       resolveDir: resolve(workspaceRoot, "packages/core"),
     },
     bundle: true,
@@ -351,42 +361,32 @@ test("the lite dependency audit recognizes a transitive Markdown engine", async 
     write: false,
     metafile: true,
   });
+  return Object.keys(graph.metafile.inputs);
+}
 
-  expect(Object.keys(graph.metafile.inputs).some((path) => isMarkdownEngine(path))).toBe(true);
-});
+test.each([
+  {
+    name: "a transitive Markdown engine",
+    contents: 'export { fromMarkdown } from "mdast-util-from-markdown";',
+    matches: isMarkdownEngine,
+  },
+  {
+    name: "the runtime model validator",
+    contents: 'export { validateCssDocModel } from "@cssdoc/core/schema";',
+    matches: isModelValidator,
+  },
+])("the lite dependency audit recognizes $name", async ({ contents, matches }) => {
+  const inputs = await liteDependencyInputs(contents);
 
-test("the lite dependency audit recognizes the runtime model validator", async () => {
-  const graph = await build({
-    absWorkingDir: workspaceRoot,
-    stdin: {
-      contents: 'export { validateCssDocModel } from "@cssdoc/core/schema";',
-      resolveDir: resolve(workspaceRoot, "packages/core"),
-    },
-    bundle: true,
-    platform: "browser",
-    format: "esm",
-    write: false,
-    metafile: true,
-  });
-
-  expect(Object.keys(graph.metafile.inputs).some((path) => isModelValidator(path))).toBe(true);
+  expect(inputs.some((path) => matches(path))).toBe(true);
 });
 
 test("the lite dependency audit recognizes the full CSS parser but permits its selector parser", async () => {
-  const graph = await build({
-    absWorkingDir: workspaceRoot,
-    stdin: {
-      contents: 'import { parse } from "css-tree"; export const ast = parse(".card {}");',
-      resolveDir: resolve(workspaceRoot, "packages/core"),
-    },
-    bundle: true,
-    platform: "browser",
-    format: "esm",
-    write: false,
-    metafile: true,
-  });
+  const inputs = await liteDependencyInputs(
+    'import { parse } from "css-tree"; export const ast = parse(".card {}");',
+  );
 
-  expect(Object.keys(graph.metafile.inputs).some((path) => isForbiddenParser(path))).toBe(true);
+  expect(inputs.some((path) => isForbiddenParser(path))).toBe(true);
   expect(isForbiddenParser("/node_modules/css-tree/lib/parser/parse-selector.js")).toBe(false);
   expect(isForbiddenParser("/node_modules/postcss/lib/postcss.js")).toBe(true);
   expect(
@@ -399,6 +399,7 @@ test("the lite dependency audit recognizes the full CSS parser but permits its s
 test("regex registry is retained only when a browser bundle imports it", async () => {
   async function bundle(contents: string): Promise<string> {
     const result = await build({
+      tsconfigRaw: esbuildTsconfig,
       absWorkingDir: workspaceRoot,
       stdin: { contents, resolveDir: resolve(workspaceRoot, "packages/core") },
       bundle: true,
@@ -431,6 +432,7 @@ test("regex registry is retained only when a browser bundle imports it", async (
 
 test("prose-only parsing does not bundle the semantic tag interpreter", async () => {
   const result = await build({
+    tsconfigRaw: esbuildTsconfig,
     absWorkingDir: workspaceRoot,
     stdin: {
       contents: 'export { parseDocCommentProse } from "./packages/core/src/prose.ts";',
@@ -451,6 +453,7 @@ test("prose-only parsing does not bundle the semantic tag interpreter", async ()
 
 test("lite reaches css-tree's selector parser, not its full parser, lexer, or syntax data", async () => {
   const graph = await build({
+    tsconfigRaw: esbuildTsconfig,
     absWorkingDir: workspaceRoot,
     entryPoints: ["packages/core/src/lite.ts"],
     bundle: true,

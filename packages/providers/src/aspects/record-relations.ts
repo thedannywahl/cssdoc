@@ -38,6 +38,7 @@ import {
 } from "@cssdoc/index";
 import { AT_CHAR } from "@cssdoc/regex";
 
+import { isEnabledAuthoredTag } from "../diagnostics/grammar.ts";
 import type { Diagnostic } from "../types.ts";
 import { warn } from "./diagnostics.ts";
 import type { RecordModelContext } from "./record-context.ts";
@@ -547,7 +548,11 @@ function wrapperBackingUnavailable(
 }
 
 /** Resolves a wrapper only when its structure and CSS evidence are sufficient. */
-function resolveWrapperEffect(reference: CssDocReference, lookup: ReferenceLookup) {
+function resolveWrapperEffect(
+  reference: CssDocReference,
+  subjectText: string,
+  lookup: ReferenceLookup,
+) {
   const resolution = resolveSelectorMemberReference(reference, lookup);
   if (resolution.status === "invalid-subject" || resolution.status === "unavailable") {
     return resolution;
@@ -556,10 +561,10 @@ function resolveWrapperEffect(reference: CssDocReference, lookup: ReferenceLooku
   if (record.status !== "resolved") return resolution;
   const info = record.candidate.record;
   const nodes = structureGroups(info).flat();
-  if (nodes.length === 0 || !info.selectorSources || !reference.member) {
+  if (nodes.length === 0 || !info.selectorSources) {
     return { status: "unavailable" as const };
   }
-  const subject = normalizeSelectorMemberSubject(reference.member.subject, "wrapper");
+  const subject = normalizeSelectorMemberSubject(subjectText, "wrapper");
   if (subject.status !== "valid") return { status: "unavailable" as const };
   if (
     resolution.status !== "ambiguous" &&
@@ -570,29 +575,29 @@ function resolveWrapperEffect(reference: CssDocReference, lookup: ReferenceLooku
   return resolution;
 }
 
+/** Checks whether an effect member kind uses the selector-member resolver. */
+function isSelectorEffectKind(kind: string): boolean {
+  return kind === "modifier" || kind === "part" || kind === "state" || kind === "pseudo-element";
+}
+
 /** Resolves a record or its typed target through the shared reference resolver. */
 function resolveEffectTarget(reference: CssDocReference, lookup: ReferenceLookup) {
-  switch (reference.member?.kind) {
-    case undefined:
-      return resolveRecordReference(reference, lookup);
-    case "modifier":
-    case "part":
-    case "state":
-    case "pseudo-element":
-      return resolveSelectorMemberReference(reference, lookup);
-    case "wrapper":
-      return resolveWrapperEffect(reference, lookup);
-    case "scope":
-      return resolveScopeMemberReference(reference, lookup);
-    case "media":
-      return resolveMediaMemberReference(reference, lookup);
-    case "supports":
-      return resolveSupportsMemberReference(reference, lookup);
-    case "container":
-      return resolveContainerMemberReference(reference, lookup);
-    default:
-      return resolveNamedMemberReference(reference, lookup);
+  if (reference.member?.kind === undefined) return resolveRecordReference(reference, lookup);
+  if (isSelectorEffectKind(reference.member.kind)) {
+    return resolveSelectorMemberReference(reference, lookup);
   }
+  if (reference.member.kind === "wrapper") {
+    return resolveWrapperEffect(reference, reference.member.subject, lookup);
+  }
+  if (reference.member.kind === "scope") return resolveScopeMemberReference(reference, lookup);
+  if (reference.member.kind === "media") return resolveMediaMemberReference(reference, lookup);
+  if (reference.member.kind === "supports") {
+    return resolveSupportsMemberReference(reference, lookup);
+  }
+  if (reference.member.kind === "container") {
+    return resolveContainerMemberReference(reference, lookup);
+  }
+  return resolveNamedMemberReference(reference, lookup);
 }
 
 /** Reports one effect diagnostic at its authored tag. */
@@ -705,9 +710,7 @@ function effectSourceDiagnostic(
 
 /** Reports malformed or unresolvable authored effect references. */
 export function affectsDiagnostics(info: RecordInfo, context: RecordModelContext): Diagnostic[] {
-  const tags = (info.authoredDocTags ?? []).filter(
-    (tag) => tag.canonicalName === "affects" && tag.known && tag.enabled,
-  );
+  const tags = (info.authoredDocTags ?? []).filter((tag) => isEnabledAuthoredTag(tag, "affects"));
   if (tags.length === 0) return [];
   const lookup = effectLookup(context);
   return tags.flatMap((tag) => {

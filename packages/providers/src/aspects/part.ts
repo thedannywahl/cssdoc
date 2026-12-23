@@ -13,6 +13,7 @@ import {
 } from "@cssdoc/index";
 import { AT_CHAR, DOT_CHAR } from "@cssdoc/regex";
 
+import { isEnabledAuthoredTag } from "../diagnostics/grammar.ts";
 import type { Diagnostic, ResolvedNaming } from "../types.ts";
 import { scaffoldDocLine, warn } from "./diagnostics.ts";
 import { matchesSelectorDefinition } from "./selector-matching.ts";
@@ -69,9 +70,7 @@ function partNameDiagnostic(
 
 /** Keeps each source tag separate even when documentation names repeat. */
 function authoredPartDeclarations(info: RecordInfo) {
-  const tags = info.authoredDocTags?.filter(
-    (tag) => tag.canonicalName === "part" && tag.known && tag.enabled,
-  );
+  const tags = info.authoredDocTags?.filter((tag) => isEnabledAuthoredTag(tag, "part"));
   return tags
     ? tags.map((tag) => ({ ...splitAstPartArg(tag.argument), span: tag.span }))
     : [...info.authoredParts].map(([name, selector]) => ({
@@ -109,30 +108,45 @@ function ambiguousPartDiagnostic(
   });
 }
 
+/** Reports an invalid authored part subject. */
+function invalidPartDiagnostic(
+  info: RecordInfo,
+  selector: string,
+  location: Diagnostic["span"],
+): Diagnostic {
+  return warn({
+    aspect: "part",
+    rule: "invalid-surface-subject",
+    tag: "part",
+    message: `Invalid @part subject ${JSON.stringify(selector)}.`,
+    record: info.entry.name,
+    span: location,
+  });
+}
+
+/** Whether a wildcard family is already represented by a patterned part. */
+function authoredPartFamilyIsRecorded(info: RecordInfo, family: string | undefined): boolean {
+  return Boolean(family && info.entry.parts.some((part) => part.pattern && part.name === family));
+}
+
 /** Checks one authored part selector against its CSS-backed surfaces. */
 function authoredPartDiagnostic(
   info: RecordInfo,
   { name, selector, span }: ReturnType<typeof authoredPartDeclarations>[number],
 ): Diagnostic | undefined {
   const family = selectorPartFamilyName(selector);
-  if (family && info.entry.parts.some((part) => part.pattern && part.name === family)) {
-    return undefined;
-  }
+  if (authoredPartFamilyIsRecorded(info, family)) return undefined;
   const subjectStatus = validateSelectorMemberSubject(selector, "part");
-  if (subjectStatus === "unsupported" && !family) return undefined;
   const location = span ?? info.authoredPartLines.get(name) ?? info.span;
-  if ((subjectStatus === "invalid" && !family) || isStandalonePartUnion(selector)) {
-    return warn({
-      aspect: "part",
-      rule: "invalid-surface-subject",
-      tag: "part",
-      message: `Invalid @part subject ${JSON.stringify(selector)}.`,
-      record: info.entry.name,
-      span: location,
-    });
-  }
-  if (!family && partSelectorDefined(info, selector)) {
-    return ambiguousPartDiagnostic(info, selector, location);
+  // A wildcard family is a single class selector, never a standalone :is() union.
+  if (!family) {
+    if (subjectStatus === "unsupported") return undefined;
+    if (subjectStatus === "invalid" || isStandalonePartUnion(selector)) {
+      return invalidPartDiagnostic(info, selector, location);
+    }
+    if (partSelectorDefined(info, selector)) {
+      return ambiguousPartDiagnostic(info, selector, location);
+    }
   }
   return warn({
     aspect: "part",

@@ -266,8 +266,9 @@ function applyParserLayer(configuration: CssDocConfiguration, layer: CssDocConfi
   configuration.addTagDefinitions(layer.tagDefinitions, true);
   applyTagSupportLayer(configuration, layer.supportForTags);
   if (layer.stages !== undefined) {
-    configuration.addReleaseStages(layer.stages.add ?? []);
-    configuration.removeReleaseStages(layer.stages.remove ?? []);
+    const { add = [], remove = [] } = layer.stages;
+    configuration.addReleaseStages(add);
+    configuration.removeReleaseStages(remove);
   }
   if (layer.modifierConvention !== undefined) {
     configuration.setModifierConvention(layer.modifierConvention ?? "bem");
@@ -315,8 +316,9 @@ function providerAndRenderSettings(
   extendsFiles: CssDocConfigFile[],
   tagDefinitions: CssDocTagDefinition[],
 ) {
+  const providers = raw.providers ?? [];
   validateRenderDestinations(raw.render, messages);
-  validateProviderIds(raw.providers ?? [], messages);
+  validateProviderIds(providers, messages);
   validateNamingSettings(raw, messages);
   const tagConfiguration = effectiveTagConfiguration(extendsFiles, tagDefinitions);
   const tagSeverities = validatedTagRuleSeverities(
@@ -324,32 +326,34 @@ function providerAndRenderSettings(
     tagConfiguration,
     messages,
   );
+  const overrides =
+    raw.overrides === null
+      ? null
+      : (raw.overrides ?? []).map((override) => ({
+          files: Array.isArray(override.files) ? override.files : [override.files],
+          rules: override.rules === undefined ? {} : override.rules,
+          ...(override.ruleSeveritiesByTag === undefined
+            ? {}
+            : {
+                ruleSeveritiesByTag: validatedTagRuleSeverities(
+                  override.ruleSeveritiesByTag,
+                  tagConfiguration,
+                  messages,
+                ),
+              }),
+          ...(override.ruleOptions === undefined
+            ? {}
+            : { ruleOptions: validatedRuleOptions(override.ruleOptions, messages) }),
+          ...(override.naming === undefined ? {} : { naming: override.naming }),
+          basePath: dirname(filePath),
+        }));
+  const ruleOptions = validatedRuleOptions(raw.ruleOptions, messages);
   return {
-    providers: raw.providers ?? [],
+    providers,
     rules: raw.rules === undefined ? {} : raw.rules,
     ruleSeveritiesByTag: tagSeverities === undefined ? {} : tagSeverities,
-    overrides:
-      raw.overrides === null
-        ? null
-        : (raw.overrides ?? []).map((override) => ({
-            files: Array.isArray(override.files) ? override.files : [override.files],
-            rules: override.rules === undefined ? {} : override.rules,
-            ...(override.ruleSeveritiesByTag === undefined
-              ? {}
-              : {
-                  ruleSeveritiesByTag: validatedTagRuleSeverities(
-                    override.ruleSeveritiesByTag,
-                    tagConfiguration,
-                    messages,
-                  ),
-                }),
-            ...(override.ruleOptions === undefined
-              ? {}
-              : { ruleOptions: validatedRuleOptions(override.ruleOptions, messages) }),
-            ...(override.naming === undefined ? {} : { naming: override.naming }),
-            basePath: dirname(filePath),
-          })),
-    ruleOptions: raw.ruleOptions === undefined ? {} : raw.ruleOptions,
+    overrides,
+    ruleOptions: ruleOptions === undefined ? {} : ruleOptions,
     naming: raw.naming === undefined ? {} : raw.naming,
     globalPrecedence: raw.globalPrecedence,
     render: raw.render === undefined ? {} : raw.render,
@@ -413,7 +417,9 @@ export class CssDocConfigFile {
    * Merged across the `extends` chain (this file wins). Passed to `@cssdoc/index` for validation.
    */
   readonly globalPrecedence: "base" | "global";
+  /* oxlint-disable eslint/no-unused-private-class-members -- Read through other config instances when merging layers. */
   private readonly authoredSettings: ConfigFileInit;
+  /* oxlint-enable eslint/no-unused-private-class-members */
   private readonly hasCircularExtends: boolean;
   private readonly orderedLayers: CssDocConfigFile[];
   /**
@@ -673,17 +679,12 @@ export class CssDocConfigFile {
     if (cached) return cached;
     visited.add(filePath);
     try {
-      if (!existsSync(filePath)) {
-        const missing = empty(true);
-        cache.set(filePath, missing);
-        return missing;
-      }
-
-      const raw = readConfig(filePath, messages);
+      const fileNotFound = !existsSync(filePath);
+      const raw = fileNotFound ? undefined : readConfig(filePath, messages);
       if (!raw) {
-        const invalid = empty(false);
-        cache.set(filePath, invalid);
-        return invalid;
+        const result = empty(fileNotFound);
+        cache.set(filePath, result);
+        return result;
       }
       const extendsFiles = CssDocConfigFile.loadExtends(
         filePath,
@@ -709,8 +710,6 @@ export class CssDocConfigFile {
         ...validatedParserSettings(raw, extendsFiles, tagDefinitions, messages),
         ...authoredResolutionPolicies(raw),
         ...providerAndRenderSettings(raw, filePath, messages, extendsFiles, tagDefinitions),
-        ruleOptions:
-          validatedRuleOptions(raw.ruleOptions, messages) ?? (raw.ruleOptions === null ? null : {}),
       });
       if (!config.hasCircularExtends) cache.set(filePath, config);
       return config;

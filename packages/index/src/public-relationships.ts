@@ -7,6 +7,7 @@ import {
 } from "@cssdoc/core/lite";
 
 import type { PublicModelOptions } from "./public-model.ts";
+import type { ReferenceCandidate } from "./reference-types.ts";
 import { resolveRecordReference } from "./reference.ts";
 
 /** Checks a composition origin in the original record's lookup scope. */
@@ -189,8 +190,7 @@ function filterRelationshipProse(
     if (body.tag === "deprecated" && !replacementVisible) {
       return [{ ...body, header: "@deprecated" }];
     }
-    if (body.tag === "extends" && !extendsVisible) return [];
-    if (isHiddenMembershipBody(body.tag, hiddenMembership)) return [];
+    if (isHiddenRelationshipBody(body.tag, extendsVisible, hiddenMembership)) return [];
     if (body.tag === "affects") {
       return effectHeaderIsPublic(body.header, original, options) ? [body] : [];
     }
@@ -205,12 +205,17 @@ function relatedHeaderIsHidden(header: string, hidden: ReadonlySet<string>): boo
   return hidden.has(name.startsWith(".") ? name.slice(1) : name);
 }
 
-/** Selects membership prose that would reveal an inaccessible target. */
-function isHiddenMembershipBody(
+/** Selects relationship prose that would reveal an inaccessible target. */
+function isHiddenRelationshipBody(
   tag: string,
+  extendsVisible: boolean,
   hidden: { member: boolean; memberOf: boolean },
 ): boolean {
-  return (tag === "member" && hidden.member) || (tag === "memberOf" && hidden.memberOf);
+  return (
+    (tag === "extends" && !extendsVisible) ||
+    (tag === "member" && hidden.member) ||
+    (tag === "memberOf" && hidden.memberOf)
+  );
 }
 
 /** Keeps an effect header only when all referenced targets are public. */
@@ -292,10 +297,12 @@ function identityIsPublic(
           ...(sourceKey ? { sourceKey } : {}),
         };
   const result = resolveRecordReference({ name, kind, scope }, options.lookupFor({ entry, path }));
-  return (
-    result.status === "resolved" &&
-    (includeInternal || result.candidate.record.entry.visibility !== "internal")
-  );
+  return result.status === "resolved" && (includeInternal || candidateIsPublic(result.candidate));
+}
+
+/** Checks a resolved record candidate's publication visibility. */
+function candidateIsPublic(candidate: ReferenceCandidate): boolean {
+  return candidate.record.entry.visibility !== "internal";
 }
 
 /** Keeps a reference only when its owning record is uniquely known and public. */
@@ -309,7 +316,7 @@ function referenceIsPublic(
   if (!parsed.ok) return false;
   const lookup = options.lookupFor({ entry, path });
   const result = resolveRecordReference(parsed.reference, lookup);
-  return result.status === "resolved" && result.candidate.record.entry.visibility !== "internal";
+  return result.status === "resolved" && candidateIsPublic(result.candidate);
 }
 
 /** Resolves relationship names in their author's workspace or inherited provider scope. */
@@ -330,8 +337,8 @@ function relationshipIsVisible(
   const parsed = parseReference(name);
   if (!parsed.ok || parsed.reference.member) return false;
   const result = resolveRecordReference(parsed.reference, lookup);
-  if (result.status === "missing") return true;
-  if (result.status === "unavailable") return false;
-  const candidates = result.status === "resolved" ? [result.candidate] : result.candidates;
-  return candidates.every((candidate) => candidate.record.entry.visibility !== "internal");
+  if (result.status === "resolved") return candidateIsPublic(result.candidate);
+  if (result.status === "ambiguous") return result.candidates.every(candidateIsPublic);
+  const status: "missing" | "unavailable" = result.status;
+  return status === "missing";
 }

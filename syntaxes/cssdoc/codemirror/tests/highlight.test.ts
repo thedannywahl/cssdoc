@@ -75,20 +75,42 @@ test("does not highlight tags in ordinary CSS comments", () => {
   expect(label("/** @component card */")).toContainEqual({ type: "tag", text: "@component" });
 });
 
-test("categorizes cssdoc doc-comment tags", () => {
-  const src =
-    "@component tabs\n@part .list\n@slot label\n@property --tabs-gap\n@modifier -x\n@remarks a11y - ok";
-  const toks = label(src);
-
-  expect(toks).toContainEqual({ type: "tag", text: "@component" });
-  expect(toks).toContainEqual({ type: "record", text: "tabs" });
-  expect(toks).toContainEqual({ type: "tag", text: "@part" });
-  expect(toks).toContainEqual({ type: "part", text: ".list" });
-  expect(toks).toContainEqual({ type: "part", text: "label" });
-  expect(toks).toContainEqual({ type: "tag", text: "@property" });
-  expect(toks).toContainEqual({ type: "property", text: "--tabs-gap" });
-  expect(toks).toContainEqual({ type: "modifier", text: "-x" });
-  expect(toks).toContainEqual({ type: "tag", text: "@remarks" });
+test.each([
+  {
+    name: "categorizes cssdoc doc-comment tags",
+    src: "@component tabs\n@part .list\n@slot label\n@property --tabs-gap\n@modifier -x\n@remarks a11y - ok",
+    expected: [
+      { type: "tag", text: "@component" },
+      { type: "record", text: "tabs" },
+      { type: "tag", text: "@part" },
+      { type: "part", text: ".list" },
+      { type: "part", text: "label" },
+      { type: "tag", text: "@property" },
+      { type: "property", text: "--tabs-gap" },
+      { type: "modifier", text: "-x" },
+      { type: "tag", text: "@remarks" },
+    ],
+  },
+  {
+    name: "highlights @annotation and @ref payload",
+    src: "@annotation 1 - Focus ring\n@ref 1.",
+    expected: [
+      { type: "tag", text: "@annotation" },
+      { type: "tag", text: "@ref" },
+      { type: "ref", text: "1." },
+    ],
+  },
+  {
+    name: "highlights named @ref subjects and their divider",
+    src: "/** @ref badge.icon-1 - badge.icon-1 is prose too. */",
+    expected: [
+      { type: "tag", text: "@ref" },
+      { type: "ref", text: "badge.icon-1" },
+      { type: "punct", text: "-" },
+    ],
+  },
+])("$name", ({ src, expected }) => {
+  expect(label(src)).toEqual(expect.arrayContaining(expected));
 });
 
 test("uses configured block boundaries and doesn't mark fenced tags as active", () => {
@@ -318,24 +340,6 @@ test("highlights a bare custom property", () => {
     type: "property",
     text: "--tabs-gap",
   });
-});
-
-test("highlights @annotation and @ref payload", () => {
-  const src = "@annotation 1 - Focus ring\n@ref 1.";
-  const toks = label(src);
-
-  expect(toks).toContainEqual({ type: "tag", text: "@annotation" });
-  expect(toks).toContainEqual({ type: "tag", text: "@ref" });
-  expect(toks).toContainEqual({ type: "ref", text: "1." });
-});
-
-test("highlights named @ref subjects and their divider", () => {
-  const src = "/** @ref badge.icon-1 - badge.icon-1 is prose too. */";
-  const toks = label(src);
-
-  expect(toks).toContainEqual({ type: "tag", text: "@ref" });
-  expect(toks).toContainEqual({ type: "ref", text: "badge.icon-1" });
-  expect(toks).toContainEqual({ type: "punct", text: "-" });
 });
 
 test("keeps following tags active after incomplete header metadata", () => {

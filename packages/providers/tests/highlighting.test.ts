@@ -2,6 +2,8 @@ import { CssDocConfiguration, CssDocTagDefinition } from "@cssdoc/core/lite";
 import { CSSDOC_TAGS } from "@cssdoc/spec";
 import { expect, test } from "vite-plus/test";
 
+import { priorityTagDefinitionOptions } from "../../../fixtures/tests/priority-tag-definition.ts";
+import { HEADER_METADATA_CASES, INCOMPLETE_HEADER_CASES } from "../../spec/tests/header-cases.ts";
 import { highlightDocComment, highlightDocComments } from "../src/highlighting.ts";
 
 test("classifies reported tag examples and leaves tag mentions in prose alone", () => {
@@ -59,6 +61,13 @@ test("highlights undivided subjects and header-only metadata without overlap", (
     ["inlinePunctuation", "}"],
   ]);
   expect(spans.every((span, i) => i === 0 || spans[i - 1].end <= span.start)).toBe(true);
+});
+
+test("does not highlight empty structure content or prose as selectors", () => {
+  const source = "/** @remarks - .example { color: red }\n * @structure\n */";
+  const spans = highlightDocComment(source);
+
+  expect(spans.filter((span) => span.role === "structureSelector")).toEqual([]);
 });
 
 const HEADER_ARGUMENT_CASES: ReadonlyArray<{
@@ -201,35 +210,22 @@ test("does not invent a header argument for an incomplete @ref", () => {
   expect(spans.filter((span) => span.role === "argument")).toEqual([]);
 });
 
-test("handles following tags after incomplete built-in headers", () => {
-  for (const { name } of CSSDOC_TAGS.filter((tag) => tag.kind !== "inline")) {
-    const header = name === "structure" ? "@structure\n * .card { [data-open" : `@${name} {@`;
-    const source = ["/**", ` * ${header}`, " * @component sample", " */"].join("\n");
-    const next = source.indexOf("@component sample");
-
-    expect({
-      name,
-      recovered: highlightDocComment(source).some(
+test.each(INCOMPLETE_HEADER_CASES)(
+  "handles following tags after an incomplete @$name header",
+  ({ text, next, recovered }) => {
+    expect(
+      highlightDocComment(text).some(
         ({ role, start, end }) =>
-          role === "blockTag" && start === next && source.slice(start, end) === "@component",
+          role === "blockTag" && start === next && text.slice(start, end) === "@component",
       ),
-    }).toEqual({ name, recovered: name !== "structure" });
-  }
-});
+    ).toBe(recovered);
+  },
+);
 
 test("highlights explicitly typed header values but not body-placed values", () => {
   const configuration = new CssDocConfiguration();
   configuration.addTagDefinition(
-    new CssDocTagDefinition({
-      tagName: "priority",
-      syntaxKind: "block",
-      customBlock: {
-        identity: "example/priority",
-        revision: 1,
-        placement: "header",
-        value: { kind: "enum", values: ["low", "high"] },
-      },
-    }),
+    new CssDocTagDefinition(priorityTagDefinitionOptions(["low", "high"], {})),
   );
   configuration.addTagDefinition(
     new CssDocTagDefinition({
@@ -298,56 +294,21 @@ test("keeps header metadata payloads distinct from block arguments and links", (
   ]);
 });
 
-interface HeaderMetadataCase {
-  header: string;
-  tag: string;
-  value?: string;
-}
+test.each(
+  HEADER_METADATA_CASES.map(({ header, metadata: { tag, value } }) => ({ header, tag, value })),
+)("highlights the exact header metadata span for @$tag", ({ header, tag, value }) => {
+  const source = `/** ${header} */`;
+  const inline = highlightDocComment(source)
+    .filter(({ role }) => role.startsWith("inline"))
+    .map(({ role, start, end }) => [role, source.slice(start, end)]);
 
-const HEADER_METADATA_CASES: readonly HeaderMetadataCase[] = [
-  { header: "@modifier .button--busy {@interaction}", tag: "interaction" },
-  { header: "@modifier .button--global {@global}", tag: "global" },
-  { header: "@modifier .button--old {@deprecated}", tag: "deprecated" },
-  {
-    header: "@modifier .button--old {@replacement .button--new}",
-    tag: "replacement",
-    value: ".button--new",
-  },
-  {
-    header: "@modifier .button--alias {@alias .button--new}",
-    tag: "alias",
-    value: ".button--new",
-  },
-  { header: "@part .icon {@as glyph}", tag: "as", value: "glyph" },
-  { header: '@property --color {@syntax "<color>"}', tag: "syntax", value: '"<color>"' },
-  { header: "@property --color {@initial 1px}", tag: "initial", value: "1px" },
-  { header: "@property --color {@inherits false}", tag: "inherits", value: "false" },
-  { header: "@element button {@profile phrasing}", tag: "profile", value: "phrasing" },
-  {
-    header: "@remarks {@for modifier(.button--busy)} - Guidance.",
-    tag: "for",
-    value: "modifier(.button--busy)",
-  },
-  { header: "@remarks {@private} - Internal.", tag: "private" },
-  { header: "@memberOf parent {@restricted}", tag: "restricted" },
-];
-
-test.each(HEADER_METADATA_CASES)(
-  "highlights the exact header metadata span for @$tag",
-  ({ header, tag, value }) => {
-    const source = `/** ${header} */`;
-    const inline = highlightDocComment(source)
-      .filter(({ role }) => role.startsWith("inline"))
-      .map(({ role, start, end }) => [role, source.slice(start, end)]);
-
-    expect(inline).toEqual([
-      ["inlinePunctuation", "{"],
-      ["inlineTag", `@${tag}`],
-      ...(value === undefined ? [] : [["inlineContent", value]]),
-      ["inlinePunctuation", "}"],
-    ]);
-  },
-);
+  expect(inline).toEqual([
+    ["inlinePunctuation", "{"],
+    ["inlineTag", `@${tag}`],
+    ...(value === undefined ? [] : [["inlineContent", value]]),
+    ["inlinePunctuation", "}"],
+  ]);
+});
 
 test("highlights prose custom properties outside inline code", () => {
   const source =

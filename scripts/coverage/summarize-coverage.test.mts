@@ -6,6 +6,8 @@ import { join, resolve } from "node:path";
 import { type } from "arktype";
 import { afterEach, expect, test } from "vite-plus/test";
 
+import { packageForPath, parseCoverageSummary } from "./coverage-summary.mts";
+
 const temporary: string[] = [];
 const script = resolve("scripts/coverage/summarize-coverage.mts");
 const env = { ...process.env };
@@ -18,7 +20,7 @@ afterEach(() => {
   for (const dir of temporary.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function metrics(covered: number, total: number) {
+function metrics(covered: unknown, total: number) {
   return Object.fromEntries(
     ["statements", "branches", "functions", "lines"].map((name) => [name, { covered, total }]),
   );
@@ -35,6 +37,34 @@ function runSummary(summary: unknown, extraEnv: NodeJS.ProcessEnv = {}) {
   });
   return { dir, result };
 }
+
+test("validates and copies coverage counts before aggregation", () => {
+  const input = {
+    total: metrics(1, 2),
+    "packages/core/src/index.ts": metrics(1, 2),
+  };
+  const parsed = parseCoverageSummary(input, "report.json");
+
+  expect(parsed.total.lines).toEqual({ covered: 1, total: 2 });
+  expect(parsed.total.lines).not.toBe(input.total.lines);
+  expect(() =>
+    parseCoverageSummary(
+      { ...input, "packages/core/src/index.ts": metrics(Number.NaN, 2) },
+      "report.json",
+    ),
+  ).toThrow("missing valid statements counts");
+});
+
+test("classifies relative workspace paths and rejects sibling paths", () => {
+  const root = resolve(".");
+
+  expect(packageForPath("packages/core/src/index.ts", root)).toBe("packages/core");
+  expect(packageForPath("docs/.vitepress/theme/editor.vue", root)).toBe("docs/.vitepress");
+  expect(packageForPath("syntaxes/cssdoc/tmlanguage/scripts/generate.mts", root)).toBe(
+    "syntaxes/cssdoc/tmlanguage",
+  );
+  expect(() => packageForPath("../outside.ts", root)).toThrow("outside the workspace");
+});
 
 test("groups authored source paths, reconciles totals, and records inapplicable metrics", () => {
   const summary = {
@@ -67,7 +97,7 @@ test("groups authored source paths, reconciles totals, and records inapplicable 
   );
 });
 
-test.each([
+test.each<[unknown, string]>([
   [{ total: metrics(0, 0) }, "no source files"],
   [
     { total: metrics(0, 0), [resolve("scripts/empty.mjs")]: metrics(0, 0) },
@@ -80,6 +110,18 @@ test.each([
   ],
   [
     { total: metrics(2, 1), [resolve("scripts/invalid.mjs")]: metrics(2, 1) },
+    "missing valid statements counts",
+  ],
+  ...[-1, 0.5, Number.MAX_SAFE_INTEGER + 1, "1"].map((count): [unknown, string] => [
+    { total: metrics(0, 1), [resolve("scripts/invalid.mjs")]: metrics(count, 1) },
+    "missing valid statements counts",
+  ]),
+  [
+    {
+      total: metrics(0, 1),
+      [resolve("packages/core/src/one.ts")]: metrics(0, Number.MAX_SAFE_INTEGER),
+      [resolve("packages/core/src/two.ts")]: metrics(0, 1),
+    },
     "missing valid statements counts",
   ],
   [

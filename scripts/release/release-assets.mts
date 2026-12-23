@@ -19,11 +19,12 @@ import { assertSafeDocsArchive } from "./docs-candidate.mts";
 import { assertCandidatePaths, CandidateSet, readNpmCandidates } from "./npm-candidates.mts";
 import { readRootReleaseNotes } from "./release-notes.mts";
 import { VsixEvidence } from "./vsix-evidence.mts";
+import { isVsixTarget, VSIX_TARGETS, vsixFilename } from "./vsix-targets.mts";
 import { assertZedCandidate } from "./zed-candidate.mts";
 
 /** Complete byte inventory; CI success is authorized independently through Actions. */
 const baseAssetSetDefinition = {
-  schemaVersion: "1",
+  schemaVersion: "2",
   sourceSha: "string.hex == 40",
   version: "string.semver",
   editorVersion: "string.semver",
@@ -52,12 +53,12 @@ const baseAssetSetDefinition = {
 const assetSetDefinition: typeof baseAssetSetDefinition & {
   readonly ci: typeof ciProvenanceDefinition;
   readonly npm: typeof CandidateSet;
-  readonly vsix: typeof VsixEvidence;
+  readonly vsix: [typeof VsixEvidence, "[]"];
 } = {
   ...baseAssetSetDefinition,
   ci: ciProvenanceDefinition,
   npm: CandidateSet,
-  vsix: VsixEvidence,
+  vsix: [VsixEvidence, "[]"],
 };
 
 /** Shared producer/consumer record for exact release bytes. */
@@ -90,7 +91,7 @@ export function releaseAssetFiles(
   assertCandidatePaths(manifest.npm);
   const files: Array<Pick<Asset, "kind" | "filename">> = [
     ...manifest.npm.artifacts.map(({ filename }) => ({ kind: "npm" as const, filename })),
-    { kind: "vsix", filename: "cssdoc.vsix" },
+    ...VSIX_TARGETS.map((target) => ({ kind: "vsix" as const, filename: vsixFilename(target) })),
     { kind: "zed", filename: `cssdoc-zed-${manifest.version}.tar.gz` },
     { kind: "docs", filename: "docs.tar.gz" },
     { kind: "notes", filename: "release-notes.md" },
@@ -124,9 +125,6 @@ function assertReleaseAssetManifest(root: string, manifest: typeof ReleaseAssets
     manifest.npm.ci,
     manifest.version,
     manifest.editorVersion,
-    manifest.vsix.version,
-    manifest.vsix.serverVersion,
-    manifest.vsix.vscodeVersion,
     manifest.node,
     manifest.platform,
     manifest.architecture,
@@ -138,15 +136,25 @@ function assertReleaseAssetManifest(root: string, manifest: typeof ReleaseAssets
     manifest.ci,
     versions.version,
     versions.editorVersion,
-    versions.editorVersion,
-    versions.version,
-    versions.vscodeVersion,
     manifest.npm.node,
     manifest.npm.platform,
     manifest.npm.architecture,
   ];
   if (!isDeepStrictEqual(actual, expected)) {
     throw new Error("Release assets lack matching clean source/version/CI identity.");
+  }
+  const targets = manifest.vsix.map(({ target }) => target).toSorted();
+  if (
+    !isDeepStrictEqual(targets, [...VSIX_TARGETS].toSorted()) ||
+    manifest.vsix.some(
+      (evidence) =>
+        !isVsixTarget(evidence.target) ||
+        evidence.version !== versions.editorVersion ||
+        evidence.serverVersion !== versions.version ||
+        evidence.vscodeVersion !== versions.vscodeVersion,
+    )
+  ) {
+    throw new Error("Installed VSIX evidence doesn't cover the current desktop targets.");
   }
 }
 
@@ -158,15 +166,22 @@ function assertAssetInventory(manifest: typeof ReleaseAssets.infer): void {
   if (!isDeepStrictEqual(actual, expected)) {
     throw new Error("Missing, unexpected, or duplicate release asset inventory.");
   }
+  const assets = new Map(
+    manifest.artifacts.map(({ filename, sha256, size }) => [filename, { sha256, size }]),
+  );
   for (const npm of manifest.npm.artifacts) {
-    const asset = manifest.artifacts.find((item) => item.filename === npm.filename);
-    if (asset?.sha256 !== npm.sha256 || asset.size !== npm.size) {
+    if (!isDeepStrictEqual(assets.get(npm.filename), { sha256: npm.sha256, size: npm.size })) {
       throw new Error("Release asset inventory differs from verified npm candidates.");
     }
   }
-  const vsix = manifest.artifacts.find((asset) => asset.kind === "vsix");
-  if (vsix?.sha256 !== manifest.vsix.sha256) {
-    throw new Error("VSIX asset doesn't match installed-host evidence.");
+  for (const evidence of manifest.vsix) {
+    if (!isVsixTarget(evidence.target)) {
+      throw new Error("Release assets contain an unsupported VSIX target.");
+    }
+    const installedVsix = assets.get(vsixFilename(evidence.target));
+    if (installedVsix?.sha256 !== evidence.sha256) {
+      throw new Error(`VSIX asset doesn't match installed-host evidence: ${evidence.target}`);
+    }
   }
 }
 

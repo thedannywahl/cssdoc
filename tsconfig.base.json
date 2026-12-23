@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "target": "esnext",
+    "target": "es2026",
     "lib": ["es2026"],
     "moduleDetection": "force",
     "module": "nodenext",

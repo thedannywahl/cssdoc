@@ -62,8 +62,8 @@ function migrateLegacyModifierFlag(
   tag: AuthoredDocTag,
   marker: string,
 ): { edits: SourceMigrationEdit[]; issues: SourceMigrationIssue[] } {
-  const range = tag.span && sourceRangeForSpan(source, tag.span);
-  const proseRange = tag.prose?.span && sourceRangeForSpan(source, tag.prose.span);
+  const range = sourceRangeForSpan(source, tag.span);
+  const proseRange = sourceRangeForSpan(source, tag.prose?.span);
   if (!range || !proseRange) {
     return legacyModifierFlagIssue(marker, range ?? { start: 0, end: source.length });
   }
@@ -102,8 +102,8 @@ function modifierRelationshipRange(
   tag: AuthoredDocTag,
   prose: string,
 ): CssDocConfigMigrationRange | undefined {
-  const tagRange = tag.span && sourceRangeForSpan(source, tag.span);
-  const proseRange = tag.prose?.span && sourceRangeForSpan(source, tag.prose.span);
+  const tagRange = sourceRangeForSpan(source, tag.span);
+  const proseRange = sourceRangeForSpan(source, tag.prose?.span);
   if (
     !tagRange ||
     !proseRange ||
@@ -136,6 +136,20 @@ function legacyReplacementMatchesCss(
   return cssKey.status === "valid" && targetKey.status === "valid" && cssKey.key === targetKey.key;
 }
 
+/** Validates both CSS-backed endpoints and any CSS-owned replacement. */
+function legacyModifierLinkMatchesCss(
+  index: ReturnType<typeof createIndex>,
+  record: ReturnType<typeof createIndex>["records"][number],
+  source: string,
+  target: string,
+  deprecated: boolean,
+): boolean {
+  const sourceSelector = legacyEffectSource(index, record, source);
+  const targetSelector = legacyEffectSource(index, record, target);
+  if (!sourceSelector || !targetSelector) return false;
+  return !deprecated || legacyReplacementMatchesCss(index, record, sourceSelector, targetSelector);
+}
+
 /** Converts a relationship consisting solely of a legacy, unlabelled target link. */
 function legacyModifierLinkEdit(
   source: string,
@@ -148,12 +162,14 @@ function legacyModifierLinkEdit(
   const remainder = prose.slice(marker.length).trim();
   const link = CSSDOC_LEGACY_INLINE_LINK.exec(remainder);
   if (link?.[0] !== remainder || !link.groups.reference) return undefined;
-  const sourceSelector = legacyEffectSource(index, record, tag.argument.trim());
-  const targetSelector = legacyEffectSource(index, record, link.groups.reference);
-  if (!sourceSelector || !targetSelector) return undefined;
   if (
-    marker === "@deprecated" &&
-    !legacyReplacementMatchesCss(index, record, sourceSelector, targetSelector)
+    !legacyModifierLinkMatchesCss(
+      index,
+      record,
+      tag.argument.trim(),
+      link.groups.reference,
+      marker === "@deprecated",
+    )
   ) {
     return undefined;
   }
@@ -180,11 +196,12 @@ function inspectLegacyModifierRelationship(
   }
   if (prose === "@deprecated") return migrateLegacyModifierFlag(source, tag, "@deprecated");
   const edit = legacyModifierLinkEdit(source, index, record, tag, prose);
-  if (edit && prose.startsWith("@alias ")) {
-    const range = (tag.span && sourceRangeForSpan(source, tag.span)) ?? {
-      start: 0,
-      end: source.length,
-    };
+  if (edit && !prose.startsWith("@alias ")) return { edits: [edit], issues: [] };
+  const range = sourceRangeForSpan(source, tag.span) ?? {
+    start: 0,
+    end: source.length,
+  };
+  if (edit) {
     return {
       edits: [edit],
       issues: [
@@ -197,11 +214,6 @@ function inspectLegacyModifierRelationship(
       ],
     };
   }
-  if (edit) return { edits: [edit], issues: [] };
-  const range = (tag.span && sourceRangeForSpan(source, tag.span)) ?? {
-    start: 0,
-    end: source.length,
-  };
   return {
     edits: [],
     issues: [
@@ -264,7 +276,7 @@ function inspectLegacyEffectTag(
         code: "ambiguous-legacy-syntax",
         reason:
           "Review the legacy @affects source and target before converting it to a typed @affects block.",
-        ...((tag.span && sourceRangeForSpan(source, tag.span)) ?? { start: 0, end: source.length }),
+        ...(sourceRangeForSpan(source, tag.span) ?? { start: 0, end: source.length }),
       },
     ],
   };
@@ -278,11 +290,24 @@ function legacyEffectEdit(
   tag: AuthoredDocTag,
   prose: string,
 ): SourceMigrationEdit | undefined {
-  const range = tag.span && sourceRangeForSpan(source, tag.span);
-  const proseRange = tag.prose?.span && sourceRangeForSpan(source, tag.prose.span);
+  const range = sourceRangeForSpan(source, tag.span);
+  const proseRange = sourceRangeForSpan(source, tag.prose?.span);
   if (!range || !proseRange || source.slice(proseRange.start, proseRange.end) !== prose) {
     return undefined;
   }
+  return legacyEffectEditForRanges(source, index, record, tag, prose, range, proseRange);
+}
+
+/** Builds a legacy affects edit after source ranges have been validated. */
+function legacyEffectEditForRanges(
+  source: string,
+  index: ReturnType<typeof createIndex>,
+  record: ReturnType<typeof createIndex>["records"][number],
+  tag: AuthoredDocTag,
+  prose: string,
+  range: { start: number; end: number },
+  proseRange: { start: number; end: number },
+): SourceMigrationEdit | undefined {
   const selector = legacyEffectSource(index, record, tag.argument.trim());
   const target = legacyEffectTarget(index, prose.slice("@affects".length).trim());
   const lineStart = source.lastIndexOf("\n", range.start - 1) + 1;

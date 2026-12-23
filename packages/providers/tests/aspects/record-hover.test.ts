@@ -3,62 +3,46 @@ import { expect, test } from "vite-plus/test";
 
 import { hoverForClass } from "../../src/index.ts";
 
-test("record hover includes part pseudos with their owner, alias, and CSS selector", () => {
-  const index = createIndex(`/** @component card
+test.each([
+  {
+    title: "includes part pseudos with their owner, alias, and CSS selector",
+    css: `/** @component card
  * @part .card__body {@as body} - Body.
  * @pseudo body::before {@as decoration} - Public decoration.
  */ .card {}
-.card__body::before {}`);
-  const compact = hoverForClass("card", "card", index, "compact")?.contents;
-  const full = hoverForClass(
-    "card",
-    "card",
-    index,
-    "full",
-    undefined,
-    undefined,
-    undefined,
-    "markdown",
-  )?.contents;
-
-  expect(compact).toContain("1 pseudo-elements");
-  expect(full).toContain("`.card__body::before` (part: `body`; as `decoration`)");
-  expect(full).toContain("Public decoration.");
-});
-
-test("record hover counts and displays part states with their owner", () => {
-  const index = createIndex(`/** @component card
+.card__body::before {}`,
+    compact: "1 pseudo-elements",
+    detail: "`.card__body::before` (part: `body`; as `decoration`)",
+    prose: "Public decoration.",
+  },
+  {
+    title: "counts and displays part states with their owner",
+    css: `/** @component card
  * @part .card__body {@as body} - Body.
  * @cssstate body:disabled - Body disabled.
  */ .card:disabled {}
-.card__body:disabled {}`);
-  const compact = hoverForClass("card", "card", index, "compact")?.contents;
-  const full = hoverForClass(
-    "card",
-    "card",
-    index,
-    "full",
-    undefined,
-    undefined,
-    undefined,
-    "markdown",
-  )?.contents;
-
-  expect(compact).toContain("2 states");
-  expect(full).toContain("`.card__body:disabled` (part: `body`)");
-  expect(full).toContain("Body disabled.");
-});
-
-test("record hover counts part modifiers and shows their CSS selectors and owners", () => {
-  const index = createIndex(`/** @component card
+.card__body:disabled {}`,
+    compact: "2 states",
+    detail: "`.card__body:disabled` (part: `body`)",
+    prose: "Body disabled.",
+  },
+  {
+    title: "counts part modifiers and shows their CSS selectors and owners",
+    css: `/** @component card
  * @part .card__body {@as body} - Body.
  * @modifier .card__body--compact {@as condensed} - Compact body.
  */ .card {}
 .card--wide {}
 .card__body {}
-.card__body--compact {}`);
-  const compact = hoverForClass("card", "card", index, "compact")?.contents;
-  const full = hoverForClass(
+.card__body--compact {}`,
+    compact: "2 modifiers",
+    detail: "`condensed` (`.card__body--compact`) (part: `body`)",
+    prose: "Compact body.",
+  },
+])("record hover $title", ({ css, compact, detail, prose }) => {
+  const index = createIndex(css);
+  const compactHover = hoverForClass("card", "card", index, "compact")?.contents;
+  const fullHover = hoverForClass(
     "card",
     "card",
     index,
@@ -69,9 +53,9 @@ test("record hover counts part modifiers and shows their CSS selectors and owner
     "markdown",
   )?.contents;
 
-  expect(compact).toContain("2 modifiers");
-  expect(full).toContain("`condensed` (`.card__body--compact`) (part: `body`)");
-  expect(full).toContain("Compact body.");
+  expect(compactHover).toContain(compact);
+  expect(fullHover).toContain(detail);
+  expect(fullHover).toContain(prose);
 });
 
 test("record hovers render missing prose references as labels", () => {

@@ -2,12 +2,24 @@ import {
   CSSDOC_MODEL_SCHEMA_VERSION,
   CssDocConfiguration,
   CssDocTagDefinition,
+  type CssDocCustomBlockContract,
   parseCssDocs,
 } from "@cssdoc/core";
 import { Ajv } from "ajv";
 import { expect, test } from "vite-plus/test";
 
 import { createCustomBlockProfileSchema } from "../../core/src/index.ts";
+
+function profileFixture(tagName: string, contract: CssDocCustomBlockContract, css: string) {
+  const configuration = new CssDocConfiguration();
+  configuration.addTagDefinition(
+    new CssDocTagDefinition({ tagName, syntaxKind: "block", customBlock: contract }),
+  );
+  const entries = parseCssDocs(css, { configuration });
+  const snapshot = { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
+  const validate = new Ajv({ strict: false }).compile(createCustomBlockProfileSchema([contract]));
+  return { entries, snapshot, validate };
+}
 
 test("validates a Draft-07 profile against portable declarations", () => {
   const contract = {
@@ -16,15 +28,11 @@ test("validates a Draft-07 profile against portable declarations", () => {
     placement: "header",
     value: { kind: "enum", values: ["high", "low"] },
   } as const;
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({ tagName: "priority", syntaxKind: "block", customBlock: contract }),
+  const { entries, snapshot, validate } = profileFixture(
+    "priority",
+    contract,
+    "/** @component button\n * @priority high\n */ .button {}",
   );
-  const entries = parseCssDocs("/** @component button\n * @priority high\n */ .button {}", {
-    configuration,
-  });
-  const snapshot = { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
-  const validate = new Ajv({ strict: false }).compile(createCustomBlockProfileSchema([contract]));
 
   expect(validate(snapshot)).toBe(true);
 
@@ -52,15 +60,11 @@ test("accepts optional missing values and rejects invalid list elements", () => 
     optional: true,
     value: { kind: "list", items: { kind: "boolean" } },
   } as const;
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({ tagName: "labels", syntaxKind: "block", customBlock: contract }),
+  const { entries, snapshot, validate } = profileFixture(
+    "labels",
+    contract,
+    "/** @component button\n * @labels\n */ .button {}",
   );
-  const entries = parseCssDocs("/** @component button\n * @labels\n */ .button {}", {
-    configuration,
-  });
-  const snapshot = { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
-  const validate = new Ajv({ strict: false }).compile(createCustomBlockProfileSchema([contract]));
 
   expect(validate(snapshot)).toBe(true);
 
@@ -84,15 +88,11 @@ test("validates integer values and rejects conflicting declaration revisions", (
     placement: "either",
     value: { kind: "integer" },
   } as const;
-  const configuration = new CssDocConfiguration();
-  configuration.addTagDefinition(
-    new CssDocTagDefinition({ tagName: "count", syntaxKind: "block", customBlock: contract }),
+  const { entries, snapshot, validate } = profileFixture(
+    "count",
+    contract,
+    "/** @component card\n * @count 3\n */ .card {}",
   );
-  const entries = parseCssDocs("/** @component card\n * @count 3\n */ .card {}", {
-    configuration,
-  });
-  const snapshot = { modelSchemaVersion: CSSDOC_MODEL_SCHEMA_VERSION, entries };
-  const validate = new Ajv({ strict: false }).compile(createCustomBlockProfileSchema([contract]));
 
   expect(validate(snapshot)).toBe(true);
 

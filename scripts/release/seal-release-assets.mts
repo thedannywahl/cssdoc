@@ -12,6 +12,7 @@ import { readNpmCandidates } from "./npm-candidates.mts";
 import { readReleaseAssets, ReleaseAssets, releaseAssetVersions } from "./release-assets.mts";
 import { readRootReleaseNotes } from "./release-notes.mts";
 import { VsixEvidence } from "./vsix-evidence.mts";
+import { VSIX_TARGETS, vsixFilename } from "./vsix-targets.mts";
 
 /** Read a single known member without extracting archive-controlled paths. */
 function zipMember(zip: string, member: string): Buffer {
@@ -38,16 +39,65 @@ function retainSealedAssets(
   return output;
 }
 
+/** Bind every platform package to its hash-bound installed-host evidence. */
+function collectVsixCandidates(
+  context: Parameters<typeof downloadCiArtifact>[0],
+  sourceSha: string,
+  editorZip: string,
+  directory: string,
+): {
+  packages: Array<{
+    target: (typeof VSIX_TARGETS)[number];
+    filename: string;
+    bytes: Buffer;
+  }>;
+  evidence: Array<typeof VsixEvidence.infer>;
+} {
+  const packages: Array<{
+    target: (typeof VSIX_TARGETS)[number];
+    filename: string;
+    bytes: Buffer;
+  }> = [];
+  const evidenceEntries: Array<typeof VsixEvidence.infer> = [];
+  const docs = ".release-artifacts/docs-candidate/docs.tar.gz";
+  for (const target of VSIX_TARGETS) {
+    const filename = vsixFilename(target);
+    const member = `servers/vscode/${filename}`;
+    const archive =
+      target === "linux-x64"
+        ? editorZip
+        : downloadCiArtifact(context, sourceSha, `vsix-${target}`, directory);
+    const bytes = zipMember(archive, member);
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const report = `.release-artifacts/vsix-${target}-${sha256}.json`;
+    assertArtifactZip(archive, target === "linux-x64" ? [member, report, docs] : [member, report]);
+    const reportEvidence = VsixEvidence.assert(
+      JSON.parse(zipMember(archive, report).toString("utf8")),
+    );
+    if (reportEvidence.target !== target || reportEvidence.sha256 !== sha256) {
+      throw new Error(`VSIX bytes don't match installed-host evidence for ${target}.`);
+    }
+    packages.push({ target, filename, bytes });
+    evidenceEntries.push(reportEvidence);
+  }
+  return { packages, evidence: evidenceEntries };
+}
+
+/** Reads the exact source commit that the CI-produced assets must match. */
+function sourceCommit(root: string): string {
+  return execFileSync("git", ["rev-parse", "--verify", "HEAD^{commit}"], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim();
+}
+
 /** Seal only this run's verified producer bytes; publication authorization runs later. */
 export function sealReleaseAssets(root: string, input: unknown): string {
   const context = CiProvenance.assert(input);
   if (context.event === "pull_request") {
     throw new Error("Sealed release assets require branch-produced candidates.");
   }
-  const sourceSha = execFileSync("git", ["rev-parse", "--verify", "HEAD^{commit}"], {
-    cwd: root,
-    encoding: "utf8",
-  }).trim();
+  const sourceSha = sourceCommit(root);
   const versions = releaseAssetVersions(root);
   using temporary = mkdtempDisposableSync(join(tmpdir(), "cssdoc-seal-assets-"));
   const npmZip = downloadCiArtifact(context, sourceSha, "npm-candidates", temporary.path);
@@ -62,12 +112,13 @@ export function sealReleaseAssets(root: string, input: unknown): string {
     "editor-docs-candidates",
     temporary.path,
   );
-  const vsixBytes = zipMember(editorZip, "servers/vscode/cssdoc.vsix");
-  const vsixHash = createHash("sha256").update(vsixBytes).digest("hex");
-  const report = `.release-artifacts/vsix-${vsixHash}.json`;
   const docs = ".release-artifacts/docs-candidate/docs.tar.gz";
-  assertArtifactZip(editorZip, ["servers/vscode/cssdoc.vsix", report, docs]);
-  const vsix = VsixEvidence.assert(JSON.parse(zipMember(editorZip, report).toString("utf8")));
+  const { packages: vsixPackages, evidence: vsixEvidence } = collectVsixCandidates(
+    context,
+    sourceSha,
+    editorZip,
+    temporary.path,
+  );
   const zedZip = downloadCiArtifact(context, sourceSha, "zed-candidates", temporary.path);
   const zed = `cssdoc-zed-${versions.version}.tar.gz`;
   assertArtifactZip(zedZip, [zed]);
@@ -77,7 +128,11 @@ export function sealReleaseAssets(root: string, input: unknown): string {
       filename: asset.filename,
       bytes: readFileSync(join(packages.directory, asset.filename)),
     })),
-    { kind: "vsix" as const, filename: "cssdoc.vsix", bytes: vsixBytes },
+    ...vsixPackages.map(({ filename, bytes }) => ({
+      kind: "vsix" as const,
+      filename,
+      bytes,
+    })),
     { kind: "zed" as const, filename: zed, bytes: zipMember(zedZip, zed) },
     { kind: "docs" as const, filename: "docs.tar.gz", bytes: zipMember(editorZip, docs) },
     {
@@ -87,7 +142,7 @@ export function sealReleaseAssets(root: string, input: unknown): string {
     },
   ];
   const manifest = ReleaseAssets.assert({
-    schemaVersion: 1,
+    schemaVersion: 2,
     sourceSha,
     version: versions.version,
     editorVersion: versions.editorVersion,
@@ -98,7 +153,7 @@ export function sealReleaseAssets(root: string, input: unknown): string {
     architecture: npm.architecture,
     gates: { packages: true, smoke: true, vsix: true, zed: true, search: true },
     npm,
-    vsix,
+    vsix: vsixEvidence,
     artifacts: payloads.map(({ kind, filename, bytes }) => ({
       kind,
       filename,

@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import type * as ChildProcess from "node:child_process";
 import {
   mkdirSync,
   readFileSync,
@@ -12,9 +11,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 
 import { candidateCheckout, packFixtureArchive } from "./fixtures/candidate-checkout.mts";
+import { nativeExecution } from "./fixtures/native-execution.mts";
+import { trackFixtureDirectories } from "./fixtures/test-directories.mts";
 import {
   assertSafeNpmArchive,
   CandidateSet,
@@ -28,19 +29,10 @@ vi.mock(import("node:child_process"), async (original) => ({
     throw new Error("Unexpected child process call");
   }),
 }));
-const directories: string[] = [];
-
-afterEach(() => {
-  vi.mocked(execFileSync).mockReset();
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
+const directories = trackFixtureDirectories(() => vi.mocked(execFileSync).mockReset());
 
 async function fixture() {
-  const native = await vi.importActual<typeof ChildProcess>("node:child_process");
-  const executeFixture = (command: string, args: string[], options?: { cwd?: string }) =>
-    native.execFileSync(command, args, { ...options, encoding: "utf8" });
+  const { native, executeFixture } = await nativeExecution();
   const root = candidateCheckout(executeFixture, directories);
   vi.mocked(execFileSync).mockImplementation((command, args = [], options = {}) => {
     if (command !== "vp") {

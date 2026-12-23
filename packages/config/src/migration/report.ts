@@ -179,6 +179,11 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
 }
 
+/** Validates the serialized digest used in migration reports. */
+function isMigrationDigest(value: unknown): value is string {
+  return typeof value === "string" && SHA256.test(value);
+}
+
 /** Narrows a source range from persisted migration data. */
 function isMigrationRange(value: unknown): value is CssDocConfigMigrationRange {
   if (!isRecord(value) || !hasOnlyMigrationRecordKeys(value, ["start", "end"])) return false;
@@ -274,10 +279,8 @@ function parseStructureIgnoreContext(
     if (
       !isRecord(entry) ||
       !hasOnlyMigrationRecordKeys(entry, ["id", "sha256"]) ||
-      typeof entry.id !== "string" ||
-      !SHA256.test(entry.id) ||
-      typeof entry.sha256 !== "string" ||
-      !SHA256.test(entry.sha256)
+      !isMigrationDigest(entry.id) ||
+      !isMigrationDigest(entry.sha256)
     ) {
       throw new TypeError("Invalid structure-ignore migration dependency.");
     }
@@ -357,10 +360,8 @@ function parseMigrationFile(value: unknown): CssDocConfigMigrationFile {
   if (
     !isMigrationProjectRelativePath(path) ||
     !isMigrationFileStatus(status) ||
-    typeof beforeSha256 !== "string" ||
-    !SHA256.test(beforeSha256) ||
-    typeof afterSha256 !== "string" ||
-    !SHA256.test(afterSha256) ||
+    !isMigrationDigest(beforeSha256) ||
+    !isMigrationDigest(afterSha256) ||
     !Array.isArray(issues)
   ) {
     throw new TypeError("Invalid migration file fields.");

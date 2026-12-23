@@ -1,0 +1,6 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "cssdoc ignore file",
+  "description": "The decoded text of a .cssdocignore file. Lines use Git ignore patterns relative to the project configuration directory. This schema describes the text value, not its individual patterns.",
+  "type": "string"
+}

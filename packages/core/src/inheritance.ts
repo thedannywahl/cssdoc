@@ -335,12 +335,13 @@ export function resolveDocumentationInheritance(
     const cached = resolved.get(entry);
     if (cached) return cached;
     if (resolving.has(entry)) return { ...entry, inheritance: { status: "cycle" } };
-    if (!entry.extends?.trim()) {
+    const source = entry.extends?.trim();
+    if (!source) {
       resolved.set(entry, entry);
       return entry;
     }
     resolving.add(entry);
-    const inherited = inheritanceBase(entry, entriesByName, resolve);
+    const inherited = inheritanceBase(source, entriesByName, resolve);
     resolving.delete(entry);
     const copy =
       inherited.status === "resolved"
@@ -358,14 +359,12 @@ export function resolveDocumentationInheritance(
 
 /** Resolves an unambiguous inheritance source. */
 function inheritanceBase(
-  entry: CssDocEntry,
+  source: string,
   entriesByName: ReadonlyMap<string, CssDocEntry[]>,
   resolve: (entry: CssDocEntry) => CssDocEntry,
 ):
   | { status: "resolved"; entry: CssDocEntry }
   | { status: "missing" | "ambiguous" | "cycle" | "unavailable" } {
-  const source = entry.extends?.trim();
-  if (!source) return { status: "unavailable" };
   const parsed = parseReference(source);
   if (!parsed.ok || parsed.reference.member || parsed.reference.scope.kind !== "workspace") {
     return { status: "unavailable" };
@@ -377,6 +376,8 @@ function inheritanceBase(
   if (bases.length === 0) return { status: "missing" };
   if (bases.length > 1) return { status: "ambiguous" };
   const base = resolve(bases[0]);
-  const status = base.inheritance?.status;
-  return status && status !== "resolved" ? { status } : { status: "resolved", entry: base };
+  if (base.inheritance && base.inheritance.status !== "resolved") {
+    return { status: base.inheritance.status };
+  }
+  return { status: "resolved", entry: base };
 }

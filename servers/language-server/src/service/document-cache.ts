@@ -9,4 +9,8 @@ export class DocumentCache<T> {
   close(path: string): void {
     this.documents.delete(path);
   }
+
+  protected rememberOpenDocument(path: string | undefined, value: T): void {
+    if (path !== undefined && this.documents.has(path)) this.documents.set(path, value);
+  }
 }

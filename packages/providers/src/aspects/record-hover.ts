@@ -642,10 +642,11 @@ function addRecordHoverReferences(entry: RecordHoverEntry, context: RecordHoverC
 
 /** Renders the record structure section and its variants. */
 function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverContext): string[] {
+  const variants = entry.structureVariants ?? [];
   const mode = hoverSectionMode(
     context,
     "structure",
-    Boolean(entry.structure?.length || entry.structureVariants?.length),
+    Boolean(entry.structure?.length || variants.length > 0),
   );
   if (mode === "skip") return [];
   const fragment = ["", bold(`${context.icon("list-tree")}Structure`)];
@@ -656,31 +657,30 @@ function recordStructureFragment(entry: RecordHoverEntry, context: RecordHoverCo
   if (entry.structureDescription) {
     fragment.push("", hoverDescription(entry, entry.structureDescription, context.references));
   }
-  if (entry.structureVariants?.length) {
-    fragment.push("", `${MARKDOWN_BACKTICK_FENCE_TEXT}css`);
-    entry.structureVariants.forEach((variant, index) => {
+  fragment.push("", `${MARKDOWN_BACKTICK_FENCE_TEXT}css`);
+  if (variants.length > 0) {
+    variants.forEach((variant, index) => {
       if (index > 0) fragment.push("");
       fragment.push(
         `${FORWARD_SLASH_CHAR}${ASTERISK_CHAR} Variant: ${variant.name ?? `Variant ${index + 1}`} ${COMMENT_END_TEXT}`,
         ...renderStructureTree(variant.nodes),
       );
     });
-    fragment.push(MARKDOWN_BACKTICK_FENCE_TEXT);
-    return escapeHoverProse(fragment.join("\n")).split("\n");
+  } else {
+    fragment.push(...renderStructureTree(entry.structure ?? []));
   }
-  fragment.push(
-    "",
-    `${MARKDOWN_BACKTICK_FENCE_TEXT}css`,
-    ...renderStructureTree(entry.structure ?? []),
-    MARKDOWN_BACKTICK_FENCE_TEXT,
-  );
+  fragment.push(MARKDOWN_BACKTICK_FENCE_TEXT);
   return escapeHoverProse(fragment.join("\n")).split("\n");
 }
 
 /** Formats an example according to its prose mode and inferred language. */
-function formatRecordExample(text: string, mode: string | undefined): string {
-  if (mode === "plain") return plainHoverProse(text);
-  if (mode === "markdown") return unescapeInlineOpeners(text, "markdown");
+function formatRecordExample(
+  { text, prose }: RecordHoverEntry["examples"][number],
+  references: HoverReferenceContext,
+): string {
+  if (prose?.links?.length) return hoverLinkedProse(prose, references);
+  if (prose?.mode === "plain") return plainHoverProse(text);
+  if (prose?.mode === "markdown") return unescapeInlineOpeners(text, "markdown");
   const example = text.trim();
   if (MARKDOWN_BACKTICK_FENCE_LINE_PREFIX.exec(example) !== null) return example;
   const language = example.includes(LESS_THAN_CHAR) ? "html" : "css";
@@ -703,10 +703,7 @@ function recordExamplesFragment(
   }
   for (const exampleIndex of examples) {
     const example = entry.examples[exampleIndex];
-    const text = example.prose?.links?.length
-      ? hoverLinkedProse(example.prose, context.references)
-      : formatRecordExample(example.text, example.prose?.mode);
-    const formatted = escapeHoverProse(text);
+    const formatted = escapeHoverProse(formatRecordExample(example, context.references));
     fragment.push(
       "",
       example.private || example.prose?.private ? privateHoverLabel(formatted) : formatted,

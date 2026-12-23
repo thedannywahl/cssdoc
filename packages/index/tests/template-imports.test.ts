@@ -106,3 +106,37 @@ test("prefers an exact source and refuses duplicate export names", () => {
     })[0],
   ).toMatchObject({ status: "unresolved", reason: "ambiguous" });
 });
+
+test.each([
+  ["./button.js", "ui/button.ts"],
+  ["./button.mjs", "ui/button.mts"],
+  ["./button.cjs", "ui/button.cts"],
+])("resolves %s to its TypeScript source", (specifier, targetSourceKey) => {
+  const imports = [{ owner: card, importedName: "Button", specifier, start: 1, end: 2 }];
+  const modules = [
+    source("ui/card.ts", imports),
+    source(targetSourceKey, [], [{ exportedName: "Button", entry: button, kind: "component" }]),
+  ];
+
+  expect(resolveTemplateImports(modules, { complete: true })[0]).toMatchObject({
+    status: "resolved",
+    targetSourceKey,
+  });
+});
+
+test("does not resolve malformed relative specifiers or missing host-resolved sources", () => {
+  const imports = [
+    "./nested//button",
+    "./button?raw",
+    "./button#fragment",
+    String.raw`./button\index`,
+  ].map((specifier) => ({ owner: card, importedName: "Button", specifier, start: 1, end: 2 }));
+  const modules = [source("ui/card.ts", imports)];
+
+  expect(resolveTemplateImports(modules, { complete: true })).toMatchObject(
+    imports.map(() => ({ status: "unresolved", reason: "module" })),
+  );
+  expect(
+    resolveTemplateImports(modules, { complete: true, resolveModule: () => "ui/missing.ts" }),
+  ).toMatchObject(imports.map(() => ({ status: "unresolved", reason: "module" })));
+});

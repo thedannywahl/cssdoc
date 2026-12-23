@@ -107,7 +107,17 @@ export function semanticDocCommentTokens(
   projected: string,
   configuration: CssDocConfiguration | undefined,
 ): LspSemanticToken[] {
-  return highlightDocComments(projected, configuration).flatMap((highlight) => {
+  const highlights = highlightDocComments(projected, configuration).toSorted(
+    (left, right) => left.start - right.start || left.end - right.end,
+  );
+  const accepted: typeof highlights = [];
+  for (const highlight of highlights) {
+    const previous = accepted.at(-1);
+    if (previous && highlight.start < previous.end) continue;
+    if (previous && highlight.start === previous.start && highlight.end === previous.end) continue;
+    accepted.push(highlight);
+  }
+  return accepted.flatMap((highlight) => {
     const token = semanticHighlightToken(positionAt, highlight);
     return token ? [token] : [];
   });

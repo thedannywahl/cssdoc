@@ -201,32 +201,37 @@ test("indexes scoped escaped part and modifier selectors at their source rules",
   expect(card.memberSpans.get("modifier:card--active")?.start.line).toBe(5);
 });
 
-test("indexes escaped BEM parts at their actual selector, not attribute text", () => {
-  const index = createIndex(
-    `/** @component card */\n.card {}\n` +
+test.each([
+  {
+    name: "indexes escaped BEM parts at their actual selector, not attribute text",
+    css:
+      `/** @component card */\n.card {}\n` +
       `.card[data-label=".card__title"] {}\n.card\\5f \\5f title {}`,
-  );
-
-  expect(index.location("card", memberKey("part", "card__title"))?.span.start.line).toBe(4);
-});
-
-test("indexes suffix modifiers at class selectors, not attribute text", () => {
-  const index = createIndex(
-    `/** @component card */\n.card {}\n` +
+    spans: [{ key: memberKey("part", "card__title"), line: 4 }],
+  },
+  {
+    name: "indexes suffix modifiers at class selectors, not attribute text",
+    css:
+      `/** @component card */\n.card {}\n` +
       `.card[data-label=".card--active"] {}\n.card\\2d \\2d active {}`,
-  );
-
-  expect(index.location("card", memberKey("modifier", "card--active"))?.span.start.line).toBe(4);
-});
-
-test("indexes classes preceding nested pseudo functions", () => {
-  const index = createIndex(
-    `/** @component card */\n.card {}\n` +
+    spans: [{ key: memberKey("modifier", "card--active"), line: 4 }],
+  },
+  {
+    name: "indexes classes preceding nested pseudo functions",
+    css:
+      `/** @component card */\n.card {}\n` +
       `.card--wide:not(:is(.other)) {}\n.card__title:not(:is(.other)) {}`,
-  );
+    spans: [
+      { key: memberKey("modifier", "card--wide"), line: 3 },
+      { key: memberKey("part", "card__title"), line: 4 },
+    ],
+  },
+])("$name", ({ css, spans }) => {
+  const index = createIndex(css);
 
-  expect(index.location("card", memberKey("modifier", "card--wide"))?.span.start.line).toBe(3);
-  expect(index.location("card", memberKey("part", "card__title"))?.span.start.line).toBe(4);
+  for (const { key, line } of spans) {
+    expect(index.location("card", key)?.span.start.line).toBe(line);
+  }
 });
 
 test("indexes chained modifiers at class selectors, not attribute text", () => {

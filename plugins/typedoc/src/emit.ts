@@ -136,13 +136,13 @@ function cssBuildOptions(options: EmitCssApiOptions) {
 /** Resolves page-level options with explicit values taking precedence over config defaults. */
 function pageOptions(options: EmitCssApiOptions, outSubdir: string) {
   // Explicit options override the config file, which supplies the shared render defaults.
-  const render = options.configFile?.render;
-  const baseHref = options.baseHref ?? render?.baseHref ?? `${outSubdir}/`;
+  const render = options.configFile?.render ?? {};
+  const baseHref = options.baseHref ?? render.baseHref ?? `${outSubdir}/`;
   const configuration = options.configuration ?? options.configFile?.toConfiguration();
-  const sectionOrder = resolveSectionOrder(options, render?.sectionOrder);
-  const headingPrefix = options.headingPrefix ?? render?.headingPrefix;
+  const sectionOrder = resolveSectionOrder(options, render.sectionOrder);
+  const headingPrefix = options.headingPrefix ?? render.headingPrefix;
   const includeInternal =
-    "includeInternal" in options ? options.includeInternal : render?.includeInternal;
+    "includeInternal" in options ? options.includeInternal : render.includeInternal;
   return { baseHref, configuration, sectionOrder, headingPrefix, includeInternal };
 }
 
@@ -167,13 +167,13 @@ function isRemarkSection(name: string): name is SectionKey {
 
 /** Resolves structure and grouping defaults from explicit options and config. */
 function renderDefaults(options: EmitCssApiOptions) {
-  const render = options.configFile?.render;
+  const render = options.configFile?.render ?? {};
   const configuredExampleFilter =
-    options.exampleFilter === undefined ? render?.exampleFilters?.markdown : options.exampleFilter;
+    options.exampleFilter === undefined ? render.exampleFilters?.markdown : options.exampleFilter;
   return {
-    structureView: options.structureView ?? render?.structureView,
-    structureVariantView: options.structureVariantView ?? render?.structureVariantView,
-    groups: options.groups ?? render?.groups,
+    structureView: options.structureView ?? render.structureView,
+    structureVariantView: options.structureVariantView ?? render.structureVariantView,
+    groups: options.groups ?? render.groups,
     exampleFilter: configuredExampleFilter === "all" ? null : configuredExampleFilter,
   };
 }

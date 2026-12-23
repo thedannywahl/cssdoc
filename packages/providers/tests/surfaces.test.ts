@@ -14,6 +14,12 @@ import {
 } from "../src/index.ts";
 import { index } from "./provider-fixture.ts";
 
+function ambiguousPseudoDiagnostics(css: string) {
+  return lintModel(createIndex(css)).filter(
+    ({ tag, rule }) => tag === "pseudo" && rule === "ambiguous-surface",
+  );
+}
+
 test("undocumented-surface flags a @csspart without a description", () => {
   const css = `/**
  * @component switch - A toggle.
@@ -104,34 +110,28 @@ test("authored @part selectors reject invalid CSS selector subjects", () => {
   expect(diagnostics[0]?.message).toContain("Invalid @part subject");
 });
 
-test("@part attribute selectors match CSS with equivalent spacing and quoting", () => {
+test.each([
+  [
+    "attribute selectors with equivalent spacing and quoting",
+    '[data-layout="x"] {@as container} - The layout container.',
+    ".card[data-layout = 'x']",
+  ],
+  [
+    "ID selectors with equivalent escapes",
+    String.raw`#\66 oo {@as icon} - The icon.`,
+    ".card #foo",
+  ],
+  [
+    "class selectors with equivalent escapes",
+    String.raw`.\69 con {@as icon} - The icon.`,
+    ".card .icon",
+  ],
+])("@part %s match CSS", (_description, subject, selector) => {
   const indexed = createIndex(`/** @component card - A card.
- * @part [data-layout="x"] {@as container} - The layout container.
+ * @part ${subject}
  */
 .card {}
-.card[data-layout = 'x'] {}`);
-  const diagnostics = lintModel(indexed);
-
-  expect(diagnostics.map(({ rule }) => rule)).not.toContain("surface-not-found");
-});
-
-test("@part ID selectors match CSS identifiers with equivalent escapes", () => {
-  const indexed = createIndex(`/** @component card - A card.
- * @part #\\66 oo {@as icon} - The icon.
- */
-.card {}
-.card #foo {}`);
-  const diagnostics = lintModel(indexed);
-
-  expect(diagnostics.map(({ rule }) => rule)).not.toContain("surface-not-found");
-});
-
-test("@part class selectors match CSS identifiers with equivalent escapes", () => {
-  const indexed = createIndex(`/** @component card - A card.
- * @part .\\69 con {@as icon} - The icon.
- */
-.card {}
-.card .icon {}`);
+${selector} {}`);
   const diagnostics = lintModel(indexed);
 
   expect(diagnostics.map(({ rule }) => rule)).not.toContain("surface-not-found");
@@ -173,27 +173,18 @@ test("a compound part declaration covers its CSS-derived class without prose", (
   ).toEqual([]);
 });
 
-test("a compound part declaration identifies the CSS-derived class regardless of class order", () => {
+test.each([
+  ["", "card__icon"],
+  [" {@as glyph}", "glyph"],
+])("a compound part retains its identity and prose with alias %s", (alias, name) => {
   const indexed = createIndex(`/** @component card - A card.
- * @part .active.card__icon - The icon.
+ * @part .active.card__icon${alias} - The icon.
  */
 .card {}
 .active.card__icon {}`);
 
   expect(indexed.records[0].entry.parts).toEqual([
-    expect.objectContaining({ name: "card__icon", description: "The icon." }),
-  ]);
-});
-
-test("an explicit part alias retains its prose when another class precedes the CSS-derived part", () => {
-  const indexed = createIndex(`/** @component card - A card.
- * @part .active.card__icon {@as glyph} - The icon.
- */
-.card {}
-.active.card__icon {}`);
-
-  expect(indexed.records[0].entry.parts).toEqual([
-    expect.objectContaining({ name: "glyph", description: "The icon." }),
+    expect.objectContaining({ name, description: "The icon." }),
   ]);
 });
 
@@ -301,17 +292,33 @@ test("@csspart subjects resolve CSS identifier escapes against AST names", () =>
   expect(diagnostics).not.toContainEqual(expect.objectContaining({ rule: "surface-not-found" }));
 });
 
-test("reports ambiguous record references for documented shadow parts and pseudo-elements", () => {
-  const indexed = createIndex(`/** @component card
+test.each([
+  {
+    title: "documented shadow parts and pseudo-elements",
+    css: `/** @component card
  * @csspart thumb - The knob.
  * @pseudo before - Decoration.
  */
 .card::part(thumb), .card::before {}
 /** @component card */
-.other-card {}`);
+.other-card {}`,
+    tags: ["csspart", "pseudo"],
+  },
+  {
+    title: "qualified part surfaces",
+    css: `/** @component card
+ * @pseudo body::before - Decoration.
+ * @cssstate body:disabled - Disabled.
+ */ .card {}
+.card__body::before, .card__body:disabled {}
+/** @component card */ .other {}`,
+    tags: ["pseudo", "cssstate"],
+  },
+])("reports ambiguous record references for $title", ({ css, tags }) => {
+  const indexed = createIndex(css);
   const diagnostics = lintModel(indexed).filter(({ rule }) => rule === "ambiguous-reference");
 
-  expect(diagnostics.map(({ tag }) => tag)).toEqual(expect.arrayContaining(["csspart", "pseudo"]));
+  expect(diagnostics.map(({ tag }) => tag)).toEqual(expect.arrayContaining(tags));
 });
 
 test("surface-not-found flags documented pseudo-elements absent from CSS", () => {
@@ -380,18 +387,6 @@ test("qualified pseudo diagnostics leave root subjects to the root diagnostic", 
   expect(authoredPartPseudoDiagnostic(info, tag, lookup)).toBeUndefined();
 });
 
-test("reports ambiguous record references for qualified part surfaces", () => {
-  const indexed = createIndex(`/** @component card
- * @pseudo body::before - Decoration.
- * @cssstate body:disabled - Disabled.
- */ .card {}
-.card__body::before, .card__body:disabled {}
-/** @component card */ .other {}`);
-  const diagnostics = lintModel(indexed).filter(({ rule }) => rule === "ambiguous-reference");
-
-  expect(diagnostics.map(({ tag }) => tag)).toEqual(expect.arrayContaining(["pseudo", "cssstate"]));
-});
-
 test("reports undocumented part pseudos at their own CSS rules with qualified scaffolds", () => {
   const indexed = createIndex(`/** @component card
  * @part .card__body {@as body} - Body.
@@ -424,50 +419,54 @@ test("keeps part pseudo aliases separate from root pseudo annotations", () => {
 });
 
 test("reports collisions between pseudo documentation aliases on one part", () => {
-  const indexed = createIndex(`/** @component card
+  const css = `/** @component card
  * @pseudo .card__body::before {@as decoration} - Before.
  * @pseudo .card__body::after {@as decoration} - After.
  */ .card {}
-.card__body::before, .card__body::after {}`);
-
-  const diagnostics = lintModel(indexed).filter(
-    (diagnostic) => diagnostic.tag === "pseudo" && diagnostic.rule === "ambiguous-surface",
-  );
+.card__body::before, .card__body::after {}`;
+  const diagnostics = ambiguousPseudoDiagnostics(css);
 
   expect(diagnostics).toHaveLength(2);
 });
 
-test("checks pseudo alias conflicts against the final valid name for each surface", () => {
-  const indexed = createIndex(`/** @component card
+test.each([
+  {
+    name: "checks pseudo aliases against undocumented sibling pseudos",
+    css: `/** @component card
+ * @pseudo .card__body::before {@as decoration} - Before.
+ */ .card {}
+.card__body::before, .card__body::after {}`,
+  },
+  {
+    name: "checks pseudo alias conflicts against the final valid name for each surface",
+    css: `/** @component card
  * @pseudo .card__body::before {@as decoration} - Earlier.
  * @pseudo .card__body::before {@as icon} - Later.
  * @pseudo .card__body::after {@as decoration} - Other.
  */ .card {}
-.card__body::before, .card__body::after {}`);
-
-  expect(lintModel(indexed).filter(({ rule }) => rule === "ambiguous-surface")).toEqual([]);
-});
-
-test("ignores invalid pseudo aliases when checking part alias collisions", () => {
-  const indexed = createIndex(`/** @component card
+.card__body::before, .card__body::after {}`,
+  },
+  {
+    name: "ignores invalid pseudo aliases when checking part alias collisions",
+    css: `/** @component card
  * @pseudo .card__body::before {@as !} - Before.
  * @pseudo .card__body::after {@as marker} - After.
  */ .card {}
-.card__body::before, .card__body::after {}`);
-
-  expect(lintModel(indexed).filter(({ rule }) => rule === "ambiguous-surface")).toEqual([]);
+.card__body::before, .card__body::after {}`,
+  },
+])("$name", ({ css }) => {
+  expect(ambiguousPseudoDiagnostics(css)).toEqual([]);
 });
 
 test("treats equivalent escaped aliases as conflicts only within the same part", () => {
-  const indexed = createIndex(`/** @component card
+  const css = `/** @component card
  * @pseudo .card__body::before {@as decoration} - Before.
  * @pseudo .card__body::after {@as decor\\61 tion} - After.
  * @pseudo .card__footer::before {@as decoration} - Footer.
  */ .card {}
-.card__body::before, .card__body::after, .card__footer::before {}`);
-  const diagnostics = lintModel(indexed).filter(
-    (diagnostic) => diagnostic.tag === "pseudo" && diagnostic.rule === "ambiguous-surface",
-  );
+.card__body::before, .card__body::after, .card__footer::before {}`;
+  const indexed = createIndex(css);
+  const diagnostics = ambiguousPseudoDiagnostics(css);
 
   expect(diagnostics).toHaveLength(2);
   expect(
@@ -529,6 +528,12 @@ test("pseudo-element subjects are validated and AST-derived pseudo-elements need
 });
 
 test("at-rule surface tags must match AST-derived functions, keyframes, and layers", () => {
+  const expectAtRuleTags = (diagnostics: ReturnType<typeof lintModel>) =>
+    expect(diagnostics.map(({ tag }) => tag ?? "").sort((a, b) => a.localeCompare(b))).toEqual([
+      "function",
+      "keyframes",
+      "layer",
+    ]);
   const missing = lintModel(
     createIndex(`/** @component spinner - A spinner.
  * @function --missing - Missing function.
@@ -538,12 +543,7 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
 .spinner {}`),
   );
 
-  expect(
-    missing
-      .filter(({ rule }) => rule === "surface-not-found")
-      .map(({ tag }) => tag ?? "")
-      .sort((a, b) => a.localeCompare(b)),
-  ).toEqual(["function", "keyframes", "layer"]);
+  expectAtRuleTags(missing.filter(({ rule }) => rule === "surface-not-found"));
 
   const invalid = lintModel(
     createIndex(`/** @component spinner - A spinner.
@@ -554,12 +554,7 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
 .spinner {}`),
   );
 
-  expect(
-    invalid
-      .filter(({ rule }) => rule === "invalid-surface-subject")
-      .map(({ tag }) => tag ?? "")
-      .sort((a, b) => a.localeCompare(b)),
-  ).toEqual(["function", "keyframes", "layer"]);
+  expectAtRuleTags(invalid.filter(({ rule }) => rule === "invalid-surface-subject"));
 
   const escapedLayer = createIndex(`/** @component spinner - A spinner.
  * @layer \\63 omponents - Component layer.
@@ -581,11 +576,7 @@ test("at-rule surface tags must match AST-derived functions, keyframes, and laye
 .spinner {}`),
   ).filter(({ rule }) => rule === "undocumented-surface");
 
-  expect(undocumented.map(({ tag }) => tag ?? "").sort((a, b) => a.localeCompare(b))).toEqual([
-    "function",
-    "keyframes",
-    "layer",
-  ]);
+  expectAtRuleTags(undocumented);
 });
 
 test("validates and documents each layer in a comma-separated subject", () => {

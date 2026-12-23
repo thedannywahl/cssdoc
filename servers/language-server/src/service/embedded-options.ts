@@ -37,7 +37,7 @@ export class EmbeddedOptionsCache extends DocumentCache<EmbeddedOptionsResult> {
       if (!(error instanceof SyntaxError)) throw error;
       result = { text, options: {}, error };
     }
-    if (this.documents.has(path)) this.documents.set(path, result);
+    this.rememberOpenDocument(path, result);
     return result;
   }
 }

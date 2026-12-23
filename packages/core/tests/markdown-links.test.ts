@@ -1,6 +1,20 @@
 import { expect, test } from "vite-plus/test";
 
-import { sanitizeMarkdownLinks, unsafeMarkdownLinkRanges } from "../src/markdown-links.ts";
+import {
+  markdownAutolinkRanges,
+  sanitizeMarkdownLinks,
+  unsafeMarkdownLinkRanges,
+} from "../src/markdown-links.ts";
+
+test("finds safe autolinks but not ordinary links, unsafe schemes, or code", () => {
+  const source =
+    "<https://example.com> <user@example.com> <javascript:alert> [link](https://example.com) `<https://example.org>`";
+
+  expect(markdownAutolinkRanges(source).map(({ start, end }) => source.slice(start, end))).toEqual([
+    "<https://example.com>",
+    "<user@example.com>",
+  ]);
+});
 
 test("removes unsafe inline destinations while keeping link and image labels", () => {
   expect(sanitizeMarkdownLinks("[safe](https://example.com) [bad](javascript:alert)")).toBe(

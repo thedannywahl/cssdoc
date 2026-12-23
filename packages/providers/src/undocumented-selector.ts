@@ -1,5 +1,6 @@
 import { sourcePositionAt } from "@cssdoc/index";
 
+import { diagnosticSeverity } from "./diagnostic-severity.ts";
 import type { Diagnostic, RuleSeverities } from "./types.ts";
 
 /** Host evidence for a reference to an undocumented local component template. */
@@ -38,7 +39,7 @@ export function checkUndocumentedSelectorReferences(
         start: sourcePositionAt(source, start, { line: 1, column: 1 }),
         end: sourcePositionAt(source, end, { line: 1, column: 1 }),
       },
-      severity: severity === "error" ? "error" : "warning",
+      severity: diagnosticSeverity(severity),
     };
   });
 }

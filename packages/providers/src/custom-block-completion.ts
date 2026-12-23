@@ -57,6 +57,12 @@ export function findTypedCustomBlock(
   return { block, occurrence };
 }
 
+/** Returns the end of the comment line containing a block. */
+export function customBlockLineEnd(comment: string, block: DocCommentBlock): number {
+  const newline = comment.indexOf("\n", block.start);
+  return newline === -1 ? comment.length : newline;
+}
+
 /** Finds the typed block owning a header position. */
 function metadataContext(
   comment: string,
@@ -67,8 +73,7 @@ function metadataContext(
   const context = findTypedCustomBlock(comment, start, configuration);
   if (!context) return undefined;
   const { block } = context;
-  const newline = comment.indexOf("\n", block.start);
-  const lineEnd = newline === -1 ? comment.length : newline;
+  const lineEnd = customBlockLineEnd(comment, block);
   const headerEnd = block.header
     ? blockSourceRange(block, block.header.dividerStart, block.header.dividerStart).start
     : lineEnd;

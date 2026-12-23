@@ -9,7 +9,23 @@ import { afterAll, expect, test, vi } from "vite-plus/test";
 
 import tsdocConfig from "../../../tsdoc.json" with { type: "json" };
 import { CSSDOC_TAGS } from "../../spec/src/index.ts";
-import { createRootFixture, isObject, parseLintOutput } from "./toolchain-fixture.ts";
+import {
+  expectLintInRootAndCore,
+  expectLintWarnings,
+  lintDiagnosticLines,
+  lintInRootAndCli,
+  lintInRootAndCore,
+  lintJson,
+  lintWithRootConfig,
+  lintWithRootConfigDiagnostics,
+  isObject,
+  parseLintOutput,
+  withConfigTsFixture,
+  withConfigTsLintResults,
+  withConfigTsSourceFixture,
+  withRootFixture,
+  writeConfigTestTsconfig,
+} from "./toolchain-fixture.ts";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -84,19 +100,13 @@ test("Vue lint runs only for the documentation site in root and package runs", (
 
 test("Node imports use the node: protocol in root and package lint runs", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "node-protocol-check-");
-  try {
+  withRootFixture(root, "node-protocol-check-", (directory) => {
     const file = join(directory, "imports.mjs");
     writeFileSync(
       file,
       'import fs from "fs";\nimport path from "node:path";\nconsole.error(fs, path);\n',
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
-
+    for (const result of lintInRootAndCli(root, file)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
       const diagnostics = parseLintOutput(result.stdout).diagnostics.filter(
@@ -107,15 +117,12 @@ test("Node imports use the node: protocol in root and package lint runs", () => 
         ["error", 1],
       ]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("regexp lint detects dangerous native patterns in root and package runs", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "regexp-check-");
-  try {
+  withRootFixture(root, "regexp-check-", (directory) => {
     const file = join(directory, "patterns.mjs");
     writeFileSync(
       file,
@@ -128,10 +135,7 @@ test("regexp lint detects dangerous native patterns in root and package runs", (
       ].join("\n"),
     );
     for (const workspace of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd: workspace,
-        encoding: "utf8",
-      });
+      const result = lintJson(workspace, file);
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
@@ -170,9 +174,7 @@ test("regexp lint detects dangerous native patterns in root and package runs", (
         ),
       ).toEqual([]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("TSDoc definitions follow the cssdoc vocabulary", () => {
@@ -209,12 +211,7 @@ test("TSDoc definitions follow the cssdoc vocabulary", () => {
 
 test("lint permits workspace filename conventions but rejects snake-case module names", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.filename-check-"));
-  try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+  withConfigTsFixture(root, ".filename-check-", (directory) => {
     const files = [
       "kebab-case.test.ts",
       "camelCase.test.ts",
@@ -223,21 +220,9 @@ test("lint permits workspace filename conventions but rejects snake-case module 
       "index.ts",
     ].map((name) => join(directory, name));
     for (const file of files) writeFileSync(file, "export const value: number = 1;\n");
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        [
-          "lint",
-          "--config",
-          join(root, "vite.config.ts"),
-          "--no-ignore",
-          "--format",
-          "json",
-          ...files,
-        ],
-        { cwd, encoding: "utf8" },
-      );
-
+    const [firstFile, ...otherFiles] = files;
+    if (firstFile === undefined) throw new Error("Missing filename fixture");
+    for (const result of lintInRootAndCore(root, firstFile, ...otherFiles)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
         parseLintOutput(result.stdout)
@@ -245,19 +230,12 @@ test("lint permits workspace filename conventions but rejects snake-case module 
           .map(({ severity, filename }) => [severity, filename.endsWith("snake_case.test.ts")]),
       ).toEqual([["warning", true]]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint keeps declarations separate without splitting destructuring or loop initializers", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.declaration-check-"));
-  try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+  withConfigTsFixture(root, ".declaration-check-", (directory) => {
     const file = join(directory, "declarations.test.ts");
     writeFileSync(
       file,
@@ -273,23 +251,14 @@ test("lint keeps declarations separate without splitting destructuring or loop i
         "}",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    for (const result of expectLintInRootAndCore(root, file, 0)) {
       expect(
         parseLintOutput(result.stdout)
           .diagnostics.filter(({ code }) => code === "eslint(one-var)")
           .map(({ labels }) => labels[0].span.line),
       ).toEqual([1]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint permits regex contracts consistently across native and JavaScript checks", () => {
@@ -315,14 +284,7 @@ test("lint permits regex contracts consistently across native and JavaScript che
       "regexp(prefer-named-capture-group)",
       "regexp(no-control-character)",
     ]);
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    for (const result of expectLintInRootAndCore(root, file, 0)) {
       expect(
         parseLintOutput(result.stdout).diagnostics.filter(({ code }) => incompatible.has(code)),
       ).toEqual([]);
@@ -350,10 +312,7 @@ test("root and docs lint enforce the same Vue correctness rules", () => {
       ].join("\n"),
     );
     for (const cwd of [root, docs]) {
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd,
-        encoding: "utf8",
-      });
+      const result = lintJson(cwd, file);
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
@@ -391,22 +350,7 @@ test("lint checks JSX semantics without imposing a framework or breaking focus c
     mkdirSync(fixtureDirectory, { recursive: true });
     const fixture = join(fixtureDirectory, "consumer.jsx");
     writeFileSync(fixture, 'export const Fixture = () => <img src="example.png" />;\n');
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        [
-          "lint",
-          "--config",
-          join(root, "vite.config.ts"),
-          "--no-ignore",
-          "--format",
-          "json",
-          file,
-          fixture,
-        ],
-        { cwd, encoding: "utf8" },
-      );
-
+    for (const result of lintInRootAndCore(root, file, fixture)) {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
       expect(
         parseLintOutput(result.stdout)
@@ -430,10 +374,7 @@ test("lint checks JSX semantics without imposing a framework or breaking focus c
 });
 
 function createSeverityFixtures(directory: string): string[] {
-  writeFileSync(
-    join(directory, "tsconfig.json"),
-    JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-  );
+  writeConfigTestTsconfig(directory);
   const templates = join(directory, "templates.test.ts");
   writeFileSync(
     templates,
@@ -477,22 +418,17 @@ function createSeverityFixtures(directory: string): string[] {
   return [templates, execution, exports];
 }
 
-function runSeverityLint(root: string, cwd: string, files: string[]) {
-  const result = spawnSync(
-    "vp",
-    ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", ...files],
-    { cwd, encoding: "utf8" },
-  );
-  return { ...result, diagnostics: parseLintOutput(result.stdout).diagnostics };
-}
-
 test("lint treats dynamic execution, lost exports, and invalid interpolation as errors", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const directory = mkdtempSync(join(root, "packages/config/tests/.severity-check-"));
   try {
     const files = createSeverityFixtures(directory);
     for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const { status, stdout, stderr, diagnostics } = runSeverityLint(root, cwd, files);
+      const { status, stdout, stderr, diagnostics } = lintWithRootConfigDiagnostics(
+        root,
+        cwd,
+        files,
+      );
 
       expect(status, `${stdout}\n${stderr}`).toBe(1);
 
@@ -527,12 +463,7 @@ test("lint treats dynamic execution, lost exports, and invalid interpolation as 
 
 test("lint avoids redundant switch blocks while preserving lexical case scope", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.switch-check-"));
-  try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+  withConfigTsFixture(root, ".switch-check-", (directory) => {
     const file = join(directory, "scope.test.ts");
     writeFileSync(
       file,
@@ -546,15 +477,7 @@ test("lint avoids redundant switch blocks while preserving lexical case scope", 
         "}",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-
+    for (const result of expectLintInRootAndCore(root, file, 0)) {
       const { diagnostics } = parseLintOutput(result.stdout);
 
       expect(
@@ -564,19 +487,12 @@ test("lint avoids redundant switch blocks while preserving lexical case scope", 
       ).toEqual([5]);
       expect(diagnostics.filter(({ code }) => code === "eslint(no-case-declarations)")).toEqual([]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint checks Oxc correctness without rejecting valid numeric and ownership contracts", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.oxc-check-"));
-  try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+  withConfigTsFixture(root, ".oxc-check-", (directory) => {
     const file = join(directory, "checks.test.ts");
     writeFileSync(
       file,
@@ -604,14 +520,7 @@ test("lint checks Oxc correctness without rejecting valid numeric and ownership 
         "export function accumulating(items: readonly number[]): number[] { return items.reduce<number[]>((acc, item) => [...acc, item], []); }",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+    for (const result of expectLintInRootAndCore(root, file, 1)) {
       expect(
         parseLintOutput(result.stdout)
           .diagnostics.filter(({ code }) => code.startsWith("oxc("))
@@ -627,58 +536,34 @@ test("lint checks Oxc correctness without rejecting valid numeric and ownership 
         [21, "oxc(no-accumulating-spread)", "warning"],
       ]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint narrows unknown conditions while preserving known truthiness and return values", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.condition-check-"));
-  try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
-    const file = join(directory, "conditions.test.ts");
-    writeFileSync(
-      file,
-      [
-        'export function untrusted(value: unknown): string { return value ? "yes" : "no"; }',
-        'export function text(value: string | undefined): string { return value ? "yes" : "no"; }',
-        'export function number(value: number | undefined): string { return value ? "yes" : "no"; }',
-        'export function flag(value: boolean | undefined): string { return value ? "yes" : "no"; }',
-        "export function optional(value: { name: string } | undefined): string | undefined { return value && value.name; }",
-        "export function nullable(value: { name: string } | null): string | null { return value && value.name; }",
-        "export function falsy(value: string | undefined): string | undefined { return value && value.toUpperCase(); }",
-        "export function explicit(value: unknown): boolean { return typeof value === 'string' && value.length > 0; }",
-      ].join("\n"),
-    );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-
-      const { diagnostics } = parseLintOutput(result.stdout);
-
-      expect(
-        diagnostics
-          .filter(({ code }) => code === "typescript(strict-boolean-expressions)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
-      expect(
-        diagnostics
-          .filter(({ code }) => code === "typescript(prefer-optional-chain)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  withConfigTsSourceFixture(
+    root,
+    ".condition-check-",
+    "conditions.test.ts",
+    [
+      'export function untrusted(value: unknown): string { return value ? "yes" : "no"; }',
+      'export function text(value: string | undefined): string { return value ? "yes" : "no"; }',
+      'export function number(value: number | undefined): string { return value ? "yes" : "no"; }',
+      'export function flag(value: boolean | undefined): string { return value ? "yes" : "no"; }',
+      "export function optional(value: { name: string } | undefined): string | undefined { return value && value.name; }",
+      "export function nullable(value: { name: string } | null): string | null { return value && value.name; }",
+      "export function falsy(value: string | undefined): string | undefined { return value && value.toUpperCase(); }",
+      "export function explicit(value: unknown): boolean { return typeof value === 'string' && value.length > 0; }",
+    ],
+    (file) => {
+      for (const result of expectLintInRootAndCore(root, file, 0)) {
+        expect(
+          lintDiagnosticLines(result.stdout, "typescript(strict-boolean-expressions)"),
+        ).toEqual([["warning", 1]]);
+        expect(lintDiagnosticLines(result.stdout, "typescript(prefer-optional-chain)")).toEqual([]);
+      }
+    },
+  );
 });
 
 test("lint distinguishes redundant iterator arrays from explicit snapshots", () => {
@@ -696,19 +581,10 @@ test("lint distinguishes redundant iterator arrays from explicit snapshots", () 
         "console.error(redundant, direct, snapshot.some((value) => value === 1));",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "unicorn(no-useless-iterator-to-array)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 2]]);
+    for (const result of expectLintInRootAndCore(root, file, 0)) {
+      expect(lintDiagnosticLines(result.stdout, "unicorn(no-useless-iterator-to-array)")).toEqual([
+        ["warning", 2],
+      ]);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -735,15 +611,7 @@ test("lint validates statically resolved regex constructor patterns", () => {
         'console.error(new RegExp("(", "u"));',
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
-
+    for (const result of expectLintInRootAndCore(root, file, 1)) {
       const { diagnostics } = parseLintOutput(result.stdout);
 
       expect(
@@ -794,14 +662,7 @@ test("lint normalizes literal spelling, catch names, and DOM data attributes", (
         "export function modern(node) { delete node.dataset.ready; }",
       ].join("\n"),
     );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    for (const result of expectLintInRootAndCore(root, file, 0)) {
       expect(
         parseLintOutput(result.stdout)
           .diagnostics.filter(({ code }) =>
@@ -824,57 +685,50 @@ test("lint normalizes literal spelling, catch names, and DOM data attributes", (
   }
 });
 
-test("lint uses suffixes for simple array types and generics for complex array types", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.array-type-check-"));
-  try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
-    const file = join(directory, "arrays.ts");
-    writeFileSync(
-      file,
-      [
-        "export type SimpleGeneric = Array<string>;",
-        "export type ComplexSuffix = { value: string }[];",
-        "export type Simple = string[];",
-        "export type Complex = Array<{ value: string }>;",
-        "export type ReadonlySimple = readonly string[];",
-        "export type ReadonlyComplex = ReadonlyArray<{ value: string }>;",
-        "export type Tuple = Array<[number, string]>;",
-      ].join("\n"),
-    );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
+test.each([
+  {
+    title: "lint uses suffixes for simple array types and generics for complex array types",
+    prefix: ".array-type-check-",
+    fileName: "arrays.ts",
+    source: [
+      "export type SimpleGeneric = Array<string>;",
+      "export type ComplexSuffix = { value: string }[];",
+      "export type Simple = string[];",
+      "export type Complex = Array<{ value: string }>;",
+      "export type ReadonlySimple = readonly string[];",
+      "export type ReadonlyComplex = ReadonlyArray<{ value: string }>;",
+      "export type Tuple = Array<[number, string]>;",
+    ],
+    rule: "typescript(array-type)",
+    lines: [1, 2],
+  },
+  {
+    title: "lint rejects unrelated generic parameters but preserves input-output relationships",
+    prefix: ".generic-parameter-check-",
+    fileName: "generics.ts",
+    source: [
+      "export function unrelated<T extends string>(value: T): string { return value; }",
+      "export function identity<T>(value: T): T { return value; }",
+    ],
+    rule: "typescript(no-unnecessary-type-parameters)",
+    lines: [1],
+  },
+])("$title", ({ prefix, fileName, source, rule, lines }) => {
+  expect.hasAssertions();
 
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(array-type)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([
-        ["warning", 1],
-        ["warning", 2],
-      ]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  withConfigTsLintResults(
+    prefix,
+    fileName,
+    source,
+    0,
+    (result) => expectLintWarnings(result.stdout, rule, lines),
+    "core",
+  );
 });
 
 test("lint simplifies strict Boolean comparisons but preserves nullable and unknown guards", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.boolean-comparison-check-"));
-  try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+  withConfigTsFixture(root, ".boolean-comparison-check-", (directory) => {
     const file = join(directory, "booleans.ts");
     writeFileSync(
       file,
@@ -885,11 +739,7 @@ test("lint simplifies strict Boolean comparisons but preserves nullable and unkn
       ].join("\n"),
     );
     for (const cwd of [root, fileURLToPath(new URL("../../cli/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
+      const result = lintWithRootConfig(root, cwd, [file]);
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(
@@ -900,19 +750,12 @@ test("lint simplifies strict Boolean comparisons but preserves nullable and unkn
           .map(({ severity, labels }) => [severity, labels[0].span.line]),
       ).toEqual([["warning", 1]]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("lint rejects broad empty-object types but permits objects, unknown, and non-null intersections", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.empty-object-check-"));
-  try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
+  withConfigTsFixture(root, ".empty-object-check-", (directory) => {
     const file = join(directory, "types.ts");
     writeFileSync(
       file,
@@ -925,60 +768,15 @@ test("lint rejects broad empty-object types but permits objects, unknown, and no
       ].join("\n"),
     );
     for (const cwd of [root, fileURLToPath(new URL("../../../docs/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
+      const result = lintWithRootConfig(root, cwd, [file]);
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(no-empty-object-type)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([
+      expect(lintDiagnosticLines(result.stdout, "typescript(no-empty-object-type)")).toEqual([
         ["error", 1],
         ["error", 2],
       ]);
     }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test("lint rejects unrelated generic parameters but preserves input-output relationships", () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = mkdtempSync(join(root, "packages/config/tests/.generic-parameter-check-"));
-  try {
-    writeFileSync(
-      join(directory, "tsconfig.json"),
-      JSON.stringify({ extends: "../../../../tsconfig.base.json", include: ["*.ts"] }),
-    );
-    const file = join(directory, "generics.ts");
-    writeFileSync(
-      file,
-      [
-        "export function unrelated<T extends string>(value: T): string { return value; }",
-        "export function identity<T>(value: T): T { return value; }",
-      ].join("\n"),
-    );
-    for (const cwd of [root, fileURLToPath(new URL("../../core/", import.meta.url))]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
-
-      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
-      expect(
-        parseLintOutput(result.stdout)
-          .diagnostics.filter(({ code }) => code === "typescript(no-unnecessary-type-parameters)")
-          .map(({ severity, labels }) => [severity, labels[0].span.line]),
-      ).toEqual([["warning", 1]]);
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("workspace lint rejects unsafe assertions but accepts guarded narrowing", () => {
@@ -1010,25 +808,11 @@ test("workspace lint rejects unsafe assertions but accepts guarded narrowing", (
         ].join("\n"),
       );
       for (const cwd of [root, workspace]) {
-        const result = spawnSync(
-          "vp",
-          [
-            "lint",
-            "--config",
-            join(root, "vite.config.ts"),
-            "--no-ignore",
-            "--format",
-            "json",
-            file,
-          ],
-          { cwd, encoding: "utf8" },
-        );
+        const result = lintWithRootConfig(root, cwd, [file]);
 
         expect(result.status, `${cwd}\n${result.stdout}\n${result.stderr}`).toBe(1);
         expect(
-          parseLintOutput(result.stdout)
-            .diagnostics.filter(({ code }) => code === "typescript(no-unsafe-type-assertion)")
-            .map(({ severity, labels }) => [severity, labels[0].span.line]),
+          lintDiagnosticLines(result.stdout, "typescript(no-unsafe-type-assertion)"),
           `${cwd}\n${result.stdout}\n${result.stderr}`,
         ).toEqual([["error", 2]]);
       }
@@ -1054,11 +838,7 @@ test("TSDoc lint recognizes cssdoc tags without accepting unknown tags", () => {
     ].join("\n");
     writeFileSync(file, `/**\n${tags}\n */\nexport const example = 1;\n`);
     for (const cwd of [root, join(root, "packages/core")]) {
-      const result = spawnSync(
-        "vp",
-        ["lint", "--config", join(root, "vite.config.ts"), "--no-ignore", "--format", "json", file],
-        { cwd, encoding: "utf8" },
-      );
+      const result = lintWithRootConfig(root, cwd, [file]);
 
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
 
@@ -1084,14 +864,9 @@ test("TSDoc lint recognizes cssdoc tags without accepting unknown tags", () => {
 
 test("documentation lint accepts TSDoc return descriptions and rejects empty ones", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "tsdoc-check-");
-  try {
+  withRootFixture(root, "tsdoc-check-", (directory) => {
     const file = join(directory, "returns.ts");
-    const lint = () =>
-      spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd: root,
-        encoding: "utf8",
-      });
+    const lint = () => lintJson(root, file);
 
     writeFileSync(
       file,
@@ -1113,22 +888,16 @@ test("documentation lint accepts TSDoc return descriptions and rejects empty one
     );
 
     expect(lint().status).toBe(0);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("documentation lint checks parameter tags without requiring them on every function", () => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const directory = createRootFixture(root, "tsdoc-check-");
-  try {
+  withRootFixture(root, "tsdoc-check-", (directory) => {
     const file = join(directory, "params.ts");
     const lint = (source: string) => {
       writeFileSync(file, source);
-      const result = spawnSync("vp", ["lint", "--no-ignore", "--format", "json", file], {
-        cwd: root,
-        encoding: "utf8",
-      });
+      const result = lintJson(root, file);
       const output = parseLintOutput(result.stdout);
       return output.diagnostics.map((diagnostic) => diagnostic.code);
     };
@@ -1161,9 +930,7 @@ test("documentation lint checks parameter tags without requiring them on every f
         "/** Combines values.\n * @param first - First value.\n * @param second - Second value.\n * @throws If the inputs cannot be combined.\n */\nexport function combine(first: number, second: number): number { return first + second; }\n",
       ),
     ).toEqual([]);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test("the package type check fails on missing declarations and cleans its tarball", () => {

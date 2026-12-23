@@ -128,10 +128,14 @@ function mergeInterpolationRanges(
 function compatibleLiterals(previous: CssInterpolationRange, next: CssInterpolationRange): boolean {
   if (previous.kind !== "literal" && previous.kind !== "literals") return true;
   if (next.kind !== "literal" && next.kind !== "literals") return true;
-  const first = new Set(previous.kind === "literal" ? [previous.value] : previous.values);
-  const second = new Set(next.kind === "literal" ? [next.value] : next.values);
-  if (previous.kind === "literal") return second.has(previous.value);
-  if (next.kind === "literal") return first.has(next.value);
+  if (previous.kind === "literal") {
+    return next.kind === "literal"
+      ? previous.value === next.value
+      : next.values.includes(previous.value);
+  }
+  if (next.kind === "literal") return previous.values.includes(next.value);
+  const first = new Set(previous.values);
+  const second = new Set(next.values);
   return first.size === second.size && [...first].every((value) => second.has(value));
 }
 

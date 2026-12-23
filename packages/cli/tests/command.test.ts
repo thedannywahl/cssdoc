@@ -245,35 +245,39 @@ test("migration commands normalize Windows separators and resolution uses defaul
   });
 });
 
-test("migration commands print coded state errors as JSON", async () => {
-  const harness = createHarness();
-  harness.runtime.migrateConfig = () => {
-    throw new MigrationStateError("report-invalid", "report.json", "Invalid report.");
-  };
-  await runCli(["migrate-config", "--source-version", "0.20.x", "--resume"], harness.runtime);
-
-  expect(JSON.parse(harness.err.join(""))).toEqual({
-    code: "report-invalid",
-    path: "report.json",
+test.each([
+  {
+    command: "migrate-config",
+    method: "migrateConfig" as const,
+    args: ["migrate-config", "--source-version", "0.20.x", "--resume"],
+    code: "report-invalid" as const,
     message: "Invalid report.",
-  });
-  expect(harness.exits.at(-1)).toBe(1);
-});
-
-test("resolve-migration prints coded state errors as JSON", async () => {
+  },
+  {
+    command: "resolve-migration",
+    method: "recordResolution" as const,
+    args: [
+      "resolve-migration",
+      "review.json",
+      "--report",
+      "report.json",
+      "--journal",
+      "journal.json",
+    ],
+    code: "report-missing" as const,
+    message: "Missing report.",
+  },
+])("$command prints coded state errors as JSON", async ({ method, args, code, message }) => {
   const harness = createHarness();
-  harness.runtime.recordResolution = () => {
-    throw new MigrationStateError("report-missing", "report.json", "Missing report.");
+  harness.runtime[method] = () => {
+    throw new MigrationStateError(code, "report.json", message);
   };
-  await runCli(
-    ["resolve-migration", "review.json", "--report", "report.json", "--journal", "journal.json"],
-    harness.runtime,
-  );
+  await runCli(args, harness.runtime);
 
   expect(JSON.parse(harness.err.join(""))).toEqual({
-    code: "report-missing",
+    code,
     path: "report.json",
-    message: "Missing report.",
+    message,
   });
   expect(harness.exits.at(-1)).toBe(1);
 });
@@ -301,20 +305,46 @@ test("migrate-config requires and forwards a source version and explicit paths",
   expect(harness.exits.at(-1)).toBe(0);
 });
 
-test("migrate-source forwards CSS paths to the journaled directive migrator", async () => {
-  const harness = createHarness();
-  await runCli(["migrate-source", "src/card.css", "--source-version", "0.20.x"], harness.runtime);
+test.each([
+  {
+    name: "migrate-source",
+    args: ["migrate-source", "src/card.css", "--source-version", "0.20.x"],
+    calls: "sourceMigrationCalls",
+    files: ["src/card.css"],
+    extra: {},
+  },
+  {
+    name: "migrate-host-config",
+    args: [
+      "migrate-host-config",
+      "eslint.config.json",
+      "--host",
+      "eslint",
+      "--source-version",
+      "0.20.x",
+    ],
+    calls: "hostConfigMigrationCalls",
+    files: ["eslint.config.json"],
+    extra: { host: "eslint" },
+  },
+] as const)(
+  "$name forwards paths to its journaled migrator",
+  async ({ args, calls, files, extra }) => {
+    const harness = createHarness();
+    await runCli([...args], harness.runtime);
 
-  expect(harness.sourceMigrationCalls).toEqual([
-    {
-      root: process.cwd(),
-      files: ["src/card.css"],
-      sourceVersion: "0.20.x",
-      resume: false,
-    },
-  ]);
-  expect(harness.exits.at(-1)).toBe(0);
-});
+    expect(harness[calls]).toEqual([
+      {
+        root: process.cwd(),
+        files,
+        sourceVersion: "0.20.x",
+        resume: false,
+        ...extra,
+      },
+    ]);
+    expect(harness.exits.at(-1)).toBe(0);
+  },
+);
 
 test.each(["0.18.x", "0.19.x"] as const)(
   "migrate-source accepts historical version %s",
@@ -329,25 +359,6 @@ test.each(["0.18.x", "0.19.x"] as const)(
     expect(harness.exits.at(-1)).toBe(0);
   },
 );
-
-test("migrate-host-config forwards host and paths to the journaled host migrator", async () => {
-  const harness = createHarness();
-  await runCli(
-    ["migrate-host-config", "eslint.config.json", "--host", "eslint", "--source-version", "0.20.x"],
-    harness.runtime,
-  );
-
-  expect(harness.hostConfigMigrationCalls).toEqual([
-    {
-      root: process.cwd(),
-      files: ["eslint.config.json"],
-      host: "eslint",
-      sourceVersion: "0.20.x",
-      resume: false,
-    },
-  ]);
-  expect(harness.exits.at(-1)).toBe(0);
-});
 
 test("migrate-config resumes without paths and fails when review remains", async () => {
   const harness = createHarness({

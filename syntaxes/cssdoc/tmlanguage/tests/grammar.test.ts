@@ -1,7 +1,8 @@
 import { CSSDOC_TAG_NAMES } from "@cssdoc/spec";
-import { createHighlighter } from "shiki";
+import { createHighlighter, type ThemedToken } from "shiki";
 import { expect, test } from "vite-plus/test";
 
+import { missingIncludeReferences } from "../../../tests/include-references.ts";
 import atRuleGrammar from "../cssdoc.atrules.injection.tmLanguage.json" with { type: "json" };
 import grammar from "../cssdoc.injection.tmLanguage.json" with { type: "json" };
 import cssdocGrammar, {
@@ -9,53 +10,19 @@ import cssdocGrammar, {
   buildInjectionGrammar,
   cssdocAtRules,
 } from "../src/index.ts";
+import { withCssdocHighlighter } from "./highlighter-fixture.ts";
+import { cssdocTokenOptions } from "./token-options.ts";
 
-function addIncludeValue(
-  key: string,
-  value: unknown,
-  references: Set<string>,
-  pending: unknown[],
-): void {
-  if (key === "include" && typeof value === "string" && value.startsWith("#")) {
-    references.add(value.slice(1));
-  } else {
-    pending.push(value);
-  }
-}
-
-function isUnknownArray(value: unknown): value is unknown[] {
-  return Array.isArray(value);
-}
-
-function visitIncludeNode(node: unknown, references: Set<string>, pending: unknown[]): void {
-  if (isUnknownArray(node)) {
-    pending.push(...node);
-    return;
-  }
-  if (typeof node !== "object" || node === null) return;
-  for (const [key, value] of Object.entries(node)) {
-    addIncludeValue(key, value, references, pending);
-  }
-}
-
-function includeReferences(...roots: unknown[]): Set<string> {
-  const references = new Set<string>();
-  const pending = [...roots];
-  while (pending.length > 0) {
-    visitIncludeNode(pending.pop(), references, pending);
-  }
-  return references;
-}
+const isCssdocTag = (token: ThemedToken) =>
+  token.explanation?.some((part) =>
+    part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
+  );
 
 test.each([
   ["```", "````"],
   ["~~~~", "~~~~~"],
 ])("fenced code suppresses cssdoc tags until a matching %s fence closes", async (open, close) => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const code = [
       "/**",
       " * @example",
@@ -68,34 +35,19 @@ test.each([
       " * @remarks - visible",
       " */",
     ].join("\n");
-    const lines = highlighter.codeToTokensBase(code, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
-    const hasTag = (line: number) =>
-      lines[line]?.some((token) =>
-        token.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-        ),
-      );
+    const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
+    const hasTag = (line: number) => lines[line]?.some(isCssdocTag);
 
     expect(hasTag(1)).toBe(true);
     expect(hasTag(3)).toBe(false);
     expect(hasTag(4)).toBe(false);
     expect(hasTag(6)).toBe(false);
     expect(hasTag(8)).toBe(true);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("resumes structure after a multiline at-rule and leaves following undivided tags as prose", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const lines = highlighter.codeToTokensBase(
       [
         "/**",
@@ -110,7 +62,7 @@ test("resumes structure after a multiline at-rule and leaves following undivided
         " * @component actual",
         " */",
       ].join("\n"),
-      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+      cssdocTokenOptions,
     );
     const scopes = (line: number, text: string) =>
       lines[line]
@@ -126,17 +78,11 @@ test("resumes structure after a multiline at-rule and leaves following undivided
       "entity.other.attribute-name.part.cssdoc",
     );
     expect(scopes(9, "@component")).toContain("storage.type.class.cssdoc");
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("indented code hides tags without hiding unindented comments", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const lines = highlighter.codeToTokensBase(
       [
         "/**",
@@ -148,14 +94,9 @@ test("indented code hides tags without hiding unindented comments", async () => 
         " *     code */",
         "/** @component visible */",
       ].join("\n"),
-      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+      cssdocTokenOptions,
     );
-    const tagged = (line: number) =>
-      lines[line]?.filter((token) =>
-        token.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-        ),
-      );
+    const tagged = (line: number) => lines[line]?.filter(isCssdocTag);
 
     expect(tagged(1)?.map((token) => token.content)).toEqual(["@example"]);
     expect(tagged(2)).toEqual([]);
@@ -163,20 +104,14 @@ test("indented code hides tags without hiding unindented comments", async () => 
     expect(tagged(4)).toEqual([]);
     expect(tagged(5)?.map((token) => token.content)).toEqual(["@remarks"]);
     expect(tagged(7)?.map((token) => token.content)).toEqual(["@component"]);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test.each([
   ["@scope (.card) - Scope documentation.", "@scope"],
   ["@remarks - Documentation with {braces}.", "@remarks"],
 ])("structure highlighting ends before %s", async (following, tag) => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const lines = highlighter.codeToTokensBase(
       [
         "/**",
@@ -193,7 +128,7 @@ test.each([
         ` * ${following}`,
         " */",
       ].join("\n"),
-      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+      cssdocTokenOptions,
     );
     const scopes = (line: number, content: string) =>
       lines[line]
@@ -208,17 +143,11 @@ test.each([
     expect(scopes(7, ".label")).toContain("entity.other.attribute-name.part.cssdoc");
     expect(scopes(11, tag)).toContain("storage.type.class.cssdoc");
     expect(scopes(11, tag)).not.toContain("meta.structure.cssdoc");
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("an undivided top-level CSS-named doc tag ends structure highlighting", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const lines = highlighter.codeToTokensBase(
       [
         "/**",
@@ -228,7 +157,7 @@ test("an undivided top-level CSS-named doc tag ends structure highlighting", asy
         " * Details.",
         " */",
       ].join("\n"),
-      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+      cssdocTokenOptions,
     );
     const scopes = lines[3]
       .filter((token) => token.content === "@media")
@@ -238,9 +167,7 @@ test("an undivided top-level CSS-named doc tag ends structure highlighting", asy
 
     expect(scopes).toContain("storage.type.class.cssdoc");
     expect(scopes).not.toContain("meta.structure.cssdoc");
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test.each([
@@ -296,11 +223,7 @@ test.each([
 test.each([" * ```", " * ``` */"])(
   "an unclosed fence stops at the comment boundary: %s",
   async (fence) => {
-    const highlighter = await createHighlighter({
-      langs: [cssdocGrammar, "css"],
-      themes: ["github-light"],
-    });
-    try {
+    await withCssdocHighlighter((highlighter) => {
       const code = [
         "/**",
         " * @example",
@@ -308,11 +231,7 @@ test.each([" * ```", " * ``` */"])(
         ...(fence.endsWith("*/") ? [] : [" * @component hidden", " */"]),
         "/** @component visible */",
       ].join("\n");
-      const lines = highlighter.codeToTokensBase(code, {
-        lang: "css",
-        theme: "github-light",
-        includeExplanation: "scopeName",
-      });
+      const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
       const scopes = (line: number) =>
         lines[line]?.flatMap((token) =>
           (token.explanation ?? []).flatMap((part) => part.scopes.map((scope) => scope.scopeName)),
@@ -320,18 +239,12 @@ test.each([" * ```", " * ``` */"])(
 
       expect(scopes(fence.endsWith("*/") ? 2 : 3)).not.toContain("storage.type.class.cssdoc");
       expect(scopes(lines.length - 1)).toContain("storage.type.class.cssdoc");
-    } finally {
-      highlighter.dispose();
-    }
+    });
   },
 );
 
 test("inline code hides tags inside its span until a matching delimiter or comment boundary", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const code = [
       "/**",
       " * `{@link hidden}` and {@link visible}",
@@ -340,35 +253,21 @@ test("inline code hides tags inside its span until a matching delimiter or comme
       " * @component visible",
       " */",
     ].join("\n");
-    const lines = highlighter.codeToTokensBase(code, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
+    const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
     const tagText = (line: number) =>
       lines[line]
-        ?.filter((token) =>
-          token.explanation?.some((part) =>
-            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-          ),
-        )
+        ?.filter(isCssdocTag)
         .map((token) => token.content)
         .join("");
 
     expect(tagText(1)).toBe("@link");
     expect(tagText(2)).toBe("@link");
     expect(tagText(4)).toBe("");
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("inline code hides tags inside matched multiline backtick spans", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const code = [
       "/**",
       " * `start",
@@ -376,33 +275,17 @@ test("inline code hides tags inside matched multiline backtick spans", async () 
       " * end` and {@link visible}",
       " */",
     ].join("\n");
-    const lines = highlighter.codeToTokensBase(code, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
+    const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
     const hasLinkTag = (line: number) =>
-      lines[line]?.some(
-        (token) =>
-          token.content === "@link" &&
-          token.explanation?.some((part) =>
-            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-          ),
-      );
+      lines[line]?.some((token) => token.content === "@link" && isCssdocTag(token));
 
     expect(hasLinkTag(2)).toBe(false);
     expect(hasLinkTag(3)).toBe(true);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("escaped inline-code openers do not hide tags, but even backslashes allow code", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const code = [
       "/**",
       " * \\`{@link visible}`",
@@ -410,24 +293,13 @@ test("escaped inline-code openers do not hide tags, but even backslashes allow c
       " * \\\\\\`{@link visible}`",
       " */",
     ].join("\n");
-    const lines = highlighter.codeToTokensBase(code, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
-    const tagCount = (line: number) =>
-      lines[line]?.filter((token) =>
-        token.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-        ),
-      ).length;
+    const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
+    const tagCount = (line: number) => lines[line]?.filter(isCssdocTag).length;
 
     expect(tagCount(1)).toBe(1);
     expect(tagCount(2)).toBe(1);
     expect(tagCount(3)).toBe(1);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test.each([
@@ -435,29 +307,15 @@ test.each([
   "/* cssdoc-disable undocumented-surface(@modifier, part)\n- reason @component */",
   "/*\ncssdoc-disable undocumented-surface(@modifier, part) - reason @component */",
 ])("directives highlight scoped tags separately from reasons", async (code) => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
-    const lines = highlighter.codeToTokensBase(code, {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
+  await withCssdocHighlighter((highlighter) => {
+    const lines = highlighter.codeToTokensBase(code, cssdocTokenOptions);
     const tagged = lines
       .flat()
-      .filter((token) =>
-        token.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-        ),
-      )
+      .filter((token) => isCssdocTag(token))
       .map((token) => token.content);
 
     expect(tagged).toEqual(["@modifier", "part"]);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test.each(["css", "scss", "less"] as const)(
@@ -478,12 +336,7 @@ test.each(["css", "scss", "less"] as const)(
         theme: "github-light",
         includeExplanation: "scopeName",
       });
-      const hasTag = (line: number) =>
-        lines[line].some((token) =>
-          token.explanation?.some((part) =>
-            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-          ),
-        );
+      const hasTag = (line: number) => lines[line].some(isCssdocTag);
 
       expect(hasTag(0)).toBe(false);
       expect(hasTag(1)).toBe(true);
@@ -541,12 +394,7 @@ test.each(["css", "scss", "less"] as const)(
         ].join("\n"),
         { lang, theme: "github-light", includeExplanation: "scopeName" },
       );
-      const tagged = (line: number) =>
-        lines[line].filter((token) =>
-          token.explanation?.some((part) =>
-            part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-          ),
-        );
+      const tagged = (line: number) => lines[line].filter(isCssdocTag);
       for (let line = 0; line < 7; line++) expect(tagged(line)).toEqual([]);
 
       expect(tagged(7).map((token) => token.content)).toEqual(["@component"]);
@@ -557,16 +405,11 @@ test.each(["css", "scss", "less"] as const)(
 );
 
 test("highlights a standalone custom property in a doc comment, not an identifier suffix", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
-    const lines = highlighter.codeToTokensBase("/** Use --theme and foo--suffix. */", {
-      lang: "css",
-      theme: "github-light",
-      includeExplanation: "scopeName",
-    });
+  await withCssdocHighlighter((highlighter) => {
+    const lines = highlighter.codeToTokensBase(
+      "/** Use --theme and foo--suffix. */",
+      cssdocTokenOptions,
+    );
     const highlighted = lines[0]
       .filter((token) =>
         token.explanation?.some((part) =>
@@ -576,9 +419,7 @@ test("highlights a standalone custom property in a doc comment, not an identifie
       .map((token) => token.content);
 
     expect(highlighted).toEqual(["--theme"]);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("every standard tag from @cssdoc/spec appears in a grammar rule", () => {
@@ -589,35 +430,22 @@ test("every standard tag from @cssdoc/spec appears in a grammar rule", () => {
 });
 
 test("legacy @summary is not highlighted as a CSSDoc tag", async () => {
-  const highlighter = await createHighlighter({
-    langs: [cssdocGrammar, "css"],
-    themes: ["github-light"],
-  });
-  try {
+  await withCssdocHighlighter((highlighter) => {
     const lines = highlighter.codeToTokensBase(
       "/**\n * @component button - Button.\n * @summary Legacy summary.\n */",
-      { lang: "css", theme: "github-light", includeExplanation: "scopeName" },
+      cssdocTokenOptions,
     );
-    const tags = (line: number) =>
-      lines[line]?.filter((token) =>
-        token.explanation?.some((part) =>
-          part.scopes.some((scope) => scope.scopeName === "storage.type.class.cssdoc"),
-        ),
-      );
+    const tags = (line: number) => lines[line]?.filter(isCssdocTag);
 
     expect(tags(1)?.map((token) => token.content)).toContain("@component");
     expect(tags(2)).toHaveLength(0);
-  } finally {
-    highlighter.dispose();
-  }
+  });
 });
 
 test("every #include resolves to a repository rule", () => {
   const repo: Record<string, unknown> = grammar.repository ?? {};
-  const refs = includeReferences(grammar.patterns, repo);
-  const missing = [...refs].filter((ref) => !(ref in repo));
 
-  expect(missing).toEqual([]);
+  expect(missingIncludeReferences(grammar.patterns, repo)).toEqual([]);
 });
 
 test("member names get semantic scopes: record name, modifier like part, cssstate like property", () => {
@@ -662,7 +490,7 @@ test("@selector and @pseudo have value highlighting, but @class is not a tag", (
 
 /* oxlint-enable eslint/require-unicode-regexp */
 
-test("@structure region highlights nested @scope and @variant with names", () => {
+test("@structure region highlights nested @scope", () => {
   const g = buildInjectionGrammar();
   const structurePatterns = g.repository["structure-content"]?.patterns ?? [];
   const patternsStr = JSON.stringify(structurePatterns);
@@ -670,14 +498,7 @@ test("@structure region highlights nested @scope and @variant with names", () =>
   expect(patternsStr).toContain("scope");
   expect(patternsStr).toContain("variant");
 
-  const scopePattern = structurePatterns.find(
-    (p: unknown) =>
-      typeof p === "object" &&
-      p !== null &&
-      "match" in p &&
-      typeof p.match === "string" &&
-      p.match.includes("scope"),
-  );
+  const scopePattern = structurePatterns.find((pattern) => pattern.match?.includes("scope"));
 
   expect(scopePattern).toBeDefined();
 
@@ -689,14 +510,13 @@ test("@structure region highlights nested @scope and @variant with names", () =>
 
   expect(scopeMatch?.[0]).toBe("@scope");
   expect(SCOPE.exec("@scope-menu (.menu) {")).toBeNull();
+});
 
-  const structureTagPattern = structurePatterns.find(
-    (p: unknown) =>
-      typeof p === "object" &&
-      p !== null &&
-      "match" in p &&
-      typeof p.match === "string" &&
-      p.match.includes("variant"),
+test("@structure region highlights nested @variant and @member names", () => {
+  const structurePatterns = buildInjectionGrammar().repository["structure-content"]?.patterns ?? [];
+
+  const structureTagPattern = structurePatterns.find((pattern) =>
+    pattern.match?.includes("variant"),
   );
 
   expect(structureTagPattern).toBeDefined();
@@ -738,42 +558,25 @@ test.each([
   expect(match?.[2]).toBe(`button:${cardinality}`);
 });
 
-test("@structure region highlights slot declarations", () => {
+test.each([
+  { name: "@structure region highlights slot declarations", serialized: "slot", match: "slot" },
+  { name: "@structure region highlights cardinality modifiers", serialized: ":[a-z]", match: ":" },
+])("$name", ({ serialized, match }) => {
   const g = buildInjectionGrammar();
   const structurePatterns = g.repository["structure-content"]?.patterns ?? [];
   const patternsStr = JSON.stringify(structurePatterns);
 
-  expect(patternsStr).toContain("slot");
+  expect(patternsStr).toContain(serialized);
 
-  // Should handle slot with optional attributes: slot[name="x"]
-  const slotPattern = structurePatterns.find(
+  const pattern = structurePatterns.find(
     (p: unknown) =>
       typeof p === "object" &&
       p !== null &&
       "match" in p &&
-      (p as Record<string, unknown>).match?.toString().includes("slot"),
+      (p as Record<string, unknown>).match?.toString().includes(match),
   );
 
-  expect(slotPattern).toBeDefined();
-});
-
-test("@structure region highlights cardinality modifiers", () => {
-  const g = buildInjectionGrammar();
-  const structurePatterns = g.repository["structure-content"]?.patterns ?? [];
-  const patternsStr = JSON.stringify(structurePatterns);
-
-  // Should have pattern for :optional, :max-N, etc.
-  expect(patternsStr).toContain(":[a-z]");
-
-  const cardinalityPattern = structurePatterns.find(
-    (p: unknown) =>
-      typeof p === "object" &&
-      p !== null &&
-      "match" in p &&
-      (p as Record<string, unknown>).match?.toString().includes(":"),
-  );
-
-  expect(cardinalityPattern).toBeDefined();
+  expect(pattern).toBeDefined();
 });
 
 /* oxlint-disable eslint/require-unicode-regexp -- TextMate patterns use Oniguruma syntax. */

@@ -150,10 +150,8 @@ function validateVueStyle(path: string, body: string, lang: string | undefined):
   if (lang && !["css", "scss", "less"].includes(lang)) {
     throw new Error(`${path}: unsupported Vue style language ${lang}.`);
   }
-  if (
-    (lang === "scss" && body.includes("#{")) ||
-    (lang === "less" && (body.includes("@{") || body.includes("${") || body.includes("`")))
-  ) {
+  const interpolations = lang === "scss" ? ["#{"] : lang === "less" ? ["@{", "${", "`"] : [];
+  if (lang && interpolations.some((token) => body.includes(token))) {
     throw new Error(`${path}: review Vue ${lang} interpolation while checking suppressions.`);
   }
   if (lang === "scss") parseScss(body, { from: path });
@@ -339,14 +337,11 @@ export function checkFileLineExceptions(
   }
 }
 
-/** Check one exception against the tracked file and its applicable baseline. */
-function checkFileLineException(
+/** Requires an exception to name exactly one tracked file. */
+function exceptionFile(
   override: ReturnType<typeof readFileLinePolicy>["overrides"][number],
-  baseline: ReturnType<typeof readFileLinePolicy>["overrides"],
-  limit: number,
   files: readonly string[],
-  read: (path: string) => string,
-): void {
+): string {
   const matches = files.filter((file) =>
     override.files.some((pattern) => matchesGlob(file, pattern)),
   );
@@ -355,11 +350,21 @@ function checkFileLineException(
       `A file-length exception must name exactly one tracked file: ${override.files.join(", ")}.`,
     );
   }
-  const file = matches[0];
-  let baseLimit = limit;
-  for (const entry of baseline) {
-    if (entry.files.some((pattern) => matchesGlob(file, pattern))) baseLimit = entry.limit;
-  }
+  return matches[0];
+}
+
+/** Check one exception against the tracked file and its applicable baseline. */
+function checkFileLineException(
+  override: ReturnType<typeof readFileLinePolicy>["overrides"][number],
+  baseline: ReturnType<typeof readFileLinePolicy>["overrides"],
+  limit: number,
+  files: readonly string[],
+  read: (path: string) => string,
+): void {
+  const file = exceptionFile(override, files);
+  const baseLimit =
+    baseline.findLast((entry) => entry.files.some((pattern) => matchesGlob(file, pattern)))
+      ?.limit ?? limit;
   const source = read(file);
   const lines = source.length === 0 ? 0 : source.split("\n").length - Number(source.endsWith("\n"));
   if (

@@ -7,7 +7,7 @@ import {
   type EstreeNode,
   type EstreeProgram,
 } from "./estree.ts";
-import { javascriptRegionKeys } from "./interpolations.ts";
+import { javascriptRegionKeys, javascriptTemplateRegion } from "./interpolations.ts";
 
 /** A named host binding whose initializer is a scanner-recognized CSS template. */
 export interface EstreeTemplateSymbol {
@@ -137,17 +137,17 @@ function templateSymbol(
     return undefined;
   }
   const kind = templateKind(init.tag);
-  if (!kind || !isEstreeNode(init.quasi)) return undefined;
-  const template = nodeRange(init.quasi);
-  if (!template || !regions.has(`${template.start + 1}:${template.end - 1}`)) return undefined;
+  if (!kind) return undefined;
+  const template = javascriptTemplateRegion(init.quasi, regions);
+  if (!template) return undefined;
   const names = exportsForSymbol(node, parents, exports, name);
   return {
     name,
     kind,
     nameStart: nameSpan.start,
     nameEnd: nameSpan.end,
-    start: template.start + 1,
-    end: template.end - 1,
+    start: template.start,
+    end: template.end,
     exported: names.length > 0,
     exportedNames: names,
   };

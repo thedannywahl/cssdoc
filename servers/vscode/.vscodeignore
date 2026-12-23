@@ -11,4 +11,8 @@ vite.config.ts
 !dist/typescript/*.d.ts
 **/*.map
 node_modules/**
+!dist/node_modules/**
+!dist/node_modules/typescript/**
+!dist/node_modules/@typescript/**
+!dist/node_modules/@typescript/**/lib/*.d.ts
 .gitignore

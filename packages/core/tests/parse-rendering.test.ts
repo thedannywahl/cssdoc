@@ -1,6 +1,10 @@
 import { parse as parsePostcss } from "postcss";
 import { expect, test } from "vite-plus/test";
 
+import {
+  ACTION_ROW_COMPONENT_VARIANTS_CSS,
+  ACTION_ROW_VARIANTS_CSS,
+} from "../../../fixtures/tests/structure-variant-fixtures.ts";
 import { cardinalityFromMatch } from "../src/cardinality.ts";
 import { parsePlainDocComment as parseDocComment, parseStructure } from "../src/grammar.ts";
 import {
@@ -11,6 +15,22 @@ import {
   parseCssDocs,
   toMermaid,
 } from "../src/index.ts";
+
+const NAV_PROFILE_CSS = [
+  "/**",
+  " * @component app-shell",
+  " * @structure",
+  " * .app-shell {",
+  " *   @component nav (--top-nav) {}",
+  " * }",
+  " */",
+  ".app-shell {}",
+  "",
+  "/**",
+  " * @component nav",
+  " */",
+  ".nav {}",
+].join("\n");
 
 test("buildCustomMediaDeclarations: emits deduped @custom-media declarations", () => {
   const entries = parseCssDocs(
@@ -47,12 +67,24 @@ test("buildCustomMediaDeclarations: emits deduped @custom-media declarations", (
 });
 
 test("buildCustomMediaDeclarations: uses resolveValue output", () => {
-  const entries = parseCssDocs(
-    [
+  const entries = parseCssDocs(NAV_PROFILE_CSS);
+
+  expect(
+    buildCustomMediaDeclarations(entries, {
+      resolveValue: (profile) => (profile === "--top-nav" ? "(width >= 64rem)" : true),
+    }),
+  ).toBe("@custom-media --top-nav (width >= 64rem);\n");
+});
+
+test.each([
+  {
+    name: "compileCustomMediaDeclarations: compiles declarations directly from CSS",
+    css: [
       "/**",
       " * @component app-shell",
       " * @structure",
       " * .app-shell {",
+      " *   @nav (--nav) {}",
       " *   @component nav (--top-nav) {}",
       " * }",
       " */",
@@ -62,93 +94,49 @@ test("buildCustomMediaDeclarations: uses resolveValue output", () => {
       " * @component nav",
       " */",
       ".nav {}",
-    ].join("\n"),
-  );
-
-  expect(
-    buildCustomMediaDeclarations(entries, {
-      resolveValue: (profile) => (profile === "--top-nav" ? "(width >= 64rem)" : true),
-    }),
-  ).toBe("@custom-media --top-nav (width >= 64rem);\n");
-});
-
-test("compileCustomMediaDeclarations: compiles declarations directly from CSS", () => {
-  const css = [
-    "/**",
-    " * @component app-shell",
-    " * @structure",
-    " * .app-shell {",
-    " *   @nav (--nav) {}",
-    " *   @component nav (--top-nav) {}",
-    " * }",
-    " */",
-    ".app-shell {}",
-    "",
-    "/**",
-    " * @component nav",
-    " */",
-    ".nav {}",
-  ].join("\n");
-
-  expect(compileCustomMediaDeclarations(css)).toBe(
-    "@custom-media --nav true;\n@custom-media --top-nav true;\n",
-  );
+    ],
+    expected: "@custom-media --nav true;\n@custom-media --top-nav true;\n",
+  },
+  {
+    name: "compileCustomMediaDeclarations: absorbs inline @custom-media declarations",
+    css: [
+      "@custom-media --desktop-nav (width >= 64rem);",
+      "@custom-media --desktop-filters (width >= 64rem);",
+      "",
+      "/**",
+      " * @component app-shell",
+      " * @structure",
+      " * .app-shell {",
+      " *   @component top-nav (--desktop-nav) {}",
+      " *   @component filter-chip (--desktop-filters) {}",
+      " * }",
+      " */",
+      ".app-shell {}",
+      "",
+      "/**",
+      " * @component top-nav",
+      " */",
+      ".top-nav {}",
+      "",
+      "/**",
+      " * @component filter-chip",
+      " */",
+      ".filter-chip {}",
+    ],
+    expected:
+      "@custom-media --desktop-filters (width >= 64rem);\n@custom-media --desktop-nav (width >= 64rem);\n",
+  },
+])("$name", ({ css, expected }) => {
+  expect(compileCustomMediaDeclarations(css.join("\n"))).toBe(expected);
 });
 
 test("compileCustomMediaDeclarations: passes parse and resolver options", () => {
-  const css = [
-    "/**",
-    " * @component app-shell",
-    " * @structure",
-    " * .app-shell {",
-    " *   @component nav (--top-nav) {}",
-    " * }",
-    " */",
-    ".app-shell {}",
-    "",
-    "/**",
-    " * @component nav",
-    " */",
-    ".nav {}",
-  ].join("\n");
-
   expect(
-    compileCustomMediaDeclarations(css, {
+    compileCustomMediaDeclarations(NAV_PROFILE_CSS, {
       resolveValue: (profile) => (profile === "--top-nav" ? "(width >= 64rem)" : true),
       modifierConvention: "rscss",
     }),
   ).toBe("@custom-media --top-nav (width >= 64rem);\n");
-});
-
-test("compileCustomMediaDeclarations: absorbs inline @custom-media declarations", () => {
-  const css = [
-    "@custom-media --desktop-nav (width >= 64rem);",
-    "@custom-media --desktop-filters (width >= 64rem);",
-    "",
-    "/**",
-    " * @component app-shell",
-    " * @structure",
-    " * .app-shell {",
-    " *   @component top-nav (--desktop-nav) {}",
-    " *   @component filter-chip (--desktop-filters) {}",
-    " * }",
-    " */",
-    ".app-shell {}",
-    "",
-    "/**",
-    " * @component top-nav",
-    " */",
-    ".top-nav {}",
-    "",
-    "/**",
-    " * @component filter-chip",
-    " */",
-    ".filter-chip {}",
-  ].join("\n");
-
-  expect(compileCustomMediaDeclarations(css)).toBe(
-    "@custom-media --desktop-filters (width >= 64rem);\n@custom-media --desktop-nav (width >= 64rem);\n",
-  );
 });
 
 test("compileCustomMediaDeclarations: resolver overrides absorbed inline declarations", () => {
@@ -401,26 +389,7 @@ test("@structure accepts restricted member markers after cardinality", () => {
 });
 
 test("@structure a nested `@variant` group is a local choice between alternative subtrees", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component action-row - A single action, or a small group of them.",
-      " * @structure",
-      " * .action-row {",
-      " *   slot {}",
-      " *   @variant single {",
-      " *     @component button:optional {}",
-      " *   }",
-      " *   @variant group {",
-      " *     .button-group:optional {",
-      " *       @component button:one-or-more:max-2 {}",
-      " *     }",
-      " *   }",
-      " * }",
-      " */",
-      ".action-row {}",
-    ].join("\n"),
-  );
+  const [entry] = parseCssDocs(ACTION_ROW_COMPONENT_VARIANTS_CSS);
   const [root] = entry.structure!;
 
   expect(root.children).toHaveLength(2);
@@ -451,23 +420,7 @@ test("@structure a nested `@variant` group is a local choice between alternative
 });
 
 test("@structure a nested `@variant` group renders as a nested subgraph in Mermaid", () => {
-  const [entry] = parseCssDocs(
-    [
-      "/**",
-      " * @component action-row - A single action, or a small group of them.",
-      " * @structure",
-      " * .action-row {",
-      " *   @variant single {",
-      " *     .action:optional {}",
-      " *   }",
-      " *   @variant group {",
-      " *     .action-group:optional {}",
-      " *   }",
-      " * }",
-      " */",
-      ".action-row {}",
-    ].join("\n"),
-  );
+  const [entry] = parseCssDocs(ACTION_ROW_VARIANTS_CSS);
   const mermaid = toMermaid(entry.structure!);
 
   expect(mermaid).toContain(`subgraph sg2 ["single"]`);
@@ -1142,107 +1095,162 @@ test("entry.source records line/column, and file when fileName is supplied", () 
   expect(withoutFile.source?.line).toBe(2);
 });
 
-test("multi-line tag descriptions: @modifier with wrapped description", () => {
-  const src = [
-    "/**",
-    " * @component progress-circle",
-    " * @modifier -should-animate {@interaction} — Toggled by JS",
-    " *   while the ring's growth animation runs.",
-    " */",
-    ".progress-circle {}",
-    ".progress-circle.-should-animate {}",
-  ].join("\n");
-  const [circle] = parseCssDocs(src);
-  const modifier = circle.modifiers.find((m) => m.name === "-should-animate");
+test.each([
+  {
+    title: "@modifier with wrapped description",
+    src: [
+      "/**",
+      " * @component progress-circle",
+      " * @modifier -should-animate {@interaction} — Toggled by JS",
+      " *   while the ring's growth animation runs.",
+      " */",
+      ".progress-circle {}",
+      ".progress-circle.-should-animate {}",
+    ],
+    name: "-should-animate",
+    expected: {
+      description: "Toggled by JS\n  while the ring's growth animation runs.",
+      interaction: true,
+    },
+  },
+  {
+    title: "preserve authored indentation in continuation lines",
+    src: [
+      "/**",
+      " * @component button",
+      " * @modifier -large — Makes the button large.",
+      " *            Great for call-to-action sections.",
+      " */",
+      ".button {}",
+      ".button.-large {}",
+    ],
+    name: "-large",
+    expected: {
+      description: "Makes the button large.\n           Great for call-to-action sections.",
+    },
+  },
+  {
+    title: "preserve blank continuation lines",
+    src: [
+      "/**",
+      " * @component test-widget - This is a summary.",
+      " * ",
+      " * @modifier -test — First line.",
+      " *   ",
+      " *   Second line.",
+      " */",
+      ".test-widget {}",
+      ".test-widget.-test {}",
+    ],
+    name: "-test",
+    expected: { description: "First line.\n  \n  Second line." },
+  },
+])("multi-line tag descriptions: $title", ({ src, name, expected }) => {
+  const [entry] = parseCssDocs(src.join("\n"));
 
-  expect(modifier?.description).toBe("Toggled by JS\n  while the ring's growth animation runs.");
-  expect(modifier?.interaction).toBe(true);
+  expect(entry.modifiers.find((modifier) => modifier.name === name)).toMatchObject(expected);
 });
 
-test("multi-line tag descriptions: @part with wrapped description", () => {
-  const src = [
-    "/**",
-    " * @component widget",
-    ' * @part [data-slot="content"] — The main content area.',
-    " *   Supports nested components and complex layouts.",
-    " */",
-    ".widget {}",
-    ".widget [data-slot='content'] {}",
-  ].join("\n");
-  const [widget] = parseCssDocs(src);
-  const part = widget.parts.find((p) => p.name === "data-slot");
+test.each([
+  {
+    title: "@part with wrapped description",
+    src: [
+      "/**",
+      " * @component widget",
+      ' * @part [data-slot="content"] — The main content area.',
+      " *   Supports nested components and complex layouts.",
+      " */",
+      ".widget {}",
+      ".widget [data-slot='content'] {}",
+    ],
+    collection: "parts",
+    name: "data-slot",
+    description: "The main content area.\n  Supports nested components and complex layouts.",
+  },
+  {
+    title: "@property with wrapped description",
+    src: [
+      "/**",
+      " * @component x-banner",
+      ' * @property --banner-bg {@syntax "<color>"} — Background color for the banner.',
+      " *   Accepts any valid CSS color value.",
+      " */",
+      ".x-banner {}",
+    ],
+    collection: "cssPropertiesDeclared",
+    name: "--banner-bg",
+    description: "Background color for the banner.\n  Accepts any valid CSS color value.",
+  },
+  {
+    title: "@cssstate with wrapped description",
+    src: [
+      "/**",
+      " * @component button",
+      " * @cssstate :disabled — The button is disabled and",
+      " *   cannot be interacted with.",
+      " */",
+      ".button {}",
+      ".button:disabled {}",
+    ],
+    collection: "states",
+    name: "disabled",
+    description: "The button is disabled and\n  cannot be interacted with.",
+  },
+  {
+    title: "@csspart with wrapped description",
+    src: [
+      "/**",
+      " * @component x-widget",
+      " * @csspart handle — The drag handle, exposing the full",
+      " *   surface area for user interaction.",
+      " */",
+      ".x-widget::part(handle) {}",
+    ],
+    collection: "shadowParts",
+    name: "handle",
+    description: "The drag handle, exposing the full\n  surface area for user interaction.",
+  },
+] as const)("multi-line tag descriptions: $title", ({ src, collection, name, description }) => {
+  const [entry] = parseCssDocs(src.join("\n"));
 
-  expect(part?.description).toBe(
-    "The main content area.\n  Supports nested components and complex layouts.",
-  );
+  expect(entry[collection].find((item) => item.name === name)?.description).toBe(description);
 });
 
-test("multi-line tag descriptions: @property with wrapped description", () => {
-  const src = [
-    "/**",
-    " * @component x-banner",
-    ' * @property --banner-bg {@syntax "<color>"} — Background color for the banner.',
-    " *   Accepts any valid CSS color value.",
-    " */",
-    ".x-banner {}",
-  ].join("\n");
-  const [banner] = parseCssDocs(src);
-  const prop = banner.cssPropertiesDeclared.find((p) => p.name === "--banner-bg");
+test.each([
+  {
+    name: "unordered",
+    src: [
+      "/**",
+      " * @component wrapper",
+      " * @remarks",
+      " * ✅ Use when:",
+      " * - Building a full product page",
+      " * - The page uses GlobalNav",
+      " */",
+      ".wrapper {}",
+    ],
+    remarks: "✅ Use when:\n- Building a full product page\n- The page uses GlobalNav",
+  },
+  {
+    name: "numbered",
+    src: [
+      "/**",
+      " * @component steps",
+      " * @remarks",
+      " * Follow these steps:",
+      " * 1. Click the button",
+      " * 2. Wait for confirmation",
+      " * 3. Proceed to the next page",
+      " */",
+      ".steps {}",
+    ],
+    remarks:
+      "Follow these steps:\n1. Click the button\n2. Wait for confirmation\n3. Proceed to the next page",
+  },
+])("preserves $name Markdown lists in multi-line remarks", ({ src, remarks }) => {
+  const [entry] = parseCssDocs(src.join("\n"));
 
-  expect(prop?.description).toBe(
-    "Background color for the banner.\n  Accepts any valid CSS color value.",
-  );
-});
-
-test("multi-line tag descriptions: @cssstate with wrapped description", () => {
-  const src = [
-    "/**",
-    " * @component button",
-    " * @cssstate :disabled — The button is disabled and",
-    " *   cannot be interacted with.",
-    " */",
-    ".button {}",
-    ".button:disabled {}",
-  ].join("\n");
-  const [button] = parseCssDocs(src);
-  const state = button.states.find((s) => s.name === "disabled");
-
-  expect(state?.description).toBe("The button is disabled and\n  cannot be interacted with.");
-});
-
-test("multi-line tag descriptions: @csspart with wrapped description", () => {
-  const src = [
-    "/**",
-    " * @component x-widget",
-    " * @csspart handle — The drag handle, exposing the full",
-    " *   surface area for user interaction.",
-    " */",
-    ".x-widget::part(handle) {}",
-  ].join("\n");
-  const [widget] = parseCssDocs(src);
-  const part = widget.shadowParts.find((p) => p.name === "handle");
-
-  expect(part?.description).toBe(
-    "The drag handle, exposing the full\n  surface area for user interaction.",
-  );
-});
-
-test("multi-line tag descriptions: preserve Markdown list structure in @remarks", () => {
-  const src = [
-    "/**",
-    " * @component wrapper",
-    " * @remarks",
-    " * ✅ Use when:",
-    " * - Building a full product page",
-    " * - The page uses GlobalNav",
-    " */",
-    ".wrapper {}",
-  ].join("\n");
-  const [wrapper] = parseCssDocs(src);
-
-  expect(wrapper.remarks).toBe(
-    "✅ Use when:\n- Building a full product page\n- The page uses GlobalNav",
-  );
+  expect(entry.remarks).toBe(remarks);
 });
 
 test("multi-line accessibility remarks preserve Markdown paragraph structure", () => {
@@ -1264,24 +1272,6 @@ test("multi-line accessibility remarks preserve Markdown paragraph structure", (
   expect(accessibility).toContain("\n- Ensure sufficient");
 });
 
-test("multi-line tag descriptions: preserve authored indentation in continuation lines", () => {
-  const src = [
-    "/**",
-    " * @component button",
-    " * @modifier -large — Makes the button large.",
-    " *            Great for call-to-action sections.",
-    " */",
-    ".button {}",
-    ".button.-large {}",
-  ].join("\n");
-  const [button] = parseCssDocs(src);
-  const mod = button.modifiers.find((m) => m.name === "-large");
-
-  expect(mod?.description).toBe(
-    "Makes the button large.\n           Great for call-to-action sections.",
-  );
-});
-
 test("multi-line tag descriptions: single-line tags remain unchanged", () => {
   const src = [
     "/**",
@@ -1301,43 +1291,6 @@ test("multi-line tag descriptions: single-line tags remain unchanged", () => {
   const part = widget.parts.find((p) => p.name === "header");
 
   expect(part?.description).toBe("Also a single line.");
-});
-
-test("multi-line tag descriptions: preserve blank continuation lines", () => {
-  const src = [
-    "/**",
-    " * @component test-widget - This is a summary.",
-    " * ",
-    " * @modifier -test — First line.",
-    " *   ",
-    " *   Second line.",
-    " */",
-    ".test-widget {}",
-    ".test-widget.-test {}",
-  ].join("\n");
-  const [widget] = parseCssDocs(src);
-  const mod = widget.modifiers.find((m) => m.name === "-test");
-
-  expect(mod?.description).toBe("First line.\n  \n  Second line.");
-});
-
-test("multi-line tag descriptions: numbered and header structures are preserved", () => {
-  const src = [
-    "/**",
-    " * @component steps",
-    " * @remarks",
-    " * Follow these steps:",
-    " * 1. Click the button",
-    " * 2. Wait for confirmation",
-    " * 3. Proceed to the next page",
-    " */",
-    ".steps {}",
-  ].join("\n");
-  const [steps] = parseCssDocs(src);
-
-  expect(steps.remarks).toContain("1. Click");
-  expect(steps.remarks).toContain("2. Wait");
-  expect(steps.remarks).toContain("3. Proceed");
 });
 
 test("multi-line descriptions preserve heading prefixes only with one to six hashes and whitespace", () => {

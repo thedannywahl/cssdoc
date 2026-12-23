@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,7 +7,9 @@ import { fileURLToPath } from "node:url";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 import { dispatchKind, planDispatch, sourceDispatchKind } from "./dispatch-plan.mts";
+import { initializeReleaseCheckout } from "./fixtures/release-checkout.mts";
 import { installGhResponses } from "./fixtures/sealed-checkout.mts";
+import { removeFixtureDirectories } from "./fixtures/test-directories.mts";
 import { checkMergedVersionPr } from "./merged-version-pr.mts";
 
 vi.mock(import("./merged-version-pr.mts"), () => ({
@@ -19,9 +21,7 @@ const directories: string[] = [];
 afterEach(() => {
   vi.mocked(checkMergedVersionPr).mockReset();
   vi.unstubAllEnvs();
-  for (const directory of directories.splice(0)) {
-    rmSync(directory, { recursive: true, force: true });
-  }
+  removeFixtureDirectories(directories);
 });
 
 function checkout(prefix: string): { root: string; git: (...args: string[]) => string } {
@@ -29,12 +29,7 @@ function checkout(prefix: string): { root: string; git: (...args: string[]) => s
   directories.push(root);
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: "pipe" }).trim();
-  git("init", "-b", "main");
-  git("config", "user.name", "Test");
-  git("config", "user.email", "test@example.invalid");
-  writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.0.0-beta.2" }));
-  git("add", ".");
-  git("commit", "-m", "Initial source");
+  initializeReleaseCheckout(root, git);
   return { root, git };
 }
 

@@ -1,0 +1,49 @@
+name: TypeScript checker benchmark
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          node-version: "26.15.1"
+          cache: false
+      - name: Build prerequisites
+        run: vp run build
+      - name: Record hosted runner
+        run: |
+          test "$(node --version)" = v26.15.1
+          test -z "$(git status --porcelain)"
+          {
+            echo "image=$ImageOS $ImageVersion"
+            echo "runner=$RUNNER_OS $RUNNER_ARCH"
+            git rev-parse HEAD
+            uname -a
+            lscpu
+            free -b
+            vp --version
+          } > "$RUNNER_TEMP/typescript-host.txt"
+      - name: Measure native compiler checkers
+        run: |
+          node benchmarks/typescript/checkers.mjs "$RUNNER_TEMP/typescript-results"
+          test -z "$(git status --porcelain)"
+      - name: Retain raw measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: typescript-checkers-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/typescript-host.txt
+            ${{ runner.temp }}/typescript-results/
+          if-no-files-found: warn
+          retention-days: 30

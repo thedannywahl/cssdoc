@@ -2,7 +2,7 @@
 
 Connect an upstream stylesheet or model so cssdoc can resolve references to its records.
 Install @cssdoc/config and your emitter, keeping their versions aligned; use Node.js
-26 or later.
+26.15.1 or later.
 
 ## Add a provider
 

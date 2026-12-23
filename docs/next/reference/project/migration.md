@@ -151,5 +151,4 @@ recovery compares original and proposed hashes and requires review when neither 
 rerun preserves finalized reports. Overlapping edits use conflicting-declarations and leave the
 affected source unchanged. UTF-8 BOMs are preserved during writes; invalid UTF-8 inputs need review.
 
-See [the migration guide](/guide/migrating-to-1) for the normal workflow and
-[command options](/reference/project/cli) for paths, output channels, and exits.
+See [command options](/reference/project/cli) for paths, output channels, and exits.

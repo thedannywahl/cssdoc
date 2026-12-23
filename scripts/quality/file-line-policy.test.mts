@@ -32,7 +32,7 @@ test("derives ordered lint rules and rejects malformed file-length policy", () =
         { files: ["**/generated/**"], maxFileLines: 0, reason: "Generated" },
       ],
     },
-    rules: { "complexity-file-lines": "warn" },
+    rules: { "long-file": "warn" },
   };
   const { path } = fixture(config);
   const policy = readFileLinePolicy(pathToFileURL(path));
@@ -57,22 +57,19 @@ test("derives ordered lint rules and rejects malformed file-length policy", () =
 
 test.each([
   [null, "must contain health and rules objects"],
-  [{ health: {}, rules: { "complexity-file-lines": "off" } }, "must be warn or error"],
-  [
-    { health: { maxFileLines: 0 }, rules: { "complexity-file-lines": "error" } },
-    "positive integer",
-  ],
+  [{ health: {}, rules: { "long-file": "off" } }, "must be warn or error"],
+  [{ health: { maxFileLines: 0 }, rules: { "long-file": "error" } }, "positive integer"],
   [
     {
       health: { maxFileLines: 10, thresholdOverrides: {} },
-      rules: { "complexity-file-lines": "error" },
+      rules: { "long-file": "error" },
     },
     "must be an array",
   ],
   [
     {
       health: { maxFileLines: 10, thresholdOverrides: [null] },
-      rules: { "complexity-file-lines": "error" },
+      rules: { "long-file": "error" },
     },
     "entry must be an object",
   ],
@@ -82,7 +79,7 @@ test.each([
         maxFileLines: 10,
         thresholdOverrides: [{ files: ["**/*.ts"], reason: "Tests", maxFileLines: -1 }],
       },
-      rules: { "complexity-file-lines": "warn" },
+      rules: { "long-file": "warn" },
     },
     "must be a nonnegative integer",
   ],
@@ -92,7 +89,7 @@ test.each([
         maxFileLines: 10,
         thresholdOverrides: [{ files: [], reason: "Tests", maxFileLines: 20 }],
       },
-      rules: { "complexity-file-lines": "warn" },
+      rules: { "long-file": "warn" },
     },
     "requires files, a reason",
   ],
@@ -104,7 +101,7 @@ test.each([
           { files: ["**/*.ts"], functions: ["x"], reason: "Tests", maxFileLines: 20 },
         ],
       },
-      rules: { "complexity-file-lines": "warn" },
+      rules: { "long-file": "warn" },
     },
     "requires files, a reason",
   ],
@@ -131,7 +128,7 @@ test("Fallow uses the last matching file threshold", () => {
         { files: ["index.ts"], maxFileLines: 30, reason: "Specific" },
       ],
     },
-    rules: { "complexity-file-lines": "warn" },
+    rules: { "long-file": "warn" },
   };
   const { dir, path } = fixture(config);
   writeFileSync(join(dir, "package.json"), '{"name":"file-line-fixture","private":true}');
