@@ -35,18 +35,27 @@ export function publishedSourceCommit(
   return Commit.assert(read(`repos/${repository}/commits/${encoded}`)).sha;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
-  const {
-    PUBLISHED_SOURCE_VERSION: version,
-    PUBLISHED_SOURCE_COMMIT: expected,
-    GITHUB_OUTPUT,
-  } = env;
-  if (!version || !expected || !GITHUB_OUTPUT) {
+/** Write proof only after GitHub confirms the exact local release tag. */
+export function writePublishedSourceProof(
+  version: string | undefined,
+  expected: string | undefined,
+  output: string | undefined,
+  read: (path: string) => unknown = api,
+): void {
+  if (!version || !expected || !output) {
     throw new Error("Incomplete published-source identity.");
   }
-  const commit = publishedSourceCommit(version);
+  const commit = publishedSourceCommit(version, read);
   if (commit !== expected) {
     throw new Error("Local release tag doesn't match the published GitHub release.");
   }
-  appendFileSync(GITHUB_OUTPUT, `version=${version}\ncommit=${commit}\n`);
+  appendFileSync(output, `version=${version}\ncommit=${commit}\n`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+  writePublishedSourceProof(
+    env.PUBLISHED_SOURCE_VERSION,
+    env.PUBLISHED_SOURCE_COMMIT,
+    env.GITHUB_OUTPUT,
+  );
 }
