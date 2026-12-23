@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { env } from "node:process";
 
 import { type } from "arktype";
 
-import { checkChangesets } from "./check-changesets.mts";
+import { checkChangesets, publishedSourceCandidate } from "./check-changesets.mts";
 import { assertArtifactZip, downloadCiArtifact } from "./ci-artifact.mts";
 import {
   api,
@@ -129,10 +129,24 @@ if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   const event: unknown = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH!, "utf8"));
   const candidate = join(process.cwd(), "gate-candidate");
   if (process.argv[2] === "--ordinary") {
-    checkChangesets(candidate, PullEvent.assert(event).pull_request.base.sha);
+    const version = env.PUBLISHED_SOURCE_VERSION;
+    const commit = env.PUBLISHED_SOURCE_COMMIT;
+    if (Boolean(version) !== Boolean(commit)) throw new Error("Incomplete published-source proof.");
+    checkChangesets(
+      candidate,
+      PullEvent.assert(event).pull_request.base.sha,
+      version && commit ? { version, commit } : undefined,
+    );
+  } else if (process.argv[2] === "--assess-published") {
+    const base = PullEvent.assert(event).pull_request.base.sha;
+    const result = publishedSourceCandidate(candidate, base);
+    if (result) {
+      if (!env.GITHUB_OUTPUT) throw new Error("Missing GitHub output.");
+      appendFileSync(env.GITHUB_OUTPUT, `version=${result.version}\ncommit=${result.commit}\n`);
+    }
   } else if (process.argv[2] === "--version") {
     checkVersionPr(process.cwd(), candidate, event, env.RELEASE_ACTOR);
   } else {
-    throw new Error("Select --ordinary or --version.");
+    throw new Error("Select --ordinary, --assess-published, or --version.");
   }
 }
