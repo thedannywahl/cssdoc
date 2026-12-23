@@ -658,9 +658,20 @@ test("keeps preparation read-only and writer isolated from preparation or candid
   const versionStep = steps.find(
     (step) => step.run === "vp run release:check-version-pr --version",
   );
+  const assessment = steps.find(
+    (step) => step.run === "node scripts/release/check-version-pr.mts --assess-published",
+  );
+  const publishedProof = steps.find(
+    (step) => step.run === "node scripts/release/published-source.mts",
+  );
   if (!ordinaryStep || !versionStep?.env) throw new Error("Missing changeset gate steps.");
 
-  expect(ordinaryStep.env).toBeUndefined();
+  expect(assessment?.env).toBeUndefined();
+  expect(publishedProof?.env?.GH_TOKEN).toBe("${{ github.token }}");
+  expect(ordinaryStep.env?.GH_TOKEN).toBeUndefined();
+  expect(ordinaryStep.env?.PUBLISHED_SOURCE_COMMIT).toBe(
+    "${{ steps.published-proof.outputs.commit }}",
+  );
   expect(versionStep.env.GH_TOKEN).toBe("${{ github.token }}");
   expect(steps.some((step) => step.run === "vp run release:check-sync-pr")).toBe(true);
 });

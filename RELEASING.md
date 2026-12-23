@@ -154,6 +154,12 @@ on the release line and choose `rc` or `stable`. It refuses to advance a version
 GitHub Release/tag hasn't completed required publication. This protects partial-release recovery
 from a newer version merge superseding its source.
 
+For an ordinary PR integrating already-published source, the Changeset gate also accepts an unchanged
+workspace version when all consumer-facing package inputs match that version's published release.
+It verifies both the GitHub Release and the tag's exact commit. Newly added top-level Changesets
+use the ordinary gate; archived notes don't count as new release notes. New consumer-facing changes
+still require Changesets. This check doesn't authorize publication or replace PR review.
+
 Preparation runs without GitHub write credentials. It retains a digest-bound patch and tree;
 a separate trusted writer checks the configured actor and protected branch, consumes that exact
 artifact, opens a generated version PR, and requests ordinary squash auto-merge. It doesn't use
