@@ -57,6 +57,32 @@ function packagesAt(root: string, ref: string): ReleasePackage[] {
     }));
 }
 
+/** Only newly added, top-level notes can cover unpublished changes. */
+function addedChangesets(root: string, base: string): Set<string> {
+  const prefix = ".changeset/";
+  return new Set(
+    git(
+      root,
+      "diff",
+      "--no-renames",
+      "--diff-filter=A",
+      "--name-only",
+      "-z",
+      base,
+      "HEAD",
+      "--",
+      prefix,
+    )
+      .split("\0")
+      .filter(
+        (path) =>
+          path.startsWith(prefix) &&
+          path.endsWith(".md") &&
+          !path.slice(prefix.length).includes("/"),
+      ),
+  );
+}
+
 /** Identify source that has no consumer-facing differences from its local release tag. */
 export function publishedSourceCandidate(
   root: string,
@@ -66,6 +92,7 @@ export function publishedSourceCandidate(
     WorkspaceVersion.assert(JSON.parse(git(root, "show", `${ref}:package.json`))).version;
   const current = version("HEAD");
   if (version(base) !== current) return undefined;
+  if (addedChangesets(root, base).size > 0) return undefined;
   const tag = `refs/tags/v${current}`;
   const exists = spawnSync("git", ["show-ref", "--verify", "--quiet", tag], { cwd: root });
   if (exists.error) throw exists.error;
@@ -117,20 +144,8 @@ export function checkChangesets(
     }
     throw new Error("Published-source proof doesn't match the candidate.");
   }
-  const added = new Set(
-    git(
-      root,
-      "diff",
-      "--no-renames",
-      "--diff-filter=A",
-      "--name-only",
-      "-z",
-      `${ref}...HEAD`,
-      "--",
-      ".changeset",
-    ).split("\0"),
-  );
-  if (![...added].some((file) => file.endsWith(".md"))) {
+  const added = addedChangesets(root, ref);
+  if (added.size === 0) {
     throw new Error(
       `Add a nonempty Changeset for: ${required.join(", ")}. Run vp run changeset; existing or empty notes don't count.`,
     );

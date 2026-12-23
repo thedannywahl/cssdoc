@@ -225,6 +225,11 @@ test("accepts only source matching the authenticated release for the unchanged b
     git("tag", "v1.0.0-beta.2");
     git("switch", "-q", "main");
     writeFileSync(join(root, "packages/core/src/index.ts"), 'export const value = "published";');
+    mkdirSync(join(root, ".changeset/pre"));
+    writeFileSync(
+      join(root, ".changeset/pre/archived.md"),
+      '---\n"@cssdoc/core": patch\n---\n\nArchived note.\n',
+    );
     commit();
     const proof = { version: "1.0.0-beta.2", commit: published };
 
@@ -236,6 +241,15 @@ test("accepts only source matching the authenticated release for the unchanged b
 
     assertPublishedGateCli(root, trusted, base, git("rev-parse", "HEAD"), proof);
 
+    writeFileSync(join(root, ".changeset/new.md"), "---\n---\n");
+    commit();
+
+    expect(publishedSourceCandidate(root, base)).toBeUndefined();
+    expect(() => checkChangesets(root, base, proof)).toThrow("proof doesn't match the candidate");
+    expect(() => checkChangesets(root, base)).toThrow("Add a nonempty Changeset for: @cssdoc/core");
+
+    rmSync(join(root, ".changeset/new.md"));
+    commit();
     writeFileSync(join(root, "packages/core/src/index.ts"), 'export const value = "unpublished";');
     commit();
 
