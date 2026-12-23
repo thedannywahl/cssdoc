@@ -111,9 +111,7 @@ test("requires new nonempty notes for shipped changes, not old notes or spoofed 
   }
 });
 
-test("allows a documentation-only change without release notes and rejects invalid bases", () => {
-  const root = resolve(".test-tmp", `changeset-docs-${randomUUID()}`);
-  mkdirSync(root, { recursive: true });
+function fixtureGit(root: string) {
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: "pipe" }).trim();
   const commit = () => {
@@ -127,7 +125,15 @@ test("allows a documentation-only change without release notes and rejects inval
       "-qm",
       "fixture",
     );
+    return git("rev-parse", "HEAD");
   };
+  return { git, commit };
+}
+
+test("allows a documentation-only change without release notes and rejects invalid bases", () => {
+  const root = resolve(".test-tmp", `changeset-docs-${randomUUID()}`);
+  mkdirSync(root, { recursive: true });
+  const { git, commit } = fixtureGit(root);
   try {
     git("init", "-q");
     writeFileSync(
@@ -196,21 +202,7 @@ test("accepts only source matching the authenticated release for the unchanged b
   const root = resolve(".test-tmp", `published-source-gate-${randomUUID()}`);
   const trusted = resolve(".test-tmp", `published-source-trusted-${randomUUID()}`);
   mkdirSync(root, { recursive: true });
-  const git = (...args: string[]) =>
-    execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: "pipe" }).trim();
-  const commit = () => {
-    git("add", ".");
-    git(
-      "-c",
-      "user.name=Fixture",
-      "-c",
-      "user.email=fixture@example.invalid",
-      "commit",
-      "-qm",
-      "fixture",
-    );
-    return git("rev-parse", "HEAD");
-  };
+  const { git, commit } = fixtureGit(root);
   try {
     git("init", "-q", "-b", "main");
     writeGateFixture(root, '---\n"@cssdoc/core": patch\n---\n\nOld note.\n');

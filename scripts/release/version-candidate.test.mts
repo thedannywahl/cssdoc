@@ -601,12 +601,9 @@ test("accepts effective no-bypass rulesets or classic protection and fails close
   }
 });
 
-test("keeps preparation read-only and writer isolated from preparation or candidate execution", () => {
+test("keeps preparation read-only and the writer isolated", () => {
   const workflow = readWorkflow(
     readFileSync(new URL("../../.github/workflows/release-prepare.yml", import.meta.url), "utf8"),
-  );
-  const gate = readWorkflow(
-    readFileSync(new URL("../../.github/workflows/changeset-check.yml", import.meta.url), "utf8"),
   );
   const workflowOn = workflow.on;
   if (!isRecord(workflowOn)) throw new Error("Missing workflow trigger configuration.");
@@ -651,6 +648,13 @@ test("keeps preparation read-only and writer isolated from preparation or candid
   expect(writerSteps[setup].with["run-install"]).toContain("--ignore-scripts");
   expect(writerSteps[setup].env).toBeUndefined();
   expect(writer).not.toContain('vp run release "');
+});
+
+test("keeps the changeset gate isolated from candidate execution", () => {
+  const gate = readWorkflow(
+    readFileSync(new URL("../../.github/workflows/changeset-check.yml", import.meta.url), "utf8"),
+  );
+
   expect(gate.permissions).toEqual({ contents: "read", actions: "read" });
   expect(Object.keys(gate.on)).toEqual(["pull_request_target"]);
   expect(gate.jobs["changeset-gate"].steps[0].with.ref).toContain("base.sha");
