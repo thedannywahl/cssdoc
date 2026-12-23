@@ -234,9 +234,12 @@ function assertVersionGateCli(
   expect(output).toContain("authenticated exact generated version output");
 }
 
-test.each(["release/1.0", "release/2.3"])(
-  "authenticates the exact generated tree on %s",
-  (branch) => {
+test.each([
+  ["release/1.0", "rc"],
+  ["release/2.3", "beta"],
+])(
+  "authenticates the exact generated version candidate tree on %s using mode %s",
+  (branch, mode) => {
     const fixture = fixtureDirectory("version-proof");
     const producer = join(fixture, "producer");
     const trusted = join(fixture, "trusted");
@@ -249,7 +252,7 @@ test.each(["release/1.0", "release/2.3"])(
       ({ source, git } = initializeProducer(producer, branch, "package.json", '{"version":"1"}\n'));
       git(fixture, "clone", "-q", producer, trusted);
       writeFileSync(join(producer, "package.json"), '{"version":"2"}\n');
-      const metadata = createCandidate(producer, source, "rc", artifact);
+      const metadata = createCandidate(producer, source, mode, artifact);
       execFileSync("zip", [
         "-q",
         "-j",
